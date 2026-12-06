@@ -9,5 +9,6 @@ The gate counts the open ones; above the limit in `.modtools.json` a release mus
 - (u-2) [0.1.0] verified 2026-12-06 in 0.1.0: ForcedReplacement as the value of a flags path in scene.update (v14) replaces the paint flag whole. Seen: a new ask on a scene whose flag held a failed answer left none of its keys (reason, model, cost, done)
 - (u-3) [0.1.0] open: The module's own control group (notes layer, Select tool) in a world without Survey Sheet, e.g. Darkmoon Vale
 - (u-4) [0.1.0] open: Two floors of one building lining up after painting, night with a baked daylight painting, and a large place (the brief's sample tests, before 0.4.0 and 0.5.0)
-- (u-5) [0.1.1] open: The check's limits (dark 0.72, busy 2.2, 2 squares allowed) hold on Google's 0.1.1 paintings, not only on 0.1.0's
+- (u-5) [0.1.1] verified 2026-12-06 in 0.1.1: The check's limits (dark 0.72, busy 2.2, 2 squares allowed) hold on Google's 0.1.1 paintings, not only on 0.1.0's. Seen: on nine live paintings, once soot by a fire was allowed (`LIMITS.soot`), every run sat on a piece Google added or moved; the two faithful paintings scored 0 and 2. The check can't see a piece added right beside a listed one (it reads only bare floor)
 - (u-6) [0.1.1] open: Padding a photograph to the image model's ratio and cropping the painting back on a place that isn't 5:4
+- (u-7) [0.1.1] open: A piece Google adds right beside a listed one (not on bare floor) is not seen by the check: seen in 0.1.1 (a second washstand by the pegs, a second bedside table by the bed)
