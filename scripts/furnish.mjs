@@ -33,10 +33,19 @@ export const PURPOSES = {
       { id: "grindstone", kind: "grindstone", label: "a grindstone on a wooden frame", at: "wall", w: 0.9, h: 0.7, z: 2.5, color: "#8b8378", want: { window: "under" } },
       { id: "crate", kind: "crate", label: "a crate of nails and horseshoes", at: "corner", w: 0.8, h: 0.8, z: 2, color: "#8a6a44", want: { near: ["bench", 1.5] } }
     ],
+    /* the open floor of a big room: a second place to work, kept off the lanes (Rhea, 4:09 PM: "some rooms look a little sparse for their size") */
+    middle: [
+      { id: "slack-tub", kind: "barrel", label: "a slack tub of water for quick quenching", at: "free", w: 0.8, h: 0.8, z: 2.5, color: "#5a4a38", water: true, group: "smith", want: { near: ["stump", 0.6] }, minArea: 40 },
+      { id: "vise-bench", kind: "bench", label: "a heavy bench with a leg vise", at: "free", w: 2, h: 0.9, z: 3, color: C.wood, want: { far: ["forge", 3], near: ["bench", 4] }, surface: "a leg vise, files, a rasp and a half-made hinge", minArea: 60 },
+      { id: "bar-trestle", kind: "barstock", label: "lengths of iron bar laid across a pair of trestles", at: "free", w: 2, h: 0.8, z: 2.5, color: "#4b4038", want: { far: ["forge", 3], near: ["vise-bench", 3] }, minArea: 90 },
+      { id: "wheel", kind: "wheel", label: "a cart wheel waiting for its iron tyre", at: "free", w: 1.3, h: 1.3, z: 0.6, color: "#6a4a2c", want: { far: ["forge", 2.5] }, minArea: 80 }
+    ],
     fill: [
       { kind: "barrel", label: "a barrel of scrap iron", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" },
       { kind: "bucket", label: "a bucket and a broom", w: 0.6, h: 0.6, z: 2.5, color: "#7a6a50" },
-      { kind: "crate", label: "a crate of charcoal", w: 0.8, h: 0.8, z: 2, color: "#5a4a38" }
+      { kind: "crate", label: "a crate of charcoal", w: 0.8, h: 0.8, z: 2, color: "#5a4a38" },
+      { kind: "rack", label: "a rack of finished tools: scythes, hoes and a pitchfork", w: 1.6, h: 0.4, z: 5.5, color: "#5b4129", at: "wall" },
+      { kind: "sack", label: "sacks of charcoal", w: 1.0, h: 0.8, z: 2, color: "#3a332c" }
     ]
   },
   living: {
@@ -54,6 +63,11 @@ export const PURPOSES = {
       { id: "shelves", kind: "shelves", label: "tall kitchen shelves", at: "wall", w: 2.2, h: 0.5, z: 6, color: "#6a4a2e", want: { window: "away", near: ["hearth", 5] }, surface: "pots, jars and a pan" },
       { id: "sideboard", kind: "sideboard", label: "a low sideboard", at: "wall", w: 1.8, h: 0.7, z: 3, color: "#74502f", want: { near: ["table", 3] }, surface: "plates, a jug and a crock" },
       { id: "water-barrel", kind: "barrel", label: "a water barrel", at: "corner", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", want: { near: ["shelves", 2.5] } }
+    ],
+    middle: [
+      { id: "fireside-chair", kind: "chair", label: "a chair by the fire", at: "free", w: 0.6, h: 0.6, z: 3, color: C.mid, want: { near: ["hearth", 1.2] }, minArea: 30 },
+      { id: "work-table", kind: "desk", label: "a work table for preparing food", at: "wall", w: 1.6, h: 0.8, z: 2.5, color: "#8a5e38", want: { near: ["shelves", 2], window: "under" }, surface: "a chopping board, onions, a knife and a crock", minArea: 45 },
+      { id: "spinning-wheel", kind: "wheel", label: "a spinning wheel with its stool", at: "free", w: 1.0, h: 0.8, z: 3, color: "#6a4a2c", want: { far: ["table", 1.5], near: ["hearth", 4] }, minArea: 60 }
     ],
     fill: [
       { kind: "barrel", label: "a barrel of flour", w: 0.8, h: 0.8, z: 3, color: "#7a5a3a" },
@@ -74,9 +88,15 @@ export const PURPOSES = {
       { id: "washstand", kind: "washstand", label: "a washstand", at: "wall", w: 0.9, h: 0.6, z: 3, color: "#7a5a3a", want: { window: "under" }, surface: "a basin and a jug" },
       { id: "pegs", kind: "pegs", label: "wall pegs with cloaks", at: "hung", w: 1.4, h: 0.2, z: 5, color: "#4f5a3a", want: { near: ["door", 2] } }
     ],
+    middle: [
+      { id: "bedside-rug", kind: "rug", label: "a rag rug beside the bed", at: "free", w: 1.6, h: 1.0, z: 0.05, color: "#7a6a50", want: { mouth: ["bed", 0.3, 1] }, minArea: 20 },
+      { id: "writing-table", kind: "desk", label: "a small table with a chair", at: "wall", w: 1.2, h: 0.7, z: 2.5, color: "#8a5e38", chairs: 1, want: { window: "under", far: ["bed", 1] }, surface: "a candle stub, a mending basket and a cup", minArea: 30 }
+    ],
     fill: [
       { kind: "chest", label: "a small chest", w: 0.8, h: 0.6, z: 2, color: "#5e3e22", at: "wall" },
-      { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid }
+      { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid },
+      { kind: "bucket", label: "a basket of laundry", w: 0.7, h: 0.7, z: 2, color: "#a08a60" },
+      { kind: "chair", label: "a chair", w: 0.6, h: 0.6, z: 2.5, color: C.mid }
     ]
   },
   shop: {
@@ -95,6 +115,10 @@ export const PURPOSES = {
       { id: "shop-shelves-1", kind: "shelves", label: "tall shelves of goods behind the counter", at: "wall", group: "counter", w: 2.4, h: 0.5, z: 6.5, color: "#6a4a2e", want: { behind: "counter", window: "away" }, surface: "jars, bottles, rope and lamp oil" },
       { id: "shop-shelves-2", kind: "shelves", label: "tall shelves of goods", at: "wall", w: 2.4, h: 0.5, z: 6.5, color: "#6a4a2e", want: { window: "away", far: ["counter", 1] }, surface: "baskets, candles and blankets" },
       { id: "shop-barrels", kind: "barrel", label: "a barrel of apples", at: "corner", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", want: { near: ["frontdoor", 4] } }
+    ],
+    middle: [
+      { id: "display-3", kind: "table", label: "a display table of goods", at: "free", w: 1.6, h: 1.0, z: 2.5, color: "#8a5e38", want: { far: ["display-1", 2], near: ["counter", 5] }, surface: "candles, soap, a coil of rope and a few lamps", minArea: 70 },
+      { id: "apple-barrel", kind: "barrel", label: "an open barrel of apples", at: "free", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", want: { near: ["frontdoor", 3] }, minArea: 60 }
     ],
     fill: [
       { kind: "barrel", label: "a barrel of salt fish", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" },
@@ -324,7 +348,11 @@ function longSide(p, head, r) {
 function companions(step, p) {
   const out = [];
   if (step.top) out.push({ id: step.top.id, kind: step.top.kind, label: step.top.label, x: r3(p.x + (p.w - step.top.w) / 2), y: r3(p.y + (p.h - step.top.h) / 2 + 0.05), w: step.top.w, h: step.top.h, z: step.top.z, color: step.top.color, on: p.id, group: p.group });
-  if (step.chairs) {
+  if (step.chairs === 1) {   /* one chair, on the side the table is used from */
+    const cw = 0.55, f = p.face ?? "s", cx = p.x + p.w / 2 - cw / 2, cy = p.y + p.h / 2 - cw / 2;
+    const c = f === "n" ? { x: cx, y: p.y - cw - 0.1 } : f === "s" ? { x: cx, y: p.y + p.h + 0.1 } : f === "w" ? { x: p.x - cw - 0.1, y: cy } : { x: p.x + p.w + 0.1, y: cy };
+    out.push({ id: `${p.id}-chair-1`, kind: "chair", label: "a chair", x: r3(c.x), y: r3(c.y), w: cw, h: cw, z: 3, color: "#6e4a2c", part: p.id });
+  } else if (step.chairs) {
     const long = p.w >= p.h, n = step.chairs / 2, cw = 0.55;
     for (let i = 0; i < n; i++) for (const side of [0, 1]) {
       const t = (i + 0.5) / n;
@@ -362,16 +390,20 @@ export function furnish(shell, { seed = 1 } = {}) {
   const placed = [...(floor.pieces ?? []).filter(p => p.keep)], lights = [], missed = [];
   const skipped = [];
   const add = (r, step) => {
-    const got = place1(floor, r, step, placed, rand); if (!got) { missed.push(`${step.label} in ${r.label}`); return null; }
+    /* a big room's open-floor extras are a bonus: one that doesn't fit is left out without a note */
+    const extra = step.pass === "middle";
+    const got = place1(floor, r, step, placed, rand); if (!got) { if (!extra) missed.push(`${step.label} in ${r.label}`); return null; }
     /* past the anchor, a piece that would leave less than the room's fighting floor is left out (said in furnished.skipped) */
-    if (step.pass !== "anchor" && !roomToFight(r, [...placed, ...got], 0)) { skipped.push(`${step.label} in ${r.label}`); return null; }
+    if (step.pass !== "anchor" && !roomToFight(r, [...placed, ...got], 0)) { if (!extra) skipped.push(`${step.label} in ${r.label}`); return null; }
     placed.push(...got); return got[0]; };
   const rooms = floor.rooms.filter(r => PURPOSES[r.purpose]);
   /* 1. the anchors, 2. the use groups, 3. storage along the walls left: room by room within each pass, so every room's anchor goes first */
-  for (const pass of ["anchor", "groups", "storage"]) for (const r of rooms) for (const step of PURPOSES[r.purpose][pass]) {
+  const passes = list => { for (const pass of list) for (const r of rooms) for (const step of PURPOSES[r.purpose][pass] ?? []) {
+    if (step.minArea && r.w * r.h < step.minArea) continue;   /* the open floor of a big room only */
     const p = add(r, { ...step, pass }); if (!p) continue;
     if (step.chimney) { const ch = chimneyFor(p, step); placed.push({ id: `${p.id}-chimney`, kind: "chimney", label: step.chimney.label, ...Object.fromEntries(Object.entries(ch).map(([k, v]) => [k, r3(v)])), z: step.chimney.z, color: step.chimney.color }); }
-  }
+  } };
+  passes(["anchor", "groups", "storage"]);
   /* 4. dead space: bare corners first, then bare wall stretches, from the room's own filler list (Rhea, 10:09 AM: fill it as the painter did) */
   for (const r of rooms) {
     const fills = PURPOSES[r.purpose].fill; let k = 0;
@@ -389,9 +421,11 @@ export function furnish(shell, { seed = 1 } = {}) {
       if (!done) break;
     }
   }
+  /* 4b. free pieces on a big room's open floor, after the walls are dressed (the walls first, then a few pieces in the middle with lanes kept) */
+  passes(["middle"]);
   /* 5. fixtures and lights: each light has its fixture (Pathfinder's sizes, Rhea 11:44 AM): the fires as torches, a candle on each table and
      bedside table that the room's list asks for */
-  for (const r of rooms) for (const step of [...PURPOSES[r.purpose].anchor, ...PURPOSES[r.purpose].groups, ...PURPOSES[r.purpose].storage]) {
+  for (const r of rooms) for (const step of [...PURPOSES[r.purpose].anchor, ...PURPOSES[r.purpose].groups, ...PURPOSES[r.purpose].storage, ...(PURPOSES[r.purpose].middle ?? [])]) {
     const p = placed.find(q => q.id === step.id); if (!p) continue;
     if (step.light) { const [mx, my] = mouthPoint(p, 0.2); lights.push({ kind: step.light.kind, fixture: p.id, x: r3(mx), y: r3(my), bright: step.light.bright, dim: step.light.dim, color: step.light.color }); }
     if (step.candle) { const cid = `candle-${p.id}`, [cx, cy] = centre(p);
@@ -422,7 +456,7 @@ function bareSpots(floor, r, pieces) {
       const sq = s === "n" ? { x: r.x + k, y: r.y, w: 1, h: 1 } : s === "s" ? { x: r.x + k, y: r.y + r.h - 1, w: 1, h: 1 } : s === "w" ? { x: r.x, y: r.y + k, w: 1, h: 1 } : { x: r.x + r.w - 1, y: r.y + k, w: 1, h: 1 };
       const used = k === n || opens.some(([a, b]) => a <= k && b >= k + 1) || any.some(q => hits(q, sq));
       if (!used) run++;
-      else { if (run > 3) { const mid = k - Math.ceil(run / 2); out.push({ corner: false, box: s === "n" ? { x: r.x + mid, y: r.y, w: 1, h: 1 } : s === "s" ? { x: r.x + mid, y: r.y + r.h - 1, w: 1, h: 1 } : s === "w" ? { x: r.x, y: r.y + mid, w: 1, h: 1 } : { x: r.x + r.w - 1, y: r.y + mid, w: 1, h: 1 } }); } run = 0; }
+      else { if (run >= 3) { const mid = k - Math.ceil(run / 2); out.push({ corner: false, box: s === "n" ? { x: r.x + mid, y: r.y, w: 1, h: 1 } : s === "s" ? { x: r.x + mid, y: r.y + r.h - 1, w: 1, h: 1 } : s === "w" ? { x: r.x, y: r.y + mid, w: 1, h: 1 } : { x: r.x + r.w - 1, y: r.y + mid, w: 1, h: 1 } }); } run = 0; }
     }
   }
   return out;

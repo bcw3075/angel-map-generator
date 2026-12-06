@@ -35,7 +35,9 @@ export const KINDS = {
   woodpile:  { tall: false, shape: "woodpile", outside: true },
   counter:   { tall: false, use: "front", clear: 1, shape: "counter",  surface: true },
   stool:     { tall: false, shape: "stool",    round: true },
-  sack:      { tall: false, shape: "sack",     plural: "sacks" }
+  sack:      { tall: false, shape: "sack",     plural: "sacks" },
+  wheel:     { tall: false, shape: "stump",    round: true, plural: "wheels" },
+  desk:      { tall: false, use: "front", clear: 1, shape: "table", surface: true }
 };
 
 /** The catalogue entry of a piece (an unknown kind is a plain low box). */
