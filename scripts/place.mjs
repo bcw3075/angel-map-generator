@@ -367,14 +367,16 @@ export function paintPrompt(place, floor = place.floors[0], { bare = [], pad = p
     where (ox, oy) is the map's top-left inside the padded picture. The painting is cropped back to the map afterwards (check.mjs). */
 /** The repaint's prompt (0.1.1): an edit of the first painting, not a new one. Only the named spots change; the rooms they are in are
     listed again so a piece the painter moved goes back to its place rather than vanishing. `spots` = [{ zone, words }]. */
-export function fixPrompt(place, floor = place.floors[0], { spots = [], pad = padTo(place) } = {}) {
-  const inv = roomInventory(floor, pad), rooms = [...new Set(spots.map(s => s.zone))];
+export function fixPrompt(place, floor = place.floors[0], { spots = [], missing = [], pad = padTo(place) } = {}) {
+  const inv = roomInventory(floor, pad), rooms = [...new Set([...spots.map(s => s.zone), ...missing.map(m => m.zone)].filter(Boolean))];
   const floorOf = id => { const r = floor.rooms.find(x => x.id === id); return r ? (FLOOR_WORDS[r.floor] ?? r.floor) : "grass"; };
   const words = spots;
   return [
     `This is a painted top-down battle map of a ${place.kind}. Edit it: change only the spots named below and leave everything else exactly as it is, the same picture, style, light and colours.`,
-    "Something was painted at each of these spots that does not belong there. Remove it and paint the plain floor there, matching the floor around it:",
-    ...words.map(s => `- ${s.words} (plain ${floorOf(s.zone)})`),
+    ...(words.length ? ["Something was painted at each of these spots that does not belong there. Remove it and paint the plain floor there, matching the floor around it:",
+      ...words.map(s => `- ${s.words} (plain ${floorOf(s.zone)})`)] : []),
+    /* 0.2.0: pieces the look found missing from their own places (painted elsewhere, or not at all) */
+    ...(missing.length ? ["These pieces of the list are not at their own places. Paint each one there, once, as the list says, and nowhere else:", ...missing.map(m => `- ${m.what}, centred about ${m.pct.x}% from the left and ${m.pct.y}% from the top`)] : []),
     ...(rooms.some(id => inv.some(r => r.id === id)) ? ["What these rooms hold, and where. Leave each of these where it is in the picture; if one of them is what stood on a named spot, put it back at its own place listed here:", ...inv.filter(r => rooms.includes(r.id)).map(r => r.line)] : []),
     "Do not move, add or remove anything else. Every wall, door and window stays exactly as it is. No drawn lines, no text, no grid."
   ].join("\n");

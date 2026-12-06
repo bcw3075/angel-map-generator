@@ -3,7 +3,7 @@
    or much busier means the painter put something there. Doors and windows that came back looking like solid wall are reported too.
    The geometry is never read from the painting: this only judges it against the model. The pixel part is pure (it takes RGBA pixels), so
    the tests run it on real paintings; `loadCropped` is its browser part. */
-import { roomAt, segments, whereIn } from "./place.mjs";
+import { roomAt, segments, whereIn, roomInventory, padTo } from "./place.mjs";
 import { kindOf } from "./catalog.mjs";
 
 export const SAMPLE = 16;          /* pixels a square the painting is shrunk to */
@@ -138,4 +138,99 @@ export async function loadCropped(src, place, pad, doc = globalThis.document) {
   const small = doc.createElement("canvas"); small.width = place.cols * SAMPLE; small.height = place.rows * SAMPLE;
   const g = small.getContext("2d", { willReadFrequently: true }); g.drawImage(full, 0, 0, small.width, small.height);
   return { canvas: full, px: g.getImageData(0, 0, small.width, small.height), cropped: !!(pad && (pad.ox || pad.oy)) };
+}
+
+/* ---------- the look (0.2.0, bridge 0.8.0): a vision model compares the painting with its photograph ----------
+   The pixel check above sees only bare floor, so a piece Google adds right beside a listed one, or a listed piece it paints a second
+   time, passes it (u-7, 0.1.1 live: a second washstand by the pegs, a second bedside table by the bed). The bridge sends the photograph
+   and the painting with `lookPrompt` to a cheap vision model (about a cent); `judgeLook` reads its answer against the model. Rhea, 2026-12-06,
+   1:05 PM: "a small amout of extra, as long it's minor should be ok": so only furniture, or anything of half a square or more, counts. */
+export const LOOK = { major: 0.5, inside: 0.6 };
+
+/** What the model holds, in the render's own words, for the look: each room's pieces with the centre of where the render shows them. */
+function lookInventory(place, floor, pad) {
+  const lines = roomInventory(floor, pad).map(r => r.line);
+  const at = p => `${Math.round(100 * (pad.ox + p.x + p.w / 2) / pad.cols)}% across and ${Math.round(100 * (pad.oy + p.y + p.h / 2) / pad.rows)}% down`;
+  const out = floor.pieces.filter(p => !p.on && !p.part && !roomAt(floor, p.x + p.w / 2, p.y + p.h / 2)).map(p => `${p.label} at about ${at(p)}`);
+  return [...lines, `- Outside on the grass: ${out.length ? out.join("; ") : "nothing but the paths"}.`];
+}
+
+/** The words the bridge sends to the vision model with the photograph (picture 1) and the painting (picture 2). */
+export function lookPrompt(place, floor = place.floors[0], pad = padTo(place)) {
+  return [
+    `You are checking a painted top-down battle map of a ${place.kind} against the plain 3D render it was painted from. Picture 1 is the render: it shows exactly what should stand where. Picture 2 is the painting.`,
+    "The render holds these rooms and pieces, each with the centre of where picture 1 shows it, in percent of the picture from the left edge and from the top edge:",
+    ...lookInventory(place, floor, pad),
+    "Look at picture 2 closely, room by room, against picture 1. List every piece of furniture or other object standing on the floor or the ground in the painting that the render does not have at that place: an extra piece, a second copy of a listed piece, or a listed piece painted somewhere else than where the render shows it. Count it even when it stands right beside a listed piece or against a wall.",
+    "Do not count: small things lying on top of a table, bench, counter, shelf or other listed piece (tools, plates, mugs, candles, a jug); cloaks or tools hung on wall pegs; soot, scorch marks, stains, scuffs, straw, cracks or other wear; a listed piece drawn in another style or colour, a little bigger or a little off its place; walls, doors and windows.",
+    "Also list each listed piece that the painting does not show at its own place (missing, or painted elsewhere).",
+    "Answer with JSON only, no other words, in this shape:",
+    '{"added": [{"what": "a short name", "x": 0, "y": 0, "w": 0, "h": 0, "furniture": true, "beside": "the listed piece it stands next to, or none"}], "missing": [{"what": "the listed piece, in the list\'s words", "x": 0, "y": 0}]}',
+    "For an added thing, x and y are its top-left corner and w and h its width and height, all in percent of picture 2. For a missing piece, x and y are the centre where picture 1 shows it. `furniture` is true for anything a person would call furniture or a fitting (a table, washstand, bedside table, cabinet, wardrobe, chest, shelves, rack, bench, stool, chair, barrel, crate, trough); false for a small loose thing on the floor (a bucket, a sack, a pot, a tool, a little pile of scrap or firewood).",
+    'If nothing was added and nothing is missing, answer {"added": [], "missing": []}.'
+  ].join("\n");
+}
+
+/** The vision model's answer read against the model: `{ added, missing, major, error? }`. Each added thing has its box in squares, its area,
+    its room (zone) and whether it counts (`major`: furniture, or at least LOOK.major of a square); a box mostly inside a listed standing piece
+    is the model's own piece seen twice and is dropped (`same`). Missing pieces count when they name a standing piece of the model. */
+export function judgeLook(place, floor, text, pad = padTo(place)) {
+  const j = lookJson(text);
+  if (!j || typeof j !== "object" || (!Array.isArray(j.added) && !Array.isArray(j.missing))) return { added: [], missing: [], major: 0, error: "The look's answer wasn't JSON in the asked shape." };
+  const num = v => Number.isFinite(+v) ? +v : NaN, sq = (v, n, o) => v / 100 * n - o;
+  const stand = floor.pieces.filter(p => { const k = kindOf(p); return !k.flat && !k.hung && !p.on; });
+  const added = [];
+  for (const t of Array.isArray(j?.added) ? j.added : []) {
+    const x = num(t?.x), y = num(t?.y), w = num(t?.w), h = num(t?.h);
+    if (![x, y, w, h].every(Number.isFinite) || w <= 0 || h <= 0) continue;
+    const box = { x: sq(x, pad.cols, pad.ox), y: sq(y, pad.rows, pad.oy), w: w / 100 * pad.cols, h: h / 100 * pad.rows }, area = box.w * box.h;
+    const covered = stand.reduce((m, p) => m + Math.max(0, Math.min(box.x + box.w, p.x + p.w) - Math.max(box.x, p.x)) * Math.max(0, Math.min(box.y + box.h, p.y + p.h) - Math.max(box.y, p.y)), 0);
+    const zone = roomAt(floor, box.x + box.w / 2, box.y + box.h / 2)?.id ?? "outside", same = covered >= LOOK.inside * area;
+    const furniture = t.furniture === true || t.furniture === "true";
+    added.push({ what: String(t.what ?? "something").slice(0, 80), beside: String(t.beside ?? "").slice(0, 80), box, area: Math.round(area * 100) / 100, zone, furniture, same,
+      major: !same && (furniture || area >= LOOK.major), pct: { x: Math.round(x + w / 2), y: Math.round(y + h / 2) } });
+  }
+  /* a missing piece counts when its words name one of the model's standing pieces, each piece once; one the look also lists as added
+     elsewhere (moved) counts once, with the addition */
+  const seen = new Set(), missing = [];
+  for (const t of Array.isArray(j?.missing) ? j.missing : []) {
+    const x = num(t?.x), y = num(t?.y), what = String(t?.what ?? "").trim().slice(0, 80);
+    if (!what || !Number.isFinite(x) || !Number.isFinite(y)) continue;
+    const piece = pieceNamed(stand, what), counted = !!piece && !seen.has(piece.id ?? piece.label);
+    if (piece) seen.add(piece.id ?? piece.label);
+    const moved = counted && added.some(a => a.major && pieceNamed([piece], a.what));
+    missing.push({ what, pct: { x: Math.round(x), y: Math.round(y) }, piece: piece?.id ?? null, major: counted, moved });
+  }
+  return { added, missing, major: added.filter(x => x.major).length + missing.filter(x => x.major && !x.moved).length };
+}
+
+/** The JSON in a look's answer: a fenced block first, else the widest {...}; null when there is none. */
+export function lookJson(text) {
+  const s = String(text ?? ""), fenced = s.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  for (const c of [fenced?.[1], s.slice(s.indexOf("{"), s.lastIndexOf("}") + 1)]) { if (!c) continue; try { return JSON.parse(c); } catch {} }
+  return null;
+}
+
+/** The model's piece a look's words name, or null: whole words, articles and plurals aside ("washstands" names "a washstand";
+    "bed" doesn't name "a small bedside table"). Words under three letters name nothing. */
+export function pieceNamed(pieces, words) {
+  const norm = w => String(w ?? "").toLowerCase().replace(/[^a-z ]/g, " ").split(/\s+/).filter(x => x && !["a", "an", "the", "of", "with", "and", "on"].includes(x)).map(x => x.replace(/(es|s)$/, (m, g, i, str) => str.length > 4 ? "" : m));
+  const want = norm(words); if (!want.join("").length || want.join("").length < 3) return null;
+  let best = null, bestN = 0;
+  for (const p of pieces) {
+    const have = norm(p.label ?? p.kind), kind = norm(p.kind);
+    /* every word the look used is in the piece's label, or the look's words hold the piece's kind */
+    const n = want.every(w => have.includes(w)) ? want.length + 1 : kind.length && kind.every(k => want.includes(k)) ? 1 : 0;
+    if (n > bestN) { best = p; bestN = n; }
+  }
+  return best;
+}
+
+/** The look's findings as spots for the repaint's edit (as `fixSpots` makes from the pixel check): one a counted added thing. */
+export function lookSpots(place, floor, look) {
+  return (look?.added ?? []).filter(x => x.major).map(x => {
+    const r = floor.rooms.find(q => q.id === x.zone);   /* x.pct is the box's centre in percent of picture 2 */
+    return { zone: x.zone, squares: Math.max(1, Math.round(x.area)), box: x.box, look: true,
+      words: `${x.what}${x.beside && !/^none$/i.test(x.beside) ? ` beside ${x.beside}` : ""} ${r ? `in ${r.label}` : "on the grass outside"}, centred about ${x.pct.x}% from the left and ${x.pct.y}% from the top of the picture, is not in the list` };
+  });
 }

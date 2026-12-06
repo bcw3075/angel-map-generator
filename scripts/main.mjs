@@ -2,8 +2,8 @@
 import { ID, FLAG } from "./ids.mjs";
 import { testSmithy, problems, paintPrompt } from "./place.mjs";
 import { buildPlace, requestPaint } from "./writer.mjs";
-import { pending, answer, noticePaint, showPhoto, expireAsks, afterPaint, checkLeftovers, grantMore, liveGrant } from "./paint.mjs";
-import { judgePixels, bareSquares } from "./check.mjs";
+import { pending, answer, noticePaint, showPhoto, expireAsks, afterPaint, checkLeftovers, grantMore, liveGrant, requestLook, lookAnswer } from "./paint.mjs";
+import { judgePixels, bareSquares, judgeLook } from "./check.mjs";
 
 const OWN_GROUP = "angelMapGenerator";
 
@@ -59,7 +59,7 @@ Hooks.once("ready", () => {
     build: (place = testSmithy(), opts = {}) => buildPlace(place, opts),
     paint: {
       request: (sceneOrId, floor = "ground", opts = {}) => { const s = typeof sceneOrId === "string" ? game.scenes.get(sceneOrId) : sceneOrId; return requestPaint(s, floor, { size: game.settings.get(ID, "paintSize"), ...opts }); },
-      pending, answer, expireAsks, showPhoto: s => showPhoto(typeof s === "string" ? game.scenes.get(s) : s),
+      pending, answer, expireAsks, lookAnswer, look: (s, floor = null, opts = {}) => requestLook(typeof s === "string" ? game.scenes.get(s) : s, floor, opts), judgeLook, showPhoto: s => showPhoto(typeof s === "string" ? game.scenes.get(s) : s),
       check: s => afterPaint(typeof s === "string" ? game.scenes.get(s) : s), grantMore, grant: liveGrant, judgePixels, bareSquares,
       state: id => game.scenes.get(id)?.getFlag(ID, "paint") ?? null
     },

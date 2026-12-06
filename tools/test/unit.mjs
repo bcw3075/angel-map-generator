@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { testSmithy, segments, problems, foundryWalls, foundryLights, paintPrompt, aspectOf, wallOf, placementProblems, deadSpace, whereIn, padTo, useZones, fixPrompt, roomInventory } from "../../scripts/place.mjs";
-import { bareSquares, judgePixels, needsRepaint, bareWords, fixSpots, SAMPLE, LIMITS } from "../../scripts/check.mjs";
+import { standing, testSmithy, segments, problems, foundryWalls, foundryLights, paintPrompt, aspectOf, wallOf, placementProblems, deadSpace, whereIn, padTo, useZones, fixPrompt, roomInventory } from "../../scripts/place.mjs";
+import { bareSquares, judgePixels, needsRepaint, bareWords, fixSpots, SAMPLE, LIMITS, lookPrompt, judgeLook, lookSpots, LOOK, pieceNamed } from "../../scripts/check.mjs";
 import { KINDS } from "../../scripts/catalog.mjs";
 
 let n = 0; const t = (name, f) => { try { f(); n++; } catch (e) { console.error(`FAIL: ${name}`); throw e; } };
@@ -165,5 +165,42 @@ t("ck-2 a door painted over as wall is reported", () => {
   const j2 = judgePixels(place, floor, picture((x, y, i, j) => Math.abs(y - 14) < 0.2 && x >= 2 && x <= 18 ? wallish : plain(x, y, i, j)));
   assert.ok(j2.doors.filter(d => d.likeWall && d.a[1] === 14).length === 2, JSON.stringify(j2.doors));
   assert.equal(LIMITS.allowed, 2);
+});
+t("ck-5 the look: its prompt lists the model's pieces with where the render shows them, and asks for JSON", () => {
+  const p = lookPrompt(place, floor);
+  assert.match(p, /Picture 1 is the render/); assert.match(p, /Picture 2 is the painting/);
+  assert.match(p, /a washstand at about 85% across and 53% down/); assert.match(p, /Outside on the grass: the forge's stone chimney at about 8% across/);
+  assert.match(p, /right beside a listed piece/); assert.match(p, /Answer with JSON only/); assert.ok(p.length < 12000);
+});
+t("ck-5 the look's answer is read against the model: furniture or half a square counts, a box over a listed piece is that piece, moved pieces count", () => {
+  const ans = "Here it is:\n```json\n" + JSON.stringify({ added: [
+    { what: "a washstand", x: 56, y: 62, w: 5, h: 5, furniture: true, beside: "the wall pegs" },   /* beside the pegs: 1 x 0.8 squares, counts */
+    { what: "a bucket", x: 40, y: 50, w: 2, h: 2, furniture: false },                               /* small and loose: minor */
+    { what: "a pile of sacks", x: 30, y: 30, w: 5, h: 5, furniture: false },                       /* 1 x 0.8 = 0.8 of a square: counts */
+    { what: "the bed again", x: 80, y: 73, w: 9, h: 8, furniture: true },                           /* over the model's bed: the same piece */
+    { what: "junk", x: "a", y: 1, w: 1, h: 1 }], missing: [{ what: "a washstand", x: 85, y: 53 }, { what: "a dragon", x: 1, y: 1 }] }) + "\n```";
+  const l = judgeLook(place, floor, ans);
+  assert.equal(l.added.length, 4, "a malformed entry is dropped");
+  assert.deepEqual(l.added.map(x => [x.what, x.zone, x.major]), [["a washstand", "bedroom", true], ["a bucket", "smithy", false], ["a pile of sacks", "smithy", true], ["the bed again", "bedroom", false]]);
+  assert.ok(l.added[3].same);
+  assert.deepEqual(l.missing.map(m => m.major), [true, false], "a missing piece counts only when it is one of the model's");
+  assert.ok(l.missing[0].moved, "the washstand listed as added elsewhere and missing here is one moved piece");
+  assert.equal(l.major, 2, "the moved washstand counts once");
+  assert.match(judgeLook(place, floor, "I see nothing wrong.").error, /wasn't JSON/);
+  assert.match(judgeLook(place, floor, '{"a": 1} and then {"b": 2}').error, /wasn't JSON/);
+  /* short or empty words name nothing; coordinates that aren't numbers are dropped; one piece named twice counts once */
+  const odd = judgeLook(place, floor, JSON.stringify({ added: [], missing: [{ what: "a ", x: 1, y: 1 }, { what: "bed", x: "?", y: 3 }, { what: "the bed", x: 84, y: 77 }, { what: "a bed", x: 84, y: 77 }, { what: "a", x: 2, y: 2 }] }));
+  assert.deepEqual(odd.missing.map(m => [m.what, m.major]), [["a", false], ["the bed", true], ["a bed", false], ["a", false]]);
+  assert.equal(odd.major, 1);
+  assert.equal(pieceNamed(standing(floor), "washstands")?.id, "washstand"); assert.equal(pieceNamed(standing(floor), "the bedside table")?.id, "nightstand");
+  assert.equal(pieceNamed(standing(floor), "a cabinet"), null);
+  assert.equal(judgeLook(place, floor, "Sure:\n```json\n{\"added\": [], \"missing\": []}\n```\nThat's all {done}.").major, 0, "a fenced block is read even with braces around it");
+  assert.equal(judgeLook(place, floor, '{"added": [], "missing": []}').major, 0);
+  const spots = lookSpots(place, floor, l);
+  assert.equal(spots.length, 2); assert.match(spots[0].words, /a washstand beside the wall pegs in the bedroom, centred about 59% from the left and 65% from the top/);
+  assert.ok(!fixPrompt(place, floor, { spots: [], missing: [{ what: "a washstand", pct: { x: 85, y: 53 }, zone: "bedroom" }] }).includes("Something was painted"), "no empty remove list when only a piece moved");
+  const f = fixPrompt(place, floor, { spots, missing: [{ what: "a washstand", pct: { x: 85, y: 53 }, zone: "bedroom" }] });
+  assert.match(f, /a washstand beside the wall pegs in the bedroom.*\(plain worn wooden planks\)/); assert.match(f, /not at their own places.*\n- a washstand, centred about 85% from the left and 53% from the top/);
+  assert.equal(LOOK.major, 0.5);
 });
 console.log(`unit: ${n} passed`);

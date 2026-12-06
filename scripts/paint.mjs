@@ -4,8 +4,8 @@
    hands its path to `answer()`. The painting becomes the floor's background; walls and lights stay as the model made them. */
 import { ID, FLAG } from "./ids.mjs";
 import { requestPaint, upload } from "./writer.mjs";
-import { padTo } from "./place.mjs";
-import { loadCropped, judgePixels, needsRepaint, fixSpots, LIMITS } from "./check.mjs";
+import { padTo, roomAt } from "./place.mjs";
+import { loadCropped, judgePixels, needsRepaint, fixSpots, LIMITS, judgeLook, lookSpots, lookPrompt } from "./check.mjs";
 
 const STALE_MS = 15 * 60 * 1000;   /* an ask nobody answered in 15 minutes is left alone */
 
@@ -15,15 +15,43 @@ export function stale(p) {
   return (p.launch ?? null) !== (game.world.lastPlayed ?? null) || game.time.serverTime - p.at > STALE_MS || p.at > game.time.serverTime + 60000;
 }
 
-/** The oldest waiting ask the bridge hasn't taken yet (`skip`: "sceneId|seq" keys it has), or null. Read by the bridge on its own page; writes nothing. */
-export function pending(skip = []) {
-  const skipped = new Set(skip);
-  const asks = game.scenes.contents.map(s => ({ s, p: s.getFlag(ID, "paint") }))
+/** The oldest waiting ask the bridge hasn't taken yet (`skip`: "sceneId|seq" keys it has), or null. Read by the bridge on its own page; writes nothing.
+    `kinds`: what the bridge can do (bridge 0.8.0 on: ["paint", "look"]); an older bridge passes none and gets paint asks only. */
+export function pending(skip = [], { kinds = ["paint"] } = {}) {
+  const skipped = new Set(skip), flags = kinds.includes("look") ? ["paint", "look"] : ["paint"];
+  const asks = game.scenes.contents.flatMap(s => flags.map(f => ({ s, f, p: s.getFlag(ID, f) })))
     .filter(({ s, p }) => p?.state === "waiting" && !stale(p) && !skipped.has(`${s.id}|${p.seq}`)).sort((a, b) => a.p.at - b.p.at);
   const first = asks[0]; if (!first) return null;
-  const { s, p } = first;
-  return { kind: "paint", sceneId: s.id, seq: p.seq, floor: p.floor, src: p.src, prompt: p.prompt, aspect: p.aspect, size: p.size, world: game.world.id, dir: `worlds/${game.world.id}/${ID}`,
-    grant: liveGrant() };
+  const { s, f, p } = first, dir = `worlds/${game.world.id}/${ID}`;
+  if (f === "look") return { kind: "look", sceneId: s.id, seq: p.seq, floor: p.floor, src: p.src, painted: p.painted, prompt: p.prompt, world: game.world.id, dir };
+  return { kind: "paint", sceneId: s.id, seq: p.seq, floor: p.floor, src: p.src, prompt: p.prompt, aspect: p.aspect, size: p.size, world: game.world.id, dir,
+    grant: liveGrant(), ...(p.look ? { look: p.look, lookSrc: p.lookSrc ?? p.src } : {}) };
+}
+
+/* ---------- a look on its own (0.2.0): the vision model judges a painting already made, without painting (tests, a GM's second opinion) ---------- */
+/** Asks the bridge to look at the floor's latest painting beside its photograph. Its answer lands on the scene's flag `look`. */
+export async function requestLook(scene, floorId = null, { painted = null } = {}) {
+  const st = scene?.getFlag(ID, FLAG), p = scene?.getFlag(ID, "paint"), floor = floorId ?? p?.floor ?? Object.keys(st?.floors ?? {})[0];
+  const place = st?.model, fl = place?.floors.find(f => f.id === floor), photo = st?.floors?.[floor]?.photo;
+  const pic = painted ?? (p?.floor === floor ? p.path : null);
+  if (!fl || !photo || !pic) throw new Error("That scene has no painted floor to look at.");
+  const pad = st.floors[floor].pad ?? padTo(place), seq = Date.now();
+  await scene.update({ [`flags.${ID}.look`]: foundry.data.operators.ForcedReplacement.create({ floor, seq, state: "waiting", src: photo, painted: pic, prompt: lookPrompt(place, fl, pad),
+    at: game.time.serverTime, launch: game.world.lastPlayed ?? null, by: game.user.id }) });
+  return seq;
+}
+/** The bridge's answer to a look: `{ text, model, cost, seconds }` or `{ failed }`. Kept on the flag with what it means (`judgeLook`). */
+export async function lookAnswer(sceneId, seq, result = {}) {
+  if (!game.user.isGM) throw new Error("Only a GM page can take a look.");
+  const scene = game.scenes.get(sceneId), p = scene?.getFlag(ID, "look");
+  if (!p || p.seq !== seq) return { state: "ignored", why: "no such ask" };
+  if (p.state !== "waiting") return { state: "ignored", why: `the ask is ${p.state}` };
+  const st = scene.getFlag(ID, FLAG), place = st?.model, fl = place?.floors.find(f => f.id === p.floor), pad = st?.floors?.[p.floor]?.pad ?? (place ? padTo(place) : null);
+  const meta = { model: String(result.model ?? ""), cost: +result.cost || 0, seconds: +result.seconds || 0, done: Date.now() };
+  if (result.failed || !result.text) { await scene.update({ [`flags.${ID}.look`]: { ...p, state: "failed", reason: String(result.failed ?? "no words came back").slice(0, 300), ...meta } }); return { state: "failed" }; }
+  let judged = null; try { judged = fl ? judgeLook(place, fl, result.text, pad) : null; } catch (e) { judged = { error: `The look's answer couldn't be read: ${e.message}` }; }
+  await scene.update({ [`flags.${ID}.look`]: { ...p, state: "done", text: String(result.text).slice(0, 20000), judged, ...meta } });
+  return { state: "looked" };
 }
 
 /* ---------- the hourly guard's override (Rhea, 2026-12-06, 10:00 AM: "there should be a way to override it if we are doing alot of work on a map") ----------
@@ -63,7 +91,9 @@ export async function answer(sceneId, seq, result = {}) {
   const scene = game.scenes.get(sceneId), p = scene?.getFlag(ID, "paint");
   if (!p || p.seq !== seq) return { state: "ignored", why: "no such ask" };
   if (p.state !== "waiting") return { state: "ignored", why: `the ask is ${p.state}` };
-  const meta = { model: String(result.model ?? ""), cost: +result.cost || 0, seconds: +result.seconds || 0 };
+  const meta = { model: String(result.model ?? ""), cost: +result.cost || 0, seconds: +result.seconds || 0,
+    /* 0.2.0: the vision model's words about the painting (bridge 0.8.0 on), read by the check (afterPaint) */
+    ...(result.look ? { look: result.look.failed ? { failed: String(result.look.failed).slice(0, 300), model: String(result.look.model ?? "") } : { text: String(result.look.text ?? "").slice(0, 20000), model: String(result.look.model ?? ""), cost: +result.look.cost || 0 } } : {}) };
   if (result.failed || !result.path) {
     await scene.update({ [`flags.${ID}.paint`]: { ...p, state: "failed", reason: String(result.failed ?? "no picture came back").slice(0, 300), ...(result.limit === "hour" ? { limit: "hour" } : {}), ...meta, done: Date.now() } });
     return { state: "failed" };
@@ -84,7 +114,9 @@ export async function expireAsks() {
   if (!game.users.activeGM?.isSelf) return 0;
   let n = 0;
   for (const s of game.scenes.contents) {
-    const p = s.getFlag(ID, "paint"); if (p?.state !== "waiting" || !stale(p)) continue;
+    const p = s.getFlag(ID, "paint"), l = s.getFlag(ID, "look");
+    if (l?.state === "waiting" && stale(l)) { await s.update({ [`flags.${ID}.look.state`]: "failed", [`flags.${ID}.look.reason`]: "No bridge answered the look in 15 minutes (looks need bridge 0.8.0 or later).", [`flags.${ID}.look.done`]: Date.now() }); n++; }
+    if (p?.state !== "waiting" || !stale(p)) continue;
     await s.update({ [`flags.${ID}.paint`]: { ...p, state: "failed", reason: "No painter answered in 15 minutes. Is the Foundry bridge running, with the painter's key on the server?", done: Date.now() } }); n++;
   }
   return n;
@@ -123,31 +155,44 @@ export async function afterPaint(scene) {
     }
     /* a painting checked long after it came back (its GM's page was away) is judged and kept, never repainted unasked */
     const fresh = Date.now() - (p.done ?? 0) < 3600e3;
-    const j = judgePixels(place, floor, px), round = p.round ?? 1, again = needsRepaint(j) && round < 2 && fresh;
-    /* after the repaint, the better of the two (fewer squares in runs) is kept */
-    const keepFirst = round >= 2 && p.first?.path && p.first.runs < j.runs, keep = keepFirst ? p.first.path : path;
+    const j = judgePixels(place, floor, px), round = p.round ?? 1;
+    /* 0.2.0: the vision model's look (bridge 0.8.0 on) sees pieces added beside listed ones and pieces moved, which the pixels can't */
+    let lk = null;
+    if (p.look?.text) { try { lk = judgeLook(place, floor, p.look.text, pad ?? padTo(place)); } catch (e) { lk = { added: [], missing: [], major: 0, error: `couldn't be read (${e.message})` }; } }
+    /* a look that failed, wasn't read or came from no bridge counts as no look: it neither passes nor fails the painting */
+    const looked = !!lk && !lk.error, major = looked ? lk.major : 0;
+    const again = (needsRepaint(j) || major > 0) && round < 2 && fresh;
+    /* after the repaint, the better of the two is kept: a counted piece weighs as much as four doubtful squares */
+    const score = j.runs + 4 * major, both = looked && p.first?.looked;   /* compare by the look only when both paintings had one */
+    const keepFirst = round >= 2 && p.first?.path && (both ? p.first.score < score : p.first.runs < j.runs), keep = keepFirst ? p.first.path : path;
     const check = { round, flagged: j.flagged.length, runs: j.runs, allowed: LIMITS.allowed, likeWall: j.likeWall, squares: j.squares, path, kept: keepFirst ? "first" : "this", at: Date.now(),
-      spots: j.flagged.slice(0, 40).map(q => [q.x, q.y]), ...(round >= 2 && p.first ? { first: p.first } : {}) };
+      spots: j.flagged.slice(0, 40).map(q => [q.x, q.y]), score,
+      look: looked ? { major, added: lk.added.map(x => ({ what: x.what, zone: x.zone, area: x.area, furniture: x.furniture, major: x.major, same: x.same, pct: x.pct })), missing: lk.missing, cost: p.look.cost ?? 0 }
+        : { none: lk?.error ? `the look's answer ${lk.error.replace(/^The look's answer /, "")}` : p.look?.failed ? `the look failed: ${String(p.look.failed).slice(0, 200)}` : "no look (a bridge before 0.8.0)" },
+      ...(round >= 2 && p.first ? { first: p.first } : {}) };
     const level = scene.levels.contents[0], show = async f => { const src = f === p.path ? `${f}?v=${p.seq}` : f; if (level.background?.src !== src) await level.update({ background: { ...level.toObject().background, src } }); };
     const doors = j.likeWall ? ` ${j.likeWall} door or window square(s) look like solid wall.` : "";
     /* this painting (cropped) goes on the level now, so the map is right whatever happens to a repaint */
     await show(keep);
     if (again) {
-      const spots = fixSpots(place, floor, j.flagged, pad ?? padTo(place));
+      const pd = pad ?? padTo(place), spots = [...fixSpots(place, floor, j.flagged, pd), ...(looked ? lookSpots(place, floor, lk) : [])];
+      const missing = (looked ? lk.missing : []).filter(m => m.major).map(m => ({ ...m, zone: roomAt(floor, m.pct.x / 100 * pd.cols - pd.ox, m.pct.y / 100 * pd.rows - pd.oy)?.id }));
       try {
         /* the new ask replaces the paint flag whole; round 1's check travels in `first`. The repaint edits this painting (as it came back,
            uncropped, so its shape matches the ask) at the flagged spots: a fresh painting of the photograph made new mistakes (0.1.1 live) */
-        await requestPaint(scene, p.floor, { size: p.size, round: 2, first: { path, runs: j.runs, check: { ...check, kept: "repainting" } }, fix: { src: p.path, spots } });
-        ui.notifications.warn(`${scene.name}: ${j.runs} squares of bare floor came back with something painted on them. Asking the painter to clear those spots (about ${(p.cost || 0.034).toFixed(3)} dollars).${doors}`);
+        await requestPaint(scene, p.floor, { size: p.size, round: 2, first: { path, runs: j.runs, score, looked, check: { ...check, kept: "repainting" } }, fix: { src: p.path, spots, missing } });
+        const what = [needsRepaint(j) ? `${j.runs} squares of bare floor came back with something painted on them` : "", major ? `the look found ${major} piece(s) added or moved (${[...(lk.added.filter(x => x.major).map(x => x.what)), ...(lk.missing.filter(x => x.major && !x.moved).map(x => `${x.what} moved`))].join(", ")})` : ""].filter(Boolean).join(", and ") || "the painting needs fixing";
+        ui.notifications.warn(`${scene.name}: ${what}. Asking the painter to fix those spots (about ${(p.cost || 0.034).toFixed(3)} dollars).${doors}`);
         await scene.update({ [`flags.${ID}.${FLAG}.floors.${p.floor}.painted`]: path });
         return { repainting: true, ...check };
       } catch (e) { check.repaintFailed = String(e.message).slice(0, 200); }
     }
     await scene.update({ [`flags.${ID}.paint.check`]: check, [`flags.${ID}.${FLAG}.floors.${p.floor}.painted`]: keep });
-    if (check.repaintFailed) { ui.notifications.warn(`${scene.name}: ${j.runs} doubtful squares, and the repaint couldn't be asked (${check.repaintFailed}); this painting is kept.${doors}`); return check; }
-    if (round >= 2) ui.notifications.info(`${scene.name}: the repaint has ${j.runs} doubtful squares against ${p.first?.runs ?? "?"} before; kept the ${keepFirst ? "first" : "second"} painting.${doors}`);
-    else if (needsRepaint(j)) ui.notifications.warn(`${scene.name}: ${j.runs} doubtful squares, but this painting came back over an hour ago, so it is kept without a repaint (paint it again from the API if you want).${doors}`);
-    else ui.notifications.info(`${scene.name}: the painting matches the model (${j.runs} doubtful squares, up to ${LIMITS.allowed} allowed).${doors}`);
+    if (check.repaintFailed) { ui.notifications.warn(`${scene.name}: ${j.runs} doubtful squares${major ? ` and ${major} piece(s) added or moved` : ""}, and the repaint couldn't be asked (${check.repaintFailed}); this painting is kept.${doors}`); return check; }
+    const lookWords = looked ? (major ? ` The look found ${major} piece(s) added or moved.` : " The look found nothing added or moved.") : ` (${check.look.none}.)`;
+    if (round >= 2) ui.notifications.info(`${scene.name}: the repaint has ${j.runs} doubtful squares and ${major} piece(s) added or moved, against ${p.first?.runs ?? "?"} squares before; kept the ${keepFirst ? "first" : "second"} painting.${doors}`);
+    else if (needsRepaint(j) || major) ui.notifications.warn(`${scene.name}: ${j.runs} doubtful squares.${lookWords} This painting came back over an hour ago, so it is kept without a repaint (paint it again from the API if you want).${doors}`);
+    else ui.notifications.info(`${scene.name}: the painting matches the model (${j.runs} doubtful squares, up to ${LIMITS.allowed} allowed).${lookWords}${doors}`);
     return check;
   } finally { checking.delete(k); }
 }

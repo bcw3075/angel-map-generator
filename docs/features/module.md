@@ -19,7 +19,7 @@ The module itself: its setting, its hooks, the left-bar button and the API other
 - `ready`: on GM pages, `expireAsks` every minute (it acts only on the active GM's page), and `checkLeftovers` once (a painting that came back while the asking GM's page was away is checked now).
 - The button (GM only) opens a dialog: build the test building, with a tick box to paint it; the cost line follows the setting.
 - `updateScene`: tells each GM page how a painting went (`noticePaint`).
-- `ready`: `game.modules.get("angel-map-generator").api`: `version`, `testPlace()`, `problems(place)`, `paintPrompt(place)`, `build(place, { paint, size, view })`, `paint` (its `request(scene, floor)`, `pending(skip)`, `answer(sceneId, seq, result)`, `expireAsks()`, `showPhoto(scene)`, `state(sceneId)`, and since 0.1.1 `check(scene)` (the check after painting), `grantMore()`, `grant()`, `judgePixels`, `bareSquares`), `place(sceneId)`.
+- `ready`: `game.modules.get("angel-map-generator").api`: `version`, `testPlace()`, `problems(place)`, `paintPrompt(place)`, `build(place, { paint, size, view })`, `paint` (its `request(scene, floor)`, `pending(skip)`, `answer(sceneId, seq, result)`, `expireAsks()`, `showPhoto(scene)`, `state(sceneId)`, and since 0.1.1 `check(scene)` (the check after painting), `grantMore()`, `grant()`, `judgePixels`, `bareSquares`, and since 0.2.0 `look(scene, floor, { painted })` (a look on its own), `lookAnswer(sceneId, seq, result)` (the bridge's answer to it), `judgeLook`; `pending(skip, { kinds })`), `place(sceneId)`.
 
 ## Checks
 - (md-1) {live} The module loads in PF2 Test with no console error on the bridge's page, Angel's and Test Player's; `api` is there; the setting shows in Configure Settings.
