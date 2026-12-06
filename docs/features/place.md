@@ -28,4 +28,5 @@ The place model: a built place as plain data, and everything derived from it (wa
 ## Traps
 
 ## Open items
+- Seen live 2026-12-06: Nano Banana 2.1 answered 1152 x 928 for 5:4 at 1K (1.241, not 1.25); stretched over 2000 x 1600 it is 0.7% off and the walls still met the painting. Bigger places with other ratios may drift more: check at 0.4.0.
 - A map whose shape is none of the image model's aspect ratios comes back stretched to fit (`aspectOf` picks the nearest). The test building is 5:4; later kinds of place pad the photograph to the ratio and crop the painting back.

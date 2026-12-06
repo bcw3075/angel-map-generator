@@ -5,7 +5,7 @@ What a release did not prove, until it is checked live or dropped. Change record
 `verified <date> in <version>: <text>. Seen: <what was seen>` or `dropped <date>: <text>. Why: <reason>`.
 The gate counts the open ones; above the limit in `.modtools.json` a release must close some.
 
-- (u-1) [0.1.0] open: Google's Interactions API answer shape for an image edit (the painter reads model_output image blocks; only the stand-in has been seen)
-- (u-2) [0.1.0] open: ForcedReplacement as the value of a flags path in scene.update (v14) replaces the paint flag whole
+- (u-1) [0.1.0] verified 2026-12-06 in 0.1.0: Google's Interactions API answer shape for an image edit (the painter reads model_output image blocks; only the stand-in has been seen). Seen: two live paintings read and written by bridge 0.6.0 (19 s and 13 s, $0.0336 each)
+- (u-2) [0.1.0] verified 2026-12-06 in 0.1.0: ForcedReplacement as the value of a flags path in scene.update (v14) replaces the paint flag whole. Seen: a new ask on a scene whose flag held a failed answer left none of its keys (reason, model, cost, done)
 - (u-3) [0.1.0] open: The module's own control group (notes layer, Select tool) in a world without Survey Sheet, e.g. Darkmoon Vale
 - (u-4) [0.1.0] open: Two floors of one building lining up after painting, night with a baked daylight painting, and a large place (the brief's sample tests, before 0.4.0 and 0.5.0)
