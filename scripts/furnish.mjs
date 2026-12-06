@@ -4,7 +4,7 @@
    door's squares, nothing tall against a window, and every door, every piece's use side and the room's middle still reachable by a token
    one square wide. The seed only breaks ties, so the same shell and seed always give the same rooms. Pure logic, no Foundry globals.
    Rhea's rule above all (2026-12-06, 11:43 AM): realism. Every room's list is what that kind of room in a village of that means would hold. */
-import { kindOf } from "./catalog.mjs";
+import { kindOf, clearShare } from "./catalog.mjs";
 import { problems, placementProblems, roomAt } from "./place.mjs";
 
 /* ---------- what each kind of room holds, as data ----------
@@ -36,6 +36,8 @@ export const PURPOSES = {
     /* the open floor of a big room: a second place to work, kept off the lanes (Rhea, 4:09 PM: "some rooms look a little sparse for their size") */
     middle: [
       { id: "slack-tub", kind: "barrel", label: "a slack tub of water for quick quenching", at: "free", w: 0.8, h: 0.8, z: 2.5, color: "#5a4a38", water: true, group: "smith", want: { near: ["stump", 0.6] }, minArea: 40 },
+      { id: "tool-tub", kind: "bucket", label: "a bucket of tongs and punches beside the anvil", at: "free", w: 0.6, h: 0.6, z: 2.5, color: "#4b4038", group: "smith", want: { near: ["stump", 0.5], far: ["slack-tub", 0.3] }, minArea: 50 },
+      { id: "second-stump", kind: "stump", label: "a small swage block on a stump", at: "free", w: 0.8, h: 0.8, z: 2, color: "#6a4a2c", want: { near: ["vise-bench", 1.5] }, minArea: 90 },
       { id: "vise-bench", kind: "bench", label: "a heavy bench with a leg vise", at: "free", w: 2, h: 0.9, z: 3, color: C.wood, want: { far: ["forge", 3], near: ["bench", 4] }, surface: "a leg vise, files, a rasp and a half-made hinge", minArea: 60 },
       { id: "bar-trestle", kind: "barstock", label: "lengths of iron bar laid across a pair of trestles", at: "free", w: 2, h: 0.8, z: 2.5, color: "#4b4038", want: { far: ["forge", 3], near: ["vise-bench", 3] }, minArea: 90 },
       { id: "wheel", kind: "wheel", label: "a cart wheel waiting for its iron tyre", at: "free", w: 1.3, h: 1.3, z: 0.6, color: "#6a4a2c", want: { far: ["forge", 2.5] }, minArea: 80 }
@@ -67,7 +69,9 @@ export const PURPOSES = {
     middle: [
       { id: "fireside-chair", kind: "chair", label: "a chair by the fire", at: "free", w: 0.6, h: 0.6, z: 3, color: C.mid, want: { near: ["hearth", 1.2] }, minArea: 30 },
       { id: "work-table", kind: "desk", label: "a work table for preparing food", at: "wall", w: 1.6, h: 0.8, z: 2.5, color: "#8a5e38", want: { near: ["shelves", 2], window: "under" }, surface: "a chopping board, onions, a knife and a crock", minArea: 45 },
-      { id: "spinning-wheel", kind: "wheel", label: "a spinning wheel with its stool", at: "free", w: 1.0, h: 0.8, z: 3, color: "#6a4a2c", want: { far: ["table", 1.5], near: ["hearth", 4] }, minArea: 60 }
+      { id: "spinning-wheel", kind: "wheel", label: "a spinning wheel with its stool", at: "free", w: 1.0, h: 0.8, z: 3, color: "#6a4a2c", want: { far: ["table", 1.5], near: ["hearth", 4] }, minArea: 60 },
+      { id: "churn", kind: "bucket", label: "a butter churn", at: "free", w: 0.6, h: 0.6, z: 3, color: "#7a5a3a", want: { near: ["work-table", 0.8] }, minArea: 50 },
+      { id: "door-bench", kind: "bench", label: "a bench by the door for boots", at: "wall", w: 1.6, h: 0.6, z: 2, color: C.wood, want: { near: ["frontdoor", 1.5] }, minArea: 55 },
     ],
     fill: [
       { kind: "barrel", label: "a barrel of flour", w: 0.8, h: 0.8, z: 3, color: "#7a5a3a" },
@@ -118,7 +122,10 @@ export const PURPOSES = {
     ],
     middle: [
       { id: "display-3", kind: "table", label: "a display table of goods", at: "free", w: 1.6, h: 1.0, z: 2.5, color: "#8a5e38", want: { far: ["display-1", 2], near: ["counter", 5] }, surface: "candles, soap, a coil of rope and a few lamps", minArea: 70 },
-      { id: "apple-barrel", kind: "barrel", label: "an open barrel of apples", at: "free", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", want: { near: ["frontdoor", 3] }, minArea: 60 }
+      { id: "apple-barrel", kind: "barrel", label: "an open barrel of apples", at: "free", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", want: { near: ["frontdoor", 3] }, minArea: 60 },
+      { id: "broom-barrel", kind: "barrel", label: "a barrel of brooms and walking sticks", at: "free", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", want: { near: ["display-2", 1.5] }, minArea: 70 },
+      { id: "grain-sacks", kind: "sack", label: "open sacks of grain and beans for sale", at: "free", w: 1.4, h: 0.8, z: 2, color: "#b49a6a", want: { near: ["counter", 2] }, minArea: 70 },
+      { id: "customer-bench", kind: "bench", label: "a bench for waiting customers", at: "wall", w: 1.8, h: 0.6, z: 2, color: C.wood, want: { near: ["frontdoor", 2.5] }, minArea: 80 },
     ],
     fill: [
       { kind: "barrel", label: "a barrel of salt fish", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" },
@@ -439,7 +446,7 @@ export function furnish(shell, { seed = 1 } = {}) {
 }
 const roomToFight = (r, pieces, margin = 1) => {
   let clear = 0; for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) if (!pieces.some(q => stands(q) && hits(q, { x, y, w: 1, h: 1 }))) clear++;
-  return clear >= (/store|pantry/.test(r.purpose) ? 1 / 3 : 1 / 2) * r.w * r.h + margin;
+  return clear >= clearShare(r) * r.w * r.h + margin;
 };
 /** Bare corners and bare wall stretches (place.mjs `deadSpace`'s own measure), as boxes a filler should touch. */
 function bareSpots(floor, r, pieces) {

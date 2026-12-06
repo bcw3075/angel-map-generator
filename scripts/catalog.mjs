@@ -42,3 +42,6 @@ export const KINDS = {
 
 /** The catalogue entry of a piece (an unknown kind is a plain low box). */
 export const kindOf = p => KINDS[p.kind] ?? { tall: (p.z ?? 0) > 3, shape: "box" };
+
+/** The share of a room's squares kept fully clear for a fight: two fifths (Rhea, 2026-12-06, 4:19 PM, card "Two-fifths clear"), a third in store rooms. */
+export const clearShare = r => /store|pantry/.test(r.purpose) ? 1 / 3 : 2 / 5;

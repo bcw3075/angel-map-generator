@@ -1,7 +1,7 @@
 /* The place model: one built place as plain data, in grid squares (5 ft each), with the map's top-left corner at (0, 0).
    Pure logic, no Foundry globals: the unit tests run it in plain Node. Everything Foundry gets (walls, doors, windows,
    lights) and everything the picture shows comes from this model; the painting is only ever judged against it (check.mjs), never read for geometry. */
-import { kindOf } from "./catalog.mjs";
+import { kindOf, clearShare } from "./catalog.mjs";
 
 export const SCHEMA = 2;   /* 2 (0.1.1): pieces carry kind, id and face; doors are leaves; lights name their fixture */
 export const SQ_FT = 5;
@@ -212,11 +212,11 @@ export function placementProblems(place, floor = place.floors[0]) {
   for (const p of stand) for (const z of useZones(p)) for (const q of stand) if (q !== p && !sameGroup(p, q) && hits(q, z)) bad.push(`${name(q)} stands in the clear floor ${name(p)} needs.`);
   for (const o of doors) for (const sq of openingSquares(o)) for (const q of stand) if (hits(q, sq)) bad.push(`${name(q)} stands in front of ${o.label ?? "a door"}.`);
   for (const o of windows) for (const sq of openingSquares(o)) for (const q of stand) if (kindOf(q).tall && hits(q, sq)) bad.push(`${name(q)} is tall and stands against a window at ${o.a}.`);
-  /* room to fight: at least half a room's squares fully clear (a third in store rooms) */
+  /* room to fight: at least two fifths of a room's squares fully clear (a third in store rooms) */
   for (const r of floor.rooms) {
     let clear = 0;
     for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) if (!stand.some(q => hits(q, { x, y, w: 1, h: 1 }))) clear++;
-    const need = (/store|pantry/.test(r.purpose) ? 1 / 3 : 1 / 2) * r.w * r.h;
+    const need = clearShare(r) * r.w * r.h;
     if (clear < need) bad.push(`${r.label} has only ${clear} clear squares of ${r.w * r.h}.`);
   }
   return [...bad, ...deadSpace(floor)];
