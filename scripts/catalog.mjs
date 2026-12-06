@@ -32,7 +32,10 @@ export const KINDS = {
   washstand: { tall: false, use: "front", clear: 1, shape: "washstand", surface: true },
   pegs:      { tall: false, hung: true, shape: "pegs" },
   candle:    { tall: false, on: true, shape: "candle", plural: "candles" },
-  woodpile:  { tall: false, shape: "woodpile", outside: true }
+  woodpile:  { tall: false, shape: "woodpile", outside: true },
+  counter:   { tall: false, use: "front", clear: 1, shape: "counter",  surface: true },
+  stool:     { tall: false, shape: "stool",    round: true },
+  sack:      { tall: false, shape: "sack",     plural: "sacks" }
 };
 
 /** The catalogue entry of a piece (an unknown kind is a plain low box). */

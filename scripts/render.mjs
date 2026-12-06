@@ -56,10 +56,11 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       else { const py = head === "s" ? H - fw - pil : fw; rect(fw + n * 0.1, py + n * 0.05, W - 2 * fw - n * 0.2, pil - n * 0.1, "#fbf8ef");
         const by = head === "s" ? fw : fw + (H - 2 * fw) * 0.38; rect(fw, by, W - 2 * fw, (H - 2 * fw) * 0.62, blanket); }
       break; }
-    case "table": case "nightstand": case "sideboard": case "bench": case "washstand": {
+    case "table": case "nightstand": case "sideboard": case "bench": case "washstand": case "counter": {
       grain(long); border();
       if (k.shape === "sideboard") line(0, p.face === "n" ? n * 0.08 : H - n * 0.08, W, p.face === "n" ? n * 0.08 : H - n * 0.08, "#3b2a1a", n * 0.06);
       if (k.shape === "bench") { /* a vise at one end */ rect(W - n * 0.35, H * 0.15, n * 0.25, H * 0.35, "#3a3b3e"); }
+      if (k.shape === "counter") { /* a thick front board on the customers' side */ const b = n * 0.1; p.face === "n" ? rect(0, 0, W, b, shade(col, 0.7)) : p.face === "s" ? rect(0, H - b, W, b, shade(col, 0.7)) : p.face === "w" ? rect(0, 0, b, H, shade(col, 0.7)) : rect(W - b, 0, b, H, shade(col, 0.7)); }
       if (k.shape === "washstand") { disc(W / 2, H / 2, Math.min(W, H) * 0.3, shade(col, 0.75)); }
       break; }
     case "chair": {
@@ -85,11 +86,15 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       break; }
     case "crate": {
       border(dark, n * 0.08); line(0, 0, W, H, dark, n * 0.07); line(W, 0, 0, H, dark, n * 0.07); break; }
-    case "barrel": case "stump": case "bucket": {
+    case "barrel": case "stump": case "bucket": case "stool": {
       g.clearRect(0, 0, W, H); disc(W / 2, H / 2, W / 2, dark); disc(W / 2, H / 2, W / 2 - n * 0.06, col);
       if (k.shape === "barrel") { g.strokeStyle = "#2d2a26"; g.lineWidth = n * 0.035; g.beginPath(); g.arc(W / 2, H / 2, W / 2 - n * 0.1, 0, Math.PI * 2); g.stroke(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; line(W / 2, H / 2, W / 2 + Math.cos(a) * W * 0.4, H / 2 + Math.sin(a) * W * 0.4, dark, 1); } }
       if (k.shape === "stump") for (let i = 1; i < 4; i++) { g.strokeStyle = dark; g.lineWidth = 1.5; g.beginPath(); g.arc(W / 2, H / 2, (W / 2) * i / 4, 0, Math.PI * 2); g.stroke(); }
       if (k.shape === "bucket") { disc(W / 2, H / 2, W / 2 - n * 0.1, "#4f6f80"); line(W * 0.1, H * 0.9, W * 0.95, -H * 0.2, "#c9a86a", n * 0.06); }
+      break; }
+    case "sack": { g.clearRect(0, 0, W, H); const m = Math.max(1, Math.round((long ? W : H) / (n * 0.55)));
+      for (let i = 0; i < m; i++) { const cx = long ? W * (i + 0.5) / m : W / 2, cy = long ? H / 2 : H * (i + 0.5) / m, rx = (long ? W / m : W) * 0.46, ry = (long ? H : H / m) * 0.46;
+        g.fillStyle = dark; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = col; g.beginPath(); g.ellipse(cx, cy, rx - n * 0.04, ry - n * 0.04, 0, 0, Math.PI * 2); g.fill(); disc(cx, cy - ry * 0.55, n * 0.05, dark); }
       break; }
     case "trough": { border(dark, n * 0.12); rect(n * 0.12, n * 0.12, W - n * 0.24, H - n * 0.24, "#3d6f86"); break; }
     case "coal": { border(dark, n * 0.1); for (let i = 0; i < 40; i++) disc(n * 0.15 + r() * (W - n * 0.3), n * 0.15 + r() * (H - n * 0.3), n * (0.04 + r() * 0.05), r() > .5 ? "#2b2b2b" : "#0d0d0d"); break; }
@@ -186,6 +191,11 @@ export function buildScene(place, floor, doc = globalThis.document) {
     const w = p.w * F, d = p.h * F, x = (p.x + p.w / 2) * F, z = (p.y + p.h / 2) * F, hgt = Math.max(0.05, p.z - base);
     if (k.round || k.shape === "candle") {
       const c = new T.Mesh(new T.CylinderGeometry(w / 2, w / 2, hgt, 28), [side, top, side]); c.position.set(x, base + hgt / 2, z); c.castShadow = c.receiveShadow = !k.flat; scene.add(c);
+    } else if (k.shape === "sack") {
+      /* one squashed ball per bag, along the piece's long side */
+      const long = p.w >= p.h, m = Math.max(1, Math.round((long ? p.w : p.h) / 0.55)), cloth = mat(p.color ?? "#b49a6a", { roughness: 0.95 });
+      for (let i = 0; i < m; i++) { const b = new T.Mesh(new T.SphereGeometry(0.5, 18, 12), cloth), bw = long ? w / m : w, bd = long ? d : d / m;
+        b.scale.set(bw * 0.95, hgt, bd * 0.95); b.position.set(x - w / 2 + (long ? bw * (i + 0.5) : w / 2), base + hgt / 2, z - d / 2 + (long ? d / 2 : bd * (i + 0.5))); b.castShadow = b.receiveShadow = true; scene.add(b); }
     } else if (k.shape === "anvil") {
       /* a body and a horn, dark iron */
       const iron = mat("#2e3033", { roughness: 0.5, metalness: 0.3 }), long = p.w >= p.h;

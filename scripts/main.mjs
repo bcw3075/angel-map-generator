@@ -1,6 +1,7 @@
 /* Angel's Map Generator: settings, hooks, the left-bar buttons and the API. */
 import { ID, FLAG } from "./ids.mjs";
 import { testSmithy, problems, paintPrompt } from "./place.mjs";
+import { furnish, furnishProblems, smithyShell, houseShell, shopShell } from "./furnish.mjs";
 import { buildPlace, requestPaint } from "./writer.mjs";
 import { pending, answer, noticePaint, showPhoto, expireAsks, afterPaint, checkLeftovers, grantMore, liveGrant, requestLook, lookAnswer } from "./paint.mjs";
 import { judgePixels, bareSquares, judgeLook } from "./check.mjs";
@@ -33,16 +34,29 @@ function addButtons(controls) {
     tools: { select: { name: "select", title: "Select", icon: "fa-solid fa-expand", order: 1 }, ...tools } };
 }
 
+/* the test buildings (0.2.0): the three fixed shells the furnishing engine fills (Rhea, 2026-12-06, 11:42 AM), and the hand-placed 0.1.1 smithy */
+const BUILDINGS = {
+  smithy: { label: "Smithy with the smith's home (furnished by the generator)", make: seed => furnish(smithyShell(testSmithy()), { seed }) },
+  house: { label: "Village house (furnished by the generator)", make: seed => furnish(houseShell(), { seed }) },
+  shop: { label: "Village shop with the shopkeeper's rooms (furnished by the generator)", make: seed => furnish(shopShell(), { seed }) },
+  hand: { label: "Smithy, hand-placed (the 0.1.1 test building)", make: () => testSmithy() }
+};
+
 async function buildDialog() {
   const size = game.settings.get(ID, "paintSize"), cents = size === "2K" ? 5 : 3.4;
   const data = await foundry.applications.api.DialogV2.input({
     window: { title: "Angel's Map Generator" },
-    content: `<p>Build the test building (a smithy with the smith's home) as a new scene in the "Angel's Map Generator" folder: the 3D photograph, walls, doors, windows and lights.</p>
+    content: `<p>Build a test building as a new scene in the "Angel's Map Generator" folder: the 3D photograph, walls, doors, windows and lights.</p>
+      <label style="display:flex;gap:.5em;align-items:center">Building <select name="building">${Object.entries(BUILDINGS).map(([k, b]) => `<option value="${k}">${b.label}</option>`).join("")}</select></label>
+      <label style="display:flex;gap:.5em;align-items:center">Layout number <input type="number" name="seed" value="1" min="1" step="1" style="width:5em"> <span style="opacity:.7">(another number gives another sensible layout of the same building)</span></label>
       <label style="display:flex;gap:.5em;align-items:center"><input type="checkbox" name="paint" checked> Paint it in the finished style (about ${cents} cents, through the bridge, ${size}; the painting is checked against the model, and painted once more if something was added)</label>`,
     ok: { label: "Build" }, rejectClose: false });
   if (!data) return;
-  ui.notifications.info("Building the test building...");
-  const r = await buildPlace(testSmithy(), { paint: !!data.paint, size });
+  const b = BUILDINGS[data.building] ?? BUILDINGS.smithy, place = b.make(Math.max(1, Math.round(Number(data.seed) || 1)));
+  const left = place.furnished ? [...place.furnished.missed, ...place.furnished.skipped] : [];
+  if (left.length) ui.notifications.warn(`Left out of the layout: ${left.join("; ")}.`);
+  ui.notifications.info(`Building ${b.label.replace(/ \(.*\)$/, "").toLowerCase()}...`);
+  const r = await buildPlace(place, { paint: !!data.paint, size });
   ui.notifications.info(`Built "${r.name}": ${r.walls} walls, ${r.lights} lights.${data.paint ? " The painting is on its way (about half a minute); if no painter answers in 15 minutes you'll be told." : ""}`);
 }
 
@@ -56,6 +70,7 @@ Hooks.once("ready", () => {
   game.modules.get(ID).api = {
     version: game.modules.get(ID).version,
     testPlace: testSmithy, problems, paintPrompt,
+    furnish, furnishProblems, shells: { smithy: () => smithyShell(testSmithy()), house: houseShell, shop: shopShell }, buildings: Object.fromEntries(Object.entries(BUILDINGS).map(([k, b]) => [k, b.make])),
     build: (place = testSmithy(), opts = {}) => buildPlace(place, opts),
     paint: {
       request: (sceneOrId, floor = "ground", opts = {}) => { const s = typeof sceneOrId === "string" ? game.scenes.get(sceneOrId) : sceneOrId; return requestPaint(s, floor, { size: game.settings.get(ID, "paintSize"), ...opts }); },

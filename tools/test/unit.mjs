@@ -4,7 +4,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { standing, testSmithy, segments, problems, foundryWalls, foundryLights, paintPrompt, aspectOf, wallOf, placementProblems, deadSpace, whereIn, padTo, useZones, fixPrompt, roomInventory } from "../../scripts/place.mjs";
 import { bareSquares, judgePixels, needsRepaint, bareWords, fixSpots, SAMPLE, LIMITS, lookPrompt, judgeLook, lookSpots, LOOK, pieceNamed } from "../../scripts/check.mjs";
-import { KINDS } from "../../scripts/catalog.mjs";
+import { KINDS, kindOf } from "../../scripts/catalog.mjs";
+import { furnish, furnishProblems, reachable, smithyShell, houseShell, shopShell, PURPOSES } from "../../scripts/furnish.mjs";
 
 let n = 0; const t = (name, f) => { try { f(); n++; } catch (e) { console.error(`FAIL: ${name}`); throw e; } };
 const dir = new URL("../../scripts/", import.meta.url);
@@ -202,5 +203,38 @@ t("ck-5 the look's answer is read against the model: furniture or half a square 
   const f = fixPrompt(place, floor, { spots, missing: [{ what: "a washstand", pct: { x: 85, y: 53 }, zone: "bedroom" }] });
   assert.match(f, /a washstand beside the wall pegs in the bedroom.*\(plain worn wooden planks\)/); assert.match(f, /not at their own places.*\n- a washstand, centred about 85% from the left and 53% from the top/);
   assert.equal(LOOK.major, 0.5);
+});
+
+/* fu-1: the furnishing engine on the three fixed shells, over many layout numbers */
+const SHELLS = { smithy: () => smithyShell(testSmithy()), house: houseShell, shop: shopShell };
+t("fu-1 every shell is sound bare", () => { for (const [k, f] of Object.entries(SHELLS)) assert.deepEqual(problems(f()).filter(x => !/bare|corner/.test(x)), [], k); });
+t("fu-1 every layout keeps every rule (seeds 1 to 12)", () => {
+  for (const [k, f] of Object.entries(SHELLS)) for (let seed = 1; seed <= 12; seed++) {
+    const p = furnish(f(), { seed }), fl = p.floors[0], at = `${k} seed ${seed}`;
+    assert.deepEqual(furnishProblems(p), [], at);
+    assert.deepEqual(p.furnished.missed, [], at); assert.deepEqual(p.furnished.skipped, [], at);
+    for (const r of fl.rooms) assert.ok(reachable(fl, r, fl.pieces), `${at}: ${r.label} can't be crossed to every door and piece`);
+    /* every room holds its whole list, every light has its fixture, ids are unique */
+    for (const r of fl.rooms) for (const st of [...PURPOSES[r.purpose].anchor, ...PURPOSES[r.purpose].groups, ...PURPOSES[r.purpose].storage]) assert.ok(fl.pieces.some(q => q.id === st.id), `${at}: ${st.label} in ${r.label}`);
+    for (const l of fl.lights) assert.ok(fl.pieces.some(q => q.id === l.fixture), `${at}: light ${l.kind}`);
+    assert.equal(new Set(fl.pieces.map(q => q.id)).size, fl.pieces.length, `${at}: ids`);
+    for (const q of fl.pieces) assert.ok(KINDS[q.kind], `${at}: ${q.kind} isn't in the catalogue`);
+  }
+});
+t("fu-1 the same seed gives the same layout, another seed may differ", () => {
+  for (const f of Object.values(SHELLS)) assert.deepEqual(furnish(f(), { seed: 5 }), furnish(f(), { seed: 5 }));
+});
+t("fu-2 pieces sit where that kind of room keeps them", () => {
+  for (let seed = 1; seed <= 6; seed++) {
+    const sm = furnish(SHELLS.smithy(), { seed }).floors[0], by = id => sm.pieces.find(q => q.id === id), gap = (a, b) => Math.hypot(Math.max(0, a.x - (b.x + b.w), b.x - (a.x + a.w)), Math.max(0, a.y - (b.y + b.h), b.y - (a.y + a.h)));
+    assert.ok(sm.pieces.some(q => q.kind === "chimney" && q.id === "forge-chimney"), "the forge has its chimney");
+    assert.ok(gap(by("stump"), by("forge")) < 2.5, "the anvil is a step from the forge");
+    assert.ok(gap(by("bellows"), by("forge")) < 0.5, "the bellows are at the forge");
+    const sh = furnish(SHELLS.shop(), { seed }).floors[0], c = sh.pieces.find(q => q.id === "counter"), front = sh.openings.find(o => o.front);
+    assert.equal(c.face, front.a[1] === front.b[1] && front.a[1] >= c.y ? "s" : c.face, "the counter faces the front door");
+    const behind = sh.pieces.find(q => q.id === "shop-shelves-1"); assert.ok(gap(behind, c) < 1.5, "shelves stand behind the counter");
+    const hs = furnish(SHELLS.house(), { seed }).floors[0], bed = hs.pieces.find(q => q.id === "bed"), ns = hs.pieces.find(q => q.id === "nightstand");
+    assert.ok(gap(bed, ns) < 0.5, "the bedside table is beside the bed");
+  }
 });
 console.log(`unit: ${n} passed`);
