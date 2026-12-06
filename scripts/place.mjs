@@ -307,26 +307,25 @@ const roomsOf = (floor, o) => floor.rooms.filter(r => {
     stands; the doors and windows by count and wall; that bare floor stays bare; where small things may lie (Rhea, 2026-12-06, 11:43 AM:
     on surfaces only); and the style, with no outlines said as what to do. `bare`: spots the check after a painting found filled, to
     name as bare floor in the one repaint. */
-/** One line a room: what stands in it and where (the painter's inventory). `{ id, line }` per room. */
-export function roomInventory(floor) {
+/** One line a room: what stands in it, each piece once with the centre of where the render shows it in percent of the whole picture
+    (by `pad`, as `padTo` gives). Numbers, not words: told "free-standing in the middle of the room", Google painted a second anvil in the
+    middle beside the render's own (0.1.1 live); with the percent it painted each piece once, in place. `{ id, line }` per room. */
+export function roomInventory(floor, pad) {
   const byId = new Map(floor.pieces.filter(p => p.id).map(p => [p.id, p]));
   const shown = floor.pieces.filter(p => !p.part && !(p.on && kindOf(p).shape === "anvil"));
-  const label = p => p.on ? `${p.label} on ${(byId.get(p.on)?.label ?? "a table").replace(/^an? /, "the ").replace(/ with .*/, "")}` : p.label;
+  const host = p => (p.on ? byId.get(p.on) : p);
+  const at = p => ` at about ${Math.round(100 * (pad.ox + p.x + p.w / 2) / pad.cols)}% across and ${Math.round(100 * (pad.oy + p.y + p.h / 2) / pad.rows)}% down`;
   return floor.rooms.map(r => {
-    const groups = new Map();
-    for (const p of shown) {
-      const host = p.on ? byId.get(p.on) : p; if (!host || roomAt(floor, host.x + host.w / 2, host.y + host.h / 2) !== r) continue;
-      const g = groups.get(label(p)) ?? { p, n: 0, where: [] }; g.n++; if (!p.on && !g.where.includes(whereIn(p, r))) g.where.push(whereIn(p, r)); groups.set(label(p), g);
-    }
-    const items = [...groups.values()].map(({ p, n, where }) => `${n > 1 ? `${count(n)} ${p.plural ?? kindOf(p).plural ?? label(p)}` : label(p)}${where.length ? ` ${where.join(" and ")}` : ""}`);
+    const here = shown.filter(p => { const h = host(p); return h && roomAt(floor, h.x + h.w / 2, h.y + h.h / 2) === r; });
+    const items = here.map(p => p.on ? `${p.label} on ${(byId.get(p.on)?.label ?? "a table").replace(/^an? /, "the ").replace(/ with .*/, "")}` : `${p.label}${at(p)}`);
     return { id: r.id, line: `- ${r.label} (floor of ${FLOOR_WORDS[r.floor] ?? r.floor}): ${items.join("; ") || "nothing: bare floor"}.` };
   });
 }
 
-export function paintPrompt(place, floor = place.floors[0], { bare = [] } = {}) {
+export function paintPrompt(place, floor = place.floors[0], { bare = [], pad = padTo(place) } = {}) {
   const byId = new Map(floor.pieces.filter(p => p.id).map(p => [p.id, p]));
   const label = p => p.on ? `${p.label} on ${(byId.get(p.on)?.label ?? "a table").replace(/^an? /, "the ").replace(/ with .*/, "")}` : p.label;
-  const roomLines = roomInventory(floor).map(r => r.line);
+  const roomLines = roomInventory(floor, pad).map(r => r.line);
   /* doors: a pair of leaves is one doorway of two leaves */
   const doors = floor.openings.filter(o => o.kind === "door"), seenPair = new Set(), doorWords = [];
   for (const o of doors) {
@@ -353,7 +352,7 @@ export function paintPrompt(place, floor = place.floors[0], { bare = [] } = {}) 
     "Walls are thick fieldstone with timber, the same thickness as in the render.",
     `Doors (${count(doors.length)} leaves, each one square wide, wooden, shut): ${doorWords.join("; ")}.`,
     `Windows (${count(wins.length)}, each one square wide, a wooden frame with glass, in the outside walls only): ${winWords.join("; ")}.`,
-    "The rooms and everything standing in them. This is the whole list:",
+    "The rooms and everything standing in them, each with the centre of where the render already shows it (percent of the picture from the left edge and from the top edge). This is the whole list. Paint each piece once, over its shape in the render, and nowhere else:",
     ...roomLines,
     `- Outside: grass, a dirt path to each outside door${outside.length ? `, ${outside.join(", ")}` : ""}.`,
     "Bare floor in the render is bare floor, and bare grass is bare grass. Paint nothing standing on the floor or the ground that is not in this list: no extra furniture, cabinets, crates, barrels or sacks. The only shadows are the small soft ones right under the listed pieces.",
@@ -368,8 +367,8 @@ export function paintPrompt(place, floor = place.floors[0], { bare = [] } = {}) 
     where (ox, oy) is the map's top-left inside the padded picture. The painting is cropped back to the map afterwards (check.mjs). */
 /** The repaint's prompt (0.1.1): an edit of the first painting, not a new one. Only the named spots change; the rooms they are in are
     listed again so a piece the painter moved goes back to its place rather than vanishing. `spots` = [{ zone, words }]. */
-export function fixPrompt(place, floor = place.floors[0], { spots = [] } = {}) {
-  const inv = roomInventory(floor), rooms = [...new Set(spots.map(s => s.zone))];
+export function fixPrompt(place, floor = place.floors[0], { spots = [], pad = padTo(place) } = {}) {
+  const inv = roomInventory(floor, pad), rooms = [...new Set(spots.map(s => s.zone))];
   const floorOf = id => { const r = floor.rooms.find(x => x.id === id); return r ? (FLOOR_WORDS[r.floor] ?? r.floor) : "grass"; };
   const words = spots;
   return [

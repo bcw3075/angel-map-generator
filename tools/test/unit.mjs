@@ -64,9 +64,9 @@ t("pl-3 Foundry lights by Pathfinder's sizes", () => { const ls = foundryLights(
   assert.deepEqual(by("candle"), [[0, 10], [0, 10]]); assert.deepEqual(by("forge"), [[20, 40]]); assert.deepEqual(by("hearth"), [[20, 40]]); });
 t("pl-4 the paint prompt names every piece, room by room, and says bare stays bare", () => {
   const p = paintPrompt(place);
-  for (const k of floor.pieces.filter(x => !x.part && x.kind !== "anvil")) assert.ok(p.includes(k.label) || p.includes(k.plural), k.label);
-  assert.match(p, /a wooden table with four chairs/); assert.match(p, /two barrels of scrap iron/);
-  assert.match(p, /- the bedroom \(floor of worn wooden planks\): a bed against the right wall/);
+  for (const k of floor.pieces.filter(x => !x.part && x.kind !== "anvil")) assert.ok(p.includes(k.label), k.label);
+  assert.match(p, /a wooden table with four chairs at about \d+% across/); assert.equal(p.match(/a barrel of scrap iron at about/g).length, 2, "each piece once, with its place");
+  assert.match(p, /- the bedroom \(floor of worn wooden planks\): a bed at about 84% across and 77% down/); assert.match(p, /a candle on the wooden table/);
   assert.match(p, /Doors \(five leaves, each one square wide/); assert.match(p, /a pair of two leaves/); assert.match(p, /Windows \(eleven/);
   assert.match(p, /Bare floor in the render is bare floor/); assert.match(p, /Small things may lie only on top of these surfaces/);
   assert.match(p, /no drawn lines and no black ink outlines/); assert.match(p, /straight from above/); assert.doesNotMatch(p, /Last time/);
@@ -144,7 +144,7 @@ t("ck-4 the repaint edits the painting at the runs' spots only, and lists those 
   assert.match(spots[0].words, /an area about 2 by 2 squares, centred about 65% from the left and 69% from the top of the picture/);
   const f = fixPrompt(place, floor, { spots });
   assert.match(f, /Edit it: change only the spots/); assert.match(f, /of the bedroom, an area .* \(plain worn wooden planks\)/);
-  const bed = roomInventory(floor).find(r => r.id === "bedroom").line, smithy = roomInventory(floor).find(r => r.id === "smithy").line;
+  const bed = roomInventory(floor, padTo(place)).find(r => r.id === "bedroom").line, smithy = roomInventory(floor, padTo(place)).find(r => r.id === "smithy").line;
   assert.ok(f.includes(bed)); assert.ok(!f.includes(smithy)); assert.ok(f.length < 8000);
 });
 t("ck-1 bright busy daylight is not something added", () => {

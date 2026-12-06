@@ -69,7 +69,7 @@ export async function requestPaint(scene, floorId, { size = "1K", round = 1, fir
   const seq = Date.now(), at = game.time.serverTime;
   const pad = st.floors[floorId].pad ?? padTo(place);
   /* fix = { src, spots }: the repaint edits the first painting at those spots instead of painting the photograph again */
-  const ask = { floor: floorId, seq, state: "waiting", src: fix?.src ?? photo, prompt: fix ? fixPrompt(place, floor, { spots: fix.spots }) : paintPrompt(place, floor, { bare }), aspect: pad.aspect, size, at,
+  const ask = { floor: floorId, seq, state: "waiting", src: fix?.src ?? photo, prompt: fix ? fixPrompt(place, floor, { spots: fix.spots, pad }) : paintPrompt(place, floor, { bare, pad }), aspect: pad.aspect, size, at,
     launch: game.world.lastPlayed ?? null, by: game.user.id, round, ...(first ? { first } : {}), ...(bare.length ? { bare } : {}), ...(fix ? { fix: fix.spots.map(s => s.words) } : {}) };
   await scene.update({ [`flags.${ID}.paint`]: foundry.data.operators.ForcedReplacement.create(ask) });
   return seq;
