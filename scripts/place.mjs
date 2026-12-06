@@ -349,7 +349,7 @@ export function paintPrompt(place, floor = place.floors[0], { bare = [], pad = p
   return [
     `Repaint this top-down render of a ${place.kind} (${place.condition ?? "lived in"}) as a finished, realistic painted fantasy battle map, seen straight from above with no perspective and no tilt.`,
     "Keep the exact layout: every wall, door, window and piece stays exactly where it is, at the same size and shape. Straight things stay straight. Stone stays stone and wood stays wood.",
-    "Walls are thick fieldstone with timber, the same thickness as in the render.",
+    "WALL THICKNESS IS FIXED: every wall stays exactly as thin as the light grey band in the render. Do not thicken any wall and add no stone footing, ledge or skirting inside or outside it; the floor runs right up to the wall's band. Walls are fieldstone with timber, painted inside that band only.",
     `Doors (${count(doors.length)} leaves, each one square wide, wooden, shut): ${doorWords.join("; ")}.`,
     `Windows (${count(wins.length)}, each one square wide, a wooden frame with glass, in the outside walls only): ${winWords.join("; ")}.`,
     "The rooms and everything standing in them, each with the centre of where the render already shows it (percent of the picture from the left edge and from the top edge). This is the whole list. Paint each piece once, over its shape in the render, and nowhere else:",
