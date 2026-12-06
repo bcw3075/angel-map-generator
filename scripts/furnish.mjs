@@ -1,5 +1,5 @@
-/* Furnishing (0.2.0; design doc, "Furnishing: placement that makes sense"): fills a shell's rooms with pieces by the room's purpose, in five
-   passes (the anchor on its wall, the use groups, storage along the walls left, dead space, fixtures and lights), each piece put where it
+/* Furnishing (0.2.0; design doc, "Furnishing: placement that makes sense"): fills a shell's rooms with pieces by the room's purpose, in six
+   passes (the anchor on its wall, the use groups, storage along the walls left, dead space, a big room's open-floor pieces, fixtures and lights), each piece put where it
    scores best among the legal spots. Legal: inside its room, no piece in another's clear floor (shared clear floor is fine), nothing in a
    door's squares, nothing tall against a window, and every door, every piece's use side and the room's middle still reachable by a token
    one square wide. The seed only breaks ties, so the same shell and seed always give the same rooms. Pure logic, no Foundry globals.
@@ -35,10 +35,10 @@ export const PURPOSES = {
     ],
     /* the open floor of a big room: a second place to work, kept off the lanes (Rhea, 4:09 PM: "some rooms look a little sparse for their size") */
     middle: [
-      { id: "slack-tub", kind: "barrel", label: "a slack tub of water for quick quenching", at: "free", w: 0.8, h: 0.8, z: 2.5, color: "#5a4a38", water: true, group: "smith", want: { near: ["stump", 0.6] }, minArea: 40 },
-      { id: "tool-tub", kind: "bucket", label: "a bucket of tongs and punches beside the anvil", at: "free", w: 0.6, h: 0.6, z: 2.5, color: "#4b4038", group: "smith", want: { near: ["stump", 0.5], far: ["slack-tub", 0.3] }, minArea: 50 },
-      { id: "second-stump", kind: "stump", label: "a small swage block on a stump", at: "free", w: 0.8, h: 0.8, z: 2, color: "#6a4a2c", want: { near: ["vise-bench", 1.5] }, minArea: 90 },
+      { id: "slack-tub", kind: "barrel", label: "a slack tub of water for quick quenching", at: "free", w: 0.8, h: 0.8, z: 2.5, color: "#5a4a38", water: true, want: { near: ["stump", 0.6] }, minArea: 40 },
+      { id: "tool-tub", kind: "bucket", label: "a bucket of tongs and punches beside the anvil", at: "free", w: 0.6, h: 0.6, z: 2.5, color: "#4b4038", want: { near: ["stump", 0.5], far: ["slack-tub", 0.3] }, minArea: 50 },
       { id: "vise-bench", kind: "bench", label: "a heavy bench with a leg vise", at: "free", w: 2, h: 0.9, z: 3, color: C.wood, want: { far: ["forge", 3], near: ["bench", 4] }, surface: "a leg vise, files, a rasp and a half-made hinge", minArea: 60 },
+      { id: "second-stump", kind: "stump", label: "a small swage block on a stump", at: "free", w: 0.8, h: 0.8, z: 2, color: "#6a4a2c", want: { near: ["vise-bench", 1.5] }, minArea: 90 },
       { id: "bar-trestle", kind: "barstock", label: "lengths of iron bar laid across a pair of trestles", at: "free", w: 2, h: 0.8, z: 2.5, color: "#4b4038", want: { far: ["forge", 3], near: ["vise-bench", 3] }, minArea: 90 },
       { id: "wheel", kind: "wheel", label: "a cart wheel waiting for its iron tyre", at: "free", w: 1.3, h: 1.3, z: 0.6, color: "#6a4a2c", want: { far: ["forge", 2.5] }, minArea: 80 }
     ],
@@ -122,7 +122,7 @@ export const PURPOSES = {
     ],
     middle: [
       { id: "display-3", kind: "table", label: "a display table of goods", at: "free", w: 1.6, h: 1.0, z: 2.5, color: "#8a5e38", want: { far: ["display-1", 2], near: ["counter", 5] }, surface: "candles, soap, a coil of rope and a few lamps", minArea: 70 },
-      { id: "apple-barrel", kind: "barrel", label: "an open barrel of apples", at: "free", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", want: { near: ["frontdoor", 3] }, minArea: 60 },
+      { id: "onion-crate", kind: "crate", label: "an open crate of onions and turnips", at: "free", w: 0.8, h: 0.8, z: 2, color: "#8a6a44", want: { near: ["frontdoor", 3] }, minArea: 60 },
       { id: "broom-barrel", kind: "barrel", label: "a barrel of brooms and walking sticks", at: "free", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", want: { near: ["display-2", 1.5] }, minArea: 70 },
       { id: "grain-sacks", kind: "sack", label: "open sacks of grain and beans for sale", at: "free", w: 1.4, h: 0.8, z: 2, color: "#b49a6a", want: { near: ["counter", 2] }, minArea: 70 },
       { id: "customer-bench", kind: "bench", label: "a bench for waiting customers", at: "wall", w: 1.8, h: 0.6, z: 2, color: C.wood, want: { near: ["frontdoor", 2.5] }, minArea: 80 },
