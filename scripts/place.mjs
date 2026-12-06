@@ -1,15 +1,19 @@
 /* The place model: one built place as plain data, in grid squares (5 ft each), with the map's top-left corner at (0, 0).
    Pure logic, no Foundry globals: the unit tests run it in plain Node. Everything Foundry gets (walls, doors, windows,
-   lights) and everything the picture shows comes from this model; the painting is never read back. */
+   lights) and everything the picture shows comes from this model; the painting is only ever judged against it (check.mjs), never read for geometry. */
+import { kindOf } from "./catalog.mjs";
 
-export const SCHEMA = 1;
+export const SCHEMA = 2;   /* 2 (0.1.1): pieces carry kind, id and face; doors are leaves; lights name their fixture */
 export const SQ_FT = 5;
 
 const r2 = v => Math.round(v * 1000) / 1000;
 const key = (x, y) => `${r2(x)},${r2(y)}`;
 
-/* ---------- the fixed test building (release 0.1.0): a village smithy with the smith's home beside it ----------
-   20 x 16 squares in all (5:4, an aspect the image model can paint), the building 16 x 12 squares with a two-square yard round it. */
+/* ---------- the fixed test building: a village smithy with the smith's home beside it ----------
+   20 x 16 squares in all (5:4, an aspect the image model paints), the building 16 x 12 squares with a two-square yard round it.
+   0.1.1 (the honest photograph): every piece has a catalogue kind, a face and an id; the front door is two one-square leaves; every
+   light has a fixture piece and Pathfinder's sizes; the pieces keep their clear floor and the dead space is filled (design doc,
+   "Enhancements from the full review"). Rhea's rule above all: realism, things are there because they make sense for a village smithy. */
 export function testSmithy() {
   const X0 = 2, Y0 = 2, X1 = 18, Y1 = 14, MID = 11, SPLIT = 8;
   const rooms = [
@@ -24,9 +28,11 @@ export function testSmithy() {
     { a: [MID, Y0], b: [MID, Y1], kind: "inner" }, { a: [MID, SPLIT], b: [X1, SPLIT], kind: "inner" }
   ];
   const openings = [
-    { kind: "door", a: [5, Y1], b: [7, Y1], front: true, label: "the smithy's wide double front door" },
+    /* doors are one square each; the smithy's wide front door is a pair of leaves (the 38 community maps: 406 of 407 door walls one square) */
+    { kind: "door", a: [5, Y1], b: [6, Y1], front: true, pair: "smithy-front", label: "the smithy's double front door" },
+    { kind: "door", a: [6, Y1], b: [7, Y1], front: true, pair: "smithy-front", label: "the smithy's double front door" },
     { kind: "door", a: [14, Y0], b: [15, Y0], front: true, label: "the home's front door" },
-    { kind: "door", a: [MID, 5], b: [MID, 6], label: "the door from the smithy to the living room" },
+    { kind: "door", a: [MID, 5], b: [MID, 6], label: "the door between the smithy and the living room" },
     { kind: "door", a: [14, SPLIT], b: [15, SPLIT], label: "the bedroom door" },
     /* windows: one square each, outside walls only, mirrored where the room allows */
     { kind: "window", a: [4, Y0], b: [5, Y0] }, { kind: "window", a: [8, Y0], b: [9, Y0] },
@@ -36,45 +42,65 @@ export function testSmithy() {
     { kind: "window", a: [X1, 10], b: [X1, 11] },
     { kind: "window", a: [12, Y1], b: [13, Y1] }, { kind: "window", a: [16, Y1], b: [17, Y1] }
   ];
-  /* pieces: x, y, w, h in squares (top-left corner), z = height in feet. `keep` pieces are named in the paint prompt. */
+  /* pieces: x, y, w, h in squares (top-left corner), z = height in feet; `face`: the side used (n e s w, n = up the map);
+     `group`: pieces that work together and may stand in each other's clear floor; `on`: the piece it sits on; `part`: named with that piece;
+     `surface`: the small things the painter may lay on top (Rhea, 2026-12-06, 11:43 AM: surfaces only, and they must fit the place) */
   const pieces = [
-    { kind: "forge", label: "a brick forge with glowing coals", x: 2.15, y: 6, w: 1.7, h: 3, z: 3.5, color: "#7a3b2a", keep: true, glow: "#ff5a10" },
-    { kind: "chimney", label: "the forge chimney (outside)", x: 1.2, y: 6.6, w: 0.95, h: 1.8, z: 16, color: "#6b5a50" },
-    { kind: "stump", label: "a tree stump", x: 4.65, y: 7.15, w: 0.9, h: 0.9, z: 2, color: "#6a4a2c", round: true },
-    { kind: "anvil", label: "an iron anvil on the stump", x: 4.8, y: 7.35, w: 0.65, h: 0.4, z: 2.9, color: "#2e3033", keep: true },
-    { kind: "trough", label: "a quench trough of water", x: 2.3, y: 10, w: 0.8, h: 1.8, z: 2.5, color: "#4a3a28", keep: true, water: true },
-    { kind: "coal", label: "a bin of coal", x: 2.25, y: 3.9, w: 1.1, h: 1.1, z: 2, color: "#1c1c1c", keep: true },
-    { kind: "bench", label: "a long workbench with tools", x: 6, y: 2.2, w: 3.6, h: 0.9, z: 3, color: "#7b5634", keep: true },
-    { kind: "rack", label: "a tall rack of tongs and hammers", x: 10.45, y: 8.6, w: 0.4, h: 3.2, z: 6.5, color: "#5b4129" },
-    { kind: "barrel", label: "a barrel", x: 9.7, y: 12.6, w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", round: true },
-    { kind: "barrel", label: "a barrel", x: 9.7, y: 11.7, w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", round: true },
-    { kind: "hearth", label: "a stone fireplace with a fire", x: 17.2, y: 4, w: 0.75, h: 2, z: 4, color: "#7d776e", keep: true, glow: "#ff8a20" },
-    { kind: "chimney", label: "the house chimney (outside)", x: 18.05, y: 4.3, w: 0.9, h: 1.4, z: 18, color: "#6b5a50" },
-    { kind: "rug", label: "a rug before the fire", x: 15.3, y: 3.8, w: 1.7, h: 2.4, z: 0.05, color: "#8a3b30" },
-    { kind: "table", label: "a wooden table", x: 12.8, y: 4.3, w: 1.9, h: 1.3, z: 2.5, color: "#8a5e38", keep: true },
-    { kind: "chair", label: "a chair", x: 13.0, y: 3.65, w: 0.55, h: 0.55, z: 3, color: "#6e4a2c" },
-    { kind: "chair", label: "a chair", x: 14.0, y: 3.65, w: 0.55, h: 0.55, z: 3, color: "#6e4a2c" },
-    { kind: "chair", label: "a chair", x: 13.0, y: 5.7, w: 0.55, h: 0.55, z: 3, color: "#6e4a2c" },
-    { kind: "chair", label: "a chair", x: 14.0, y: 5.7, w: 0.55, h: 0.55, z: 3, color: "#6e4a2c" },
-    { kind: "shelves", label: "kitchen shelves with pots", x: 11.15, y: 2.3, w: 0.5, h: 2.2, z: 6, color: "#6a4a2e" },
-    { kind: "bed", label: "a bed", x: 15.9, y: 11.6, w: 2, h: 1.3, z: 2, color: "#c9b892", keep: true },
-    { kind: "chest", label: "a wooden chest", x: 11.2, y: 9.7, w: 1, h: 0.65, z: 2, color: "#5e3e22" },
-    { kind: "wardrobe", label: "a wardrobe", x: 11.15, y: 12.2, w: 0.6, h: 1.5, z: 6.5, color: "#5a3c22" },
-    { kind: "woodpile", label: "a stack of firewood (outside)", x: 18.3, y: 8.6, w: 1.0, h: 2.6, z: 3, color: "#7a5a3a" }
+    /* the smithy: the forge on the outside wall with its chimney, the bellows beside it, the anvil on its stump before the forge's mouth,
+       the quench trough within reach, the coal bin, the workbench under the windows, the tool rack on the inside wall */
+    { id: "forge", kind: "forge", label: "a brick forge with glowing coals", x: 2.15, y: 6, w: 1.7, h: 3, z: 3.5, color: "#7a3b2a", face: "e", group: "smith", glow: "#ff5a10" },
+    { id: "forge-chimney", kind: "chimney", label: "the forge's stone chimney", x: 1.2, y: 6.6, w: 0.95, h: 1.8, z: 16, color: "#6b5a50" },
+    { id: "bellows", kind: "bellows", label: "a pair of leather bellows", x: 2.2, y: 5.1, w: 1.2, h: 0.8, z: 2.5, color: "#5a3a22", group: "smith" },
+    { id: "stump", kind: "stump", label: "an iron anvil on a tree stump", x: 4.65, y: 7.15, w: 0.9, h: 0.9, z: 2, color: "#6a4a2c", group: "smith" },
+    { id: "anvil", kind: "anvil", label: "an iron anvil", x: 4.75, y: 7.4, w: 0.7, h: 0.4, z: 2.9, color: "#2e3033", on: "stump", group: "smith" },
+    { id: "trough", kind: "trough", label: "a quench trough of water", x: 2.2, y: 9.2, w: 0.8, h: 1.8, z: 2.5, color: "#4a3a28", face: "e", water: true, group: "smith" },
+    { id: "broom", kind: "bucket", label: "a bucket and a broom", x: 2.2, y: 2.2, w: 0.6, h: 0.6, z: 2.5, color: "#7a6a50" },
+    { id: "coal", kind: "coal", label: "a bin of coal", x: 2.2, y: 3.9, w: 1.1, h: 1.1, z: 2, color: "#1c1c1c", face: "e", group: "smith" },
+    { id: "bench", kind: "bench", label: "a long workbench", x: 6, y: 2.2, w: 3.6, h: 0.9, z: 3, color: "#7b5634", face: "s", surface: "hammers, tongs, files, punches and a few horseshoes" },
+    { id: "rack", kind: "rack", label: "a tall rack of tongs and hammers", x: 10.45, y: 8.6, w: 0.4, h: 3.2, z: 6.5, color: "#5b4129", face: "w" },
+    { id: "barstock", kind: "barstock", label: "a low rack of iron bars", x: 2.2, y: 12.7, w: 1.0, h: 1.1, z: 2, color: "#4b4038" },
+    { id: "grindstone", kind: "grindstone", label: "a grindstone on a wooden frame", x: 3.5, y: 12.65, w: 0.9, h: 0.7, z: 2.5, color: "#8b8378", face: "n" },
+    { id: "crate", kind: "crate", label: "a crate of nails and horseshoes", x: 10.0, y: 2.2, w: 0.8, h: 0.8, z: 2, color: "#8a6a44" },
+    { id: "barrel-1", kind: "barrel", label: "a barrel of scrap iron", plural: "barrels of scrap iron", x: 10.0, y: 12.0, w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" },
+    { id: "barrel-2", kind: "barrel", label: "a barrel of scrap iron", plural: "barrels of scrap iron", x: 10.0, y: 12.95, w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" },
+    /* the living room and kitchen: the hearth (the cooking fire) on the outside wall, its wood box, a rug before it, the table with four
+       chairs, the kitchen shelves, a sideboard for the crockery, a water barrel */
+    { id: "hearth", kind: "hearth", label: "a stone fireplace with a cooking fire", x: 17.1, y: 4, w: 0.75, h: 2, z: 4, color: "#7d776e", face: "w", glow: "#ff8a20" },
+    { id: "house-chimney", kind: "chimney", label: "the house's stone chimney", x: 18.05, y: 4.3, w: 0.9, h: 1.4, z: 18, color: "#6b5a50" },
+    { id: "woodbox", kind: "woodbox", label: "a box of firewood", x: 17.15, y: 3.1, w: 0.7, h: 0.75, z: 2, color: "#6e5034", face: "w" },
+    { id: "rug", kind: "rug", label: "a rug before the fire", x: 15.3, y: 3.8, w: 1.7, h: 2.4, z: 0.05, color: "#8a3b30" },
+    { id: "table", kind: "table", label: "a wooden table with four chairs", x: 12.8, y: 4.3, w: 1.9, h: 1.3, z: 2.5, color: "#8a5e38", surface: "a loaf, bowls and mugs" },
+    { id: "chair-1", kind: "chair", label: "a chair", x: 13.0, y: 3.65, w: 0.55, h: 0.55, z: 3, color: "#6e4a2c", part: "table" },
+    { id: "chair-2", kind: "chair", label: "a chair", x: 14.0, y: 3.65, w: 0.55, h: 0.55, z: 3, color: "#6e4a2c", part: "table" },
+    { id: "chair-3", kind: "chair", label: "a chair", x: 13.0, y: 5.7, w: 0.55, h: 0.55, z: 3, color: "#6e4a2c", part: "table" },
+    { id: "chair-4", kind: "chair", label: "a chair", x: 14.0, y: 5.7, w: 0.55, h: 0.55, z: 3, color: "#6e4a2c", part: "table" },
+    { id: "candle-table", kind: "candle", label: "a candle", x: 13.65, y: 4.85, w: 0.2, h: 0.2, z: 3.1, color: "#efe6cf", on: "table" },
+    { id: "shelves", kind: "shelves", label: "tall kitchen shelves", x: 11.15, y: 2.3, w: 0.5, h: 2.2, z: 6, color: "#6a4a2e", face: "e", surface: "pots, jars and a pan" },
+    { id: "sideboard", kind: "sideboard", label: "a low sideboard", x: 15.3, y: 7.15, w: 1.8, h: 0.7, z: 3, color: "#74502f", face: "n", surface: "plates, a jug and a crock" },
+    { id: "water-barrel", kind: "barrel", label: "a water barrel", x: 11.2, y: 7.0, w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" },
+    /* the bedroom: the bed with its head to the outside wall, a small table at its head with a candle, a chest at its foot, the wardrobe
+       in a corner, a washstand, pegs with cloaks on the wall */
+    { id: "bed", kind: "bed", label: "a bed", x: 15.9, y: 11.6, w: 2, h: 1.3, z: 2, color: "#c9b892", face: "n", head: "e" },
+    { id: "nightstand", kind: "nightstand", label: "a small bedside table", x: 17.25, y: 12.95, w: 0.6, h: 0.6, z: 2.3, color: "#6e4a2c" },
+    { id: "candle-bed", kind: "candle", label: "a candle", x: 17.45, y: 13.15, w: 0.2, h: 0.2, z: 2.9, color: "#efe6cf", on: "nightstand" },
+    { id: "chest", kind: "chest", label: "a wooden chest at the foot of the bed", x: 15.0, y: 11.75, w: 0.65, h: 1.0, z: 2, color: "#5e3e22", face: "w" },
+    { id: "wardrobe", kind: "wardrobe", label: "a wardrobe", x: 11.15, y: 12.2, w: 0.6, h: 1.5, z: 6.5, color: "#5a3c22", face: "e" },
+    { id: "washstand", kind: "washstand", label: "a washstand", x: 16.6, y: 8.15, w: 0.9, h: 0.6, z: 3, color: "#7a5a3a", face: "s", surface: "a basin and a jug" },
+    { id: "pegs", kind: "pegs", label: "wall pegs with cloaks", x: 11.15, y: 8.4, w: 0.2, h: 1.4, z: 5, color: "#4f5a3a" },
+    /* outside */
+    { id: "woodpile", kind: "woodpile", label: "a stack of firewood", x: 18.3, y: 6.3, w: 1.0, h: 2.4, z: 3, color: "#7a5a3a" }
   ];
-  /* lights: hearth and forge are bigger and redder; lamps about a third of a square off the wall, in mirrored pairs */
+  /* lights by Pathfinder's rules (Rhea, 2026-12-06, 11:44 AM): a candle dim 10 ft; the forge and the hearth as torches (bright 20, dim 40),
+     redder. Every light has its fixture piece. A humble home: the fires and a candle in each used room. */
   const lights = [
-    { kind: "forge", x: 3.3, y: 7.5, bright: 10, dim: 25, color: "#ff6a10" },
-    { kind: "hearth", x: 16.9, y: 5, bright: 10, dim: 25, color: "#ff9a20" },
-    { kind: "lamp", x: 6.5, y: 2.35, bright: 10, dim: 20, color: "#ffad40" },
-    { kind: "lamp", x: 6.5, y: 13.65, bright: 10, dim: 20, color: "#ffad40" },
-    { kind: "lamp", x: 10.65, y: 4.5, bright: 10, dim: 20, color: "#ffad40" },
-    { kind: "lamp", x: 2.35, y: 13, bright: 10, dim: 20, color: "#ffad40" },
-    { kind: "candle", x: 11.7, y: 10, bright: 5, dim: 10, color: "#ffb95d" }
+    { kind: "forge", fixture: "forge", x: 3.6, y: 7.5, bright: 20, dim: 40, color: "#ff6a10" },
+    { kind: "hearth", fixture: "hearth", x: 17.0, y: 5, bright: 20, dim: 40, color: "#ff8a20" },
+    { kind: "candle", fixture: "candle-table", x: 13.75, y: 4.95, bright: 0, dim: 10, color: "#ffb95d" },
+    { kind: "candle", fixture: "candle-bed", x: 17.55, y: 13.25, bright: 0, dim: 10, color: "#ffb95d" }
   ];
   const yard = { ground: "grass", paths: [{ x: 5, y: Y1, w: 2, h: 16 - Y1 }, { x: 14, y: 0, w: 1, h: Y0 }] };
   return { schema: SCHEMA, id: "test-smithy", name: "Smithy and home (test building)", kind: "village smithy with the smith's home",
-    cols: 20, rows: 16, yard, floors: [{ id: "ground", name: "Ground floor", elev: 0, height: 10, rooms, walls, openings, pieces, lights }] };
+    condition: "kept and lived in", cols: 20, rows: 16, yard, floors: [{ id: "ground", name: "Ground floor", elev: 0, height: 10, rooms, walls, openings, pieces, lights }] };
 }
 
 /* ---------- derived geometry ---------- */
@@ -136,6 +162,91 @@ export function problems(place, floor = place.floors[0]) {
     }
   }
   for (const r of floor.rooms) if (!seen.has(key(r.x, r.y))) bad.push(`${r.label} can't be reached from outside.`);
+  for (const o of floor.openings) if (o.kind === "door" && Math.abs(Math.hypot(o.b[0] - o.a[0], o.b[1] - o.a[1]) - 1) > 1e-6) bad.push(`A door at ${o.a}-${o.b} isn't one square wide (a wide door is two leaves).`);
+  for (const l of floor.lights ?? []) if (!floor.pieces.some(p => p.id && p.id === l.fixture)) bad.push(`A ${l.kind} light at ${l.x},${l.y} has no fixture piece.`);
+  return [...bad, ...placementProblems(place, floor)];
+}
+
+/* ---------- placement: clear floor, doors, windows, room to fight, dead space ---------- */
+const EPS = 0.02;
+const overlap = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+const hits = (a, b) => overlap(a, b) > EPS * EPS && Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > EPS && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > EPS;
+/** The room a point is in, or undefined. */
+export const roomAt = (floor, x, y) => floor.rooms.find(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
+/** Pieces that stand on the floor and take up room (not rugs, things hung on a wall, or things sitting on another piece). */
+export const standing = floor => floor.pieces.filter(p => { const k = kindOf(p); return !k.flat && !k.hung && !p.on; });
+
+/** The clear floor a piece's use needs, as rectangles in squares (the catalogue's `use` and `clear`, on the piece's `face`). */
+export function useZones(p) {
+  const k = kindOf(p), c = k.clear ?? 0; if (!k.use || !c) return [];
+  if (k.use === "all") return [{ x: p.x - c, y: p.y - c, w: p.w + 2 * c, h: c }, { x: p.x - c, y: p.y + p.h, w: p.w + 2 * c, h: c },
+    { x: p.x - c, y: p.y, w: c, h: p.h }, { x: p.x + p.w, y: p.y, w: c, h: p.h }];
+  const f = p.face ?? "s";
+  return [f === "n" ? { x: p.x, y: p.y - c, w: p.w, h: c } : f === "s" ? { x: p.x, y: p.y + p.h, w: p.w, h: c }
+    : f === "w" ? { x: p.x - c, y: p.y, w: c, h: p.h } : { x: p.x + p.w, y: p.y, w: c, h: p.h }];
+}
+/** The squares on both sides of a one-square opening. */
+function openingSquares(o) {
+  const [x0, y0] = o.a, [x1, y1] = o.b;
+  if (y0 === y1) { const x = Math.min(x0, x1); return [{ x, y: y0 - 1, w: 1, h: 1 }, { x, y: y0, w: 1, h: 1 }]; }
+  const y = Math.min(y0, y1); return [{ x: x0 - 1, y, w: 1, h: 1 }, { x: x0, y, w: 1, h: 1 }];
+}
+const sameGroup = (a, b) => (a.group && a.group === b.group) || a.part === b.id || b.part === a.id || (a.part && a.part === b.part);
+
+/** What is wrong with where the pieces stand, in plain words (design doc, "Furnishing: placement that makes sense"). */
+export function placementProblems(place, floor = place.floors[0]) {
+  const bad = [], stand = standing(floor), name = p => `${p.label} (${p.id ?? p.kind})`;
+  const doors = floor.openings.filter(o => o.kind === "door"), windows = floor.openings.filter(o => o.kind === "window");
+  for (const p of floor.pieces) {
+    const k = kindOf(p);
+    if (p.on && !floor.pieces.some(q => q.id === p.on)) bad.push(`${name(p)} sits on a piece that isn't there.`);
+    if (p.on || k.hung) continue;
+    /* inside one room, or outside every room */
+    const inside = floor.rooms.filter(r => hits(p, r));
+    /* an outside piece may touch the wall's thickness (a chimney), no more */
+    if (k.outside) { for (const r of inside) if (Math.min(Math.min(p.x + p.w, r.x + r.w) - Math.max(p.x, r.x), Math.min(p.y + p.h, r.y + r.h) - Math.max(p.y, r.y)) > 0.25) bad.push(`${name(p)} reaches into ${r.label}.`); }
+    else if (inside.length > 1 || (inside.length === 1 && (p.x < inside[0].x - EPS || p.y < inside[0].y - EPS || p.x + p.w > inside[0].x + inside[0].w + EPS || p.y + p.h > inside[0].y + inside[0].h + EPS)))
+      bad.push(`${name(p)} crosses a wall.`);
+  }
+  /* nothing standing in another piece's clear floor, in a door's squares, or (when tall) against a window */
+  for (const p of stand) for (const z of useZones(p)) for (const q of stand) if (q !== p && !sameGroup(p, q) && hits(q, z)) bad.push(`${name(q)} stands in the clear floor ${name(p)} needs.`);
+  for (const o of doors) for (const sq of openingSquares(o)) for (const q of stand) if (hits(q, sq)) bad.push(`${name(q)} stands in front of ${o.label ?? "a door"}.`);
+  for (const o of windows) for (const sq of openingSquares(o)) for (const q of stand) if (kindOf(q).tall && hits(q, sq)) bad.push(`${name(q)} is tall and stands against a window at ${o.a}.`);
+  /* room to fight: at least half a room's squares fully clear (a third in store rooms) */
+  for (const r of floor.rooms) {
+    let clear = 0;
+    for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) if (!stand.some(q => hits(q, { x, y, w: 1, h: 1 }))) clear++;
+    const need = (/store|pantry/.test(r.purpose) ? 1 / 3 : 1 / 2) * r.w * r.h;
+    if (clear < need) bad.push(`${r.label} has only ${clear} clear squares of ${r.w * r.h}.`);
+  }
+  return [...bad, ...deadSpace(floor)];
+}
+
+/** Dead space the generator should have filled: an inside corner with nothing within a square and a half of it, and a stretch of more
+    than 3 squares of wall with no door, window or piece within a square of it (Rhea, 2026-12-06, 10:09 AM: fill it with sensible pieces). */
+export function deadSpace(floor) {
+  const bad = [], any = floor.pieces.filter(p => !kindOf(p).flat && !p.on), doors = floor.openings.filter(o => o.kind === "door");
+  for (const r of floor.rooms) {
+    const corners = [["top-left", r.x, r.y, 1, 1], ["top-right", r.x + r.w, r.y, -1, 1], ["bottom-left", r.x, r.y + r.h, 1, -1], ["bottom-right", r.x + r.w, r.y + r.h, -1, -1]];
+    for (const [word, cx, cy, dx, dy] of corners) {
+      const zone = { x: dx > 0 ? cx : cx - 1.5, y: dy > 0 ? cy : cy - 1.5, w: 1.5, h: 1.5 };
+      const doorNear = doors.some(o => [o.a, o.b].some(([x, y]) => x >= zone.x - EPS && x <= zone.x + zone.w + EPS && y >= zone.y - EPS && y <= zone.y + zone.h + EPS));
+      if (!doorNear && !any.some(q => hits(q, zone))) bad.push(`The ${word} corner of ${r.label} is bare.`);
+    }
+    /* the four sides, a square at a time */
+    const sides = [["top", k => ({ x: r.x + k, y: r.y, w: 1, h: 1 }), r.w, (o, k) => o.a[1] === r.y && o.b[1] === r.y && Math.min(o.a[0], o.b[0]) <= r.x + k && Math.max(o.a[0], o.b[0]) >= r.x + k + 1],
+      ["bottom", k => ({ x: r.x + k, y: r.y + r.h - 1, w: 1, h: 1 }), r.w, (o, k) => o.a[1] === r.y + r.h && o.b[1] === r.y + r.h && Math.min(o.a[0], o.b[0]) <= r.x + k && Math.max(o.a[0], o.b[0]) >= r.x + k + 1],
+      ["left", k => ({ x: r.x, y: r.y + k, w: 1, h: 1 }), r.h, (o, k) => o.a[0] === r.x && o.b[0] === r.x && Math.min(o.a[1], o.b[1]) <= r.y + k && Math.max(o.a[1], o.b[1]) >= r.y + k + 1],
+      ["right", k => ({ x: r.x + r.w - 1, y: r.y + k, w: 1, h: 1 }), r.h, (o, k) => o.a[0] === r.x + r.w && o.b[0] === r.x + r.w && Math.min(o.a[1], o.b[1]) <= r.y + k && Math.max(o.a[1], o.b[1]) >= r.y + k + 1]];
+    for (const [word, sq, n, onIt] of sides) {
+      let run = 0, worst = 0;
+      for (let k = 0; k < n; k++) {
+        const used = floor.openings.some(o => onIt(o, k)) || any.some(q => hits(q, sq(k)));
+        run = used ? 0 : run + 1; worst = Math.max(worst, run);
+      }
+      if (worst > 3) bad.push(`${worst} squares of the ${word} wall of ${r.label} are bare.`);
+    }
+  }
   return bad;
 }
 
@@ -164,21 +275,97 @@ export function foundryLights(floor, { px, ox, oy, scope, gen }) {
 
 /* ---------- the paint prompt ---------- */
 const FLOOR_WORDS = { earth: "packed earth", planks: "worn wooden planks", stone: "flagstones" };
-/** The words sent with a floor's photograph to the image model. The must-keep pieces are named, so they stay put. */
-export function paintPrompt(place, floor = place.floors[0]) {
-  const keep = floor.pieces.filter(p => p.keep).map(p => p.label);
-  const rooms = floor.rooms.map(r => `${r.label} (floor of ${FLOOR_WORDS[r.floor] ?? r.floor})`);
+const COUNT = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+const count = n => COUNT[n] ?? String(n);
+/* the picture's own words for the map's sides: the image model sees a picture, not a compass */
+const SIDE = { top: "top", bottom: "bottom", left: "left", right: "right" };
+
+/** Where a piece stands in its room, in the picture's words: a corner, against a wall, or free-standing in part of the room. */
+export function whereIn(p, r) {
+  const near = 0.6, s = [];
+  if (p.y - r.y < near) s.push("top"); if (r.y + r.h - (p.y + p.h) < near) s.push("bottom");
+  if (p.x - r.x < near) s.push("left"); if (r.x + r.w - (p.x + p.w) < near) s.push("right");
+  const v = s.find(x => x === "top" || x === "bottom"), h = s.find(x => x === "left" || x === "right");
+  if (v && h) return `in the ${v}-${h} corner`;
+  if (v || h) return `against the ${SIDE[v ?? h]} wall`;
+  const cx = (p.x + p.w / 2 - r.x) / r.w, cy = (p.y + p.h / 2 - r.y) / r.h;
+  const hv = cy < 1 / 3 ? "upper " : cy > 2 / 3 ? "lower " : "", hh = cx < 1 / 3 ? "left" : cx > 2 / 3 ? "right" : "middle";
+  return `free-standing in the ${hv}${hh} of the room`;
+}
+
+/** Which side of a room (or of the building, for an outside piece) a wall opening sits on, in the picture's words. */
+function sideOf(o, r) {
+  if (o.a[1] === o.b[1]) return o.a[1] === r.y ? "top" : "bottom";
+  return o.a[0] === r.x ? "left" : "right";
+}
+const roomsOf = (floor, o) => floor.rooms.filter(r => {
+  const horiz = o.a[1] === o.b[1], lo = Math.min(horiz ? o.a[0] : o.a[1], horiz ? o.b[0] : o.b[1]);
+  return horiz ? (o.a[1] === r.y || o.a[1] === r.y + r.h) && lo >= r.x && lo < r.x + r.w : (o.a[0] === r.x || o.a[0] === r.x + r.w) && lo >= r.y && lo < r.y + r.h;
+});
+
+/** The words sent with a floor's photograph to the image model (design doc, "The paint prompt"): every piece, room by room with where it
+    stands; the doors and windows by count and wall; that bare floor stays bare; where small things may lie (Rhea, 2026-12-06, 11:43 AM:
+    on surfaces only); and the style, with no outlines said as what to do. `bare`: spots the check after a painting found filled, to
+    name as bare floor in the one repaint. */
+export function paintPrompt(place, floor = place.floors[0], { bare = [] } = {}) {
+  const byId = new Map(floor.pieces.filter(p => p.id).map(p => [p.id, p]));
+  const shown = floor.pieces.filter(p => !p.part && !(p.on && kindOf(p).shape === "anvil"));
+  const label = p => p.on ? `${p.label} on ${(byId.get(p.on)?.label ?? "a table").replace(/^an? /, "the ").replace(/ with .*/, "")}` : p.label;
+  const roomLines = floor.rooms.map(r => {
+    const groups = new Map();
+    for (const p of shown) {
+      const host = p.on ? byId.get(p.on) : p; if (!host || roomAt(floor, host.x + host.w / 2, host.y + host.h / 2) !== r) continue;
+      const g = groups.get(label(p)) ?? { p, n: 0, where: [] }; g.n++; if (!p.on && !g.where.includes(whereIn(p, r))) g.where.push(whereIn(p, r)); groups.set(label(p), g);
+    }
+    const items = [...groups.values()].map(({ p, n, where }) => `${n > 1 ? `${count(n)} ${p.plural ?? kindOf(p).plural ?? label(p)}` : label(p)}${where.length ? ` ${where.join(" and ")}` : ""}`);
+    return `- ${r.label} (floor of ${FLOOR_WORDS[r.floor] ?? r.floor}): ${items.join("; ") || "nothing: bare floor"}.`;
+  });
+  /* doors: a pair of leaves is one doorway of two leaves */
+  const doors = floor.openings.filter(o => o.kind === "door"), seenPair = new Set(), doorWords = [];
+  for (const o of doors) {
+    if (o.pair && seenPair.has(o.pair)) continue; if (o.pair) seenPair.add(o.pair);
+    const leaves = o.pair ? doors.filter(d => d.pair === o.pair).length : 1, rs = roomsOf(floor, o), r = rs[0];
+    const at = `in the ${sideOf(o, r)} wall of ${r.label}`;
+    doorWords.push(`${o.label ?? "a door"} ${at}${leaves > 1 ? `, a pair of ${count(leaves)} leaves each one square wide` : ""}`);
+  }
+  const wins = floor.openings.filter(o => o.kind === "window"), winWords = floor.rooms.map(r => {
+    const by = {}; for (const o of wins) if (roomsOf(floor, o)[0] === r) by[sideOf(o, r)] = (by[sideOf(o, r)] ?? 0) + 1;
+    const parts = Object.entries(by).map(([side, n]) => `${count(n)} in the ${side} wall`); return parts.length ? `${r.label}: ${parts.join(", ")}` : "";
+  }).filter(Boolean);
+  /* outside: the pieces outside every room, by the building's side they stand at */
+  const bx0 = Math.min(...floor.rooms.map(r => r.x)), by0 = Math.min(...floor.rooms.map(r => r.y)), bx1 = Math.max(...floor.rooms.map(r => r.x + r.w)), by1 = Math.max(...floor.rooms.map(r => r.y + r.h));
+  const outside = floor.pieces.filter(p => !p.on && !p.part && !floor.rooms.some(r => roomAt(floor, p.x + p.w / 2, p.y + p.h / 2) === r)).map(p => {
+    const cx = p.x + p.w / 2, cy = p.y + p.h / 2, side = cx <= bx0 + 0.3 ? "left" : cx >= bx1 - 0.3 ? "right" : cy <= by0 + 0.3 ? "top" : "bottom";
+    return `${p.label} against the outside of the building's ${side} wall`;
+  });
+  const surfaces = floor.pieces.filter(p => p.surface).map(p => `on ${label(p).replace(/^an? /, "the ").replace(/ with .*/, "")}: ${p.surface}`);
+  const fires = floor.pieces.filter(p => p.glow).map(p => p.label.replace(/^an? /, "the ").replace(/ with .*/, ""));
   return [
-    `Repaint this top-down render of a ${place.kind} as a finished, realistic painted fantasy battle map, seen straight from above with no perspective and no tilt.`,
-    "Keep the exact layout: every wall, door, window and piece of furniture stays exactly where it is, at the same size. Straight things stay straight. Stone stays stone and wood stays wood. Do not add or remove rooms, walls, doors, windows or large furniture.",
-    `The rooms: ${rooms.join("; ")}. Walls are thick fieldstone with timber; doors are wooden; windows have glass panes.`,
-    `What the shapes are: ${keep.join("; ")}. Outside: grass, a dirt path to each door, ${floor.pieces.filter(p => /outside/.test(p.label)).map(p => p.label.replace(/ \(outside\)/, "")).join(" and ") || "nothing else"}.`,
-    "Style: rich painted textures, soft daylight, warm glow from fires, gentle soft shadows. No black ink outlines, no grid lines, no text, no labels, no border, no frame."
+    `Repaint this top-down render of a ${place.kind} (${place.condition ?? "lived in"}) as a finished, realistic painted fantasy battle map, seen straight from above with no perspective and no tilt.`,
+    "Keep the exact layout: every wall, door, window and piece stays exactly where it is, at the same size and shape. Straight things stay straight. Stone stays stone and wood stays wood.",
+    "Walls are thick fieldstone with timber, the same thickness as in the render.",
+    `Doors (${count(doors.length)} leaves, each one square wide, wooden, shut): ${doorWords.join("; ")}.`,
+    `Windows (${count(wins.length)}, each one square wide, a wooden frame with glass, in the outside walls only): ${winWords.join("; ")}.`,
+    "The rooms and everything standing in them. This is the whole list:",
+    ...roomLines,
+    `- Outside: grass, a dirt path to each outside door${outside.length ? `, ${outside.join(", ")}` : ""}.`,
+    "Bare floor in the render is bare floor, and bare grass is bare grass. Paint nothing standing on the floor or the ground that is not in this list: no extra furniture, cabinets, crates, barrels or sacks. The only shadows are the small soft ones right under the listed pieces.",
+    ...(bare.length ? [`Last time something was painted on bare floor. These spots are bare floor with nothing on them: ${bare.join("; ")}.`] : []),
+    `Small things may lie only on top of these surfaces, and only things that belong there: ${surfaces.join("; ")}. The floors and walls may show wear: scuffs and footpaths${fires.length ? `, soot near ${fires.join(" and ")}` : ""}.`,
+    `Light: soft, even daylight from straight above. ${fires.length ? `${(t => t[0].toUpperCase() + t.slice(1))(fires.join(" and "))} show${fires.length > 1 ? "" : "s"} coals and flame, with no wide glow across the floor.` : ""}`,
+    "Style: rich painted textures; edges are made by colour and shadow, as in a gouache or oil painting, with no drawn lines and no black ink outlines. No grid lines, no text, no labels, no border, no frame."
   ].join("\n");
 }
 
-/** The aspect the image model is asked for: the map's own when it is one Gemini offers, else the nearest (a map of another shape
-    would come back stretched: later kinds of place pad the photograph instead; open item in the place feature doc). */
+/** The image model's ratio for a map and the padding that makes the photograph that shape: `{ aspect, cols, rows, ox, oy }`, all in squares,
+    where (ox, oy) is the map's top-left inside the padded picture. The painting is cropped back to the map afterwards (check.mjs). */
+export function padTo(place) {
+  const aspect = aspectOf(place), [a, b] = aspect.split(":").map(Number), want = a / b, have = place.cols / place.rows;
+  const cols = have < want ? place.rows * want : place.cols, rows = have < want ? place.rows : place.cols / want;
+  return { aspect, cols: r2(cols), rows: r2(rows), ox: r2((cols - place.cols) / 2), oy: r2((rows - place.rows) / 2) };
+}
+
+/** The aspect the image model is asked for: the map's own when it is one Gemini offers, else the nearest (the photograph is padded to it, `padTo`). */
 export function aspectOf(place) {
   const ratios = ["1:1", "5:4", "4:5", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16", "21:9"];
   const want = place.cols / place.rows;

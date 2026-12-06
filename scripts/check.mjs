@@ -1,0 +1,116 @@
+/* The check after painting (design doc, "A check after painting, before the picture is kept"): the painting is shrunk to the map's grid and
+   every square the model says is bare floor is compared with the rest of that room's bare floor. A run of squares that came back much darker
+   or much busier means the painter put something there. Doors and windows that came back looking like solid wall are reported too.
+   The geometry is never read from the painting: this only judges it against the model. The pixel part is pure (it takes RGBA pixels), so
+   the tests run it on real paintings; `loadCropped` is its browser part. */
+import { roomAt, segments, whereIn } from "./place.mjs";
+import { kindOf } from "./catalog.mjs";
+
+export const SAMPLE = 16;          /* pixels a square the painting is shrunk to */
+export const LIMITS = { dark: 0.72, busy: 2.2, busyFloor: 7, allowed: 2 };   /* set on the test building, 0.1.1 (the change record says how) */
+
+const hit = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.02 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.02;
+
+/** The squares the model says are bare: in a room, nothing standing on them, no rug; and bare grass away from the building and the paths.
+    `[{ x, y, zone }]`, zone = the room's id or "outside". */
+export function bareSquares(place, floor = place.floors[0]) {
+  const keep = floor.pieces.filter(p => !p.on), out = [];   /* pegs and other hung things show from above too */
+  const near = (x, y, m) => keep.some(q => hit(q, { x: x - m, y: y - m, w: 1 + 2 * m, h: 1 + 2 * m }));
+  const paths = place.yard?.paths ?? [];
+  for (let x = 0; x < place.cols; x++) for (let y = 0; y < place.rows; y++) {
+    const r = roomAt(floor, x + 0.5, y + 0.5);
+    if (r) { if (!near(x, y, 0.1)) out.push({ x, y, zone: r.id }); continue; }
+    /* outside: a square clear of every room by one square, of the paths and of every piece */
+    const sq = { x: x - 1, y: y - 1, w: 3, h: 3 };
+    if (floor.rooms.some(q => hit(q, sq)) || paths.some(p => hit(p, { x, y, w: 1, h: 1 })) || near(x, y, 0.5)) continue;
+    out.push({ x, y, zone: "outside" });
+  }
+  return out;
+}
+
+const median = a => { const s = [...a].sort((p, q) => p - q); return s.length ? s[Math.floor(s.length / 2)] : 0; };
+const lum = (d, i) => 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+/** Mean and spread of brightness over the middle of a square (its inner 60%, clear of walls and the next square). */
+function stats(px, x, y, S) {
+  let n = 0, s = 0, s2 = 0, r = 0, g = 0, b = 0;
+  for (let j = Math.floor(y * S + S * 0.2); j < Math.ceil(y * S + S * 0.8); j++) for (let i = Math.floor(x * S + S * 0.2); i < Math.ceil(x * S + S * 0.8); i++) {
+    const k = (j * px.width + i) * 4, l = lum(px.data, k); n++; s += l; s2 += l * l; r += px.data[k]; g += px.data[k + 1]; b += px.data[k + 2];
+  }
+  const m = s / n; return { lum: m, sd: Math.sqrt(Math.max(0, s2 / n - m * m)), rgb: [r / n, g / n, b / n] };
+}
+/** The mean colour of a strip of the picture (squares, in map units). */
+function strip(px, a, S) {
+  let n = 0, r = 0, g = 0, b = 0;
+  for (let j = Math.max(0, Math.floor(a.y * S)); j < Math.min(px.height, Math.ceil((a.y + a.h) * S)); j++) for (let i = Math.max(0, Math.floor(a.x * S)); i < Math.min(px.width, Math.ceil((a.x + a.w) * S)); i++) {
+    const k = (j * px.width + i) * 4; n++; r += px.data[k]; g += px.data[k + 1]; b += px.data[k + 2];
+  }
+  return n ? [r / n, g / n, b / n] : [0, 0, 0];
+}
+const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+
+/** Judges a painting's pixels (RGBA, the map only, `SAMPLE` pixels a square) against the model. Returns `{ flagged, runs, doors, windows }`:
+    flagged = bare squares that came back much darker or busier than their room's bare floor; runs = how many of them touch another flagged
+    square (a run is "something added", a lone square may be a knot or a stain); doors and windows = openings that look like the wall beside them. */
+export function judgePixels(place, floor, px, S = SAMPLE) {
+  const bare = bareSquares(place, floor).map(q => ({ ...q, ...stats(px, q.x, q.y, S) }));
+  const zones = {};
+  for (const q of bare) (zones[q.zone] ??= []).push(q);
+  const flagged = [];
+  for (const [zone, qs] of Object.entries(zones)) {
+    const ml = median(qs.map(q => q.lum)), ms = median(qs.map(q => q.sd));
+    for (const q of qs) {
+      /* busier only counts when not brighter: daylight from a window is busy and bright, an added thing is busy and dark */
+      const dark = q.lum < ml * LIMITS.dark, busy = q.sd > Math.max(ms * LIMITS.busy, ms + LIMITS.busyFloor) && q.lum < ml * 1.05;
+      if (dark || busy) flagged.push({ x: q.x, y: q.y, zone, why: dark && busy ? "darker and busier" : dark ? "darker" : "busier", lum: Math.round(q.lum), sd: Math.round(q.sd), ref: [Math.round(ml), Math.round(ms)] });
+    }
+  }
+  const at = new Set(flagged.map(q => `${q.x},${q.y}`));
+  const inRun = flagged.filter(q => [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([dx, dy]) => at.has(`${q.x + dx},${q.y + dy}`)));
+  /* doors and windows: the opening's strip against the solid wall next to it on the same run */
+  const segs = segments(floor), looks = [];
+  for (const s of segs.filter(x => x.type !== "wall")) {
+    const horiz = s.a[1] === s.b[1], x0 = Math.min(s.a[0], s.b[0]), y0 = Math.min(s.a[1], s.b[1]), t = 0.14;
+    const box = horiz ? { x: x0 + 0.2, y: y0 - t, w: Math.abs(s.b[0] - s.a[0]) - 0.4, h: 2 * t } : { x: x0 - t, y: y0 + 0.2, w: 2 * t, h: Math.abs(s.b[1] - s.a[1]) - 0.4 };
+    /* the solid wall touching this opening on the same run, sampled over its square next to the opening */
+    const same = (p, q) => Math.abs(p[0] - q[0]) < 1e-6 && Math.abs(p[1] - q[1]) < 1e-6;
+    let wall = null, end = null;
+    for (const w of segs) if (w.type === "wall" && w.wall === s.wall) for (const e of [s.a, s.b]) if (!wall && (same(w.a, e) || same(w.b, e))) { wall = w; end = e; }
+    if (!wall) continue;
+    const far = same(wall.a, end) ? wall.b : wall.a, len = Math.hypot(far[0] - end[0], far[1] - end[1]), step = Math.min(1, len) / (len || 1);
+    const o = [end[0] + (far[0] - end[0]) * step, end[1] + (far[1] - end[1]) * step], lo = [Math.min(end[0], o[0]), Math.min(end[1], o[1])], span = Math.min(1, len);
+    if (span < 0.6) continue;
+    const wbox = horiz ? { x: lo[0] + 0.2, y: lo[1] - t, w: span - 0.4, h: 2 * t } : { x: lo[0] - t, y: lo[1] + 0.2, w: 2 * t, h: span - 0.4 };
+    const d = dist(strip(px, box, S), strip(px, wbox, S));
+    looks.push({ type: s.type, a: s.a, b: s.b, diff: Math.round(d), likeWall: d < (s.type === "door" ? 18 : 12) });   /* set on 0.1.0's painting, where lost windows measured 8 to 15 */
+  }
+  return { flagged, runs: inRun.length, doors: looks.filter(l => l.type === "door"), windows: looks.filter(l => l.type === "window"),
+    likeWall: looks.filter(l => l.likeWall).length, squares: bare.length };
+}
+
+/** Whether a painting should be painted again (the one repaint): more than `LIMITS.allowed` flagged squares in runs. */
+export const needsRepaint = j => j.runs > LIMITS.allowed;
+
+/** Words for the flagged spots, room by room, for the repaint's prompt ("the floor against the right wall of the bedroom"). */
+export function bareWords(place, floor, flagged) {
+  const out = new Map();
+  for (const q of flagged) {
+    const r = floor.rooms.find(x => x.id === q.zone), w = r ? whereIn({ x: q.x, y: q.y, w: 1, h: 1 }, r) : "";
+    const where = !r ? "the grass outside" : w.startsWith("free-standing") ? `the floor ${w.replace("free-standing in the ", "in the ").replace(" of the room", " part")} of ${r.label}` : `the floor ${w} of ${r.label}`;
+    out.set(where, (out.get(where) ?? 0) + 1);
+  }
+  return [...out.keys()];
+}
+
+/* ---------- in the browser ---------- */
+/** Loads a picture, crops it to the map by `pad` (squares, as `padTo` gives) and returns `{ canvas, px }`: the crop at full size and its
+    pixels shrunk to `SAMPLE` a square. */
+export async function loadCropped(src, place, pad, doc = globalThis.document) {
+  const img = new Image(); img.crossOrigin = "anonymous"; img.src = src; await img.decode();
+  const fx = img.naturalWidth / (pad?.cols ?? place.cols), fy = img.naturalHeight / (pad?.rows ?? place.rows);
+  const sx = (pad?.ox ?? 0) * fx, sy = (pad?.oy ?? 0) * fy, sw = place.cols * fx, sh = place.rows * fy;
+  const full = doc.createElement("canvas"); full.width = Math.round(sw); full.height = Math.round(sh);
+  full.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, full.width, full.height);
+  const small = doc.createElement("canvas"); small.width = place.cols * SAMPLE; small.height = place.rows * SAMPLE;
+  const g = small.getContext("2d", { willReadFrequently: true }); g.drawImage(full, 0, 0, small.width, small.height);
+  return { canvas: full, px: g.getImageData(0, 0, small.width, small.height), cropped: !!(pad && (pad.ox || pad.oy)) };
+}

@@ -2,7 +2,9 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { testSmithy, segments, problems, foundryWalls, foundryLights, paintPrompt, aspectOf, wallOf } from "../../scripts/place.mjs";
+import { testSmithy, segments, problems, foundryWalls, foundryLights, paintPrompt, aspectOf, wallOf, placementProblems, deadSpace, whereIn, padTo, useZones } from "../../scripts/place.mjs";
+import { bareSquares, judgePixels, needsRepaint, bareWords, SAMPLE, LIMITS } from "../../scripts/check.mjs";
+import { KINDS } from "../../scripts/catalog.mjs";
 
 let n = 0; const t = (name, f) => { try { f(); n++; } catch (e) { console.error(`FAIL: ${name}`); throw e; } };
 const dir = new URL("../../scripts/", import.meta.url);
@@ -37,7 +39,7 @@ t("pl-2 segments cover every wall run exactly", () => {
     const sum = mine.reduce((a, s) => a + Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]), 0);
     assert.ok(Math.abs(sum - len) < 1e-6, `wall ${wi}: ${sum} of ${len}`);
   });
-  assert.equal(segs.filter(s => s.type === "door").length, 4);
+  assert.equal(segs.filter(s => s.type === "door").length, 5);
   assert.equal(segs.filter(s => s.type === "window").length, 11);
 });
 t("pl-2 no two segments overlap", () => {
@@ -53,16 +55,99 @@ t("pl-3 Foundry walls", () => {
   const win = ws.filter(w => w.flags.mod.part === "window"), door = ws.filter(w => w.flags.mod.part === "door");
   assert.ok(ws.every(w => w.flags.mod.gen === "ground" && Object.keys(w.flags).length === 1));
   assert.equal(win.length, 11); assert.ok(win.every(w => w.sight === 0 && w.light === 0 && w.move === 20));
-  assert.equal(door.length, 4); assert.ok(door.every(w => w.door === 1 && w.ds === 0 && w.sight === 20));
+  assert.equal(door.length, 5); assert.ok(door.every(w => w.door === 1 && w.ds === 0 && w.sight === 20));
   assert.ok(ws.every(w => w.c.every(Number.isInteger)));
   assert.ok(ws.every(w => w.c[0] >= 200 && w.c[2] <= 200 + 2000 && w.c[1] >= 160 && w.c[3] <= 160 + 1600 && w.c[2] >= 200 && w.c[3] >= 160));
 });
-t("pl-3 Foundry lights", () => { const ls = foundryLights(floor, { px: 100, ox: 0, oy: 0, scope: "mod", gen: "ground" }); assert.equal(ls.length, 7); assert.ok(ls.every(l => l.config.dim > l.config.bright && l.flags.mod.gen === "ground")); assert.equal(ls.find(l => l.flags.mod.part === "forge").config.animation.type, "torch"); });
-t("pl-4 the paint prompt", () => {
+t("pl-3 Foundry lights by Pathfinder's sizes", () => { const ls = foundryLights(floor, { px: 100, ox: 0, oy: 0, scope: "mod", gen: "ground" }); assert.equal(ls.length, 4); assert.ok(ls.every(l => l.config.dim > l.config.bright && l.flags.mod.gen === "ground")); assert.equal(ls.find(l => l.flags.mod.part === "forge").config.animation.type, "torch");
+  const by = k => ls.filter(l => l.flags.mod.part === k).map(l => [l.config.bright, l.config.dim]);
+  assert.deepEqual(by("candle"), [[0, 10], [0, 10]]); assert.deepEqual(by("forge"), [[20, 40]]); assert.deepEqual(by("hearth"), [[20, 40]]); });
+t("pl-4 the paint prompt names every piece, room by room, and says bare stays bare", () => {
   const p = paintPrompt(place);
-  for (const k of floor.pieces.filter(x => x.keep)) assert.ok(p.includes(k.label), k.label);
-  assert.match(p, /No black ink outlines/); assert.match(p, /straight from above/);
+  for (const k of floor.pieces.filter(x => !x.part && x.kind !== "anvil")) assert.ok(p.includes(k.label) || p.includes(k.plural), k.label);
+  assert.match(p, /a wooden table with four chairs/); assert.match(p, /two barrels of scrap iron/);
+  assert.match(p, /- the bedroom \(floor of worn wooden planks\): a bed against the right wall/);
+  assert.match(p, /Doors \(five leaves, each one square wide/); assert.match(p, /a pair of two leaves/); assert.match(p, /Windows \(eleven/);
+  assert.match(p, /Bare floor in the render is bare floor/); assert.match(p, /Small things may lie only on top of these surfaces/);
+  assert.match(p, /no drawn lines and no black ink outlines/); assert.match(p, /straight from above/); assert.doesNotMatch(p, /Last time/);
+  assert.match(paintPrompt(place, floor, { bare: ["the floor in the top-right corner of the bedroom"] }), /These spots are bare floor with nothing on them: the floor in the top-right corner of the bedroom/);
+  assert.ok(p.length < 8000, `${p.length} characters: the bridge cuts at 8000`);
   assert.equal(aspectOf(place), "5:4");
   assert.equal(aspectOf({ cols: 30, rows: 30 }), "1:1"); assert.equal(aspectOf({ cols: 32, rows: 18 }), "16:9");
+});
+t("pl-4 padTo pads to the image model's ratio", () => {
+  assert.deepEqual(padTo(place), { aspect: "5:4", cols: 20, rows: 16, ox: 0, oy: 0 });
+  const w = padTo({ cols: 30, rows: 17 }); assert.equal(w.aspect, "16:9"); assert.ok(Math.abs(w.cols / w.rows - 16 / 9) < 1e-3 && w.rows === 17 && w.ox > 0 && w.oy === 0);
+  const t2 = padTo({ cols: 10, rows: 19 }); assert.ok(Math.abs(t2.cols / t2.rows - eval(t2.aspect.replace(":", "/"))) < 1e-3 && t2.cols >= 10 && t2.rows >= 19);
+});
+t("pl-6 every light has its fixture; a wide door is refused", () => {
+  const p = clone(); p.floors[0].lights.push({ kind: "lamp", x: 5, y: 5, bright: 20, dim: 40, color: "#fff" }); assert.match(problems(p).join(" "), /lamp light at 5,5 has no fixture/);
+  const q = clone(); q.floors[0].openings.push({ kind: "door", a: [3, 2], b: [5, 2], front: true }); q.floors[0].openings = q.floors[0].openings.filter(o => !(o.kind === "window" && o.a[0] === 4 && o.a[1] === 2));
+  assert.match(problems(q).join(" "), /isn't one square wide/);
+});
+t("pl-7 clear floor: the corner pair where one can't open is refused", () => {
+  /* 0.1.0's painting: two cabinets meeting in the bedroom's corner */
+  const p = clone(), f = p.floors[0]; f.pieces = f.pieces.filter(x => x.id !== "washstand");
+  f.pieces.push({ id: "cab-a", kind: "wardrobe", label: "a cabinet", x: 16.3, y: 8.15, w: 1.5, h: 0.6, z: 6, face: "s" }, { id: "cab-b", kind: "wardrobe", label: "a cabinet", x: 17.25, y: 8.75, w: 0.6, h: 1.3, z: 6, face: "w" });
+  assert.match(placementProblems(p).join(" "), /a cabinet \(cab-b\) stands in the clear floor a cabinet \(cab-a\) needs/);
+});
+t("pl-7 nothing in a door's squares, nothing tall against a window, nothing across a wall", () => {
+  const p = clone(), f = p.floors[0]; f.pieces.push({ id: "box", kind: "crate", label: "a crate", x: 14.1, y: 8.1, w: 0.8, h: 0.8, z: 2 });
+  assert.match(placementProblems(p).join(" "), /a crate \(box\) stands in front of the bedroom door/);
+  const q = clone(); q.floors[0].pieces.push({ id: "tall", kind: "wardrobe", label: "a tall cupboard", x: 4.0, y: 2.2, w: 1.2, h: 0.6, z: 6, face: "s" });
+  assert.match(placementProblems(q).join(" "), /a tall cupboard \(tall\) is tall and stands against a window/);
+  const r = clone(); r.floors[0].pieces.push({ id: "x", kind: "crate", label: "a long crate", x: 10.5, y: 6.2, w: 1.2, h: 0.6, z: 2 });
+  assert.match(placementProblems(r).join(" "), /a long crate \(x\) crosses a wall/);
+  const s2 = clone(); s2.floors[0].pieces.push({ id: "shed", kind: "woodpile", label: "a woodpile", x: 18.3, y: 12, w: 1, h: 1, z: 3 }, { id: "in", kind: "woodpile", label: "a woodpile", x: 17.2, y: 12.6, w: 1, h: 1, z: 3 });
+  assert.match(placementProblems(s2).join(" "), /a woodpile \(in\) reaches into the bedroom/);
+  const low = clone(); low.floors[0].pieces.push({ id: "desk", kind: "bench", label: "a desk", x: 12.2, y: 13.1, w: 1, h: 0.7, z: 2.5, face: "n" });
+  assert.doesNotMatch(placementProblems(low).join(" "), /a desk \(desk\) is tall/);
+});
+t("pl-7 room to fight and dead space", () => {
+  const p = clone(), f = p.floors[0]; for (let x = 11.2; x < 17.5; x += 1) for (let y = 8.9; y < 11.4; y += 1) f.pieces.push({ id: `c${x}${y}`, kind: "crate", label: "a crate", x, y, w: 0.9, h: 0.9, z: 2 });
+  assert.match(placementProblems(p).join(" "), /the bedroom has only \d+ clear squares of 42/);
+  const q = clone(), g = q.floors[0]; g.pieces = g.pieces.filter(x => x.id !== "washstand");
+  assert.match(deadSpace(g).join(" "), /The top-right corner of the bedroom is bare/);
+  const r = clone(), h = r.floors[0]; h.pieces = h.pieces.filter(x => x.id !== "sideboard" && x.id !== "water-barrel");
+  assert.match(deadSpace(h).join(" "), /bottom wall of the living room and kitchen are bare|bottom-left corner of the living room and kitchen is bare/);
+  assert.deepEqual(deadSpace(floor), []);
+});
+t("pl-7 the catalogue covers every piece of the test building", () => { for (const p of floor.pieces) assert.ok(KINDS[p.kind], p.kind); assert.equal(useZones({ kind: "table", x: 0, y: 0, w: 2, h: 1 }).length, 4); });
+t("pl-4 whereIn says corner, wall or free-standing", () => {
+  const r = { x: 0, y: 0, w: 6, h: 6 };
+  assert.equal(whereIn({ x: 0.1, y: 0.1, w: 1, h: 1 }, r), "in the top-left corner"); assert.equal(whereIn({ x: 2, y: 5.2, w: 1, h: 0.7 }, r), "against the bottom wall");
+  assert.equal(whereIn({ x: 2.5, y: 2.5, w: 1, h: 1 }, r), "free-standing in the middle of the room"); assert.equal(whereIn({ x: 4, y: 1, w: 1, h: 1 }, r), "free-standing in the upper right of the room");
+});
+
+/* the check after painting, on made-up pixels: flat floors, then a dark block on bare floor, then a bright busy daylight patch */
+const W = place.cols * SAMPLE, H = place.rows * SAMPLE;
+const picture = paint => { const data = new Uint8ClampedArray(W * H * 4); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const [r, g, b] = paint(i / SAMPLE, j / SAMPLE, i, j); const k = (j * W + i) * 4; data[k] = r; data[k + 1] = g; data[k + 2] = b; data[k + 3] = 255; } return { data, width: W, height: H }; };
+const plain = (x, y, i, j) => { const n = ((i * 7 + j * 13) % 9) - 4; return [130 + n * 2, 110 + n * 2, 80 + n * 2]; };
+t("ck-1 bare squares come from the model", () => {
+  const b = bareSquares(place); assert.ok(b.length > 120);
+  assert.ok(!b.some(q => q.x === 4 && q.y === 7), "the stump's square isn't bare"); assert.ok(b.some(q => q.x === 7 && q.y === 7 && q.zone === "smithy"));
+  assert.ok(b.some(q => q.zone === "outside")); assert.ok(!b.some(q => q.zone === "outside" && q.x >= 1 && q.x <= 18 && q.y >= 1 && q.y <= 14), "nothing hugging the building");
+});
+t("ck-1 a flat painting passes; something dark on bare floor is a run and asks for the repaint", () => {
+  const ok = judgePixels(place, floor, picture(plain)); assert.equal(ok.runs, 0); assert.equal(needsRepaint(ok), false);
+  const cab = judgePixels(place, floor, picture((x, y, i, j) => (x >= 12 && x < 14 && y >= 10 && y < 12) ? [40, 30, 22] : plain(x, y, i, j)));
+  assert.ok(cab.runs >= 3, JSON.stringify(cab.flagged)); assert.equal(needsRepaint(cab), true);
+  assert.ok(cab.flagged.every(q => q.zone === "bedroom" && q.x >= 12 && q.x < 14 && q.y >= 10 && q.y < 12));
+  assert.deepEqual(bareWords(place, floor, cab.flagged), ["the floor in the left part of the bedroom", "the floor in the middle part of the bedroom"]);
+  const lone = judgePixels(place, floor, picture((x, y, i, j) => (x >= 7 && x < 8 && y >= 7 && y < 8) ? [40, 30, 22] : plain(x, y, i, j)));
+  assert.equal(lone.flagged.length, 1); assert.equal(lone.runs, 0); assert.equal(needsRepaint(lone), false);
+});
+t("ck-1 bright busy daylight is not something added", () => {
+  const sun = judgePixels(place, floor, picture((x, y, i, j) => (x >= 4 && x < 6 && y >= 2 && y < 4) ? (((i + j) % 4) < 2 ? [250, 240, 200] : [150, 130, 100]) : plain(x, y, i, j)));
+  assert.equal(sun.runs, 0, JSON.stringify(sun.flagged));
+});
+t("ck-2 a door painted over as wall is reported", () => {
+  const segs = segments(floor), wallish = [150, 150, 150];
+  const flat = picture((x, y, i, j) => segs.some(s => s.type !== "door" && Math.abs((s.a[1] === s.b[1] ? y - s.a[1] : x - s.a[0])) < 0.2 && (s.a[1] === s.b[1] ? x >= Math.min(s.a[0], s.b[0]) && x <= Math.max(s.a[0], s.b[0]) : y >= Math.min(s.a[1], s.b[1]) && y <= Math.max(s.a[1], s.b[1]))) ? wallish
+    : segs.some(s => s.type === "door" && Math.abs((s.a[1] === s.b[1] ? y - s.a[1] : x - s.a[0])) < 0.2 && (s.a[1] === s.b[1] ? x >= Math.min(s.a[0], s.b[0]) && x <= Math.max(s.a[0], s.b[0]) : y >= Math.min(s.a[1], s.b[1]) && y <= Math.max(s.a[1], s.b[1]))) ? [90, 55, 25] : plain(x, y, i, j));
+  const j1 = judgePixels(place, floor, flat); assert.ok(j1.doors.every(d => !d.likeWall), JSON.stringify(j1.doors));
+  const j2 = judgePixels(place, floor, picture((x, y, i, j) => Math.abs(y - 14) < 0.2 && x >= 2 && x <= 18 ? wallish : plain(x, y, i, j)));
+  assert.ok(j2.doors.filter(d => d.likeWall && d.a[1] === 14).length === 2, JSON.stringify(j2.doors));
+  assert.equal(LIMITS.allowed, 2);
 });
 console.log(`unit: ${n} passed`);

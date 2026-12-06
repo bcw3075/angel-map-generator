@@ -23,7 +23,7 @@ try {
   await page.goto(`http://127.0.0.1:${port}/`);
   const res = await page.evaluate(async () => {
     const { testSmithy } = await import("/scripts/place.mjs"), { photograph } = await import("/scripts/render.mjs");
-    const place = testSmithy(), t0 = performance.now(), blob = await photograph(place, place.floors[0], { ppsq: 64 });
+    const place = testSmithy(), t0 = performance.now(), { blob } = await photograph(place, place.floors[0], { ppsq: 64 });
     const buf = new Uint8Array(await blob.arrayBuffer()); let s = ""; for (let i = 0; i < buf.length; i += 32768) s += String.fromCharCode(...buf.subarray(i, i + 32768));
     return { id: place.id, floor: place.floors[0].id, ms: Math.round(performance.now() - t0), b64: btoa(s), size: buf.length };
   });

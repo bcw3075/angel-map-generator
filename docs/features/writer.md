@@ -13,11 +13,12 @@ The Foundry writer: a place becomes a scene with its walls, doors, windows, ligh
 
 ## How it works
 - `buildPlace` checks `problems`, photographs the floor (nothing is made if that fails), creates the scene (100 px squares, 5 ft, token vision, fog, global light up to half dark) in the "Angel's Map Generator" folder with the model on its flag `place`, uploads the photograph, creates the walls and lights (each flagged `gen` with the floor id and `part`), and sets the level's picture last of the documents so every client redraws once; if anything up to there fails, the scene is deleted again. Only then, with the scene whole, does it ask for a painting and view the scene (a failure there leaves the scene standing).
-- `requestPaint` replaces the scene's flag `paint` whole (`ForcedReplacement`, so nothing of the last ask is carried over) with the ask: floor, `seq`, `state: "waiting"`, the photograph's path, the prompt, aspect, size (1K or 2K only), `at` on the server's clock and the launch.
+- The photograph is padded to the image model's ratio; `pad` is kept on the floor's flag (`floors.<id>.pad`) for the crop after painting.
+- `requestPaint(scene, floor, { size, round, first, bare })` replaces the scene's flag `paint` whole (`ForcedReplacement`, so nothing of the last ask is carried over) with the ask: floor, `seq`, `state: "waiting"`, the photograph's path, the prompt, aspect, size (1K or 2K only), `at` on the server's clock and the launch, `by` (the asking GM), `round` (1, or 2 for the repaint) with `first` and `bare` for a repaint. `upload` is exported for the crop.
 - Runs on a GM page that can upload (the bridge's own page can't).
 
 ## Checks
-- (wr-1) {live} The button builds the scene as GM (Angel) with the photograph, 4 doors, 11 windows and 7 lights; the scene is in the "Angel's Map Generator" folder; nothing of the GM's is touched.
+- (wr-1) {live} The button builds the scene as GM (Angel) with the photograph, 5 door leaves (the smithy's front door two), 11 windows and 4 lights (candles dim 10 ft, forge and hearth 20/40); the scene is in the "Angel's Map Generator" folder; nothing of the GM's is touched.
 - (wr-2) {live} {player} As Test Player on the built scene (pulled there): vision stops at walls and shut doors, sees through windows, and the lights show.
 
 ## Traps

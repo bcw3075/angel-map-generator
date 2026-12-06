@@ -1,45 +1,137 @@
 /* The photographer: builds a floor of the place model in 3D with three.js and photographs it from straight above
-   (an orthographic camera, so walls fall exactly on the grid). Plain shapes, plain colours and true shadows: the painter
-   turns this into the finished look. Runs in any browser with WebGL; no Foundry globals, so the render test runs it as is. */
+   (an orthographic camera, so walls fall exactly on the grid). The painter turns this into the finished look.
+   0.1.1, the honest photograph (design doc, "The photograph"): the painter read every dark block of 0.1.0's photograph as furniture, so
+   light now comes from almost straight above with short soft shadows; doors are one-square leaves with a threshold; windows have a frame,
+   a pane and a patch of daylight; each piece is shaped and drawn so it reads as what it is; every light has its fixture; and the picture is
+   padded to the image model's ratio. Runs in any browser with WebGL; no Foundry globals, so the render test runs it as is. */
 import * as T from "./vendor/three.mjs";
-import { segments, SQ_FT } from "./place.mjs";
+import { segments, SQ_FT, roomAt, padTo } from "./place.mjs";
+import { kindOf } from "./catalog.mjs";
 
 const WALL_H = { outer: 9, inner: 8 }, WALL_T = { outer: 1.4, inner: 0.9 };   /* feet */
 const COLORS = { grass: "#7f9d55", path: "#9b8462", earth: "#8a7558", planks: "#9a6b3f", stone: "#8c8a85",
-  wallTop: "#b4ada2", wall: "#9e968a", door: "#6b4423", sill: "#a8a197", glass: "#9fc3d6" };
+  wallTop: "#c9c1b4", wall: "#9e968a", door: "#5e3b1e", threshold: "#57524b", frame: "#7a5a3a", glass: "#6fb0d4", daylight: "#fff4c8" };
 
 /* a small seeded random, so the same model always makes the same picture */
 function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
+const hashOf = str => [...String(str)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 
 /* simple painted-looking floor textures drawn in a 2D canvas: they tell the painter what each floor is */
 function floorTexture(kind, seed, doc) {
   const c = doc.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d"), r = rng(seed);
   g.fillStyle = COLORS[kind] ?? COLORS.earth; g.fillRect(0, 0, 256, 256);
   if (kind === "planks") {
-    for (let y = 0; y < 256; y += 32) { g.fillStyle = `rgba(0,0,0,${0.08 + r() * 0.1})`; g.fillRect(0, y, 256, 32);
-      g.fillStyle = "rgba(40,20,5,.55)"; g.fillRect(0, y, 256, 2); const cut = r() * 256; g.fillRect(cut, y, 2, 32); }
+    for (let y = 0; y < 256; y += 32) { g.fillStyle = `rgba(0,0,0,${0.04 + r() * 0.06})`; g.fillRect(0, y, 256, 32);
+      g.fillStyle = "rgba(40,20,5,.4)"; g.fillRect(0, y, 256, 2); const cut = r() * 256; g.fillRect(cut, y, 2, 32); }
   } else if (kind === "stone") {
     for (let y = 0; y < 256; y += 64) for (let x = 0; x < 256; x += 64) { g.fillStyle = `rgba(${r() > .5 ? 255 : 0},${r() > .5 ? 255 : 0},${r() > .5 ? 255 : 0},.06)`; g.fillRect(x + 2, y + 2, 60, 60); }
-    g.strokeStyle = "rgba(30,30,30,.45)"; g.lineWidth = 3; for (let k = 0; k <= 256; k += 64) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k, 256); g.moveTo(0, k); g.lineTo(256, k); g.stroke(); }
+    g.strokeStyle = "rgba(30,30,30,.35)"; g.lineWidth = 3; for (let k = 0; k <= 256; k += 64) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k, 256); g.moveTo(0, k); g.lineTo(256, k); g.stroke(); }
   } else {
-    for (let k = 0; k < 900; k++) { const v = r(); g.fillStyle = `rgba(${v > .5 ? 255 : 0},${v > .5 ? 240 : 0},${v > .5 ? 200 : 0},${0.04 + r() * 0.06})`; g.fillRect(r() * 256, r() * 256, 2 + r() * 6, 2 + r() * 6); }
+    /* earth and grass: fine, light speckle only, so nothing on it reads as an object */
+    for (let k = 0; k < 900; k++) { const v = r(); g.fillStyle = `rgba(${v > .5 ? 255 : 0},${v > .5 ? 240 : 0},${v > .5 ? 200 : 0},${0.03 + r() * 0.04})`; g.fillRect(r() * 256, r() * 256, 1 + r() * 4, 1 + r() * 4); }
   }
   const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; return t;
+}
+
+/* ---------- the pieces' tops: each drawn so it reads as what it is from straight above ---------- */
+const shade = (hex, f) => { const c = new T.Color(hex); c.multiplyScalar(f); return `#${c.getHexString()}`; };
+/** Draws a piece's top in a 2D canvas (canvas x = map x, canvas y = map y), `n` pixels a square. Exported for the render test. */
+export function drawTop(p, g, W, H, n, extra = {}) {
+  const k = kindOf(p), col = p.color ?? "#777", dark = shade(col, 0.6), light = shade(col, 1.25), r = rng(hashOf(p.id ?? p.kind));
+  const rect = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  const line = (x0, y0, x1, y1, c, wd = 2) => { g.strokeStyle = c; g.lineWidth = wd; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
+  const disc = (x, y, rad, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill(); };
+  const grain = (along) => { for (let i = 0; i < (along ? H : W) / (n * 0.18); i++) { const o = (i + 0.5) * n * 0.18; along ? line(0, o, W, o, dark, 1) : line(o, 0, o, H, dark, 1); } };
+  const border = (c = dark, wd = Math.max(2, n * 0.05)) => { g.strokeStyle = c; g.lineWidth = wd; g.strokeRect(wd / 2, wd / 2, W - wd, H - wd); };
+  const long = W >= H;
+  rect(0, 0, W, H, col);
+  switch (k.shape) {
+    case "bed": {
+      const head = p.head ?? (long ? "w" : "n"), fw = n * 0.08;
+      rect(0, 0, W, H, shade("#6b4a2c", 1)); rect(fw, fw, W - 2 * fw, H - 2 * fw, "#e8dfc8");
+      /* the pillow at the head, the blanket over the other two thirds, folded back */
+      const pil = n * 0.45, blanket = "#5d6f8a";
+      if (head === "e" || head === "w") { const px = head === "e" ? W - fw - pil : fw; rect(px + n * 0.05, fw + n * 0.1, pil - n * 0.1, H - 2 * fw - n * 0.2, "#fbf8ef");
+        const bx = head === "e" ? fw : fw + (W - 2 * fw) * 0.38; rect(bx, fw, (W - 2 * fw) * 0.62, H - 2 * fw, blanket); line(head === "e" ? bx + (W - 2 * fw) * 0.62 : bx, fw, head === "e" ? bx + (W - 2 * fw) * 0.62 : bx, H - fw, "#c9d2df", n * 0.08); }
+      else { const py = head === "s" ? H - fw - pil : fw; rect(fw + n * 0.1, py + n * 0.05, W - 2 * fw - n * 0.2, pil - n * 0.1, "#fbf8ef");
+        const by = head === "s" ? fw : fw + (H - 2 * fw) * 0.38; rect(fw, by, W - 2 * fw, (H - 2 * fw) * 0.62, blanket); }
+      break; }
+    case "table": case "nightstand": case "sideboard": case "bench": case "washstand": {
+      grain(long); border();
+      if (k.shape === "sideboard") line(0, p.face === "n" ? n * 0.08 : H - n * 0.08, W, p.face === "n" ? n * 0.08 : H - n * 0.08, "#3b2a1a", n * 0.06);
+      if (k.shape === "bench") { /* a vise at one end */ rect(W - n * 0.35, H * 0.15, n * 0.25, H * 0.35, "#3a3b3e"); }
+      if (k.shape === "washstand") { disc(W / 2, H / 2, Math.min(W, H) * 0.3, shade(col, 0.75)); }
+      break; }
+    case "chair": {
+      rect(0, 0, W, H, col); border(dark, n * 0.06);
+      const t = extra.awayFrom; if (t) { const cx = p.x + p.w / 2, cy = p.y + p.h / 2, dx = cx - t[0], dy = cy - t[1], b = n * 0.12;
+        if (Math.abs(dx) > Math.abs(dy)) rect(dx > 0 ? W - b : 0, 0, b, H, dark); else rect(0, dy > 0 ? H - b : 0, W, b, dark); }
+      break; }
+    case "shelves": case "rack": {
+      /* uprights dividing the length, things on each shelf */
+      rect(0, 0, W, H, dark); const segs = Math.max(2, Math.round((long ? W : H) / (n * 0.7)));
+      for (let i = 0; i < segs; i++) { const a = (i / segs) * (long ? W : H), b = ((i + 1) / segs) * (long ? W : H);
+        if (long) { rect(a + 3, 3, b - a - 6, H - 6, col); } else { rect(3, a + 3, W - 6, b - a - 6, col); }
+        if (k.shape === "shelves") for (let j = 0; j < 2; j++) { const m = a + (b - a) * (0.3 + j * 0.4); disc(long ? m : W / 2, long ? H / 2 : m, Math.min(W, H) * 0.22, j ? "#b5764a" : "#d3cbb8"); }
+        else { /* tongs and hammers hanging: long grey handles */ const m = (a + b) / 2; long ? line(m, H * 0.2, m, H * 0.8, "#2c2d30", n * 0.05) : line(W * 0.2, m, W * 0.8, m, "#2c2d30", n * 0.05); } }
+      break; }
+    case "wardrobe": {
+      grain(!long); border(dark, n * 0.07);
+      long ? line(W / 2, 0, W / 2, H, "#2e1f12", n * 0.04) : line(0, H / 2, W, H / 2, "#2e1f12", n * 0.04);
+      break; }
+    case "chest": {
+      grain(long); border(dark, n * 0.06);
+      for (const f of [0.25, 0.75]) long ? rect(W * f - n * 0.03, 0, n * 0.06, H, "#3a3633") : rect(0, H * f - n * 0.03, W, n * 0.06, "#3a3633");
+      break; }
+    case "crate": {
+      border(dark, n * 0.08); line(0, 0, W, H, dark, n * 0.07); line(W, 0, 0, H, dark, n * 0.07); break; }
+    case "barrel": case "stump": case "bucket": {
+      g.clearRect(0, 0, W, H); disc(W / 2, H / 2, W / 2, dark); disc(W / 2, H / 2, W / 2 - n * 0.06, col);
+      if (k.shape === "barrel") { g.strokeStyle = "#2d2a26"; g.lineWidth = n * 0.035; g.beginPath(); g.arc(W / 2, H / 2, W / 2 - n * 0.1, 0, Math.PI * 2); g.stroke(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; line(W / 2, H / 2, W / 2 + Math.cos(a) * W * 0.4, H / 2 + Math.sin(a) * W * 0.4, dark, 1); } }
+      if (k.shape === "stump") for (let i = 1; i < 4; i++) { g.strokeStyle = dark; g.lineWidth = 1.5; g.beginPath(); g.arc(W / 2, H / 2, (W / 2) * i / 4, 0, Math.PI * 2); g.stroke(); }
+      if (k.shape === "bucket") { disc(W / 2, H / 2, W / 2 - n * 0.1, "#4f6f80"); line(W * 0.1, H * 0.9, W * 0.95, -H * 0.2, "#c9a86a", n * 0.06); }
+      break; }
+    case "trough": { border(dark, n * 0.12); rect(n * 0.12, n * 0.12, W - n * 0.24, H - n * 0.24, "#3d6f86"); break; }
+    case "coal": { border(dark, n * 0.1); for (let i = 0; i < 40; i++) disc(n * 0.15 + r() * (W - n * 0.3), n * 0.15 + r() * (H - n * 0.3), n * (0.04 + r() * 0.05), r() > .5 ? "#2b2b2b" : "#0d0d0d"); break; }
+    case "forge": case "hearth": {
+      /* brick or stone, with the fire pit in the middle */
+      const brick = k.shape === "forge"; for (let y = 0; y < H; y += n * 0.18) for (let x = ((y / (n * 0.18)) % 2) * n * 0.15; x < W; x += n * 0.3) { g.strokeStyle = shade(col, 0.7); g.lineWidth = 1; g.strokeRect(x, y, n * (brick ? 0.3 : 0.3), n * 0.18); }
+      const pw = W * (brick ? 0.55 : 0.6), ph = H * (brick ? 0.5 : 0.55); rect((W - pw) / 2, (H - ph) / 2, pw, ph, "#1a1410");
+      for (let i = 0; i < 25; i++) disc((W - pw) / 2 + r() * pw, (H - ph) / 2 + r() * ph, n * (0.03 + r() * 0.05), r() > .4 ? "#ff6a10" : "#ffc040");
+      break; }
+    case "chimney": { for (let y = 0; y < H; y += n * 0.2) line(0, y, W, y, shade(col, 0.75), 1); border(shade(col, 0.7)); rect(W * 0.25, H * 0.3, W * 0.5, H * 0.4, "#2a2420"); break; }
+    case "anvil": { rect(0, 0, W, H, col); break; }
+    case "bellows": { g.fillStyle = shade("#6b4a2c", 0.9); g.fillRect(0, 0, W, H); g.fillStyle = "#4a2e1a"; g.beginPath(); g.ellipse(W * 0.42, H / 2, W * 0.38, H * 0.42, 0, 0, Math.PI * 2); g.fill(); rect(W * 0.78, H * 0.42, W * 0.22, H * 0.16, "#2e2e2e"); break; }
+    case "grindstone": { grain(long); border(); g.fillStyle = "#9c968c"; g.beginPath(); g.ellipse(W / 2, H / 2, W * 0.18, H * 0.42, 0, 0, Math.PI * 2); g.fill(); break; }
+    case "barstock": { rect(0, 0, W, H, shade("#6b4a2c", 0.9)); for (let i = 1; i < 7; i++) line(n * 0.08, (H * i) / 7, W - n * 0.08, (H * i) / 7, "#5d6064", n * 0.05); break; }
+    case "woodbox": case "woodpile": { border(dark); for (let i = 0; i < 14; i++) { g.fillStyle = r() > .5 ? "#8a6a44" : "#6e5034"; g.beginPath(); g.ellipse(n * 0.15 + r() * (W - n * 0.3), n * 0.15 + r() * (H - n * 0.3), n * 0.12, n * 0.09, r() * 3, 0, Math.PI * 2); g.fill(); } break; }
+    case "rug": { rect(0, 0, W, H, col); const b = n * 0.15; g.strokeStyle = "#d9b26a"; g.lineWidth = n * 0.05; g.strokeRect(b, b, W - 2 * b, H - 2 * b); g.strokeRect(b * 2, b * 2, W - 4 * b, H - 4 * b); break; }
+    case "pegs": { rect(0, 0, W, H, "#5e4128"); for (let i = 0; i < 3; i++) disc(W / 2, H * (i + 0.5) / 3, n * 0.16, ["#4f5a3a", "#6a3a32", "#3d4a5a"][i]); break; }
+    case "candle": { g.clearRect(0, 0, W, H); disc(W / 2, H / 2, W / 2, "#efe6cf"); disc(W / 2, H / 2, W * 0.18, "#ffcf60"); break; }
+    default: border();
+  }
 }
 
 const mat = (color, extra = {}) => new T.MeshStandardMaterial({ color: new T.Color(color), roughness: 0.9, metalness: 0, ...extra });
 function box(w, h, d, m, x, y, z, { cast = true, receive = true } = {}) {
   const mesh = new T.Mesh(new T.BoxGeometry(w, h, d), m); mesh.position.set(x, y, z); mesh.castShadow = cast; mesh.receiveShadow = receive; return mesh;
 }
+function topMaterial(p, doc, extra) {
+  const n = 128, W = Math.max(8, Math.round(p.w * n)), H = Math.max(8, Math.round(p.h * n)), c = doc.createElement("canvas"); c.width = W; c.height = H;
+  drawTop(p, c.getContext("2d"), W, H, n, extra);
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace;
+  return mat("#ffffff", { map: t, transparent: kindOf(p).round || kindOf(p).shape === "candle", alphaTest: 0.5, ...(p.glow ? { emissive: new T.Color(p.glow), emissiveIntensity: 0.12, emissiveMap: t } : {}) });
+}
 
 /** Builds the 3D scene of one floor. Units are feet: x to the right, z downwards on the map, y up. */
 export function buildScene(place, floor, doc = globalThis.document) {
-  const scene = new T.Scene(), F = SQ_FT, W = place.cols * F, H = place.rows * F;
+  const scene = new T.Scene(), F = SQ_FT, W = place.cols * F, H = place.rows * F, pad = padTo(place);
   scene.background = new T.Color("#000000");
-  /* the ground and the yard */
-  const ground = new T.Mesh(new T.PlaneGeometry(W, H), mat("#ffffff", { map: floorTexture("grass", 7, doc) }));
+  /* the ground and the yard, reaching past the padding */
+  const GW = (pad.cols + 4) * F, GH = (pad.rows + 4) * F;
+  const ground = new T.Mesh(new T.PlaneGeometry(GW, GH), mat("#ffffff", { map: floorTexture("grass", 7, doc) }));
   ground.rotation.x = -Math.PI / 2; ground.position.set(W / 2, 0, H / 2); ground.receiveShadow = true; scene.add(ground);
-  ground.material.map.repeat.set(place.cols / 3, place.rows / 3);
+  ground.material.map.repeat.set(GW / F / 3, GH / F / 3);
   for (const p of place.yard?.paths ?? []) {
     const m = new T.Mesh(new T.PlaneGeometry(p.w * F, p.h * F), mat(COLORS.path)); m.rotation.x = -Math.PI / 2;
     m.position.set((p.x + p.w / 2) * F, 0.02, (p.y + p.h / 2) * F); m.receiveShadow = true; scene.add(m);
@@ -51,46 +143,77 @@ export function buildScene(place, floor, doc = globalThis.document) {
     m.position.set((r.x + r.w / 2) * F, 0.05, (r.y + r.h / 2) * F); m.receiveShadow = true; scene.add(m);
   });
   /* walls, doors and windows from the cut segments */
-  const wallM = mat(COLORS.wall), topM = mat(COLORS.wallTop), doorM = mat(COLORS.door), sillM = mat(COLORS.sill), glassM = mat(COLORS.glass, { roughness: 0.2 });
+  const wallM = mat(COLORS.wall), topM = mat(COLORS.wallTop), doorM = mat(COLORS.door), thM = mat(COLORS.threshold), frameM = mat(COLORS.frame), glassM = mat(COLORS.glass, { roughness: 0.15 });
+  /* the daylight patch fades out from the window, so it reads as light and never as a mat or a box */
+  const dayC = doc.createElement("canvas"); dayC.width = 64; dayC.height = 64; { const g = dayC.getContext("2d"), gr = g.createLinearGradient(0, 0, 0, 64);
+    gr.addColorStop(0, "rgba(255,244,200,0.55)"); gr.addColorStop(1, "rgba(255,244,200,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }
+  const dayTex = new T.CanvasTexture(dayC);
+  const dayM = new T.MeshBasicMaterial({ map: dayTex, transparent: true, depthWrite: false });
   for (const s of segments(floor)) {
     const ax = s.a[0] * F, az = s.a[1] * F, bx = s.b[0] * F, bz = s.b[1] * F, len = Math.hypot(bx - ax, bz - az), horiz = Math.abs(bz - az) < 1e-6;
     const t = WALL_T[s.kind] ?? 1, h = WALL_H[s.kind] ?? 8, cx = (ax + bx) / 2, cz = (az + bz) / 2;
-    /* solid walls run a half thickness past their ends so corners close */
-    const L = s.type === "wall" ? len + t : len, w = horiz ? L : t, d = horiz ? t : L;
-    if (s.type === "wall") { scene.add(box(w, h, d, wallM, cx, h / 2, cz)); scene.add(box(w, 0.2, d, topM, cx, h + 0.1, cz, { cast: false })); }
-    else if (s.type === "door") {
-      /* a shut door: a wooden leaf a little thinner than the wall, with a stone lintel above it */
-      scene.add(box(horiz ? L : t * 0.5, 7, horiz ? t * 0.5 : L, doorM, cx, 3.5, cz));
+    const along = (L, across, y, hh, m, opts) => scene.add(box(horiz ? L : across, hh, horiz ? across : L, m, cx, y, cz, opts));
+    if (s.type === "wall") {
+      /* solid walls run a half thickness past their ends so corners close */
+      const L = len + t; along(L, t, h / 2, h, wallM); along(L, t, h + 0.1, 0.2, topM, { cast: false });
+    } else if (s.type === "door") {
+      /* one leaf a square wide, shut, a little short of each jamb so a pair shows its gap; a dark stone threshold under it */
+      along(len, t, 0.15, 0.3, thM, { cast: false });
+      along(len - 0.5, t * 0.45, 3.5, 7, doorM);
+      /* jambs at both ends keep the opening's edges crisp */
+      const jx = horiz ? len / 2 - 0.125 : 0, jz = horiz ? 0 : len / 2 - 0.125;
+      for (const sgn of [-1, 1]) scene.add(box(horiz ? 0.25 : t, h, horiz ? t : 0.25, wallM, cx + sgn * jx, h / 2, cz + sgn * jz));
     } else {
-      /* a window: a low wall under a glass pane, the wall's top line kept */
-      scene.add(box(w, 3, d, wallM, cx, 1.5, cz)); scene.add(box(w, 0.2, d, sillM, cx, 3.1, cz, { cast: false }));
-      scene.add(box(horiz ? L : t * 0.3, 0.1, horiz ? t * 0.3 : L, glassM, cx, 3.3, cz, { cast: false }));
+      /* a window: low wall, a light frame across the wall's whole thickness, a wide pane, and daylight on the floor inside */
+      along(len, t, 1.5, 3, wallM);
+      along(len, t, 3.15, 0.3, frameM, { cast: false });
+      along(len - 0.8, t * 0.45, 3.35, 0.1, glassM, { cast: false });
+      const mid = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2], off = horiz ? [[0, -0.5], [0, 0.5]] : [[-0.5, 0], [0.5, 0]];
+      for (const [dx, dy] of off) if (roomAt(floor, mid[0] + dx, mid[1] + dy)) {
+        /* a plane 3.5 ft deep into the room, its texture's top (the bright edge) at the window */
+        const patch = new T.Mesh(new T.PlaneGeometry(len * 0.9, 3.5), dayM); patch.rotation.x = -Math.PI / 2;
+        patch.rotation.z = dy < 0 ? Math.PI : dy > 0 ? 0 : dx < 0 ? -Math.PI / 2 : Math.PI / 2;
+        patch.position.set((mid[0] + dx * 0.7) * F, 0.08, (mid[1] + dy * 0.7) * F); scene.add(patch);
+      }
     }
   }
-  /* furniture as plain shapes */
+  /* the pieces, shaped and drawn */
+  const byId = new Map(floor.pieces.filter(p => p.id).map(p => [p.id, p]));
   for (const p of floor.pieces) {
-    const m = mat(p.color, p.glow ? { emissive: new T.Color(p.glow), emissiveIntensity: 0.25 } : p.water ? { roughness: 0.3 } : {});
-    const w = p.w * F, d = p.h * F, x = (p.x + p.w / 2) * F, z = (p.y + p.h / 2) * F;
-    if (p.round) { const c = new T.Mesh(new T.CylinderGeometry(w / 2, w / 2, p.z, 24), m); c.position.set(x, p.z / 2, z); c.castShadow = c.receiveShadow = true; scene.add(c); }
-    else scene.add(box(w, p.z, d, m, x, p.z / 2, z, { cast: p.z > 0.2 }));
-    if (p.water) scene.add(box(w * 0.8, 0.1, d * 0.85, mat("#3d6f86", { roughness: 0.15 }), x, p.z - 0.2, z, { cast: false }));
-    if (p.glow) scene.add(box(w * 0.6, 0.15, d * 0.5, new T.MeshBasicMaterial({ color: new T.Color(p.glow) }), x, p.z + 0.05, z, { cast: false }));
+    const k = kindOf(p), host = p.on ? byId.get(p.on) : null, base = host ? host.z : 0;
+    const extra = p.part && byId.get(p.part) ? { awayFrom: [byId.get(p.part).x + byId.get(p.part).w / 2, byId.get(p.part).y + byId.get(p.part).h / 2] } : {};
+    const top = topMaterial(p, doc, extra), side = mat(shade(p.color ?? "#777", 0.7), p.glow ? { emissive: new T.Color(p.glow), emissiveIntensity: 0.15 } : {});
+    const w = p.w * F, d = p.h * F, x = (p.x + p.w / 2) * F, z = (p.y + p.h / 2) * F, hgt = Math.max(0.05, p.z - base);
+    if (k.round || k.shape === "candle") {
+      const c = new T.Mesh(new T.CylinderGeometry(w / 2, w / 2, hgt, 28), [side, top, side]); c.position.set(x, base + hgt / 2, z); c.castShadow = c.receiveShadow = !k.flat; scene.add(c);
+    } else if (k.shape === "anvil") {
+      /* a body and a horn, dark iron */
+      const iron = mat("#2e3033", { roughness: 0.5, metalness: 0.3 }), long = p.w >= p.h;
+      scene.add(box(long ? w * 0.62 : w, hgt, long ? d : d * 0.62, iron, x - (long ? w * 0.19 : 0), base + hgt / 2, z - (long ? 0 : d * 0.19)));
+      const horn = new T.Mesh(new T.CylinderGeometry(0, Math.min(w, d) * 0.3, long ? w * 0.4 : d * 0.4, 16)   /* a cone */, iron); horn.rotation.z = long ? -Math.PI / 2 : 0; if (!long) horn.rotation.x = Math.PI / 2;
+      horn.position.set(x + (long ? w * 0.3 : 0), base + hgt * 0.75, z + (long ? 0 : d * 0.3)); horn.castShadow = true; scene.add(horn);
+    } else {
+      const m = new T.Mesh(new T.BoxGeometry(w, hgt, d), [side, side, top, side, side, side]); m.position.set(x, base + hgt / 2, z);
+      m.castShadow = !k.flat; m.receiveShadow = true; scene.add(m);
+    }
+    if (k.shape === "candle") { const fl = new T.Mesh(new T.CylinderGeometry(w * 0.2, w * 0.2, 0.3, 10), new T.MeshBasicMaterial({ color: new T.Color("#ffd27a") })); fl.position.set(x, p.z + 0.15, z); scene.add(fl); }
   }
-  /* light: soft daylight from high in the south-east with soft shadows, sky fill, and the fires as warm points */
-  scene.add(new T.HemisphereLight(0xdfe8ff, 0x5a4a30, 1.1));
-  const sun = new T.DirectionalLight(0xfff2dd, 2.0); sun.position.set(W / 2 + 30, 90, H / 2 + 45); sun.target.position.set(W / 2, 0, H / 2);
-  sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.radius = 4; sun.shadow.bias = -0.0005;
+  /* light from almost straight above (about 87 degrees high) with short soft shadows, a strong sky fill, and the fires' own small glow */
+  scene.add(new T.HemisphereLight(0xeef2ff, 0x6a5a40, 1.7));
+  const sun = new T.DirectionalLight(0xfff4e2, 1.6); sun.position.set(W / 2 + 3, 120, H / 2 + 5); sun.target.position.set(W / 2, 0, H / 2);
+  sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.radius = 6; sun.shadow.bias = -0.0005;
   Object.assign(sun.shadow.camera, { left: -W, right: W, top: H, bottom: -H, near: 1, far: 300 }); scene.add(sun); scene.add(sun.target);
   for (const l of floor.lights) if (l.kind === "forge" || l.kind === "hearth") {
-    const p = new T.PointLight(new T.Color(l.color), 120, l.dim, 1.6); p.position.set(l.x * F, 3, l.y * F); scene.add(p);
+    const p = new T.PointLight(new T.Color(l.color), 40, 9, 2); p.position.set(l.x * F, 3.5, l.y * F); scene.add(p);
   }
-  return { scene, W, H };
+  return { scene, W, H, pad };
 }
 
-/** Photographs one floor; resolves to a JPEG Blob of cols x rows squares at `ppsq` pixels a square. */
+/** Photographs one floor, padded to the image model's ratio; resolves to `{ blob, pad }`: a JPEG of pad.cols x pad.rows squares at `ppsq`
+    pixels a square, and where the map sits inside it (`padTo`). */
 export async function photograph(place, floor, { ppsq = 64, quality = 0.92, doc = globalThis.document } = {}) {
-  const { scene, W, H } = buildScene(place, floor, doc);
-  const width = place.cols * ppsq, height = place.rows * ppsq, canvas = doc.createElement("canvas");
+  const { scene, pad } = buildScene(place, floor, doc), F = SQ_FT;
+  const width = Math.round(pad.cols * ppsq), height = Math.round(pad.rows * ppsq), canvas = doc.createElement("canvas");
   canvas.width = width; canvas.height = height;
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
   try {
@@ -98,13 +221,14 @@ export async function photograph(place, floor, { ppsq = 64, quality = 0.92, doc 
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
     renderer.outputColorSpace = T.SRGBColorSpace; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
     /* straight down: looking along -y with -z up on screen, so the map's x runs right and its y runs down */
-    const cam = new T.OrthographicCamera(0, W, 0, -H, 1, 200);
+    const cam = new T.OrthographicCamera(0, 1, 0, -1, 1, 200);
     cam.up.set(0, 0, -1); cam.position.set(0, 100, 0); cam.lookAt(0, 0, 0);
-    cam.left = 0; cam.right = W; cam.top = 0; cam.bottom = -H; cam.updateProjectionMatrix();
+    cam.left = -pad.ox * F; cam.right = (pad.cols - pad.ox) * F; cam.top = pad.oy * F; cam.bottom = -(pad.rows - pad.oy) * F; cam.updateProjectionMatrix();
     renderer.render(scene, cam);
-    return await new Promise((ok, no) => canvas.toBlob(b => b ? ok(b) : no(new Error("The browser couldn't make the picture.")), "image/jpeg", quality));
+    const blob = await new Promise((ok, no) => canvas.toBlob(b => b ? ok(b) : no(new Error("The browser couldn't make the picture.")), "image/jpeg", quality));
+    return { blob, pad };
   } finally {
     renderer.dispose(); renderer.forceContextLoss?.();
-    scene.traverse(o => { o.geometry?.dispose?.(); const m = o.material; if (m) { m.map?.dispose?.(); m.dispose?.(); } });
+    scene.traverse(o => { o.geometry?.dispose?.(); for (const m of [o.material].flat()) if (m) { m.map?.dispose?.(); m.dispose?.(); } });
   }
 }

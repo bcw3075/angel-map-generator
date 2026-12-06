@@ -9,15 +9,16 @@ The photographer: builds a floor in 3D with three.js and photographs it from str
 
 ## Decisions
 - **3D skeleton, painted skin** (Rhea, 2026-12-06, 12:12 AM): plain shapes, plain colours and true shadows are enough for the painter (samples F and G were painted from exactly that), so no scanned asset library.
+- **The honest photograph** (0.1.1, the Fable review of 2026-12-06): every piece Google invented in 0.1.0's painting sat on a dark shadow of the photograph, so the photograph must stop showing things that aren't there: light from almost straight above, each piece drawn so it reads as what it is, doors as leaves, windows that read, a body for every light.
 - **three.js inside the module** (MIT, design doc): only the parts used, bundled and minified by `tools/build-three.sh` (about 540 KB).
 
 ## How it works
-- Units are feet: x right, z down the map, y up. The ground and paths, each room's floor (a small drawn texture so the painter can tell earth from planks from stone), walls cut by `segments` (a solid wall runs half its thickness past each end so corners close; a door is a wooden leaf; a window a low wall with a glass pane), pieces as boxes or cylinders (fires glow), a hemisphere sky light, a soft-shadowed sun from the south-east and warm point lights at forge and hearth.
-- `photograph` renders with an orthographic camera looking straight down (so one square is exactly `ppsq` pixels) into its own canvas and WebGL context, returns a JPEG blob, and frees the context.
+- Units are feet: x right, z down the map, y up. The ground (reaching past the padding) and paths, each room's floor (a small drawn texture so the painter can tell earth from planks from stone; earth and grass only finely speckled), walls cut by `segments` (a solid wall runs half its thickness past each end so corners close; a door leaf is a square less a quarter foot each end, with stone jambs, so a pair shows its gap, over a dark threshold; a window is a low wall, a dark wooden frame across the whole thickness, a blue pane, and a patch of daylight fading into the room), pieces as boxes or cylinders whose tops are drawn by `drawTop` per catalogue shape (a bed's pillow and blanket by its `head`, shelves' uprights and pots, a table's grain, a chair's back away from its table, a wardrobe's two doors, a chest's bands, a barrel's hoops, a forge's bricks and coals, an anvil as a body and a horn), a candle as a small cylinder with a flame, a strong hemisphere sky light, a sun about 87 degrees high (walls cast almost no shadow) and small warm lights at forge and hearth that throw no wide glow.
+- `photograph` renders with an orthographic camera looking straight down (so one square is exactly `ppsq` pixels) over the padded area (`padTo`) into its own canvas and WebGL context, returns `{ blob, pad }`, and frees the context. three.js's bundle has no cone or sphere: a cone is a cylinder with a top radius of 0.
 - `tools/test/render.mjs` runs it in headless Chromium and saves the picture to `tools/test/out/` to look at.
 
 ## Checks
-- (rn-1) {unit} The render test makes a picture of the test building at 1280 x 1024 with no page error.
+- (rn-1) {unit} The render test makes a picture of the test building at 1280 x 1024 with no page error; looked at: doors as leaves (the front pair's gap shows), windows with frame and pane, every piece reads as what it is, no long shadows.
 - (rn-2) {live} On a GM's page in Foundry the photograph is made beside Foundry's own canvas without breaking it (the map still draws and pans afterwards), and the time it took is reported.
 
 ## Traps

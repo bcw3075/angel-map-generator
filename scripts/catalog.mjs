@@ -1,0 +1,39 @@
+/* The catalogue of pieces, as data: what each kind of piece is, how tall, which side is used and how much clear floor that side
+   needs, what the painter may lay on top of it, and how the photographer shapes it. Pure data, no Foundry globals.
+   Clear floor (design doc, "Furnishing: placement that makes sense"): may be shared by two pieces, never filled by one.
+   `use`: "front" (the piece's `face` side), "long" (one long side, the `face` one), "all" (every side), or none.
+   `tall`: over about 3 ft and solid (stops movement and the view behind it, in a later release); low pieces may stand under a window. */
+export const KINDS = {
+  forge:     { tall: true,  use: "front", clear: 2, shape: "forge",    plural: "forges" },
+  bellows:   { tall: false, shape: "bellows" },
+  stump:     { tall: false, shape: "stump",    round: true },
+  anvil:     { tall: false, shape: "anvil",    on: true },
+  trough:    { tall: false, use: "front", clear: 1, shape: "trough" },
+  coal:      { tall: false, use: "front", clear: 1, shape: "coal" },
+  bench:     { tall: false, use: "front", clear: 1, shape: "bench",    surface: true },
+  rack:      { tall: true,  use: "front", clear: 1, shape: "rack" },
+  barstock:  { tall: false, shape: "barstock" },
+  grindstone:{ tall: false, use: "front", clear: 1, shape: "grindstone" },
+  bucket:    { tall: false, shape: "bucket",   round: true },
+  crate:     { tall: false, shape: "crate",    plural: "crates" },
+  barrel:    { tall: false, shape: "barrel",   round: true, plural: "barrels" },
+  hearth:    { tall: true,  use: "front", clear: 1, shape: "hearth" },
+  chimney:   { tall: true,  shape: "chimney",  outside: true },
+  woodbox:   { tall: false, use: "front", clear: 1, shape: "woodbox" },
+  rug:       { tall: false, flat: true, shape: "rug" },
+  table:     { tall: false, use: "all", clear: 1, shape: "table", surface: true },
+  chair:     { tall: false, shape: "chair",    plural: "chairs" },
+  shelves:   { tall: true,  use: "front", clear: 1, shape: "shelves", surface: true },
+  sideboard: { tall: false, use: "front", clear: 1, shape: "sideboard", surface: true },
+  bed:       { tall: false, use: "long", clear: 1, shape: "bed" },
+  nightstand:{ tall: false, shape: "nightstand", surface: true },
+  chest:     { tall: false, use: "front", clear: 1, shape: "chest" },
+  wardrobe:  { tall: true,  use: "front", clear: 1, shape: "wardrobe" },
+  washstand: { tall: false, use: "front", clear: 1, shape: "washstand", surface: true },
+  pegs:      { tall: false, hung: true, shape: "pegs" },
+  candle:    { tall: false, on: true, shape: "candle", plural: "candles" },
+  woodpile:  { tall: false, shape: "woodpile", outside: true }
+};
+
+/** The catalogue entry of a piece (an unknown kind is a plain low box). */
+export const kindOf = p => KINDS[p.kind] ?? { tall: (p.z ?? 0) > 3, shape: "box" };
