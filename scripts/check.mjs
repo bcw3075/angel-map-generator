@@ -9,6 +9,8 @@ import { kindOf } from "./catalog.mjs";
 export const SAMPLE = 16;          /* pixels a square the painting is shrunk to */
 export const LIMITS = { dark: 0.72, busy: 2.2, busyFloor: 7, allowed: 2, soot: 2 };   /* set on the test building, 0.1.1 (the change record says how) */
 
+/** The model's standing pieces: not flat (rugs), not hung (pegs), not on another piece. */
+export const standing = floor => floor.pieces.filter(p => { const k = kindOf(p); return !k.flat && !k.hung && !p.on; });
 const hit = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.02 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.02;
 
 /** The squares the model says are bare: in a room, nothing standing on them, no rug; and bare grass away from the building and the paths.
@@ -94,6 +96,33 @@ export function judgePixels(place, floor, px, S = SAMPLE) {
 /** Whether a painting should be painted again (the one repaint): more than `LIMITS.allowed` flagged squares in runs. */
 export const needsRepaint = j => j.runs > LIMITS.allowed;
 
+/* ---------- the repaint against the first painting (0.2.0 test build 3, live) ----------
+   The repaint is an edit of the first painting, so everything it wasn't asked to touch should come back the same. Live it didn't: asked to
+   clear a spot beside the bar trestle (painted a square off) and an extra coal bin, Google wiped the real coal bin, the trestle, the sideboard
+   and the kitchen shelves, and the look on the repaint named only the trestle. Measured on those paintings at SAMPLE pixels a square, a piece
+   left alone differs by 3 to 6 (the whole picture's median square is about 3), a wiped one by 20 to 54. So a listed piece counts as changed
+   past `CHANGE.least`, or `CHANGE.times` the picture's median square when the whole repaint shifted. */
+export const CHANGE = { least: 12, times: 4 };
+
+/** The model's standing pieces (not flat, not hung, not on another) whose pixels changed between two paintings of the same floor
+    (RGBA at SAMPLE pixels a square, the map only). `{ median, limit, pieces: [{ id, label, diff, changed }] }`. */
+export function changedPieces(place, floor, a, b, S = SAMPLE) {
+  const d = (x, y) => { const k = (y * a.width + x) * 4; return (Math.abs(a.data[k] - b.data[k]) + Math.abs(a.data[k + 1] - b.data[k + 1]) + Math.abs(a.data[k + 2] - b.data[k + 2])) / 3; };
+  const mean = (x0, y0, x1, y1) => {
+    let n = 0, s = 0;
+    for (let y = Math.max(0, Math.floor(y0)); y < Math.min(a.height, b.height, Math.ceil(y1)); y++) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(a.width, b.width, Math.ceil(x1)); x++) { n++; s += d(x, y); }
+    return n ? s / n : 0;
+  };
+  const squares = [];
+  for (let y = 0; y < place.rows; y++) for (let x = 0; x < place.cols; x++) squares.push(mean(x * S, y * S, (x + 1) * S, (y + 1) * S));
+  const med = median(squares), limit = Math.max(CHANGE.least, CHANGE.times * med);
+  const pieces = standing(floor).map(p => {
+    const diff = mean(p.x * S, p.y * S, (p.x + p.w) * S, (p.y + p.h) * S);
+    return { id: p.id ?? p.label, label: p.label, diff: Math.round(diff * 10) / 10, changed: diff > limit };
+  });
+  return { median: Math.round(med * 10) / 10, limit: Math.round(limit * 10) / 10, pieces };
+}
+
 /** The flagged squares in runs as spots for the repaint's edit, one a run (squares touching, 8 ways, in one zone):
     `[{ zone, words }]`. The words name the room's part and where in the whole picture (by `pad`, as `padTo` gives), so the painter can
     tell a spot against a wall from the piece the model has elsewhere on that wall. */
@@ -109,8 +138,12 @@ export function fixSpots(place, floor, flagged, pad = null) {
     const box = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
     const [w] = bareWords(place, floor, [{ x: Math.floor((x0 + x1 - 1) / 2), y: Math.floor((y0 + y1 - 1) / 2), zone: run[0].zone }]);
     const pct = (v, n) => Math.round(100 * v / n);
-    out.push({ zone: run[0].zone, squares: run.length, box,
-      words: `${w}, ${run.length > 1 ? `an area about ${box.w} by ${box.h} squares` : "one square"}, centred about ${pct(ox + (x0 + x1) / 2, cols)}% from the left and ${pct(oy + (y0 + y1) / 2, rows)}% from the top of the picture` });
+    /* 0.2.0 live: a run is often a listed piece painted a square off its place, and "remove it" wiped the bar trestle. So a listed piece
+       within a square of the run is named, kept, and asked back to its place if that is what stands on the spot */
+    const near = standing(floor).filter(p => roomAt(floor, p.x + p.w / 2, p.y + p.h / 2)?.id === run[0].zone && hit(p, { x: box.x - 1, y: box.y - 1, w: box.w + 2, h: box.h + 2 }));
+    const keep = near.length ? `; ${near.map(p => `${p.label} (its own place is centred about ${pct(ox + p.x + p.w / 2, cols)}% from the left and ${pct(oy + p.y + p.h / 2, rows)}% from the top)`).join(" and ")} belong${near.length > 1 ? "" : "s"} right beside this spot: keep ${near.length > 1 ? "them" : "it"}, and if what stands on the spot is ${near.length > 1 ? "one of them" : "it"} painted off its place, move it back to its own place instead of removing it` : "";
+    out.push({ zone: run[0].zone, squares: run.length, box, near: near.map(p => p.id ?? p.label),
+      words: `${w}, ${run.length > 1 ? `an area about ${box.w} by ${box.h} squares` : "one square"}, centred about ${pct(ox + (x0 + x1) / 2, cols)}% from the left and ${pct(oy + (y0 + y1) / 2, rows)}% from the top of the picture${keep}` });
   }
   return out;
 }
@@ -145,7 +178,7 @@ export async function loadCropped(src, place, pad, doc = globalThis.document) {
    time, passes it (u-7, 0.1.1 live: a second washstand by the pegs, a second bedside table by the bed). The bridge sends the photograph
    and the painting with `lookPrompt` to a cheap vision model (about a cent); `judgeLook` reads its answer against the model. Rhea, 2026-12-06,
    1:05 PM: "a small amout of extra, as long it's minor should be ok": so only furniture, or anything of half a square or more, counts. */
-export const LOOK = { major: 0.5, inside: 0.6 };
+export const LOOK = { major: 0.5, inside: 0.6, near: 1.5 };
 
 /** What the model holds, in the render's own words, for the look: each room's pieces with the centre of where the render shows them. */
 function lookInventory(place, floor, pad) {
@@ -178,7 +211,7 @@ export function judgeLook(place, floor, text, pad = padTo(place)) {
   const j = lookJson(text);
   if (!j || typeof j !== "object" || (!Array.isArray(j.added) && !Array.isArray(j.missing))) return { added: [], missing: [], major: 0, error: "The look's answer wasn't JSON in the asked shape." };
   const num = v => Number.isFinite(+v) ? +v : NaN, sq = (v, n, o) => v / 100 * n - o;
-  const stand = floor.pieces.filter(p => { const k = kindOf(p); return !k.flat && !k.hung && !p.on; });
+  const stand = standing(floor);
   const added = [];
   for (const t of Array.isArray(j?.added) ? j.added : []) {
     const x = num(t?.x), y = num(t?.y), w = num(t?.w), h = num(t?.h);
@@ -186,9 +219,18 @@ export function judgeLook(place, floor, text, pad = padTo(place)) {
     const box = { x: sq(x, pad.cols, pad.ox), y: sq(y, pad.rows, pad.oy), w: w / 100 * pad.cols, h: h / 100 * pad.rows }, area = box.w * box.h;
     const covered = stand.reduce((m, p) => m + Math.max(0, Math.min(box.x + box.w, p.x + p.w) - Math.max(box.x, p.x)) * Math.max(0, Math.min(box.y + box.h, p.y + p.h) - Math.max(box.y, p.y)), 0);
     const zone = roomAt(floor, box.x + box.w / 2, box.y + box.h / 2)?.id ?? "outside", same = covered >= LOOK.inside * area;
-    const furniture = t.furniture === true || t.furniture === "true";
-    added.push({ what: String(t.what ?? "something").slice(0, 80), beside: String(t.beside ?? "").slice(0, 80), box, area: Math.round(area * 100) / 100, zone, furniture, same,
-      major: !same && (furniture || area >= LOOK.major), pct: { x: Math.round(x + w / 2), y: Math.round(y + h / 2) } });
+    const furniture = t.furniture === true || t.furniture === "true", what = String(t.what ?? "something").slice(0, 80);
+    /* 0.2.0 live: the look named "a coal bin" as added and the repaint's "remove it" wiped the model's own coal bin too. A thing whose words
+       name a piece the model has only one of is that piece: within LOOK.near squares of its place it is the piece a little off (passes,
+       as the look's own rules say); farther, it is a second copy or the piece moved, and the repaint is told which one to keep */
+    /* only when the words also hold the piece's kind: "a chair" names "a wooden table with four chairs" by its label, but is no table */
+    const named = pieceNamed(stand, what), kindSaid = named && String(named.kind ?? "").length > 2 && new RegExp(`\\b${named.kind}`, "i").test(what);
+    const one = named && kindSaid && stand.filter(p => p.label === named.label).length === 1 ? named : null;
+    const off = one ? Math.hypot(box.x + box.w / 2 - (one.x + one.w / 2), box.y + box.h / 2 - (one.y + one.h / 2)) : Infinity;
+    const drift = !same && off <= LOOK.near;
+    added.push({ what, beside: String(t.beside ?? "").slice(0, 80), box, area: Math.round(area * 100) / 100, zone, furniture, same: same || drift, ...(drift ? { drift: true } : {}),
+      ...(one && !drift ? { piece: one.id ?? one.label } : {}),
+      major: !same && !drift && (furniture || area >= LOOK.major), pct: { x: Math.round(x + w / 2), y: Math.round(y + h / 2) } });
   }
   /* a missing piece counts when its words name one of the model's standing pieces, each piece once; one the look also lists as added
      elsewhere (moved) counts once, with the addition */
@@ -198,7 +240,8 @@ export function judgeLook(place, floor, text, pad = padTo(place)) {
     if (!what || !Number.isFinite(x) || !Number.isFinite(y)) continue;
     const piece = pieceNamed(stand, what), counted = !!piece && !seen.has(piece.id ?? piece.label);
     if (piece) seen.add(piece.id ?? piece.label);
-    const moved = counted && added.some(a => a.major && pieceNamed([piece], a.what));
+    const mover = counted ? added.find(a => a.major && (a.piece ? a.piece === (piece.id ?? piece.label) : pieceNamed([piece], a.what))) : null, moved = !!mover;
+    if (mover?.piece) mover.moved = true;
     missing.push({ what, pct: { x: Math.round(x), y: Math.round(y) }, piece: piece?.id ?? null, major: counted, moved });
   }
   return { added, missing, major: added.filter(x => x.major).length + missing.filter(x => x.major && !x.moved).length };
@@ -227,10 +270,16 @@ export function pieceNamed(pieces, words) {
 }
 
 /** The look's findings as spots for the repaint's edit (as `fixSpots` makes from the pixel check): one a counted added thing. */
-export function lookSpots(place, floor, look) {
+export function lookSpots(place, floor, look, pad = padTo(place)) {
+  const stand = standing(floor);
   return (look?.added ?? []).filter(x => x.major).map(x => {
     const r = floor.rooms.find(q => q.id === x.zone);   /* x.pct is the box's centre in percent of picture 2 */
-    return { zone: x.zone, squares: Math.max(1, Math.round(x.area)), box: x.box, look: true,
-      words: `${x.what}${x.beside && !/^none$/i.test(x.beside) ? ` beside ${x.beside}` : ""} ${r ? `in ${r.label}` : "on the grass outside"}, centred about ${x.pct.x}% from the left and ${x.pct.y}% from the top of the picture, is not in the list` };
+    const p = x.piece ? stand.find(q => (q.id ?? q.label) === x.piece) : null;
+    const own = p ? `centred about ${Math.round(100 * (pad.ox + p.x + p.w / 2) / pad.cols)}% from the left and ${Math.round(100 * (pad.oy + p.y + p.h / 2) / pad.rows)}% from the top` : "";
+    const where = `${x.what}${x.beside && !/^none$/i.test(x.beside) ? ` beside ${x.beside}` : ""} ${r ? `in ${r.label}` : "on the grass outside"}, centred about ${x.pct.x}% from the left and ${x.pct.y}% from the top of the picture`;
+    /* a listed piece's second copy, or the piece itself away from its place: never "not in the list", which wiped the real one live */
+    const words = p ? (x.moved ? `${where}, is ${p.label} away from its own place (${own}): move it back there` : `${where}, is a second ${p.label.replace(/^(a|an|the) /, "")}: the list has one, ${own}; keep that one exactly where it is and remove only this copy`)
+      : `${where}, is not in the list`;
+    return { zone: x.zone, squares: Math.max(1, Math.round(x.area)), box: x.box, look: true, ...(p ? { piece: x.piece, moved: !!x.moved } : {}), words };
   });
 }

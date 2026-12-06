@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { standing, testSmithy, segments, problems, foundryWalls, foundryLights, paintPrompt, aspectOf, wallOf, placementProblems, deadSpace, whereIn, padTo, useZones, fixPrompt, roomInventory } from "../../scripts/place.mjs";
-import { bareSquares, judgePixels, needsRepaint, bareWords, fixSpots, SAMPLE, LIMITS, lookPrompt, judgeLook, lookSpots, LOOK, pieceNamed } from "../../scripts/check.mjs";
+import { bareSquares, judgePixels, needsRepaint, bareWords, fixSpots, SAMPLE, LIMITS, lookPrompt, judgeLook, lookSpots, LOOK, pieceNamed, changedPieces, CHANGE } from "../../scripts/check.mjs";
 import { KINDS, kindOf } from "../../scripts/catalog.mjs";
 import { furnish, furnishProblems, reachable, smithyShell, houseShell, shopShell, PURPOSES } from "../../scripts/furnish.mjs";
 
@@ -203,6 +203,48 @@ t("ck-5 the look's answer is read against the model: furniture or half a square 
   const f = fixPrompt(place, floor, { spots, missing: [{ what: "a washstand", pct: { x: 85, y: 53 }, zone: "bedroom" }] });
   assert.match(f, /a washstand beside the wall pegs in the bedroom.*\(plain worn wooden planks\)/); assert.match(f, /not at their own places.*\n- a washstand, centred about 85% from the left and 53% from the top/);
   assert.equal(LOOK.major, 0.5);
+});
+
+t("ck-7 a listed piece the look names is that piece: a little off passes, far off is a copy or the piece moved, never 'not in the list'", () => {
+  const ans = a => JSON.stringify(a);
+  const near = judgeLook(place, floor, ans({ added: [{ what: "a coal bin", x: 17, y: 28, w: 4, h: 6, furniture: true }], missing: [] }));
+  assert.ok(near.added[0].drift && near.added[0].same && !near.added[0].major, "the coal bin a square off its place is the coal bin"); assert.equal(near.major, 0);
+  const copy = judgeLook(place, floor, ans({ added: [{ what: "a coal bin", x: 60, y: 60, w: 5, h: 7, furniture: true }], missing: [] }));
+  assert.equal(copy.added[0].piece, "coal"); assert.ok(copy.added[0].major && !copy.added[0].moved); assert.equal(copy.major, 1);
+  const [cs] = lookSpots(place, floor, copy);
+  assert.match(cs.words, /is a second bin of coal: the list has one, centred about 14% from the left and 28% from the top; keep that one exactly where it is and remove only this copy/);
+  assert.ok(!/not in the list/.test(cs.words) && !cs.moved);
+  const moved = judgeLook(place, floor, ans({ added: [{ what: "a coal bin", x: 60, y: 60, w: 5, h: 7, furniture: true }], missing: [{ what: "a bin of coal", x: 14, y: 28 }] }));
+  assert.ok(moved.added[0].moved && moved.missing[0].moved); assert.equal(moved.major, 1, "a moved piece counts once");
+  const [ms] = lookSpots(place, floor, moved);
+  assert.match(ms.words, /is a bin of coal away from its own place \(centred about 14% from the left and 28% from the top\): move it back there/); assert.ok(ms.moved); assert.equal(ms.piece, "coal");
+  /* four chairs: "a chair" names no one piece, so an extra chair is an extra */
+  const chair = judgeLook(place, floor, ans({ added: [{ what: "a chair", x: 40, y: 60, w: 3, h: 4, furniture: true }], missing: [] }));
+  assert.equal(chair.added[0].piece, undefined); assert.match(lookSpots(place, floor, chair)[0].words, /is not in the list/);
+  assert.equal(LOOK.near, 1.5);
+});
+t("ck-7 a pixel run beside a listed piece names it, keeps it, and asks it back if it is what stands there", () => {
+  const zone = floor.rooms.find(r => r.id === "smithy") ? "smithy" : floor.rooms[0].id;
+  const [s] = fixSpots(place, floor, [{ x: 4, y: 3, zone, run: true }, { x: 4, y: 4, zone, run: true }]);
+  assert.deepEqual(s.near.sort(), ["bellows", "coal"]);
+  assert.match(s.words, /a bin of coal \(its own place is centred about 14% from the left and 28% from the top\)/);
+  assert.match(s.words, /belong right beside this spot: keep them, and if what stands on the spot is one of them painted off its place, move it back to its own place instead of removing it/);
+  const [far] = fixSpots(place, floor, [{ x: 7, y: 6, zone, run: true }, { x: 7, y: 5, zone, run: true }]);
+  assert.deepEqual(far.near, []); assert.ok(!/keep/.test(far.words));
+});
+t("ck-7 the repaint against the first painting: a listed piece wiped is found, the rest pass, a whole-picture shift is allowed for", () => {
+  const W = place.cols * SAMPLE, H = place.rows * SAMPLE, mk = f => { const d = new Uint8ClampedArray(W * H * 4); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const k = (y * W + x) * 4, v = f(x, y); d[k] = v; d[k + 1] = v; d[k + 2] = v; d[k + 3] = 255; } return { width: W, height: H, data: d }; };
+  const a = mk((x, y) => 100 + (x * 7 + y * 3) % 20);
+  const inCoal = (x, y) => x >= 2.2 * SAMPLE && x < 3.3 * SAMPLE && y >= 3.9 * SAMPLE && y < 5 * SAMPLE;
+  const b = mk((x, y) => 103 + (x * 7 + y * 3) % 20 + (inCoal(x, y) ? 50 : 0));
+  const c = changedPieces(place, floor, a, b);
+  assert.equal(c.median, 3); assert.equal(c.limit, CHANGE.least);
+  assert.deepEqual(c.pieces.filter(x => x.changed).map(x => x.id), ["coal"]);
+  assert.ok(!c.pieces.some(x => x.id === "rug" || x.id === "pegs" || x.id === "anvil"), "flat, hung and on-top pieces aren't judged");
+  /* the whole repaint a bit lighter (median 20): only a piece changed far past that counts */
+  const shifted = changedPieces(place, floor, a, mk((x, y) => 120 + (x * 7 + y * 3) % 20 + (inCoal(x, y) ? 70 : 0)));
+  assert.equal(shifted.limit, 80); assert.deepEqual(shifted.pieces.filter(x => x.changed).map(x => x.id), ["coal"]);
+  assert.deepEqual(changedPieces(place, floor, a, a).pieces.filter(x => x.changed), []);
 });
 
 /* fu-1: the furnishing engine on the three fixed shells, over many layout numbers */
