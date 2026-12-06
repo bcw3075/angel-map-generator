@@ -1,0 +1,34 @@
+# Developing Angel's Map Generator
+
+## Layout
+- `module.json`: the manifest; `download` is the zip committed at `dist/angel-map-generator.zip`, built only by `gate`.
+- `scripts/main.mjs`: the setting, hooks, the button and the API (Foundry glue); `scripts/ids.mjs` the id and shared names.
+- `scripts/place.mjs`: the place model and what is derived from it, pure logic with no Foundry globals (the unit tests run it in plain Node).
+- `scripts/render.mjs`: the 3D photograph (three.js; no Foundry globals, so the render test runs it in plain Chromium). `scripts/vendor/three.mjs`: the three.js bundle, built by `tools/build-three.sh` (licence in `NOTICE.md`).
+- `scripts/writer.mjs`: the scene, walls, lights and pictures. `scripts/paint.mjs`: the painter's door for the bridge.
+- `tools/test/unit.mjs`: the unit tests (`node tools/test/unit.mjs`). `tools/test/render.mjs`: the render test (Playwright from the global packages: run node tools/test/render.mjs with NODE_PATH set to the output of npm root -g), its picture in the git-ignored `tools/test/out/`. `tools/setup/`: page checks run through the bridge's `run_script`.
+
+## Data
+- Scene flag `place`: `{ schema, model, rev, floors: { <floor id>: { photo, painted } } }`; the whole place model is kept so a rebuild can start from it.
+- Scene flag `paint`: the latest painting ask and its outcome (`floor`, `seq`, `state` waiting, done or failed, `src`, `prompt`, `aspect`, `size`, `path`, `model`, `cost`, `seconds`, `reason`).
+- Walls and lights the module made carry the flag `gen` (the floor id) and `part`, so a rebuild removes only its own.
+- Pictures: `worlds/<world>/angel-map-generator/<scene id>-<floor>-model-<rev>.jpg` (photographs, uploaded by the GM's page) and the paintings, written there by the bridge.
+
+## Rules for every change
+- Hook handlers have block bodies and return nothing (the unit tests check every `Hooks.on`).
+- The model is the truth: nothing is ever read back from a painting.
+- Every document the module makes carries its flag.
+
+## Testing and releasing
+The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, `gate`, push to `main` (the pre-push hook checks the stamp), install, live checks, `gate` again.
+
+## Features
+<!-- feature-index:start -->
+| Feature | Doc | Owns | Checks |
+|---|---|---|---|
+| module | `docs/features/module.md` | scripts/main.mjs, scripts/ids.mjs, module.json, tools/test/unit.mjs, tools/setup/calendar-off.js | 3 |
+| paint | `docs/features/paint.md` | scripts/paint.mjs | 4 |
+| place | `docs/features/place.md` | scripts/place.mjs | 5 |
+| render | `docs/features/render.md` | scripts/render.mjs, scripts/vendor/three.mjs, tools/test/render.mjs, tools/build-three.sh, tools/three-entry.mjs | 2 |
+| writer | `docs/features/writer.md` | scripts/writer.mjs | 2 |
+<!-- feature-index:end -->

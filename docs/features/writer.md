@@ -1,0 +1,25 @@
+---
+feature: writer
+files: [scripts/writer.mjs]
+functions: []
+dependsOn: [place, render]
+since: 0.1.0
+---
+The Foundry writer: a place becomes a scene with its walls, doors, windows, lights and picture.
+
+## Decisions
+- **One scene, the floor's picture on its Level** (design doc): v14 keeps backgrounds on levels; one Level per floor comes in 0.4.0.
+- **Pictures in the world's folder** `worlds/<world>/angel-map-generator/` (a module folder can't be uploaded into before it exists).
+
+## How it works
+- `buildPlace` checks `problems`, photographs the floor (nothing is made if that fails), creates the scene (100 px squares, 5 ft, token vision, fog, global light up to half dark) in the "Angel's Map Generator" folder with the model on its flag `place`, uploads the photograph, creates the walls and lights (each flagged `gen` with the floor id and `part`), and sets the level's picture last of the documents so every client redraws once; if anything up to there fails, the scene is deleted again. Only then, with the scene whole, does it ask for a painting and view the scene (a failure there leaves the scene standing).
+- `requestPaint` replaces the scene's flag `paint` whole (`ForcedReplacement`, so nothing of the last ask is carried over) with the ask: floor, `seq`, `state: "waiting"`, the photograph's path, the prompt, aspect, size (1K or 2K only), `at` on the server's clock and the launch.
+- Runs on a GM page that can upload (the bridge's own page can't).
+
+## Checks
+- (wr-1) {live} The button builds the scene as GM (Angel) with the photograph, 4 doors, 11 windows and 7 lights; the scene is in the "Angel's Map Generator" folder; nothing of the GM's is touched.
+- (wr-2) {live} {player} As Test Player on the built scene (pulled there): vision stops at walls and shut doors, sees through windows, and the lights show.
+
+## Traps
+
+## Open items

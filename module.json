@@ -1,0 +1,13 @@
+{
+  "id": "angel-map-generator",
+  "title": "Angel's Map Generator",
+  "description": "Builds encounter maps of built places. Its own code models the place in 3D (three.js) and photographs each floor from straight above, so walls, doors, windows and lights land exactly on the grid; an image model repaints the photograph in a painted battle-map style through the Foundry Claude Bridge. Release 0.1.0 builds one fixed test building to prove the pipeline.",
+  "version": "0.1.0",
+  "compatibility": { "minimum": "14", "verified": "14.371" },
+  "authors": [ { "name": "Rhea and Claude" } ],
+  "url": "https://github.com/bcw3075/angel-map-generator",
+  "manifest": "https://raw.githubusercontent.com/bcw3075/angel-map-generator/main/module.json",
+  "download": "https://raw.githubusercontent.com/bcw3075/angel-map-generator/main/dist/angel-map-generator.zip",
+  "esmodules": [ "scripts/main.mjs" ],
+  "relationships": { "systems": [ { "id": "pf2e", "type": "system", "compatibility": { "minimum": "8.7" } } ] }
+}

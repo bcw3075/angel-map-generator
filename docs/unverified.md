@@ -1,0 +1,11 @@
+# Unverified items (one running list)
+
+What a release did not prove, until it is checked live or dropped. Change records add to it with
+`guide unverified add "<text>"`; close an item by editing its status in place:
+`verified <date> in <version>: <text>. Seen: <what was seen>` or `dropped <date>: <text>. Why: <reason>`.
+The gate counts the open ones; above the limit in `.modtools.json` a release must close some.
+
+- (u-1) [0.1.0] open: Google's Interactions API answer shape for an image edit (the painter reads model_output image blocks; only the stand-in has been seen)
+- (u-2) [0.1.0] open: ForcedReplacement as the value of a flags path in scene.update (v14) replaces the paint flag whole
+- (u-3) [0.1.0] open: The module's own control group (notes layer, Select tool) in a world without Survey Sheet, e.g. Darkmoon Vale
+- (u-4) [0.1.0] open: Two floors of one building lining up after painting, night with a baked daylight painting, and a large place (the brief's sample tests, before 0.4.0 and 0.5.0)

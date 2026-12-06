@@ -1,0 +1,34 @@
+/* The render test: photographs the test building in headless Chromium (Playwright over a tiny local web server)
+   and saves tools/test/out/<id>-<floor>.jpg to look at. Run from the repo's root: node tools/test/render.mjs */
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const { chromium } = require("playwright");
+const root = path.resolve("."), out = path.join(root, "tools/test/out");
+fs.mkdirSync(out, { recursive: true });
+const types = { ".mjs": "text/javascript", ".js": "text/javascript", ".html": "text/html" };
+const server = http.createServer((q, r) => {
+  const p = path.join(root, decodeURIComponent(new URL(q.url, "http://x").pathname));
+  if (q.url === "/" ) { r.writeHead(200, { "content-type": "text/html" }); return r.end("<!doctype html><title>render</title>"); }
+  if (!p.startsWith(root) || !fs.existsSync(p)) { r.writeHead(404); return r.end(); }
+  r.writeHead(200, { "content-type": types[path.extname(p)] ?? "application/octet-stream" }); fs.createReadStream(p).pipe(r);
+}).listen(0);
+const port = server.address().port;
+const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+try {
+  const page = await browser.newPage();
+  const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+  await page.goto(`http://127.0.0.1:${port}/`);
+  const res = await page.evaluate(async () => {
+    const { testSmithy } = await import("/scripts/place.mjs"), { photograph } = await import("/scripts/render.mjs");
+    const place = testSmithy(), t0 = performance.now(), blob = await photograph(place, place.floors[0], { ppsq: 64 });
+    const buf = new Uint8Array(await blob.arrayBuffer()); let s = ""; for (let i = 0; i < buf.length; i += 32768) s += String.fromCharCode(...buf.subarray(i, i + 32768));
+    return { id: place.id, floor: place.floors[0].id, ms: Math.round(performance.now() - t0), b64: btoa(s), size: buf.length };
+  });
+  const file = path.join(out, `${res.id}-${res.floor}.jpg`);
+  fs.writeFileSync(file, Buffer.from(res.b64, "base64"));
+  console.log(`render: ${file} (${res.size} bytes, ${res.ms} ms)${errors.length ? "\nerrors: " + errors.join("\n") : ""}`);
+  if (errors.length) process.exitCode = 1;
+} finally { await browser.close(); server.close(); }
