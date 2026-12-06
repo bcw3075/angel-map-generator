@@ -13,7 +13,7 @@ The furnishing engine: fills a building's rooms with pieces by each room's purpo
 - **Placement that makes sense** (her look note, 10:07 AM, and the design doc's "Furnishing: placement that makes sense"): every piece keeps its clear floor (shared clear floor is fine), nothing stands in a door's squares, nothing tall against a window, and a token one square wide must still reach every door and every piece's working side. A layout that breaks one is never chosen: the engine tries the next best spot.
 - **No dead space** (10:09 AM: "Gemini tried to use up some extra dead space, and for the most part did a good job"): a fifth pass fills bare corners and bare wall stretches from the room's own list of fillers.
 - **Room to fight** (the review's rule: half a room's squares fully clear, a third in a store room): past the anchor, a piece that would break it is left out and said (`furnished.skipped`), and every square a piece spoils counts against its spot, so pieces sit square to the grid where they can.
-- **The seed only breaks ties** (Angel's): the same shell and layout number always give the same rooms; a different number gives another sensible layout, never a random one.
+- **The layout number sways near-equal choices only** (Angel's): the same shell and number always give the same rooms; another number may move pieces between spots that score about the same, never past a real wish or a rule.
 - Lights follow Pathfinder's sizes (Rhea, 11:44 AM): the forge and the hearth as torches at their mouths (20/40 ft), a candle (dim 10 ft) on each table, counter and bedside table the list asks for.
 
 ## How it works
@@ -35,4 +35,5 @@ The furnishing engine: fills a building's rooms with pieces by each room's purpo
 - `hits` with no margin counts touching as overlapping by a hair's tolerance: room-to-fight counts must use the same 1 x 1 squares as place.mjs, or the engine passes layouts the check refuses.
 
 ## Open items
+- Two rooms of one purpose (two bedrooms) would repeat piece ids (`bed`, `counter`): ids must take the room's id before buildings from a brief (review of 2026-12-06, finding 8).
 - Several floors, stairs and buildings from a brief come after Rhea's verdict (the plan's Next).

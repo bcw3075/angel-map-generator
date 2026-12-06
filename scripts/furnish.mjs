@@ -83,16 +83,16 @@ export const PURPOSES = {
     anchor: [
       /* the counter splits the shopkeeper's side from the customers' (the community's rule 2): across the room from the front door, near the
          door to the back */
-      { id: "counter", kind: "counter", label: "a long shop counter", at: "wall", w: 3, h: 0.8, z: 3.2, color: C.wood, inset: 1.2, want: { faceDoor: true, centred: true },
+      { id: "counter", kind: "counter", label: "a long shop counter", at: "wall", group: "counter", w: 3, h: 0.8, z: 3.2, color: C.wood, inset: 1.2, want: { faceDoor: true, centred: true },
         surface: "a set of scales, a ledger, a few coins and a candle", candle: true }
     ],
     groups: [
-      { id: "stool", kind: "stool", label: "the shopkeeper's stool", at: "behind", of: "counter", w: 0.5, h: 0.5, z: 2, color: C.mid },
+      { id: "stool", kind: "stool", label: "the shopkeeper's stool", at: "behind", of: "counter", group: "counter", w: 0.5, h: 0.5, z: 2, color: C.mid },
       { id: "display-1", kind: "table", label: "a display table of goods", at: "free", w: 1.6, h: 1.0, z: 2.5, color: "#8a5e38", want: { middle: true, near: ["frontdoor", 4] }, surface: "folded cloth, pots and tin cups" },
       { id: "display-2", kind: "table", label: "a display table of goods", at: "free", w: 1.6, h: 1.0, z: 2.5, color: "#8a5e38", want: { middle: true, far: ["display-1", 2] }, surface: "boots, belts and a few knives" }
     ],
     storage: [
-      { id: "shop-shelves-1", kind: "shelves", label: "tall shelves of goods behind the counter", at: "wall", w: 2.4, h: 0.5, z: 6.5, color: "#6a4a2e", want: { behind: "counter", window: "away" }, surface: "jars, bottles, rope and lamp oil" },
+      { id: "shop-shelves-1", kind: "shelves", label: "tall shelves of goods behind the counter", at: "wall", group: "counter", w: 2.4, h: 0.5, z: 6.5, color: "#6a4a2e", want: { behind: "counter", window: "away" }, surface: "jars, bottles, rope and lamp oil" },
       { id: "shop-shelves-2", kind: "shelves", label: "tall shelves of goods", at: "wall", w: 2.4, h: 0.5, z: 6.5, color: "#6a4a2e", want: { window: "away", far: ["counter", 1] }, surface: "baskets, candles and blankets" },
       { id: "shop-barrels", kind: "barrel", label: "a barrel of apples", at: "corner", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", want: { near: ["frontdoor", 4] } }
     ],
@@ -160,7 +160,7 @@ function openingsOn(floor, r, s, kind) {
     return [];
   });
 }
-const doorsOf = (floor, r) => floor.openings.filter(o => o.kind === "door" && ["n", "s", "w", "e"].some(s => openingsOn(floor, r, s, "door").length) &&
+const doorsOf = (floor, r) => floor.openings.filter(o => o.kind === "door" &&
   (() => { const [x0, y0] = o.a, [x1, y1] = o.b; return y0 === y1 ? (y0 === r.y || y0 === r.y + r.h) && Math.min(x0, x1) >= r.x - EPS && Math.max(x0, x1) <= r.x + r.w + EPS : (x0 === r.x || x0 === r.x + r.w) && Math.min(y0, y1) >= r.y - EPS && Math.max(y0, y1) <= r.y + r.h + EPS; })());
 /** The square just inside a room at a door. */
 function doorSquare(o, r) {
@@ -178,9 +178,9 @@ function useZone(p) {
   return [f === "n" ? { x: p.x, y: p.y - c, w: p.w, h: c } : f === "s" ? { x: p.x, y: p.y + p.h, w: p.w, h: c } : f === "w" ? { x: p.x - c, y: p.y, w: c, h: p.h } : { x: p.x + p.w, y: p.y, w: c, h: p.h }];
 }
 const sameGroup = (a, b) => (a.group && a.group === b.group) || a.part === b.id || b.part === a.id || (a.part && a.part === b.part);
-const stands = p => { const k = kindOf(p); return !k.flat && !k.hung && !p.on && !k.outside; };
+const stands = p => { const k = kindOf(p); return !k.flat && !k.hung && !p.on; };   /* as place.mjs standing: an outside piece counts where it reaches in */
 
-/** Whether a token one square wide can still reach every door of the room, every piece's use side and the room's open middle.
+/** Whether a token one square wide can still reach every door of the room, and every standing piece's use side.
     Works on half squares: a token stands where a 2 x 2 block of half squares is free of every standing piece. */
 export function reachable(floor, r, pieces) {
   const H = 2, W = r.w * H, Ht = r.h * H, free = [];
@@ -207,13 +207,15 @@ export function illegal(floor, r, p, pieces) {
     if (kindOf(q).flat || kindOf(p).flat) { if (kindOf(q).flat && kindOf(p).flat && hits(p, q)) return "rug on rug"; continue; }
     if (q.on || p.on) continue;
     if (kindOf(q).hung !== kindOf(p).hung) continue;
-    if (hits(p, q, -0.05)) return `overlaps ${q.id}`;
+    if (hits(p, q)) return `overlaps ${q.id}`;
     if (!mine || !stands(q) || sameGroup(p, q)) continue;
     if (useZone(q).some(z => hits(p, z))) return `in ${q.id}'s clear floor`;
     if (useZone(p).some(z => hits(q, z))) return `its clear floor holds ${q.id}`;
   }
+  /* a hung piece (pegs) never hangs across a door or a window */
+  if (kindOf(p).hung) { for (const o of floor.openings) { const [x0, y0] = o.a, [x1, y1] = o.b, ob = { x: Math.min(x0, x1) - 0.1, y: Math.min(y0, y1) - 0.1, w: Math.abs(x1 - x0) + 0.2, h: Math.abs(y1 - y0) + 0.2 }; if (hits(p, ob)) return "hung across an opening"; } return ""; }
   if (!mine && !kindOf(p).flat) return "";
-  /* doors: nothing standing in the squares on either side; a rug may lie inside, not across the sill */
+  /* doors: nothing standing in the squares on either side; a rug lies flat and may */
   for (const o of floor.openings.filter(o => o.kind === "door")) {
     const [x0, y0] = o.a, [x1, y1] = o.b, sq = y0 === y1 ? [{ x: Math.min(x0, x1), y: y0 - 1, w: 1, h: 1 }, { x: Math.min(x0, x1), y: y0, w: 1, h: 1 }] : [{ x: x0 - 1, y: Math.min(y0, y1), w: 1, h: 1 }, { x: x0, y: Math.min(y0, y1), w: 1, h: 1 }];
     if (mine && sq.some(s => hits(p, s))) return "in a door's square";
@@ -232,7 +234,7 @@ function candidates(floor, r, step, placed) {
   if (step.at === "wall" || step.at === "corner" || step.at === "hung") {
     for (const s of sides(floor, r)) for (let a = 0.1; a <= s.len - w - 0.1 + 1e-6; a += STEP) {   /* a tenth of a square off the side walls too */
       if (step.at === "corner" && !(a < 0.3 || a > s.len - w - 0.3)) continue;
-      out.push({ ...onSide(r, s.side, a, w, h, inset), face: FACE[s.side], wall: s.side, outside: s.outside, along: a, len: s.len });
+      out.push({ ...onSide(r, s.side, a, w, h, inset), face: FACE[s.side], wall: s.side, outside: s.outside, along: a, len: s.len, room: r });
     }
   } else if (step.at === "free") {
     for (const [ww, hh] of w === h ? [[w, h]] : [[w, h], [h, w]]) for (let x = r.x + 0.5; x <= r.x + r.w - ww - 0.5 + 1e-6; x += STEP) for (let y = r.y + 0.5; y <= r.y + r.h - hh - 0.5 + 1e-6; y += STEP) out.push({ x, y, w: ww, h: hh });
@@ -252,7 +254,7 @@ function candidates(floor, r, step, placed) {
 
 function score(floor, r, step, c, placed, rand) {
   const want = step.want ?? {}, byId = id => id === "door" ? null : placed.find(p => p.id === id);
-  let s = rand() * 0.01;
+  let s = rand() * 0.6;   /* the layout number: sways near-equal spots, never past a real wish */
   const doors = doorsOf(floor, r).map(o => ({ o, sq: doorSquare(o, r) }));
   if (want.outside) s += c.outside ? 10 : -10;
   const wins = c.wall ? openingsOn(floor, r, c.wall, "window") : [];
@@ -265,13 +267,13 @@ function score(floor, r, step, c, placed, rand) {
   /* a shop counter looks at the way in: its working side turned towards the front door */
   if (want.faceDoor && c.face) { const fd = doors.find(d => d.o.front); if (fd) { const [cx, cy] = centre(c), [dx, dy] = centre(fd.sq), l = Math.hypot(dx - cx, dy - cy) || 1, v = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[c.face]; s += 8 * ((dx - cx) * v[0] + (dy - cy) * v[1]) / l; } }
   if (want.middle) s -= dist(c, { x: r.x + r.w / 2, y: r.y + r.h / 2, w: 0, h: 0 }) * 1.5;
-  if (want.near) { const [id, d] = want.near, q = id === "door" ? doors[0]?.sq : id === "frontdoor" ? doors.find(x => x.o.front)?.sq : id === "backdoor" ? doors.find(x => !x.o.front)?.sq : byId(id);
+  if (want.near) { const [id, d] = want.near, q = id === "door" ? doors.map(d => d.sq).sort((a, b) => gap(c, a) - gap(c, b))[0] : id === "frontdoor" ? doors.find(x => x.o.front)?.sq : id === "backdoor" ? doors.find(x => !x.o.front)?.sq : byId(id);
     if (q) { const g = gap(c, q); s += g <= d ? 5 - g : -(g - d) * 2; } }
   if (want.far) { const [id, d] = want.far, q = byId(id); if (q) { const g = gap(c, q); s += g >= d ? 1 : -(d - g) * 3; } }
   if (want.mouth) { const [id, lo, hi] = want.mouth, q = byId(id); if (q) { const m = mouthPoint(q, (lo + hi) / 2), [cx, cy] = centre(c); s += 6 - Math.hypot(cx - m[0], cy - m[1]) * 3; } }
-  if (want.beside) { const [id] = want.beside, q = byId(id); if (q) { const hp = headPoint(q), [cx, cy] = centre(c); s += 6 - Math.hypot(cx - hp[0], cy - hp[1]) * 2; } }
+  if (want.beside) { const [id] = want.beside, q = byId(id); if (q) { const hp = headPoint(q), [cx, cy] = centre(c); s += 6 - Math.hypot(cx - hp[0], cy - hp[1]) * 4; } }
   if (want.centred && c.wall) { const along = c.wall === "n" || c.wall === "s" ? c.w : c.h; s -= Math.abs(c.along + along / 2 - c.len / 2) * 1.2; }
-  if (want.behind) { const q = byId(want.behind); if (q && c.wall && FACE[c.wall] === q.face) s += 4 - gap(c, q); }
+  if (want.behind) { const q = byId(want.behind); if (q && c.wall && FACE[c.wall] === q.face) { const span = q.face === "s" || q.face === "n" ? Math.min(c.x + c.w, q.x + q.w) - Math.max(c.x, q.x) : Math.min(c.y + c.h, q.y + q.h) - Math.max(c.y, q.y); s += 4 - gap(c, q) + 3 * Math.max(0, span); } }
   /* storage keeps off the middle of a wall run opposite the door, so lanes stay open: a small pull to corners */
   if (step.pass === "storage" && c.wall && step.at !== "hung") s += Math.max(0, 1 - Math.min(c.along, c.len - c.along - (c.wall === "n" || c.wall === "s" ? c.w : c.h)) / 3) * 0.5;
   return s;
@@ -279,7 +281,10 @@ function score(floor, r, step, c, placed, rand) {
 /** A point in front of a piece's working side, `d` squares out. */
 function mouthPoint(p, d) { const [cx, cy] = centre(p), f = p.face ?? "s"; return f === "e" ? [p.x + p.w + d, cy] : f === "w" ? [p.x - d, cy] : f === "n" ? [cx, p.y - d] : [cx, p.y + p.h + d]; }
 /** Beside a bed's head, on its open side. */
-function headPoint(b) { const h = b.headAt ?? "n"; return h === "n" ? [b.x + b.w + 0.4, b.y + 0.35] : h === "s" ? [b.x + b.w + 0.4, b.y + b.h - 0.35] : h === "w" ? [b.x + 0.35, b.y + b.h + 0.4] : [b.x + b.w - 0.35, b.y + b.h + 0.4]; }
+function headPoint(b) {
+  const h = b.headAt ?? "n", f = b.face, side = f === "w" ? b.x - 0.4 : f === "e" ? b.x + b.w + 0.4 : f === "n" ? b.y - 0.4 : b.y + b.h + 0.4;
+  return h === "n" ? [side, b.y + 0.35] : h === "s" ? [side, b.y + b.h - 0.35] : h === "w" ? [b.x + 0.35, side] : [b.x + b.w - 0.35, side];
+}
 
 /** How many grid squares the pieces touch. */
 function spoiled(ps) {
@@ -297,7 +302,7 @@ function place1(floor, r, step, placed, rand, only = () => true) {
     const extra = companions(step, p);
     if (extra.some(e => illegal(floor, r, e, [...placed, p]))) continue;
     if (stands(p) && !reachable(floor, r, [...placed, p, ...extra])) continue;
-    if (step.chimney && !chimneyFits(floor, r, p, step)) continue;
+    if (step.chimney && !chimneyFits(floor, r, p, step, placed)) continue;
     return [p, ...extra];
   }
   return null;
@@ -306,12 +311,15 @@ function piece(step, c) {
   const p = { id: step.id, kind: step.kind, label: step.label, x: r3(c.x), y: r3(c.y), w: r3(c.w), h: r3(c.h), z: step.z, color: step.color };
   for (const k of ["group", "glow", "surface", "water", "plural"]) if (step[k] != null) p[k] = step[k];
   if (kindOf(p).use || c.face) p.face = c.face ?? "s";
-  if (step.head === "wall" && c.wall) { p.head = c.wall; p.headAt = c.wall; delete p.face; p.face = longSide(p, c.wall); }
+  if (step.head === "wall" && c.wall) { p.head = c.wall; p.headAt = c.wall; p.face = longSide(p, c.wall, c.room); }
   if (c.wall) p._wall = c.wall;
   return p;
 }
-/** A bed against a wall by its head: its use side is a long side, the one that isn't against another wall (decided later), "s"/"e" for now. */
-function longSide(p, head) { return head === "n" || head === "s" ? "e" : "s"; }
+/** A bed against a wall by its head: its use side is the long side away from the nearer side wall. */
+function longSide(p, head, r) {
+  if (head === "n" || head === "s") return p.x - r.x <= r.x + r.w - (p.x + p.w) ? "e" : "w";
+  return p.y - r.y <= r.y + r.h - (p.y + p.h) ? "s" : "n";
+}
 /** Pieces that come with a step: chairs round a table, the anvil on its stump. */
 function companions(step, p) {
   const out = [];
@@ -327,7 +335,15 @@ function companions(step, p) {
   return out;
 }
 /** A hearth or forge needs its chimney outside the wall behind it, clear of every other outside piece and inside the map. */
-function chimneyFits(floor, r, p, step) { return !!chimneyFor(p, step); }
+function chimneyFits(floor, r, p, step, placed = []) {
+  const ch = chimneyFor(p, step), place = floor._place; if (!ch) return false;
+  if (!sides(floor, r).find(s => s.side === p._wall)?.outside) return false;                       /* only through an outside wall */
+  if (ch.x < 0 || ch.y < 0 || (place && (ch.x + ch.w > place.cols || ch.y + ch.h > place.rows))) return false;
+  if (floor.rooms.some(q => overlapArea(ch, q) > 0.01)) return false;                                /* never into another room */
+  if (placed.some(q => kindOf(q).outside && hits(ch, q))) return false;                               /* clear of the woodpile and other chimneys */
+  for (const o of floor.openings) { const [x0, y0] = o.a, [x1, y1] = o.b, sq = y0 === y1 ? { x: Math.min(x0, x1), y: y0 - 1, w: 1, h: 2 } : { x: x0 - 1, y: Math.min(y0, y1), w: 2, h: 1 }; if (hits(ch, sq)) return false; }
+  return true;
+}
 function chimneyFor(p, step) {
   const c = step.chimney, s = p._wall; if (!c || !s) return null;
   const [cx, cy] = centre(p), t = 0.06;
@@ -339,9 +355,10 @@ function chimneyFor(p, step) {
 
 /* ---------- the five passes ---------- */
 /** Furnishes every room of a shell's floor (rooms with a `purpose` in PURPOSES) and returns the place with pieces and lights.
-    `seed` breaks ties only. Throws with words if a room can't hold its anchor. */
+    `seed` sways near-equal choices only. A piece that can't be placed is named in `furnished.missed` (furnishProblems reports it). */
 export function furnish(shell, { seed = 1 } = {}) {
   const place = JSON.parse(JSON.stringify(shell)), floor = place.floors[0], rand = rng(hashOf(`${place.id}|${seed}`));
+  Object.defineProperty(floor, "_place", { value: { cols: place.cols, rows: place.rows }, enumerable: false });
   const placed = [...(floor.pieces ?? []).filter(p => p.keep)], lights = [], missed = [];
   const skipped = [];
   const add = (r, step) => {
@@ -381,7 +398,7 @@ export function furnish(shell, { seed = 1 } = {}) {
       placed.push({ id: cid, kind: "candle", label: "a candle", x: r3(cx - 0.1), y: r3(cy - 0.1), w: 0.2, h: 0.2, z: (p.z ?? 2.5) + 0.6, color: "#efe6cf", on: p.id });
       lights.push({ kind: "candle", fixture: cid, x: r3(cx), y: r3(cy), bright: 0, dim: 10, color: "#ffb95d" }); }
   }
-  for (const p of placed) { delete p._wall; delete p.headAt; }
+  for (const p of placed) { delete p._wall; delete p.headAt; delete p.keep; }
   floor.pieces = placed; floor.lights = lights;
   place.furnished = { seed, missed, skipped };
   return place;

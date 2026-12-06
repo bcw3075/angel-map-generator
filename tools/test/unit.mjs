@@ -223,6 +223,7 @@ t("fu-1 every layout keeps every rule (seeds 1 to 12)", () => {
 });
 t("fu-1 the same seed gives the same layout, another seed may differ", () => {
   for (const f of Object.values(SHELLS)) assert.deepEqual(furnish(f(), { seed: 5 }), furnish(f(), { seed: 5 }));
+  for (const f of Object.values(SHELLS)) { const shapes = new Set(); for (let seed = 1; seed <= 12; seed++) shapes.add(JSON.stringify(furnish(f(), { seed }).floors[0].pieces)); assert.ok(shapes.size > 1, "twelve layout numbers give more than one layout"); }
 });
 t("fu-2 pieces sit where that kind of room keeps them", () => {
   for (let seed = 1; seed <= 6; seed++) {
@@ -231,10 +232,16 @@ t("fu-2 pieces sit where that kind of room keeps them", () => {
     assert.ok(gap(by("stump"), by("forge")) < 2.5, "the anvil is a step from the forge");
     assert.ok(gap(by("bellows"), by("forge")) < 0.5, "the bellows are at the forge");
     const sh = furnish(SHELLS.shop(), { seed }).floors[0], c = sh.pieces.find(q => q.id === "counter"), front = sh.openings.find(o => o.front);
-    assert.equal(c.face, front.a[1] === front.b[1] && front.a[1] >= c.y ? "s" : c.face, "the counter faces the front door");
+    assert.equal(front.a[1], front.b[1], "the shop's front door is in a top or bottom wall"); assert.equal(c.face, front.a[1] > c.y ? "s" : "n", "the counter faces the front door");
     const behind = sh.pieces.find(q => q.id === "shop-shelves-1"); assert.ok(gap(behind, c) < 1.5, "shelves stand behind the counter");
+    assert.ok(Math.min(behind.x + behind.w, c.x + c.w) - Math.max(behind.x, c.x) > 1, "the shelves are behind the counter, not beside it");
+    assert.ok(c.face === "s" ? behind.y < c.y : behind.y > c.y, "the shelves are on the shopkeeper's side");
+    for (const fl of [sm, sh]) for (const q of fl.pieces.filter(q => KINDS[q.kind]?.hung)) for (const o of fl.openings) {
+      const ob = { x: Math.min(o.a[0], o.b[0]), y: Math.min(o.a[1], o.b[1]), w: Math.abs(o.b[0] - o.a[0]), h: Math.abs(o.b[1] - o.a[1]) };
+      assert.ok(gap(q, ob) > 0.05, `${q.label} hangs across ${o.label ?? "a window"}`); }
     const hs = furnish(SHELLS.house(), { seed }).floors[0], bed = hs.pieces.find(q => q.id === "bed"), ns = hs.pieces.find(q => q.id === "nightstand");
     assert.ok(gap(bed, ns) < 0.5, "the bedside table is beside the bed");
+    const br = hs.rooms.find(r => r.purpose === "bedroom"), z = useZones(bed)[0]; assert.ok(z.x >= br.x - 0.01 && z.x + z.w <= br.x + br.w + 0.01 && z.y >= br.y - 0.01 && z.y + z.h <= br.y + br.h + 0.01, "the bed's open side faces into the room");
   }
 });
 console.log(`unit: ${n} passed`);
