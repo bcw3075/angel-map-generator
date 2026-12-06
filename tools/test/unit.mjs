@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { testSmithy, segments, problems, foundryWalls, foundryLights, paintPrompt, aspectOf, wallOf, placementProblems, deadSpace, whereIn, padTo, useZones } from "../../scripts/place.mjs";
-import { bareSquares, judgePixels, needsRepaint, bareWords, SAMPLE, LIMITS } from "../../scripts/check.mjs";
+import { testSmithy, segments, problems, foundryWalls, foundryLights, paintPrompt, aspectOf, wallOf, placementProblems, deadSpace, whereIn, padTo, useZones, fixPrompt, roomInventory } from "../../scripts/place.mjs";
+import { bareSquares, judgePixels, needsRepaint, bareWords, fixSpots, SAMPLE, LIMITS } from "../../scripts/check.mjs";
 import { KINDS } from "../../scripts/catalog.mjs";
 
 let n = 0; const t = (name, f) => { try { f(); n++; } catch (e) { console.error(`FAIL: ${name}`); throw e; } };
@@ -136,6 +136,16 @@ t("ck-1 a flat painting passes; something dark on bare floor is a run and asks f
   assert.deepEqual(bareWords(place, floor, cab.flagged), ["the floor in the left part of the bedroom", "the floor in the middle part of the bedroom"]);
   const lone = judgePixels(place, floor, picture((x, y, i, j) => (x >= 7 && x < 8 && y >= 7 && y < 8) ? [40, 30, 22] : plain(x, y, i, j)));
   assert.equal(lone.flagged.length, 1); assert.equal(lone.runs, 0); assert.equal(needsRepaint(lone), false);
+});
+t("ck-4 the repaint edits the painting at the runs' spots only, and lists those rooms again", () => {
+  const cab = judgePixels(place, floor, picture((x, y, i, j) => ((x >= 12 && x < 14 && y >= 10 && y < 12) || (x === 7 && y === 7)) ? [40, 30, 22] : plain(x, y, i, j)));
+  const spots = fixSpots(place, floor, cab.flagged);
+  assert.deepEqual(spots.map(s => [s.zone, s.squares]), [["bedroom", 4]], "one run is one spot; the lone square in the smithy is none");
+  assert.match(spots[0].words, /an area about 2 by 2 squares, centred about 65% from the left and 69% from the top of the picture/);
+  const f = fixPrompt(place, floor, { spots });
+  assert.match(f, /Edit it: change only the spots/); assert.match(f, /of the bedroom, an area .* \(plain worn wooden planks\)/);
+  const bed = roomInventory(floor).find(r => r.id === "bedroom").line, smithy = roomInventory(floor).find(r => r.id === "smithy").line;
+  assert.ok(f.includes(bed)); assert.ok(!f.includes(smithy)); assert.ok(f.length < 8000);
 });
 t("ck-1 bright busy daylight is not something added", () => {
   const sun = judgePixels(place, floor, picture((x, y, i, j) => (x >= 4 && x < 6 && y >= 2 && y < 4) ? (((i + j) % 4) < 2 ? [250, 240, 200] : [150, 130, 100]) : plain(x, y, i, j)));

@@ -1,7 +1,7 @@
 /* The Foundry writer: one place model becomes one scene, with its walls, doors, windows and lights, and the floor's
    photograph as the level's background. Runs on a GM's page that can upload files (not the bridge's own page). */
 import { ID, FOLDER_NAME, PX, FLAG } from "./ids.mjs";
-import { problems, foundryWalls, foundryLights, paintPrompt, padTo } from "./place.mjs";
+import { problems, foundryWalls, foundryLights, paintPrompt, fixPrompt, padTo } from "./place.mjs";
 import { photograph } from "./render.mjs";
 
 const FP = () => foundry.applications.apps.FilePicker.implementation;
@@ -59,7 +59,7 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
 
 /** Asks the bridge to paint a floor's photograph. The bridge's worker picks it up within seconds (see paint.mjs). `round` 2 is the one repaint
     after the check, with `first` (the first painting's path and its doubtful squares) and `bare` (spots to name as bare floor). */
-export async function requestPaint(scene, floorId, { size = "1K", round = 1, first = null, bare = [] } = {}) {
+export async function requestPaint(scene, floorId, { size = "1K", round = 1, first = null, bare = [], fix = null } = {}) {
   const st = scene.getFlag(ID, FLAG), place = st?.model, floor = place?.floors.find(f => f.id === floorId);
   const photo = st?.floors?.[floorId]?.photo;
   if (!floor || !photo) throw new Error("That scene has no photographed floor to paint.");
@@ -68,8 +68,9 @@ export async function requestPaint(scene, floorId, { size = "1K", round = 1, fir
      The whole flag is replaced, so nothing of the last ask (its path, its reason) is carried into this one. */
   const seq = Date.now(), at = game.time.serverTime;
   const pad = st.floors[floorId].pad ?? padTo(place);
-  const ask = { floor: floorId, seq, state: "waiting", src: photo, prompt: paintPrompt(place, floor, { bare }), aspect: pad.aspect, size, at, launch: game.world.lastPlayed ?? null, by: game.user.id,
-    round, ...(first ? { first } : {}), ...(bare.length ? { bare } : {}) };
+  /* fix = { src, spots }: the repaint edits the first painting at those spots instead of painting the photograph again */
+  const ask = { floor: floorId, seq, state: "waiting", src: fix?.src ?? photo, prompt: fix ? fixPrompt(place, floor, { spots: fix.spots }) : paintPrompt(place, floor, { bare }), aspect: pad.aspect, size, at,
+    launch: game.world.lastPlayed ?? null, by: game.user.id, round, ...(first ? { first } : {}), ...(bare.length ? { bare } : {}), ...(fix ? { fix: fix.spots.map(s => s.words) } : {}) };
   await scene.update({ [`flags.${ID}.paint`]: foundry.data.operators.ForcedReplacement.create(ask) });
   return seq;
 }

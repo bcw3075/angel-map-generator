@@ -307,19 +307,26 @@ const roomsOf = (floor, o) => floor.rooms.filter(r => {
     stands; the doors and windows by count and wall; that bare floor stays bare; where small things may lie (Rhea, 2026-12-06, 11:43 AM:
     on surfaces only); and the style, with no outlines said as what to do. `bare`: spots the check after a painting found filled, to
     name as bare floor in the one repaint. */
-export function paintPrompt(place, floor = place.floors[0], { bare = [] } = {}) {
+/** One line a room: what stands in it and where (the painter's inventory). `{ id, line }` per room. */
+export function roomInventory(floor) {
   const byId = new Map(floor.pieces.filter(p => p.id).map(p => [p.id, p]));
   const shown = floor.pieces.filter(p => !p.part && !(p.on && kindOf(p).shape === "anvil"));
   const label = p => p.on ? `${p.label} on ${(byId.get(p.on)?.label ?? "a table").replace(/^an? /, "the ").replace(/ with .*/, "")}` : p.label;
-  const roomLines = floor.rooms.map(r => {
+  return floor.rooms.map(r => {
     const groups = new Map();
     for (const p of shown) {
       const host = p.on ? byId.get(p.on) : p; if (!host || roomAt(floor, host.x + host.w / 2, host.y + host.h / 2) !== r) continue;
       const g = groups.get(label(p)) ?? { p, n: 0, where: [] }; g.n++; if (!p.on && !g.where.includes(whereIn(p, r))) g.where.push(whereIn(p, r)); groups.set(label(p), g);
     }
     const items = [...groups.values()].map(({ p, n, where }) => `${n > 1 ? `${count(n)} ${p.plural ?? kindOf(p).plural ?? label(p)}` : label(p)}${where.length ? ` ${where.join(" and ")}` : ""}`);
-    return `- ${r.label} (floor of ${FLOOR_WORDS[r.floor] ?? r.floor}): ${items.join("; ") || "nothing: bare floor"}.`;
+    return { id: r.id, line: `- ${r.label} (floor of ${FLOOR_WORDS[r.floor] ?? r.floor}): ${items.join("; ") || "nothing: bare floor"}.` };
   });
+}
+
+export function paintPrompt(place, floor = place.floors[0], { bare = [] } = {}) {
+  const byId = new Map(floor.pieces.filter(p => p.id).map(p => [p.id, p]));
+  const label = p => p.on ? `${p.label} on ${(byId.get(p.on)?.label ?? "a table").replace(/^an? /, "the ").replace(/ with .*/, "")}` : p.label;
+  const roomLines = roomInventory(floor).map(r => r.line);
   /* doors: a pair of leaves is one doorway of two leaves */
   const doors = floor.openings.filter(o => o.kind === "door"), seenPair = new Set(), doorWords = [];
   for (const o of doors) {
@@ -359,6 +366,21 @@ export function paintPrompt(place, floor = place.floors[0], { bare = [] } = {}) 
 
 /** The image model's ratio for a map and the padding that makes the photograph that shape: `{ aspect, cols, rows, ox, oy }`, all in squares,
     where (ox, oy) is the map's top-left inside the padded picture. The painting is cropped back to the map afterwards (check.mjs). */
+/** The repaint's prompt (0.1.1): an edit of the first painting, not a new one. Only the named spots change; the rooms they are in are
+    listed again so a piece the painter moved goes back to its place rather than vanishing. `spots` = [{ zone, words }]. */
+export function fixPrompt(place, floor = place.floors[0], { spots = [] } = {}) {
+  const inv = roomInventory(floor), rooms = [...new Set(spots.map(s => s.zone))];
+  const floorOf = id => { const r = floor.rooms.find(x => x.id === id); return r ? (FLOOR_WORDS[r.floor] ?? r.floor) : "grass"; };
+  const words = spots;
+  return [
+    `This is a painted top-down battle map of a ${place.kind}. Edit it: change only the spots named below and leave everything else exactly as it is, the same picture, style, light and colours.`,
+    "Something was painted at each of these spots that does not belong there. Remove it and paint the plain floor there, matching the floor around it:",
+    ...words.map(s => `- ${s.words} (plain ${floorOf(s.zone)})`),
+    ...(rooms.some(id => inv.some(r => r.id === id)) ? ["What these rooms hold, and where. Leave each of these where it is in the picture; if one of them is what stood on a named spot, put it back at its own place listed here:", ...inv.filter(r => rooms.includes(r.id)).map(r => r.line)] : []),
+    "Do not move, add or remove anything else. Every wall, door and window stays exactly as it is. No drawn lines, no text, no grid."
+  ].join("\n");
+}
+
 export function padTo(place) {
   const aspect = aspectOf(place), [a, b] = aspect.split(":").map(Number), want = a / b, have = place.cols / place.rows;
   const cols = have < want ? place.rows * want : place.cols, rows = have < want ? place.rows : place.cols / want;

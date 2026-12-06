@@ -64,8 +64,10 @@ export function judgePixels(place, floor, px, S = SAMPLE) {
       if (dark || busy) flagged.push({ x: q.x, y: q.y, zone, why: dark && busy ? "darker and busier" : dark ? "darker" : "busier", lum: Math.round(q.lum), sd: Math.round(q.sd), ref: [Math.round(ml), Math.round(ms)] });
     }
   }
-  const at = new Set(flagged.map(q => `${q.x},${q.y}`));
-  const inRun = flagged.filter(q => [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([dx, dy]) => at.has(`${q.x + dx},${q.y + dy}`)));
+  /* a run stays within one zone: two squares touching across a wall are two lone squares (review of the repaint's edit) */
+  const at = new Set(flagged.map(q => `${q.zone}|${q.x},${q.y}`));
+  const inRun = flagged.filter(q => [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([dx, dy]) => at.has(`${q.zone}|${q.x + dx},${q.y + dy}`)));
+  for (const q of inRun) q.run = true;
   /* doors and windows: the opening's strip against the solid wall next to it on the same run */
   const segs = segments(floor), looks = [];
   for (const s of segs.filter(x => x.type !== "wall")) {
@@ -90,7 +92,28 @@ export function judgePixels(place, floor, px, S = SAMPLE) {
 /** Whether a painting should be painted again (the one repaint): more than `LIMITS.allowed` flagged squares in runs. */
 export const needsRepaint = j => j.runs > LIMITS.allowed;
 
-/** Words for the flagged spots, room by room, for the repaint's prompt ("the floor against the right wall of the bedroom"). */
+/** The flagged squares in runs as spots for the repaint's edit, one a run (squares touching, 8 ways, in one zone):
+    `[{ zone, words }]`. The words name the room's part and where in the whole picture (by `pad`, as `padTo` gives), so the painter can
+    tell a spot against a wall from the piece the model has elsewhere on that wall. */
+export function fixSpots(place, floor, flagged, pad = null) {
+  const left = flagged.filter(q => q.run), out = [];
+  const cols = pad?.cols ?? place.cols, rows = pad?.rows ?? place.rows, ox = pad?.ox ?? 0, oy = pad?.oy ?? 0;
+  while (left.length) {
+    const run = [left.shift()];
+    for (let i = 0; i < run.length; i++) for (let k = left.length - 1; k >= 0; k--) {
+      const q = left[k]; if (q.zone === run[i].zone && Math.abs(q.x - run[i].x) <= 1 && Math.abs(q.y - run[i].y) <= 1) run.push(...left.splice(k, 1));
+    }
+    const x0 = Math.min(...run.map(q => q.x)), y0 = Math.min(...run.map(q => q.y)), x1 = Math.max(...run.map(q => q.x)) + 1, y1 = Math.max(...run.map(q => q.y)) + 1;
+    const box = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    const [w] = bareWords(place, floor, [{ x: Math.floor((x0 + x1 - 1) / 2), y: Math.floor((y0 + y1 - 1) / 2), zone: run[0].zone }]);
+    const pct = (v, n) => Math.round(100 * v / n);
+    out.push({ zone: run[0].zone, squares: run.length, box,
+      words: `${w}, ${run.length > 1 ? `an area about ${box.w} by ${box.h} squares` : "one square"}, centred about ${pct(ox + (x0 + x1) / 2, cols)}% from the left and ${pct(oy + (y0 + y1) / 2, rows)}% from the top of the picture` });
+  }
+  return out;
+}
+
+/** Words for the flagged spots, room by room ("the floor against the right wall of the bedroom"). */
 export function bareWords(place, floor, flagged) {
   const out = new Map();
   for (const q of flagged) {

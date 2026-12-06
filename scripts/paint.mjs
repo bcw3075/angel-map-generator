@@ -4,7 +4,8 @@
    hands its path to `answer()`. The painting becomes the floor's background; walls and lights stay as the model made them. */
 import { ID, FLAG } from "./ids.mjs";
 import { requestPaint, upload } from "./writer.mjs";
-import { loadCropped, judgePixels, needsRepaint, bareWords, LIMITS } from "./check.mjs";
+import { padTo } from "./place.mjs";
+import { loadCropped, judgePixels, needsRepaint, fixSpots, LIMITS } from "./check.mjs";
 
 const STALE_MS = 15 * 60 * 1000;   /* an ask nobody answered in 15 minutes is left alone */
 
@@ -132,11 +133,12 @@ export async function afterPaint(scene) {
     /* this painting (cropped) goes on the level now, so the map is right whatever happens to a repaint */
     await show(keep);
     if (again) {
-      const bare = bareWords(place, floor, j.flagged);
+      const spots = fixSpots(place, floor, j.flagged, pad ?? padTo(place));
       try {
-        /* the new ask replaces the paint flag whole; round 1's check travels in `first` */
-        await requestPaint(scene, p.floor, { size: p.size, round: 2, first: { path, runs: j.runs, check: { ...check, kept: "repainting" } }, bare });
-        ui.notifications.warn(`${scene.name}: ${j.runs} squares of bare floor came back with something painted on them. Painting it once more, naming them as bare (about ${(p.cost || 0.034).toFixed(3)} dollars).${doors}`);
+        /* the new ask replaces the paint flag whole; round 1's check travels in `first`. The repaint edits this painting (as it came back,
+           uncropped, so its shape matches the ask) at the flagged spots: a fresh painting of the photograph made new mistakes (0.1.1 live) */
+        await requestPaint(scene, p.floor, { size: p.size, round: 2, first: { path, runs: j.runs, check: { ...check, kept: "repainting" } }, fix: { src: p.path, spots } });
+        ui.notifications.warn(`${scene.name}: ${j.runs} squares of bare floor came back with something painted on them. Asking the painter to clear those spots (about ${(p.cost || 0.034).toFixed(3)} dollars).${doors}`);
         await scene.update({ [`flags.${ID}.${FLAG}.floors.${p.floor}.painted`]: path });
         return { repainting: true, ...check };
       } catch (e) { check.repaintFailed = String(e.message).slice(0, 200); }
