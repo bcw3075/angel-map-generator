@@ -7,7 +7,7 @@ import { roomAt, segments, whereIn } from "./place.mjs";
 import { kindOf } from "./catalog.mjs";
 
 export const SAMPLE = 16;          /* pixels a square the painting is shrunk to */
-export const LIMITS = { dark: 0.72, busy: 2.2, busyFloor: 7, allowed: 2 };   /* set on the test building, 0.1.1 (the change record says how) */
+export const LIMITS = { dark: 0.72, busy: 2.2, busyFloor: 7, allowed: 2, soot: 2 };   /* set on the test building, 0.1.1 (the change record says how) */
 
 const hit = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.02 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.02;
 
@@ -56,11 +56,13 @@ export function judgePixels(place, floor, px, S = SAMPLE) {
   const zones = {};
   for (const q of bare) (zones[q.zone] ??= []).push(q);
   const flagged = [];
+  /* rooms with a fire (forge, hearth): Rhea allows soot there, and soot is dark but smooth, so darker counts only with some structure */
+  const fire = new Set(floor.pieces.filter(p => p.glow).map(p => roomAt(floor, p.x + p.w / 2, p.y + p.h / 2)?.id).filter(Boolean));
   for (const [zone, qs] of Object.entries(zones)) {
     const ml = median(qs.map(q => q.lum)), ms = median(qs.map(q => q.sd));
     for (const q of qs) {
       /* busier only counts when not brighter: daylight from a window is busy and bright, an added thing is busy and dark */
-      const dark = q.lum < ml * LIMITS.dark, busy = q.sd > Math.max(ms * LIMITS.busy, ms + LIMITS.busyFloor) && q.lum < ml * 1.05;
+      const dark = q.lum < ml * LIMITS.dark && (!fire.has(zone) || q.sd > ms * LIMITS.soot), busy = q.sd > Math.max(ms * LIMITS.busy, ms + LIMITS.busyFloor) && q.lum < ml * 1.05;
       if (dark || busy) flagged.push({ x: q.x, y: q.y, zone, why: dark && busy ? "darker and busier" : dark ? "darker" : "busier", lum: Math.round(q.lum), sd: Math.round(q.sd), ref: [Math.round(ml), Math.round(ms)] });
     }
   }
