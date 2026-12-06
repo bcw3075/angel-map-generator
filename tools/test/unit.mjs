@@ -221,6 +221,15 @@ t("ck-7 a listed piece the look names is that piece: a little off passes, far of
   /* four chairs: "a chair" names no one piece, so an extra chair is an extra */
   const chair = judgeLook(place, floor, ans({ added: [{ what: "a chair", x: 40, y: 60, w: 3, h: 4, furniture: true }], missing: [] }));
   assert.equal(chair.added[0].piece, undefined); assert.match(lookSpots(place, floor, chair)[0].words, /is not in the list/);
+  /* seen a little off and also listed missing: it is there, so neither counts */
+  const both = judgeLook(place, floor, ans({ added: [{ what: "a coal bin", x: 17, y: 28, w: 4, h: 6, furniture: true }], missing: [{ what: "a bin of coal", x: 14, y: 28 }] }));
+  assert.equal(both.major, 0); assert.ok(both.missing[0].drift && !both.missing[0].major);
+  /* a piece of a kind the model has more than one of, however labelled, is no one piece: the water barrel beside the scrap barrels */
+  const two = judgeLook(place, floor, ans({ added: [{ what: "a water barrel", x: 60, y: 60, w: 5, h: 7, furniture: true }], missing: [] }));
+  assert.equal(two.added[0].piece, undefined, "three barrels");
+  /* within reach but through a wall, in the next room: not drift */
+  const wall = judgeLook(place, floor, ans({ added: [{ what: "a sideboard", x: 77, y: 51, w: 8, h: 4, furniture: true }], missing: [] }));
+  assert.equal(wall.added[0].zone, "bedroom"); assert.ok(!wall.added[0].drift && wall.added[0].major);
   assert.equal(LOOK.near, 1.5);
 });
 t("ck-7 a pixel run beside a listed piece names it, keeps it, and asks it back if it is what stands there", () => {
@@ -231,6 +240,8 @@ t("ck-7 a pixel run beside a listed piece names it, keeps it, and asks it back i
   assert.match(s.words, /belong right beside this spot: keep them, and if what stands on the spot is one of them painted off its place, move it back to its own place instead of removing it/);
   const [far] = fixSpots(place, floor, [{ x: 7, y: 6, zone, run: true }, { x: 7, y: 5, zone, run: true }]);
   assert.deepEqual(far.near, []); assert.ok(!/keep/.test(far.words));
+  const [yard] = fixSpots(place, floor, [{ x: 19, y: 9, zone: "outside", run: true }, { x: 19, y: 10, zone: "outside", run: true }]);
+  assert.deepEqual(yard.near, ["woodpile"], "outside, beside the stack of firewood");
 });
 t("ck-7 the repaint against the first painting: a listed piece wiped is found, the rest pass, a whole-picture shift is allowed for", () => {
   const W = place.cols * SAMPLE, H = place.rows * SAMPLE, mk = f => { const d = new Uint8ClampedArray(W * H * 4); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const k = (y * W + x) * 4, v = f(x, y); d[k] = v; d[k + 1] = v; d[k + 2] = v; d[k + 3] = 255; } return { width: W, height: H, data: d }; };
@@ -241,9 +252,11 @@ t("ck-7 the repaint against the first painting: a listed piece wiped is found, t
   assert.equal(c.median, 3); assert.equal(c.limit, CHANGE.least);
   assert.deepEqual(c.pieces.filter(x => x.changed).map(x => x.id), ["coal"]);
   assert.ok(!c.pieces.some(x => x.id === "rug" || x.id === "pegs" || x.id === "anvil"), "flat, hung and on-top pieces aren't judged");
-  /* the whole repaint a bit lighter (median 20): only a piece changed far past that counts */
-  const shifted = changedPieces(place, floor, a, mk((x, y) => 120 + (x * 7 + y * 3) % 20 + (inCoal(x, y) ? 70 : 0)));
-  assert.equal(shifted.limit, 80); assert.deepEqual(shifted.pieces.filter(x => x.changed).map(x => x.id), ["coal"]);
+  /* the whole repaint lighter (median 17): the limit follows it, but never past CHANGE.most, so a wipe still shows */
+  const shifted = changedPieces(place, floor, a, mk((x, y) => 117 + (x * 7 + y * 3) % 20 + (inCoal(x, y) ? 30 : 0)));
+  assert.equal(shifted.limit, CHANGE.most); assert.deepEqual(shifted.pieces.filter(x => x.changed).map(x => x.id), ["coal"]);
+  assert.throws(() => changedPieces(place, floor, a, { width: 10, height: 10, data: new Uint8ClampedArray(400) }), /differ in size/);
+  assert.equal(CHANGE.lost, 8);
   assert.deepEqual(changedPieces(place, floor, a, a).pieces.filter(x => x.changed), []);
 });
 
