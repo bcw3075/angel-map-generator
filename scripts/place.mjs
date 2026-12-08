@@ -227,6 +227,7 @@ export function placementProblems(place, floor = place.floors[0]) {
 export function deadSpace(floor) {
   const bad = [], any = floor.pieces.filter(p => !kindOf(p).flat && !p.on), doors = floor.openings.filter(o => o.kind === "door");
   for (const r of floor.rooms) {
+    if (r.purpose === "corridor") continue;   /* a hallway is for walking (0.3.0): its bare walls are not dead space */
     const corners = [["top-left", r.x, r.y, 1, 1], ["top-right", r.x + r.w, r.y, -1, 1], ["bottom-left", r.x, r.y + r.h, 1, -1], ["bottom-right", r.x + r.w, r.y + r.h, -1, -1]];
     for (const [word, cx, cy, dx, dy] of corners) {
       const zone = { x: dx > 0 ? cx : cx - 1.5, y: dy > 0 ? cy : cy - 1.5, w: 1.5, h: 1.5 };
@@ -241,7 +242,8 @@ export function deadSpace(floor) {
     for (const [word, sq, n, onIt] of sides) {
       let run = 0, worst = 0;
       for (let k = 0; k < n; k++) {
-        const used = floor.openings.some(o => onIt(o, k)) || any.some(q => hits(q, sq(k)));
+        /* a wall square in another piece's clear floor (the lane round a table) is in use: no filler could take it (0.3.0) */
+        const used = floor.openings.some(o => onIt(o, k)) || any.some(q => hits(q, sq(k))) || any.some(q => useZones(q).some(z => hits(z, sq(k))));
         run = used ? 0 : run + 1; worst = Math.max(worst, run);
       }
       if (worst > 3) bad.push(`${worst} squares of the ${word} wall of ${r.label} are bare.`);
