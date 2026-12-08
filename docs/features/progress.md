@@ -27,5 +27,6 @@ The progress panel: a card at the top of each GM page for every map being built,
 - (pg-4) {live} A page reloaded while a painting is under way shows it again on load.
 
 ## Traps
+- The "bar at the top" in Rhea's note was Foundry's scene-loading notice ("Loading <scene> 100%") when the build views the new scene, and the module's notices fade the same way: neither says the painting is still going, hence the panel.
 
 ## Open items
