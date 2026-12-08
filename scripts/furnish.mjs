@@ -497,13 +497,16 @@ export function furnish(shell, { seed = 1 } = {}) {
   place.furnished = { seed, missed, skipped };
   return place;
 }
-/** The steps of a room's pass. When two rooms share a purpose (two bedrooms, from a brief: 0.3.0), each room's piece ids, and the ids its
-    wishes name, get the room's id in front, so "the bed" of one bedroom is never found in the other. A purpose used once keeps its plain ids. */
+/** The steps of a room's pass. When two rooms would use the same piece id (two bedrooms, or a kitchen's and a parlour's hearth, from a
+    brief: 0.3.0), each such room's piece ids, and the ids its wishes name, get the room's id in front, so "the bed" of one bedroom is never
+    found in the other. A room whose ids clash with no other keeps its plain ids (the 0.2.0 fixed buildings). */
 function renamer(rooms) {
-  const count = {}; for (const r of rooms) count[r.purpose] = (count[r.purpose] ?? 0) + 1;
+  const idsOf = purpose => new Set(Object.values(PURPOSES[purpose]).flat().flatMap(s => [s.id, s.top?.id]).filter(Boolean));
+  /* a room's ids clash when another room on the floor uses one of them (two bedrooms; a kitchen's and a parlour's hearth) */
+  const clash = new Set(rooms.filter(r => rooms.some(q => q !== r && [...idsOf(r.purpose)].some(id => idsOf(q.purpose).has(id)))).map(r => r.id));
   return (r, pass) => {
-    const list = PURPOSES[r.purpose][pass] ?? []; if (count[r.purpose] < 2) return list;
-    const ids = new Set(Object.values(PURPOSES[r.purpose]).flat().flatMap(s => [s.id, s.top?.id]).filter(Boolean));
+    const list = PURPOSES[r.purpose][pass] ?? []; if (!clash.has(r.id)) return list;
+    const ids = idsOf(r.purpose);
     const ren = id => (ids.has(id) ? `${r.id}-${id}` : id);
     return list.map(s => {
       const c = { ...s, id: s.id && ren(s.id) }; if (s.of) c.of = ren(s.of); if (s.top) c.top = { ...s.top, id: ren(s.top.id) };

@@ -312,11 +312,13 @@ const roomsOf = (floor, o) => floor.rooms.filter(r => {
 /** One line a room: what stands in it, each piece once with the centre of where the render shows it in percent of the whole picture
     (by `pad`, as `padTo` gives). Numbers, not words: told "free-standing in the middle of the room", Google painted a second anvil in the
     middle beside the render's own (0.1.1 live); with the percent it painted each piece once, in place. `{ id, line }` per room. */
-export function roomInventory(floor, pad) {
+export function roomInventory(floor, pad, { short = false } = {}) {
   const byId = new Map(floor.pieces.filter(p => p.id).map(p => [p.id, p]));
   const shown = floor.pieces.filter(p => !p.part && !(p.on && kindOf(p).shape === "anvil"));
   const host = p => (p.on ? byId.get(p.on) : p);
-  const at = p => ` at about ${Math.round(100 * (pad.ox + p.x + p.w / 2) / pad.cols)}% across and ${Math.round(100 * (pad.oy + p.y + p.h / 2) / pad.rows)}% down`;
+  const pc = p => [Math.round(100 * (pad.ox + p.x + p.w / 2) / pad.cols), Math.round(100 * (pad.oy + p.y + p.h / 2) / pad.rows)];
+  /* short (0.3.0): a big building's list in "(34%, 56%)" so its prompt stays under the bridge's 8,000 characters; the prompt says what it means */
+  const at = p => { const [x, y] = pc(p); return short ? ` (${x}%, ${y}%)` : ` at about ${x}% across and ${y}% down`; };
   return floor.rooms.map(r => {
     const here = shown.filter(p => { const h = host(p); return h && roomAt(floor, h.x + h.w / 2, h.y + h.h / 2) === r; });
     const items = here.map(p => p.on ? `${p.label} on ${(byId.get(p.on)?.label ?? "a table").replace(/^an? /, "the ").replace(/ with .*/, "")}` : `${p.label}${at(p)}`);
@@ -324,10 +326,15 @@ export function roomInventory(floor, pad) {
   });
 }
 
-export function paintPrompt(place, floor = place.floors[0], { bare = [], pad = padTo(place) } = {}) {
+export const PROMPT_MAX = 8000;   /* the bridge cuts a prompt at 8,000 characters */
+export function paintPrompt(place, floor = place.floors[0], opts = {}) {
+  const long = promptText(place, floor, opts);
+  return long.length <= PROMPT_MAX - 200 ? long : promptText(place, floor, { ...opts, short: true });
+}
+function promptText(place, floor, { bare = [], pad = padTo(place), short = false } = {}) {
   const byId = new Map(floor.pieces.filter(p => p.id).map(p => [p.id, p]));
   const label = p => p.on ? `${p.label} on ${(byId.get(p.on)?.label ?? "a table").replace(/^an? /, "the ").replace(/ with .*/, "")}` : p.label;
-  const roomLines = roomInventory(floor, pad).map(r => r.line);
+  const roomLines = roomInventory(floor, pad, { short }).map(r => r.line);
   /* doors: a pair of leaves is one doorway of two leaves */
   const doors = floor.openings.filter(o => o.kind === "door"), seenPair = new Set(), doorWords = [];
   for (const o of doors) {
@@ -354,7 +361,7 @@ export function paintPrompt(place, floor = place.floors[0], { bare = [], pad = p
     "WALL THICKNESS IS FIXED: every wall stays exactly as thin as the light grey band in the render. Do not thicken any wall and add no stone footing, ledge or skirting inside or outside it; the floor runs right up to the wall's band. Walls are fieldstone with timber, painted inside that band only.",
     `Doors (${count(doors.length)} leaves, each one square wide, wooden, shut): ${doorWords.join("; ")}.`,
     `Windows (${count(wins.length)}, each one square wide, a wooden frame with glass, in the outside walls only): ${winWords.join("; ")}.`,
-    "The rooms and everything standing in them, each with the centre of where the render already shows it (percent of the picture from the left edge and from the top edge). This is the whole list. Paint each piece once, over its shape in the render, and nowhere else:",
+    `The rooms and everything standing in them, each with the centre of where the render already shows it (percent of the picture from the left edge and from the top edge${short ? ", written (across, down)" : ""}). This is the whole list. Paint each piece once, over its shape in the render, and nowhere else:`,
     ...roomLines,
     `- Outside: grass, a dirt path to each outside door${outside.length ? `, ${outside.join(", ")}` : ""}.`,
     "Bare floor in the render is bare floor, and bare grass is bare grass. Paint nothing standing on the floor or the ground that is not in this list: no extra furniture, cabinets, crates, barrels or sacks. The only shadows are the small soft ones right under the listed pieces.",

@@ -7,6 +7,7 @@ import { bareSquares, judgePixels, needsRepaint, bareWords, fixSpots, SAMPLE, LI
 import { stageOf, doneWords, EXPECT } from "../../scripts/progress.mjs";
 import { KINDS, kindOf } from "../../scripts/catalog.mjs";
 import { furnish, furnishProblems, reachable, smithyShell, houseShell, shopShell, PURPOSES } from "../../scripts/furnish.mjs";
+import { placeFromBrief, shellFromBrief, briefProblems, wallsOf, normalBrief, BUILDINGS as BKINDS, SIZES as BSIZES, MEANS as BMEANS, ROOMS as BROOMS } from "../../scripts/brief.mjs";
 
 let n = 0; const t = (name, f) => { try { f(); n++; } catch (e) { console.error(`FAIL: ${name}`); throw e; } };
 const dir = new URL("../../scripts/", import.meta.url);
@@ -316,5 +317,82 @@ t("pg-1 the panel's stages follow the paint flag", () => {
   assert.match(doneWords({ round: 2, kept: "first", runs: 4, look: { major: 1 } }), /first painting is kept/);
   assert.match(doneWords({ round: 2, kept: "this", runs: 4, look: { major: 1 } }), /repaint is kept \(4 doubtful/);
   assert.match(doneWords({ round: 1, runs: 9, allowed: 3, look: { major: 0 } }), /without a repaint/);
+});
+
+/* ---------- 0.3.0: the shell from a brief ---------- */
+const everyBrief = (seeds, f) => { for (const kind of Object.keys(BKINDS)) for (const size of Object.keys(BSIZES)) for (const means of Object.keys(BMEANS)) for (let seed = 1; seed <= seeds; seed++) f({ kind, size, means, condition: "kept", seed }); };
+t("br-1 every brief makes a sound, furnished building (8 layout numbers each)", () => {
+  let n = 0;
+  everyBrief(8, b => {
+    const p = placeFromBrief(b), f = p.floors[0], tag = JSON.stringify(b);
+    assert.deepEqual(furnishProblems(p), [], tag); assert.deepEqual(briefProblems(p), [], tag);
+    assert.equal(new Set(f.pieces.map(q => q.id)).size, f.pieces.length, `${tag}: piece ids are unique`);
+    for (const l of f.lights) assert.ok(f.pieces.some(q => q.id === l.fixture), `${tag}: ${l.kind} has its fixture`);
+    /* every room's anchor is there (the room is what it says) */
+    for (const r of f.rooms) for (const st of PURPOSES[r.purpose]?.anchor ?? []) assert.ok(f.pieces.some(q => q.kind === st.kind && q.x >= r.x - 0.01 && q.x + q.w <= r.x + r.w + 0.01 && q.y >= r.y - 0.01 && q.y + q.h <= r.y + r.h + 0.01), `${tag}: ${r.label} has ${st.label}`);
+    assert.ok(paintPrompt(p).length <= 8000, `${tag}: the prompt fits the bridge's 8,000 characters`);
+    assert.ok(p.cols <= 30 && p.rows <= 30, `${tag}: ${p.cols} x ${p.rows}`);
+    n++;
+  });
+  assert.equal(n, 3 * 3 * 3 * 8);
+});
+t("br-2 the same brief gives the same building; another layout number another", () => {
+  const b = { kind: "house", size: "medium", means: "comfortable", condition: "kept", seed: 4 };
+  assert.equal(JSON.stringify(placeFromBrief(b)), JSON.stringify(placeFromBrief({ ...b })));
+  const a = JSON.stringify(placeFromBrief(b).floors[0]), others = [5, 6, 7].map(seed => JSON.stringify(placeFromBrief({ ...b, seed }).floors[0]));
+  assert.ok(others.some(o => o !== a), "another number changes something");
+  assert.deepEqual(normalBrief({ kind: "castle", size: "huge", seed: -3 }), { kind: "house", size: "medium", means: "humble", condition: "kept", seed: 1 });
+});
+t("br-3 rooms by purpose: zones, doors by privacy, the back door, windows on outside walls", () => {
+  everyBrief(4, b => {
+    const p = placeFromBrief(b), f = p.floors[0], tag = JSON.stringify(b), doors = f.openings.filter(o => o.kind === "door");
+    const sq = o => (o.a[1] === o.b[1] ? [[Math.min(o.a[0], o.b[0]), o.a[1] - 1], [Math.min(o.a[0], o.b[0]), o.a[1]]] : [[o.a[0] - 1, Math.min(o.a[1], o.b[1])], [o.a[0], Math.min(o.a[1], o.b[1])]]);
+    const roomsOf = o => sq(o).map(([x, y]) => f.rooms.find(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h)).filter(Boolean);
+    for (const r of f.rooms) {
+      const inside = doors.filter(o => roomsOf(o).length === 2 && roomsOf(o).includes(r)), out = doors.filter(o => roomsOf(o).length === 1 && roomsOf(o)[0] === r);
+      if (r.zone === "public") assert.ok(out.some(o => o.front), `${tag}: ${r.label} has its own way in`);
+      if (r.purpose === "bedroom") { assert.equal(inside.length, 1, `${tag}: ${r.label} is a dead end`); assert.equal(out.length, 0, `${tag}: no outside door into ${r.label}`);
+        assert.ok(roomsOf(inside[0]).every(q => q === r || q.zone !== "private"), `${tag}: ${r.label} isn't reached through another bedroom`); }
+      if (r.purpose === "store") assert.equal(inside.length, 1, `${tag}: ${r.label} is a dead end`);
+    }
+    /* a shop's or smithy's front door is a pair of leaves */
+    for (const r of f.rooms.filter(r => r.purpose === "shop" || r.purpose === "smithy")) assert.equal(doors.filter(o => o.front && roomsOf(o)[0] === r).length, 2, `${tag}: ${r.label}'s double door`);
+    /* windows: never at a room's corner square, never touching a door */
+    for (const o of f.openings.filter(o => o.kind === "window")) {
+      const r = roomsOf(o)[0], along = o.a[1] === o.b[1] ? [Math.min(o.a[0], o.b[0]) - r.x, r.w] : [Math.min(o.a[1], o.b[1]) - r.y, r.h];
+      assert.ok(along[0] >= 1 && along[0] <= along[1] - 2, `${tag}: a window at ${o.a} sits at a corner of ${r.label}`);
+      assert.ok(!doors.some(d => [d.a, d.b].some(p => [o.a, o.b].some(q => p[0] === q[0] && p[1] === q[1]))), `${tag}: a window at ${o.a} touches a door`);
+    }
+  });
+});
+t("br-4 the rule checks catch a broken shell", () => {
+  const p = shellFromBrief({ kind: "house", size: "medium", means: "humble", seed: 2 }), f = p.floors[0];
+  assert.deepEqual(briefProblems(p), []);
+  /* a second inside door into a bedroom makes it a room walked through */
+  const bed = f.rooms.find(r => r.purpose === "bedroom"), other = f.rooms.find(r => r !== bed && r.y === bed.y && (r.x === bed.x + bed.w || r.x + r.w === bed.x));
+  const lx = other.x === bed.x + bed.w ? other.x : bed.x;
+  const q = JSON.parse(JSON.stringify(p)); q.floors[0].openings.push({ kind: "door", a: [lx, bed.y + 2], b: [lx, bed.y + 3] });
+  assert.match(briefProblems(q).join(" "), /walked through/);
+  const nb = JSON.parse(JSON.stringify(p)); nb.floors[0].openings = nb.floors[0].openings.filter(o => !/back door/.test(o.label ?? ""));
+  assert.match(briefProblems(nb).join(" "), /no back door/);
+  /* walls: a shared edge is one inside run, the outline is outside */
+  const ws = wallsOf([{ x: 0, y: 0, w: 3, h: 3 }, { x: 3, y: 0, w: 4, h: 3 }]);
+  assert.deepEqual(ws.filter(w => w.kind === "inner"), [{ a: [3, 0], b: [3, 3], kind: "inner" }]);
+  assert.equal(ws.filter(w => w.kind === "outer").reduce((a, w) => a + Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]), 0), 20);
+});
+t("br-5 an abandoned building is dark and cold", () => {
+  const p = placeFromBrief({ kind: "smithy", size: "medium", means: "humble", condition: "abandoned", seed: 3 }), f = p.floors[0];
+  assert.deepEqual(f.lights, []); assert.ok(!f.pieces.some(q => q.glow || q.kind === "candle")); assert.match(p.condition, /abandoned/);
+  assert.deepEqual(problems(p), []); assert.match(paintPrompt(p), /abandoned/); assert.doesNotMatch(paintPrompt(p), /glowing coals/);
+});
+t("br-6 two rooms of one purpose keep their own piece names", () => {
+  const p = placeFromBrief({ kind: "house", size: "large", means: "comfortable", seed: 1 }), f = p.floors[0];
+  const beds = f.pieces.filter(q => q.kind === "bed"); assert.equal(beds.length, f.rooms.filter(r => r.purpose === "bedroom").length);
+  for (const b of beds) { const ns = f.pieces.find(q => q.kind === "nightstand" && q.id.replace(/nightstand$/, "") === b.id.replace(/bed$/, "")); assert.ok(ns, `${b.id} has its own bedside table`); }
+});
+t("pl-8 a long piece list goes in the short form; one that fits keeps the long", () => {
+  const big = placeFromBrief({ kind: "house", size: "large", means: "grand", seed: 11 }), sp = paintPrompt(big);
+  assert.ok(sp.length <= 8000); assert.match(sp, /written \(across, down\)/); assert.match(sp, /\(\d+%, \d+%\)/);
+  const small = paintPrompt(place); assert.match(small, /% across and \d+% down/); assert.doesNotMatch(small, /written \(across, down\)/);
 });
 console.log(`unit: ${n} passed`);

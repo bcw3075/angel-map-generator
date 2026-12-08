@@ -71,10 +71,11 @@ function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1
 const hashOf = str => [...String(str)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 const ORD = ["", "", "second ", "third ", "fourth ", "fifth "];
 
-/** A brief with every field filled and checked: `{ kind, size, means, condition, seed }`. Unknown values fall back to the first choice. */
+/** A brief with every field filled and checked: `{ kind, size, means, condition, seed }`. An unknown value falls back to the first choice
+    (a medium size). */
 export function normalBrief(b = {}) {
-  const pick = (v, table) => (Object.hasOwn(table, v) ? v : Object.keys(table)[0]);
-  return { kind: pick(b.kind, BUILDINGS), size: pick(b.size ?? "medium", SIZES), means: pick(b.means ?? "humble", MEANS), condition: pick(b.condition, CONDITIONS),
+  const pick = (v, table, dflt = Object.keys(table)[0]) => (Object.hasOwn(table, v) ? v : dflt);
+  return { kind: pick(b.kind, BUILDINGS), size: pick(b.size, SIZES, "medium"), means: pick(b.means, MEANS), condition: pick(b.condition, CONDITIONS),
     seed: Math.max(1, Math.round(Number(b.seed) || 1)) };
 }
 
@@ -102,7 +103,8 @@ function roomList(brief, rand) {
     if (fire.length === 1) { const at = strip.indexOf(fire[0]) < strip.length / 2 ? 0 : 1; strip.splice(0, strip.length, ...(at ? [...rest, fire[0]] : [fire[0], ...rest])); }
     else if (fire.length === 2) strip.splice(0, strip.length, fire[0], ...rest, fire[1]);
   }
-  if (!grouped && brief.means === "grand" && front.length === 3) { const pub = front.findIndex(r => r.zone === "public"); if (pub >= 0 && pub !== 1) front.splice(1, 0, front.splice(pub, 1)[0]); }
+  /* (never a room with a fire: in the middle it would have only the street wall for its hearth; review, 2026-12-08) */
+  if (!grouped && brief.means === "grand" && front.length === 3) { const pub = front.findIndex(r => r.zone === "public" && !ROOMS[r.purpose].hearth); if (pub >= 0 && pub !== 1) front.splice(1, 0, front.splice(pub, 1)[0]); }
   return { front, back, grouped, hall: !!plan.hall || back.flat().filter(r => r.zone === "private").length > 3 };
 }
 
@@ -256,7 +258,9 @@ export function shellFromBrief(input) {
      middle kept clear of windows and doors so the furnishing finds it free */
   for (const r of rooms) {
     const hw = ROOMS[r.purpose].hearth; if (!hw) continue;
-    const need = Math.ceil(hw) + 2, cand = outer(r).filter(s => s.t1 - s.t0 >= need + 1).sort((a, b) => (a.side === "s") - (b.side === "s") || (b.t1 - b.t0) - (a.t1 - a.t0) || rand() - 0.5);
+    /* one number drawn per side before sorting, so the sort takes the same numbers from the layout's stream in every browser (review) */
+    const need = Math.ceil(hw) + 2, cand = outer(r).filter(s => s.t1 - s.t0 >= need + 1).map(s => ({ ...s, tie: rand() }))
+      .sort((a, b) => (a.side === "s") - (b.side === "s") || (b.t1 - b.t0) - (a.t1 - a.t0) || a.tie - b.tie);
     const s = cand[0]; if (!s) continue;
     const mid = (s.t0 + s.t1) / 2, t0 = Math.floor(mid - need / 2);
     ops.reserved.push({ o: s.o, l: s.l, t0, t1: t0 + need, room: r.id });
@@ -315,7 +319,7 @@ export function shellFromBrief(input) {
     const ss = outer(r).filter(s => s.t1 - s.t0 >= 3);
     if (r.purpose === "shop") {   /* the shop front: windows on both sides of the double door */
       const s = ss.find(x => x.side === "s");
-      if (s) { const dt = ops.list.filter(o => o.front && o.pair === `${r.id}-front`).map(o => Math.min(o.a[0], o.b[0]));
+      if (s) { const dt = ops.list.filter(o => o.front && o.pair === `${r.id}-front` && o.a[1] === s.l && o.b[1] === s.l).map(o => Math.min(o.a[0], o.b[0]));
         if (dt.length) { const lo = Math.min(...dt), hi = Math.max(...dt) + 1;
           for (const t of [lo - 3, lo - 2, hi + 1, hi + 2]) if (t > s.t0 && t + 1 < s.t1 && ops.free(s.o, s.l, t, 1, "window")) { ops.add(s.o, s.l, t, 1, { kind: "window" }); want--; } } }
     }
@@ -351,7 +355,9 @@ export function shellFromBrief(input) {
     if (y0 === y1) return y0 === Y0 ? { x: Math.min(x0, x1), y: 0, w: 1, h: Y0 } : { x: Math.min(x0, x1), y: y0, w: 1, h: rows - y0 };
     return x0 === X0 ? { x: 0, y: Math.min(y0, y1), w: X0, h: 1 } : { x: x0, y: Math.min(y0, y1), w: cols - x0, h: 1 };
   });
-  const words = `${SIZES[brief.size].toLowerCase()} ${B.words[brief.means]}`;
+  /* the name says abandoned, so a kept and an abandoned building from one brief are told apart in the scene list (the id stays the brief's,
+     so both are furnished alike) */
+  const words = `${brief.condition === "abandoned" ? "abandoned " : ""}${SIZES[brief.size].toLowerCase()} ${B.words[brief.means]}`;
   return { schema: 2, id: `brief-${brief.kind}-${brief.size}-${brief.means}-${brief.seed}`, name: `${words[0].toUpperCase()}${words.slice(1)} (layout ${brief.seed})`,
     kind: B.words[brief.means], condition: CONDITIONS[brief.condition].words, cols, rows, brief,
     yard: { ground: "grass", paths }, floors: [{ id: "ground", name: "Ground floor", elev: 0, height: 10, rooms, walls, openings: ops.list, pieces: [], lights: [] }] };
@@ -362,8 +368,10 @@ export function placeFromBrief(input) {
   const brief = normalBrief(input), place = furnish(shellFromBrief(brief), { seed: brief.seed });
   if (!CONDITIONS[brief.condition].lived) {
     const f = place.floors[0]; f.lights = [];
-    for (const p of f.pieces) if (p.glow) { delete p.glow; p.label = p.label.replace(/ with (glowing coals|a cooking fire)$/, ", cold"); }
+    for (const p of f.pieces) if (p.glow) { delete p.glow; p.label = `${p.label.replace(/ with .*$/, "")}, cold`; }
     f.pieces = f.pieces.filter(p => p.kind !== "candle");
+    /* no candle left on a surface either (review, 2026-12-08) */
+    for (const p of f.pieces) if (p.surface) p.surface = p.surface.replace(/,? (and )?a candle( stub)?\b/g, "").replace(/^a candle( stub)?, /, "");
   }
   return place;
 }

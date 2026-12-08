@@ -22,6 +22,8 @@ The module itself: its setting, its hooks, the left-bar button and the API other
 - The build dialog shows the build step on the panel (`local`) until the scene is made.
 - `ready`: `game.modules.get("angel-map-generator").api`: `version`, `testPlace()`, `problems(place)`, `paintPrompt(place)`, `build(place, { paint, size, view })`, `paint` (its `request(scene, floor)`, `pending(skip)`, `answer(sceneId, seq, result)`, `expireAsks()`, `showPhoto(scene)`, `state(sceneId)`, and since 0.1.1 `check(scene)` (the check after painting), `grantMore()`, `grant()`, `judgePixels`, `bareSquares`, and since 0.2.0 `look(scene, floor, { painted })` (a look on its own), `lookAnswer(sceneId, seq, result)` (the bridge's answer to it), `judgeLook`; `pending(skip, { kinds })`), `place(sceneId)`.
 
+- 0.3.0: the button's dialog builds a building from a brief (brief.md): building, size, the owner's means, condition, layout number and the paint choice, each kept for the next build on this page; the 0.2.0 fixed buildings stay at the foot of the building list. A building wider than 22 squares painted at 1K gets a note that 2K paints it sharper. The button's tooltip is "build a building".
+
 ## Checks
 - (md-1) {live} The module loads in PF2 Test with no console error on the bridge's page, Angel's and Test Player's; `api` is there; the setting shows in Configure Settings.
 - (md-2) {live} The house button shows in the "Lythara Maps" group with Survey Sheet on, and only for GMs (Test Player sees no button).

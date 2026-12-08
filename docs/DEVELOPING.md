@@ -26,11 +26,12 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 <!-- feature-index:start -->
 | Feature | Doc | Owns | Checks |
 |---|---|---|---|
+| brief | `docs/features/brief.md` | scripts/brief.mjs | 9 |
 | check | `docs/features/check.md` | scripts/check.mjs | 8 |
 | furnish | `docs/features/furnish.md` | scripts/furnish.mjs | 3 |
 | module | `docs/features/module.md` | scripts/main.mjs, scripts/ids.mjs, module.json, tools/test/unit.mjs, tools/setup/calendar-off.js | 4 |
 | paint | `docs/features/paint.md` | scripts/paint.mjs | 5 |
-| place | `docs/features/place.md` | scripts/place.mjs, scripts/catalog.mjs | 7 |
+| place | `docs/features/place.md` | scripts/place.mjs, scripts/catalog.mjs | 8 |
 | progress | `docs/features/progress.md` | scripts/progress.mjs | 4 |
 | render | `docs/features/render.md` | scripts/render.mjs, scripts/vendor/three.mjs, tools/test/render.mjs, tools/build-three.sh, tools/three-entry.mjs | 2 |
 | writer | `docs/features/writer.md` | scripts/writer.mjs | 2 |

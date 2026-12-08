@@ -13,3 +13,4 @@ The gate counts the open ones; above the limit in `.modtools.json` a release mus
 - (u-6) [0.1.1] open: Padding a photograph to the image model's ratio and cropping the painting back on a place that isn't 5:4
 - (u-7) [0.1.1] open: A piece Google adds right beside a listed one (not on bare floor) is not seen by the check: seen in 0.1.1 (a second washstand by the pegs, a second bedside table by the bed)
 - (u-8) [0.2.0] open: How often the vision model's look misses a piece Google added, or names one that isn't there, over many paintings (measured only on the kept paintings of 0.1.1 and 0.2.0)
+- (u-9) [0.3.0] open: A building wider than 22 squares painted at 2K: whether the painting is sharp enough for the widest from a brief (28 squares)

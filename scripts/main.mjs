@@ -1,8 +1,9 @@
 /* Angel's Map Generator: settings, hooks, the left-bar buttons and the API. */
 import { ID, FLAG } from "./ids.mjs";
-import { testSmithy, problems, paintPrompt } from "./place.mjs";
+import { testSmithy, problems, paintPrompt, PROMPT_MAX } from "./place.mjs";
 import { furnish, furnishProblems, smithyShell, houseShell, shopShell } from "./furnish.mjs";
 import { buildPlace, requestPaint } from "./writer.mjs";
+import { placeFromBrief, shellFromBrief, briefProblems, normalBrief, BUILDINGS as KINDS, SIZES, MEANS, CONDITIONS } from "./brief.mjs";
 import { track, trackAll, forget, local } from "./progress.mjs";
 import { pending, answer, noticePaint, showPhoto, expireAsks, afterPaint, checkLeftovers, grantMore, liveGrant, requestLook, lookAnswer } from "./paint.mjs";
 import { judgePixels, bareSquares, judgeLook } from "./check.mjs";
@@ -25,7 +26,7 @@ Hooks.once("setup", () => {
 function addButtons(controls) {
   if (!game.user.isGM) return;
   const tools = {
-    mapgenBuild: { name: "mapgenBuild", title: "Angel's Map Generator: build the test building", icon: "fa-solid fa-house-chimney", button: true, order: 20,
+    mapgenBuild: { name: "mapgenBuild", title: "Angel's Map Generator: build a building", icon: "fa-solid fa-house-chimney", button: true, order: 20,
       onChange: () => { buildDialog().catch(e => ui.notifications.error(e.message)); } }
   };
   const group = controls.lythara;
@@ -43,22 +44,43 @@ const BUILDINGS = {
   hand: { label: "Smithy, hand-placed (the 0.1.1 test building)", make: () => testSmithy() }
 };
 
+/* the dialog (0.3.0, the shell from a brief): what kind of building, how big, the owner's means, its condition and a layout number; the
+   0.2.0 fixed buildings stay at the foot of the list for comparison. Each choice keeps its last value on this page, so a second build
+   with the next layout number is one change and a press. */
+let lastBrief = { kind: "house", size: "medium", means: "humble", condition: "kept", seed: 1, paint: true };
+const opt = (table, at, lab = v => v.label ?? v) => Object.entries(table).map(([k, v]) => `<option value="${k}"${k === at ? " selected" : ""}>${lab(v)}</option>`).join("");
 async function buildDialog() {
-  const size = game.settings.get(ID, "paintSize"), cents = size === "2K" ? 5 : 3.4;
+  const size = game.settings.get(ID, "paintSize"), cents = size === "2K" ? 5 : 3.4, L = lastBrief, row = "display:flex;gap:.5em;align-items:center;margin:.3em 0";
   const data = await foundry.applications.api.DialogV2.input({
-    window: { title: "Angel's Map Generator" },
-    content: `<p>Build a test building as a new scene in the "Angel's Map Generator" folder: the 3D photograph, walls, doors, windows and lights.</p>
-      <label style="display:flex;gap:.5em;align-items:center">Building <select name="building">${Object.entries(BUILDINGS).map(([k, b]) => `<option value="${k}">${b.label}</option>`).join("")}</select></label>
-      <label style="display:flex;gap:.5em;align-items:center">Layout number <input type="number" name="seed" value="1" min="1" step="1" style="width:5em"> <span style="opacity:.7">(another number gives another sensible layout of the same building)</span></label>
-      <label style="display:flex;gap:.5em;align-items:center"><input type="checkbox" name="paint" checked> Paint it in the finished style (about ${cents} cents, through the bridge, ${size}; the painting is checked against the model, and painted once more if something was added)</label>`,
+    window: { title: "Angel's Map Generator" }, position: { width: 520 },
+    content: `<p>Build a building as a new scene in the "Angel's Map Generator" folder: the rooms, doors and windows, the furniture, the 3D photograph, walls and lights.</p>
+      <label style="${row}">Building <select name="kind">${opt(KINDS, L.kind)}<optgroup label="The fixed test buildings (0.2.0)">${Object.entries(BUILDINGS).map(([k, b]) => `<option value="fixed:${k}"${`fixed:${k}` === L.kind ? " selected" : ""}>${b.label}</option>`).join("")}</optgroup></select></label>
+      <label style="${row}">Size <select name="size">${opt(SIZES, L.size)}</select></label>
+      <label style="${row}">The owner's means <select name="means">${opt(MEANS, L.means)}</select></label>
+      <label style="${row}">Condition <select name="condition">${opt(CONDITIONS, L.condition)}</select></label>
+      <label style="${row}">Layout number <input type="number" name="seed" value="${L.seed}" min="1" step="1" style="width:5em"> <span style="opacity:.7">(the same choices and number always give the same building; another number gives another sensible layout)</span></label>
+      <label style="${row}"><input type="checkbox" name="paint"${L.paint ? " checked" : ""}> Paint it in the finished style (about ${cents} cents, through the bridge, ${size}; the painting is checked against the model, and painted once more if something was added)</label>
+      <p style="opacity:.7;margin:.3em 0">Size, means and condition don't change the fixed test buildings.</p>`,
     ok: { label: "Build" }, rejectClose: false });
   if (!data) return;
-  const b = BUILDINGS[data.building] ?? BUILDINGS.smithy, place = b.make(Math.max(1, Math.round(Number(data.seed) || 1)));
+  const seed = Math.max(1, Math.round(Number(data.seed) || 1));
+  lastBrief = { kind: data.kind, size: data.size, means: data.means, condition: data.condition, seed, paint: !!data.paint };
+  let place, what;
+  if (String(data.kind).startsWith("fixed:")) { const b = BUILDINGS[data.kind.slice(6)] ?? BUILDINGS.smithy; place = b.make(seed); what = b.label.replace(/ \(.*\)$/, ""); }
+  else {
+    const brief = normalBrief({ kind: data.kind, size: data.size, means: data.means, condition: data.condition, seed });
+    place = placeFromBrief(brief); what = place.name;
+    const bad = briefProblems(place); if (bad.length) throw new Error(`That layout breaks the brief's rules: ${bad.join(" ")} Try another layout number.`);
+  }
+  /* the bridge cuts a prompt at 8,000 characters: say so rather than let a list be cut unseen (review, 2026-12-08) */
+  if (data.paint && paintPrompt(place).length > PROMPT_MAX) ui.notifications.warn("This building's piece list is longer than the bridge takes: the painter will not hear the end of it.");
   const left = place.furnished ? [...place.furnished.missed, ...place.furnished.skipped] : [];
   if (left.length) ui.notifications.warn(`Left out of the layout: ${left.join("; ")}.`);
-  ui.notifications.info(`Building ${b.label.replace(/ \(.*\)$/, "").toLowerCase()}...`);
+  /* a square painted at 1K gets about 50 pixels up to 22 squares across (design, "The photograph"): say so for a wide building */
+  if (data.paint && size === "1K" && Math.max(place.cols, place.rows) > 22) ui.notifications.info(`This building is ${place.cols} squares wide: the "Painting size" setting at 2K paints it sharper (about 5 cents).`);
+  ui.notifications.info(`Building ${what.toLowerCase()}...`);
   /* the panel shows the build until the paint ask takes over (progress.mjs) */
-  const end = local(b.label.replace(/ \(.*\)$/, ""), "Building the 3D model and its photograph, then uploading it");
+  const end = local(what, "Building the 3D model and its photograph, then uploading it");
   let r; try { r = await buildPlace(place, { paint: !!data.paint, size }); end(); } catch (e) { end(e); throw e; }
   ui.notifications.info(`Built "${r.name}": ${r.walls} walls, ${r.lights} lights.${data.paint ? " The painting is on its way: the panel at the top shows each step until it is done." : ""}`);
 }
@@ -80,6 +102,8 @@ Hooks.once("ready", () => {
   game.modules.get(ID).api = {
     version: game.modules.get(ID).version,
     testPlace: testSmithy, problems, paintPrompt,
+    /* 0.3.0: a building from a brief ({ kind, size, means, condition, seed }); `build(api.fromBrief(b))` builds it */
+    fromBrief: placeFromBrief, shellFromBrief, briefProblems, kinds: { buildings: KINDS, sizes: SIZES, means: MEANS, conditions: CONDITIONS },
     furnish, furnishProblems, shells: { smithy: () => smithyShell(testSmithy()), house: houseShell, shop: shopShell }, buildings: Object.fromEntries(Object.entries(BUILDINGS).map(([k, b]) => [k, b.make])),
     build: (place = testSmithy(), opts = {}) => buildPlace(place, opts),
     paint: {
