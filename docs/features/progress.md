@@ -1,0 +1,31 @@
+---
+feature: progress
+files: [scripts/progress.mjs]
+functions: []
+dependsOn: [paint]
+since: 0.2.1
+---
+The progress panel: a card at the top of each GM page for every map being built, painted, checked or repainted, up until it is done or fails.
+
+## Decisions
+- **A panel that stays up** (Rhea, 2026-12-08: "There needs to be a progress bar or something displayed saying that it's working on the painting. There was a bar at the top but it disappeared before I even finished reading it"). Foundry's notices fade after a few seconds; the panel stays for the whole run: the build, the painting, the check, the one repaint and its check. A finished map stays up 20 seconds; a failure stays until closed (or 30 minutes), with the reason.
+- **A bar against the usual time, not a true percentage**: Google gives no progress while painting, so the bar fills toward the usual time of the step (`EXPECT`: build 10 s, paint 45 s, check 15 s, repaint 45 s), stops at 95 %, and past that turns striped with "taking longer than usual; still working". The time so far is shown beside the map's name.
+
+## How it works
+- `stageOf(p, now, { old })` (p the paint flag) (pure): a waiting ask is the painting (round 1) or the repaint (round 2), timed from its `at` on the server's clock; a stale one (`old`, paint.mjs `stale`) isn't shown (expireAsks turns it failed). A painting back (`done`) with a round and no `check` is the check, timed from `doneAt` on the server's clock (written by `answer` since 0.2.1; the answering page is the bridge's, on another computer, so its `done` can't be compared with this page's clock), for at most 10 minutes; `check` written gives the finished words (`doneWords`, including a check that failed); `failed` gives the reason.
+- A check that throws on the asking GM's page writes `paint.check = { error }`, so every GM page's card ends, not only the asking one's.
+- The cards are rebuilt only when their words change; each second only the time and the bar's width are set, so a press on × isn't lost to a rebuild.
+- `track(scene, { seen })` on `updateScene` when the paint flag changed (main.mjs), `trackAll()` at `ready` (work still running when the page loads; finished work isn't shown again), `forget` on `deleteScene`. The panel is drawn each second while it has a card; it reads the flag again each time, so a stage that ends without a hook (a check that never comes) still moves on.
+- `local(name, text)`: the build dialog's own step before the ask exists; ends when `buildPlace` returns (or shows the error).
+- `settle(scene, err)`: on the asking GM's page, a check that ended without writing a result (afterPaint answered null or threw) closes its card.
+- GM pages only, every GM page alike (the flag is the source). Close buttons are per page.
+
+## Checks
+- (pg-1) {unit} The stages follow the paint flag: waiting round 1 and 2, done without a check (inside and past 10 minutes), before 0.1.1, failed, and the done words.
+- (pg-2) {live} A build with Paint ticked from the real button: the panel shows the build, then the painting with its bar and time, then the check (and the repaint and its check when the check asks for one), then the finished words for about 20 seconds, then goes. Looked at on the GM's page, the panel not covering the notices or the scene controls.
+- (pg-3) {live} A failure stays on the panel with its reason until its × is pressed.
+- (pg-4) {live} A page reloaded while a painting is under way shows it again on load.
+
+## Traps
+
+## Open items

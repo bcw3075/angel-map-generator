@@ -3,6 +3,7 @@ import { ID, FLAG } from "./ids.mjs";
 import { testSmithy, problems, paintPrompt } from "./place.mjs";
 import { furnish, furnishProblems, smithyShell, houseShell, shopShell } from "./furnish.mjs";
 import { buildPlace, requestPaint } from "./writer.mjs";
+import { track, trackAll, forget, local } from "./progress.mjs";
 import { pending, answer, noticePaint, showPhoto, expireAsks, afterPaint, checkLeftovers, grantMore, liveGrant, requestLook, lookAnswer } from "./paint.mjs";
 import { judgePixels, bareSquares, judgeLook } from "./check.mjs";
 
@@ -56,16 +57,25 @@ async function buildDialog() {
   const left = place.furnished ? [...place.furnished.missed, ...place.furnished.skipped] : [];
   if (left.length) ui.notifications.warn(`Left out of the layout: ${left.join("; ")}.`);
   ui.notifications.info(`Building ${b.label.replace(/ \(.*\)$/, "").toLowerCase()}...`);
-  const r = await buildPlace(place, { paint: !!data.paint, size });
-  ui.notifications.info(`Built "${r.name}": ${r.walls} walls, ${r.lights} lights.${data.paint ? " The painting is on its way (about half a minute); if no painter answers in 15 minutes you'll be told." : ""}`);
+  /* the panel shows the build until the paint ask takes over (progress.mjs) */
+  const end = local(b.label.replace(/ \(.*\)$/, ""), "Building the 3D model and its photograph, then uploading it");
+  let r; try { r = await buildPlace(place, { paint: !!data.paint, size }); end(); } catch (e) { end(e); throw e; }
+  ui.notifications.info(`Built "${r.name}": ${r.walls} walls, ${r.lights} lights.${data.paint ? " The painting is on its way: the panel at the top shows each step until it is done." : ""}`);
 }
 
-Hooks.on("updateScene", (scene, changed) => { noticePaint(scene, changed); });
+Hooks.on("updateScene", (scene, changed) => {
+  /* the panel first: a fault in either must not stop the other */
+  if (changed?.flags?.[ID]?.paint) { try { track(scene, { seen: true }); } catch (e) { console.warn(`${ID} | progress panel`, e); } }
+  noticePaint(scene, changed);
+});
+Hooks.on("deleteScene", scene => { forget(scene.id); });
 
 Hooks.once("ready", () => {
   /* the active GM's page marks asks nobody answered as failed, so the GM hears of it */
   if (game.user.isGM) setInterval(() => { expireAsks().catch(e => console.warn(`${ID} | expiring asks`, e)); }, 60000);
   /* a painting that came back while this GM's page was away is checked now */
+  /* work still running when this page loads shows on the panel */
+  try { trackAll(); } catch (e) { console.warn(`${ID} | progress panel`, e); }
   if (game.user.isGM) checkLeftovers().catch(e => console.warn(`${ID} | checking leftovers`, e));
   game.modules.get(ID).api = {
     version: game.modules.get(ID).version,

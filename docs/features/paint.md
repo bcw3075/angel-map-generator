@@ -23,6 +23,7 @@ The painter's door: the bridge paints a floor's photograph with Rhea's Google ke
 - `afterPaint` (0.1.1; asks from before 0.1.1 carry no `round` and are left alone): loads the painting, crops it back to the map when the photograph was padded and uploads the crop, judges it (check.mjs), writes `paint.check` (round, flagged, runs, likeWall, the spots, which was kept) and the floor's `painted`. Too many doubtful squares in round 1: `requestPaint` round 2 with `first` (path, runs) and `bare` (the spots in words). In round 2 the painting with fewer runs is kept and becomes the level's picture.
 - `pending` carries the GM's live grant (`liveGrant`: the `paintGrant` setting, this launch, under an hour old on the server's clock, its extra at most 300). `grantMore` adds 30 to a live grant (or starts one) with a new id; the bridge counts each grant's hour from when it first sees its id. `offerMore` asks the GM ("Allow 30 more this hour" or "Not now") and, on yes, writes the grant and asks again with the same round.
 - `answer` keeps the bridge's `limit: "hour"` on a failure.
+- `answer` writes `doneAt` on the server's clock beside `done` (0.2.1, for the progress panel). A check after painting that throws writes `check: { error }` (0.2.1), so it is never re-run and every GM page sees it ended.
 
 ## Checks
 - (pa-4) {live} With the bridge's painter not answering, an ask turns failed with words after 15 minutes and the GM sees the notice.

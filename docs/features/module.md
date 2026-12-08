@@ -18,7 +18,8 @@ The module itself: its setting, its hooks, the left-bar button and the API other
 - `setup`: registers the `getSceneControlButtons` handler then, so it runs after every module's top-level handlers and finds Survey Sheet's `lythara` group when it is there (a top-level handler would run first: modules load in id order). Without that group it makes its own on the notes layer, with a plain Select tool active, so opening the group builds nothing.
 - `ready`: on GM pages, `expireAsks` every minute (it acts only on the active GM's page), and `checkLeftovers` once (a painting that came back while the asking GM's page was away is checked now).
 - The button (GM only) opens a dialog: build the test building, with a tick box to paint it; the cost line follows the setting.
-- `updateScene`: tells each GM page how a painting went (`noticePaint`).
+- `updateScene`: when the paint flag changed, the progress panel first (`track`, 0.2.1; see the progress feature), then tells each GM page how a painting went (`noticePaint`); `deleteScene` drops the scene's card. `ready` also shows work still running (`trackAll`).
+- The build dialog shows the build step on the panel (`local`) until the scene is made.
 - `ready`: `game.modules.get("angel-map-generator").api`: `version`, `testPlace()`, `problems(place)`, `paintPrompt(place)`, `build(place, { paint, size, view })`, `paint` (its `request(scene, floor)`, `pending(skip)`, `answer(sceneId, seq, result)`, `expireAsks()`, `showPhoto(scene)`, `state(sceneId)`, and since 0.1.1 `check(scene)` (the check after painting), `grantMore()`, `grant()`, `judgePixels`, `bareSquares`, and since 0.2.0 `look(scene, floor, { painted })` (a look on its own), `lookAnswer(sceneId, seq, result)` (the bridge's answer to it), `judgeLook`; `pending(skip, { kinds })`), `place(sceneId)`.
 
 ## Checks

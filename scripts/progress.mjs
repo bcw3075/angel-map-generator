@@ -1,0 +1,147 @@
+/* The painting progress panel (0.2.1, Rhea 2026-12-08: "There needs to be a progress bar or something displayed saying that it's working on
+   the painting. There was a bar at the top but it disappeared before I even finished reading it"). Foundry's notices fade after a few seconds,
+   so each GM page keeps a small panel at the top of the screen for every map being built, painted, checked or repainted, with a bar and the
+   time so far, until the work is done (kept up a little while) or has failed (kept up until closed).
+   The panel is read from the scene's paint flag (paint.mjs), so every GM page shows the same thing; `stageOf` is pure (no Foundry globals). */
+import { ID } from "./ids.mjs";
+import { stale } from "./paint.mjs";
+
+/* rough seconds each step takes (0.2.0's live runs: a painting with its look about 30 to 45 s, the check a few seconds) */
+export const EXPECT = { build: 10, paint: 45, check: 15, repaint: 45 };
+const CHECK_WINDOW = 10 * 60e3;   /* a painting back but unchecked for longer than this is no longer shown as being checked */
+const DONE_SHOWN = 20e3;          /* how long a finished map stays on the panel */
+const FAILED_SHOWN = 30 * 60e3;   /* a failure stays until closed, or this long */
+
+/** What the paint flag `p` says is happening: `{ kind: "active", step, text, since, clock, expect }`, `{ kind: "done" | "failed", text }`, or null.
+    `now`: `{ server, local }` (the server's clock for an ask's `at` and a painting's `doneAt`; this page's for `done` on paintings from before 0.2.1).
+    `old`: whether a waiting ask is past answering (paint.mjs `stale`; expireAsks turns it failed within a minute). */
+export function stageOf(p, now, { old = false } = {}) {
+  if (!p?.state) return null;
+  if (p.state === "waiting") {
+    if (old) return null;
+    const again = (p.round ?? 1) >= 2;
+    return { kind: "active", step: again ? "repaint" : "paint", since: p.at, clock: "server", expect: again ? EXPECT.repaint : EXPECT.paint,
+      text: again ? "Google is repainting the spots the check found (step 3: the one repaint)" : "Google is painting the map (step 1; the check comes next)" };
+  }
+  if (p.state === "failed") return { kind: "failed", text: `The painting failed. ${p.reason ?? ""}`.trim() };
+  if (p.state !== "done") return null;
+  /* asks from before 0.1.1 carry no round and are never checked */
+  if (p.round == null) return { kind: "done", text: "Painted." };
+  if (!p.check) {
+    /* `doneAt` (0.2.1) is on the server's clock; `done` is the answering page's own clock, which may be another computer's */
+    const server = p.doneAt != null, since = server ? p.doneAt : p.done ?? 0;
+    if (!((server ? now.server : now.local) - since < CHECK_WINDOW)) return { kind: "done", text: "Painted; the check hasn't run (the asking GM's page was away)." };
+    const again = (p.round ?? 1) >= 2;
+    return { kind: "active", step: "check", since, clock: server ? "server" : "local", expect: EXPECT.check,
+      text: again ? "Checking the repaint against the model (step 4, the last)" : "Checking the painting against the model (step 2; a repaint follows only if something is wrong)" };
+  }
+  return { kind: "done", text: doneWords(p.check) };
+}
+
+/** Plain words for a finished check (`paint.check`). */
+export function doneWords(c) {
+  if (c.error) return `Painted, but the check failed (${c.error}); the painting is kept.`;
+  const major = c.look?.major ?? 0;
+  if (c.repaintFailed) return `Done, with a warning: the check wanted a repaint but it couldn't be asked; the first painting is kept.`;
+  if (c.round >= 2) return `Done after one repaint: kept the ${c.kept === "first" ? "first" : "second"} painting (${c.runs} doubtful squares, ${major} piece(s) off).`;
+  if (c.runs > (c.allowed ?? Infinity) || major) return `Done: kept without a repaint (it came back too long ago to repaint).`;
+  return `Done: the painting matches the model.`;
+}
+
+/* ---------- the panel on a GM's page ---------- */
+const items = new Map();   /* key -> { name, stage, at (when it finished, this page's clock), sceneId } */
+let timer = null;
+
+const nowClocks = () => ({ server: game.time.serverTime, local: Date.now() });
+const stageAt = scene => { const p = scene?.getFlag(ID, "paint"); return stageOf(p, nowClocks(), { old: p?.state === "waiting" && stale(p) }); };
+
+/** Reads a scene's paint flag into the panel. `seen`: the flag changed just now on this page, so a finished state is shown; on load
+    only work still running is shown. */
+export function track(scene, { seen = false } = {}) {
+  if (!game.user.isGM || !scene) return;
+  const st = stageAt(scene), had = items.get(scene.id);
+  if (st?.kind === "active") items.set(scene.id, { name: scene.name, stage: st, sceneId: scene.id });
+  else if (st && (seen || had) && !(had && had.stage.kind !== "active" && had.stage.text === st.text)) items.set(scene.id, { name: scene.name, stage: st, at: Date.now(), sceneId: scene.id });
+  else if (!st) items.delete(scene.id);
+  draw();
+}
+
+/** A step of this page's own (the build before the painting): shown until `end` is called. Returns `end(error?)`. */
+export function local(name, text, expect = EXPECT.build) {
+  if (!game.user?.isGM) return () => {};
+  const key = `local-${Date.now()}-${Math.random()}`;
+  items.set(key, { name, stage: { kind: "active", step: "build", text, since: Date.now(), clock: "local", expect } });
+  draw();
+  return (err = null) => {
+    if (err) items.set(key, { name, stage: { kind: "failed", text: String(err.message ?? err) }, at: Date.now() });
+    else items.delete(key);
+    draw();
+  };
+}
+
+/** The asking GM's page settles a check that ended without writing one (it wasn't this page's to do, or it threw). */
+export function settle(scene, err = null) {
+  const it = items.get(scene?.id); if (!it || it.stage.step !== "check") return;
+  const p = scene.getFlag(ID, "paint");
+  if (p?.state === "done" && !p.check) items.set(scene.id, { name: scene.name, sceneId: scene.id, at: Date.now(),
+    stage: err ? { kind: "failed", text: `Painted, but the check failed (${err.message ?? err}); the painting is kept.` } : { kind: "done", text: "Painted." } });
+  draw();
+}
+
+/** Drops a deleted scene's line. */
+export function forget(id) { if (items.delete(id)) draw(); }
+
+/** On load: every scene with work still running. */
+export function trackAll() { if (game.user.isGM) for (const s of game.scenes.contents) track(s); }
+
+const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+function draw() {
+  const now = Date.now(), clocks = nowClocks();
+  for (const [k, it] of items) {
+    if (it.stage.kind === "done" && now - it.at > DONE_SHOWN) items.delete(k);
+    else if (it.stage.kind === "failed" && now - it.at > FAILED_SHOWN) items.delete(k);
+    /* a waiting ask that went stale is turned failed by expireAsks; one whose check never wrote anything drops out here */
+    else if (it.stage.kind === "active" && it.sceneId) { const st = stageAt(game.scenes.get(it.sceneId)); if (!st) items.delete(k); else if (st.kind === "active") it.stage = st; else items.set(k, { ...it, stage: st, at: now }); }
+  }
+  let el = document.getElementById(`${ID}-progress`);
+  if (!items.size) { el?.remove(); if (timer) { clearInterval(timer); timer = null; } return; }
+  if (!el) {
+    el = document.createElement("section"); el.id = `${ID}-progress`; el.setAttribute("role", "status"); el.setAttribute("aria-live", "polite");
+    el.style.cssText = "position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:1000;width:min(460px,60vw);display:flex;flex-direction:column;gap:6px;pointer-events:none;font-size:var(--font-size-13,13px)";
+    el.addEventListener("click", ev => { const k = ev.target.closest("[data-close]")?.dataset.close; if (k) { items.delete(k); draw(); } });
+    document.body.append(el);
+    if (!document.getElementById(`${ID}-progress-style`)) {
+      const css = document.createElement("style"); css.id = `${ID}-progress-style`;
+      css.textContent = `@keyframes ${ID}-slide{from{background-position:0 0}to{background-position:40px 0}}
+#${ID}-progress .amg-card{pointer-events:auto;background:rgba(20,18,16,.92);color:#eee;border:1px solid #7a6a4f;border-radius:6px;padding:8px 10px;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+#${ID}-progress .amg-head{display:flex;gap:8px;align-items:baseline}#${ID}-progress .amg-head b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#${ID}-progress .amg-close{cursor:pointer;background:none;border:none;color:#ccc;width:auto;line-height:1;padding:0 2px;font-size:16px}
+#${ID}-progress .amg-bar{height:8px;border-radius:4px;background:#3a342c;overflow:hidden;margin-top:6px}
+#${ID}-progress .amg-fill{height:100%;background:#c9a227;transition:width .9s linear}
+#${ID}-progress .amg-slow .amg-fill{background:repeating-linear-gradient(45deg,#c9a227 0 10px,#e0c35a 10px 20px);animation:${ID}-slide 1s linear infinite}
+#${ID}-progress .amg-done{border-color:#4f7a4f}#${ID}-progress .amg-failed{border-color:#a04040}`;
+      document.head.append(css);
+    }
+  }
+  /* the cards are rebuilt only when what they say changes; each second only the time and the bar's width move (so a press on × lands
+     and the bar's width eases) */
+  const esc = foundry.utils.escapeHTML, rows = [...items].map(([k, it]) => {
+    const s = it.stage, secs = s.kind === "active" ? Math.max(0, ((s.clock === "server" ? clocks.server : now) - (s.since ?? now)) / 1000) : 0;
+    return { k, it, s, secs, slow: s.kind === "active" && secs > s.expect };
+  });
+  const sig = JSON.stringify(rows.map(r => [r.k, r.it.name, r.s.kind, r.s.text, r.slow]));
+  if (el.dataset.sig !== sig) {
+    el.dataset.sig = sig;
+    el.innerHTML = rows.map(({ k, it, s, slow }) => s.kind !== "active"
+      ? `<div class="amg-card amg-${s.kind}"><div class="amg-head"><b>${esc(it.name)}</b><button type="button" class="amg-close" data-close="${esc(k)}" aria-label="Close" data-tooltip="Close">×</button></div><div>${esc(s.text)}</div></div>`
+      : `<div class="amg-card${slow ? " amg-slow" : ""}" data-key="${esc(k)}"><div class="amg-head"><b>${esc(it.name)}</b><span class="amg-time"></span></div><div>${esc(s.text)}${slow ? " <i>(taking longer than usual; still working)</i>" : "..."}</div><div class="amg-bar"><div class="amg-fill" style="width:0%"></div></div></div>`).join("");
+  }
+  for (const { k, s, secs, slow } of rows) {
+    if (s.kind !== "active") continue;
+    const card = [...el.querySelectorAll("[data-key]")].find(c => c.dataset.key === k); if (!card) continue;
+    card.querySelector(".amg-time").textContent = fmt(secs);
+    card.querySelector(".amg-fill").style.width = `${(slow ? 100 : Math.min(95, 100 * secs / s.expect)).toFixed(1)}%`;
+  }
+  if (!timer) timer = setInterval(draw, 1000);
+}

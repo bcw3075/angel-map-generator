@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { standing, testSmithy, segments, problems, foundryWalls, foundryLights, paintPrompt, aspectOf, wallOf, placementProblems, deadSpace, whereIn, padTo, useZones, fixPrompt, roomInventory } from "../../scripts/place.mjs";
 import { bareSquares, judgePixels, needsRepaint, bareWords, fixSpots, SAMPLE, LIMITS, lookPrompt, judgeLook, lookSpots, LOOK, pieceNamed, changedPieces, CHANGE } from "../../scripts/check.mjs";
+import { stageOf, doneWords, EXPECT } from "../../scripts/progress.mjs";
 import { KINDS, kindOf } from "../../scripts/catalog.mjs";
 import { furnish, furnishProblems, reachable, smithyShell, houseShell, shopShell, PURPOSES } from "../../scripts/furnish.mjs";
 
@@ -298,5 +299,21 @@ t("fu-2 pieces sit where that kind of room keeps them", () => {
     assert.ok(gap(bed, ns) < 0.5, "the bedside table is beside the bed");
     const br = hs.rooms.find(r => r.purpose === "bedroom"), z = useZones(bed)[0]; assert.ok(z.x >= br.x - 0.01 && z.x + z.w <= br.x + br.w + 0.01 && z.y >= br.y - 0.01 && z.y + z.h <= br.y + br.h + 0.01, "the bed's open side faces into the room");
   }
+});
+t("pg-1 the panel's stages follow the paint flag", () => {
+  const now = { server: 1e6, local: 5e6 };
+  assert.equal(stageOf(null, now), null);
+  const w = stageOf({ state: "waiting", round: 1, at: 990000 }, now); assert.equal(w.kind, "active"); assert.equal(w.step, "paint"); assert.equal(w.clock, "server"); assert.equal(w.expect, EXPECT.paint);
+  assert.equal(stageOf({ state: "waiting", round: 2, at: 1 }, now).step, "repaint");
+  const c = stageOf({ state: "done", round: 1, done: 5e6 - 3000 }, now); assert.equal(c.step, "check"); assert.equal(c.clock, "local");
+  assert.equal(stageOf({ state: "done", round: 1, done: 5e6 - 11 * 60e3 }, now).kind, "done");
+  const c2 = stageOf({ state: "done", round: 1, done: 1, doneAt: 1e6 - 2000 }, now); assert.equal(c2.clock, "server"); assert.equal(c2.since, 1e6 - 2000);   /* 0.2.1: the server's clock wins */
+  assert.equal(stageOf({ state: "waiting", round: 1, at: 1 }, now, { old: true }), null);   /* a stale ask isn't shown as painting */
+  assert.match(doneWords({ error: "boom" }), /check failed \(boom\)/);   /* a check that never came isn't shown as running */
+  assert.equal(stageOf({ state: "done", done: 5e6 }, now).kind, "done");   /* before 0.1.1: no round, no check */
+  assert.match(stageOf({ state: "failed", reason: "No painter answered." }, now).text, /failed\. No painter answered\./);
+  assert.match(stageOf({ state: "done", round: 1, check: { round: 1, runs: 0, allowed: 3, look: { major: 0 } } }, now).text, /matches the model/);
+  assert.match(doneWords({ round: 2, kept: "first", runs: 4, look: { major: 1 } }), /kept the first painting/);
+  assert.match(doneWords({ round: 1, runs: 9, allowed: 3, look: { major: 0 } }), /without a repaint/);
 });
 console.log(`unit: ${n} passed`);

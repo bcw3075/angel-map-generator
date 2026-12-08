@@ -5,6 +5,7 @@
 import { ID, FLAG } from "./ids.mjs";
 import { requestPaint, upload } from "./writer.mjs";
 import { padTo, roomAt } from "./place.mjs";
+import { settle } from "./progress.mjs";
 import { loadCropped, judgePixels, needsRepaint, fixSpots, LIMITS, judgeLook, lookSpots, lookPrompt, changedPieces, CHANGE } from "./check.mjs";
 
 const STALE_MS = 15 * 60 * 1000;   /* an ask nobody answered in 15 minutes is left alone */
@@ -105,7 +106,7 @@ export async function answer(sceneId, seq, result = {}) {
   const pad = scene.getFlag(ID, FLAG)?.floors?.[p.floor]?.pad, padded = !!(pad && (pad.ox || pad.oy));
   const level = scene.levels.contents[0];
   if (!padded) await level.update({ background: { ...level.toObject().background, src: `${path}?v=${p.seq}` } });
-  await scene.update({ [`flags.${ID}.paint`]: { ...p, state: "done", path, ...meta, done: Date.now() }, [`flags.${ID}.${FLAG}.floors.${p.floor}.painted`]: path });
+  await scene.update({ [`flags.${ID}.paint`]: { ...p, state: "done", path, ...meta, done: Date.now(), doneAt: game.time.serverTime }, [`flags.${ID}.${FLAG}.floors.${p.floor}.painted`]: path });
   return { state: "painted" };
 }
 
@@ -129,7 +130,10 @@ export function noticePaint(scene, changed) {
   const now = scene.getFlag(ID, "paint"); if (!now) return;
   if (p.state === "done") {
     ui.notifications.info(`${scene.name}: painted (${now.model || "image model"}, about $${(now.cost || 0).toFixed(3)}, ${Math.round(now.seconds || 0)} s).${now.by === game.user.id ? " Checking it against the model..." : ""}`);
-    afterPaint(scene).catch(e => { console.error(`${ID} | the check after painting`, e); ui.notifications.warn(`${scene.name}: the check after painting failed (${e.message}); the painting is kept.`); });
+    /* the panel's check step ends with the check's own flag write; a check this page didn't run (not its ask, or already running) leaves it to that one */
+    afterPaint(scene).then(r => { if (r === null && now.by === game.user.id && !checking.has(`${scene.id}|${now.seq}`)) settle(scene); }, e => { console.error(`${ID} | the check after painting`, e); ui.notifications.warn(`${scene.name}: the check after painting failed (${e.message}); the painting is kept.`); settle(scene, e);
+      /* every GM page's panel learns it from the flag */
+      if (now.by === game.user.id) scene.update({ [`flags.${ID}.paint.check`]: { error: String(e.message).slice(0, 200), round: now.round ?? 1, at: Date.now() } }).catch(() => {}); });
   } else if (p.state === "failed") {
     ui.notifications.warn(`${scene.name}: the painting failed. ${now.reason}`);
     if (now.limit === "hour" && now.by === game.user.id) offerMore(scene, now).catch(e => ui.notifications.error(e.message));
