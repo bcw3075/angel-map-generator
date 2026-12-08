@@ -26,7 +26,8 @@ export const PURPOSES = {
       { id: "trough", kind: "trough", label: "a quench trough of water", at: "wall", w: 1.8, h: 0.8, z: 2.5, color: "#4a3a28", water: true, group: "smith", want: { near: ["stump", 2.2], window: "away" } },
       { id: "coal", kind: "coal", label: "a bin of coal", at: "wall", w: 1.1, h: 1.1, z: 2, color: "#1c1c1c", group: "smith", want: { near: ["forge", 0.4] } },
       { id: "bench", kind: "bench", label: "a long workbench", at: "wall", w: 3.6, h: 0.9, z: 3, color: C.wood, want: { window: "under", far: ["forge", 2] }, surface: "hammers, tongs, files, punches and a few horseshoes" },
-      { id: "rack", kind: "rack", label: "a tall rack of tongs and hammers", at: "wall", w: 3.2, h: 0.4, z: 6.5, color: "#5b4129", want: { near: ["stump", 4], window: "away" } }
+      /* optional (0.3.0): a small smithy from a brief may have no wall left for it, and is still a smithy without it (a note, not a miss) */
+      { id: "rack", kind: "rack", label: "a tall rack of tongs and hammers", at: "wall", w: 3.2, h: 0.4, z: 6.5, color: "#5b4129", want: { near: ["stump", 4], window: "away" }, optional: true }
     ],
     storage: [
       { id: "barstock", kind: "barstock", label: "a low rack of iron bars", at: "wall", w: 1.1, h: 1.0, z: 2, color: "#4b4038" },
@@ -131,6 +132,55 @@ export const PURPOSES = {
       { kind: "barrel", label: "a barrel of salt fish", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" },
       { kind: "sack", label: "sacks of grain", w: 1.0, h: 0.8, z: 2, color: "#b49a6a" },
       { kind: "crate", label: "a crate of goods", w: 0.8, h: 0.8, z: 2, color: "#8a6a44" }
+    ]
+  },
+  /* 0.3.0 (the shell from a brief): a comfortable or grand house's own kitchen and parlour */
+  kitchen: {
+    anchor: [
+      { id: "hearth", kind: "hearth", label: "a wide cooking hearth with a pot on its hook", at: "wall", w: 2.2, h: 0.8, z: 4, color: C.stone, want: { outside: true, window: "away", door: "away", centred: true }, glow: "#ff8a20",
+        chimney: { label: "the kitchen's stone chimney", w: 1.5, h: 0.9, z: 18, color: "#6b5a50" }, light: { kind: "hearth", bright: 20, dim: 40, color: "#ff8a20", at: "mouth" } }
+    ],
+    groups: [
+      { id: "woodbox", kind: "woodbox", label: "a box of firewood", at: "wall", w: 0.75, h: 0.7, z: 2, color: "#6e5034", want: { near: ["hearth", 0.4] } },
+      { id: "work-table", kind: "table", label: "a scrubbed kitchen work table", at: "free", w: 2, h: 1, z: 2.5, color: "#8a5e38", want: { middle: true, far: ["hearth", 1.2] }, surface: "a chopping board, onions, a knife, a crock and a candle", candle: true }
+    ],
+    storage: [
+      { id: "shelves", kind: "shelves", label: "tall kitchen shelves", at: "wall", w: 2.2, h: 0.5, z: 6, color: "#6a4a2e", want: { window: "away", near: ["hearth", 5] }, surface: "pots, jars, a pan and a pestle" },
+      { id: "water-barrel", kind: "barrel", label: "a water barrel", at: "corner", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", want: { near: ["backdoor", 3] } },
+      { id: "dresser", kind: "sideboard", label: "a low dresser", at: "wall", w: 1.8, h: 0.7, z: 3, color: "#74502f", want: { window: "under", far: ["hearth", 1] }, surface: "plates, a jug and a bread crock" }
+    ],
+    middle: [
+      { id: "churn", kind: "bucket", label: "a butter churn", at: "free", w: 0.6, h: 0.6, z: 3, color: "#7a5a3a", want: { near: ["work-table", 0.8] }, minArea: 25 },
+      { id: "stool", kind: "stool", label: "a stool by the hearth", at: "free", w: 0.5, h: 0.5, z: 1.5, color: C.mid, want: { near: ["hearth", 1.2] }, minArea: 25 }
+    ],
+    fill: [
+      { kind: "barrel", label: "a barrel of flour", w: 0.8, h: 0.8, z: 3, color: "#7a5a3a" },
+      { kind: "sack", label: "sacks of turnips and onions", w: 1.0, h: 0.8, z: 2, color: "#b49a6a" },
+      { kind: "bucket", label: "a bucket and a broom", w: 0.6, h: 0.6, z: 2.5, color: "#7a6a50" }
+    ]
+  },
+  parlour: {
+    anchor: [
+      { id: "hearth", kind: "hearth", label: "a stone fireplace", at: "wall", w: 2, h: 0.75, z: 4, color: C.stone, want: { outside: true, window: "away", door: "away", centred: true }, glow: "#ff8a20",
+        chimney: { label: "the parlour's stone chimney", w: 1.4, h: 0.9, z: 18, color: "#6b5a50" }, light: { kind: "hearth", bright: 20, dim: 40, color: "#ff8a20", at: "mouth" } }
+    ],
+    groups: [
+      { id: "rug", kind: "rug", label: "a woven rug before the fire", at: "front", of: "hearth", w: 2.6, h: 1.6, z: 0.05, color: C.cloth },
+      { id: "settle", kind: "bench", label: "a high-backed settle facing the fire", at: "free", w: 1.8, h: 0.6, z: 3, color: C.wood, want: { mouth: ["hearth", 2, 2.8] } },
+      { id: "table", kind: "table", label: "a polished table with four chairs", at: "free", w: 1.9, h: 1.3, z: 2.5, color: "#8a5e38", want: { middle: true, far: ["hearth", 2] }, surface: "a cloth, a jug, cups and a candle", chairs: 4, candle: true }
+    ],
+    storage: [
+      { id: "cabinet", kind: "shelves", label: "a tall glass-fronted cabinet", at: "wall", w: 1.6, h: 0.5, z: 6.5, color: C.dark, want: { window: "away", far: ["hearth", 1] }, surface: "pewter plates, a candlestick and a few books" },
+      { id: "sideboard", kind: "sideboard", label: "a low sideboard", at: "wall", w: 1.8, h: 0.7, z: 3, color: "#74502f", want: { near: ["table", 3] }, surface: "a decanter, cups and a lamp" }
+    ],
+    middle: [
+      { id: "armchair", kind: "chair", label: "a cushioned chair by the fire", at: "free", w: 0.7, h: 0.7, z: 3, color: "#7a4a3a", want: { near: ["hearth", 1.4] }, minArea: 30 },
+      { id: "writing-desk", kind: "desk", label: "a writing desk with a chair", at: "wall", w: 1.4, h: 0.7, z: 2.5, color: "#7a5434", chairs: 1, want: { window: "under", far: ["hearth", 2] }, surface: "an inkwell, a quill, a ledger and a candle stub", minArea: 40 }
+    ],
+    fill: [
+      { kind: "chest", label: "a carved chest", w: 1.0, h: 0.65, z: 2, color: "#5e3e22", at: "wall" },
+      { kind: "stool", label: "a footstool", w: 0.5, h: 0.5, z: 1.2, color: "#7a4a3a" },
+      { kind: "pegs", label: "a hanging tapestry", w: 1.6, h: 0.2, z: 6, color: "#6a4a5a", at: "hung" }
     ]
   },
   store: {
@@ -399,13 +449,16 @@ export function furnish(shell, { seed = 1 } = {}) {
   const add = (r, step) => {
     /* a big room's open-floor extras are a bonus: one that doesn't fit is left out without a note */
     const extra = step.pass === "middle";
-    const got = place1(floor, r, step, placed, rand); if (!got) { if (!extra) missed.push(`${step.label} in ${r.label}`); return null; }
+    /* a storage piece (or one marked optional) that finds no spot is left out with a note (furnished.skipped), as a piece that would crowd the fighting floor is:
+       the room is whole without it. An anchor or a use group that finds none is a real miss (furnishProblems). 0.3.0: a room from a brief
+       is not hand-sized for its list, as 0.2.0's three fixed shells were. */
+    const got = place1(floor, r, step, placed, rand); if (!got) { if (!extra) (step.pass === "storage" || step.optional ? skipped : missed).push(`${step.label} in ${r.label}`); return null; }
     /* past the anchor, a piece that would leave less than the room's fighting floor is left out (said in furnished.skipped) */
     if (step.pass !== "anchor" && !roomToFight(r, [...placed, ...got], 0)) { if (!extra) skipped.push(`${step.label} in ${r.label}`); return null; }
     placed.push(...got); return got[0]; };
-  const rooms = floor.rooms.filter(r => PURPOSES[r.purpose]);
+  const rooms = floor.rooms.filter(r => PURPOSES[r.purpose]), stepsOf = renamer(rooms);
   /* 1. the anchors, 2. the use groups, 3. storage along the walls left: room by room within each pass, so every room's anchor goes first */
-  const passes = list => { for (const pass of list) for (const r of rooms) for (const step of PURPOSES[r.purpose][pass] ?? []) {
+  const passes = list => { for (const pass of list) for (const r of rooms) for (const step of stepsOf(r, pass)) {
     if (step.minArea && r.w * r.h < step.minArea) continue;   /* the open floor of a big room only */
     const p = add(r, { ...step, pass }); if (!p) continue;
     if (step.chimney) { const ch = chimneyFor(p, step); placed.push({ id: `${p.id}-chimney`, kind: "chimney", label: step.chimney.label, ...Object.fromEntries(Object.entries(ch).map(([k, v]) => [k, r3(v)])), z: step.chimney.z, color: step.chimney.color }); }
@@ -432,7 +485,7 @@ export function furnish(shell, { seed = 1 } = {}) {
   passes(["middle"]);
   /* 5. fixtures and lights: each light has its fixture (Pathfinder's sizes, Rhea 11:44 AM): the fires as torches, a candle on each table and
      bedside table that the room's list asks for */
-  for (const r of rooms) for (const step of [...PURPOSES[r.purpose].anchor, ...PURPOSES[r.purpose].groups, ...PURPOSES[r.purpose].storage, ...(PURPOSES[r.purpose].middle ?? [])]) {
+  for (const r of rooms) for (const step of ["anchor", "groups", "storage", "middle"].flatMap(pass => stepsOf(r, pass))) {
     const p = placed.find(q => q.id === step.id); if (!p) continue;
     if (step.light) { const [mx, my] = mouthPoint(p, 0.2); lights.push({ kind: step.light.kind, fixture: p.id, x: r3(mx), y: r3(my), bright: step.light.bright, dim: step.light.dim, color: step.light.color }); }
     if (step.candle) { const cid = `candle-${p.id}`, [cx, cy] = centre(p);
@@ -443,6 +496,21 @@ export function furnish(shell, { seed = 1 } = {}) {
   floor.pieces = placed; floor.lights = lights;
   place.furnished = { seed, missed, skipped };
   return place;
+}
+/** The steps of a room's pass. When two rooms share a purpose (two bedrooms, from a brief: 0.3.0), each room's piece ids, and the ids its
+    wishes name, get the room's id in front, so "the bed" of one bedroom is never found in the other. A purpose used once keeps its plain ids. */
+function renamer(rooms) {
+  const count = {}; for (const r of rooms) count[r.purpose] = (count[r.purpose] ?? 0) + 1;
+  return (r, pass) => {
+    const list = PURPOSES[r.purpose][pass] ?? []; if (count[r.purpose] < 2) return list;
+    const ids = new Set(Object.values(PURPOSES[r.purpose]).flat().flatMap(s => [s.id, s.top?.id]).filter(Boolean));
+    const ren = id => (ids.has(id) ? `${r.id}-${id}` : id);
+    return list.map(s => {
+      const c = { ...s, id: s.id && ren(s.id) }; if (s.of) c.of = ren(s.of); if (s.top) c.top = { ...s.top, id: ren(s.top.id) };
+      if (s.want) { c.want = { ...s.want }; for (const k of ["near", "far", "mouth", "beside"]) if (Array.isArray(s.want[k])) c.want[k] = [ren(s.want[k][0]), ...s.want[k].slice(1)];
+        if (s.want.behind) c.want.behind = ren(s.want.behind); if (s.want.opposite) c.want.opposite = ren(s.want.opposite); }
+      return c; });
+  };
 }
 const roomToFight = (r, pieces, margin = 1) => {
   let clear = 0; for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) if (!pieces.some(q => stands(q) && hits(q, { x, y, w: 1, h: 1 }))) clear++;

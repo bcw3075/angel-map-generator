@@ -1,0 +1,385 @@
+/* The shell from a brief (0.3.0; design doc, "The shell from a brief"): a GM's brief (what kind of building, how big, the owner's means,
+   its condition, a layout number) becomes a whole place: the footprint, rooms by purpose in strips (public at the front, service and
+   private behind, a hallway when there are more than three private rooms), doors by privacy so every room is reached and nobody walks
+   through a bedroom, a back door for a building of three rooms or more, the hearth's or forge's wall kept free of windows, then windows by
+   the room's class. The furnishing engine (furnish.mjs) then fills the rooms. Pure logic, no Foundry globals: the unit tests run it in plain
+   Node over hundreds of layout numbers. The same brief always gives the same place; the layout number only breaks near-ties.
+   Rhea's rule above all (2026-12-06, 11:43 AM): realism. A room is there because that kind of building, for those people, has it. */
+import { furnish } from "./furnish.mjs";
+
+/* ---------- the room purposes a shell knows, as data ----------
+   zone: who uses it (public: the way in; service: work and stores; private: sleeping; corridor: walking only).
+   area: squares, the low and high end of the range. Larger than the community maps' measured rooms (bedroom 3x3 to 4x4, kitchen about 5x5,
+   shop floor about 8x6), because a battle map keeps two fifths of each room clear for a fight and the furnishing still needs its pieces'
+   clear floor (0.2.0's three fixed buildings, which Rhea judged, have bedrooms of 30 squares and main rooms of 60 to 90).
+   min: the narrowest side. windows: per 100 squares (0 none). hearth: the width of the fire's wall kept free of windows and doors.
+   long: the most a room may be longer than wide (2 when not given; a shop floor runs along the street, as 0.2.0's 16 x 6 shop does).
+   dead: a dead end (one inside door only; a store may also have the back door). */
+export const ROOMS = {
+  living:   { zone: "public",   area: [40, 64], min: 5, floor: "planks", windows: 6, hearth: 2, label: "the main room (kitchen and hearth)" },
+  parlour:  { zone: "public",   area: [36, 56], min: 5, floor: "planks", windows: 6, hearth: 2, label: "the parlour" },
+  shop:     { zone: "public",   area: [54, 100], min: 6, long: 2.7, floor: "planks", windows: 4, label: "the shop floor" },
+  smithy:   { zone: "public",   area: [60, 96], min: 6, long: 1.6, floor: "earth",  windows: 4, hearth: 3, label: "the smithy (workshop)" },
+  kitchen:  { zone: "service",  area: [25, 40], min: 5, floor: "stone",  windows: 3, hearth: 2.2, label: "the kitchen" },
+  store:    { zone: "service",  area: [16, 30], min: 4, floor: "stone",  windows: 0, dead: true, label: "the storeroom" },
+  bedroom:  { zone: "private",  area: [25, 36], min: 5, floor: "planks", windows: 3, dead: true, label: "the bedroom" },
+  corridor: { zone: "corridor", floor: "planks", windows: 0, label: "the hallway" }
+};
+
+/* ---------- the kinds of building, as data ----------
+   Each size lists the front strip (along the approach, the front wall) and the back strip, left to right before any mirroring.
+   An entry is a purpose, or { purpose, zone, label } where the room differs from its purpose's default (the smith's home has its own door).
+   hall: a hallway between the strips even with three private rooms or fewer (a large shop's back rooms open off it, not off the shop).
+   double: the front door is a pair of one-square leaves (a shop or a smithy). */
+export const BUILDINGS = {
+  house: {
+    label: "House", words: { humble: "humble village house", comfortable: "comfortable village house", grand: "grand town house" },
+    sizes: {
+      small: { front: ["living"], back: ["bedroom", "store"] },
+      medium: { front: ["living"], back: ["bedroom", "store", "bedroom"] },
+      large: { front: ["store", "kitchen", "parlour"], back: ["bedroom", "bedroom", "bedroom", "bedroom"] }
+    }
+  },
+  smithy: {
+    label: "Smithy with the smith's home", words: { humble: "village smithy with the smith's home", comfortable: "busy smithy with the smith's home", grand: "large town smithy with the smith's home" },
+    double: ["smithy"],
+    sizes: {
+      small: { front: ["smithy"], back: [{ purpose: "living", zone: "service", label: "the smith's main room (kitchen and hearth)" }, "bedroom"] },
+      medium: { front: ["smithy", { purpose: "living", label: "the smith's main room (kitchen and hearth)" }], back: [["store"], ["bedroom"]] },
+      large: { front: ["smithy", { purpose: "living", label: "the smith's main room (kitchen and hearth)" }], back: [["store", { purpose: "bedroom", label: "the apprentice's bedroom" }], ["bedroom"]] }
+    }
+  },
+  shop: {
+    label: "Shop with the shopkeeper's rooms", words: { humble: "village general goods shop with the shopkeeper's rooms", comfortable: "well-kept general goods shop with the shopkeeper's rooms", grand: "large town general goods shop with the shopkeeper's rooms" },
+    double: ["shop"],
+    sizes: {
+      small: { front: ["shop"], back: ["store", { purpose: "bedroom", label: "the shopkeeper's bedroom" }] },
+      medium: { front: ["shop"], back: ["store", { purpose: "living", zone: "service", label: "the shopkeeper's main room (kitchen and hearth)" }, { purpose: "bedroom", label: "the shopkeeper's bedroom" }] },
+      large: { front: ["shop"], hall: true, back: ["store", { purpose: "living", zone: "service", label: "the shopkeeper's main room (kitchen and hearth)" }, { purpose: "bedroom", label: "the shopkeeper's bedroom" }, "bedroom"] }
+    }
+  }
+};
+export const SIZES = { small: "Small", medium: "Medium", large: "Large" };
+/* means: where in each room's size range it falls, and how many windows (a glazed window costs money) */
+export const MEANS = { humble: { label: "Humble", area: [0.05, 0.4], windows: 0.8 }, comfortable: { label: "Comfortable", area: [0.35, 0.7], windows: 1 }, grand: { label: "Grand", area: [0.65, 1], windows: 1.3 } };
+/* condition: kept and worn places are lived in (lights lit); an abandoned one is dark and cold. Ruins (gaps and rubble) come with the ruins kind. */
+export const CONDITIONS = { kept: { label: "Kept and lived in", words: "kept and lived in", lived: true }, worn: { label: "Worn but lived in", words: "worn, patched and lived in", lived: true },
+  abandoned: { label: "Abandoned", words: "abandoned for years: dust, cobwebs, cold hearths and no lamps lit", lived: false } };
+export const YARD = 2;   /* squares of yard round the building: chimneys, the woodpile and the paths stand there */
+
+function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
+const hashOf = str => [...String(str)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+const ORD = ["", "", "second ", "third ", "fourth ", "fifth "];
+
+/** A brief with every field filled and checked: `{ kind, size, means, condition, seed }`. Unknown values fall back to the first choice. */
+export function normalBrief(b = {}) {
+  const pick = (v, table) => (Object.hasOwn(table, v) ? v : Object.keys(table)[0]);
+  return { kind: pick(b.kind, BUILDINGS), size: pick(b.size ?? "medium", SIZES), means: pick(b.means ?? "humble", MEANS), condition: pick(b.condition, CONDITIONS),
+    seed: Math.max(1, Math.round(Number(b.seed) || 1)) };
+}
+
+/* ---------- 1. the rooms' sizes and the strips ---------- */
+/** The room list of a brief, each with its purpose, zone, label, wanted area and strip. */
+function roomList(brief, rand) {
+  const kind = BUILDINGS[brief.kind], plan = kind.sizes[brief.size], [lo, hi] = MEANS[brief.means].area, seen = {};
+  const make = (e, strip) => {
+    const d = typeof e === "string" ? { purpose: e } : e, R = ROOMS[d.purpose], t = lo + (hi - lo) * rand();
+    seen[d.purpose] = (seen[d.purpose] ?? 0) + 1;
+    return { purpose: d.purpose, zone: d.zone ?? R.zone, label: d.label ?? R.label, nth: seen[d.purpose], area: R.area[0] + (R.area[1] - R.area[0]) * t, min: R.min, strip,
+      double: (kind.double ?? []).includes(d.purpose) && strip === "front" };
+  };
+  /* grouped: the back strip is given per front room ([[behind the first], [behind the second]]), so the rooms behind the workshop are the
+     workshop's (its store) and the rooms behind the home are the home's (its bedrooms), and every back room shares a wall with its own front room */
+  const grouped = Array.isArray(plan.back[0]);
+  const front = plan.front.map(e => make(e, "front")), back = grouped ? plan.back.map(g => g.map(e => make(e, "back"))) : plan.back.map(e => make(e, "back"));
+  /* the second bedroom and on are named so: "the second bedroom" */
+  for (const r of [...front, ...back.flat()]) if (r.nth > 1) r.label = r.label.replace(/^the /, `the ${ORD[r.nth] ?? `${r.nth}th `}`);
+  /* the layout number may mirror the building left to right; a grand front is set symmetric with the main room in the middle */
+  if (rand() < 0.5) { front.reverse(); back.reverse(); if (grouped) for (const g of back) g.reverse(); }
+  /* a room with a fire sits at an end of its strip, so it has a side wall for the hearth and its chimney, not only the front or back */
+  for (const strip of grouped ? [front] : [front, back]) if (strip.length > 2) {
+    const fire = strip.filter(r => ROOMS[r.purpose].hearth), rest = strip.filter(r => !ROOMS[r.purpose].hearth);
+    if (fire.length === 1) { const at = strip.indexOf(fire[0]) < strip.length / 2 ? 0 : 1; strip.splice(0, strip.length, ...(at ? [...rest, fire[0]] : [fire[0], ...rest])); }
+    else if (fire.length === 2) strip.splice(0, strip.length, fire[0], ...rest, fire[1]);
+  }
+  if (!grouped && brief.means === "grand" && front.length === 3) { const pub = front.findIndex(r => r.zone === "public"); if (pub >= 0 && pub !== 1) front.splice(1, 0, front.splice(pub, 1)[0]); }
+  return { front, back, grouped, hall: !!plan.hall || back.flat().filter(r => r.zone === "private").length > 3 };
+}
+
+/** Whole-square widths for a strip `W` wide and `d` deep, close to each room's wanted area, none under its narrowest side. */
+function widths(strip, W, d) {
+  const ws = strip.map(r => Math.max(r.min, Math.round(r.area / d)));
+  let diff = W - ws.reduce((a, b) => a + b, 0);
+  for (let guard = 0; diff !== 0 && guard < 200; guard++) {
+    /* grow the room furthest under its area, or shrink the one furthest over (never under its narrowest side) */
+    const order = strip.map((r, i) => ({ i, off: (ws[i] * d - r.area) / r.area })).sort((a, b) => (diff > 0 ? a.off - b.off : b.off - a.off));
+    const j = order.find(o => diff > 0 || ws[o.i] - 1 >= strip[o.i].min); if (!j) return null;
+    ws[j.i] += Math.sign(diff); diff -= Math.sign(diff);
+  }
+  return diff === 0 ? ws : null;
+}
+/* a room may come out a little bigger than its range, never much smaller: the furnishing needs the floor */
+const fits = (r, w, d) => aspectOk(r, w, d) && (r.purpose === "corridor" || (w * d >= ROOMS[r.purpose].area[0] * 0.9 && w * d <= ROOMS[r.purpose].area[1] * 1.6));
+const aspectOk = (r, w, d) => r.purpose === "store" || r.purpose === "corridor" || Math.max(w, d) / Math.min(w, d) <= (ROOMS[r.purpose].long ?? 2) + 1e-9;
+
+/** The best footprint: the width W and the two strips' depths, scored by how close each room comes to its area and shape. */
+function footprint(rooms, rand) {
+  const { front, back, grouped } = rooms, Af = front.reduce((a, r) => a + r.area, 0), Ab = back.flat().reduce((a, r) => a + r.area, 0);
+  const minW = Math.max(front.reduce((a, r) => a + r.min, 0), grouped ? 0 : back.reduce((a, r) => a + r.min, 0));
+  let best = null;
+  for (let W = minW; W <= 26; W++) {
+    const m1 = Math.max(...front.map(r => r.min)), m2 = Math.max(...back.flat().map(r => r.min));
+    for (let d1 = Math.max(m1, Math.floor(Af / W)); d1 <= Math.max(m1, Math.ceil(Af / W)) + 2; d1++) for (let d2 = Math.max(m2, Math.floor(Ab / W)); d2 <= Math.max(m2, Math.ceil(Ab / W)) + 2; d2++) {
+      const w1 = widths(front, W, d1); if (!w1) continue;
+      /* the back strip: one run across the whole width, or (grouped) a run behind each front room, as wide as that room */
+      const w2 = grouped ? back.map((g, i) => widths(g, w1[i], d2)) : [widths(back, W, d2)];
+      if (w2.some(x => !x)) continue;
+      let s = 0, bad = 0;
+      front.forEach((r, i) => { s += Math.abs(w1[i] * d1 - r.area) / r.area; if (!fits(r, w1[i], d1)) bad++; });
+      (grouped ? back : [back]).forEach((g, gi) => g.forEach((r, i) => { s += Math.abs(w2[gi][i] * d2 - r.area) / r.area; if (!fits(r, w2[gi][i], d2)) bad++; }));
+      const D = d1 + d2 + (rooms.hall ? 2 : 0), shape = W / D;
+      s += Math.max(0, shape - 2) + Math.max(0, 1 / shape - 1.2) + bad * 10 + rand() * 0.05;
+      if (!best || s < best.s) best = { s, W, d1, d2, w1, w2: grouped ? w2 : w2[0], bad };
+    }
+  }
+  return best && !best.bad ? best : null;
+}
+
+/* ---------- 2. walls from the rooms ---------- */
+/** Every room edge as wall runs: a unit edge between two rooms is inside wall, a room's edge with nothing beyond is outside wall;
+    touching edges of one kind on one line are joined into one run. */
+export function wallsOf(rooms) {
+  const at = (x, y) => rooms.find(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
+  const edges = new Map();   /* "h,y,x" or "v,x,y" -> kind */
+  for (const r of rooms) {
+    for (let x = r.x; x < r.x + r.w; x++) for (const [y, oy] of [[r.y, r.y - 1], [r.y + r.h, r.y + r.h]]) edges.set(`h,${y},${x}`, at(x, oy) ? "inner" : "outer");
+    for (let y = r.y; y < r.y + r.h; y++) for (const [x, ox] of [[r.x, r.x - 1], [r.x + r.w, r.x + r.w]]) edges.set(`v,${x},${y}`, at(ox, y) ? "inner" : "outer");
+  }
+  const runs = [], keys = [...edges.keys()].map(k => k.split(",")).map(([o, l, t]) => ({ o, l: +l, t: +t, kind: edges.get(`${o},${l},${t}`) }))
+    .sort((a, b) => a.o.localeCompare(b.o) || a.l - b.l || a.t - b.t);
+  for (const e of keys) {
+    const last = runs[runs.length - 1];
+    if (last && last.o === e.o && last.l === e.l && last.kind === e.kind && last.t1 === e.t) last.t1 = e.t + 1;
+    else runs.push({ o: e.o, l: e.l, t0: e.t, t1: e.t + 1, kind: e.kind });
+  }
+  return runs.map(r => (r.o === "h" ? { a: [r.t0, r.l], b: [r.t1, r.l], kind: r.kind } : { a: [r.l, r.t0], b: [r.l, r.t1], kind: r.kind }));
+}
+
+/* ---------- 3. doors and windows ---------- */
+/** The squares on both sides of a one-square opening from `a` to `b`. */
+const sqOf = o => (o.a[1] === o.b[1] ? [`${Math.min(o.a[0], o.b[0])},${o.a[1] - 1}`, `${Math.min(o.a[0], o.b[0])},${o.a[1]}`] : [`${o.a[0] - 1},${Math.min(o.a[1], o.b[1])}`, `${o.a[0]},${Math.min(o.a[1], o.b[1])}`]);
+const ptKey = p => `${p[0]},${p[1]}`;
+/** One square of opening on a line: horizontal (`h`, at y = l, from x = t) or vertical. */
+const unit = (o, l, t) => (o === "h" ? { a: [t, l], b: [t + 1, l] } : { a: [l, t], b: [l, t + 1] });
+
+/** A room's four sides as lines: { side, o, l, t0, t1, outside } (n s w e; n is up the map, the back; s is the front). */
+function sidesOf(r, rooms) {
+  const out = (o, l, t0, t1, beyond) => { for (let t = t0; t < t1; t++) if (rooms.some(q => q !== r && beyond(t, q))) return false; return true; };
+  const inR = (q, x, y) => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h;
+  return [
+    { side: "n", o: "h", l: r.y, t0: r.x, t1: r.x + r.w, outside: out("h", r.y, r.x, r.x + r.w, (t, q) => inR(q, t, r.y - 1)) },
+    { side: "s", o: "h", l: r.y + r.h, t0: r.x, t1: r.x + r.w, outside: out("h", r.y + r.h, r.x, r.x + r.w, (t, q) => inR(q, t, r.y + r.h)) },
+    { side: "w", o: "v", l: r.x, t0: r.y, t1: r.y + r.h, outside: out("v", r.x, r.y, r.y + r.h, (t, q) => inR(q, r.x - 1, t)) },
+    { side: "e", o: "v", l: r.x + r.w, t0: r.y, t1: r.y + r.h, outside: out("v", r.x + r.w, r.y, r.y + r.h, (t, q) => inR(q, r.x + r.w, t)) }
+  ];
+}
+/** The stretch of wall two rooms share: { o, l, t0, t1 } or null. */
+function shared(a, b) {
+  for (const [p, q] of [[a, b], [b, a]]) {
+    if (p.y + p.h === q.y) { const t0 = Math.max(p.x, q.x), t1 = Math.min(p.x + p.w, q.x + q.w); if (t1 - t0 >= 1) return { o: "h", l: q.y, t0, t1 }; }
+    if (p.x + p.w === q.x) { const t0 = Math.max(p.y, q.y), t1 = Math.min(p.y + p.h, q.y + q.h); if (t1 - t0 >= 1) return { o: "v", l: q.x, t0, t1 }; }
+  }
+  return null;
+}
+
+class Openings {
+  constructor() { this.list = []; this.squares = new Set(); this.ends = new Map(); this.reserved = []; }
+  /** Whether `n` leaves from t on a line are free: no square shared with another door's, no touching another door end to end, not reserved. */
+  free(o, l, t, n, kind) {
+    for (let k = 0; k < n; k++) {
+      const u = unit(o, l, t + k);
+      if (kind === "door" && sqOf(u).some(s => this.squares.has(s))) return false;
+      if (this.list.some(x => ptKey(x.a) === ptKey(u.a) && ptKey(x.b) === ptKey(u.b))) return false;
+      if (this.reserved.some(z => z.o === o && z.l === l && t + k + 1 > z.t0 && t + k < z.t1)) return false;
+    }
+    /* doors keep a gap from every other opening on the line; a window may stand next to a window (a shop front), never next to a door */
+    const a = ptKey(unit(o, l, t).a), b = ptKey(unit(o, l, t + n - 1).b);
+    for (const p of [a, b]) { const ks = this.ends.get(p) ?? []; if (ks.includes("door") || (kind === "door" && ks.length)) return false; }
+    return true;
+  }
+  add(o, l, t, n, props) {
+    for (let k = 0; k < n; k++) {
+      const u = unit(o, l, t + k), op = { kind: props.kind, ...u, ...props }; this.list.push(op);
+      if (props.kind === "door") for (const s of sqOf(u)) this.squares.add(s);
+      for (const p of [u.a, u.b]) { const ks = this.ends.get(ptKey(p)) ?? []; ks.push(props.kind); this.ends.set(ptKey(p), ks); }
+    }
+  }
+}
+
+/** The best free place for `n` leaves on a stretch [t0, t1): at least one square from each end where it can be, nearest to `aim` (0 the start,
+    0.5 the middle, 1 the end of the stretch). Returns t or null. */
+function spot(ops, o, l, t0, t1, n, aim, kind, rand) {
+  const tries = [];
+  for (let t = t0; t + n <= t1; t++) {
+    const fromEnd = Math.min(t - t0, t1 - (t + n));
+    if (fromEnd < 1 && t1 - t0 >= n + 2) continue;   /* a square from the corner where the wall is long enough */
+    if (!ops.free(o, l, t, n, kind)) continue;
+    tries.push({ t, s: Math.abs(t + n / 2 - (t0 + (t1 - t0) * aim)) + rand() * 0.3 });
+  }
+  tries.sort((a, b) => a.s - b.s);
+  return tries.length ? tries[0].t : null;
+}
+
+/* who may open into whom: a room's way in comes from one of these zones, best first (design: "Doors by privacy") */
+const PARENTS = { corridor: ["public"], service: ["corridor", "service", "public"], private: ["corridor", "service", "public"] };
+
+/** Lays out a brief as a shell: { schema, id, name, kind, condition, cols, rows, yard, brief, floors: [one floor with rooms, walls,
+    openings, no pieces yet] }. Throws in plain words when no layout fits (never expected: the unit tests try every brief). */
+export function shellFromBrief(input) {
+  const brief = normalBrief(input), rand = rng(hashOf(`${brief.kind}|${brief.size}|${brief.means}|${brief.seed}`));
+  const R = roomList(brief, rand), fp = footprint(R, rand);
+  if (!fp) throw new Error(`No layout fits a ${brief.size} ${BUILDINGS[brief.kind].words[brief.means]}.`);
+  const X0 = YARD, Y0 = YARD, hallD = R.hall ? 2 : 0, D = fp.d1 + fp.d2 + hallD;
+  /* the back strip at the top of the map, the hallway, the front strip along the bottom (the approach) */
+  const rooms = [], ids = {};
+  const put = (list, ws, y, d, x = X0) => { list.forEach((r, i) => {
+    const id = `${r.purpose}${r.nth > 1 ? `-${r.nth}` : ""}`; ids[id] = true;
+    rooms.push({ id, purpose: r.purpose, zone: r.zone, label: r.label, x, y, w: ws[i], h: d, floor: ROOMS[r.purpose].floor, double: r.double }); x += ws[i]; }); };
+  if (R.grouped) { let x = X0; R.back.forEach((g, i) => { put(g, fp.w2[i], Y0, fp.d2, x); x += fp.w1[i]; }); } else put(R.back, fp.w2, Y0, fp.d2);
+  if (R.hall) rooms.push({ id: "hallway", purpose: "corridor", zone: "corridor", label: ROOMS.corridor.label, x: X0, y: Y0 + fp.d2, w: fp.W, h: 2, floor: "planks" });
+  put(R.front, fp.w1, Y0 + fp.d2 + hallD, fp.d1);
+  const walls = wallsOf(rooms), ops = new Openings();
+  const sides = new Map(rooms.map(r => [r, sidesOf(r, rooms)]));
+  const outer = r => sides.get(r).filter(s => s.outside);
+
+  /* the fire's wall first (design: hearth, forge or oven walls before windows): an outside wall, the back or a side before the front, its
+     middle kept clear of windows and doors so the furnishing finds it free */
+  for (const r of rooms) {
+    const hw = ROOMS[r.purpose].hearth; if (!hw) continue;
+    const need = Math.ceil(hw) + 2, cand = outer(r).filter(s => s.t1 - s.t0 >= need + 1).sort((a, b) => (a.side === "s") - (b.side === "s") || (b.t1 - b.t0) - (a.t1 - a.t0) || rand() - 0.5);
+    const s = cand[0]; if (!s) continue;
+    const mid = (s.t0 + s.t1) / 2, t0 = Math.floor(mid - need / 2);
+    ops.reserved.push({ o: s.o, l: s.l, t0, t1: t0 + need, room: r.id });
+  }
+
+  /* front doors: each public room opens to the outside, on the front wall where it has one; a shop or smithy by a pair of leaves */
+  for (const r of rooms.filter(q => q.zone === "public")) {
+    const n = r.double ? 2 : 1, cand = outer(r).sort((a, b) => (b.side === "s") - (a.side === "s") || (b.t1 - b.t0) - (a.t1 - a.t0));
+    for (const s of cand) {
+      const t = spot(ops, s.o, s.l, s.t0, s.t1, n, r.double ? 0.5 : 0.3 + rand() * 0.4, "door", rand); if (t == null) continue;
+      const home = r.purpose === "living" && rooms.some(q => q.purpose !== "living" && q.zone === "public");
+      const label = r.double ? `the ${r.purpose === "shop" ? "shop" : "smithy"}'s double front door` : home ? "the home's front door" : "the front door";
+      ops.add(s.o, s.l, t, n, { kind: "door", front: true, label, ...(n > 1 ? { pair: `${r.id}-front` } : {}) });
+      r.reached = true; break;
+    }
+  }
+  /* inside doors: each room not yet reached opens off the best reached room its zone allows (never off a dead end), widest shared wall first */
+  const door = (a, b) => {
+    const sh = shared(a, b); if (!sh) return false;
+    const deadEnd = ROOMS[b.purpose].dead || ROOMS[a.purpose].dead;
+    /* off a shop floor, the door to the back keeps to the end away from the floor's middle, where the counter and the shopkeeper's stool
+       stand against the back wall; into a dead end, near one end so the bed or the shelves get the long wall */
+    const shopFloor = [a, b].find(q => q.purpose === "shop"), mid = shopFloor && (sh.o === "h" ? shopFloor.x + shopFloor.w / 2 : shopFloor.y + shopFloor.h / 2);
+    const aim = shopFloor ? ((sh.t0 + sh.t1) / 2 < mid ? 0 : 1) : deadEnd ? (rand() < 0.5 ? 0.15 : 0.85) : 0.5;
+    const t = spot(ops, sh.o, sh.l, sh.t0, sh.t1, 1, aim, "door", rand); if (t == null) return false;
+    ops.add(sh.o, sh.l, t, 1, { kind: "door", label: `the door between ${a.label.replace(/ \(.*\)$/, "")} and ${b.label.replace(/ \(.*\)$/, "")}` });
+    return true;
+  };
+  for (let round = 0; round < rooms.length + 2; round++) {
+    let moved = false;
+    for (const zone of ["corridor", "service", "private"]) for (const r of rooms.filter(q => q.zone === zone && !q.reached)) {
+      const from = rooms.filter(q => q.reached && !ROOMS[q.purpose].dead && shared(q, r))
+        .sort((a, b) => PARENTS[zone].indexOf(a.zone) - PARENTS[zone].indexOf(b.zone) || (shared(b, r).t1 - shared(b, r).t0) - (shared(a, r).t1 - shared(a, r).t0));
+      for (const q of from) if (PARENTS[zone].includes(q.zone) && door(q, r)) { r.reached = true; moved = true; break; }
+    }
+    if (!moved) break;
+  }
+  /* two public rooms side by side (the smithy and the smith's home) also share a door, as the 0.1.1 smithy does */
+  const pubs = rooms.filter(q => q.zone === "public");
+  for (let i = 0; i < pubs.length; i++) for (let j = i + 1; j < pubs.length; j++) if (shared(pubs[i], pubs[j])) door(pubs[i], pubs[j]);
+  /* a second way in for three rooms or more (design rule 5): the back door from a store or kitchen to the yard, on the back or a side wall */
+  const real = rooms.filter(r => r.purpose !== "corridor");
+  if (real.length >= 3) {
+    const pref = ["store", "kitchen", "living", "corridor"], cands = rooms.filter(r => pref.includes(r.purpose) && r.zone !== "public").sort((a, b) => pref.indexOf(a.purpose) - pref.indexOf(b.purpose));
+    let done = false;
+    for (const r of cands) { for (const s of outer(r).filter(s => s.side !== "s").sort((a, b) => (b.side === "n") - (a.side === "n"))) {
+      const t = spot(ops, s.o, s.l, s.t0, s.t1, 1, 0.5, "door", rand); if (t == null) continue;
+      ops.add(s.o, s.l, t, 1, { kind: "door", label: `the back door from ${r.label.replace(/ \(.*\)$/, "")}` }); done = true; break; } if (done) break; }
+  }
+  /* windows last: one square each, outside walls only, never at a corner or a wall junction (the side's end squares), never in the fire's
+     stretch or beside a door; spread evenly over the room's outside walls. A shop front gets two each side of its door. */
+  const mul = MEANS[brief.means].windows;
+  for (const r of rooms) {
+    const rate = ROOMS[r.purpose].windows; if (!rate) continue;
+    const area = r.w * r.h; let want = Math.max(rate >= 4 ? 2 : 1, Math.round(rate * mul * area / 100));
+    const ss = outer(r).filter(s => s.t1 - s.t0 >= 3);
+    if (r.purpose === "shop") {   /* the shop front: windows on both sides of the double door */
+      const s = ss.find(x => x.side === "s");
+      if (s) { const dt = ops.list.filter(o => o.front && o.pair === `${r.id}-front`).map(o => Math.min(o.a[0], o.b[0]));
+        if (dt.length) { const lo = Math.min(...dt), hi = Math.max(...dt) + 1;
+          for (const t of [lo - 3, lo - 2, hi + 1, hi + 2]) if (t > s.t0 && t + 1 < s.t1 && ops.free(s.o, s.l, t, 1, "window")) { ops.add(s.o, s.l, t, 1, { kind: "window" }); want--; } } }
+    }
+    const total = ss.reduce((a, s) => a + s.t1 - s.t0, 0);
+    for (const s of ss.sort((a, b) => (b.t1 - b.t0) - (a.t1 - a.t0))) {
+      if (want <= 0) break;
+      let k = Math.min(want, Math.max(1, Math.round(want * (s.t1 - s.t0) / total)));
+      const L = s.t1 - s.t0;
+      for (let i = 1; i <= k && want > 0; i++) {
+        const aim = s.t0 + Math.floor(i * L / (k + 1));
+        /* the nearest free square to the even spot, inside the side's end squares */
+        const order = [0, -1, 1, -2, 2].map(d => aim + d).filter(t => t > s.t0 && t + 1 < s.t1);
+        const t = order.find(t => ops.free(s.o, s.l, t, 1, "window")); if (t == null) continue;
+        ops.add(s.o, s.l, t, 1, { kind: "window" }); want--;
+      }
+    }
+    /* still short (a side was mostly the fire's): the free square furthest from the other windows on any outside wall */
+    for (let guard = 0; want > 0 && guard < 8; guard++) {
+      const wins = ops.list.filter(o => o.kind === "window"), cands = [];
+      for (const s of ss) for (let t = s.t0 + 1; t + 1 < s.t1; t++) if (ops.free(s.o, s.l, t, 1, "window")) {
+        const u = unit(s.o, s.l, t), d = Math.min(99, ...wins.map(o => Math.hypot(o.a[0] - u.a[0], o.a[1] - u.a[1])));
+        cands.push({ s, t, d });
+      }
+      const c = cands.sort((a, b) => b.d - a.d)[0]; if (!c || c.d < 2) break;
+      ops.add(c.s.o, c.s.l, c.t, 1, { kind: "window" }); want--;
+    }
+  }
+  for (const r of rooms) { delete r.reached; delete r.double; }
+  const B = BUILDINGS[brief.kind], cols = fp.W + 2 * YARD, rows = D + 2 * YARD;
+  /* the yard: a dirt path from each outside door straight to the map's edge */
+  const paths = ops.list.filter(o => o.kind === "door" && rooms.filter(r => sqOf(o).some(s => { const [x, y] = s.split(",").map(Number); return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; })).length === 1).map(o => {
+    const [x0, y0] = o.a, [x1, y1] = o.b;
+    if (y0 === y1) return y0 === Y0 ? { x: Math.min(x0, x1), y: 0, w: 1, h: Y0 } : { x: Math.min(x0, x1), y: y0, w: 1, h: rows - y0 };
+    return x0 === X0 ? { x: 0, y: Math.min(y0, y1), w: X0, h: 1 } : { x: x0, y: Math.min(y0, y1), w: cols - x0, h: 1 };
+  });
+  const words = `${SIZES[brief.size].toLowerCase()} ${B.words[brief.means]}`;
+  return { schema: 2, id: `brief-${brief.kind}-${brief.size}-${brief.means}-${brief.seed}`, name: `${words[0].toUpperCase()}${words.slice(1)} (layout ${brief.seed})`,
+    kind: B.words[brief.means], condition: CONDITIONS[brief.condition].words, cols, rows, brief,
+    yard: { ground: "grass", paths }, floors: [{ id: "ground", name: "Ground floor", elev: 0, height: 10, rooms, walls, openings: ops.list, pieces: [], lights: [] }] };
+}
+
+/** A whole place from a brief: the shell, furnished, and dark and cold when abandoned (no lights, no glowing fires). */
+export function placeFromBrief(input) {
+  const brief = normalBrief(input), place = furnish(shellFromBrief(brief), { seed: brief.seed });
+  if (!CONDITIONS[brief.condition].lived) {
+    const f = place.floors[0]; f.lights = [];
+    for (const p of f.pieces) if (p.glow) { delete p.glow; p.label = p.label.replace(/ with (glowing coals|a cooking fire)$/, ", cold"); }
+    f.pieces = f.pieces.filter(p => p.kind !== "candle");
+  }
+  return place;
+}
+
+/** What a shell from a brief breaks beyond place.mjs `problems`, in plain words: the brief's own rules (design, "The shell from a brief"). */
+export function briefProblems(place) {
+  const bad = [], f = place.floors[0], rooms = f.rooms, doors = f.openings.filter(o => o.kind === "door");
+  const roomsAt = o => rooms.filter(r => sqOf(o).some(s => { const [x, y] = s.split(",").map(Number); return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; }));
+  for (const r of rooms) {
+    if (r.purpose !== "corridor" && Math.min(r.w, r.h) < 3) bad.push(`${r.label} is narrower than 3 squares.`);
+    if (!aspectOk(r, r.w, r.h)) bad.push(`${r.label} is more than twice as long as it is wide.`);
+    const inside = doors.filter(o => roomsAt(o).length === 2 && roomsAt(o).includes(r));
+    if (ROOMS[r.purpose]?.dead && inside.length > 1) bad.push(`${r.label} is walked through (${inside.length} inside doors); it should be a dead end.`);
+  }
+  if (rooms.filter(r => r.purpose !== "corridor").length >= 3 && !doors.some(o => !o.front && roomsAt(o).length === 1)) bad.push("A building of three rooms or more has no back door.");
+  const seen = new Map();
+  for (const o of doors) for (const s of sqOf(o)) { if (seen.has(s) && seen.get(s) !== (o.pair ?? o)) bad.push(`Two doors open into the square ${s}.`); seen.set(s, o.pair ?? o); }
+  return bad;
+}
