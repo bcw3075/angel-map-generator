@@ -313,7 +313,8 @@ t("pg-1 the panel's stages follow the paint flag", () => {
   assert.equal(stageOf({ state: "done", done: 5e6 }, now).kind, "done");   /* before 0.1.1: no round, no check */
   assert.match(stageOf({ state: "failed", reason: "No painter answered." }, now).text, /failed\. No painter answered\./);
   assert.match(stageOf({ state: "done", round: 1, check: { round: 1, runs: 0, allowed: 3, look: { major: 0 } } }, now).text, /matches the model/);
-  assert.match(doneWords({ round: 2, kept: "first", runs: 4, look: { major: 1 } }), /kept the first painting/);
+  assert.match(doneWords({ round: 2, kept: "first", runs: 4, look: { major: 1 } }), /first painting is kept/);
+  assert.match(doneWords({ round: 2, kept: "this", runs: 4, look: { major: 1 } }), /repaint is kept \(4 doubtful/);
   assert.match(doneWords({ round: 1, runs: 9, allowed: 3, look: { major: 0 } }), /without a repaint/);
 });
 console.log(`unit: ${n} passed`);

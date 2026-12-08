@@ -43,7 +43,8 @@ export function doneWords(c) {
   if (c.error) return `Painted, but the check failed (${c.error}); the painting is kept.`;
   const major = c.look?.major ?? 0;
   if (c.repaintFailed) return `Done, with a warning: the check wanted a repaint but it couldn't be asked; the first painting is kept.`;
-  if (c.round >= 2) return `Done after one repaint: kept the ${c.kept === "first" ? "first" : "second"} painting (${c.runs} doubtful squares, ${major} piece(s) off).`;
+  if (c.round >= 2) return c.kept === "first" ? `Done after one repaint: the repaint wasn't better, so the first painting is kept.`
+    : `Done after one repaint: the repaint is kept (${c.runs} doubtful square(s), ${major} piece(s) added, moved or missing).`;
   if (c.runs > (c.allowed ?? Infinity) || major) return `Done: kept without a repaint (it came back too long ago to repaint).`;
   return `Done: the painting matches the model.`;
 }
