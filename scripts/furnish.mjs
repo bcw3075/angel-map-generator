@@ -467,7 +467,7 @@ export function furnish(shell, { seed = 1 } = {}) {
   /* 4. dead space: bare corners first, then bare wall stretches, from the room's own filler list (Rhea, 10:09 AM: fill it as the painter did) */
   for (const r of rooms) {
     const fills = PURPOSES[r.purpose].fill; let k = 0;
-    for (let round = 0; round < 12; round++) {
+    for (let round = 0; round < 24; round++) {   /* 24 (0.3.0): a big shop floor from a brief has more holes than 0.2.0's rooms */
       const holes = bareSpots(floor, r, placed); if (!holes.length || !roomToFight(r, [...placed])) break;
       let done = false;
       for (const h of holes) {
@@ -529,7 +529,8 @@ function bareSpots(floor, r, pieces) {
     let run = 0;
     for (let k = 0; k <= n; k++) {
       const sq = s === "n" ? { x: r.x + k, y: r.y, w: 1, h: 1 } : s === "s" ? { x: r.x + k, y: r.y + r.h - 1, w: 1, h: 1 } : s === "w" ? { x: r.x, y: r.y + k, w: 1, h: 1 } : { x: r.x + r.w - 1, y: r.y + k, w: 1, h: 1 };
-      const used = k === n || opens.some(([a, b]) => a <= k && b >= k + 1) || any.some(q => hits(q, sq));
+      /* as place.mjs deadSpace (0.3.0): a wall square in a piece's clear floor is in use, so a hole is never aimed into a lane */
+      const used = k === n || opens.some(([a, b]) => a <= k && b >= k + 1) || any.some(q => hits(q, sq)) || any.some(q => useZone(q).some(z => hits(z, sq)));
       if (!used) run++;
       else { if (run >= 3) { const mid = k - Math.ceil(run / 2); out.push({ corner: false, box: s === "n" ? { x: r.x + mid, y: r.y, w: 1, h: 1 } : s === "s" ? { x: r.x + mid, y: r.y + r.h - 1, w: 1, h: 1 } : s === "w" ? { x: r.x, y: r.y + mid, w: 1, h: 1 } : { x: r.x + r.w - 1, y: r.y + mid, w: 1, h: 1 } }); } run = 0; }
     }
