@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { standing, testSmithy, segments, problems, foundryWalls, foundryLights, paintPrompt, aspectOf, wallOf, placementProblems, deadSpace, whereIn, padTo, useZones, fixPrompt, roomInventory } from "../../scripts/place.mjs";
+import { standing, testSmithy, segments, problems, foundryWalls, foundryLights, paintPrompt, aspectOf, wallOf, placementProblems, deadSpace, whereIn, padTo, useZones, fixPrompt, roomInventory, DOOR_TEXTURE, roomAt } from "../../scripts/place.mjs";
 import { bareSquares, judgePixels, needsRepaint, bareWords, fixSpots, SAMPLE, LIMITS, lookPrompt, judgeLook, lookSpots, LOOK, pieceNamed, changedPieces, CHANGE } from "../../scripts/check.mjs";
 import { stageOf, doneWords, EXPECT } from "../../scripts/progress.mjs";
 import { KINDS, kindOf } from "../../scripts/catalog.mjs";
@@ -60,6 +60,15 @@ t("pl-3 Foundry walls", () => {
   assert.ok(ws.every(w => w.flags.mod.gen === "ground" && Object.keys(w.flags).length === 1));
   assert.equal(win.length, 11); assert.ok(win.every(w => w.sight === 0 && w.light === 0 && w.move === 20));
   assert.equal(door.length, 5); assert.ok(door.every(w => w.door === 1 && w.ds === 0 && w.sight === 20));
+  /* rn-4: Foundry draws every leaf; a pair's two leaves hinge on their outer jambs, so their first points are the doorway's two ends */
+  assert.ok(door.every(w => w.animation?.type === "swing" && w.animation.texture === DOOR_TEXTURE));
+  const segs = segments(floor), pair = ws.filter((w, i) => segs[i].opening?.pair);
+  assert.equal(pair.length, 2); assert.deepEqual(pair.map(w => w.c[0]).sort((x, y) => x - y), [700, 900], JSON.stringify(pair.map(w => w.c)));
+  /* each outside leaf swings into the building: its free end goes toward (-dy, dx) times its direction, and that side is a room */
+  const inside = w => { const [ax, ay, bx, by] = w.c.map((v, i) => (v - (i % 2 ? 160 : 200)) / 100), k = w.animation.direction;
+    return !!roomAt(floor, (ax + bx) / 2 - (by - ay) * 0.5 * k, (ay + by) / 2 + (bx - ax) * 0.5 * k); };
+  assert.ok(door.every(inside), JSON.stringify(door.map(w => [w.c, w.animation.direction])));
+  assert.deepEqual(pair.map(w => w.animation.direction).sort(), [-1, 1], "a pair's leaves run opposite ways, so they open the same side");
   assert.ok(ws.every(w => w.c.every(Number.isInteger)));
   assert.ok(ws.every(w => w.c[0] >= 200 && w.c[2] <= 200 + 2000 && w.c[1] >= 160 && w.c[3] <= 160 + 1600 && w.c[2] >= 200 && w.c[3] >= 160));
 });
@@ -71,7 +80,7 @@ t("pl-4 the paint prompt names every piece, room by room, and says bare stays ba
   for (const k of floor.pieces.filter(x => !x.part && x.kind !== "anvil")) assert.ok(p.includes(k.label), k.label);
   assert.match(p, /a wooden table with four chairs at about \d+% across/); assert.equal(p.match(/a barrel of scrap iron at about/g).length, 2, "each piece once, with its place");
   assert.match(p, /- the bedroom \(floor of worn wooden planks\): a bed at about 84% across and 77% down/); assert.match(p, /a candle on the wooden table/);
-  assert.match(p, /Doors \(five leaves, each one square wide/); assert.match(p, /a pair of two leaves/); assert.match(p, /Windows \(eleven/);
+  assert.match(p, /Doorways \(four\)/); assert.match(p, /double front doorway in the bottom wall of the smithy[^;]*, two squares wide/); assert.match(p, /paint NO door anywhere/); assert.doesNotMatch(p, /leaves/); assert.match(p, /Windows \(eleven/);
   assert.match(p, /Bare floor in the render is bare floor/); assert.match(p, /Small things may lie only on top of these surfaces/);
   assert.match(p, /no drawn lines and no black ink outlines/); assert.match(p, /straight from above/); assert.doesNotMatch(p, /Last time/);
   assert.match(paintPrompt(place, floor, { bare: ["the floor in the top-right corner of the bedroom"] }), /These spots are bare floor with nothing on them: the floor in the top-right corner of the bedroom/);

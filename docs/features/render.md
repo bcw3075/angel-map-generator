@@ -8,7 +8,7 @@ since: 0.1.0
 The photographer: builds a floor in 3D with three.js and photographs it from straight above.
 
 ## Decisions
-- **Doors read as doors from above** (0.3.1, Rhea, 2026-12-08, 8:37 PM: the small smithy's "weird double doors on the south ... look tacked on" and the house "not having doors"): a leaf half the wall's thickness showed only as a thin dark line, so Google left gaps or invented doors outside. A leaf is now the wall's full thickness in dark wood that stands apart from plank floors and the pale wall, with plank seams across it, between its jambs.
+- **Doorways, not doors** (0.3.1, Rhea, 2026-12-08, 8:37 PM: the small smithy's "weird double doors on the south ... look tacked on" and the house "not having doors"; then her card "Foundry draws the doors"): try 1 drew each leaf as a full-thickness dark slab, and Google still painted doors outside the wall or gaps. A door is now an empty doorway with a stone threshold between its jambs (a pair is one doorway, with no post where its halves meet); Foundry draws the leaf in play (place.md).
 - **3D skeleton, painted skin** (Rhea, 2026-12-06, 12:12 AM): plain shapes, plain colours and true shadows are enough for the painter (samples F and G were painted from exactly that), so no scanned asset library.
 - **The honest photograph** (0.1.1, the Fable review of 2026-12-06): every piece Google invented in 0.1.0's painting sat on a dark shadow of the photograph, so the photograph must stop showing things that aren't there: light from almost straight above, each piece drawn so it reads as what it is, doors as leaves, windows that read, a body for every light.
 - **three.js inside the module** (MIT, design doc): only the parts used, bundled and minified by `tools/build-three.sh` (about 540 KB).
@@ -19,8 +19,8 @@ The photographer: builds a floor in 3D with three.js and photographs it from str
 - `tools/test/render.mjs` runs it in headless Chromium and saves the pictures of the 0.1.1 test smithy and the three furnished buildings (0.2.0) to `tools/test/out/` to look at.
 
 ## Checks
-- (rn-1) {unit} The render test makes a picture of the test building at 1280 x 1024 with no page error; looked at: doors as leaves (the front pair's gap shows), windows with frame and pane, every piece reads as what it is, no long shadows.
-- (rn-3) {live} Rebuilt from the button, the small smithy and the medium house (layout 1) come back painted with every door a shut door in its gap: none missing, none added outside the wall.
+- (rn-1) {unit} The render test makes a picture of the test building at 1280 x 1024 with no page error; looked at: doors as empty doorways with a threshold (0.3.1; the front pair one doorway), windows with frame and pane, every piece reads as what it is, no long shadows.
+- (rn-3) {live} Rebuilt from the button, the small smithy and the medium house (layout 1) come back painted with an empty doorway at every door and no painted door anywhere (none outside the wall), and Foundry's door picture sits on each door wall, in the gap, looked at full size over the painting.
 - (rn-2) {live} On a GM's page in Foundry the photograph is made beside Foundry's own canvas without breaking it (the map still draws and pans afterwards), and the time it took is reported.
 
 ## Traps

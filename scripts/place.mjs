@@ -255,12 +255,34 @@ export function deadSpace(floor) {
 /* ---------- what Foundry gets ---------- */
 /** Foundry wall data for a floor, in scene pixels. `px` = pixels per square, (ox, oy) = the scene's top-left inside its padding.
     `S` = Foundry's constants (CONST), passed in so this stays pure; `scope` = the module's id (the flags' scope), `gen` = the floor's id. */
+/** The leaf Foundry draws in every doorway: one of Foundry's own door pictures (core files, so nothing is shipped), drawn on the wall line. */
+/** Two points the same, to rounding (segments' points are rounded to hundredths). */
+export const same = (p, q) => Math.abs(p[0] - q[0]) < 0.01 && Math.abs(p[1] - q[1]) < 0.01;
+
+export const DOOR_TEXTURE = "canvas/doors/small/Door_Wood_Walnut_H_1x1.webp";
+
 export function foundryWalls(floor, { px, ox, oy, S, scope, gen }) {
   const P = p => [Math.round(ox + p[0] * px), Math.round(oy + p[1] * px)];
   const E = S.EDGE_SENSE_TYPES, M = S.WALL_MOVEMENT_TYPES, D = S.WALL_DOOR_TYPES, DS = S.WALL_DOOR_STATES;
+  const doors = floor.openings.filter(o => o.kind === "door");
   return segments(floor).map(s => {
-    const c = [...P(s.a), ...P(s.b)], f = { flags: { [scope]: { gen, part: s.type } } };
-    if (s.type === "door") return { c, move: M.NORMAL, sight: E.NORMAL, light: E.NORMAL, sound: E.NORMAL, door: D.DOOR, ds: DS.CLOSED, ...f };
+    let c = [...P(s.a), ...P(s.b)];
+    const f = { flags: { [scope]: { gen, part: s.type } } };
+    if (s.type === "door") {
+      /* 0.3.1: Foundry draws the door, not the painting (Rhea's card, 2026-12-08: Google painted the smithy's pair outside the wall and the
+         house's doors as gaps, even with a clear leaf and a direct instruction). A swing door pivots on its wall's first point, so a leaf of a
+         pair starts at its outer jamb (the end it doesn't share with its partner): the two leaves meet in the middle and swing apart. */
+      const o = s.opening, mate = o?.pair ? doors.find(d => d !== o && d.pair === o.pair) : null;
+      const [a, b] = mate && [mate.a, mate.b].some(q => same(q, s.a)) ? [s.b, s.a] : [s.a, s.b];
+      c = [...P(a), ...P(b)];
+      /* Which way it opens: direction 1 swings the leaf's free end toward (-dy, dx) of the wall's run from a to b (seen live, 14.371).
+         An outside door opens into the building, as real ones do; an inside door keeps 1. So a pair, its leaves run opposite ways, opens
+         the same side. */
+      const dx = b[0] - a[0], dy = b[1] - a[1], mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const direction = roomAt(floor, mid[0] - dy * 0.5, mid[1] + dx * 0.5) ? 1 : -1;
+      return { c, move: M.NORMAL, sight: E.NORMAL, light: E.NORMAL, sound: E.NORMAL, door: D.DOOR, ds: DS.CLOSED,
+        animation: { type: "swing", texture: DOOR_TEXTURE, direction }, ...f };
+    }
     /* a window blocks movement and sound but not sight or light */
     if (s.type === "window") return { c, move: M.NORMAL, sight: E.NONE, light: E.NONE, sound: E.LIMITED, ...f };
     return { c, move: M.NORMAL, sight: E.NORMAL, light: E.NORMAL, sound: E.NORMAL, ...f };
@@ -335,13 +357,13 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
   const byId = new Map(floor.pieces.filter(p => p.id).map(p => [p.id, p]));
   const label = p => p.on ? `${p.label} on ${(byId.get(p.on)?.label ?? "a table").replace(/^an? /, "the ").replace(/ with .*/, "")}` : p.label;
   const roomLines = roomInventory(floor, pad, { short }).map(r => r.line);
-  /* doors: a pair of leaves is one doorway of two leaves */
+  /* doorways: a pair of leaves is one doorway, two squares wide */
   const doors = floor.openings.filter(o => o.kind === "door"), seenPair = new Set(), doorWords = [];
   for (const o of doors) {
     if (o.pair && seenPair.has(o.pair)) continue; if (o.pair) seenPair.add(o.pair);
     const leaves = o.pair ? doors.filter(d => d.pair === o.pair).length : 1, rs = roomsOf(floor, o), r = rs[0];
     const at = `in the ${sideOf(o, r)} wall of ${r.label}`;
-    doorWords.push(`${o.label ?? "a door"} ${at}${leaves > 1 ? `, a pair of ${count(leaves)} leaves each one square wide` : ""}`);
+    doorWords.push(`${(o.label ?? "a door").replace(/\bdoors?\b/gi, "doorway")} ${at}${leaves > 1 ? `, ${count(leaves)} squares wide` : ""}`);
   }
   const wins = floor.openings.filter(o => o.kind === "window"), winWords = floor.rooms.map(r => {
     const by = {}; for (const o of wins) if (roomsOf(floor, o)[0] === r) by[sideOf(o, r)] = (by[sideOf(o, r)] ?? 0) + 1;
@@ -357,15 +379,16 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
   const fires = floor.pieces.filter(p => p.glow).map(p => p.label.replace(/^an? /, "the ").replace(/ with .*/, ""));
   return [
     `Repaint this top-down render of a ${place.kind} (${place.condition ?? "lived in"}) as a finished, realistic painted fantasy battle map, seen straight from above with no perspective and no tilt.`,
-    "Keep the exact layout: every wall, door, window and piece stays exactly where it is, at the same size and shape. Straight things stay straight. Stone stays stone and wood stays wood.",
+    "Keep the exact layout: every wall, doorway, window and piece stays exactly where it is, at the same size and shape. Straight things stay straight. Stone stays stone and wood stays wood.",
     "WALL THICKNESS IS FIXED: every wall stays exactly as thin as the light grey band in the render. Do not thicken any wall and add no stone footing, ledge or skirting inside or outside it; the floor runs right up to the wall's band. Walls are fieldstone with timber, painted inside that band only.",
-    `Doors (${count(doors.length)} leaves, each one square wide, wooden, shut): ${doorWords.join("; ")}.`,
-    /* 0.3.1: Google left doors as gaps on one house and added a pair of doors outside a smithy's wall (Rhea, 2026-12-08) */
-    "Paint every door as a shut wooden plank door that fills its gap in the wall, where the dark leaf is in the render, no thicker than the wall: never an empty gap, never a door standing open, and nothing past the wall's outside or inside face (no porch, step, frame, awning or extra door; the path outside still runs up to it).",
+    `Doorways (${count(doorWords.length)}): ${doorWords.join("; ")}.`,
+    /* 0.3.1: Google painted a smithy's pair of doors outside its wall and a house's doors as gaps, even when told how (Rhea, 2026-12-08); so the
+       game draws every door itself, on the wall line, and the painting shows only the doorway (Rhea's card "Foundry draws the doors"). */
+    "The game draws its own door leaf in every doorway, so paint NO door anywhere: each doorway is an empty gap in the wall, exactly as wide as in the render, with a worn stone threshold across the wall's thickness and the floor running through it. Nothing in or around a doorway: no door leaf, open or shut, no frame, porch, step or awning; the path outside runs right up to the threshold.",
     `Windows (${count(wins.length)}, each one square wide, a wooden frame with glass, in the outside walls only): ${winWords.join("; ")}.`,
     `The rooms and everything standing in them, each with the centre of where the render already shows it (percent of the picture from the left edge and from the top edge${short ? ", written (across, down)" : ""}). This is the whole list. Paint each piece once, over its shape in the render, and nowhere else:`,
     ...roomLines,
-    `- Outside: grass, a dirt path to each outside door${outside.length ? `, ${outside.join(", ")}` : ""}.`,
+    `- Outside: grass, a dirt path to each outside doorway${outside.length ? `, ${outside.join(", ")}` : ""}.`,
     "Bare floor in the render is bare floor, and bare grass is bare grass. Paint nothing standing on the floor or the ground that is not in this list: no extra furniture, cabinets, crates, barrels or sacks. The only shadows are the small soft ones right under the listed pieces.",
     ...(bare.length ? [`Last time something was painted on bare floor. These spots are bare floor with nothing on them: ${bare.join("; ")}.`] : []),
     `Small things may lie only on top of these surfaces, and only things that belong there: ${surfaces.join("; ")}. The floors and walls may show wear: scuffs and footpaths${fires.length ? `, soot near ${fires.join(" and ")}` : ""}.`,
@@ -389,7 +412,7 @@ export function fixPrompt(place, floor = place.floors[0], { spots = [], missing 
     /* 0.2.0: pieces the look found missing from their own places (painted elsewhere, or not at all) */
     ...(missing.length ? ["These pieces of the list are not at their own places. Paint each one there, once, as the list says, and nowhere else:", ...missing.map(m => `- ${m.what}, centred about ${m.pct.x}% from the left and ${m.pct.y}% from the top`)] : []),
     ...(rooms.some(id => inv.some(r => r.id === id)) ? ["What these rooms hold, and where. Leave each of these where it is in the picture; if one of them is what stood on a named spot, put it back at its own place listed here:", ...inv.filter(r => rooms.includes(r.id)).map(r => r.line)] : []),
-    "Do not move, add or remove anything else. Every wall, door and window stays exactly as it is. No drawn lines, no text, no grid."
+    "Do not move, add or remove anything else. Every wall, doorway and window stays exactly as it is, and no door is painted in any doorway. No drawn lines, no text, no grid."
   ].join("\n");
 }
 

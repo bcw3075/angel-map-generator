@@ -1,16 +1,16 @@
 /* The photographer: builds a floor of the place model in 3D with three.js and photographs it from straight above
    (an orthographic camera, so walls fall exactly on the grid). The painter turns this into the finished look.
    0.1.1, the honest photograph (design doc, "The photograph"): the painter read every dark block of 0.1.0's photograph as furniture, so
-   light now comes from almost straight above with short soft shadows; doors are one-square leaves with a threshold; windows have a frame,
+   light now comes from almost straight above with short soft shadows; doors are empty one-square doorways with a threshold (Foundry draws the leaf); windows have a frame,
    a pane and a patch of daylight; each piece is shaped and drawn so it reads as what it is; every light has its fixture; and the picture is
    padded to the image model's ratio. Runs in any browser with WebGL; no Foundry globals, so the render test runs it as is. */
 import * as T from "./vendor/three.mjs";
-import { segments, SQ_FT, roomAt, padTo } from "./place.mjs";
+import { segments, SQ_FT, roomAt, padTo, same } from "./place.mjs";
 import { kindOf } from "./catalog.mjs";
 
 const WALL_H = { outer: 9, inner: 8 }, WALL_T = { outer: 1.4, inner: 0.9 };   /* feet */
 const COLORS = { grass: "#7f9d55", path: "#9b8462", earth: "#8a7558", planks: "#9a6b3f", stone: "#8c8a85",
-  wallTop: "#c9c1b4", wall: "#9e968a", door: "#5a3418", seam: "#2a1608", threshold: "#57524b", frame: "#7a5a3a", glass: "#6fb0d4", daylight: "#fff4c8" };
+  wallTop: "#c9c1b4", wall: "#9e968a", threshold: "#57524b", frame: "#7a5a3a", glass: "#6fb0d4", daylight: "#fff4c8" };
 
 /* a small seeded random, so the same model always makes the same picture */
 function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
@@ -148,7 +148,7 @@ export function buildScene(place, floor, doc = globalThis.document) {
     m.position.set((r.x + r.w / 2) * F, 0.05, (r.y + r.h / 2) * F); m.receiveShadow = true; scene.add(m);
   });
   /* walls, doors and windows from the cut segments */
-  const wallM = mat(COLORS.wall), topM = mat(COLORS.wallTop), doorM = mat(COLORS.door), seamM = mat(COLORS.seam), thM = mat(COLORS.threshold), frameM = mat(COLORS.frame), glassM = mat(COLORS.glass, { roughness: 0.15 });
+  const wallM = mat(COLORS.wall), topM = mat(COLORS.wallTop), thM = mat(COLORS.threshold), frameM = mat(COLORS.frame), glassM = mat(COLORS.glass, { roughness: 0.15 });
   /* the daylight patch fades out from the window, so it reads as light and never as a mat or a box */
   const dayC = doc.createElement("canvas"); dayC.width = 64; dayC.height = 64; { const g = dayC.getContext("2d"), gr = g.createLinearGradient(0, 0, 0, 64);
     gr.addColorStop(0, "rgba(255,244,200,0.55)"); gr.addColorStop(1, "rgba(255,244,200,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }
@@ -162,18 +162,19 @@ export function buildScene(place, floor, doc = globalThis.document) {
       /* solid walls run a half thickness past their ends so corners close */
       const L = len + t; along(L, t, h / 2, h, wallM); along(L, t, h + 0.1, 0.2, topM, { cast: false });
     } else if (s.type === "door") {
-      /* one leaf a square wide, shut, between its jambs (a pair shows the jambs' post between its leaves); a stone threshold under it, hidden from above by the leaf.
-         0.3.1 (Rhea, 2026-12-08: the house's doors came back as gaps, the smithy's as a pair stuck on outside): from above a leaf
-         half the wall's thickness read as a thin dark line, so Google guessed. The leaf is now the wall's full thickness, in dark wood that stands
-         apart from plank floors and the pale wall, with plank seams across it, so it reads as a door filling its gap, and nothing of it passes the wall's faces. */
+      /* an empty doorway with a stone threshold across the wall's thickness. 0.3.1 (Rhea, 2026-12-08, card "Foundry draws the doors"): Google
+         painted doors outside the wall or as gaps whatever the photograph showed, so the painting shows only the doorway and Foundry draws the
+         leaf on the wall line (place.mjs foundryWalls). A leaf here would only invite Google to paint one. */
       along(len, t, 0.15, 0.3, thM, { cast: false });
-      along(len - 0.3, t, 3.5, 7, doorM);
-      const seams = 4, step = (len - 0.3) / seams;
-      for (let i = 1; i < seams; i++) { const o = -((len - 0.3) / 2) + i * step;
-        scene.add(box(horiz ? 0.12 : t * 0.96, 0.06, horiz ? t * 0.96 : 0.12, seamM, cx + (horiz ? o : 0), 7.03, cz + (horiz ? 0 : o), { cast: false })); }
-      /* jambs at both ends keep the opening's edges crisp */
-      const jx = horiz ? len / 2 - 0.125 : 0, jz = horiz ? 0 : len / 2 - 0.125;
-      for (const sgn of [-1, 1]) scene.add(box(horiz ? 0.25 : t, h, horiz ? t : 0.25, wallM, cx + sgn * jx, h / 2, cz + sgn * jz));
+      /* jambs at both ends keep the opening's edges crisp; a pair's two halves are one open doorway, so no post where they meet */
+      const jx = horiz ? len / 2 - 0.125 : 0, jz = horiz ? 0 : len / 2 - 0.125, o = s.opening;
+      const mate = o?.pair ? floor.openings.find(d => d !== o && d.kind === "door" && d.pair === o.pair) : null;
+      const shared = q => mate && [mate.a, mate.b].some(m => same(m, q));
+      for (const sgn of [-1, 1]) {
+        /* sgn -1 is the end nearer the smaller coordinate */
+        const end = (horiz ? s.a[0] < s.b[0] : s.a[1] < s.b[1]) === (sgn < 0) ? s.a : s.b;
+        if (!shared(end)) scene.add(box(horiz ? 0.25 : t, h, horiz ? t : 0.25, wallM, cx + sgn * jx, h / 2, cz + sgn * jz));
+      }
     } else {
       /* a window: low wall, a light frame across the wall's whole thickness, a wide pane, and daylight on the floor inside */
       along(len, t, 1.5, 3, wallM);
