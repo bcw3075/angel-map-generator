@@ -6,6 +6,7 @@ import { ID, FLAG } from "./ids.mjs";
 import { requestPaint, upload } from "./writer.mjs";
 import { padTo, roomAt } from "./place.mjs";
 import { settle } from "./progress.mjs";
+import { paintedDoors } from "./doors.mjs";
 import { loadCropped, judgePixels, needsRepaint, fixSpots, LIMITS, judgeLook, lookSpots, lookPrompt, changedPieces, CHANGE } from "./check.mjs";
 
 const STALE_MS = 15 * 60 * 1000;   /* an ask nobody answered in 15 minutes is left alone */
@@ -206,6 +207,9 @@ export async function afterPaint(scene) {
       } catch (e) { check.repaintFailed = String(e.message).slice(0, 200); }
     }
     await scene.update({ [`flags.${ID}.paint.check`]: check, [`flags.${ID}.${FLAG}.floors.${p.floor}.painted`]: keep });
+    /* 0.3.1: the doors Foundry draws take their colour from the painting that was kept (doors.mjs) */
+    try { const kept = keepFirst ? (await loadCropped(p.first.path, place, null)).canvas : canvas; await paintedDoors(scene, p.floor, kept, p.seq); }
+    catch (e) { console.warn(`${ID} | the door picture`, e); ui.notifications.warn(`${scene.name}: the doors keep Foundry's own picture (${e.message}).`); }
     if (check.repaintFailed) { ui.notifications.warn(`${scene.name}: ${j.runs} doubtful squares${major ? ` and ${major} piece(s) added or moved` : ""}, and the repaint couldn't be asked (${check.repaintFailed}); this painting is kept.${doors}`); return check; }
     const lookWords = looked ? (major ? ` The look found ${major} piece(s) added or moved.` : " The look found nothing added or moved.") : ` (${check.look.none}.)`;
     const lostWords = lost.length ? ` It changed ${lost.map(x => x.label).join(", ")} without being asked, each counted as ${CHANGE.lost / 4} pieces lost.` : compared?.error ? ` (The repaint couldn't be compared with the first painting: ${compared.error}.)` : "";

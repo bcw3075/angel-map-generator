@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+import { doorColour, DOOR_FALLBACK } from "../../scripts/doors.mjs";
 import { standing, testSmithy, segments, problems, foundryWalls, foundryLights, paintPrompt, aspectOf, wallOf, placementProblems, deadSpace, whereIn, padTo, useZones, fixPrompt, roomInventory, DOOR_TEXTURE, roomAt } from "../../scripts/place.mjs";
 import { bareSquares, judgePixels, needsRepaint, bareWords, fixSpots, SAMPLE, LIMITS, lookPrompt, judgeLook, lookSpots, LOOK, pieceNamed, changedPieces, CHANGE } from "../../scripts/check.mjs";
 import { stageOf, doneWords, EXPECT } from "../../scripts/progress.mjs";
@@ -71,6 +72,14 @@ t("pl-3 Foundry walls", () => {
   assert.deepEqual(pair.map(w => w.animation.direction).sort(), [-1, 1], "a pair's leaves run opposite ways, so they open the same side");
   assert.ok(ws.every(w => w.c.every(Number.isInteger)));
   assert.ok(ws.every(w => w.c[0] >= 200 && w.c[2] <= 200 + 2000 && w.c[1] >= 160 && w.c[3] <= 160 + 1600 && w.c[2] >= 200 && w.c[3] >= 160));
+});
+t("dr-1 the door's colour: the median brown near the doors, darkened; the fallback with too few", () => {
+  const w = 40, h = 20, px = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) { const x = i % w, brown = x < 20; px.set(brown ? [x % 2 ? 120 : 100, 80, 50, 255] : [90, 140, 70, 255], i * 4); }
+  /* a door on the line y = 10 from x 5 to 15, reach 5: brown pixels on both sides of the median red (100 and 120) */
+  const c = doorColour(px, w, h, [[5, 10, 15, 10]], 5);
+  assert.deepEqual(c.slice(1), [Math.round(80 * 0.78), Math.round(50 * 0.78)]); assert.ok(c[0] === Math.round(100 * 0.78) || c[0] === Math.round(120 * 0.78));
+  assert.deepEqual(doorColour(px, w, h, [[30, 10, 35, 10]], 2), DOOR_FALLBACK, "green grass only: the fallback");
 });
 t("pl-3 Foundry lights by Pathfinder's sizes", () => { const ls = foundryLights(floor, { px: 100, ox: 0, oy: 0, scope: "mod", gen: "ground" }); assert.equal(ls.length, 4); assert.ok(ls.every(l => l.config.dim > l.config.bright && l.flags.mod.gen === "ground")); assert.equal(ls.find(l => l.flags.mod.part === "forge").config.animation.type, "torch");
   const by = k => ls.filter(l => l.flags.mod.part === k).map(l => [l.config.bright, l.config.dim]);

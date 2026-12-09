@@ -29,6 +29,7 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | brief | `docs/features/brief.md` | scripts/brief.mjs | 9 |
 | check | `docs/features/check.md` | scripts/check.mjs | 8 |
 | describe | `docs/features/describe.md` | scripts/describe.mjs | 3 |
+| doors | `docs/features/doors.md` | scripts/doors.mjs | 2 |
 | furnish | `docs/features/furnish.md` | scripts/furnish.mjs | 3 |
 | module | `docs/features/module.md` | scripts/main.mjs, scripts/ids.mjs, module.json, tools/test/unit.mjs, tools/setup/calendar-off.js | 4 |
 | paint | `docs/features/paint.md` | scripts/paint.mjs | 5 |
