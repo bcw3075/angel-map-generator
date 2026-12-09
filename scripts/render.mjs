@@ -154,26 +154,35 @@ export function buildScene(place, floor, doc = globalThis.document) {
     gr.addColorStop(0, "rgba(255,244,200,0.55)"); gr.addColorStop(1, "rgba(255,244,200,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }
   const dayTex = new T.CanvasTexture(dayC);
   const dayM = new T.MeshBasicMaterial({ map: dayTex, transparent: true, depthWrite: false });
+  /* the ends of every doorway: a wall stops there flush, so the gap in the photograph is the door's full square (0.3.1) */
+  /* only a doorway in the same wall run counts: a door starting at a corner leaves the wall across it running on to close the corner */
+  const doorEnds = segments(floor).filter(x => x.type === "door").flatMap(x => [[x.a, x.wall], [x.b, x.wall]]);
+  const atDoor = (q, wi) => doorEnds.some(([d, w]) => w === wi && same(d, q));
   for (const s of segments(floor)) {
     const ax = s.a[0] * F, az = s.a[1] * F, bx = s.b[0] * F, bz = s.b[1] * F, len = Math.hypot(bx - ax, bz - az), horiz = Math.abs(bz - az) < 1e-6;
     const t = WALL_T[s.kind] ?? 1, h = WALL_H[s.kind] ?? 8, cx = (ax + bx) / 2, cz = (az + bz) / 2;
     const along = (L, across, y, hh, m, opts) => scene.add(box(horiz ? L : across, hh, horiz ? across : L, m, cx, y, cz, opts));
     if (s.type === "wall") {
-      /* solid walls run a half thickness past their ends so corners close */
-      const L = len + t; along(L, t, h / 2, h, wallM); along(L, t, h + 0.1, 0.2, topM, { cast: false });
+      /* solid walls run a half thickness past their ends so corners close, except at a doorway: 0.3.1 (Rhea, 2026-12-08, 9:58 PM, "make sure
+         the door fits the width, there is a big gap here"): running into the doorway the walls left a gap 3.6 ft wide for a 5 ft door, and
+         Google painted the opening its own width, once half again too wide. Now the gap is exactly the door's square. */
+      const ea = atDoor(s.a, s.wall) ? 0 : t / 2, eb = atDoor(s.b, s.wall) ? 0 : t / 2, L = len + ea + eb, sh = (eb - ea) / 2;
+      const ux = (bx - ax) / (len || 1), uz = (bz - az) / (len || 1);
+      for (const [y, hh, m, o] of [[h / 2, h, wallM, {}], [h + 0.1, 0.2, topM, { cast: false }]])
+        scene.add(box(horiz ? L : t, hh, horiz ? t : L, m, cx + ux * sh, y, cz + uz * sh, o));
     } else if (s.type === "door") {
       /* an empty doorway with a stone threshold across the wall's thickness. 0.3.1 (Rhea, 2026-12-08, card "Foundry draws the doors"): Google
          painted doors outside the wall or as gaps whatever the photograph showed, so the painting shows only the doorway and Foundry draws the
          leaf on the wall line (place.mjs foundryWalls). A leaf here would only invite Google to paint one. */
       along(len, t, 0.15, 0.3, thM, { cast: false });
-      /* jambs at both ends keep the opening's edges crisp; a pair's two halves are one open doorway, so no post where they meet */
+      /* timber jambs at both ends mark the opening's edges (0.3.1: in the frame's dark wood, so the painter sees where the doorway stops); a pair's two halves are one open doorway, so no post where they meet */
       const jx = horiz ? len / 2 - 0.125 : 0, jz = horiz ? 0 : len / 2 - 0.125, o = s.opening;
       const mate = o?.pair ? floor.openings.find(d => d !== o && d.kind === "door" && d.pair === o.pair) : null;
       const shared = q => mate && [mate.a, mate.b].some(m => same(m, q));
       for (const sgn of [-1, 1]) {
         /* sgn -1 is the end nearer the smaller coordinate */
         const end = (horiz ? s.a[0] < s.b[0] : s.a[1] < s.b[1]) === (sgn < 0) ? s.a : s.b;
-        if (!shared(end)) scene.add(box(horiz ? 0.25 : t, h, horiz ? t : 0.25, wallM, cx + sgn * jx, h / 2, cz + sgn * jz));
+        if (!shared(end)) scene.add(box(horiz ? 0.25 : t, h, horiz ? t : 0.25, frameM, cx + sgn * jx, h / 2, cz + sgn * jz));
       }
     } else {
       /* a window: low wall, a light frame across the wall's whole thickness, a wide pane, and daylight on the floor inside */
