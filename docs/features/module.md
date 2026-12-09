@@ -14,8 +14,9 @@ The module itself: its setting, its hooks, the left-bar button and the API other
 - **0.1.0 builds one fixed test building** (the approved build cut): a smithy with the smith's home, not a tavern (Rhea: "I highly doubt I'll ever really need many taverns").
 
 ## How it works
-- `init`: the world setting `paintSize` ("1K" or "2K"; shown), and `paintGrant` (hidden, an Object): the GM's override of the bridge's hourly painting limit, written only by a GM's press (paint.mjs).
+- `init`: the world setting `paintSize` ("1K" or "2K"; shown), and `paintGrant` (hidden, an Object): the GM's override of the bridge's hourly painting limit, written only by a GM's press (paint.mjs); and `describeAsk` (hidden, an Object), the dialog's plain-words reading (describe.mjs).
 - `setup`: registers the `getSceneControlButtons` handler then, so it runs after every module's top-level handlers and finds Survey Sheet's `lythara` group when it is there (a top-level handler would run first: modules load in id order). Without that group it makes its own on the notes layer, with a plain Select tool active, so opening the group builds nothing.
+- The build dialog's "Describe it" box and its "Fill the form from my words" button are wired in DialogV2's `render` callback (`wireDescribe`): the reading sets only the selects it read and says what it did under the button (describe.mjs).
 - `ready`: on GM pages, `expireAsks` every minute (it acts only on the active GM's page), and `checkLeftovers` once (a painting that came back while the asking GM's page was away is checked now).
 - The button (GM only) opens a dialog: build the test building, with a tick box to paint it; the cost line follows the setting.
 - `updateScene`: when the paint flag changed, the progress panel first (`track`, 0.2.1; see the progress feature), then tells each GM page how a painting went (`noticePaint`); `deleteScene` drops the scene's card. `ready` also shows work still running (`trackAll`).

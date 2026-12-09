@@ -7,6 +7,7 @@ import { bareSquares, judgePixels, needsRepaint, bareWords, fixSpots, SAMPLE, LI
 import { stageOf, doneWords, EXPECT } from "../../scripts/progress.mjs";
 import { KINDS, kindOf } from "../../scripts/catalog.mjs";
 import { furnish, furnishProblems, reachable, smithyShell, houseShell, shopShell, PURPOSES } from "../../scripts/furnish.mjs";
+import { describeSystem, readAnswer } from "../../scripts/describe.mjs";
 import { placeFromBrief, shellFromBrief, briefProblems, wallsOf, normalBrief, BUILDINGS as BKINDS, SIZES as BSIZES, MEANS as BMEANS, ROOMS as BROOMS } from "../../scripts/brief.mjs";
 
 let n = 0; const t = (name, f) => { try { f(); n++; } catch (e) { console.error(`FAIL: ${name}`); throw e; } };
@@ -394,5 +395,19 @@ t("pl-8 a long piece list goes in the short form; one that fits keeps the long",
   const big = placeFromBrief({ kind: "house", size: "large", means: "grand", seed: 11 }), sp = paintPrompt(big);
   assert.ok(sp.length <= 8000); assert.match(sp, /written \(across, down\)/); assert.match(sp, /\(\d+%, \d+%\)/);
   const small = paintPrompt(place); assert.match(small, /% across and \d+% down/); assert.doesNotMatch(small, /written \(across, down\)/);
+});
+t("dc-1 the reading's prompt names every choice, and an answer fills only values the form has", () => {
+  const sys = describeSystem();
+  for (const k of [...Object.keys(BKINDS), ...Object.keys(BSIZES), ...Object.keys(BMEANS), "kept", "worn", "abandoned"]) assert.ok(sys.includes(`"${k}"`), k);
+  assert.ok(sys.length < 30000);
+  const ok = readAnswer({ kind: "Smithy", size: "small", means: "humble", condition: "worn", notes: " No cellar. " });
+  assert.deepEqual(ok, { values: { kind: "smithy", size: "small", means: "humble", condition: "worn" }, notes: "No cellar.", unread: [] });
+  const part = readAnswer({ kind: "shop", size: "huge", means: "rich", condition: "kept" });
+  assert.deepEqual(part.values, { kind: "shop", condition: "kept" }); assert.deepEqual(part.unread, ["size", "means"]);
+  assert.match(readAnswer({ kind: "tavern", size: "small" }).error, /no building/);
+  assert.match(readAnswer({ none: "That is a dragon." }).error, /dragon/);
+  assert.ok(readAnswer(null).error && readAnswer("smithy").error && readAnswer([]).error);
+  assert.equal(readAnswer({ kind: "fixed:smithy" }).error !== undefined, true);   /* the fixed test buildings are not the reading's to pick */
+  assert.equal(readAnswer({ kind: "__proto__" }).error !== undefined, true);
 });
 console.log(`unit: ${n} passed`);

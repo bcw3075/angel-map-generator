@@ -1,0 +1,32 @@
+---
+feature: describe
+files: [scripts/describe.mjs]
+functions: []
+dependsOn: [brief, module]
+since: 0.3.0
+---
+"Describe it": in the build dialog the GM writes the building in plain words, presses "Fill the form from my words", and Claude, through the bridge's API worker, reads them into the form's choices (kind, size, means, condition). The GM checks the filled-in form, then presses Build.
+
+## Decisions
+- **Describe it, Claude fills the form** (Rhea, 2026-12-08, 6:48 PM, decision card, over Angel's "the form now, words later"): she types what she wants; Claude turns it into the form's choices; she checks the form; then it builds. About a cent a reading.
+- **It only fills the form, never builds** (Angel's): what Claude read is shown in the form before anything is made, so a misreading costs a glance, not a scene and a painting.
+- **Through the bridge's API worker, with Rhea's Claude API key** (Angel's): the key stays in the bridge's config on the server; the module writes the ask and its own prompt to a world setting and the worker answers it (bridge 0.9.0). Sonnet: the reading is a short matching job, and the GM checks every value.
+- **Only the form's values** (Angel's): an answer's value the form doesn't have is dropped and named; a kind the form doesn't have is an error in words. The fixed test buildings are not offered to the reading.
+- **What the words ask that the form can't do is said, not guessed** (Angel's): a second floor, a cellar, another kind of building or a room the size doesn't give come back as a short note under the button. Choosing rooms one by one is not in 0.3.0.
+
+## How it works
+- `describeSystem()` builds the prompt from brief.mjs's own tables (each kind's rooms by size, the sizes, means and conditions), so a new kind or room shows in the prompt with no second list.
+- `describe(text)` on a GM's page writes `{ seq, state: "waiting", text, system, model, user, at }` to the hidden world setting `describeAsk` and waits up to 120 s for the setting's change (the bridge's three tries of 30 s fit inside); on giving up it marks the ask expired; `pending()` and `answer()` run on the bridge's page (the module API's `describe` entry). An ask older than the wait (on the server's clock, `game.time.serverTime`) is never read. The answer drops the words and prompt from the setting, which every page, players' included, receives. One ask at a time in the world: a newer ask replaces an older one, whose dialog then says so after its wait.
+- `readAnswer()` turns the answer into `{ values, notes, unread }` or `{ error }`; the dialog sets only the selects in `values` and says what it filled, what it couldn't read and the note.
+
+## Checks
+- (dc-1) {unit} The prompt names every kind, size, means and condition; an answer fills only values the form has (case ignored), names the rest, and refuses no building, an unknown kind, a fixed test building and a non-object.
+- (dc-2) {live} As Angel in PF2 Test, plain words typed in the dialog fill the four choices sensibly within seconds, with a short note when they ask for something the form can't do; Build then builds from the filled form.
+- (dc-3) {live} Words that describe no building come back as an error in words in the dialog, and nothing is filled or built.
+
+## Traps
+- A world setting reaches every client, players' too: keep the GM's words in it only while they wait.
+- DialogV2's `render` callback can run more than once: mark the wired button so one press makes one paid reading.
+
+## Open items
+- Rooms picked one by one from the words (more bedrooms, a kitchen in a medium house) need the brief to take a room list first.

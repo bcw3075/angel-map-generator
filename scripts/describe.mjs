@@ -1,0 +1,91 @@
+/* "Describe it" (0.3.0, Rhea's choice 2026-12-08): the GM writes the building in plain words, Claude reads them into the build dialog's
+   choices through the bridge's API worker (bridge 0.9.0), and the GM checks the filled-in form before pressing Build.
+   The ask is one world setting (`describeAsk`) that a GM's page writes; the bridge's own page reads it (`pending`) and writes the answer
+   (`answer`), whose change reaches the asking page through the setting's onChange. Nothing is built from an answer: it only fills the form,
+   and only with values the form has (`readAnswer`). */
+import { ID } from "./ids.mjs";
+import { BUILDINGS, SIZES, MEANS, CONDITIONS, ROOMS } from "./brief.mjs";
+
+export const SETTING = "describeAsk";
+export const WAIT_MS = 120000;         /* the dialog gives up after this; the bridge gives a reading three tries of 30 s and two pauses, about 105 s */
+const STALE_MS = WAIT_MS;              /* an ask older than this is never read: the dialog that made it has given up (review 4) */
+const now = () => game.time?.serverTime ?? Date.now();   /* the server's clock on every page, so the asking GM's and the bridge's clocks can't disagree (review 6) */
+export const TEXT_MAX = 1500;
+
+const roomName = r => (typeof r === "string" ? ROOMS[r].label : r.label ?? ROOMS[r.purpose].label).replace(/ \(.*\)$/, "").replace(/^the /, "");
+const roomsOf = s => [...s.front, ...s.back.flat()].map(roomName).join(", ") + (s.hall ? ", and a hallway" : "");
+
+/** The system prompt: the form's choices, each with what it makes, and the answer's shape. Built from the module's own tables. */
+export function describeSystem() {
+  const kinds = Object.entries(BUILDINGS).map(([k, b]) => `- "${k}": ${b.label}. Rooms by size: ${Object.entries(b.sizes).map(([s, v]) => `${s}: ${roomsOf(v)}`).join("; ")}.`).join("\n");
+  return `You fill in a form that builds one ground-floor building for a fantasy tabletop game map. A game master describes the building in plain words (speech to text, so words may be misheard). Pick the form's values that best match. You cannot add rooms, floors or anything the form has no choice for.
+
+The form's choices:
+kind (what building):
+${kinds}
+size: ${Object.keys(SIZES).map(k => `"${k}"`).join(", ")} (the room lists above).
+means (the owner's wealth, which sets room sizes, windows and the painting's look): ${Object.entries(MEANS).map(([k, v]) => `"${k}"`).join(", ")}.
+condition: ${Object.entries(CONDITIONS).map(([k, v]) => `"${k}" (${v.words})`).join(", ")}.
+
+Rules:
+- Pick the kind whose purpose fits best (a forge or blacksmith is "smithy"; a store, trader or general goods is "shop"; a home, cottage or farmhouse is "house").
+- Pick the size from how big it sounds or how many rooms are asked for; with no hint, "medium". Means: with no hint, "humble". Condition: with no hint, "kept"; ruined, deserted or empty is "abandoned"; shabby, old or run-down but lived in is "worn".
+- In "notes", say in one or two short plain sentences what in the words the form can't do (for example a second floor, a cellar, a kind of building it doesn't have, a room the size doesn't give), or "" when everything fits.
+- If the words describe no building at all, answer {"none": "why, in one sentence"}.
+
+Answer with one JSON object and nothing else:
+{"kind": "...", "size": "...", "means": "...", "condition": "...", "notes": "..."}`;
+}
+
+/** An answer, checked against the form: `{ values: { kind, size, means, condition }, notes, unread: [fields] }` or `{ error }`.
+    A field with a value the form doesn't have is left out (the form keeps what it had) and named in `unread`. */
+export function readAnswer(a) {
+  if (!a || typeof a !== "object" || Array.isArray(a)) return { error: "Claude's answer wasn't a reading of the form." };
+  if (typeof a.none === "string") return { error: `Claude couldn't read a building in that: ${a.none.slice(0, 300)}` };
+  const tables = { kind: BUILDINGS, size: SIZES, means: MEANS, condition: CONDITIONS }, values = {}, unread = [];
+  for (const [f, table] of Object.entries(tables)) { const v = String(a[f] ?? "").trim().toLowerCase(); if (Object.hasOwn(table, v)) values[f] = v; else unread.push(f); }
+  if (!values.kind) return { error: "Claude's answer named no building the form has." };
+  return { values, notes: typeof a.notes === "string" ? a.notes.trim().slice(0, 500) : "", unread };
+}
+
+/* ---------- in Foundry ---------- */
+export function registerDescribe() {
+  game.settings.register(ID, SETTING, { scope: "world", config: false, type: Object, default: {}, onChange: v => { const w = waiting.get(v?.seq); if (w && v?.state !== "waiting") { waiting.delete(v.seq); w(v); } } });
+}
+const waiting = new Map();
+
+/** On a GM's page: asks for a reading of `text`. Resolves to readAnswer's shape plus `cost`, or `{ error }`; never throws. */
+export async function describe(text) {
+  const words = String(text ?? "").trim().slice(0, TEXT_MAX);
+  if (!words) return { error: "Write what you'd like first." };
+  if (!game.user.isGM) return { error: "Only a GM can ask." };
+  const seq = Date.now();
+  const done = new Promise(res => { waiting.set(seq, res); setTimeout(() => { if (waiting.delete(seq)) res(null); }, WAIT_MS); });
+  try { await game.settings.set(ID, SETTING, { seq, state: "waiting", text: words, system: describeSystem(), model: "sonnet", user: game.user.id, at: now() }); }
+  catch (e) { waiting.delete(seq); return { error: `The ask couldn't be saved: ${e.message}` }; }
+  const v = await done;
+  if (!v) {
+    /* given up: the ask is closed, so a bridge that comes back late doesn't pay for a reading nobody hears (review 4) */
+    const a = game.settings.get(ID, SETTING); if (a?.seq === seq && a.state === "waiting") await game.settings.set(ID, SETTING, { ...a, text: null, system: null, state: "expired" }).catch(() => {});
+    return { error: "No answer from the bridge in two minutes. Is the Foundry bridge running (0.9.0 or later, with its Claude API key)? A newer reading from another GM also replaces this one." };
+  }
+  if (v.meta?.failed) return { error: `The bridge couldn't read it: ${String(v.meta.failed).slice(0, 300)}` };
+  return { ...readAnswer(v.answer), cost: v.meta?.cost ?? null };
+}
+
+/** On the bridge's page: the waiting ask, if there is one it hasn't taken (`skip`: seqs as strings). */
+export function pending(skip = []) {
+  const a = game.settings.get(ID, SETTING);
+  if (a?.state !== "waiting" || !Number.isFinite(a.seq) || skip.includes(String(a.seq)) || now() - (a.at ?? 0) > STALE_MS) return null;
+  return { seq: a.seq, model: a.model, system: a.system, text: a.text };
+}
+
+/** On the bridge's page: the answer, written back to the setting for the asking page. Only the ask now waiting is answered. */
+export async function answer(seq, result, meta = {}) {
+  const a = game.settings.get(ID, SETTING);
+  if (a?.seq !== seq || a.state !== "waiting") return { state: "gone" };
+  const m = { by: meta.by ?? null, model: meta.model ?? null, cost: Number.isFinite(meta.cost) ? meta.cost : null, seconds: meta.seconds ?? null, ...(meta.failed ? { failed: String(meta.failed).slice(0, 500) } : {}) };
+  /* the words and prompt are dropped once read: world settings reach every page, players' too (review 7) */
+  await game.settings.set(ID, SETTING, { ...a, text: null, system: null, state: meta.failed ? "failed" : "answered", answer: meta.failed ? null : result, meta: m, done: Date.now() });
+  return { state: meta.failed ? "failed" : "answered" };
+}

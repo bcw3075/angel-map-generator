@@ -7,6 +7,7 @@ import { placeFromBrief, shellFromBrief, briefProblems, normalBrief, BUILDINGS a
 import { track, trackAll, forget, local } from "./progress.mjs";
 import { pending, answer, noticePaint, showPhoto, expireAsks, afterPaint, checkLeftovers, grantMore, liveGrant, requestLook, lookAnswer } from "./paint.mjs";
 import { judgePixels, bareSquares, judgeLook } from "./check.mjs";
+import { registerDescribe, describe, describeSystem, readAnswer, pending as describePending, answer as describeAnswer, TEXT_MAX } from "./describe.mjs";
 
 const OWN_GROUP = "angelMapGenerator";
 
@@ -15,6 +16,7 @@ Hooks.once("init", () => {
     scope: "world", config: true, type: String, choices: { "1K": "1K (cheaper)", "2K": "2K (sharper)" }, default: "1K" });
   /* the GM's override of the bridge's hourly painting limit (paint.mjs `grantMore`); written only by a GM's press */
   game.settings.register(ID, "paintGrant", { scope: "world", config: false, type: Object, default: {} });
+  registerDescribe();
 });
 
 /* The buttons: in Survey Sheet's "Lythara Maps" group when that is there, else in a group of our own.
@@ -54,6 +56,10 @@ async function buildDialog() {
   const data = await foundry.applications.api.DialogV2.input({
     window: { title: "Angel's Map Generator" }, position: { width: 520 },
     content: `<p>Build a building as a new scene in the "Angel's Map Generator" folder: the rooms, doors and windows, the furniture, the 3D photograph, walls and lights.</p>
+      <label style="display:block;margin:.3em 0">Describe it in your own words (optional)
+        <textarea name="words" rows="3" maxlength="${TEXT_MAX}" style="width:100%" placeholder="For example: a run-down little blacksmith's forge with a room out back">${foundry.utils.escapeHTML(L.words ?? "")}</textarea></label>
+      <div style="${row}"><button type="button" data-amg-describe style="flex:0 0 auto;width:auto">Fill the form from my words</button> <span style="opacity:.7">(Claude reads them through the bridge, about a cent; check the form after)</span></div>
+      <p data-amg-said style="margin:.3em 0;display:none"></p>
       <label style="${row}">Building <select name="kind">${opt(KINDS, L.kind)}<optgroup label="The fixed test buildings (0.2.0)">${Object.entries(BUILDINGS).map(([k, b]) => `<option value="fixed:${k}"${`fixed:${k}` === L.kind ? " selected" : ""}>${b.label}</option>`).join("")}</optgroup></select></label>
       <label style="${row}">Size <select name="size">${opt(SIZES, L.size)}</select></label>
       <label style="${row}">The owner's means <select name="means">${opt(MEANS, L.means)}</select></label>
@@ -61,10 +67,10 @@ async function buildDialog() {
       <label style="${row}">Layout number <input type="number" name="seed" value="${L.seed}" min="1" step="1" style="width:5em"> <span style="opacity:.7">(the same choices and number always give the same building; another number gives another sensible layout)</span></label>
       <label style="${row}"><input type="checkbox" name="paint"${L.paint ? " checked" : ""}> Paint it in the finished style (about ${cents} cents, through the bridge, ${size}; the painting is checked against the model, and painted once more if something was added)</label>
       <p style="opacity:.7;margin:.3em 0">Size, means and condition don't change the fixed test buildings.</p>`,
-    ok: { label: "Build" }, rejectClose: false });
+    ok: { label: "Build" }, rejectClose: false, render: (event, dialog) => wireDescribe(dialog.element) });
   if (!data) return;
   const seed = Math.max(1, Math.round(Number(data.seed) || 1));
-  lastBrief = { kind: data.kind, size: data.size, means: data.means, condition: data.condition, seed, paint: !!data.paint };
+  lastBrief = { kind: data.kind, size: data.size, means: data.means, condition: data.condition, seed, paint: !!data.paint, words: String(data.words ?? "") };
   let place, what;
   if (String(data.kind).startsWith("fixed:")) { const b = BUILDINGS[data.kind.slice(6)] ?? BUILDINGS.smithy; place = b.make(seed); what = b.label.replace(/ \(.*\)$/, ""); }
   else {
@@ -83,6 +89,27 @@ async function buildDialog() {
   const end = local(what, "Building the 3D model and its photograph, then uploading it");
   let r; try { r = await buildPlace(place, { paint: !!data.paint, size }); end(); } catch (e) { end(e); throw e; }
   ui.notifications.info(`Built "${r.name}": ${r.walls} walls, ${r.lights} lights.${data.paint ? " The painting is on its way: the panel at the top shows each step until it is done." : ""}`);
+}
+
+/* the dialog's "Fill the form from my words": the reading fills only the choices it read; what the words asked that the form can't do is said */
+function wireDescribe(el) {
+  const btn = el?.querySelector("[data-amg-describe]"), said = el?.querySelector("[data-amg-said]");
+  if (!btn || !said || btn.dataset.wired) return;   /* a second render must not add a second listener: one press, one paid reading (review 8) */
+  btn.dataset.wired = "1";
+  const say = (text, bad = false) => { said.textContent = text; said.style.display = text ? "" : "none"; said.style.color = bad ? "var(--color-level-error, #c33)" : ""; };
+  btn.addEventListener("click", async () => {
+    const words = el.querySelector("textarea[name=words]")?.value ?? "";
+    btn.disabled = true; const label = btn.textContent; btn.textContent = "Reading..."; say("");
+    try {
+      const r = await describe(words);
+      if (r.error) return say(r.error, true);
+      for (const [f, v] of Object.entries(r.values)) { const sel = el.querySelector(`select[name=${f}]`); if (sel) sel.value = v; }
+      const v = r.values, parts = [`Filled in: ${[KINDS[v.kind]?.label, SIZES[v.size], MEANS[v.means]?.label, CONDITIONS[v.condition]?.label].filter(Boolean).join(", ")}.`];
+      if (r.unread.length) parts.push(`Not read, so left as it was: ${r.unread.join(", ")}.`);
+      if (r.notes) parts.push(r.notes);
+      say(parts.join(" "));
+    } finally { btn.disabled = false; btn.textContent = label; }
+  });
 }
 
 Hooks.on("updateScene", (scene, changed) => {
@@ -104,6 +131,8 @@ Hooks.once("ready", () => {
     testPlace: testSmithy, problems, paintPrompt,
     /* 0.3.0: a building from a brief ({ kind, size, means, condition, seed }); `build(api.fromBrief(b))` builds it */
     fromBrief: placeFromBrief, shellFromBrief, briefProblems, kinds: { buildings: KINDS, sizes: SIZES, means: MEANS, conditions: CONDITIONS },
+    /* "describe it": the GM's words read by the bridge's API worker into the form's choices (bridge 0.9.0) */
+    describe: { ask: describe, pending: describePending, answer: describeAnswer, system: describeSystem, read: readAnswer },
     furnish, furnishProblems, shells: { smithy: () => smithyShell(testSmithy()), house: houseShell, shop: shopShell }, buildings: Object.fromEntries(Object.entries(BUILDINGS).map(([k, b]) => [k, b.make])),
     build: (place = testSmithy(), opts = {}) => buildPlace(place, opts),
     paint: {
