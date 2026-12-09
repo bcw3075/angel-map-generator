@@ -360,6 +360,8 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     "Keep the exact layout: every wall, door, window and piece stays exactly where it is, at the same size and shape. Straight things stay straight. Stone stays stone and wood stays wood.",
     "WALL THICKNESS IS FIXED: every wall stays exactly as thin as the light grey band in the render. Do not thicken any wall and add no stone footing, ledge or skirting inside or outside it; the floor runs right up to the wall's band. Walls are fieldstone with timber, painted inside that band only.",
     `Doors (${count(doors.length)} leaves, each one square wide, wooden, shut): ${doorWords.join("; ")}.`,
+    /* 0.3.1: Google left doors as gaps on one house and added a pair of doors outside a smithy's wall (Rhea, 2026-12-08) */
+    "Paint every door as a shut wooden plank door that fills its gap in the wall, where the dark leaf is in the render, no thicker than the wall: never an empty gap, never a door standing open, and nothing past the wall's outside or inside face (no porch, step, frame, awning or extra door; the path outside still runs up to it).",
     `Windows (${count(wins.length)}, each one square wide, a wooden frame with glass, in the outside walls only): ${winWords.join("; ")}.`,
     `The rooms and everything standing in them, each with the centre of where the render already shows it (percent of the picture from the left edge and from the top edge${short ? ", written (across, down)" : ""}). This is the whole list. Paint each piece once, over its shape in the render, and nowhere else:`,
     ...roomLines,

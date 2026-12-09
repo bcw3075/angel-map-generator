@@ -8,6 +8,7 @@ since: 0.1.0
 The place model: a built place as plain data, and everything derived from it (wall pieces, Foundry walls and lights, the paint prompt).
 
 ## Decisions
+- **Every door painted shut and flush** (0.3.1, same note of Rhea's): the prompt says each door is a shut plank door filling its gap, no thicker than the wall, never an empty gap or open, and nothing past either face of the wall (no porch, step, frame, awning or extra door).
 - **The model is the truth** (Rhea, 2026-12-06, 12:12 AM, on sample G): walls, doors, windows, lights, stairs and cover come from the model, never from the painting.
 - **Rules from the Dungeon Alchemist study** (design doc): windows one square, outside walls only, mirrored; a wider front door; lamps a third of a square off the wall; hearths with their chimney outside; every room reachable from a front door, checked before anything is written.
 - **Realism above all** (Rhea, 2026-12-06, 11:43 AM: "things should be there that make sense for that setting"): every piece of the test building is there because a village smithy and its smith's home would have it, and the painter's small things are named per surface (smith's tools on the workbench, crockery on the sideboard).

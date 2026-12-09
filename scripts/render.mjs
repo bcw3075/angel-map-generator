@@ -10,7 +10,7 @@ import { kindOf } from "./catalog.mjs";
 
 const WALL_H = { outer: 9, inner: 8 }, WALL_T = { outer: 1.4, inner: 0.9 };   /* feet */
 const COLORS = { grass: "#7f9d55", path: "#9b8462", earth: "#8a7558", planks: "#9a6b3f", stone: "#8c8a85",
-  wallTop: "#c9c1b4", wall: "#9e968a", door: "#5e3b1e", threshold: "#57524b", frame: "#7a5a3a", glass: "#6fb0d4", daylight: "#fff4c8" };
+  wallTop: "#c9c1b4", wall: "#9e968a", door: "#5a3418", seam: "#2a1608", threshold: "#57524b", frame: "#7a5a3a", glass: "#6fb0d4", daylight: "#fff4c8" };
 
 /* a small seeded random, so the same model always makes the same picture */
 function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
@@ -148,7 +148,7 @@ export function buildScene(place, floor, doc = globalThis.document) {
     m.position.set((r.x + r.w / 2) * F, 0.05, (r.y + r.h / 2) * F); m.receiveShadow = true; scene.add(m);
   });
   /* walls, doors and windows from the cut segments */
-  const wallM = mat(COLORS.wall), topM = mat(COLORS.wallTop), doorM = mat(COLORS.door), thM = mat(COLORS.threshold), frameM = mat(COLORS.frame), glassM = mat(COLORS.glass, { roughness: 0.15 });
+  const wallM = mat(COLORS.wall), topM = mat(COLORS.wallTop), doorM = mat(COLORS.door), seamM = mat(COLORS.seam), thM = mat(COLORS.threshold), frameM = mat(COLORS.frame), glassM = mat(COLORS.glass, { roughness: 0.15 });
   /* the daylight patch fades out from the window, so it reads as light and never as a mat or a box */
   const dayC = doc.createElement("canvas"); dayC.width = 64; dayC.height = 64; { const g = dayC.getContext("2d"), gr = g.createLinearGradient(0, 0, 0, 64);
     gr.addColorStop(0, "rgba(255,244,200,0.55)"); gr.addColorStop(1, "rgba(255,244,200,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }
@@ -162,9 +162,15 @@ export function buildScene(place, floor, doc = globalThis.document) {
       /* solid walls run a half thickness past their ends so corners close */
       const L = len + t; along(L, t, h / 2, h, wallM); along(L, t, h + 0.1, 0.2, topM, { cast: false });
     } else if (s.type === "door") {
-      /* one leaf a square wide, shut, a little short of each jamb so a pair shows its gap; a dark stone threshold under it */
+      /* one leaf a square wide, shut, between its jambs (a pair shows the jambs' post between its leaves); a stone threshold under it, hidden from above by the leaf.
+         0.3.1 (Rhea, 2026-12-08: the house's doors came back as gaps, the smithy's as a pair stuck on outside): from above a leaf
+         half the wall's thickness read as a thin dark line, so Google guessed. The leaf is now the wall's full thickness, in dark wood that stands
+         apart from plank floors and the pale wall, with plank seams across it, so it reads as a door filling its gap, and nothing of it passes the wall's faces. */
       along(len, t, 0.15, 0.3, thM, { cast: false });
-      along(len - 0.5, t * 0.45, 3.5, 7, doorM);
+      along(len - 0.3, t, 3.5, 7, doorM);
+      const seams = 4, step = (len - 0.3) / seams;
+      for (let i = 1; i < seams; i++) { const o = -((len - 0.3) / 2) + i * step;
+        scene.add(box(horiz ? 0.12 : t * 0.96, 0.06, horiz ? t * 0.96 : 0.12, seamM, cx + (horiz ? o : 0), 7.03, cz + (horiz ? 0 : o), { cast: false })); }
       /* jambs at both ends keep the opening's edges crisp */
       const jx = horiz ? len / 2 - 0.125 : 0, jz = horiz ? 0 : len / 2 - 0.125;
       for (const sgn of [-1, 1]) scene.add(box(horiz ? 0.25 : t, h, horiz ? t : 0.25, wallM, cx + sgn * jx, h / 2, cz + sgn * jz));

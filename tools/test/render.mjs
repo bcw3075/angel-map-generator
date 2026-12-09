@@ -23,8 +23,8 @@ try {
   await page.goto(`http://127.0.0.1:${port}/`);
   /* the 0.1.1 test smithy and the three furnished buildings (0.2.0) */
   const all = await page.evaluate(async () => {
-    const { testSmithy } = await import("/scripts/place.mjs"), { photograph } = await import("/scripts/render.mjs"), F = await import("/scripts/furnish.mjs");
-    const places = [testSmithy(), F.furnish(F.smithyShell(testSmithy())), F.furnish(F.houseShell()), F.furnish(F.shopShell())], got = [];
+    const { testSmithy } = await import("/scripts/place.mjs"), B = await import("/scripts/brief.mjs"), { photograph } = await import("/scripts/render.mjs"), F = await import("/scripts/furnish.mjs");
+    const places = [testSmithy(), F.furnish(F.smithyShell(testSmithy())), F.furnish(F.houseShell()), F.furnish(F.shopShell()), B.placeFromBrief({ kind: "smithy", size: "small", means: "humble", seed: 1 }), B.placeFromBrief({ kind: "house", size: "medium", means: "humble", seed: 1 })], got = [];
     for (const place of places) {
       const t0 = performance.now(), { blob } = await photograph(place, place.floors[0], { ppsq: 64 });
       const buf = new Uint8Array(await blob.arrayBuffer()); let s = ""; for (let i = 0; i < buf.length; i += 32768) s += String.fromCharCode(...buf.subarray(i, i + 32768));
