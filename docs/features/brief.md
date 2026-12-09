@@ -28,7 +28,7 @@ The shell from a brief: the GM picks what kind of building, its size, the owner'
 
 ## Checks
 - (br-1) {unit} Every kind, size and means with layout numbers 1 to 8 (216 buildings): no problems from place.mjs, the furnishing or the brief's rules; unique piece ids; every light on its fixture; every room's anchor (hearth, forge, bed, counter, shelves) in it; the paint prompt within the bridge's 8,000 characters; the map at most 30 squares a side. (The record runs 60 numbers a kind, 1,620 buildings, once a release.)
-- (br-2) {unit} The same brief gives the same building; another number gives another; an unknown brief value falls back to the first choice.
+- (br-2) {unit} The same brief gives the same building, and its name says the size once; another number gives another; an unknown brief value falls back to the first choice.
 - (br-3) {unit} Every public room has its own way in; bedrooms and stores are dead ends with one inside door, never reached through a bedroom; a shop's and a smithy's front door is two leaves; no window at a room's corner square or touching a door.
 - (br-4) {unit} The checks catch a bedroom walked through and a missing back door; `wallsOf` gives one inside run for a shared edge and the outline as outside wall.
 - (br-5) {unit} An abandoned building has no lights, no candles and no glowing fires, passes every check, and the prompt says abandoned.

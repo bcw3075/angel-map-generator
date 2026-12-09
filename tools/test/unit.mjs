@@ -396,6 +396,12 @@ t("pl-8 a long piece list goes in the short form; one that fits keeps the long",
   assert.ok(sp.length <= 8000); assert.match(sp, /written \(across, down\)/); assert.match(sp, /\(\d+%, \d+%\)/);
   const small = paintPrompt(place); assert.match(small, /% across and \d+% down/); assert.doesNotMatch(small, /written \(across, down\)/);
 });
+t("br-2b a name says its size once", () => {
+  for (const kind of Object.keys(BKINDS)) for (const size of Object.keys(BSIZES)) for (const means of Object.keys(BMEANS)) {
+    const nm = shellFromBrief({ kind, size, means, seed: 1 }).name.toLowerCase();
+    assert.ok(!/\b(\w+) \1\b/.test(nm), nm);
+  }
+});
 t("dc-1 the reading's prompt names every choice, and an answer fills only values the form has", () => {
   const sys = describeSystem();
   for (const k of [...Object.keys(BKINDS), ...Object.keys(BSIZES), ...Object.keys(BMEANS), "kept", "worn", "abandoned"]) assert.ok(sys.includes(`"${k}"`), k);

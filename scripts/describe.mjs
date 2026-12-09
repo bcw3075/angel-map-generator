@@ -86,6 +86,6 @@ export async function answer(seq, result, meta = {}) {
   if (a?.seq !== seq || a.state !== "waiting") return { state: "gone" };
   const m = { by: meta.by ?? null, model: meta.model ?? null, cost: Number.isFinite(meta.cost) ? meta.cost : null, seconds: meta.seconds ?? null, ...(meta.failed ? { failed: String(meta.failed).slice(0, 500) } : {}) };
   /* the words and prompt are dropped once read: world settings reach every page, players' too (review 7) */
-  await game.settings.set(ID, SETTING, { ...a, text: null, system: null, state: meta.failed ? "failed" : "answered", answer: meta.failed ? null : result, meta: m, done: Date.now() });
+  await game.settings.set(ID, SETTING, { ...a, text: null, system: null, state: meta.failed ? "failed" : "answered", answer: meta.failed ? null : result, meta: m, done: now() });
   return { state: meta.failed ? "failed" : "answered" };
 }

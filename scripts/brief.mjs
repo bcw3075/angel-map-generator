@@ -357,7 +357,9 @@ export function shellFromBrief(input) {
   });
   /* the name says abandoned, so a kept and an abandoned building from one brief are told apart in the scene list (the id stays the brief's,
      so both are furnished alike) */
-  const words = `${brief.condition === "abandoned" ? "abandoned " : ""}${SIZES[brief.size].toLowerCase()} ${B.words[brief.means]}`;
+  /* the size word only once: a grand shop's words already start "large town..." (test build 2 named one "large large town") */
+  const size = SIZES[brief.size].toLowerCase(), kindWords = B.words[brief.means];
+  const words = `${brief.condition === "abandoned" ? "abandoned " : ""}${kindWords.startsWith(`${size} `) ? "" : `${size} `}${kindWords}`;
   return { schema: 2, id: `brief-${brief.kind}-${brief.size}-${brief.means}-${brief.seed}`, name: `${words[0].toUpperCase()}${words.slice(1)} (layout ${brief.seed})`,
     kind: B.words[brief.means], condition: CONDITIONS[brief.condition].words, cols, rows, brief,
     yard: { ground: "grass", paths }, floors: [{ id: "ground", name: "Ground floor", elev: 0, height: 10, rooms, walls, openings: ops.list, pieces: [], lights: [] }] };
