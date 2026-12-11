@@ -28,4 +28,5 @@ The yard: what stands round a building from a brief (by its kind, means and cond
 ## Traps
 
 ## Open items
+- The first painted yard (0.5.1 live, 2026-12-11): Google added a work table and shelves on the grass; the check flagged them, its repaint scored worse and the first was kept. Watch whether yards draw added outdoor clutter more often than rooms do.
 - The tie to a Survey Sheet spot (0.5.2): the yard's ground and edge planting from the land, trees where it has them.
