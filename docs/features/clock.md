@@ -30,4 +30,4 @@ The clock: a built place's darkness and lights follow the game's hour, the time 
 ## Traps
 
 ## Open items
-- A place tied to a spot on a Survey Sheet sets `model.spot`; how its outside is drawn waits on Rhea's answer (card, 2026-12-11).
+- (0.5.2) A place on a spot sets `model.spot` (spot.md), so its darkness follows the spot's latitude; checked live in sp-3.

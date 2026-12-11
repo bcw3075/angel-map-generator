@@ -50,7 +50,9 @@ export const KINDS = {
   garden:    { tall: false, shape: "garden",   flat: true, outside: true },
   flowers:   { tall: false, shape: "flowers",  flat: true, outside: true, plural: "flower beds" },
   shrub:     { tall: false, shape: "shrub",    round: true, outside: true, plural: "shrubs" },
-  fence:     { tall: false, shape: "fence",    outside: true }
+  fence:     { tall: false, shape: "fence",    outside: true },
+  /* 0.5.2: a tree of the land round the spot (yard.mjs, from Survey Sheet's read); no trunk wall yet (0.6.0) */
+  tree:      { tall: false, shape: "tree",     round: true, outside: true, plural: "trees" }
 };
 
 /** The catalogue entry of a piece (an unknown kind is a plain low box). */

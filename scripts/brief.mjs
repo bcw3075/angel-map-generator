@@ -378,7 +378,7 @@ export function shellFromBrief(input) {
 }
 
 /** A whole place from a brief: the shell, furnished, and dark and cold when abandoned (no lights, no glowing fires). */
-export function placeFromBrief(input) {
+export function placeFromBrief(input, { land = null } = {}) {
   const brief = normalBrief(input), place = carryChimneys(furnish(shellFromBrief(brief), { seed: brief.seed }));
   if (!CONDITIONS[brief.condition].lived) for (const f of place.floors) {
     f.lights = [];
@@ -390,8 +390,9 @@ export function placeFromBrief(input) {
        of grain and beans for sale"): the words the painter gets say it has rotted */
     for (const p of f.pieces) { p.label = spoiled(p.label); if (p.surface) p.surface = spoiled(p.surface); }
   }
-  /* 0.5.1: the yard round it (an abandoned one's pieces broken and overgrown, its lanterns dark) */
-  return dressYard(place);
+  /* 0.5.1: the yard round it (an abandoned one's pieces broken and overgrown, its lanterns dark); 0.5.2: tied to a spot, it matches
+     Survey Sheet's read of the land there (`land`, the place's own size, centred on it) */
+  return dressYard(place, land);
 }
 
 /** Food words turned to what years of neglect leave (0.4.2): rotted roots and fruit, mouldy grain, spoiled meat and fish, a crust gone green,

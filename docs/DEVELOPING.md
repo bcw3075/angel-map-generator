@@ -28,7 +28,7 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 |---|---|---|---|
 | brief | `docs/features/brief.md` | scripts/brief.mjs | 10 |
 | check | `docs/features/check.md` | scripts/check.mjs | 8 |
-| clock | `docs/features/clock.md` | scripts/clock.mjs, scripts/lighting.mjs | 7 |
+| clock | `docs/features/clock.md` | scripts/clock.mjs, scripts/lighting.mjs | 8 |
 | describe | `docs/features/describe.md` | scripts/describe.mjs | 3 |
 | doors | `docs/features/doors.md` | scripts/doors.mjs | 2 |
 | floors | `docs/features/floors.md` | scripts/floors.mjs | 7 |
@@ -38,7 +38,8 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | place | `docs/features/place.md` | scripts/place.mjs, scripts/catalog.mjs | 9 |
 | progress | `docs/features/progress.md` | scripts/progress.mjs | 4 |
 | render | `docs/features/render.md` | scripts/render.mjs, scripts/vendor/three.mjs, tools/test/render.mjs, tools/build-three.sh, tools/three-entry.mjs | 4 |
+| spot | `docs/features/spot.md` | scripts/stand.mjs | 4 |
 | stairs | `docs/features/stairs.md` | scripts/stairs.mjs | 7 |
 | writer | `docs/features/writer.md` | scripts/writer.mjs | 3 |
-| yard | `docs/features/yard.md` | scripts/yard.mjs | 4 |
+| yard | `docs/features/yard.md` | scripts/yard.mjs | 6 |
 <!-- feature-index:end -->

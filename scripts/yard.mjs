@@ -2,6 +2,7 @@
    means and condition (rule 10 of the community maps: a path to the door, something by the door, planting at the edges), and the season
    the painter is told. Pure logic, no Foundry globals. Yard pieces get no walls yet (0.6.0: tall blocks, low slows). */
 import { kindOf } from "./catalog.mjs";
+import { useZones } from "./place.mjs";
 
 const r3 = v => Math.round(v * 1000) / 1000;
 const overlap = (a, b, m = 0) => a.x < b.x + b.w + m && b.x < a.x + a.w + m && a.y < b.y + b.h + m && b.y < a.y + a.h + m;
@@ -24,6 +25,79 @@ export const SEASON_WORDS = {
   autumn: "autumn: grass going yellow, fallen orange and brown leaves scattered on it, shrubs turning red and gold"
 };
 
+/* ---------- 0.5.2: where it stands (Rhea, 2026-12-11, 12:13 PM: "Its own painted yard", matched to the spot's ground, plants and season) ----------
+   `land` is Survey Sheet's read of the land round the spot (its api.readLand, LAND_SCHEMA 1), the same size as the place and centred on it,
+   so a square of the read is the same square of the place. */
+export const LAND_SCHEMAS = [1];
+/** The season from Survey Sheet's season at the spot (its seasonState: the spot's own height and latitude). Snow lying (more than a quarter),
+    leaves not out (bare), turning (autumn), coming out (spring), else summer; permanent snow ground is always snow. */
+export function seasonOfLand(season, main = null) {
+  if (main === "snow" || (season?.snow ?? 0) > 0.25) return "snow";
+  const leaf = season?.leaf ?? 1, autumn = season?.autumn ?? 0, rising = !!season?.rising;
+  if (leaf < 0.3) return "winter";
+  if (!rising && autumn > 0.3) return "autumn";
+  if (rising && (leaf < 0.95 || (season?.fresh ?? 0) > 0.3)) return "spring";
+  return "summer";
+}
+/* the ground under the yard, by Survey Sheet's terrain: the painter's words and the photograph's ground colour (render.mjs COLORS) */
+export const GROUND = {
+  fields: { words: "meadow grass", tex: "grass" },
+  rough: { words: "rough, tussocky grass with patches of bare stony earth", tex: "rough" },
+  woods: { words: "a woodland floor: leaf litter and moss, with thin grass where the sun reaches", tex: "litter" },
+  old: { words: "an old forest floor: deep leaf litter and moss, little grass", tex: "litter" },
+  damp: { words: "wet, rushy grass with muddy, puddled patches", tex: "wet" },
+  hills: { words: "short, close-cropped grass with stones showing through", tex: "stony" },
+  bad: { words: "thin grass in patches over bare rock and gravel", tex: "rock" },
+  crag: { words: "thin grass in patches over bare rock and gravel", tex: "rock" },
+  snow: { words: "high, stony ground under old snow", tex: "rock" }
+};
+const NEEDLES = { words: "a conifer wood's floor: fallen needles and moss, little grass", tex: "litter" };
+/** The yard's ground from the read: the terrain of most squares outside the building (water squares aside). */
+export function groundOfLand(land, floor) {
+  const b = bounds(floor), mix = {}; let n = 0;
+  /* the read's own codes when it gives them (review 0.5.2 #10), else Survey Sheet's T of 0.15.0 */
+  const names = land.terrainCodes ? Object.fromEntries(Object.entries(land.terrainCodes).map(([k, v]) => [v, k])) : TERRAIN_NAMES;
+  for (let j = 0; j < land.rows; j++) for (let i = 0; i < land.cols; i++) {
+    if (i >= b.x0 && i < b.x1 && j >= b.y0 && j < b.y1) continue;
+    const k = names[land.grids.terrain[j * land.cols + i]] ?? "rough"; if (k === "water") continue; mix[k] = (mix[k] ?? 0) + 1; n++;
+  }
+  const main = Object.entries(mix).sort((a, c) => c[1] - a[1])[0]?.[0] ?? land.ground?.main ?? "fields";
+  const live = land.trees.filter(t => !t.dead), ever = live.filter(t => t.evergreen).length;
+  const g = (main === "woods" || main === "old") && live.length && ever > live.length / 2 ? NEEDLES : GROUND[main] ?? GROUND.fields;
+  return { main, ...g };
+}
+/* Survey Sheet's terrain codes (its land.mjs T; the read's `grids.terrain`) */
+const TERRAIN_NAMES = ["fields", "rough", "woods", "old", "damp", "water", "hills", "bad", "crag", "snow"];
+/** What grows at the yard's edges by the land: a young tree of the wood's own kind in woods, rushes on wet ground, juniper on stony and high
+    ground, a blackthorn in open country (blackthorn and juniper are Angel's best guess for the climate, not from the land). */
+export function shrubOfLand(land, main) {
+  const live = land.trees.filter(t => !t.dead), top = Object.entries(land.species ?? {}).sort((a, c) => c[1] - a[1])[0]?.[0];
+  if (main === "damp") return "a clump of tall rushes";
+  if (main === "hills" || main === "crag" || main === "bad" || main === "snow") return "a low juniper bush";
+  if ((main === "woods" || main === "old") && top) return `a young ${top} sapling`;
+  return live.length ? `a young ${top} sapling` : "a blackthorn bush";
+}
+const TREE_COLOR = { oak: "#56642f", beech: "#6e7a36", birch: "#8a9a45", willow: "#7d8e50", pine: "#3e5230", hemlock: "#2f4232" };
+/** The land's trees that stand in the yard: where the land has them, at their own spot, crowns kept off the building, the paths, the squares
+    before every door and the yard's other pieces, and inside the map. A crown wider than the yard is drawn smaller (three squares across at
+    most: the yard is three squares deep), and the painter is told its true size. Biggest first; at most MAX_TREES. */
+export const MAX_TREES = 8;
+function landTrees(land, season, fitsTree) {
+  const out = [];
+  for (const t of [...land.trees].sort((a, c) => c.crown - a.crown)) {
+    if (out.length >= MAX_TREES) break;
+    const sq = land.sqFt ?? 5, bare = !t.evergreen && (season === "winter" || season === "snow"), cx = t.u / sq, cy = t.v / sq, true_ = Math.round(t.crown * 2 / sq);
+    const D = (t.crown * 2) / sq, sizes = [...new Set([Math.min(3, D), 2.4, 1.8].filter(d => d <= Math.min(3, D) + 0.01))];
+    for (const d of sizes) {
+      const q = { id: `yard-tree-${out.length + 1}`, kind: "tree", x: +(cx - d / 2).toFixed(3), y: +(cy - d / 2).toFixed(3), w: +d.toFixed(3), h: +d.toFixed(3), z: 6,
+        species: t.species, evergreen: !!t.evergreen, dead: !!t.dead, bare: bare || !!t.dead, color: t.dead ? "#7c7468" : TREE_COLOR[t.species] ?? "#56642f",
+        label: t.dead ? `a dead ${t.species} tree, bare and grey` : `${t.young ? "a young" : /^[aeiou]/.test(t.species) ? "an" : "a"} ${t.species} tree${bare ? ", bare for the winter" : ""}${true_ > d + 0.5 ? ` (its crown about ${true_} squares across, overhanging the edge of the yard)` : ""}` };
+      if (fitsTree(q)) { out.push(q); break; }
+    }
+  }
+  return out;
+}
+
 /** The building's box in squares and the yard round it. */
 function bounds(floor) {
   const xs = floor.rooms.flatMap(r => [r.x, r.x + r.w]), ys = floor.rooms.flatMap(r => [r.y, r.y + r.h]);
@@ -39,14 +113,15 @@ function doorSide(o, b) {
 /** Lays out the yard of a place from a brief (ground floor only): returns { pieces, lights } to add. `brief` gives kind, means and
     condition. Each piece is checked against the paths, the squares in front of every door, the building, the chimneys and the map's edge;
     a piece that fits nowhere is left out. */
-export function yardPieces(place, floor, brief) {
+export function yardPieces(place, floor, brief, land = null) {
   const b = bounds(floor), cols = place.cols, rows = place.rows, kept = brief.condition !== "abandoned";
-  const taken = [...(place.yard?.paths ?? []).map(p => ({ ...p })), ...floor.pieces.filter(p => kindOf(p).outside).map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h }))];
+  const taken = [...(place.yard?.paths ?? []).map(p => ({ ...p, path: true })), ...floor.pieces.filter(p => kindOf(p).outside).map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h }))];
   const doors = floor.openings.filter(o => o.kind === "door").map(o => ({ o, ...doorSide(o, b) })).filter(d => d.sq.x < b.x0 || d.sq.x >= b.x1 || d.sq.y < b.y0 || d.sq.y >= b.y1);
   for (const d of doors) taken.push({ x: d.sq.x - 0.5, y: d.sq.y - 0.5, w: 2, h: 2 });   /* a square and a half clear before every outside door */
   const house = { x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0 };
   const fits = r => r.x >= 0.2 && r.y >= 0.2 && r.x + r.w <= cols - 0.2 && r.y + r.h <= rows - 0.2 && !overlap(r, house, -0.05) && !taken.some(t => overlap(r, t, 0.05));
   const pieces = [], lights = [];
+  const ground = land ? groundOfLand(land, floor) : null, season = land ? seasonOfLand(land.season, ground.main) : null;
   const put = (p, opts = []) => { for (const at of [p, ...opts]) { const q = { ...p, ...at, x: r3(at.x ?? p.x), y: r3(at.y ?? p.y) }; if (fits(q)) { pieces.push(q); taken.push(q); return q; } } return null; };
   /* along a wall of the building, just outside it, beside a door: `off` squares from the door's square, toward + or - along the wall */
   /* a piece that would reach past the end of that wall is no place (review 0.5.1 #12): it goes off the map, so `fits` refuses it */
@@ -104,9 +179,22 @@ export function yardPieces(place, floor, brief) {
     const y = Math.max(0.4, b.y0 - 0.6 - g.h);
     put({ ...g, x: b.x0 + 0.6, y }, [{ x: b.x1 - 0.6 - g.w, y }, { x: (b.x0 + b.x1) / 2 - g.w / 2, y }]);
   }
+  /* 0.5.2: the land's trees, at their own spots, after what stands by the doors and behind (those belong to the household) and before the
+     edge planting. A crown may overhang a path or the map's edge (it is above them), never the building or a door's clear squares; its trunk stands on open yard. */
+  if (land) {
+    const paths = taken.filter(t => t.path);
+    const fitsTree = q => { const tx = q.x + q.w / 2, ty = q.y + q.h / 2, trunk = { x: tx - 0.3, y: ty - 0.3, w: 0.6, h: 0.6 };
+      if (tx < 0.4 || ty < 0.4 || tx > cols - 0.4 || ty > rows - 0.4) return false;
+      if (overlap(q, house, 0.15)) return false;
+      if (paths.some(p => overlap(trunk, p, 0.1))) return false;
+      if (taken.some(t => !t.path && overlap(q, t, 0.05))) return false;
+      /* nor over the clear floor another piece needs (a trough's front, a bench's seat): place.mjs `problems` refuses it (review 0.5.2 #3) */
+      return [...pieces, ...floor.pieces].every(p => useZones(p).every(z => !overlap(q, z, 0.05))); };
+    for (const q of landTrees(land, season, fitsTree)) { pieces.push(q); taken.push(q); }
+  }
   /* planting at the edges: a shrub at each of the map's corners, a flower bed along the front of a kept house or shop */
   [[0.5, 0.5], [cols - 1.5, 0.5], [0.5, rows - 1.5], [cols - 1.5, rows - 1.5]].forEach(([x, y], i) =>
-    put({ id: `yard-shrub-${i + 1}`, kind: "shrub", label: worn("a shrub", "a wild, overgrown shrub"), x, y, w: 1, h: 1, z: 3, color: "#4e6b34" }, [{ x: x + (x < 1 ? 1 : -1), y }, { x, y: y + (y < 1 ? 1 : -1) }]));
+    put({ id: `yard-shrub-${i + 1}`, kind: "shrub", label: worn(land ? shrubOfLand(land, ground.main) : "a shrub", land ? `${shrubOfLand(land, ground.main)}, wild and overgrown` : "a wild, overgrown shrub"), x, y, w: 1, h: 1, z: 3, color: "#4e6b34" }, [{ x: x + (x < 1 ? 1 : -1), y }, { x, y: y + (y < 1 ? 1 : -1) }]));
   if (front && (brief.kind === "house" || brief.kind === "shop")) {   /* review 0.5.1 #3 */
     const bed = { id: "yard-flowers", kind: "flowers", label: worn("a flower bed along the front wall", "a bed of weeds along the front wall"), w: 2, h: 0.7, z: 0.5, color: "#5e4630" };
     const along = front.side === "n" || front.side === "s", bw = along ? 2 : 0.7, bh = along ? 0.7 : 2;
@@ -118,17 +206,38 @@ export function yardPieces(place, floor, brief) {
     let x = 0.3, n = 0;
     for (const [g0, g1] of [...gaps, [cols - 0.3, cols]]) {
       if (g0 - x >= 1) { const f = { id: `yard-fence-${++n}`, kind: "fence", label: worn("a low wooden picket fence along the front, with a gate on the path", "a broken, leaning picket fence along the front"), x: r3(x), y: r3(y), w: r3(g0 - x), h: 0.15, z: 3, color: "#8a6a44" };
-        if (!taken.some(t => t.kind !== "fence" && overlap(f, t, 0))) { pieces.push(f); } }
+        if (!taken.some(t => t.kind !== "fence" && t.kind !== "tree" && overlap(f, t, 0))) { pieces.push(f); } }   /* a crown is above the fence (review 0.5.2 #2) */
       x = Math.max(x, g1);   /* review 0.5.1 #10 */
     }
   }
-  return { pieces, lights };
+  return { pieces, lights, ground, season };
 }
 
 /** Adds the yard to a place from a brief, in place, and returns it. */
-export function dressYard(place) {
+export function dressYard(place, land = null) {
   const g = place.floors.find(f => f.id === "ground"), brief = place.brief; if (!g || !brief) return place;
-  const { pieces, lights } = yardPieces(place, g, brief);
+  if (land && !LAND_SCHEMAS.includes(land.schema)) throw new Error(`Survey Sheet's read of the land is a version this Map Generator doesn't know (${land.schema}); update the Map Generator.`);
+  if (land && (land.cols !== place.cols || land.rows !== place.rows)) throw new Error(`The land was read for ${land.cols} by ${land.rows} squares, the place is ${place.cols} by ${place.rows}.`);
+  const { pieces, lights, ground, season } = yardPieces(place, g, brief, land);
   g.pieces.push(...pieces); g.lights.push(...lights);
+  /* 0.5.2: the spot, its ground and its season (the season read once, at the build: writer.mjs keeps one already set) */
+  if (land) {
+    place.spot = { x: land.world.x, y: land.world.y, from: land.from ?? null, latitude: land.latitude, elev: land.elev.centre, ground: ground.main, slope: land.slope, water: land.water.squares };
+    place.yard = { ...place.yard, ground: ground.tex, groundWords: ground.words, season };
+  }
   return place;
+}
+
+/** What the land puts in the GM's way, in plain words: a spot mostly under water is no place for a building; water in the yard isn't drawn yet. */
+export function landProblems(land, place) {
+  const g = place.floors.find(f => f.id === "ground"); if (!g || !land) return { stop: null, warn: [] };
+  const b = bounds(g); let wet = 0, yard = 0, under = 0, inside = 0;
+  for (let j = 0; j < land.rows; j++) for (let i = 0; i < land.cols; i++) {
+    const w = (land.grids.water[j * land.cols + i] ?? 0) >= 0.5, inHouse = i >= b.x0 && i < b.x1 && j >= b.y0 && j < b.y1;
+    if (inHouse) { inside++; if (w) under++; } else { yard++; if (w) wet++; }
+  }
+  const stop = under > inside * 0.25 ? "The building would stand in water there: pick dry ground a little away."
+    : wet > yard * 0.5 ? "Most of the yard there is water: pick drier ground a little away." : null;   /* review 0.5.2 #13 */
+  const warn = wet ? [`Water runs through ${wet} square${wet > 1 ? "s" : ""} of the yard there; the yard doesn't draw water yet, so it is drawn as dry ground.`] : [];
+  return { stop, warn };
 }

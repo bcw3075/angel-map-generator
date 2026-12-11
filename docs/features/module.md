@@ -26,6 +26,7 @@ The module itself: its setting, its hooks, the left-bar button and the API other
 - 0.3.0: the button's dialog builds a building from a brief (brief.md): building, size, the owner's means, condition, layout number and the paint choice, each kept for the next build on this page; the 0.2.0 fixed buildings stay at the foot of the building list. A building wider than 22 squares painted at 1K gets a note that 2K paints it sharper. The button's tooltip is "build a building".
 - 0.5.0: `init` registers the clock (`registerClock`, an `updateWorldTime` hook on the active GM's page); `ready` adds the API's `clock` (`now`, `moment`, `lightNow`, `sync`) and brings every built place to the clock once (clock.md).
 - 0.4.1: `api.paint.stairs(scene, flightId)` and `api.paint.placeStairs(scene)` (stairs.md); unit tests st-1 and st-2.
+- 0.5.2: the dialog's "Where it stands" (shown only with Survey Sheet 0.15.0 or later) and the steps after it are spot.md's.
 
 ## How it works, 0.4.0
 - The dialog has "Upper floors" (none, one, two) and "A cellar", kept with the last brief; the painting's price is a floor's, each floor in turn; the notice after a build counts floors and flights of stairs; the prompt-length warning looks at every floor.

@@ -13,7 +13,7 @@ import { FLIGHT, FLOOR_NAMES, floorsUp } from "../../scripts/floors.mjs";
 import { SQ_FT } from "../../scripts/place.mjs";
 import { closeUp, apply, invert, compose, toSheet, placeholder, stairsPrompt, materialOf, pasteBox, pasteArea, MARGIN, END, SHEET, STEPS, spillOf, SPILL, TRIES } from "../../scripts/stairs.mjs";
 import { sunTimes, darknessAt, warmthOf, lightNow, modelLightOf, roomHasWindow, EMBERS, DAY } from "../../scripts/clock.mjs";
-import { seasonOf, SEASON_WORDS, yardPieces } from "../../scripts/yard.mjs";
+import { seasonOf, SEASON_WORDS, yardPieces, seasonOfLand, groundOfLand, shrubOfLand, landProblems, dressYard, GROUND, MAX_TREES, LAND_SCHEMAS } from "../../scripts/yard.mjs";
 import { placeFromBrief, spoiled, shellFromBrief, briefProblems, wallsOf, normalBrief, BUILDINGS as BKINDS, SIZES as BSIZES, MEANS as BMEANS, ROOMS as BROOMS } from "../../scripts/brief.mjs";
 
 let n = 0; const t = (name, f) => { try { f(); n++; } catch (e) { console.error(`FAIL: ${name}`); throw e; } };
@@ -727,5 +727,81 @@ t("yd-2 the season the painter is told", () => {
   assert.equal(seasonOf({ yearFrac: 0.12, warmth: 0.2 }), "winter"); assert.equal(seasonOf({ yearFrac: 0.12, warmth: 0.2, y: 1150 }), "snow", "snow sooner up north");
   const p = placeFromBrief({ kind: "house", size: "small", means: "humble", seed: 1 }); p.yard.season = "autumn";
   assert.ok(paintPrompt(p).includes(SEASON_WORDS.autumn));
+});
+
+/* 0.5.2, where it stands: a made-up read of the land in Survey Sheet's shape (LAND_SCHEMA 1), the place's own size */
+const TCODE = { fields: 0, rough: 1, woods: 2, old: 3, damp: 4, water: 5, hills: 6, bad: 7, crag: 8, snow: 9 };
+function fakeLand(cols, rows, { main = "fields", trees = null, kinds = ["beech"], season = { yearFrac: 0.5, warmth: 1.1, rising: false, leaf: 1, autumn: 0, snow: 0, fresh: 0, dormant: 0 }, wet = () => false, young = false } = {}) {
+  const n = cols * rows, terrain = new Array(n).fill(TCODE[main]), water = new Array(n).fill(0);
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) if (wet(i, j)) { water[j * cols + i] = 1; terrain[j * cols + i] = TCODE.water; }
+  const list = [];
+  if (trees) for (let v = 4; v < rows * 5; v += trees) for (let u = 6 + ((v / trees) % 2) * trees / 2; u < cols * 5; u += trees) {
+    const kind = kinds[list.length % kinds.length]; list.push({ at: [Math.floor(u / 5), Math.floor(v / 5)], u, v, crown: 7 + (list.length % 4) * 2, trunk: 1, kind, species: kind, young, dead: list.length % 11 === 5, evergreen: kind === "pine" || kind === "hemlock" }); }
+  const species = {}; for (const t of list) if (!t.dead) species[t.species] = (species[t.species] ?? 0) + 1;
+  return { schema: 1, cols, rows, sqFt: 5, world: { x: 1.5, y: -2.25 }, latitude: 44.95, elev: { centre: 400, min: 390, max: 410 }, slope: { rise: 4, down: "south" },
+    ground: { main, mix: { [main]: 1 } }, canopy: 0, season, trees: list, species, water: { squares: water.filter(Boolean).length, share: 0, lines: [] },
+    grids: { terrain, elev: new Array(n).fill(400), water, canopy: new Array(n).fill(0) }, from: "sheetid" };
+}
+t("yd-5 a yard on a spot: the land's ground, trees, edge planting and season; nothing on the building, a path, a door's clear squares or another piece", () => {
+  const ov = (a, b, m = 0) => a.x < b.x + b.w - m && b.x < a.x + a.w - m && a.y < b.y + b.h - m && b.y < a.y + a.h - m;
+  const lands = [["fields", {}], ["woods", { trees: 13, kinds: ["beech", "oak", "birch"] }], ["old", { trees: 11, kinds: ["pine", "hemlock"] }], ["damp", { trees: 17, kinds: ["willow"] }], ["hills", { trees: 30, kinds: ["oak"], young: true }]];
+  let treesSeen = 0;
+  for (const kind of Object.keys(BKINDS)) for (const size of Object.keys(BSIZES)) for (const [main, o] of lands) for (const condition of ["kept", "abandoned"]) for (let seed = 1; seed <= 3; seed++) {
+    const brief = { kind, size, means: "comfortable", condition, seed }, shell = shellFromBrief(brief), land = fakeLand(shell.cols, shell.rows, { main, ...o });
+    const p = placeFromBrief(brief, { land }), g = p.floors[0], tag = `${kind} ${size} ${main} ${condition} ${seed}`;
+    assert.equal(p.cols, shell.cols, `${tag}: the shell's size is the place's`);
+    const yard = g.pieces.filter(q => q.id?.startsWith("yard-")), trees = yard.filter(q => q.kind === "tree"), rest = yard.filter(q => q.kind !== "tree");
+    const b = { x: Math.min(...g.rooms.map(r => r.x)), y: Math.min(...g.rooms.map(r => r.y)) }; b.w = Math.max(...g.rooms.map(r => r.x + r.w)) - b.x; b.h = Math.max(...g.rooms.map(r => r.y + r.h)) - b.y;
+    assert.ok(rest.some(q => ({ house: "seat", shop: "lanternpost", smithy: "trough" })[kind] === q.kind), `${tag}: something by the front door`);
+    assert.ok(trees.length <= MAX_TREES, `${tag}: at most ${MAX_TREES} trees`);
+    if (!o.trees) assert.equal(trees.length, 0, `${tag}: no trees where the land has none`);
+    treesSeen += trees.length;
+    for (const q of trees) {
+      const cx = q.x + q.w / 2, cy = q.y + q.h / 2, src = land.trees.find(t => Math.abs(t.u / 5 - cx) < 0.01 && Math.abs(t.v / 5 - cy) < 0.01);
+      assert.ok(src, `${tag}: ${q.id} stands where the land has a tree`);
+      assert.ok(q.label.includes(src.species), `${tag}: ${q.id} named by its kind`);
+      assert.ok(q.w <= 3.001, `${tag}: a crown no wider than the yard`);
+      assert.ok(!ov(q, b), `${tag}: ${q.id} not over the building`);
+      for (const path of p.yard.paths) assert.ok(!ov({ x: cx - 0.3, y: cy - 0.3, w: 0.6, h: 0.6 }, path), `${tag}: ${q.id}'s trunk off the path`);
+      for (const r of rest) if (r.kind !== "fence") assert.ok(!ov(q, r, 0.01), `${tag}: ${q.id} clear of ${r.id}`);   /* a crown may hang over the low fence */
+      if (src.dead) assert.ok(/dead/.test(q.label), `${tag}: a dead tree said so`);
+    }
+    for (const d of g.openings.filter(x => x.kind === "door")) { /* the squares before an outside door stay open */
+      const [x0, y0] = d.a, [x1, y1] = d.b, sq = y0 === y1 ? { x: Math.min(x0, x1), y: y0 === b.y ? y0 - 1 : y0 } : { x: x0 === b.x ? x0 - 1 : x0, y: Math.min(y0, y1) };
+      if (sq.x >= b.x && sq.x < b.x + b.w && sq.y >= b.y && sq.y < b.y + b.h) continue;
+      for (const q of trees) assert.ok(!ov(q, { x: sq.x, y: sq.y, w: 1, h: 1 }), `${tag}: ${q.id} off the square before a door`);
+    }
+    assert.deepEqual(briefProblems(p), [], `${tag}: the brief's rules`); assert.deepEqual(problems(p), [], `${tag}: the place's checks`);   /* review 0.5.2 #3 */
+    const gr = groundOfLand(land, g), prompt = paintPrompt(p);
+    assert.ok(prompt.includes(`Outside: ${gr.words}`), `${tag}: the prompt says the ground`);
+    assert.equal(p.yard.ground, gr.tex); assert.equal(p.spot.x, 1.5); assert.equal(p.spot.from, "sheetid"); assert.equal(p.yard.season, "summer");
+    for (const q of yard.filter(q => q.kind === "shrub")) assert.ok(q.label.startsWith(shrubOfLand(land, gr.main)), `${tag}: edge planting from the land`);
+  }
+  assert.ok(treesSeen > 200, `trees were placed (${treesSeen})`);
+  /* conifers' needles, a woodland floor, juniper on hills, rushes on wet ground, a blackthorn in open fields */
+  const L = (m, o) => fakeLand(30, 26, { main: m, ...o }), g0 = shellFromBrief({ kind: "house", size: "medium", seed: 1 }).floors[0];
+  assert.match(groundOfLand(L("old", { trees: 11, kinds: ["pine", "hemlock"] }), g0).words, /needles/);
+  assert.equal(groundOfLand(L("woods", { trees: 11 }), g0).words, GROUND.woods.words);
+  assert.equal(shrubOfLand(L("hills"), "hills"), "a low juniper bush"); assert.equal(shrubOfLand(L("damp"), "damp"), "a clump of tall rushes");
+  assert.equal(shrubOfLand(L("fields"), "fields"), "a blackthorn bush"); assert.equal(shrubOfLand(L("woods", { trees: 11 }), "woods"), "a young beech sapling");
+});
+t("yd-6 the season from the spot, water, and a read we don't know", () => {
+  const S = (o) => ({ yearFrac: 0.5, warmth: 1, rising: false, leaf: 1, autumn: 0, snow: 0, fresh: 0, dormant: 0, ...o });
+  assert.equal(seasonOfLand(S({ snow: 0.6, leaf: 0 })), "snow"); assert.equal(seasonOfLand(S({ leaf: 0.1, autumn: 1 })), "winter");
+  assert.equal(seasonOfLand(S({ leaf: 0.8, autumn: 0.7 })), "autumn"); assert.equal(seasonOfLand(S({ rising: true, leaf: 0.6, fresh: 0.5 })), "spring");
+  assert.equal(seasonOfLand(S({})), "summer"); assert.equal(seasonOfLand(S({}), "snow"), "snow", "a snowfield is snow all year");
+  const brief = { kind: "house", size: "small", means: "humble", seed: 2 }, shell = shellFromBrief(brief), g = shell.floors[0];
+  const bx = Math.min(...g.rooms.map(r => r.x)), by = Math.min(...g.rooms.map(r => r.y));
+  assert.ok(landProblems(fakeLand(shell.cols, shell.rows, { wet: (i, j) => i >= bx && j >= by }), shell).stop, "a building in water is refused");
+  const side = landProblems(fakeLand(shell.cols, shell.rows, { wet: i => i === 0 }), shell);
+  assert.equal(side.stop, null); assert.match(side.warn[0], /Water runs through \d+ squares of the yard/);
+  const winter = placeFromBrief(brief, { land: fakeLand(shell.cols, shell.rows, { trees: 9, season: S({ leaf: 0.05, autumn: 1 }) }) });
+  assert.equal(winter.yard.season, "winter"); assert.ok(winter.floors[0].pieces.filter(q => q.kind === "tree" && !q.dead).every(q => q.bare && /bare for the winter/.test(q.label)));
+  assert.ok(paintPrompt(winter).includes(SEASON_WORDS.winter));
+  assert.throws(() => placeFromBrief(brief, { land: { ...fakeLand(shell.cols, shell.rows), schema: 99 } }), /doesn't know/);
+  assert.throws(() => placeFromBrief(brief, { land: fakeLand(shell.cols + 2, shell.rows) }), /was read for/);
+  assert.deepEqual(LAND_SCHEMAS, [1]);
+  /* no spot: the 0.5.1 yard, unchanged */
+  const plain = placeFromBrief(brief); assert.equal(plain.spot, undefined); assert.equal(plain.yard.ground, "grass"); assert.ok(paintPrompt(plain).includes("Outside: grass"));
 });
 console.log(`unit: ${n} passed`);

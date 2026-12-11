@@ -402,7 +402,8 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     const [x, y] = pcOut(p), g = grouped.get(p.label) ?? { kind: p, at: [] }; g.at.push(short ? `${x}%, ${y}%` : `${x}% across, ${y}% down`); grouped.set(p.label, g); }
   const outside = [...grouped.entries()].map(([k, v]) => typeof k === "symbol" ? v
     : v.at.length === 1 ? `${k} (${v.at[0]})` : `${k} (${v.kind.kind === "fence" ? `in ${count(v.at.length)} lengths` : `${count(v.at.length)} of them`}: ${v.at.join("; ")})`);   /* review 0.5.1 #1 */
-  const season = place.yard?.season ? SEASON_WORDS[place.yard.season] : null;
+  /* 0.5.2: on ground that isn't grass (a woodland floor, rock) the season's words speak of what grows there, not of grass (review 0.5.2 #4) */
+  const season = place.yard?.season ? (place.yard.groundWords && place.yard.ground !== "grass" ? SEASON_WORDS[place.yard.season].replace(/\bgrass\b/g, "growth") : SEASON_WORDS[place.yard.season]) : null;
   /* each kind of surface once (0.4.0: an upper floor of eight bedrooms said "on the washstand: a basin and a jug" eight times) */
   const surfaces = [...new Set(floor.pieces.filter(p => p.surface).map(p => `on ${label(p).replace(/^an? /, "the ").replace(/ with .*/, "")}: ${p.surface}`))];
   const fires = floor.pieces.filter(p => p.glow).map(p => p.label.replace(/^an? /, "the ").replace(/ with .*/, ""));
@@ -412,8 +413,8 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
   const which = up ? `the ${(floor.name ?? "upper floor").toLowerCase()} of a ${place.kind}, seen from above with the roof taken off` : under ? `the cellar of a ${place.kind}, seen from above with the floor above taken off` : `a ${place.kind}`;
   const roofs = (floor.roofs ?? []).map(r => `${r.label}${(r.below ?? 1) > 1 ? ` (${count(r.below)} storeys down)` : ""}`);
   const outsideLine = under ? "- Outside the walls: solid, dark packed earth (this floor is underground): no grass, no paths, no light, nothing else."
-    : up ? `- Outside: open air. Far below, ${storeys > 1 ? `${count(storeys)} storeys` : "one storey"} down and a little darker, the grass and dirt paths of the yard${roofs.length ? `; below this floor, ${roofs.join(" and ")}, shingled` : ""}${outside.length ? `; ${outside.join(", ")}` : ""}.`
-    : `- Outside: grass, a dirt path to each outside doorway${outside.length ? `; in the yard, each once where the render shows it: ${outside.join(", ")}` : ""}.${season ? ` The season is ${season}.` : ""}`;
+    : up ? `- Outside: open air. Far below, ${storeys > 1 ? `${count(storeys)} storeys` : "one storey"} down and a little darker, the yard's ${place.yard?.groundWords ? `ground (${place.yard.groundWords})` : "grass"} and dirt paths${roofs.length ? `; below this floor, ${roofs.join(" and ")}, shingled` : ""}${outside.length ? `; ${outside.join(", ")}` : ""}.`
+    : `- Outside: ${place.yard?.groundWords ?? "grass"}, a dirt path to each outside doorway${outside.length ? `; in the yard, each once where the render shows it: ${outside.join(", ")}` : ""}.${season ? ` The season is ${season}.` : ""}`;
   const stairs = floor.pieces.some(p => kindOf(p).shape === "stairs" || kindOf(p).shape === "stairwell");
   return [
     `Repaint this top-down render of ${which} (${place.condition ?? "lived in"}) as a finished, realistic painted fantasy battle map, seen straight from above with no perspective and no tilt.`,

@@ -10,6 +10,8 @@ import { pending, answer, noticePaint, showPhoto, expireAsks, afterPaint, checkL
 import { judgePixels, bareSquares, judgeLook } from "./check.mjs";
 import { registerClock, syncClock, syncAll, calendarNow, momentFor } from "./lighting.mjs";
 import { lightNow } from "./clock.mjs";
+import { STANDS, surveySheet, pickSpot, landAt, standWords } from "./stand.mjs";
+import { landProblems } from "./yard.mjs";
 import { registerDescribe, describe, describeSystem, readAnswer, pending as describePending, answer as describeAnswer, TEXT_MAX } from "./describe.mjs";
 
 const OWN_GROUP = "angelMapGenerator";
@@ -53,10 +55,10 @@ const BUILDINGS = {
 /* the dialog (0.3.0, the shell from a brief): what kind of building, how big, the owner's means, its condition and a layout number; the
    0.2.0 fixed buildings stay at the foot of the list for comparison. Each choice keeps its last value on this page, so a second build
    with the next layout number is one change and a press. */
-let lastBrief = { kind: "house", size: "medium", means: "humble", condition: "kept", seed: 1, upper: 0, cellar: false, paint: true };
+let lastBrief = { kind: "house", size: "medium", means: "humble", condition: "kept", seed: 1, upper: 0, cellar: false, paint: true, stand: "none" };
 const opt = (table, at, lab = v => v.label ?? v) => Object.entries(table).map(([k, v]) => `<option value="${k}"${k === at ? " selected" : ""}>${lab(v)}</option>`).join("");
 async function buildDialog() {
-  const size = game.settings.get(ID, "paintSize"), cents = size === "2K" ? 5 : 3.4, L = lastBrief, row = "display:flex;gap:.5em;align-items:center;margin:.3em 0";
+  const ss = surveySheet(), size = game.settings.get(ID, "paintSize"), cents = size === "2K" ? 5 : 3.4, L = lastBrief, row = "display:flex;gap:.5em;align-items:center;margin:.3em 0";
   const data = await foundry.applications.api.DialogV2.input({
     window: { title: "Angel's Map Generator" }, position: { width: 520 },
     content: `<p>Build a building as a new scene in the "Angel's Map Generator" folder: the rooms, doors and windows, the furniture, the 3D photograph, walls and lights.</p>
@@ -70,6 +72,8 @@ async function buildDialog() {
       <label style="${row}">Condition <select name="condition">${opt(CONDITIONS, L.condition)}</select></label>
       <label style="${row}">Upper floors <select name="upper">${opt({ 0: "None", 1: "One upper floor", 2: "Two upper floors" }, String(L.upper ?? 0))}</select>
         <input type="checkbox" name="cellar"${L.cellar ? " checked" : ""}> A cellar</label>
+      ${ss ? `<label style="${row}">Where it stands <select name="stand">${opt(STANDS, L.stand ?? "none")}</select></label>
+      <p style="opacity:.7;margin:.3em 0">On a spot, the yard takes the land's ground, trees, plants and season from the overland sheet, and the clock its latitude. With "a spot I click", press Build and then click the spot.</p>` : ""}
       <label style="${row}">Layout number <input type="number" name="seed" value="${L.seed}" min="1" step="1" style="width:5em"> <span style="opacity:.7">(the same choices and number always give the same building; another number gives another sensible layout)</span></label>
       <label style="${row}"><input type="checkbox" name="paint"${L.paint ? " checked" : ""}> Paint it in the finished style (about ${cents} cents a floor, through the bridge, ${size}; each floor in turn; the painting is checked against the model, and painted once more if something was added)</label>
       <p style="opacity:.7;margin:.3em 0">Size, means, condition and floors don't change the fixed test buildings.</p>`,
@@ -77,12 +81,20 @@ async function buildDialog() {
   if (!data) return;
   const seed = Math.max(1, Math.round(Number(data.seed) || 1));
   const upper = Math.max(0, Math.min(2, Math.round(Number(data.upper) || 0))), cellar = !!data.cellar;
-  lastBrief = { kind: data.kind, size: data.size, means: data.means, condition: data.condition, seed, upper, cellar, paint: !!data.paint, words: String(data.words ?? "") };
+  lastBrief = { kind: data.kind, size: data.size, means: data.means, condition: data.condition, seed, upper, cellar, paint: !!data.paint, words: String(data.words ?? ""), stand: ss && STANDS[data.stand] ? data.stand : (lastBrief.stand ?? "none") };
   let place, what;
-  if (String(data.kind).startsWith("fixed:")) { const b = BUILDINGS[data.kind.slice(6)] ?? BUILDINGS.smithy; place = b.make(seed); what = b.label.replace(/ \(.*\)$/, ""); }
+  if (String(data.kind).startsWith("fixed:")) { const b = BUILDINGS[data.kind.slice(6)] ?? BUILDINGS.smithy; place = b.make(seed); what = b.label.replace(/ \(.*\)$/, "");
+    if (data.stand && data.stand !== "none") ui.notifications.info("The fixed test buildings stand nowhere in particular: the spot is only for a building from a brief."); }   /* review 0.5.2 #6 */
   else {
     const brief = normalBrief({ kind: data.kind, size: data.size, means: data.means, condition: data.condition, seed, upper, cellar });
-    place = placeFromBrief(brief); what = place.name;
+    /* 0.5.2: where it stands. The shell's size is known before the yard, so the land is read at the place's own size, centred on the spot */
+    const spot = ss && data.stand && data.stand !== "none" ? await pickSpot(data.stand) : null;
+    if (ss && data.stand === "click" && !spot) return ui.notifications.info("No spot picked: nothing built.");
+    let land = null;
+    if (spot) { const shell = shellFromBrief(brief); land = await landAt(spot, shell.cols, shell.rows, calendarNow().yearFrac);
+      const lp = landProblems(land, shell); if (lp.stop) throw new Error(lp.stop); for (const w of lp.warn) ui.notifications.warn(w); }
+    place = placeFromBrief(brief, { land }); what = place.name;
+    if (place.spot) ui.notifications.info(standWords(place));
     const bad = briefProblems(place); if (bad.length) throw new Error(`That layout breaks the brief's rules: ${bad.join(" ")} Try another layout number.`);
   }
   /* the bridge cuts a prompt at 8,000 characters: say so rather than let a list be cut unseen (review, 2026-12-08) */

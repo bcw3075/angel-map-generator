@@ -36,6 +36,23 @@ try {
     }
     return got;
   });
+  /* 0.5.2: buildings on spots, from reads of the land Survey Sheet made from its test data (tools/test/data/lands.json, git-ignored: the
+     data names campaign places; made by readLand from the Survey Sheet repo's test data). Skipped when the file isn't there. */
+  const landsFile = path.join(root, "tools/test/data/lands.json");
+  if (fs.existsSync(landsFile)) {
+    const lands = JSON.parse(fs.readFileSync(landsFile, "utf8"));
+    const more = await page.evaluate(async lands => {
+      const B = await import("/scripts/brief.mjs"), { photograph } = await import("/scripts/render.mjs"), got = [];
+      for (const [k, land] of Object.entries(lands)) {
+        const [kind, where, yf] = k.split("|"), place = B.placeFromBrief({ kind, size: "medium", means: "comfortable", seed: 3 }, { land });
+        const { map } = await photograph(place, place.floors[0], { ppsq: 48 });
+        const buf = new Uint8Array(await map.arrayBuffer()); let s = ""; for (let i = 0; i < buf.length; i += 32768) s += String.fromCharCode(...buf.subarray(i, i + 32768));
+        got.push({ id: `spot-${kind}-${where.replace(/ /g, "-")}-${yf}`, floor: "ground", ms: 0, b64: btoa(s), size: buf.length, padded: [0, 0], map: [0, 0], want: [0, 0], padWant: [0, 0] });
+      }
+      return got;
+    }, lands);
+    all.push(...more);
+  }
   for (const res of all) {
     const file = path.join(out, `${res.id}-${res.floor}.jpg`);
     fs.writeFileSync(file, Buffer.from(res.b64, "base64"));

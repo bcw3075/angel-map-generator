@@ -3,3 +3,4 @@ tools/test/out/
 .private-words
 .modtools-stamp.json
 node_modules/
+tools/test/data/
