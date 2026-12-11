@@ -102,7 +102,8 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       /* brick or stone, with the fire pit in the middle */
       const brick = k.shape === "forge"; for (let y = 0; y < H; y += n * 0.18) for (let x = ((y / (n * 0.18)) % 2) * n * 0.15; x < W; x += n * 0.3) { g.strokeStyle = shade(col, 0.7); g.lineWidth = 1; g.strokeRect(x, y, n * (brick ? 0.3 : 0.3), n * 0.18); }
       const pw = W * (brick ? 0.55 : 0.6), ph = H * (brick ? 0.5 : 0.55); rect((W - pw) / 2, (H - ph) / 2, pw, ph, "#1a1410");
-      for (let i = 0; i < 25; i++) disc((W - pw) / 2 + r() * pw, (H - ph) / 2 + r() * ph, n * (0.03 + r() * 0.05), r() > .4 ? "#ff6a10" : "#ffc040");
+      /* 0.4.2: a fire with no glow (an abandoned place's, brief.mjs) is cold grey ash, not embers (seen live on test build 1's abandoned shop) */
+      for (let i = 0; i < 25; i++) disc((W - pw) / 2 + r() * pw, (H - ph) / 2 + r() * ph, n * (0.03 + r() * 0.05), p.glow ? (r() > .4 ? "#ff6a10" : "#ffc040") : (r() > .4 ? "#5a5550" : "#8a857e"));
       break; }
     case "chimney": { for (let y = 0; y < H; y += n * 0.2) line(0, y, W, y, shade(col, 0.75), 1); border(shade(col, 0.7)); rect(W * 0.25, H * 0.3, W * 0.5, H * 0.4, "#2a2420"); break; }
     case "anvil": { rect(0, 0, W, H, col); break; }

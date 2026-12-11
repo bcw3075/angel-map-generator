@@ -24,6 +24,7 @@ The photographer: builds a floor in 3D with three.js and photographs it from str
 
 ## How it works, 0.4.2
 - `photograph` returns `{ blob, pad, map }`: `blob` padded to the image model's ratio (the painter's), `map` the same picture cropped to the map's own squares (the level's; writer.md). With no padding `map` is `blob`. Wall thickness `WALL_T` lives in place.mjs since 0.4.2 (stairs.mjs keeps its close-ups off the walls with it).
+- A forge or hearth with no `glow` (an abandoned place's) is drawn with cold grey ash in its pit, not embers (seen live on 0.4.2 test build 1).
 
 ## Checks
 - (rn-4) {unit} The render test photographs every floor of a house with a cellar and two upper floors and of a smithy with an upper floor and a cellar with no page error; looked at: the stairs rise, the stairwell is a dark hole with its railing, the upper floor shows the yard below and the smithy's roof, the cellar is surrounded by earth.

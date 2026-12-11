@@ -363,12 +363,13 @@ export function shellFromBrief(input) {
   /* the name says abandoned, so a kept and an abandoned building from one brief are told apart in the scene list (the id stays the brief's,
      so both are furnished alike) */
   /* the size word only once: a grand shop's words already start "large town..." (test build 2 named one "large large town") */
-  const size = SIZES[brief.size].toLowerCase(), kindWords = B.words[brief.means];
+  /* 0.4.2: a place left for years isn't "well-kept" (seen live: "Abandoned large well-kept general goods shop"), in its name or in the painter's words */
+  const size = SIZES[brief.size].toLowerCase(), kindWords = brief.condition === "abandoned" ? B.words[brief.means].replace(/^well-kept /, "") : B.words[brief.means];
   const words = `${brief.condition === "abandoned" ? "abandoned " : ""}${kindWords.startsWith(`${size} `) ? "" : `${size} `}${kindWords}`;
   /* 0.4.0: the floors are said in the name ("with a cellar and two upper floors") */
   const fl = [brief.cellar ? "a cellar" : "", brief.upper === 1 ? "an upper floor" : brief.upper === 2 ? "two upper floors" : ""].filter(Boolean).join(" and ");
   const shell = { schema: 2, id: `brief-${brief.kind}-${brief.size}-${brief.means}-${brief.seed}`, name: `${words[0].toUpperCase()}${words.slice(1)}${fl ? ` with ${fl}` : ""} (layout ${brief.seed})`,
-    kind: B.words[brief.means], condition: CONDITIONS[brief.condition].words, cols, rows, brief,
+    kind: kindWords, condition: CONDITIONS[brief.condition].words, cols, rows, brief,
     yard: { ground: "grass", paths }, floors: [{ id: "ground", name: FLOOR_NAMES.ground, elev: 0, height: 10, outside: "yard", rooms, walls, openings: ops.list, pieces: [], lights: [] }] };
   /* the floors' own stream of numbers, so a building's ground floor is laid out the same with or without them */
   if (brief.upper || brief.cellar) addFloors(shell, brief, { reserved: ops.reserved, rand: rng(hashOf(`${brief.kind}|${brief.size}|${brief.means}|${brief.seed}|floors`)) });

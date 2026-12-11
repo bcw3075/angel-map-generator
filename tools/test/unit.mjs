@@ -420,6 +420,8 @@ t("br-10 an abandoned building has no fresh food: its labels and surfaces say th
     /* a kept building keeps its food; the pieces and their kinds are the same */
     assert.deepEqual(a.floors.flatMap(f => f.pieces.map(q => q.kind)).filter(x => x !== "candle"), k.floors.flatMap(f => f.pieces.map(q => q.kind)).filter(x => x !== "candle"));
   }
+  const ab = placeFromBrief({ kind: "shop", size: "large", means: "comfortable", condition: "abandoned", seed: 1 });
+  assert.doesNotMatch(ab.name + ab.kind, /well-kept/); assert.match(placeFromBrief({ kind: "shop", size: "large", means: "comfortable", seed: 1 }).name, /well-kept/);
   assert.equal(spoiled("open sacks of grain and beans for sale"), "open rat-gnawed sacks of mouldy grain and beans");
   assert.equal(spoiled("a loaf, bowls and mugs"), "a crust gone green, bowls and mugs");
   assert.equal(spoiled("crocks, jars of preserves and a cheese"), "crocks, jars of spoiled preserves and a mould-black rind");
