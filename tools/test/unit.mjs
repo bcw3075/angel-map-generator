@@ -12,6 +12,7 @@ import { describeSystem, readAnswer } from "../../scripts/describe.mjs";
 import { FLIGHT, FLOOR_NAMES, floorsUp } from "../../scripts/floors.mjs";
 import { SQ_FT } from "../../scripts/place.mjs";
 import { closeUp, apply, invert, compose, toSheet, placeholder, stairsPrompt, materialOf, pasteBox, pasteArea, MARGIN, END, SHEET, STEPS, spillOf, SPILL, TRIES } from "../../scripts/stairs.mjs";
+import { sunTimes, darknessAt, warmthOf, lightNow, modelLightOf, roomHasWindow, EMBERS, DAY } from "../../scripts/clock.mjs";
 import { placeFromBrief, spoiled, shellFromBrief, briefProblems, wallsOf, normalBrief, BUILDINGS as BKINDS, SIZES as BSIZES, MEANS as BMEANS, ROOMS as BROOMS } from "../../scripts/brief.mjs";
 
 let n = 0; const t = (name, f) => { try { f(); n++; } catch (e) { console.error(`FAIL: ${name}`); throw e; } };
@@ -62,7 +63,7 @@ t("pl-3 Foundry walls", () => {
   const ws = foundryWalls(floor, { px: 100, ox: 200, oy: 160, S, scope: "mod", gen: "ground" });
   const win = ws.filter(w => w.flags.mod.part === "window"), door = ws.filter(w => w.flags.mod.part === "door");
   assert.ok(ws.every(w => w.flags.mod.gen === "ground" && Object.keys(w.flags).length === 1));
-  assert.equal(win.length, 11); assert.ok(win.every(w => w.sight === 0 && w.light === 0 && w.move === 20));
+  assert.equal(win.length, 11); assert.ok(win.every(w => w.sight === 0 && w.light === 20 && w.move === 20));   /* 0.5.0 (cl-1): a window stops the model's lights */
   assert.equal(door.length, 5); assert.ok(door.every(w => w.door === 1 && w.ds === 0 && w.sight === 20));
   /* rn-4: Foundry draws every leaf; a pair's two leaves hinge on their outer jambs, so their first points are the doorway's two ends */
   assert.ok(door.every(w => w.animation?.type === "swing" && w.animation.texture === DOOR_TEXTURE));
@@ -654,5 +655,47 @@ t("st-2 the stairs prompt says the direction, the steps and the railing, and eve
     const p = placeFromBrief(b);
     for (const f of p.stairs) { const cu = closeUp(f); assert.ok(cu.box.x >= 0 && cu.box.y >= 0 && cu.box.x + cu.box.w <= p.cols && cu.box.y + cu.box.h <= p.rows, `${b.kind} ${f.id} close-up inside the map`); }
   }
+});
+
+/* 0.5.0, the clock (clock.mjs) */
+t("cl-2 the sun: day length by latitude and season, darkness by hour", () => {
+  const mid = sunTimes(0.5, 0), win = sunTimes(0, 0), north = sunTimes(0, 1150);
+  assert.ok(mid.day > 14 && mid.day < 16.5, `midsummer day ${mid.day}`); assert.ok(win.day > 8 && win.day < 10, `midwinter day ${win.day}`);
+  assert.ok(north.day < win.day, "further north, shorter winter days");
+  assert.equal(darknessAt(12, win), 0); assert.equal(darknessAt(0, win), 0.95);
+  const dusk = darknessAt(win.sunset, win); assert.ok(dusk > 0.4 && dusk < 0.55, `twilight at sunset ${dusk}`);
+  assert.equal(warmthOf(0), 0); assert.equal(warmthOf(0.5), 1);
+});
+t("cl-3 the lights by the hour, season and lived-in", () => {
+  const p = placeFromBrief(normalBrief({ kind: "house", size: "medium", means: "humble", condition: "kept", seed: 1 })), g = p.floors[0];
+  const hearth = g.lights.find(l => l.kind === "hearth"), candles = g.lights.filter(l => l.kind === "candle");
+  assert.ok(hearth && candles.length, "the test house has a hearth and candles");
+  const at = (hour, dark, warmth) => ({ hour, dark, warmth });
+  /* night: everyone abed, candles out, the hearth banked */
+  assert.ok(candles.every(c => !lightNow(g, c, at(2, 0.95, 0.5)).on));
+  const bank = lightNow(g, hearth, at(2, 0.95, 0.5)); assert.ok(bank.on && bank.bright === EMBERS.bright && bank.dim === EMBERS.dim);
+  /* an evening: candles lit, the hearth full */
+  assert.ok(candles.every(c => lightNow(g, c, at(20.5, 0.95, 0.5)).on));
+  const eve = lightNow(g, hearth, at(20.5, 0.95, 0.5)); assert.equal(eve.dim, hearth.dim);
+  /* a summer afternoon: no candle in a room with a window, the hearth kept low; a cold afternoon: the hearth full */
+  for (const c of candles) { const r = lightNow(g, c, at(15, 0, 1)); if (roomHasWindow(g, g.rooms.find(q => c.x >= q.x && c.x < q.x + q.w && c.y >= q.y && c.y < q.y + q.h))) assert.ok(!r.on, r.why); }
+  assert.equal(lightNow(g, hearth, at(15, 0, 1)).dim, EMBERS.dim); assert.equal(lightNow(g, hearth, at(15, 0, 0)).dim, hearth.dim);
+  assert.equal(lightNow(g, hearth, at(12, 0, 1)).dim, hearth.dim, "the midday meal");
+  /* a bedside candle never by day */
+  const bed = candles.find(c => g.pieces.find(q => q.id === g.pieces.find(x => x.id === c.fixture)?.on)?.kind === "nightstand");
+  if (bed) assert.ok(!lightNow(g, bed, at(15, 0, 0)).on);
+  /* nobody lives there: everything out */
+  assert.ok(g.lights.every(l => !lightNow(g, l, at(20, 0.95, 0), { lived: false }).on));
+  /* a forge: working hours only, banked after */
+  const forge = { kind: "forge", x: 1, y: 1, bright: 20, dim: 40 };
+  assert.equal(lightNow(g, forge, at(10, 0, 0.5)).dim, 40); assert.equal(lightNow(g, forge, at(19, 0.9, 0.5)).dim, EMBERS.dim);
+});
+t("cl-4 a Foundry light finds its model light", () => {
+  const g = placeFromBrief(normalBrief({ kind: "house", size: "medium", means: "humble", condition: "kept", seed: 1 })).floors[0];
+  assert.equal(modelLightOf(g, 1, { x: 0, y: 0 }), g.lights[1]);
+  const l = g.lights[0]; assert.equal(modelLightOf(g, undefined, { x: l.x + 0.1, y: l.y }), l);
+  assert.equal(modelLightOf(g, undefined, { x: -9, y: -9 }), null);
+  /* lights flag their index (place.mjs foundryLights) */
+  const fl = foundryLights(g, { px: 100, ox: 0, oy: 0, scope: "mod", gen: "ground" }); assert.ok(fl.every((x, i) => x.flags.mod.light === i));
 });
 console.log(`unit: ${n} passed`);

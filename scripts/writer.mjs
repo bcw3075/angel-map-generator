@@ -5,6 +5,7 @@ import { lookPrompt } from "./check.mjs";
 import { ID, FOLDER_NAME, PX, FLAG } from "./ids.mjs";
 import { problems, foundryWalls, foundryLights, paintPrompt, fixPrompt, padTo, forPainter } from "./place.mjs";
 import { photograph } from "./render.mjs";
+import { syncClock } from "./lighting.mjs";
 
 const FP = () => foundry.applications.apps.FilePicker.implementation;
 
@@ -57,9 +58,10 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
   const scene = await Scene.create({ name: place.name, folder: (await sceneFolder()).id, navigation: false,
     width: place.cols * PX, height: place.rows * PX, padding: 0.1,
     grid: { type: CONST.GRID_TYPES.SQUARE, size: PX, distance: 5, units: "ft", alpha: 0.15 }, tokenVision: true, fog: { mode: 2 },
+    /* 0.5.0: the darkness follows the game clock by our own sums (lighting.mjs), so PF2e's world-clock sync is off for the scene */
     environment: { globalLight: { enabled: true, darkness: { min: 0, max: 0.5 } } },
     ...(many ? { levels, initialLevel: ids[ground.id] } : {}),
-    flags: { [ID]: { [FLAG]: { schema: place.schema, model: place, rev, floors: Object.fromEntries(floors.map(f => [f.id, { photo: null, painted: null, pad: shots[f.id].pad, ...(many ? { level: ids[f.id] } : {}) }])) } } } });
+    flags: { pf2e: { syncDarkness: "disabled" }, [ID]: { [FLAG]: { schema: place.schema, model: place, rev, floors: Object.fromEntries(floors.map(f => [f.id, { photo: null, painted: null, pad: shots[f.id].pad, ...(many ? { level: ids[f.id] } : {}) }])) } } } });
   let made;
   try {
     /* each floor's level must be the one asked for, or every floor would land on one level unseen (review 5) */
@@ -90,6 +92,9 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
     await scene.update({ ...Object.fromEntries(floors.flatMap(f => [[`flags.${ID}.${FLAG}.floors.${f.id}.photo`, photos[f.id]], [`flags.${ID}.${FLAG}.floors.${f.id}.mapPhoto`, maps[f.id]]])), ...forPaint });
     /* last of the documents: the pictures, so each client redraws once with everything in place */
     for (const f of floors) { const lv = levelOf(scene, f.id); await lv.update({ background: { ...lv.toObject().background, src: `${maps[f.id]}?v=${rev}` } }); }
+    /* 0.5.0: the darkness and the lights for the hour, before anyone sees the scene; a fault here leaves the lights as made */
+    const clock = await syncClock(scene).catch(e => { console.warn(`${ID} | clock`, e); return null; });
+    totals.clock = clock ? { at: clock.at, dark: clock.dark, lit: clock.lit.length } : null;
     made = { ok: true, scene: scene.id, name: scene.name, floors: floors.map(f => f.id), ...totals, photo: photos[ground.id], photos, renderMs: ms };
   } catch (e) { await scene.delete().catch(() => {}); throw e; }
   /* the scene is whole now: a failure past here leaves it standing. The ground floor is painted first, then the rest in turn (paint.mjs

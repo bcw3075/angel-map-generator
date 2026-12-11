@@ -8,6 +8,8 @@ import { track, trackAll, forget, local } from "./progress.mjs";
 import { requestStairs, afterStairs } from "./stairs.mjs";
 import { pending, answer, noticePaint, showPhoto, expireAsks, afterPaint, checkLeftovers, grantMore, liveGrant, requestLook, lookAnswer, paintNext } from "./paint.mjs";
 import { judgePixels, bareSquares, judgeLook } from "./check.mjs";
+import { registerClock, syncClock, syncAll, calendarNow, momentFor } from "./lighting.mjs";
+import { lightNow } from "./clock.mjs";
 import { registerDescribe, describe, describeSystem, readAnswer, pending as describePending, answer as describeAnswer, TEXT_MAX } from "./describe.mjs";
 
 const OWN_GROUP = "angelMapGenerator";
@@ -18,6 +20,7 @@ Hooks.once("init", () => {
   /* the GM's override of the bridge's hourly painting limit (paint.mjs `grantMore`); written only by a GM's press */
   game.settings.register(ID, "paintGrant", { scope: "world", config: false, type: Object, default: {} });
   registerDescribe();
+  registerClock();
 });
 
 /* The buttons: in Survey Sheet's "Lythara Maps" group when that is there, else in a group of our own.
@@ -152,6 +155,10 @@ Hooks.once("ready", () => {
       stairs: (s, flight, opts = {}) => requestStairs(typeof s === "string" ? game.scenes.get(s) : s, flight, { size: game.settings.get(ID, "paintSize"), ...opts }),
       placeStairs: s => afterStairs(typeof s === "string" ? game.scenes.get(s) : s)
     },
-    place: id => game.scenes.get(id)?.getFlag(ID, FLAG) ?? null
+    place: id => game.scenes.get(id)?.getFlag(ID, FLAG) ?? null,
+    /* 0.5.0: the darkness and lights by the game clock (lighting.mjs); `sync` one scene or, with none, every built place */
+    clock: { now: calendarNow, moment: momentFor, lightNow, sync: s => s ? syncClock(typeof s === "string" ? game.scenes.get(s) : s) : syncAll() }
   };
+  /* a page that loads as the active GM brings every place up to the clock (the time may have moved while no GM was on) */
+  syncAll().catch(e => console.warn(`${ID} | clock`, e));
 });

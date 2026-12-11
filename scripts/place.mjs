@@ -295,8 +295,9 @@ export function foundryWalls(floor, { px, ox, oy, S, scope, gen }) {
       return { c, move: M.NORMAL, sight: E.NORMAL, light: E.NORMAL, sound: E.NORMAL, door: D.DOOR, ds: DS.CLOSED,
         animation: { type: "swing", texture: DOOR_TEXTURE, direction }, ...f };
     }
-    /* a window blocks movement and sound but not sight or light */
-    if (s.type === "window") return { c, move: M.NORMAL, sight: E.NONE, light: E.NONE, sound: E.LIMITED, ...f };
+    /* a window blocks movement and sound but not sight. It stops light too (0.5.0): a hearth's 40 ft of dim light shone out of the windows
+       as long pale beams across the yard at night (0.4.2's night sample); Foundry's global light, the daylight, ignores walls anyway */
+    if (s.type === "window") return { c, move: M.NORMAL, sight: E.NONE, light: E.NORMAL, sound: E.LIMITED, ...f };
     return { c, move: M.NORMAL, sight: E.NORMAL, light: E.NORMAL, sound: E.NORMAL, ...f };
   });
 }
@@ -304,9 +305,10 @@ export function foundryWalls(floor, { px, ox, oy, S, scope, gen }) {
 /** Foundry light data for a floor (lit: the place is lived in). */
 export function foundryLights(floor, { px, ox, oy, scope, gen }) {
   const anim = { forge: { type: "torch", speed: 3, intensity: 4 }, hearth: { type: "torch", speed: 2, intensity: 3 }, candle: { type: "torch", speed: 2, intensity: 2 } };
-  return floor.lights.map(l => ({ x: Math.round(ox + l.x * px), y: Math.round(oy + l.y * px),
+  /* `light`: the light's index in the floor's list, so the clock (lighting.mjs) knows which of the model's lights it is (0.5.0) */
+  return floor.lights.map((l, i) => ({ x: Math.round(ox + l.x * px), y: Math.round(oy + l.y * px),
     config: { bright: l.bright, dim: l.dim, color: l.color, alpha: l.kind === "lamp" ? 0.3 : 0.45, ...(anim[l.kind] ? { animation: anim[l.kind] } : {}) },
-    flags: { [scope]: { gen, part: l.kind } } }));
+    flags: { [scope]: { gen, part: l.kind, light: i } } }));
 }
 
 /* ---------- the paint prompt ---------- */

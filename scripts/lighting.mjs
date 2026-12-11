@@ -1,0 +1,78 @@
+/* The clock on the scenes (0.5.0): the active GM's page sets each built place's darkness and lights from the game clock (clock.mjs).
+   Runs when the world's time moves, when a place is built and when the page loads. Its own updates carry `{ [ID]: { clock: true } }`. */
+import { ID, FLAG } from "./ids.mjs";
+import { sunTimes, darknessAt, warmthOf, lightNow, modelLightOf } from "./clock.mjs";
+
+/** Where in the year and the day we are. Simple Calendar (Reborn) when it is running, so the world's own months and seasons count, the
+    coldest day the middle of its Winter; without it, the Gregorian year with the coldest day on 20 January. The same reading as Survey
+    Sheet's encounter maps, so a building and the land around it agree. */
+export function calendarNow() {
+  const SC = globalThis.SimpleCalendar?.api, wt = game.time.worldTime;
+  try {
+    const d = SC?.timestampToDate?.(wt), months = SC?.getAllMonths?.(), seasons = SC?.getAllSeasons?.();
+    if (d && months?.length) {
+      const len = months.map(m => m.numberOfDays), total = len.reduce((a, b) => a + b, 0), doy = (m, day) => len.slice(0, m).reduce((a, b) => a + b, 0) + day;
+      const iw = seasons?.findIndex(x => /winter/i.test(x.name)) ?? -1;
+      let cold = 20;
+      if (iw >= 0) { const w = seasons[iw], nx = seasons[(iw + 1) % seasons.length], a = doy(w.startingMonth, w.startingDay); let b = doy(nx.startingMonth, nx.startingDay); if (b <= a) b += total; cold = (a + (b - a) / 2) % total; }
+      const now = doy(d.month, d.day) + (d.hour + d.minute / 60) / 24;
+      return { yearFrac: (((now - cold) / total) % 1 + 1) % 1, hour: d.hour + d.minute / 60, label: d.display?.date ?? "", source: "Simple Calendar" };
+    }
+  } catch (e) { console.warn(`${ID} | calendar`, e); }
+  const t = new Date(wt * 1000), start = Date.UTC(t.getUTCFullYear(), 0, 1), doy = (t - start) / 864e5;
+  return { yearFrac: (((doy - 20) / 365) % 1 + 1) % 1, hour: t.getUTCHours() + t.getUTCMinutes() / 60, label: t.toISOString().slice(0, 10), source: "world clock" };
+}
+
+/** The moment for one place: { hour, dark, warmth, label }. A place tied to a spot (`model.spot`, world miles) takes its latitude from there. */
+export function momentFor(model, cal = calendarNow()) {
+  const dark = darknessAt(cal.hour, sunTimes(cal.yearFrac, model?.spot?.y ?? 0));
+  return { hour: cal.hour, dark, warmth: warmthOf(cal.yearFrac), label: cal.label };
+}
+
+const isActiveGM = () => game.user.isGM && game.users.activeGM?.id === game.user.id;
+const ours = s => !!s.getFlag(ID, FLAG)?.model;
+
+/** Sets one built place's darkness and lights for now. Returns what it did. Called on the active GM's page, or by hand from the API. */
+export async function syncClock(scene, cal = calendarNow()) {
+  const st = scene?.getFlag(ID, FLAG), model = st?.model; if (!model) return null;
+  const now = momentFor(model, cal), lived = model.brief ? model.brief.condition !== "abandoned" : true, opts = { [ID]: { clock: true } };
+  /* the darkness is ours: PF2e's own world-clock sync is switched off for the scene, global light only while it is light enough */
+  const env = {};
+  if (scene.getFlag("pf2e", "syncDarkness") !== "disabled") env["flags.pf2e.syncDarkness"] = "disabled";
+  if ((scene.environment?.globalLight?.darkness?.max ?? 1) !== 0.5) env["environment.globalLight.darkness.max"] = 0.5;
+  if (Math.abs((scene.environment?.darknessLevel ?? 0) - now.dark) >= 0.02) env["environment.darknessLevel"] = now.dark;
+  if (Object.keys(env).length) await scene.update(env, opts);
+  /* a scene built before 0.5.0 has windows that pass light: they stop it now, as a new build's do (review 2) */
+  const E = CONST.EDGE_SENSE_TYPES, wins = scene.walls.contents.filter(w => w.flags?.[ID]?.part === "window" && w.light !== E.NORMAL).map(w => ({ _id: w.id, light: E.NORMAL }));
+  if (wins.length) await scene.updateEmbeddedDocuments("Wall", wins, opts);
+  const d = scene.dimensions, px = scene.grid.size, changes = [], on = [];
+  for (const L of scene.lights.contents) {
+    const f = L.flags?.[ID]; if (!f?.gen) continue;
+    const floor = model.floors.find(x => x.id === f.gen); if (!floor) continue;
+    const ml = modelLightOf(floor, f.light, { x: (L.x - d.sceneX) / px, y: (L.y - d.sceneY) / px }); if (!ml) continue;
+    const w = lightNow(floor, ml, now, { lived });
+    if (w.on) on.push(`${f.gen} ${ml.kind}: ${w.why}`);
+    const ch = { _id: L.id };
+    if (L.hidden !== !w.on) ch.hidden = !w.on;
+    if (w.on && (L.config.bright !== w.bright || L.config.dim !== w.dim)) { ch["config.bright"] = w.bright; ch["config.dim"] = w.dim; }
+    if (Object.keys(ch).length > 1) changes.push(ch);
+  }
+  if (changes.length) await scene.updateEmbeddedDocuments("AmbientLight", changes, opts);
+  return { scene: scene.id, windows: wins.length, at: now.label, hour: +now.hour.toFixed(2), dark: now.dark, warmth: now.warmth, changed: changes.length, lit: on };
+}
+
+/** Every built place, on the active GM's page only (one writer). */
+export async function syncAll() {
+  if (!isActiveGM()) return [];
+  const cal = calendarNow(), out = [];
+  for (const s of game.scenes.filter(ours)) { try { out.push(await syncClock(s, cal)); } catch (e) { console.warn(`${ID} | clock on ${s.name}`, e); } }
+  return out;
+}
+
+/* the world's time moves in jumps (a rest, a combat round): settle once the jumps stop for a moment */
+let timer = null;
+export function registerClock() {
+  /* Simple Calendar makes its API ready in its own ready hook, which may run after ours: read the calendar again once it says so (review 3) */
+  Hooks.once("simple-calendar-ready", () => { syncAll().catch(e => console.warn(`${ID} | clock`, e)); });
+  Hooks.on("updateWorldTime", () => { if (!isActiveGM()) return; clearTimeout(timer); timer = setTimeout(() => { syncAll().catch(e => console.warn(`${ID} | clock`, e)); }, 500); });
+}
