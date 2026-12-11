@@ -10,6 +10,7 @@ import { KINDS, kindOf } from "../../scripts/catalog.mjs";
 import { furnish, furnishProblems, reachable, smithyShell, houseShell, shopShell, PURPOSES } from "../../scripts/furnish.mjs";
 import { describeSystem, readAnswer } from "../../scripts/describe.mjs";
 import { FLIGHT, FLOOR_NAMES, floorsUp } from "../../scripts/floors.mjs";
+import { closeUp, apply, invert, compose, toSheet, placeholder, stairsPrompt, materialOf, SHEET, STEPS } from "../../scripts/stairs.mjs";
 import { placeFromBrief, shellFromBrief, briefProblems, wallsOf, normalBrief, BUILDINGS as BKINDS, SIZES as BSIZES, MEANS as BMEANS, ROOMS as BROOMS } from "../../scripts/brief.mjs";
 
 let n = 0; const t = (name, f) => { try { f(); n++; } catch (e) { console.error(`FAIL: ${name}`); throw e; } };
@@ -513,5 +514,43 @@ t("fl-3 a cellar or an upper floor is reached by its stairs; a room cut off from
   assert.ok(problems(moved, m).some(b => /don't line up/.test(b)));
   const none = structuredClone(p), c = none.floors.find(x => x.id === "cellar"); c.pieces = c.pieces.filter(q => !q.stair);
   assert.ok(problems(none, c).some(b => /has no stairs to it|missing/.test(b)));
+});
+t("st-1 each flight's close-up turns it to run left to right, foot at the left, and comes back exactly", () => {
+  const near = (a, b, msg) => { assert.ok(Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9, `${msg}: ${a} against ${b}`); };
+  for (const [flight, footSq, headSq] of [
+    [{ x: 11, y: 8, w: 3, h: 1, footFace: "w" }, [11.5, 8.5], [13.5, 8.5]], [{ x: 3, y: 8, w: 3, h: 1, footFace: "e" }, [5.5, 8.5], [3.5, 8.5]],
+    [{ x: 7, y: 5, w: 1, h: 3, footFace: "s" }, [7.5, 7.5], [7.5, 5.5]], [{ x: 2, y: 2, w: 1, h: 3, footFace: "n" }, [2.5, 2.5], [2.5, 4.5]]]) {
+    const cu = closeUp(flight), s = 56.9;
+    for (const i of [0, 1]) {
+      const T = toSheet(cu, s, i), r = placeholder(i);
+      /* the lowest step's square lands in the placeholder's left square, the top step's in its right square, both in the middle row */
+      near(apply(T, footSq[0] * s, footSq[1] * s), [r.x + SHEET.sq / 2, r.y + SHEET.sq / 2], `${flight.footFace} foot, panel ${i}`);
+      near(apply(T, headSq[0] * s, headSq[1] * s), [r.x + r.w - SHEET.sq / 2, r.y + SHEET.sq / 2], `${flight.footFace} head, panel ${i}`);
+      /* the whole box fills the panel, and the way back is exact */
+      const corners = [[0, 0], [cu.box.w, 0], [0, cu.box.h], [cu.box.w, cu.box.h]].map(([u, v]) => apply(T, (cu.box.x + u) * s, (cu.box.y + v) * s));
+      assert.deepEqual([Math.min(...corners.map(c => c[0])), Math.max(...corners.map(c => c[0]))].map(v => Math.round(v) + 0), [0, SHEET.w]);
+      assert.deepEqual([Math.min(...corners.map(c => c[1])), Math.max(...corners.map(c => c[1]))].map(v => Math.round(v) + 0), [i * (SHEET.panelH + SHEET.gap), i * (SHEET.panelH + SHEET.gap) + SHEET.panelH]);
+      near(apply(compose(T, invert(T)), 123.4, 567.8), [123.4, 567.8], "round trip");
+    }
+  }
+  assert.throws(() => closeUp({ x: 1, y: 1, w: 3, h: 1, footFace: "n" }), /can't have its foot/);
+  assert.equal(SHEET.w * 5, SHEET.h * 4); assert.equal(SHEET.panelH * 2 + SHEET.gap, SHEET.h);
+});
+t("pg-1 a stairs ask shows as the stairs being painted, laid, then done", () => {
+  const now = { server: 1000, local: 1000 };
+  assert.match(stageOf({ state: "waiting", stairs: "stair-upper", at: 900 }, now).text, /stairs close up/);
+  assert.match(stageOf({ state: "done", stairs: "stair-upper", at: 900, doneAt: 950 }, now).text, /Laying the painted stairs/);
+  assert.equal(stageOf({ state: "done", stairs: "stair-upper", placed: [{}], at: 900 }, now).kind, "done");
+});
+t("st-2 the stairs prompt says the direction, the steps and the railing, and every flight of a built house has its close-up", () => {
+  const w = stairsPrompt({ material: "wood", lowerName: "ground floor", upperName: "upper floor" });
+  assert.match(w, /rises from left to right/); assert.match(w, new RegExp(`Exactly ${STEPS} steps`)); assert.match(w, /turned balusters/); assert.match(w, /it stays open, with no railing/);
+  assert.match(w, /becomes plain floor/); assert.ok(w.length < 4000);
+  assert.match(stairsPrompt({ material: "stone" }), /stone staircase/);
+  assert.equal(materialOf({ label: "a flight of stone steps going up to the ground floor" }), "stone"); assert.equal(materialOf({ label: "a wooden staircase" }), "wood");
+  for (const b of [{ kind: "house", size: "medium", means: "comfortable", seed: 2, upper: 2, cellar: true }, { kind: "smithy", size: "medium", means: "common", seed: 1, upper: 1, cellar: true }, { kind: "shop", size: "large", means: "grand", seed: 3, upper: 2, cellar: true }]) {
+    const p = placeFromBrief(b);
+    for (const f of p.stairs) { const cu = closeUp(f); assert.ok(cu.box.x >= 0 && cu.box.y >= 0 && cu.box.x + cu.box.w <= p.cols && cu.box.y + cu.box.h <= p.rows, `${b.kind} ${f.id} close-up inside the map`); }
+  }
 });
 console.log(`unit: ${n} passed`);

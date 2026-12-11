@@ -19,6 +19,8 @@ export function stageOf(p, now, { old = false } = {}) {
   if (!p?.state) return null;
   if (p.state === "waiting") {
     if (old) return null;
+    /* 0.4.1: a flight's close-ups (stairs.mjs) */
+    if (p.stairs) return { kind: "active", step: "paint", since: p.at, clock: "server", expect: EXPECT.paint, text: "Google is painting the stairs close up, so they line up on both floors" };
     const again = (p.round ?? 1) >= 2;
     return { kind: "active", step: again ? "repaint" : "paint", since: p.at, clock: "server", expect: again ? EXPECT.repaint : EXPECT.paint,
       text: again ? "Google is repainting the spots the check found (step 3: the one repaint)" : "Google is painting the map (step 1; the check comes next)" };
@@ -26,6 +28,13 @@ export function stageOf(p, now, { old = false } = {}) {
   if (p.state === "failed") return { kind: "failed", text: `The painting failed. ${p.reason ?? ""}`.trim() };
   if (p.state !== "done") return null;
   /* asks from before 0.1.1 carry no round and are never checked */
+  if (p.stairs) {
+    if (p.placed) return { kind: "done", text: "The stairs are painted on both floors." };
+    /* laid by the asking GM's page; past the window it isn't happening (that page is away, or the laying failed: review 4) */
+    const since = p.doneAt ?? p.at;
+    if (!(now.server - since < CHECK_WINDOW)) return { kind: "done", text: "The stairs came back painted but weren't laid on the floors (the asking GM's page was away)." };
+    return { kind: "active", step: "check", since, clock: "server", expect: EXPECT.check, text: "Laying the painted stairs on both floors" };
+  }
   if (p.round == null) return { kind: "done", text: "Painted." };
   if (!p.check) {
     /* `doneAt` (0.2.1) is on the server's clock; `done` is the answering page's own clock, which may be another computer's */

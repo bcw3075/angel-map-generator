@@ -90,7 +90,8 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
     const order = [ground.id, ...floors.map(f => f.id).filter(id => id !== ground.id)];
     /* the queue names this build (`rev`) and only an ask made for it moves it on, so a left-over queue never sends paid paintings on a
        later hand-made ask (review 3) */
-    if (order.length > 1) await scene.update({ [`flags.${ID}.queue`]: { floors: order.slice(1), size, by: game.user.id, rev } });
+    /* 0.4.1: then each flight's close-ups, so the stairs line up and match on both floors (stairs.mjs) */
+    if (order.length > 1) await scene.update({ [`flags.${ID}.queue`]: { floors: order.slice(1), stairs: (place.stairs ?? []).map(s => s.id), size, by: game.user.id, rev } });
     try { await requestPaint(scene, ground.id, { size, queue: order.length > 1 ? rev : null }); }
     catch (e) { await scene.update({ [`flags.${ID}.queue`]: foundry.data.operators.ForcedDeletion.create() }).catch(() => {}); throw e; }
   }

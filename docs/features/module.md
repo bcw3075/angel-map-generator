@@ -24,6 +24,7 @@ The module itself: its setting, its hooks, the left-bar button and the API other
 - `ready`: `game.modules.get("angel-map-generator").api`: `version`, `testPlace()`, `problems(place)`, `paintPrompt(place)`, `build(place, { paint, size, view })`, `paint` (its `request(scene, floor)`, `pending(skip)`, `answer(sceneId, seq, result)`, `expireAsks()`, `showPhoto(scene)`, `state(sceneId)`, and since 0.1.1 `check(scene)` (the check after painting), `grantMore()`, `grant()`, `judgePixels`, `bareSquares`, and since 0.2.0 `look(scene, floor, { painted })` (a look on its own), `lookAnswer(sceneId, seq, result)` (the bridge's answer to it), `judgeLook`; `pending(skip, { kinds })`), `place(sceneId)`.
 
 - 0.3.0: the button's dialog builds a building from a brief (brief.md): building, size, the owner's means, condition, layout number and the paint choice, each kept for the next build on this page; the 0.2.0 fixed buildings stay at the foot of the building list. A building wider than 22 squares painted at 1K gets a note that 2K paints it sharper. The button's tooltip is "build a building".
+- 0.4.1: `api.paint.stairs(scene, flightId)` and `api.paint.placeStairs(scene)` (stairs.md); unit tests st-1 and st-2.
 
 ## How it works, 0.4.0
 - The dialog has "Upper floors" (none, one, two) and "A cellar", kept with the last brief; the painting's price is a floor's, each floor in turn; the notice after a build counts floors and flights of stairs; the prompt-length warning looks at every floor.

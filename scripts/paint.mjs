@@ -7,6 +7,7 @@ import { requestPaint, upload, levelOf } from "./writer.mjs";
 import { padTo, roomAt } from "./place.mjs";
 import { settle } from "./progress.mjs";
 import { paintedDoors } from "./doors.mjs";
+import { requestStairs, afterStairs } from "./stairs.mjs";
 import { loadCropped, judgePixels, needsRepaint, fixSpots, LIMITS, judgeLook, lookSpots, lookPrompt, changedPieces, CHANGE } from "./check.mjs";
 
 const STALE_MS = 15 * 60 * 1000;   /* an ask nobody answered in 15 minutes is left alone */
@@ -83,7 +84,8 @@ async function offerMore(scene, p) {
   if (!ok) return false;
   const extra = await grantMore();
   ui.notifications.info(`Allowed ${extra} more paintings this hour. Painting ${scene.name} again.`);
-  await requestPaint(scene, p.floor, { size: p.size, round: p.round ?? 1, first: p.first ?? null, bare: p.bare ?? [], queue: p.queue ?? null });
+  if (p.stairs) await requestStairs(scene, p.stairs, { size: p.size, queue: p.queue ?? null });   /* 0.4.1: a flight's close-ups, asked again as they were */
+  else await requestPaint(scene, p.floor, { size: p.size, round: p.round ?? 1, first: p.first ?? null, bare: p.bare ?? [], queue: p.queue ?? null });
   return true;
 }
 
@@ -104,6 +106,8 @@ export async function answer(sceneId, seq, result = {}) {
   if (!path.startsWith(`worlds/${game.world.id}/${ID}/`) || path.includes("..")) throw new Error("A painting must be in the module's world folder.");
   /* the picture first (it makes every client redraw): if that fails, the ask still waits and the bridge can answer again. A painting of a padded
      photograph doesn't fit the scene until it is cropped: the asking GM's check (afterPaint) puts the crop on instead. */
+  /* 0.4.1: a flight's close-up sheet is not a floor's picture: the asking GM's page puts it back on the floors (stairs.mjs `afterStairs`) */
+  if (p.stairs) { await scene.update({ [`flags.${ID}.paint`]: { ...p, state: "done", path, ...meta, done: Date.now(), doneAt: game.time.serverTime } }); return { state: "painted" }; }
   const pad = scene.getFlag(ID, FLAG)?.floors?.[p.floor]?.pad, padded = !!(pad && (pad.ox || pad.oy));
   const level = levelOf(scene, p.floor);   /* 0.4.0: the floor's own level */
   if (!padded) await level.update({ background: { ...level.toObject().background, src: `${path}?v=${p.seq}` } });
@@ -129,7 +133,21 @@ export async function expireAsks() {
 export function noticePaint(scene, changed) {
   const p = changed?.flags?.[ID]?.paint; if (!p || !game.user.isGM) return;
   const now = scene.getFlag(ID, "paint"); if (!now) return;
-  if (p.state === "done") {
+  if (p.state === "done" && now.stairs) {
+    /* 0.4.1: a flight's close-ups came back: the asking GM's page lays them on both floors, then sends the next flight */
+    if (now.by !== game.user.id) return;
+    const nextFailed = e => ui.notifications.warn(`${scene.name}: the next stairs couldn't be sent to the painter (${e.message}).`);
+    afterStairs(scene).then(r => {
+      if (!r) return;
+      settle(scene);
+      ui.notifications.info(`${scene.name}: the ${stairWords(scene, now.stairs)} are painted on both floors.`);
+      return paintNext(scene).catch(nextFailed);
+    }, e => {
+      console.error(`${ID} | the stairs`, e); settle(scene, e);
+      ui.notifications.warn(`${scene.name}: the ${stairWords(scene, now.stairs)} couldn't be laid on the floors (${e.message}); the floors keep their paintings.`);
+      return paintNext(scene).catch(nextFailed);
+    });
+  } else if (p.state === "done") {
     ui.notifications.info(`${scene.name}: painted (${now.model || "image model"}, about $${(now.cost || 0).toFixed(3)}, ${Math.round(now.seconds || 0)} s).${now.by === game.user.id ? " Checking it against the model..." : ""}`);
     /* the panel's check step ends with the check's own flag write; a check this page didn't run (not its ask, or already running) leaves it to that one */
     afterPaint(scene).then(r => { if (r === null && now.by === game.user.id && !checking.has(`${scene.id}|${now.seq}`)) settle(scene); }, e => { console.error(`${ID} | the check after painting`, e); ui.notifications.warn(`${scene.name}: the check after painting failed (${e.message}); the painting is kept.`); settle(scene, e);
@@ -139,7 +157,9 @@ export function noticePaint(scene, changed) {
     ui.notifications.warn(`${scene.name}: the painting failed. ${now.reason}`);
     /* the floors still waiting are not sent: the GM paints them again from the API once the painter works (0.4.0) */
     const q = scene.getFlag(ID, "queue");
-    if (q?.floors?.length && q.by === game.user.id && now.limit !== "hour") { ui.notifications.warn(`${scene.name}: ${q.floors.length} more floor(s) were waiting to be painted and are not sent.`); scene.update({ [`flags.${ID}.queue`]: foundry.data.operators.ForcedDeletion.create() }).catch(() => {}); }
+    /* 0.4.1: a flight that failed keeps the floors' own painted stairs; the next flight is still sent */
+    if (now.stairs && q?.by === game.user.id && now.limit !== "hour") { paintNext(scene).catch(e => ui.notifications.warn(`${scene.name}: the next stairs couldn't be sent (${e.message}).`)); }
+    else if ((q?.floors?.length || q?.stairs?.length) && q.by === game.user.id && now.limit !== "hour") { ui.notifications.warn(`${scene.name}: ${[q.floors?.length ? `${q.floors.length} more floor(s)` : "", q.stairs?.length ? `the close-ups of ${q.stairs.length} flight(s) of stairs` : ""].filter(Boolean).join(" and ")} were waiting to be painted and are not sent.`); scene.update({ [`flags.${ID}.queue`]: foundry.data.operators.ForcedDeletion.create() }).catch(() => {}); }
     if (now.limit === "hour" && now.by === game.user.id) offerMore(scene, now).catch(e => ui.notifications.error(e.message));
   }
 }
@@ -229,21 +249,49 @@ export async function afterPaint(scene) {
     builds with painting on). Only the asking GM's page does it, once a floor's check has settled. Returns the floor sent, or null. */
 export async function paintNext(scene, { force = false } = {}) {
   const q = scene?.getFlag(ID, "queue"), p = scene?.getFlag(ID, "paint");
-  if (!q?.floors?.length || q.by !== game.user.id) return null;
+  if (!(q?.floors?.length || q?.stairs?.length) || q.by !== game.user.id) return null;
   /* only the build's own asks move the queue on (review 3); `force` (the API's `next`) sends it by hand */
   if (!force && (!q.rev || p?.queue !== q.rev)) return null;
+  const done = { [`flags.${ID}.queue`]: foundry.data.operators.ForcedDeletion.create() };
+  /* 0.4.1: once every floor is painted and checked, each flight's close-ups (stairs.mjs), one after another */
+  if (!q.floors?.length) {
+    const [flight, ...more] = q.stairs;
+    try { await requestStairs(scene, flight, { size: q.size ?? "1K", queue: q.rev ?? null }); }
+    catch (e) {
+      /* a flight that can't be asked is taken off, so it can't hold up the rest (review 1); the floors keep their own painted stairs */
+      await scene.update(more.length ? { [`flags.${ID}.queue.stairs`]: more } : done);
+      ui.notifications.warn(`${scene.name}: the ${stairWords(scene, flight)} couldn't be sent to the painter (${e.message}); that flight keeps its painted stairs.`);
+      return more.length ? paintNext(scene, { force: true }) : null;
+    }
+    await scene.update(more.length ? { [`flags.${ID}.queue.stairs`]: more } : done);
+    ui.notifications.info(`${scene.name}: now painting the ${stairWords(scene, flight)} close up, so they line up on both floors.`);
+    return flight;
+  }
   const [next, ...rest] = q.floors;
   /* sent first, then taken off the queue, so a failed send leaves the floor waiting (review 4) */
   await requestPaint(scene, next, { size: q.size ?? "1K", queue: q.rev ?? null });
-  await scene.update(rest.length ? { [`flags.${ID}.queue.floors`]: rest } : { [`flags.${ID}.queue`]: foundry.data.operators.ForcedDeletion.create() });
+  await scene.update(rest.length || q.stairs?.length ? { [`flags.${ID}.queue.floors`]: rest } : done);
   const fl = scene.getFlag(ID, FLAG)?.model?.floors.find(f => f.id === next);
   ui.notifications.info(`${scene.name}: now painting the ${(fl?.name ?? next).toLowerCase()}.`);
   return next;
 }
 
+/** "stairs up to the upper floor", from a flight's id, for notices. */
+function stairWords(scene, id) {
+  const st = scene.getFlag(ID, FLAG)?.model, f = st?.stairs?.find(x => x.id === id), up = st?.floors.find(x => x.id === f?.upper);
+  return f ? `stairs up to the ${(up?.name ?? f.upper).toLowerCase()}` : "stairs";
+}
+
 /** A painting that finished while its GM's page was away is checked when that page next loads. */
 export async function checkLeftovers() {
-  for (const s of game.scenes.contents) { const p = s.getFlag(ID, "paint"); if (p?.state === "done" && p.round != null && !p.check && p.by === game.user.id) await afterPaint(s).catch(e => console.warn(`${ID} | check after painting`, e)); }
+  for (const s of game.scenes.contents) {
+    const p = s.getFlag(ID, "paint");
+    if (p?.state === "done" && p.round != null && !p.check && p.by === game.user.id) await afterPaint(s).catch(e => console.warn(`${ID} | check after painting`, e));
+    /* 0.4.1: a flight's close-ups that came back while away are laid on the floors now, and the next flight sent */
+    if (p?.state === "done" && p.stairs && !p.placed && p.by === game.user.id) await afterStairs(s).then(r => r && paintNext(s)).catch(e => console.warn(`${ID} | the stairs`, e));
+    /* a flight that failed or expired while away: the next one is still sent (review 3) */
+    if (p?.state === "failed" && p.stairs && p.limit !== "hour" && p.by === game.user.id && s.getFlag(ID, "queue")?.by === game.user.id) await paintNext(s).catch(e => console.warn(`${ID} | the next stairs`, e));
+  }
 }
 
 /** Puts the plain photograph back as the floor's picture (the painting stays stored). */

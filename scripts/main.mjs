@@ -5,6 +5,7 @@ import { furnish, furnishProblems, smithyShell, houseShell, shopShell } from "./
 import { buildPlace, requestPaint } from "./writer.mjs";
 import { placeFromBrief, shellFromBrief, briefProblems, normalBrief, BUILDINGS as KINDS, SIZES, MEANS, CONDITIONS } from "./brief.mjs";
 import { track, trackAll, forget, local } from "./progress.mjs";
+import { requestStairs, afterStairs } from "./stairs.mjs";
 import { pending, answer, noticePaint, showPhoto, expireAsks, afterPaint, checkLeftovers, grantMore, liveGrant, requestLook, lookAnswer, paintNext } from "./paint.mjs";
 import { judgePixels, bareSquares, judgeLook } from "./check.mjs";
 import { registerDescribe, describe, describeSystem, readAnswer, pending as describePending, answer as describeAnswer, TEXT_MAX } from "./describe.mjs";
@@ -146,7 +147,10 @@ Hooks.once("ready", () => {
       request: (sceneOrId, floor = "ground", opts = {}) => { const s = typeof sceneOrId === "string" ? game.scenes.get(sceneOrId) : sceneOrId; return requestPaint(s, floor, { size: game.settings.get(ID, "paintSize"), ...opts }); },
       pending, answer, expireAsks, lookAnswer, look: (s, floor = null, opts = {}) => requestLook(typeof s === "string" ? game.scenes.get(s) : s, floor, opts), judgeLook, showPhoto: s => showPhoto(typeof s === "string" ? game.scenes.get(s) : s),
       check: s => afterPaint(typeof s === "string" ? game.scenes.get(s) : s), grantMore, grant: liveGrant, judgePixels, bareSquares,
-      state: id => game.scenes.get(id)?.getFlag(ID, "paint") ?? null
+      state: id => game.scenes.get(id)?.getFlag(ID, "paint") ?? null,
+      /* 0.4.1: one flight's close-ups painted again by hand (stairs.mjs); `place` lays a sheet that came back while away */
+      stairs: (s, flight, opts = {}) => requestStairs(typeof s === "string" ? game.scenes.get(s) : s, flight, { size: game.settings.get(ID, "paintSize"), ...opts }),
+      placeStairs: s => afterStairs(typeof s === "string" ? game.scenes.get(s) : s)
     },
     place: id => game.scenes.get(id)?.getFlag(ID, FLAG) ?? null
   };

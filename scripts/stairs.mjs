@@ -1,0 +1,141 @@
+/* Painted stairs that line up and match (0.4.1).
+   Google painted a flight two rows deep and a stairwell half a square off its squares, and a flight below looked nothing like its stairwell
+   above (Rhea, 2026-12-10, 10:33 PM: "They need to line up exactly, and they should look like they match on the floors"). Stairs drawn by
+   code looked flat (11:42 PM: "very flat, don't have any direction on them and just poorly drawn"). So, once every floor is painted and
+   checked, each flight gets a close-up pass (Rhea, 2026-12-11, 12:08 AM, on the sample: "It's better"):
+   - a sheet of two close-ups is cut from the two paintings, the floor below on top and the floor above under it, each five squares by
+     three round the flight, turned so the flight runs left to right with its foot at the left; the flight's own squares are covered by a
+     flat striped placeholder;
+   - the bridge's painter repaints the sheet (one ask on the scene's paint flag, `stairs` naming the flight), told the direction: rising to
+     the right below, falling into shadow to the left above, the railing round three sides and the head open;
+   - the two painted close-ups go back on exactly the squares they came from, with soft edges, and each level shows the new picture.
+   The geometry here is pure (unit-tested); the canvas work runs on the asking GM's page. */
+import { ID, FLAG } from "./ids.mjs";
+import { upload, levelOf } from "./writer.mjs";
+
+/** The sheet sent to the painter, in pixels: two panels of 5 by 3 squares, PANEL px a square, a gap between; 900 by 1125 is 4:5. */
+export const SHEET = { sq: 180, w: 900, panelH: 540, gap: 45, h: 1125, aspect: "4:5" };
+/** How soft the edge of a close-up put back is, in squares. */
+export const FEATHER = 0.14;
+/** Steps a flight is painted with (a 10 ft rise over 15 ft). */
+export const STEPS = 12;
+
+/** The close-up round a flight `{ x, y, w, h, footFace }` (squares): the box it is cut from (one square all round) and the affine map from
+    the box's own squares (u, v) to the panel's (P, Q), as canvas `setTransform` takes it: P = a u + c v + e, Q = b u + d v + f.
+    The panel always shows the flight running left to right, its foot at the left: a vertical flight is turned, a flight with its foot to
+    the east is mirrored. */
+export function closeUp(flight) {
+  const horiz = flight.w >= flight.h, box = horiz ? { x: flight.x - 1, y: flight.y - 1, w: 5, h: 3 } : { x: flight.x - 1, y: flight.y - 1, w: 3, h: 5 };
+  const foot = flight.footFace ?? (horiz ? "w" : "n");
+  const m = { w: [1, 0, 0, 1, 0, 0], e: [-1, 0, 0, 1, 5, 0], n: [0, -1, 1, 0, 0, 3], s: [0, 1, -1, 0, 5, 0] }[foot];
+  if (!m || (horiz ? !"we".includes(foot) : !"ns".includes(foot))) throw new Error(`A ${horiz ? "level" : "upright"} flight can't have its foot to the ${foot}.`);
+  return { box, m, foot };
+}
+/** P, Q of a point (u, v) under an affine map [a, b, c, d, e, f]. */
+export const apply = ([a, b, c, d, e, f], u, v) => [a * u + c * v + e, b * u + d * v + f];
+/** The inverse of an affine map. */
+export function invert([a, b, c, d, e, f]) {
+  const det = a * d - b * c; if (!det) throw new Error("That map can't be turned back.");
+  return [d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det];
+}
+/** Two affine maps one after the other: first `m1`, then `m2`. */
+export function compose(m1, m2) {
+  const [a, b, c, d, e, f] = m1, [A, B, C, D, E, F] = m2;
+  return [A * a + C * b, B * a + D * b, A * c + C * d, B * c + D * d, A * e + C * f + E, B * e + D * f + F];
+}
+/** The map from a floor picture's pixels (`s` px a square) to the sheet's pixels for panel `i` (0 top, 1 bottom). */
+export function toSheet(cu, s, i) {
+  const fromPx = [1 / s, 0, 0, 1 / s, -cu.box.x, -cu.box.y];             /* picture px -> the box's squares */
+  const toPx = [SHEET.sq, 0, 0, SHEET.sq, 0, i * (SHEET.panelH + SHEET.gap)];   /* panel squares -> sheet px */
+  return compose(compose(fromPx, cu.m), toPx);
+}
+/** The flight's rectangle on the sheet for panel `i`: always one square in from the panel's left and top, three by one. */
+export const placeholder = i => ({ x: SHEET.sq, y: i * (SHEET.panelH + SHEET.gap) + SHEET.sq, w: 3 * SHEET.sq, h: SHEET.sq });
+
+/** What the flight is made of, from its stairs piece's words: "stone" or "wood". */
+export const materialOf = piece => /stone/i.test(piece?.label ?? "") ? "stone" : "wood";
+
+/** The painter's prompt for one flight's sheet. */
+export function stairsPrompt({ material = "wood", lowerName = "the floor below", upperName = "the floor above" } = {}) {
+  const st = material === "stone" ? "stone" : "wooden", rail = material === "stone" ? "an iron railing with plain bars and a wooden handrail" : "a wooden railing with turned balusters and a handrail";
+  return [
+    "This picture is a sheet of two close-ups, one above the other, cut from one painted top-down fantasy battle map of a building (soft painted light, no ink outlines). The white strip between them stays plain white.",
+    `In each close-up the flat brown striped rectangle is only a placeholder for a ${st} staircase. Repaint each placeholder as a properly painted ${st} staircase in exactly the same painted style, colours and light as the floor around it. The staircase fills exactly the placeholder's rectangle: its edges run straight and parallel to the rectangle's, no bigger and no smaller. Everything outside the two rectangles stays as it is, every plank, stone, wall and piece, except that any other steps, stair rail or hole outside the rectangles is a mistake and becomes plain floor matching the floor beside it.`,
+    `Top close-up, ${lowerName}: the staircase seen from straight above, standing on this floor. It rises from left to right: the left end is its foot, the lowest step, at floor level; the right end is its top step, the highest, nearest the viewer. Exactly ${STEPS} steps of equal size, each step's front edge a clear dark shadow line with a lighter worn nosing, the steps getting lighter toward the right as they rise toward the light. Straight side stringers along the top and bottom edges. A soft shadow on the floor along the bottom side.`,
+    `Bottom close-up, ${upperName}: the very same staircase seen from the floor above, looking down into its open stairwell. The right end is the top, where you step off onto this floor: it stays open, with no railing. From there the same ${STEPS} steps go down to the left into deepening shadow, darker toward the left. ${rail[0].toUpperCase() + rail.slice(1)} runs along the top edge, the bottom edge and the left end of the opening, standing just inside the rectangle. Same ${material} and same steps as the top close-up, so the two clearly read as one staircase.`,
+    "No text, no labels, no grid, no frame."
+  ].join("\n\n");
+}
+
+/* ---------- on the asking GM's page ---------- */
+const load = src => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = () => no(new Error(`The picture ${src} couldn't be loaded.`)); i.src = src; });
+const blobOf = (c, type = "image/jpeg", q = 0.92) => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error("The browser couldn't make the picture.")), type, q));
+const plain = src => String(src ?? "").split("?")[0];
+/** The picture a floor's level shows now. */
+const shown = (scene, floorId) => plain(levelOf(scene, floorId)?.background?.src);
+
+/** Cuts the flight's sheet from its two floors' pictures, uploads it and asks the bridge to paint it. Returns the ask's seq. */
+export async function requestStairs(scene, flightId, { size = "1K", queue = null } = {}) {
+  const st = scene.getFlag(ID, FLAG), place = st?.model, flight = place?.stairs?.find(f => f.id === flightId);
+  if (!flight) throw new Error(`That scene has no flight of stairs "${flightId}".`);
+  /* one ask at a time on a scene: a hand-made ask must not replace a floor or flight still being painted (review) */
+  const busy = scene.getFlag(ID, "paint");
+  if ((busy?.state === "waiting" && game.time.serverTime - (busy.at ?? 0) < 15 * 60e3) || (busy?.state === "done" && busy.stairs && !busy.placed && busy.stairs !== flightId))
+    throw new Error("That scene is still being painted; wait for it to finish.");
+  const lower = place.floors.find(f => f.id === flight.lower), upper = place.floors.find(f => f.id === flight.upper);
+  if (!lower || !upper) throw new Error(`The ${flightId} stairs join a floor this scene doesn't have.`);
+  const piece = lower?.pieces.find(p => p.stair === flight.id && p.kind === "stairs");
+  const cu = closeUp(flight), c = document.createElement("canvas"); c.width = SHEET.w; c.height = SHEET.h;
+  const g = c.getContext("2d"); g.fillStyle = "#ffffff"; g.fillRect(0, 0, SHEET.w, SHEET.h); g.imageSmoothingQuality = "high";
+  const pics = [];
+  for (const [i, fl] of [[0, lower], [1, upper]]) {
+    const src = shown(scene, fl.id), img = await load(src), s = img.width / place.cols; pics.push({ floor: fl.id, src, s });
+    g.save(); g.beginPath(); g.rect(0, i * (SHEET.panelH + SHEET.gap), SHEET.w, SHEET.panelH); g.clip();
+    g.setTransform(...toSheet(cu, s, i)); g.drawImage(img, 0, 0); g.restore();
+    /* the placeholder: flat, striped across the run, darker for the stairwell */
+    const r = placeholder(i); g.fillStyle = i ? "#6a4a2e" : "#8a6440"; g.fillRect(r.x, r.y, r.w, r.h);
+    g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = 2;
+    for (let k = 1; k < STEPS; k++) { const x = r.x + (k * r.w) / STEPS; g.beginPath(); g.moveTo(x, r.y); g.lineTo(x, r.y + r.h); g.stroke(); }
+  }
+  const sheet = await upload(await blobOf(c), `${scene.id}-${flight.id}-sheet-${Date.now()}.jpg`);
+  const seq = Date.now();
+  const ask = { floor: flight.lower, stairs: flight.id, seq, state: "waiting", src: sheet, prompt: stairsPrompt({ material: materialOf(piece), lowerName: (lower.name ?? "the floor below").toLowerCase(), upperName: (upper.name ?? "the floor above").toLowerCase() }),
+    aspect: SHEET.aspect, size, at: game.time.serverTime, launch: game.world.lastPlayed ?? null, by: game.user.id, pics, ...(queue ? { queue } : {}) };
+  await scene.update({ [`flags.${ID}.paint`]: foundry.data.operators.ForcedReplacement.create(ask) });
+  return seq;
+}
+
+/** On the asking GM's page, when a flight's sheet came back painted: each close-up goes back on its floor's picture, exactly where it was
+    cut, with soft edges; the new pictures are uploaded and shown on their levels. Returns what it did, or null when it isn't this page's. */
+const placing = new Set();
+export async function afterStairs(scene) {
+  const p = scene.getFlag(ID, "paint"), k = `${scene.id}|${p?.seq}`;
+  if (p?.state !== "done" || !p.stairs || p.placed || p.by !== game.user.id || placing.has(k)) return null;
+  placing.add(k);
+  try {
+    const st = scene.getFlag(ID, FLAG), place = st?.model, flight = place?.stairs?.find(f => f.id === p.stairs);
+    if (!flight) return null;
+    const cu = closeUp(flight), painted = await load(p.path), out = [];
+    for (const [i, pic] of (p.pics ?? []).entries()) {
+      /* the floor's picture now (another flight may have changed it since the sheet was cut) */
+      const src = shown(scene, pic.floor), img = await load(src), s = img.width / place.cols;
+      const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const g = c.getContext("2d"); g.drawImage(img, 0, 0);
+      /* the close-up, turned back, on a layer the size of the picture, then faded at its edges and laid on */
+      const layer = document.createElement("canvas"); layer.width = img.width; layer.height = img.height; const l = layer.getContext("2d");
+      l.imageSmoothingQuality = "high";
+      const sheetToPic = invert(toSheet(cu, s, i)), fromPainted = [SHEET.w / painted.width, 0, 0, SHEET.h / painted.height, 0, 0];   /* Google stretches the sheet a little out of 4:5 (review 2) */
+      l.setTransform(...compose(fromPainted, sheetToPic)); l.drawImage(painted, 0, 0); l.setTransform(1, 0, 0, 1, 0, 0);
+      const f = FEATHER * s, bx = cu.box.x * s, by = cu.box.y * s, bw = cu.box.w * s, bh = cu.box.h * s;
+      const mask = document.createElement("canvas"); mask.width = img.width; mask.height = img.height; const m = mask.getContext("2d");
+      m.filter = `blur(${Math.max(1, f / 2)}px)`; m.fillStyle = "#000"; m.fillRect(bx + f, by + f, bw - 2 * f, bh - 2 * f);
+      l.globalCompositeOperation = "destination-in"; l.drawImage(mask, 0, 0);
+      g.drawImage(layer, 0, 0);
+      out.push({ floor: pic.floor, path: await upload(await blobOf(c), `${scene.id}-${pic.floor}-stairs-${p.seq}.jpg`) });
+    }
+    /* both floors' pictures are made and uploaded before either level changes, so the two floors never disagree (review) */
+    const ups = out.map(o => { const level = levelOf(scene, o.floor); return { _id: level.id, background: { ...level.toObject().background, src: `${o.path}?v=${p.seq}` } }; });
+    await scene.updateEmbeddedDocuments("Level", ups);
+    await scene.update({ [`flags.${ID}.paint.placed`]: out, ...Object.fromEntries(out.map(o => [`flags.${ID}.${FLAG}.floors.${o.floor}.stairs`, o.path])) });
+    return { placed: out };
+  } finally { placing.delete(k); }
+}
