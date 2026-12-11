@@ -430,6 +430,8 @@ t("dc-1 the reading's prompt names every choice, and an answer fills only values
   const part = readAnswer({ kind: "shop", size: "huge", means: "rich", condition: "kept", upper: 3, cellar: "yes" });
   assert.deepEqual(part.values, { kind: "shop", condition: "kept" }); assert.deepEqual(part.unread, ["size", "means", "upper", "cellar"]);
   assert.ok(sys.includes("upper: 0, 1 or 2") && sys.includes("cellar: true or false"));
+  assert.deepEqual(readAnswer({ kind: "house", upper: null, cellar: false }).unread.includes("upper"), true);   /* no reading is not "none" (review 7) */
+  assert.equal(readAnswer({ kind: "house", upper: "2", cellar: true }).values.upper, 2);
   assert.match(readAnswer({ kind: "tavern", size: "small" }).error, /no building/);
   assert.match(readAnswer({ none: "That is a dragon." }).error, /dragon/);
   assert.ok(readAnswer(null).error && readAnswer("smithy").error && readAnswer([]).error);
@@ -495,6 +497,10 @@ t("fl-2 floors are the same for the same brief, and say so in the name", () => {
   assert.match(paintPrompt(p, p.floors.find(f => f.id === "cellar")), /solid, dark packed earth/);
   assert.match(paintPrompt(p, p.floors.find(f => f.id === "top")), /Far below, two storeys down/);
   assert.match(paintPrompt(p, p.floors.find(f => f.id === "upper")), /An open stairwell is a hole in the floor/);
+  /* a smithy's top floor sees the workshop roof two storeys down (review 6) */
+  const sm = placeFromBrief({ kind: "smithy", size: "medium", means: "grand", seed: 1, upper: 2 });
+  assert.deepEqual(sm.floors.filter(f => f.roofs).map(f => [f.id, f.roofs[0].below ?? 1]), [["upper", 1], ["top", 2]]);
+  assert.match(paintPrompt(sm, sm.floors.find(f => f.id === "top")), /two storeys down\), shingled/);
   assert.equal(normalBrief({ upper: 7, cellar: 1 }).upper, 2); assert.equal(normalBrief({ upper: -1 }).upper, 0); assert.equal(normalBrief({ cellar: "on" }).cellar, true); assert.equal(normalBrief({ cellar: 1 }).cellar, false);
 });
 t("fl-3 a cellar or an upper floor is reached by its stairs; a room cut off from them is a problem", () => {

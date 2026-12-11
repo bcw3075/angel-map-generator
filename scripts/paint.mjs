@@ -83,7 +83,7 @@ async function offerMore(scene, p) {
   if (!ok) return false;
   const extra = await grantMore();
   ui.notifications.info(`Allowed ${extra} more paintings this hour. Painting ${scene.name} again.`);
-  await requestPaint(scene, p.floor, { size: p.size, round: p.round ?? 1, first: p.first ?? null, bare: p.bare ?? [] });
+  await requestPaint(scene, p.floor, { size: p.size, round: p.round ?? 1, first: p.first ?? null, bare: p.bare ?? [], queue: p.queue ?? null });
   return true;
 }
 
@@ -202,7 +202,7 @@ export async function afterPaint(scene) {
       try {
         /* the new ask replaces the paint flag whole; round 1's check travels in `first`. The repaint edits this painting (as it came back,
            uncropped, so its shape matches the ask) at the flagged spots: a fresh painting of the photograph made new mistakes (0.1.1 live) */
-        await requestPaint(scene, p.floor, { size: p.size, round: 2, first: { path, runs: j.runs, score, looked, asked, check: { ...check, kept: "repainting" } }, fix: { src: p.path, spots, missing } });
+        await requestPaint(scene, p.floor, { size: p.size, round: 2, queue: p.queue ?? null, first: { path, runs: j.runs, score, looked, asked, check: { ...check, kept: "repainting" } }, fix: { src: p.path, spots, missing } });
         const what = [needsRepaint(j) ? `${j.runs} squares of bare floor came back with something painted on them` : "", major ? `the look found ${major} piece(s) added or moved (${[...(lk.added.filter(x => x.major).map(x => x.what)), ...(lk.missing.filter(x => x.major && !x.moved).map(x => `${x.what} moved`))].join(", ")})` : ""].filter(Boolean).join(", and ") || "the painting needs fixing";
         ui.notifications.warn(`${scene.name}: ${what}. Asking the painter to fix those spots (about ${(p.cost || 0.034).toFixed(3)} dollars).${doors}`);
         await scene.update({ [`flags.${ID}.${FLAG}.floors.${p.floor}.painted`]: path });
@@ -227,12 +227,15 @@ export async function afterPaint(scene) {
 
 /** Sends the next floor of a building with several floors to the painter (writer.mjs puts the order on the scene's `queue` flag when it
     builds with painting on). Only the asking GM's page does it, once a floor's check has settled. Returns the floor sent, or null. */
-export async function paintNext(scene) {
-  const q = scene?.getFlag(ID, "queue");
+export async function paintNext(scene, { force = false } = {}) {
+  const q = scene?.getFlag(ID, "queue"), p = scene?.getFlag(ID, "paint");
   if (!q?.floors?.length || q.by !== game.user.id) return null;
+  /* only the build's own asks move the queue on (review 3); `force` (the API's `next`) sends it by hand */
+  if (!force && (!q.rev || p?.queue !== q.rev)) return null;
   const [next, ...rest] = q.floors;
+  /* sent first, then taken off the queue, so a failed send leaves the floor waiting (review 4) */
+  await requestPaint(scene, next, { size: q.size ?? "1K", queue: q.rev ?? null });
   await scene.update(rest.length ? { [`flags.${ID}.queue.floors`]: rest } : { [`flags.${ID}.queue`]: foundry.data.operators.ForcedDeletion.create() });
-  await requestPaint(scene, next, { size: q.size ?? "1K" });
   const fl = scene.getFlag(ID, FLAG)?.model?.floors.find(f => f.id === next);
   ui.notifications.info(`${scene.name}: now painting the ${(fl?.name ?? next).toLowerCase()}.`);
   return next;

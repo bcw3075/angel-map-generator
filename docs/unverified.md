@@ -15,3 +15,4 @@ The gate counts the open ones; above the limit in `.modtools.json` a release mus
 - (u-8) [0.2.0] open: How often the vision model's look misses a piece Google added, or names one that isn't there, over many paintings (measured only on the kept paintings of 0.1.1 and 0.2.0)
 - (u-9) [0.3.0] open: A building wider than 22 squares painted at 2K: whether the painting is sharp enough for the widest from a brief (28 squares)
 - (u-10) [0.3.0] open: The look check's added and missing lists can carry positions over 100% (x 204, y 543 seen on test build 1's large shop): whether the look model's coordinates or check.mjs's reading of them is wrong
+- (u-11) [0.4.0] open: 0.4.0: dead space (a bare wall stretch or corner) on about 1 in 150 upper floors from a brief; the furnishing's filler stops early there

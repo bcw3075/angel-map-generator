@@ -396,9 +396,9 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
      roofs, or solid earth) */
   const out = floor.outside ?? "yard", up = out === "below", under = out === "earth", storeys = Math.max(1, Math.round((floor.elev ?? 10) / 10));
   const which = up ? `the ${(floor.name ?? "upper floor").toLowerCase()} of a ${place.kind}, seen from above with the roof taken off` : under ? `the cellar of a ${place.kind}, seen from above with the floor above taken off` : `a ${place.kind}`;
-  const roofs = (floor.roofs ?? []).map(r => r.label);
+  const roofs = (floor.roofs ?? []).map(r => `${r.label}${(r.below ?? 1) > 1 ? ` (${count(r.below)} storeys down)` : ""}`);
   const outsideLine = under ? "- Outside the walls: solid, dark packed earth (this floor is underground): no grass, no paths, no light, nothing else."
-    : up ? `- Outside: open air. Far below, ${storeys > 1 ? `${count(storeys)} storeys` : "one storey"} down and a little darker, the grass and dirt paths of the yard${roofs.length ? `; just below this floor, ${roofs.join(" and ")}, shingled` : ""}${outside.length ? `; ${outside.join(", ")}` : ""}.`
+    : up ? `- Outside: open air. Far below, ${storeys > 1 ? `${count(storeys)} storeys` : "one storey"} down and a little darker, the grass and dirt paths of the yard${roofs.length ? `; below this floor, ${roofs.join(" and ")}, shingled` : ""}${outside.length ? `; ${outside.join(", ")}` : ""}.`
     : `- Outside: grass, a dirt path to each outside doorway${outside.length ? `, ${outside.join(", ")}` : ""}.`;
   const stairs = floor.pieces.some(p => kindOf(p).shape === "stairs" || kindOf(p).shape === "stairwell");
   return [

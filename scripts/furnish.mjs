@@ -477,7 +477,7 @@ function furnishFloor(place, floor, rand, missed, skipped) {
     /* a storage piece (or one marked optional) that finds no spot is left out with a note (furnished.skipped), as a piece that would crowd the fighting floor is:
        the room is whole without it. An anchor or a use group that finds none is a real miss (furnishProblems). 0.3.0: a room from a brief
        is not hand-sized for its list, as 0.2.0's three fixed shells were. */
-    const got = place1(floor, r, step, placed, rand); if (!got) { if (!extra) (step.pass === "storage" || step.optional ? skipped : missed).push(`${step.label} in ${r.label}`); return null; }
+    const got = place1(floor, r, step, placed, rand); if (!got) { if (!extra) (step.pass === "storage" || step.optional ? skipped : missed).push(`${step.label} in ${r.label}${place.floors.length > 1 ? ` (${(floor.name ?? floor.id).toLowerCase()})` : ""}`); return null; }
     /* past the anchor, a piece that would leave less than the room's fighting floor is left out (said in furnished.skipped) */
     if (step.pass !== "anchor" && !roomToFight(r, [...placed, ...got], 0)) { if (!extra) skipped.push(`${step.label} in ${r.label}`); return null; }
     placed.push(...got); return got[0]; };

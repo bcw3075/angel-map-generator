@@ -27,7 +27,7 @@ The painter's door: the bridge paints a floor's photograph with Rhea's Google ke
 - `answer` writes `doneAt` on the server's clock beside `done` (0.2.1, for the progress panel). A check after painting that throws writes `check: { error }` (0.2.1), so it is never re-run and every GM page sees it ended.
 
 ## How it works, 0.4.0
-- The painting goes on the floor's own level (`levelOf`), in `answer`, `afterPaint` and `showPhoto`. When a floor's check has settled (kept, not repainting), `paintNext` sends the next floor in the scene's `queue` (only on the asking GM's page) and says so; a failed painting stops the queue with a notice. In the API, `next` in the paint group sends the next one by hand, and `request` any floor.
+- The painting goes on the floor's own level (`levelOf`), in `answer`, `afterPaint` and `showPhoto`. When a floor's check has settled (kept, not repainting), `paintNext` sends the next floor in the scene's `queue` (only on the asking GM's page, and only after an ask the build itself made: each such ask carries the build's `rev` as `queue`, so a left-over queue never sends paid paintings after a hand-made ask) and says so; a floor leaves the queue only once its ask is written; a failed painting stops the queue with a notice. In the API, `next` in the paint group sends the next one by hand, and `request` any floor.
 
 ## Checks
 - (pa-6) {live} A building with floors built with Paint ticked: after the ground floor's check the next floor is asked by itself, and so on to the last; each painting lands on its own level only.

@@ -58,6 +58,8 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
     flags: { [ID]: { [FLAG]: { schema: place.schema, model: place, rev, floors: Object.fromEntries(floors.map(f => [f.id, { photo: null, painted: null, pad: shots[f.id].pad, ...(many ? { level: ids[f.id] } : {}) }])) } } } });
   let made;
   try {
+    /* each floor's level must be the one asked for, or every floor would land on one level unseen (review 5) */
+    if (many) for (const f of floors) if (!scene.levels.get(ids[f.id])) throw new Error(`Foundry didn't make the ${f.name ?? f.id}'s level.`);
     const d = scene.dimensions, totals = { walls: 0, lights: 0, regions: 0 }, photos = {};
     for (const f of floors) {
       const photo = photos[f.id] = await upload(shots[f.id].blob, `${scene.id}-${f.id}-model-${rev}.jpg`), lv = levelOf(scene, f.id);
@@ -86,8 +88,11 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
      `paintNext`, after each floor's check) */
   if (paint) {
     const order = [ground.id, ...floors.map(f => f.id).filter(id => id !== ground.id)];
-    if (order.length > 1) await scene.update({ [`flags.${ID}.queue`]: { floors: order.slice(1), size, by: game.user.id } });
-    await requestPaint(scene, ground.id, { size });
+    /* the queue names this build (`rev`) and only an ask made for it moves it on, so a left-over queue never sends paid paintings on a
+       later hand-made ask (review 3) */
+    if (order.length > 1) await scene.update({ [`flags.${ID}.queue`]: { floors: order.slice(1), size, by: game.user.id, rev } });
+    try { await requestPaint(scene, ground.id, { size, queue: order.length > 1 ? rev : null }); }
+    catch (e) { await scene.update({ [`flags.${ID}.queue`]: foundry.data.operators.ForcedDeletion.create() }).catch(() => {}); throw e; }
   }
   made.paint = paint ? "asked" : "no";
   if (view) await scene.view().catch(e => { console.warn(`${ID} | couldn't view the new scene`, e); });
@@ -96,7 +101,7 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
 
 /** Asks the bridge to paint a floor's photograph. The bridge's worker picks it up within seconds (see paint.mjs). `round` 2 is the one repaint
     after the check, with `first` (the first painting's path and its doubtful squares) and `bare` (spots to name as bare floor). */
-export async function requestPaint(scene, floorId, { size = "1K", round = 1, first = null, bare = [], fix = null } = {}) {
+export async function requestPaint(scene, floorId, { size = "1K", round = 1, first = null, bare = [], fix = null, queue = null } = {}) {
   /* fix = { src, spots, missing }: see below */
   const st = scene.getFlag(ID, FLAG), place = st?.model, floor = place?.floors.find(f => f.id === floorId);
   const photo = st?.floors?.[floorId]?.photo;
@@ -108,7 +113,7 @@ export async function requestPaint(scene, floorId, { size = "1K", round = 1, fir
   const pad = st.floors[floorId].pad ?? padTo(place);
   /* fix = { src, spots }: the repaint edits the first painting at those spots instead of painting the photograph again */
   const ask = { floor: floorId, seq, state: "waiting", src: fix?.src ?? photo, prompt: fix ? fixPrompt(place, floor, { spots: fix.spots, missing: fix.missing ?? [], pad }) : paintPrompt(place, floor, { bare, pad }), aspect: pad.aspect, size, at,
-    launch: game.world.lastPlayed ?? null, by: game.user.id, round, ...(first ? { first } : {}), ...(bare.length ? { bare } : {}), ...(fix ? { fix: fix.spots.map(s => s.words) } : {}),
+    launch: game.world.lastPlayed ?? null, by: game.user.id, round, ...(queue ? { queue } : {}), ...(first ? { first } : {}), ...(bare.length ? { bare } : {}), ...(fix ? { fix: fix.spots.map(s => s.words) } : {}),
     /* 0.2.0: a bridge from 0.8.0 on also has a vision model compare the painting with the photograph (check.mjs `lookPrompt`); an older one ignores it */
     look: lookPrompt(place, floor, pad), lookSrc: photo };   /* the look compares with the photograph, also when a repaint edits the first painting (bridge 0.8.1) */
   await scene.update({ [`flags.${ID}.paint`]: foundry.data.operators.ForcedReplacement.create(ask) });

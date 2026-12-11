@@ -185,7 +185,7 @@ export function buildScene(place, floor, doc = globalThis.document) {
   for (const r of floor.roofs ?? []) {
     const rp = { id: `roof-${r.x}-${r.y}`, kind: "roof-slab", w: r.w, h: r.h, color: COLORS.roof };
     const m = new T.Mesh(new T.BoxGeometry(r.w * F, 1, r.h * F), [mat(shade(COLORS.roof, 0.7)), mat(shade(COLORS.roof, 0.7)), roofTop(rp, doc), mat(shade(COLORS.roof, 0.7)), mat(shade(COLORS.roof, 0.7)), mat(shade(COLORS.roof, 0.7))]);
-    m.position.set((r.x + r.w / 2) * F, -1.5, (r.y + r.h / 2) * F); m.receiveShadow = true; scene.add(m);
+    m.position.set((r.x + r.w / 2) * F, -1.5 - 10 * ((r.below ?? 1) - 1), (r.y + r.h / 2) * F); m.receiveShadow = true; scene.add(m);   /* `below`: storeys down (review 6) */
   }
   /* floors of the rooms */
   floor.rooms.forEach((r, i) => {

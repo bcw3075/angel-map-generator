@@ -48,7 +48,8 @@ export function readAnswer(a) {
   const tables = { kind: BUILDINGS, size: SIZES, means: MEANS, condition: CONDITIONS }, values = {}, unread = [];
   for (const [f, table] of Object.entries(tables)) { const v = String(a[f] ?? "").trim().toLowerCase(); if (Object.hasOwn(table, v)) values[f] = v; else unread.push(f); }
   /* 0.4.0: the floors, only as the form has them (0 to 2 upper floors, a cellar or none) */
-  const up = Number(a.upper); if (Number.isInteger(up) && up >= 0 && up <= 2) values.upper = up; else unread.push("upper");
+  const up = typeof a.upper === "number" || /^\s*\d\s*$/.test(String(a.upper ?? "")) ? Number(a.upper) : NaN;   /* null, "" or false is no reading (review 7) */
+  if (Number.isInteger(up) && up >= 0 && up <= 2) values.upper = up; else unread.push("upper");
   if (typeof a.cellar === "boolean") values.cellar = a.cellar; else unread.push("cellar");
   if (!values.kind) return { error: "Claude's answer named no building the form has." };
   return { values, notes: typeof a.notes === "string" ? a.notes.trim().slice(0, 500) : "", unread };

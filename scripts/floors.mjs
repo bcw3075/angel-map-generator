@@ -2,11 +2,12 @@
    Stairs first, the same squares on both floors they join: a straight flight one square wide and three long (fifteen feet for a ten-foot
    rise), against a wall of the room it leaves from, with its foot square clear below and the square you step off onto clear above.
    - Upper floors cover the whole building, except over a smithy's workshop, which stays open to its roof for the forge's heat and smoke:
-     there the upper floor is the biggest whole-width strip or whole-depth column clear of the workshop, and the rest shows as roof. The stair comes up from the main room, the shop floor or the hallway (never the workshop, a bedroom or a store) into a
-     landing two squares wide across the floor; bedrooms (and a storeroom in a big floor) open off the landing. A second upper floor (the top
+     there the upper floor is the biggest whole-width strip or whole-depth column clear of the workshop, and the rest shows as roof.
+     The stair comes up from the main room, the hallway, the shop floor, the parlour or the kitchen (in a smithy the main room or the hallway
+     only; never the workshop, a bedroom or a store) into a landing two squares wide across the floor; bedrooms (and a storeroom in a big floor) open off the landing. A second upper floor (the top
      floor) is reached by a second flight from the same landing.
-   - A cellar lies under the strip of the room its steps go down from (a store, the kitchen, the main room, the hallway or the shop floor, best
-     first), the whole width of the building; a wide one is two rooms. No windows; solid earth beyond its walls.
+   - A cellar lies under the strip of the room its steps go down from (a store, the kitchen, the main room, the hallway, the shop floor, the
+     parlour or the smithy's workshop, best first), the whole width of the building; a wide one is two rooms. No windows; solid earth beyond its walls.
    Chimneys run straight up through every upper floor (Rhea's rule above all: realism). Pure logic, no Foundry globals: the unit tests run it
    over every brief and many layout numbers. The same brief always gives the same floors. */
 import { ROOMS, MEANS, wallsOf } from "./brief.mjs";
@@ -184,7 +185,7 @@ export function upperFloor(id, U, o, c0, arrive, leave, { means, purposes, rand,
   const ORD = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"];
   for (const r of sideRooms) {
     const store = storeAt.has(r), n = store ? ns++ : nb++, many = store ? ns0 > 1 : nb0 > 1;
-    const what = store ? "storeroom" : "bedroom", label = `the ${many ? `${ORD[n]} ` : ""}${word} ${what}`;
+    const what = store ? "storeroom" : "bedroom", label = `the ${many ? `${ORD[n] ?? `number ${n + 1}`} ` : ""}${word} ${what}`;
     rooms.push({ id: `${id}-${what}${many ? `-${n + 1}` : ""}`, purpose: store ? "store" : "bedroom", zone: store ? "service" : "private", label, ...r, floor: "planks" });
   }
   /* the stairs' squares: none may hold a door's square */
@@ -247,7 +248,8 @@ export function addFloors(shell, brief, { reserved = [], rand }) {
         const ctx = { means: brief.means, purposes: brief.kind, rand, reserved: outer, roof };
         const u1 = upperFloor("upper", U, o, c0, f, f2, ctx); if (!u1) continue;
         floors.push(u1);
-        if (f2) { const t = upperFloor("top", U, o, c0, f2, null, ctx); if (!t) continue; floors.push(t); }
+        /* the top floor looks down on the workshop's roof two storeys below, not one (review 6) */
+      if (f2) { const t = upperFloor("top", U, o, c0, f2, null, { ...ctx, roof: roof && { ...roof, below: 2 } }); if (!t) continue; floors.push(t); }
         made = { cand, f, f2, floors }; break;
       }
     }

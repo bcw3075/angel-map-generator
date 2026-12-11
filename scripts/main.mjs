@@ -142,7 +142,7 @@ Hooks.once("ready", () => {
     build: (place = testSmithy(), opts = {}) => buildPlace(place, opts),
     paint: {
       /* 0.4.0: `floor` names any floor ("cellar", "ground", "upper", "top"); `next` sends the next floor waiting in a build's queue */
-      next: s => paintNext(typeof s === "string" ? game.scenes.get(s) : s),
+      next: s => paintNext(typeof s === "string" ? game.scenes.get(s) : s, { force: true }),
       request: (sceneOrId, floor = "ground", opts = {}) => { const s = typeof sceneOrId === "string" ? game.scenes.get(sceneOrId) : sceneOrId; return requestPaint(s, floor, { size: game.settings.get(ID, "paintSize"), ...opts }); },
       pending, answer, expireAsks, lookAnswer, look: (s, floor = null, opts = {}) => requestLook(typeof s === "string" ? game.scenes.get(s) : s, floor, opts), judgeLook, showPhoto: s => showPhoto(typeof s === "string" ? game.scenes.get(s) : s),
       check: s => afterPaint(typeof s === "string" ? game.scenes.get(s) : s), grantMore, grant: liveGrant, judgePixels, bareSquares,
