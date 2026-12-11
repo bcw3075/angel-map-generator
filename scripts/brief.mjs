@@ -6,6 +6,7 @@
    Node over hundreds of layout numbers. The same brief always gives the same place; the layout number only breaks near-ties.
    Rhea's rule above all (2026-12-06, 11:43 AM): realism. A room is there because that kind of building, for those people, has it. */
 import { furnish } from "./furnish.mjs";
+import { addFloors, carryChimneys, FLOOR_NAMES } from "./floors.mjs";
 
 /* ---------- the room purposes a shell knows, as data ----------
    zone: who uses it (public: the way in; service: work and stores; private: sleeping; corridor: walking only).
@@ -23,7 +24,9 @@ export const ROOMS = {
   kitchen:  { zone: "service",  area: [25, 40], min: 5, floor: "stone",  windows: 3, hearth: 2.2, label: "the kitchen" },
   store:    { zone: "service",  area: [16, 30], min: 4, floor: "stone",  windows: 0, dead: true, label: "the storeroom" },
   bedroom:  { zone: "private",  area: [25, 36], min: 5, floor: "planks", windows: 3, dead: true, label: "the bedroom" },
-  corridor: { zone: "corridor", floor: "planks", windows: 0, label: "the hallway" }
+  corridor: { zone: "corridor", floor: "planks", windows: 0, label: "the hallway" },
+  /* 0.4.0: under the building (floors.mjs); no windows, earth beyond its walls */
+  cellar:   { zone: "service",  area: [16, 260], min: 3, floor: "stone", windows: 0, label: "the cellar" }
 };
 
 /* ---------- the kinds of building, as data ----------
@@ -76,7 +79,9 @@ const ORD = ["", "", "second ", "third ", "fourth ", "fifth "];
 export function normalBrief(b = {}) {
   const pick = (v, table, dflt = Object.keys(table)[0]) => (Object.hasOwn(table, v) ? v : dflt);
   return { kind: pick(b.kind, BUILDINGS), size: pick(b.size, SIZES, "medium"), means: pick(b.means, MEANS), condition: pick(b.condition, CONDITIONS),
-    seed: Math.max(1, Math.round(Number(b.seed) || 1)) };
+    seed: Math.max(1, Math.round(Number(b.seed) || 1)),
+    /* 0.4.0: floors above the ground floor (0 to 2) and a cellar */
+    upper: Math.max(0, Math.min(2, Math.round(Number(b.upper) || 0))), cellar: b.cellar === true || b.cellar === "true" || b.cellar === "on" };
 }
 
 /* ---------- 1. the rooms' sizes and the strips ---------- */
@@ -122,7 +127,7 @@ function widths(strip, W, d) {
 }
 /* a room may come out a little bigger than its range, never much smaller: the furnishing needs the floor */
 const fits = (r, w, d) => aspectOk(r, w, d) && (r.purpose === "corridor" || (w * d >= ROOMS[r.purpose].area[0] * 0.9 && w * d <= ROOMS[r.purpose].area[1] * 1.6));
-const aspectOk = (r, w, d) => r.purpose === "store" || r.purpose === "corridor" || Math.max(w, d) / Math.min(w, d) <= (ROOMS[r.purpose].long ?? 2) + 1e-9;
+const aspectOk = (r, w, d) => r.purpose === "store" || r.purpose === "corridor" || r.purpose === "cellar" || Math.max(w, d) / Math.min(w, d) <= (ROOMS[r.purpose].long ?? 2) + 1e-9;
 
 /** The best footprint: the width W and the two strips' depths, scored by how close each room comes to its area and shape. */
 function footprint(rooms, rand) {
@@ -360,16 +365,21 @@ export function shellFromBrief(input) {
   /* the size word only once: a grand shop's words already start "large town..." (test build 2 named one "large large town") */
   const size = SIZES[brief.size].toLowerCase(), kindWords = B.words[brief.means];
   const words = `${brief.condition === "abandoned" ? "abandoned " : ""}${kindWords.startsWith(`${size} `) ? "" : `${size} `}${kindWords}`;
-  return { schema: 2, id: `brief-${brief.kind}-${brief.size}-${brief.means}-${brief.seed}`, name: `${words[0].toUpperCase()}${words.slice(1)} (layout ${brief.seed})`,
+  /* 0.4.0: the floors are said in the name ("with a cellar and two upper floors") */
+  const fl = [brief.cellar ? "a cellar" : "", brief.upper === 1 ? "an upper floor" : brief.upper === 2 ? "two upper floors" : ""].filter(Boolean).join(" and ");
+  const shell = { schema: 2, id: `brief-${brief.kind}-${brief.size}-${brief.means}-${brief.seed}`, name: `${words[0].toUpperCase()}${words.slice(1)}${fl ? ` with ${fl}` : ""} (layout ${brief.seed})`,
     kind: B.words[brief.means], condition: CONDITIONS[brief.condition].words, cols, rows, brief,
-    yard: { ground: "grass", paths }, floors: [{ id: "ground", name: "Ground floor", elev: 0, height: 10, rooms, walls, openings: ops.list, pieces: [], lights: [] }] };
+    yard: { ground: "grass", paths }, floors: [{ id: "ground", name: FLOOR_NAMES.ground, elev: 0, height: 10, outside: "yard", rooms, walls, openings: ops.list, pieces: [], lights: [] }] };
+  /* the floors' own stream of numbers, so a building's ground floor is laid out the same with or without them */
+  if (brief.upper || brief.cellar) addFloors(shell, brief, { reserved: ops.reserved, rand: rng(hashOf(`${brief.kind}|${brief.size}|${brief.means}|${brief.seed}|floors`)) });
+  return shell;
 }
 
 /** A whole place from a brief: the shell, furnished, and dark and cold when abandoned (no lights, no glowing fires). */
 export function placeFromBrief(input) {
-  const brief = normalBrief(input), place = furnish(shellFromBrief(brief), { seed: brief.seed });
-  if (!CONDITIONS[brief.condition].lived) {
-    const f = place.floors[0]; f.lights = [];
+  const brief = normalBrief(input), place = carryChimneys(furnish(shellFromBrief(brief), { seed: brief.seed }));
+  if (!CONDITIONS[brief.condition].lived) for (const f of place.floors) {
+    f.lights = [];
     for (const p of f.pieces) if (p.glow) { delete p.glow; p.label = `${p.label.replace(/ with .*$/, "")}, cold`; }
     f.pieces = f.pieces.filter(p => p.kind !== "candle");
     /* no candle left on a surface either (review, 2026-12-08) */
@@ -380,7 +390,10 @@ export function placeFromBrief(input) {
 
 /** What a shell from a brief breaks beyond place.mjs `problems`, in plain words: the brief's own rules (design, "The shell from a brief"). */
 export function briefProblems(place) {
-  const bad = [], f = place.floors[0], rooms = f.rooms, doors = f.openings.filter(o => o.kind === "door");
+  return place.floors.flatMap(f => floorProblems(f).map(b => (place.floors.length > 1 ? `${f.name}: ${b}` : b)));
+}
+function floorProblems(f) {
+  const bad = [], rooms = f.rooms, doors = f.openings.filter(o => o.kind === "door"), ground = (f.elev ?? 0) === 0;
   const roomsAt = o => rooms.filter(r => sqOf(o).some(s => { const [x, y] = s.split(",").map(Number); return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; }));
   for (const r of rooms) {
     if (r.purpose !== "corridor" && Math.min(r.w, r.h) < 3) bad.push(`${r.label} is narrower than 3 squares.`);
@@ -388,7 +401,7 @@ export function briefProblems(place) {
     const inside = doors.filter(o => roomsAt(o).length === 2 && roomsAt(o).includes(r));
     if (ROOMS[r.purpose]?.dead && inside.length > 1) bad.push(`${r.label} is walked through (${inside.length} inside doors); it should be a dead end.`);
   }
-  if (rooms.filter(r => r.purpose !== "corridor").length >= 3 && !doors.some(o => !o.front && roomsAt(o).length === 1)) bad.push("A building of three rooms or more has no back door.");
+  if (ground && rooms.filter(r => r.purpose !== "corridor").length >= 3 && !doors.some(o => !o.front && roomsAt(o).length === 1)) bad.push("A building of three rooms or more has no back door.");
   const seen = new Map();
   for (const o of doors) for (const s of sqOf(o)) { if (seen.has(s) && seen.get(s) !== (o.pair ?? o)) bad.push(`Two doors open into the square ${s}.`); seen.set(s, o.pair ?? o); }
   return bad;

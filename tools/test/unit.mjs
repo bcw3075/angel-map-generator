@@ -9,6 +9,7 @@ import { stageOf, doneWords, EXPECT } from "../../scripts/progress.mjs";
 import { KINDS, kindOf } from "../../scripts/catalog.mjs";
 import { furnish, furnishProblems, reachable, smithyShell, houseShell, shopShell, PURPOSES } from "../../scripts/furnish.mjs";
 import { describeSystem, readAnswer } from "../../scripts/describe.mjs";
+import { FLIGHT, FLOOR_NAMES, floorsUp } from "../../scripts/floors.mjs";
 import { placeFromBrief, shellFromBrief, briefProblems, wallsOf, normalBrief, BUILDINGS as BKINDS, SIZES as BSIZES, MEANS as BMEANS, ROOMS as BROOMS } from "../../scripts/brief.mjs";
 
 let n = 0; const t = (name, f) => { try { f(); n++; } catch (e) { console.error(`FAIL: ${name}`); throw e; } };
@@ -360,7 +361,7 @@ t("br-2 the same brief gives the same building; another layout number another", 
   assert.equal(JSON.stringify(placeFromBrief(b)), JSON.stringify(placeFromBrief({ ...b })));
   const a = JSON.stringify(placeFromBrief(b).floors[0]), others = [5, 6, 7].map(seed => JSON.stringify(placeFromBrief({ ...b, seed }).floors[0]));
   assert.ok(others.some(o => o !== a), "another number changes something");
-  assert.deepEqual(normalBrief({ kind: "castle", size: "huge", seed: -3 }), { kind: "house", size: "medium", means: "humble", condition: "kept", seed: 1 });
+  assert.deepEqual(normalBrief({ kind: "castle", size: "huge", seed: -3 }), { kind: "house", size: "medium", means: "humble", condition: "kept", seed: 1, upper: 0, cellar: false });
 });
 t("br-3 rooms by purpose: zones, doors by privacy, the back door, windows on outside walls", () => {
   everyBrief(4, b => {
@@ -424,14 +425,87 @@ t("dc-1 the reading's prompt names every choice, and an answer fills only values
   const sys = describeSystem();
   for (const k of [...Object.keys(BKINDS), ...Object.keys(BSIZES), ...Object.keys(BMEANS), "kept", "worn", "abandoned"]) assert.ok(sys.includes(`"${k}"`), k);
   assert.ok(sys.length < 30000);
-  const ok = readAnswer({ kind: "Smithy", size: "small", means: "humble", condition: "worn", notes: " No cellar. " });
-  assert.deepEqual(ok, { values: { kind: "smithy", size: "small", means: "humble", condition: "worn" }, notes: "No cellar.", unread: [] });
-  const part = readAnswer({ kind: "shop", size: "huge", means: "rich", condition: "kept" });
-  assert.deepEqual(part.values, { kind: "shop", condition: "kept" }); assert.deepEqual(part.unread, ["size", "means"]);
+  const ok = readAnswer({ kind: "Smithy", size: "small", means: "humble", condition: "worn", upper: 1, cellar: true, notes: " A loft. " });
+  assert.deepEqual(ok, { values: { kind: "smithy", size: "small", means: "humble", condition: "worn", upper: 1, cellar: true }, notes: "A loft.", unread: [] });
+  const part = readAnswer({ kind: "shop", size: "huge", means: "rich", condition: "kept", upper: 3, cellar: "yes" });
+  assert.deepEqual(part.values, { kind: "shop", condition: "kept" }); assert.deepEqual(part.unread, ["size", "means", "upper", "cellar"]);
+  assert.ok(sys.includes("upper: 0, 1 or 2") && sys.includes("cellar: true or false"));
   assert.match(readAnswer({ kind: "tavern", size: "small" }).error, /no building/);
   assert.match(readAnswer({ none: "That is a dragon." }).error, /dragon/);
   assert.ok(readAnswer(null).error && readAnswer("smithy").error && readAnswer([]).error);
   assert.equal(readAnswer({ kind: "fixed:smithy" }).error !== undefined, true);   /* the fixed test buildings are not the reading's to pick */
   assert.equal(readAnswer({ kind: "__proto__" }).error !== undefined, true);
+});
+
+/* ---------- 0.4.0: floors (cellars and upper floors) ---------- */
+const COMBOS = [[1, false], [0, true], [1, true], [2, true]];
+const deadOnly = b => /is bare\.$|are bare\.$/.test(b);
+t("fl-1 every brief with floors is sound on every floor, or says in plain words why it can't be built", () => {
+  let n = 0, built = 0, refused = 0, dead = 0;
+  const tooSmall = [];
+  everyBrief(4, b => {
+    for (const [upper, cellar] of COMBOS) {
+      const brief = { ...b, upper, cellar }, tag = JSON.stringify(brief); n++;
+      let p; try { p = placeFromBrief(brief); } catch (e) {
+        /* only two upper floors over a smithy (its workshop is open to its roof) may be refused, and in plain words */
+        assert.ok(b.kind === "smithy" && upper === 2, `${tag}: ${e.message}`); assert.match(e.message, /has no room for two upper floors.*try another layout number/); refused++; continue;
+      }
+      built++;
+      assert.deepEqual(briefProblems(p), [], tag);
+      const fp = furnishProblems(p), real = fp.filter(x => !deadOnly(x)); dead += fp.length - real.length;
+      assert.deepEqual(real, [], tag);
+      assert.equal(p.floors.length, 1 + upper + (cellar ? 1 : 0), tag);
+      assert.deepEqual(floorsUp(p).map(f => f.elev), [...(cellar ? [-10] : []), 0, ...(upper ? [10] : []), ...(upper > 1 ? [20] : [])], tag);
+      for (const f of p.floors) {
+        assert.equal(f.name, FLOOR_NAMES[f.id], tag);
+        assert.equal(new Set(f.pieces.map(q => q.id)).size, f.pieces.length, `${tag} ${f.id}: piece ids are unique`);
+        for (const l of f.lights) assert.ok(f.pieces.some(q => q.id === l.fixture), `${tag}: ${l.kind} has its fixture`);
+        assert.ok(paintPrompt(p, f).length <= 8000, `${tag} ${f.id}: the prompt fits`);
+        assert.equal(f.outside, f.id === "ground" ? "yard" : f.id === "cellar" ? "earth" : "below", tag);
+        if (f.id === "cellar") assert.equal(f.openings.filter(o => o.kind === "window").length, 0, `${tag}: a cellar has no windows`);
+        if (f.id !== "ground") assert.ok(!f.openings.some(o => o.front), `${tag}: no front door off the ground floor`);
+      }
+      /* each flight: one stairs piece below and one stairwell above, on the same squares, three squares long, one wide */
+      assert.equal(p.stairs.length, upper + (cellar ? 1 : 0), tag);
+      for (const st of p.stairs) {
+        const lo = p.floors.find(f => f.id === st.lower).pieces.find(q => q.stair === st.id), hi = p.floors.find(f => f.id === st.upper).pieces.find(q => q.stair === st.id);
+        assert.equal(lo.kind, "stairs", tag); assert.equal(hi.kind, "stairwell", tag);
+        assert.deepEqual([lo.x, lo.y, lo.w, lo.h], [hi.x, hi.y, hi.w, hi.h], `${tag}: ${st.id} lines up`);
+        assert.deepEqual([Math.max(st.w, st.h), Math.min(st.w, st.h)], [FLIGHT, 1], tag);
+      }
+      /* the chimneys go up through every upper floor */
+      const stacks = p.floors[0].pieces.filter(q => q.kind === "chimney");
+      for (const f of p.floors.filter(x => x.elev > 0)) for (const c of stacks) assert.ok(f.pieces.some(q => q.kind === "chimney" && q.x === c.x && q.y === c.y), `${tag}: ${c.id} on ${f.id}`);
+      /* the ground floor's rooms, doors and windows are the same as the building without floors: only the stairs are added */
+      const plain = placeFromBrief(b).floors[0], g = p.floors[0];
+      assert.deepEqual(g.rooms, plain.rooms, tag); assert.deepEqual(g.openings, plain.openings, tag);
+    }
+  });
+  /* dead space (a bare corner or wall stretch) is the furnishing's quality rule, not a fault: allowed in under 1% of the floors */
+  assert.ok(dead <= Math.ceil(built * 0.01), `dead space on ${dead} floors of ${built} buildings`);
+  assert.ok(refused <= 3 * 3 * 4, `${refused} refused`);
+  assert.equal(n, 3 * 3 * 3 * 4 * COMBOS.length);
+});
+t("fl-2 floors are the same for the same brief, and say so in the name", () => {
+  const b = { kind: "house", size: "medium", means: "comfortable", seed: 2, upper: 2, cellar: true };
+  assert.equal(JSON.stringify(placeFromBrief(b)), JSON.stringify(placeFromBrief({ ...b })));
+  const p = placeFromBrief(b);
+  assert.match(p.name, /with a cellar and two upper floors \(layout 2\)$/);
+  assert.equal(p.id, placeFromBrief({ ...b, upper: 0, cellar: false }).id);
+  assert.match(paintPrompt(p, p.floors.find(f => f.id === "cellar")), /solid, dark packed earth/);
+  assert.match(paintPrompt(p, p.floors.find(f => f.id === "top")), /Far below, two storeys down/);
+  assert.match(paintPrompt(p, p.floors.find(f => f.id === "upper")), /An open stairwell is a hole in the floor/);
+  assert.equal(normalBrief({ upper: 7, cellar: 1 }).upper, 2); assert.equal(normalBrief({ upper: -1 }).upper, 0); assert.equal(normalBrief({ cellar: "on" }).cellar, true); assert.equal(normalBrief({ cellar: 1 }).cellar, false);
+});
+t("fl-3 a cellar or an upper floor is reached by its stairs; a room cut off from them is a problem", () => {
+  const p = placeFromBrief({ kind: "house", size: "medium", means: "humble", seed: 1, upper: 1, cellar: true });
+  for (const f of p.floors) assert.deepEqual(problems(p, f), [], f.id);
+  const up = structuredClone(p), f = up.floors.find(x => x.id === "upper");
+  f.openings = f.openings.filter(o => o.kind !== "door");
+  assert.ok(problems(up, f).some(b => /can't be reached from the stairs/.test(b)));
+  const moved = structuredClone(p), m = moved.floors.find(x => x.id === "upper"), well = m.pieces.find(q => q.kind === "stairwell"); well.x += 1;
+  assert.ok(problems(moved, m).some(b => /don't line up/.test(b)));
+  const none = structuredClone(p), c = none.floors.find(x => x.id === "cellar"); c.pieces = c.pieces.filter(q => !q.stair);
+  assert.ok(problems(none, c).some(b => /has no stairs to it|missing/.test(b)));
 });
 console.log(`unit: ${n} passed`);

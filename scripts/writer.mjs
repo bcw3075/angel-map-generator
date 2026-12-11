@@ -1,5 +1,6 @@
-/* The Foundry writer: one place model becomes one scene, with its walls, doors, windows and lights, and the floor's
-   photograph as the level's background. Runs on a GM's page that can upload files (not the bridge's own page). */
+/* The Foundry writer: one place model becomes one scene, with its walls, doors, windows and lights, and each floor's
+   photograph as its level's background (0.4.0: one native level a floor, joined by Change Level regions on the stairs).
+   Runs on a GM's page that can upload files (not the bridge's own page). */
 import { lookPrompt } from "./check.mjs";
 import { ID, FOLDER_NAME, PX, FLAG } from "./ids.mjs";
 import { problems, foundryWalls, foundryLights, paintPrompt, fixPrompt, padTo } from "./place.mjs";
@@ -26,34 +27,69 @@ export async function upload(blob, name) {
   return up.path;
 }
 
-/** Builds a place as a new scene. `paint`: ask the bridge to paint the floor afterwards. Returns what was made. */
+/** The level a floor's picture, walls and lights are on: the one the build recorded (0.4.0), or the scene's only level for a scene from before. */
+export function levelOf(scene, floorId) {
+  const id = scene?.getFlag(ID, FLAG)?.floors?.[floorId]?.level;
+  return (id && scene.levels.get(id)) || scene.levels.contents[0];
+}
+/** The floors from the lowest up, as Foundry's levels are made (floors.mjs `floorsUp`). */
+const lowestFirst = place => [...place.floors].sort((a, b) => (a.elev ?? 0) - (b.elev ?? 0));
+
+/** Builds a place as a new scene: one Foundry level for each floor (0.4.0: a cellar, the ground floor, upper floors), its walls and lights on
+    that level only, and a Change Level region on every flight of stairs. `paint`: ask the bridge to paint the floors afterwards, one after
+    another, the ground floor first. Returns what was made. */
 export async function buildPlace(place, { paint = false, size = "1K", view = true } = {}) {
   if (!game.user.isGM) throw new Error("Only a GM can build a map.");
-  const floor = place.floors[0], bad = problems(place, floor);
-  if (bad.length) throw new Error(`The place has problems: ${bad.join(" ")}`);
-  const rev = Date.now().toString(36);
-  /* the photograph first: if the browser can't draw it, nothing is made */
-  const t0 = performance.now(), { blob, pad } = await photograph(place, floor, { ppsq: 64 }), ms = Math.round(performance.now() - t0);
+  for (const f of place.floors) { const bad = problems(place, f); if (bad.length) throw new Error(`The place has problems${place.floors.length > 1 ? ` on the ${f.name ?? f.id}` : ""}: ${bad.join(" ")}`); }
+  const rev = Date.now().toString(36), many = place.floors.length > 1, floors = lowestFirst(place);
+  /* the photographs first: if the browser can't draw one, nothing is made */
+  const t0 = performance.now(), shots = {};
+  for (const f of floors) shots[f.id] = await photograph(place, f, { ppsq: 64 });
+  const ms = Math.round(performance.now() - t0);
+  /* a level a floor, each its height in feet from its floor (Foundry's elevation is in the grid's units); one floor keeps Foundry's default level */
+  const ids = Object.fromEntries(floors.map(f => [f.id, foundry.utils.randomID(16)]));
+  const levels = many ? floors.map((f, i) => ({ _id: ids[f.id], name: f.name ?? f.id, elevation: { bottom: f.elev ?? 0, top: (f.elev ?? 0) + (f.height ?? 10) }, sort: i * 1000 })) : null;
+  const ground = place.floors[0];
   const scene = await Scene.create({ name: place.name, folder: (await sceneFolder()).id, navigation: false,
     width: place.cols * PX, height: place.rows * PX, padding: 0.1,
     grid: { type: CONST.GRID_TYPES.SQUARE, size: PX, distance: 5, units: "ft", alpha: 0.15 }, tokenVision: true, fog: { mode: 2 },
     environment: { globalLight: { enabled: true, darkness: { min: 0, max: 0.5 } } },
-    flags: { [ID]: { [FLAG]: { schema: place.schema, model: place, rev, floors: { [floor.id]: { photo: null, painted: null, pad } } } } } });
+    ...(many ? { levels, initialLevel: ids[ground.id] } : {}),
+    flags: { [ID]: { [FLAG]: { schema: place.schema, model: place, rev, floors: Object.fromEntries(floors.map(f => [f.id, { photo: null, painted: null, pad: shots[f.id].pad, ...(many ? { level: ids[f.id] } : {}) }])) } } } });
   let made;
   try {
-    const photo = await upload(blob, `${scene.id}-${floor.id}-model-${rev}.jpg`);
-    const d = scene.dimensions, at = { px: PX, ox: d.sceneX, oy: d.sceneY, scope: ID, gen: floor.id };
-    const walls = foundryWalls(floor, { ...at, S: CONST }), lights = foundryLights(floor, at);
-    await scene.createEmbeddedDocuments("Wall", walls);
-    await scene.createEmbeddedDocuments("AmbientLight", lights);
-    await scene.update({ [`flags.${ID}.${FLAG}.floors.${floor.id}.photo`]: photo });
-    /* last of the documents: the picture, so each client redraws once with everything in place */
-    const level = scene.levels.contents[0];
-    await level.update({ background: { ...level.toObject().background, src: `${photo}?v=${rev}` } });
-    made = { ok: true, scene: scene.id, name: scene.name, walls: walls.length, lights: lights.length, photo, renderMs: ms };
+    const d = scene.dimensions, totals = { walls: 0, lights: 0, regions: 0 }, photos = {};
+    for (const f of floors) {
+      const photo = photos[f.id] = await upload(shots[f.id].blob, `${scene.id}-${f.id}-model-${rev}.jpg`), lv = levelOf(scene, f.id);
+      const at = { px: PX, ox: d.sceneX, oy: d.sceneY, scope: ID, gen: f.id }, on = many ? { levels: [lv.id] } : {};
+      const walls = foundryWalls(f, { ...at, S: CONST }).map(w => ({ ...w, ...on }));
+      const lights = foundryLights(f, at).map(l => ({ ...l, ...on, ...(many ? { elevation: f.elev ?? 0 } : {}) }));
+      await scene.createEmbeddedDocuments("Wall", walls);
+      if (lights.length) await scene.createEmbeddedDocuments("AmbientLight", lights);
+      totals.walls += walls.length; totals.lights += lights.length;
+    }
+    /* each flight: a Change Level region over its squares on both floors it joins. A token stepping onto the stairs is asked which floor to go to */
+    const regions = (place.stairs ?? []).map(st => {
+      const lo = place.floors.find(f => f.id === st.lower), hi = place.floors.find(f => f.id === st.upper);
+      return { name: `Stairs: ${lo?.name ?? st.lower} and ${hi?.name ?? st.upper}`, color: "#c9a14a", levels: [ids[st.lower], ids[st.upper]],
+        elevation: { bottom: lo?.elev ?? 0, top: (hi?.elev ?? 0) + (hi?.height ?? 10), topInclusive: false },
+        shapes: [{ type: "rectangle", x: d.sceneX + st.x * PX, y: d.sceneY + st.y * PX, width: st.w * PX, height: st.h * PX, rotation: 0, hole: false }],
+        behaviors: [{ name: "Take the stairs", type: "changeLevel", system: {} }], visibility: 0, flags: { [ID]: { gen: st.id } } };
+    });
+    if (many && regions.length) { await scene.createEmbeddedDocuments("Region", regions); totals.regions = regions.length; }
+    await scene.update(Object.fromEntries(floors.map(f => [`flags.${ID}.${FLAG}.floors.${f.id}.photo`, photos[f.id]])));
+    /* last of the documents: the pictures, so each client redraws once with everything in place */
+    for (const f of floors) { const lv = levelOf(scene, f.id); await lv.update({ background: { ...lv.toObject().background, src: `${photos[f.id]}?v=${rev}` } }); }
+    made = { ok: true, scene: scene.id, name: scene.name, floors: floors.map(f => f.id), ...totals, photo: photos[ground.id], photos, renderMs: ms };
   } catch (e) { await scene.delete().catch(() => {}); throw e; }
-  /* the scene is whole now: a failure past here leaves it standing */
-  made.paint = paint ? (await requestPaint(scene, floor.id, { size }), "asked") : "no";
+  /* the scene is whole now: a failure past here leaves it standing. The ground floor is painted first, then the rest in turn (paint.mjs
+     `paintNext`, after each floor's check) */
+  if (paint) {
+    const order = [ground.id, ...floors.map(f => f.id).filter(id => id !== ground.id)];
+    if (order.length > 1) await scene.update({ [`flags.${ID}.queue`]: { floors: order.slice(1), size, by: game.user.id } });
+    await requestPaint(scene, ground.id, { size });
+  }
+  made.paint = paint ? "asked" : "no";
   if (view) await scene.view().catch(e => { console.warn(`${ID} | couldn't view the new scene`, e); });
   return made;
 }

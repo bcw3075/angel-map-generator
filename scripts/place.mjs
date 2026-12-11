@@ -147,12 +147,15 @@ export function problems(place, floor = place.floors[0]) {
     if (y0 === y1) for (let x = Math.min(x0, x1); x < Math.max(x0, x1) - 1e-6; x++) blocked.add(`h${Math.floor(x)},${y0}`);
     else for (let y = Math.min(y0, y1); y < Math.max(y0, y1) - 1e-6; y++) blocked.add(`v${x0},${Math.floor(y)}`);
   }
-  const fronts = floor.openings.filter(o => o.kind === "door" && o.front);
-  if (!fronts.length) bad.push("The floor has no front door.");
+  /* 0.4.0: the ground floor is entered from outside by a front door; a cellar or an upper floor by its stairs */
+  const ground = (floor.elev ?? 0) === 0, fronts = floor.openings.filter(o => o.kind === "door" && o.front);
+  if (ground && !fronts.length) bad.push("The floor has no front door.");
   const roomAt = (x, y) => floor.rooms.find(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
   const seen = new Set(), queue = [];
   /* start outside: every square of the map not in a room is outside, and outside is one open space */
-  for (let x = 0; x < place.cols; x++) for (let y = 0; y < place.rows; y++) if (!roomAt(x, y)) { seen.add(key(x, y)); queue.push([x, y]); }
+  if (ground) { for (let x = 0; x < place.cols; x++) for (let y = 0; y < place.rows; y++) if (!roomAt(x, y)) { seen.add(key(x, y)); queue.push([x, y]); } }
+  else for (const p of floor.pieces.filter(q => q.stair)) for (let x = Math.floor(p.x); x < p.x + p.w - 0.02; x++) for (let y = Math.floor(p.y); y < p.y + p.h - 0.02; y++) { seen.add(key(x, y)); queue.push([x, y]); }
+  if (!ground && !queue.length) bad.push(`${floor.name ?? "This floor"} has no stairs to it.`);
   while (queue.length) {
     const [x, y] = queue.pop();
     for (const [dx, dy, edge] of [[1, 0, `v${x + 1},${y}`], [-1, 0, `v${x},${y}`], [0, 1, `h${x},${y + 1}`], [0, -1, `h${x},${y}`]]) {
@@ -161,7 +164,14 @@ export function problems(place, floor = place.floors[0]) {
       seen.add(key(nx, ny)); queue.push([nx, ny]);
     }
   }
-  for (const r of floor.rooms) if (!seen.has(key(r.x, r.y))) bad.push(`${r.label} can't be reached from outside.`);
+  for (const r of floor.rooms) if (!seen.has(key(r.x, r.y))) bad.push(`${r.label} can't be reached from ${ground ? "outside" : "the stairs"}.`);
+  /* a flight's two pieces stand on the same squares, its foot and head clear and inside a room (0.4.0) */
+  for (const st of place.stairs ?? []) if (st.lower === floor.id || st.upper === floor.id) {
+    const mine = floor.pieces.find(p => p.stair === st.id);
+    if (!mine) { bad.push(`The ${st.id} stairs are missing on ${floor.name}.`); continue; }
+    if (Math.abs(mine.x - st.x) > 0.1 || Math.abs(mine.y - st.y) > 0.1 || Math.abs(mine.w - st.w) > 0.2 || Math.abs(mine.h - st.h) > 0.2) bad.push(`The ${st.id} stairs don't line up on ${floor.name}.`);
+    for (const z of useZones(mine)) if (!roomAt(z.x + z.w / 2, z.y + z.h / 2)) bad.push(`The ${st.id} stairs open onto no room on ${floor.name}.`);
+  }
   for (const o of floor.openings) if (o.kind === "door" && Math.abs(Math.hypot(o.b[0] - o.a[0], o.b[1] - o.a[1]) - 1) > 1e-6) bad.push(`A door at ${o.a}-${o.b} isn't one square wide (a wide door is two leaves).`);
   for (const l of floor.lights ?? []) if (!floor.pieces.some(p => p.id && p.id === l.fixture)) bad.push(`A ${l.kind} light at ${l.x},${l.y} has no fixture piece.`);
   return [...bad, ...placementProblems(place, floor)];
@@ -215,7 +225,7 @@ export function placementProblems(place, floor = place.floors[0]) {
   /* room to fight: at least two fifths of a room's squares fully clear (a third in store rooms) */
   for (const r of floor.rooms) {
     let clear = 0;
-    for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) if (!stand.some(q => hits(q, { x, y, w: 1, h: 1 }))) clear++;
+    for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) if (!stand.some(q => !kindOf(q).walk && hits(q, { x, y, w: 1, h: 1 }))) clear++;
     const need = clearShare(r) * r.w * r.h;
     if (clear < need) bad.push(`${r.label} has only ${clear} clear squares of ${r.w * r.h}.`);
   }
@@ -341,13 +351,17 @@ export function roomInventory(floor, pad, { short = false } = {}) {
   const pc = p => [Math.round(100 * (pad.ox + p.x + p.w / 2) / pad.cols), Math.round(100 * (pad.oy + p.y + p.h / 2) / pad.rows)];
   /* short (0.3.0): a big building's list in "(34%, 56%)" so its prompt stays under the bridge's 8,000 characters; the prompt says what it means */
   const at = p => { const [x, y] = pc(p); return short ? ` (${x}%, ${y}%)` : ` at about ${x}% across and ${y}% down`; };
+  /* short (0.4.0): the commonest floor is said once in the prompt (`mainFloor`), so an upper floor of eight bedrooms still fits */
+  const main = short ? mainFloor(floor) : null;
   return floor.rooms.map(r => {
     const here = shown.filter(p => { const h = host(p); return h && roomAt(floor, h.x + h.w / 2, h.y + h.h / 2) === r; });
     const items = here.map(p => p.on ? `${p.label} on ${(byId.get(p.on)?.label ?? "a table").replace(/^an? /, "the ").replace(/ with .*/, "")}` : `${p.label}${at(p)}`);
-    return { id: r.id, line: `- ${r.label} (floor of ${FLOOR_WORDS[r.floor] ?? r.floor}): ${items.join("; ") || "nothing: bare floor"}.` };
+    return { id: r.id, line: `- ${r.label}${r.floor === main ? "" : ` (floor of ${FLOOR_WORDS[r.floor] ?? r.floor})`}: ${items.join("; ") || "nothing: bare floor"}.` };
   });
 }
 
+/** The floor most of a floor's rooms have. */
+const mainFloor = floor => { const n = {}; for (const r of floor.rooms) n[r.floor] = (n[r.floor] ?? 0) + r.w * r.h; return Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0]; };
 export const PROMPT_MAX = 8000;   /* the bridge cuts a prompt at 8,000 characters */
 export function paintPrompt(place, floor = place.floors[0], opts = {}) {
   const long = promptText(place, floor, opts);
@@ -375,24 +389,35 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     const cx = p.x + p.w / 2, cy = p.y + p.h / 2, side = cx <= bx0 + 0.3 ? "left" : cx >= bx1 - 0.3 ? "right" : cy <= by0 + 0.3 ? "top" : "bottom";
     return `${p.label} against the outside of the building's ${side} wall`;
   });
-  const surfaces = floor.pieces.filter(p => p.surface).map(p => `on ${label(p).replace(/^an? /, "the ").replace(/ with .*/, "")}: ${p.surface}`);
+  /* each kind of surface once (0.4.0: an upper floor of eight bedrooms said "on the washstand: a basin and a jug" eight times) */
+  const surfaces = [...new Set(floor.pieces.filter(p => p.surface).map(p => `on ${label(p).replace(/^an? /, "the ").replace(/ with .*/, "")}: ${p.surface}`))];
   const fires = floor.pieces.filter(p => p.glow).map(p => p.label.replace(/^an? /, "the ").replace(/ with .*/, ""));
+  /* 0.4.0: which floor this is, and what lies outside its walls (render.mjs draws the same: the yard, the yard far below with the lower
+     roofs, or solid earth) */
+  const out = floor.outside ?? "yard", up = out === "below", under = out === "earth", storeys = Math.max(1, Math.round((floor.elev ?? 10) / 10));
+  const which = up ? `the ${(floor.name ?? "upper floor").toLowerCase()} of a ${place.kind}, seen from above with the roof taken off` : under ? `the cellar of a ${place.kind}, seen from above with the floor above taken off` : `a ${place.kind}`;
+  const roofs = (floor.roofs ?? []).map(r => r.label);
+  const outsideLine = under ? "- Outside the walls: solid, dark packed earth (this floor is underground): no grass, no paths, no light, nothing else."
+    : up ? `- Outside: open air. Far below, ${storeys > 1 ? `${count(storeys)} storeys` : "one storey"} down and a little darker, the grass and dirt paths of the yard${roofs.length ? `; just below this floor, ${roofs.join(" and ")}, shingled` : ""}${outside.length ? `; ${outside.join(", ")}` : ""}.`
+    : `- Outside: grass, a dirt path to each outside doorway${outside.length ? `, ${outside.join(", ")}` : ""}.`;
+  const stairs = floor.pieces.some(p => kindOf(p).shape === "stairs" || kindOf(p).shape === "stairwell");
   return [
-    `Repaint this top-down render of a ${place.kind} (${place.condition ?? "lived in"}) as a finished, realistic painted fantasy battle map, seen straight from above with no perspective and no tilt.`,
+    `Repaint this top-down render of ${which} (${place.condition ?? "lived in"}) as a finished, realistic painted fantasy battle map, seen straight from above with no perspective and no tilt.`,
     "Keep the exact layout: every wall, doorway, window and piece stays exactly where it is, at the same size and shape. Straight things stay straight. Stone stays stone and wood stays wood.",
     "WALL THICKNESS IS FIXED: every wall stays exactly as thin as the light grey band in the render. Do not thicken any wall and add no stone footing, ledge or skirting inside or outside it; the floor runs right up to the wall's band. Walls are fieldstone with timber, painted inside that band only.",
     `Doorways (${count(doorWords.length)}): ${doorWords.join("; ")}.`,
     /* 0.3.1: Google painted a smithy's pair of doors outside its wall and a house's doors as gaps, even when told how (Rhea, 2026-12-08); so the
        game draws every door itself, on the wall line, and the painting shows only the doorway (Rhea's card "Foundry draws the doors"). */
-    "The game draws its own door leaf in every doorway, so paint NO door anywhere: each doorway is an empty gap exactly one floor square wide (a double doorway two), from post to post: the two timber posts in the render mark its ends and the wall runs right up to them. Never paint a doorway wider. A worn stone threshold crosses the wall's thickness and the floor runs through it. Nothing in or around a doorway: no door leaf, open or shut, and no porch, step or awning; the path outside runs right up to the threshold.",
-    `Windows (${count(wins.length)}, each one square wide, a wooden frame with glass, in the outside walls only): ${winWords.join("; ")}.`,
-    `The rooms and everything standing in them, each with the centre of where the render already shows it (percent of the picture from the left edge and from the top edge${short ? ", written (across, down)" : ""}). This is the whole list. Paint each piece once, over its shape in the render, and nowhere else:`,
+    `The game draws its own door leaf in every doorway, so paint NO door anywhere: each doorway is an empty gap exactly one floor square wide (a double doorway two), from post to post: the two timber posts in the render mark its ends and the wall runs right up to them. Never paint a doorway wider. A worn stone threshold crosses the wall's thickness and the floor runs through it. Nothing in or around a doorway: no door leaf, open or shut${up || under ? "." : ", and no porch, step or awning; the path outside runs right up to the threshold."}`,
+    wins.length ? `Windows (${count(wins.length)}, each one square wide, a wooden frame with glass, in the outside walls only): ${winWords.join("; ")}.` : "Windows: none on this floor; paint none.",
+    `The rooms and everything standing in them, each with the centre of where the render already shows it (percent of the picture from the left edge and from the top edge${short ? ", written (across, down)" : ""}). ${short ? `Every floor is ${FLOOR_WORDS[mainFloor(floor)] ?? mainFloor(floor)} unless a room says otherwise. ` : ""}This is the whole list. Paint each piece once, over its shape in the render, and nowhere else:`,
     ...roomLines,
-    `- Outside: grass, a dirt path to each outside doorway${outside.length ? `, ${outside.join(", ")}` : ""}.`,
-    "Bare floor in the render is bare floor, and bare grass is bare grass. Paint nothing standing on the floor or the ground that is not in this list: no extra furniture, cabinets, crates, barrels or sacks. The only shadows are the small soft ones right under the listed pieces.",
+    outsideLine,
+    ...(stairs ? ["Stairs: a staircase is painted as steps rising from its foot, each tread higher than the last (the lighter treads in the render are the higher ones). An open stairwell is a hole in the floor showing the steps going down into shadow, with a wooden railing round it except on the side where you step off."] : []),
+    `Bare floor in the render is bare floor, and bare ${under ? "earth is bare earth" : "grass is bare grass"}. Paint nothing standing on the floor or the ground that is not in this list: no extra furniture, cabinets, crates, barrels or sacks. The only shadows are the small soft ones right under the listed pieces.`,
     ...(bare.length ? [`Last time something was painted on bare floor. These spots are bare floor with nothing on them: ${bare.join("; ")}.`] : []),
     `Small things may lie only on top of these surfaces, and only things that belong there: ${surfaces.join("; ")}. The floors and walls may show wear: scuffs and footpaths${fires.length ? `, soot near ${fires.join(" and ")}` : ""}.`,
-    `Light: soft, even daylight from straight above. ${fires.length ? `${(t => t[0].toUpperCase() + t.slice(1))(fires.join(" and "))} show${fires.length > 1 ? "" : "s"} coals and flame, with no wide glow across the floor.` : ""}`,
+    `Light: ${under ? "soft, even light from straight above, as if lamplit (a cellar has no daylight and no windows)" : "soft, even daylight from straight above"}. ${fires.length ? `${(t => t[0].toUpperCase() + t.slice(1))(fires.join(" and "))} show${fires.length > 1 ? "" : "s"} coals and flame, with no wide glow across the floor.` : ""}`,
     "Style: rich painted textures; edges are made by colour and shadow, as in a gouache or oil painting, with no drawn lines and no black ink outlines. No grid lines, no text, no labels, no border, no frame."
   ].join("\n");
 }

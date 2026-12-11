@@ -27,6 +27,9 @@ The furnishing engine: fills a building's rooms with pieces by each room's purpo
 - `smithyShell(testSmithy())` is the 0.1.1 smithy's walls, doors and windows with only the woodpile kept; `houseShell()` (20 x 16: the main room with the hearth, a bedroom, a pantry, front and back doors) and `shopShell()` (20 x 16: the shop floor at the front behind a double front door, a storeroom with the back door, the shopkeeper's bedroom).
 - The module's Build dialog offers the three furnished buildings, the 0.1.1 hand-placed smithy, and a layout number; the API has `furnish`, `furnishProblems`, `shells` and `buildings`.
 
+## How it works, 0.4.0
+- `furnish` furnishes every floor (the ground floor with the place's own stream of numbers, so a building's ground floor is the same with or without floors; other floors with `<id>|<seed>|<floor>`). A cellar has its own list (a rack of casks, shelves of preserves, sacks of roots, barrels and crates; no lights) and keeps a third of its squares clear, as a store does. Stairs and a stairwell are walked over: `reachable` starts at them as at a door and checks their use side, and room to fight ignores them. `furnishProblems` names the floor when there are several.
+
 ## Checks
 - (fu-1) {unit} Each of the three shells furnished with layout numbers 1 to 12: no problems, nothing missed or left out, every room crossable to every door and piece, every room's whole list there, every light on its fixture, unique ids, every kind in the catalogue; the same number gives the same layout.
 - (fu-2) {unit} Pieces sit where their room keeps them, over six layout numbers: the forge has its chimney, the anvil is a step from the forge, the bellows at the forge; the shop counter faces the front door with shelves behind it; the bedside table is beside the bed.

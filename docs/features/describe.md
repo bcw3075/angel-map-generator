@@ -19,6 +19,9 @@ since: 0.3.0
 - `describe(text)` on a GM's page writes `{ seq, state: "waiting", text, system, model, user, at }` to the hidden world setting `describeAsk` and waits up to 120 s for the setting's change (the bridge's three tries of 30 s fit inside); on giving up it marks the ask expired; `pending()` and `answer()` run on the bridge's page (the module API's `describe` entry). An ask older than the wait (on the server's clock, `game.time.serverTime`) is never read. The answer drops the words and prompt from the setting, which every page, players' included, receives. One ask at a time in the world: a newer ask replaces an older one, whose dialog then says so after its wait.
 - `readAnswer()` turns the answer into `{ values, notes, unread }` or `{ error }`; the dialog sets only the selects in `values` and says what it filled, what it couldn't read and the note.
 
+## How it works, 0.4.0
+- The prompt offers `upper` (0, 1 or 2) and `cellar` (true or false) with what words mean them (two-storey or a loft is 1, three-storey 2; a basement or undercroft is a cellar); `readAnswer` keeps them only as the form has them and names them unread otherwise; the dialog sets the select and the checkbox and says the floors in its "Filled in" line. More than two upper floors is a note.
+
 ## Checks
 - (dc-1) {unit} The prompt names every kind, size, means and condition; an answer fills only values the form has (case ignored), names the rest, and refuses no building, an unknown kind, a fixed test building and a non-object.
 - (dc-2) {live} As Angel in PF2 Test, plain words typed in the dialog fill the four choices sensibly within seconds, with a short note when they ask for something the form can't do; Build then builds from the filled form.

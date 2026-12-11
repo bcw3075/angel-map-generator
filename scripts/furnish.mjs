@@ -197,6 +197,24 @@ export const PURPOSES = {
       { kind: "crate", label: "a crate of goods", w: 0.8, h: 0.8, z: 2, color: "#8a6a44" },
       { kind: "sack", label: "a sack of beans", w: 0.8, h: 0.7, z: 2, color: "#b49a6a" }
     ]
+  },
+  /* 0.4.0: a cellar under the house: casks on their racks, shelves of preserves, sacks of roots, kept cool and dark (no lamp: the steps
+     bring light down from above, and a cellar is dark at the table too) */
+  cellar: {
+    anchor: [
+      { id: "cellar-casks", kind: "casks", label: "a rack of casks lying on their sides", at: "wall", w: 3, h: 1.1, z: 3.5, color: "#6b4a2b", want: { door: "away" } }
+    ],
+    groups: [],
+    storage: [
+      { id: "cellar-shelves", kind: "shelves", label: "shelves of crocks and jars of preserves", at: "wall", w: 2.4, h: 0.5, z: 6, color: "#5a3c22", surface: "crocks, jars of preserves and a cheese" },
+      { id: "cellar-roots", kind: "sack", label: "sacks of turnips and potatoes", at: "corner", w: 1.6, h: 0.8, z: 2, color: "#9a8460" }
+    ],
+    fill: [
+      { kind: "barrel", label: "a barrel of salted meat", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" },
+      { kind: "crate", label: "a crate of apples", w: 0.8, h: 0.8, z: 2, color: "#8a6a44" },
+      { kind: "barrel", label: "a cask of ale", w: 0.8, h: 0.8, z: 3, color: "#5e4026" },
+      { kind: "sack", label: "a sack of onions", w: 0.8, h: 0.7, z: 2, color: "#a88f62" }
+    ]
   }
 };
 
@@ -265,17 +283,18 @@ const stands = p => { const k = kindOf(p); return !k.flat && !k.hung && !p.on; }
     Works on half squares: a token stands where a 2 x 2 block of half squares is free of every standing piece. */
 export function reachable(floor, r, pieces) {
   const H = 2, W = r.w * H, Ht = r.h * H, free = [];
-  const block = pieces.filter(p => stands(p) && hits(p, r));
+  /* 0.4.0: stairs and a stairwell are walked on, not round: they block nothing, and a room on a cellar or an upper floor is entered by them */
+  const block = pieces.filter(p => stands(p) && !kindOf(p).walk && hits(p, r)), stairs = pieces.filter(p => p.stair && hits(p, r));
   for (let i = 0; i < W; i++) { free[i] = []; for (let j = 0; j < Ht; j++) { const c = { x: r.x + i / H + 0.05, y: r.y + j / H + 0.05, w: 1 / H - 0.1, h: 1 / H - 0.1 }; free[i][j] = !block.some(p => hits(p, c)); } }
   const ok = (i, j) => i >= 0 && j >= 0 && i + 1 < W && j + 1 < Ht && free[i][j] && free[i + 1][j] && free[i][j + 1] && free[i + 1][j + 1];
-  const doors = doorsOf(floor, r).map(o => doorSquare(o, r));
+  const doors = [...doorsOf(floor, r).map(o => doorSquare(o, r)), ...stairs.map(p => ({ x: Math.floor(p.x), y: Math.floor(p.y), w: 1, h: 1 }))];
   const start = doors.map(d => [Math.round((d.x - r.x) * H), Math.round((d.y - r.y) * H)]).filter(([i, j]) => ok(i, j));
   if (start.length < doors.length || !start.length) return false;
   const seen = new Set(start.map(([i, j]) => `${i},${j}`)), q = [...start];
   while (q.length) { const [i, j] = q.pop(); for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = `${i + di},${j + dj}`; if (!seen.has(k) && ok(i + di, j + dj)) { seen.add(k); q.push([i + di, j + dj]); } } }
   const at = b => { for (const k of seen) { const [i, j] = k.split(",").map(Number); if (hits({ x: r.x + i / H, y: r.y + j / H, w: 1, h: 1 }, b, 0.01)) return true; } return false; };
   if (!doors.every(at)) return false;
-  for (const p of block) for (const z of useZone(p)) { const zr = clip(z, r); if (zr && !at(zr)) return false; }
+  for (const p of [...block, ...stairs]) for (const z of useZone(p)) { const zr = clip(z, r); if (zr && !at(zr)) return false; }
   return true;
 }
 const clip = (z, r) => { const x0 = Math.max(z.x, r.x), y0 = Math.max(z.y, r.y), x1 = Math.min(z.x + z.w, r.x + r.w), y1 = Math.min(z.y + z.h, r.y + r.h); return x1 - x0 > EPS && y1 - y0 > EPS ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null; };
@@ -442,10 +461,16 @@ function chimneyFor(p, step) {
 /** Furnishes every room of a shell's floor (rooms with a `purpose` in PURPOSES) and returns the place with pieces and lights.
     `seed` sways near-equal choices only. A piece that can't be placed is named in `furnished.missed` (furnishProblems reports it). */
 export function furnish(shell, { seed = 1 } = {}) {
-  const place = JSON.parse(JSON.stringify(shell)), floor = place.floors[0], rand = rng(hashOf(`${place.id}|${seed}`));
-  Object.defineProperty(floor, "_place", { value: { cols: place.cols, rows: place.rows }, enumerable: false });
-  const placed = [...(floor.pieces ?? []).filter(p => p.keep)], lights = [], missed = [];
-  const skipped = [];
+  const place = JSON.parse(JSON.stringify(shell)), missed = [], skipped = [];
+  /* 0.4.0: every floor, the ground floor first with the stream of numbers it always had (so a building's ground floor is furnished the same
+     with or without floors); each other floor has its own */
+  for (const floor of place.floors) furnishFloor(place, floor, rng(hashOf((floor.elev ?? 0) === 0 ? `${place.id}|${seed}` : `${place.id}|${seed}|${floor.id}`)), missed, skipped);
+  place.furnished = { seed, missed, skipped };
+  return place;
+}
+function furnishFloor(place, floor, rand, missed, skipped) {
+  Object.defineProperty(floor, "_place", { value: { cols: place.cols, rows: place.rows }, enumerable: false, configurable: true });
+  const placed = [...(floor.pieces ?? []).filter(p => p.keep)], lights = [];
   const add = (r, step) => {
     /* a big room's open-floor extras are a bonus: one that doesn't fit is left out without a note */
     const extra = step.pass === "middle";
@@ -494,8 +519,6 @@ export function furnish(shell, { seed = 1 } = {}) {
   }
   for (const p of placed) { delete p._wall; delete p.headAt; delete p.keep; }
   floor.pieces = placed; floor.lights = lights;
-  place.furnished = { seed, missed, skipped };
-  return place;
 }
 /** The steps of a room's pass. When two rooms would use the same piece id (two bedrooms, or a kitchen's and a parlour's hearth, from a
     brief: 0.3.0), each such room's piece ids, and the ids its wishes name, get the room's id in front, so "the bed" of one bedroom is never
@@ -516,7 +539,8 @@ function renamer(rooms) {
   };
 }
 const roomToFight = (r, pieces, margin = 1) => {
-  let clear = 0; for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) if (!pieces.some(q => stands(q) && hits(q, { x, y, w: 1, h: 1 }))) clear++;
+  /* a flight of stairs is walked on (0.4.0): it takes nothing from the fighting floor */
+  let clear = 0; for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) if (!pieces.some(q => stands(q) && !kindOf(q).walk && hits(q, { x, y, w: 1, h: 1 }))) clear++;
   return clear >= clearShare(r) * r.w * r.h + margin;
 };
 /** Bare corners and bare wall stretches (place.mjs `deadSpace`'s own measure), as boxes a filler should touch. */
@@ -543,7 +567,9 @@ function bareSpots(floor, r, pieces) {
 
 /** What a furnished place still breaks, in plain words (place.mjs `problems`, with the rooms the engine couldn't finish). */
 export function furnishProblems(place) {
-  return [...(place.furnished?.missed ?? []).map(m => `Couldn't place ${m}.`), ...problems(place)];
+  /* 0.4.0: every floor, each problem named with its floor when there are several */
+  const many = place.floors.length > 1;
+  return [...(place.furnished?.missed ?? []).map(m => `Couldn't place ${m}.`), ...place.floors.flatMap(f => problems(place, f).map(b => (many ? `${f.name}: ${b}` : b)))];
 }
 
 /* ---------- the three fixed shells (Rhea, 2026-12-06, 11:42 AM: "Furniture first", on a smithy, a house and a shop) ---------- */

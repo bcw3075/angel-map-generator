@@ -3,7 +3,7 @@
    with Rhea's key (the key never reaches a browser), writes the picture into the world's folder on the server's disk, and
    hands its path to `answer()`. The painting becomes the floor's background; walls and lights stay as the model made them. */
 import { ID, FLAG } from "./ids.mjs";
-import { requestPaint, upload } from "./writer.mjs";
+import { requestPaint, upload, levelOf } from "./writer.mjs";
 import { padTo, roomAt } from "./place.mjs";
 import { settle } from "./progress.mjs";
 import { paintedDoors } from "./doors.mjs";
@@ -105,7 +105,7 @@ export async function answer(sceneId, seq, result = {}) {
   /* the picture first (it makes every client redraw): if that fails, the ask still waits and the bridge can answer again. A painting of a padded
      photograph doesn't fit the scene until it is cropped: the asking GM's check (afterPaint) puts the crop on instead. */
   const pad = scene.getFlag(ID, FLAG)?.floors?.[p.floor]?.pad, padded = !!(pad && (pad.ox || pad.oy));
-  const level = scene.levels.contents[0];
+  const level = levelOf(scene, p.floor);   /* 0.4.0: the floor's own level */
   if (!padded) await level.update({ background: { ...level.toObject().background, src: `${path}?v=${p.seq}` } });
   await scene.update({ [`flags.${ID}.paint`]: { ...p, state: "done", path, ...meta, done: Date.now(), doneAt: game.time.serverTime }, [`flags.${ID}.${FLAG}.floors.${p.floor}.painted`]: path });
   return { state: "painted" };
@@ -137,6 +137,9 @@ export function noticePaint(scene, changed) {
       if (now.by === game.user.id) scene.update({ [`flags.${ID}.paint.check`]: { error: String(e.message).slice(0, 200), round: now.round ?? 1, at: Date.now() } }).catch(() => {}); });
   } else if (p.state === "failed") {
     ui.notifications.warn(`${scene.name}: the painting failed. ${now.reason}`);
+    /* the floors still waiting are not sent: the GM paints them again from the API once the painter works (0.4.0) */
+    const q = scene.getFlag(ID, "queue");
+    if (q?.floors?.length && q.by === game.user.id && now.limit !== "hour") { ui.notifications.warn(`${scene.name}: ${q.floors.length} more floor(s) were waiting to be painted and are not sent.`); scene.update({ [`flags.${ID}.queue`]: foundry.data.operators.ForcedDeletion.create() }).catch(() => {}); }
     if (now.limit === "hour" && now.by === game.user.id) offerMore(scene, now).catch(e => ui.notifications.error(e.message));
   }
 }
@@ -187,7 +190,7 @@ export async function afterPaint(scene) {
       look: looked ? { major, added: lk.added.map(x => ({ what: x.what, zone: x.zone, area: x.area, furniture: x.furniture, major: x.major, same: x.same, pct: x.pct, ...(x.drift ? { drift: x.drift } : {}), ...(x.piece ? { piece: x.piece, moved: !!x.moved } : {}) })), missing: lk.missing, cost: p.look.cost ?? 0 }
         : { none: lk?.error ? `the look's answer ${lk.error.replace(/^The look's answer /, "")}` : p.look?.failed ? `the look failed: ${String(p.look.failed).slice(0, 200)}` : "no look (a bridge before 0.8.0)" },
       ...(round >= 2 && p.first ? { first: p.first, compared: compared?.error ? compared : { median: compared?.median, limit: compared?.limit, changed: (compared?.pieces ?? []).filter(x => x.changed).map(x => ({ id: x.id, diff: x.diff })) }, lost: lost.map(x => x.label) } : {}) };
-    const level = scene.levels.contents[0], show = async f => { const src = f === p.path ? `${f}?v=${p.seq}` : f; if (level.background?.src !== src) await level.update({ background: { ...level.toObject().background, src } }); };
+    const level = levelOf(scene, p.floor), show = async f => { const src = f === p.path ? `${f}?v=${p.seq}` : f; if (level.background?.src !== src) await level.update({ background: { ...level.toObject().background, src } }); };
     const doors = j.likeWall ? ` ${j.likeWall} door or window square(s) look like solid wall.` : "";
     /* this painting (cropped) goes on the level now, so the map is right whatever happens to a repaint */
     await show(keep);
@@ -210,6 +213,8 @@ export async function afterPaint(scene) {
     /* 0.3.1: the doors Foundry draws take their colour from the painting that was kept (doors.mjs) */
     try { const kept = keepFirst ? (await loadCropped(p.first.path, place, null)).canvas : canvas; await paintedDoors(scene, p.floor, kept, p.seq); }
     catch (e) { console.warn(`${ID} | the door picture`, e); ui.notifications.warn(`${scene.name}: the doors keep Foundry's own picture (${e.message}).`); }
+    /* 0.4.0: the next floor waiting to be painted, now this one is settled */
+    await paintNext(scene).catch(e => ui.notifications.warn(`${scene.name}: the next floor couldn't be sent to the painter (${e.message}).`));
     if (check.repaintFailed) { ui.notifications.warn(`${scene.name}: ${j.runs} doubtful squares${major ? ` and ${major} piece(s) added or moved` : ""}, and the repaint couldn't be asked (${check.repaintFailed}); this painting is kept.${doors}`); return check; }
     const lookWords = looked ? (major ? ` The look found ${major} piece(s) added or moved.` : " The look found nothing added or moved.") : ` (${check.look.none}.)`;
     const lostWords = lost.length ? ` It changed ${lost.map(x => x.label).join(", ")} without being asked, each counted as ${CHANGE.lost / 4} pieces lost.` : compared?.error ? ` (The repaint couldn't be compared with the first painting: ${compared.error}.)` : "";
@@ -218,6 +223,19 @@ export async function afterPaint(scene) {
     else ui.notifications.info(`${scene.name}: the painting matches the model (${j.runs} doubtful squares, up to ${LIMITS.allowed} allowed).${lookWords}${doors}`);
     return check;
   } finally { checking.delete(k); }
+}
+
+/** Sends the next floor of a building with several floors to the painter (writer.mjs puts the order on the scene's `queue` flag when it
+    builds with painting on). Only the asking GM's page does it, once a floor's check has settled. Returns the floor sent, or null. */
+export async function paintNext(scene) {
+  const q = scene?.getFlag(ID, "queue");
+  if (!q?.floors?.length || q.by !== game.user.id) return null;
+  const [next, ...rest] = q.floors;
+  await scene.update(rest.length ? { [`flags.${ID}.queue.floors`]: rest } : { [`flags.${ID}.queue`]: foundry.data.operators.ForcedDeletion.create() });
+  await requestPaint(scene, next, { size: q.size ?? "1K" });
+  const fl = scene.getFlag(ID, FLAG)?.model?.floors.find(f => f.id === next);
+  ui.notifications.info(`${scene.name}: now painting the ${(fl?.name ?? next).toLowerCase()}.`);
+  return next;
 }
 
 /** A painting that finished while its GM's page was away is checked when that page next loads. */
@@ -229,6 +247,6 @@ export async function checkLeftovers() {
 export async function showPhoto(scene) {
   const st = scene?.getFlag(ID, FLAG), p = scene?.getFlag(ID, "paint"), floor = p?.floor ?? Object.keys(st?.floors ?? {})[0];
   const photo = st?.floors?.[floor]?.photo; if (!photo) throw new Error("That scene has no photograph.");
-  const level = scene.levels.contents[0];
+  const level = levelOf(scene, floor);
   await level.update({ background: { ...level.toObject().background, src: photo } });
 }

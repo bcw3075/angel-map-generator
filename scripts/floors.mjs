@@ -1,0 +1,352 @@
+/* Floors (0.4.0; design doc, "The shell from a brief" rule 2 and "Build order" 5): a cellar and upper floors for a building from a brief.
+   Stairs first, the same squares on both floors they join: a straight flight one square wide and three long (fifteen feet for a ten-foot
+   rise), against a wall of the room it leaves from, with its foot square clear below and the square you step off onto clear above.
+   - Upper floors cover the whole building, except over a smithy's workshop, which stays open to its roof for the forge's heat and smoke:
+     there the upper floor is the biggest whole-width strip or whole-depth column clear of the workshop, and the rest shows as roof. The stair comes up from the main room, the shop floor or the hallway (never the workshop, a bedroom or a store) into a
+     landing two squares wide across the floor; bedrooms (and a storeroom in a big floor) open off the landing. A second upper floor (the top
+     floor) is reached by a second flight from the same landing.
+   - A cellar lies under the strip of the room its steps go down from (a store, the kitchen, the main room, the hallway or the shop floor, best
+     first), the whole width of the building; a wide one is two rooms. No windows; solid earth beyond its walls.
+   Chimneys run straight up through every upper floor (Rhea's rule above all: realism). Pure logic, no Foundry globals: the unit tests run it
+   over every brief and many layout numbers. The same brief always gives the same floors. */
+import { ROOMS, MEANS, wallsOf } from "./brief.mjs";
+
+export const FLIGHT = 3;   /* squares a flight runs for one floor (ten feet up) */
+export const FLOOR_NAMES = { cellar: "Cellar", ground: "Ground floor", upper: "Upper floor", top: "Top floor" };
+const ELEV = { cellar: -10, ground: 0, upper: 10, top: 20 };
+const UP_FROM = ["living", "corridor", "shop", "parlour", "kitchen"];   /* where an up stair may start, best first */
+const DOWN_FROM = ["store", "kitchen", "living", "corridor", "shop", "parlour", "smithy"];   /* where cellar steps may start, best first (a smithy's coal cellar may open from the workshop) */
+
+const k2 = (x, y) => `${x},${y}`;
+const inRect = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+const roomOf = (rooms, x, y) => rooms.find(r => inRect(r, x, y));
+/** A square in a band's frame: `o` "h" runs along x (t = x, c = y), "v" along y. */
+const sq = (o, t, c) => (o === "h" ? [t, c] : [c, t]);
+/** A one-square opening on a wall line: "h" a horizontal line at y = l from x = t, "v" a vertical one. */
+const unit = (o, l, t) => (o === "h" ? { a: [t, l], b: [t + 1, l] } : { a: [l, t], b: [l, t + 1] });
+/** The squares on both sides of a one-square opening. */
+export const doorSquares = op => (op.a[1] === op.b[1] ? [k2(Math.min(op.a[0], op.b[0]), op.a[1] - 1), k2(Math.min(op.a[0], op.b[0]), op.a[1])] : [k2(op.a[0] - 1, Math.min(op.a[1], op.b[1])), k2(op.a[0], Math.min(op.a[1], op.b[1]))]);
+
+/** A flight's squares, its foot (where it starts, on the lower floor) and its head (where it is left, on the upper floor). `dir` +1 rises
+    towards the larger t. */
+function flight(o, c, t0, dir) {
+  const ts = [0, 1, 2].map(i => t0 + i), foot = dir > 0 ? t0 - 1 : t0 + FLIGHT, head = dir > 0 ? t0 + FLIGHT : t0 - 1;
+  return { o, c, t0, dir, squares: ts.map(t => sq(o, t, c)), foot: sq(o, foot, c), head: sq(o, head, c) };
+}
+/** The flight's box in squares and the sides its two pieces face: the stairs face their foot, the stairwell above faces its head. */
+function boxOf(f) {
+  const [x, y] = f.squares[0], w = f.o === "h" ? FLIGHT : 1, h = f.o === "h" ? 1 : FLIGHT;
+  const lowSide = f.o === "h" ? "w" : "n", highSide = f.o === "h" ? "e" : "s";
+  return { x, y, w, h, footFace: f.dir > 0 ? lowSide : highSide, headFace: f.dir > 0 ? highSide : lowSide };
+}
+/** The two pieces of a flight: the stairs on the floor below, and the open stairwell with its railing on the floor above. */
+function stairPieces(f, id, lower, upper, stone) {
+  const b = boxOf(f), inset = 0.04, box = { x: b.x + inset, y: b.y + inset, w: b.w - 2 * inset, h: b.h - 2 * inset };
+  const up = { cellar: "the ground floor", ground: "the upper floor", upper: "the top floor" }[lower];
+  const down = { ground: "the cellar", upper: "the ground floor", top: "the upper floor" }[upper];
+  return [
+    { id: `${id}-up`, kind: "stairs", label: `${stone ? "a flight of stone steps" : "a wooden staircase"} going up to ${up}`, ...box, z: 9, color: stone ? "#8a847a" : "#7b5634", face: b.footFace, stair: id, floor: lower, keep: true },
+    { id: `${id}-down`, kind: "stairwell", label: `the open stairwell of the ${stone ? "steps" : "stairs"} down to ${down}, with a railing`, ...box, z: 3, color: stone ? "#5d5850" : "#5a3c22", face: b.headFace, stair: id, floor: upper, keep: true }
+  ];
+}
+
+/** Squares on the ground floor nothing new may cover: both sides of every door, and the hearth's reserved wall. A flight may run along
+    a window (a stair window is common, and a low flight leaves it clear); the first test run kept stairs off windows too and found no room
+    for them in a third of the houses. */
+export function blockedOn(floor, reserved = []) {
+  const out = new Set();
+  for (const op of floor.openings) if (op.kind !== "window") for (const s of doorSquares(op)) out.add(s);
+  for (const z of reserved) for (let t = z.t0; t < z.t1; t++) for (const s of doorSquares(unit(z.o, z.l, t))) out.add(s);
+  for (const p of floor.pieces ?? []) for (let x = Math.floor(p.x); x < p.x + p.w - 0.02; x++) for (let y = Math.floor(p.y); y < p.y + p.h - 0.02; y++) out.add(k2(x, y));
+  return out;
+}
+
+/** Whether row (o "h") or column (o "v") c of room r is a shop floor's back wall, opposite its front door, where the counter and the
+    shopkeeper's stool stand (the first test run put the stairs there in a fifth of the shops, and the stool found no place). */
+function counterWall(ground, r, o, c) {
+  if (r.purpose !== "shop") return false;
+  const fd = ground.openings.find(op => op.kind === "door" && op.front && (op.a[1] === op.b[1] ? op.a[1] === r.y || op.a[1] === r.y + r.h : op.a[0] === r.x || op.a[0] === r.x + r.w)
+    && (op.a[1] === op.b[1] ? Math.min(op.a[0], op.b[0]) >= r.x && Math.max(op.a[0], op.b[0]) <= r.x + r.w : Math.min(op.a[1], op.b[1]) >= r.y && Math.max(op.a[1], op.b[1]) <= r.y + r.h));
+  if (!fd) return false;
+  if (fd.a[1] === fd.b[1]) return o === "h" && c === (fd.a[1] === r.y ? r.y + r.h - 1 : r.y);
+  return o === "v" && c === (fd.a[0] === r.x ? r.x + r.w - 1 : r.x);
+}
+
+/** The building's footprint on the ground floor: { x, y, w, h }. */
+const footprintOf = floor => { const x0 = Math.min(...floor.rooms.map(r => r.x)), y0 = Math.min(...floor.rooms.map(r => r.y));
+  return { x: x0, y: y0, w: Math.max(...floor.rooms.map(r => r.x + r.w)) - x0, h: Math.max(...floor.rooms.map(r => r.y + r.h)) - y0 }; };
+
+/** What an upper floor may cover, best first: [{ U, roof }]. The whole building; for a smithy the biggest whole-width strip or whole-depth
+    column of the building clear of the workshop, which stays open to its roof (`roof`: the rest of the building, seen from above: the
+    workshop's roof, and the lower roof of any room beside it under no upper floor). */
+export function upperFootprint(ground) {
+  const F = footprintOf(ground), shop = ground.rooms.find(r => r.purpose === "smithy");
+  if (!shop) return [{ U: F, roof: null }];
+  const out = [], add = (U, R) => { if (U.w >= 4 && U.h >= 4) out.push({ U, roof: { ...R, label: R.w === shop.w && R.h === shop.h ? "the smithy's roof" : "the smithy's roof and the lower roof beside it" } }); };
+  /* beside the workshop (a column the whole depth) and behind or before it (a strip the whole width) */
+  if (shop.x > F.x) add({ x: F.x, y: F.y, w: shop.x - F.x, h: F.h }, { x: shop.x, y: F.y, w: F.x + F.w - shop.x, h: F.h });
+  if (shop.x + shop.w < F.x + F.w) add({ x: shop.x + shop.w, y: F.y, w: F.x + F.w - shop.x - shop.w, h: F.h }, { x: F.x, y: F.y, w: shop.x + shop.w - F.x, h: F.h });
+  if (shop.y > F.y) add({ x: F.x, y: F.y, w: F.w, h: shop.y - F.y }, { x: F.x, y: shop.y, w: F.w, h: F.y + F.h - shop.y });
+  if (shop.y + shop.h < F.y + F.h) add({ x: F.x, y: shop.y + shop.h, w: F.w, h: F.y + F.h - shop.y - shop.h }, { x: F.x, y: F.y, w: F.w, h: shop.y + shop.h - F.y });
+  return out.sort((p, q) => q.U.w * q.U.h - p.U.w * p.U.h);
+}
+
+/** Splits a side of the landing (`len` long, `depth` deep) into rooms each about a bedroom's size, never narrower than 4 nor more than twice
+    as long as wide. Returns the widths, or null. */
+function splitSide(len, depth) {
+  let best = null;
+  for (let k = 1; k <= Math.floor(len / 3); k++) {
+    const base = Math.floor(len / k), extra = len % k, ws = Array.from({ length: k }, (_, i) => base + (i < extra ? 1 : 0));
+    if (ws.some(w => w < 3 || Math.max(w, depth) / Math.min(w, depth) > 2 + 1e-9)) continue;
+    const s = ws.reduce((a, w) => a + Math.abs(w * depth - 30) / 30, 0) / k + (ws.some(w => w < 4) ? 1 : 0);
+    if (!best || s < best.s) best = { s, ws };
+  }
+  return best?.ws ?? null;
+}
+
+/** Doors from the landing into each side room: one each, on the shared wall, its landing square and room square clear of every stair. */
+function landingDoors(rooms, hall, o, blocked, rand) {
+  const ops = [], used = new Set(), ends = new Set();
+  for (const r of rooms) {
+    if (r === hall) continue;
+    /* the shared wall line and its run along t */
+    const [rt0, rt1, rc0, rc1] = o === "h" ? [r.x, r.x + r.w, r.y, r.y + r.h] : [r.y, r.y + r.h, r.x, r.x + r.w];
+    const hc0 = o === "h" ? hall.y : hall.x, hc1 = hc0 + 2, l = rc1 === hc0 ? hc0 : rc0 === hc1 ? hc1 : null;
+    if (l == null) return null;
+    const aim = rand() < 0.5 ? 0.2 : 0.8, tries = [];
+    for (let t = rt0; t < rt1; t++) {
+      /* a square from the corner where the wall is long enough, unless the stairs leave no other place */
+      const corner = rt1 - rt0 >= 3 && (t === rt0 || t === rt1 - 1);
+      const u = unit(o, l, t), sqs = doorSquares(u), [pa, pb] = [k2(...u.a), k2(...u.b)];
+      if (sqs.some(s => blocked.has(s) || used.has(s)) || ends.has(pa) || ends.has(pb)) continue;
+      tries.push({ t, u, sqs, s: Math.abs((t + 0.5 - rt0) / (rt1 - rt0) - aim) + rand() * 0.05 + (corner ? 10 : 0) });
+    }
+    tries.sort((a, b) => a.s - b.s); const pick = tries[0]; if (!pick) return null;
+    ops.push({ kind: "door", ...pick.u, label: `the door between the landing and ${r.label}` });
+    for (const s of pick.sqs) used.add(s); ends.add(k2(...pick.u.a)); ends.add(k2(...pick.u.b));
+  }
+  return ops;
+}
+
+/** Windows on an upper or top floor: one square each, outside walls only, by the room's class and the owner's means, never at an end square,
+    never on a chimney's stretch (`reserved`). */
+function upperWindows(rooms, means, reserved, doors) {
+  const out = [];
+  const inAny = (x, y) => rooms.some(r => inRect(r, x, y));
+  const doorEnds = new Set(doors.flatMap(d => [k2(...d.a), k2(...d.b)]));
+  const res = (o, l, t) => reserved.some(z => z.o === o && z.l === l && t >= z.t0 && t < z.t1);
+  for (const r of rooms) {
+    /* an upstairs storeroom gets a window too (a loft under the eaves is lit, and a smithy's upper floor may be all storerooms) */
+    const rate = ROOMS[r.purpose]?.windows || (r.purpose === "store" ? 1 : 0); if (!rate) continue;
+    let want = Math.max(1, Math.round(rate * (MEANS[means]?.windows ?? 1) * r.w * r.h / 100));
+    const sides = [
+      { o: "h", l: r.y, t0: r.x, t1: r.x + r.w, out: t => !inAny(t, r.y - 1) },
+      { o: "h", l: r.y + r.h, t0: r.x, t1: r.x + r.w, out: t => !inAny(t, r.y + r.h) },
+      { o: "v", l: r.x, t0: r.y, t1: r.y + r.h, out: t => !inAny(r.x - 1, t) },
+      { o: "v", l: r.x + r.w, t0: r.y, t1: r.y + r.h, out: t => !inAny(r.x + r.w, t) }
+    ].map(s => ({ ...s, free: [...Array(s.t1 - s.t0)].map((_, i) => s.t0 + i).filter(t => t > s.t0 && t < s.t1 - 1 && s.out(t) && !res(s.o, s.l, t)) })).filter(s => s.free.length);
+    sides.sort((a, b) => b.free.length - a.free.length);
+    for (const s of sides) {
+      if (want <= 0) break;
+      const k = Math.min(want, Math.max(1, Math.ceil(s.free.length / 3)));
+      for (let i = 1; i <= k && want > 0; i++) {
+        const t = s.free[Math.floor(i * s.free.length / (k + 1))], u = unit(s.o, s.l, t);
+        if (doorEnds.has(k2(...u.a)) || doorEnds.has(k2(...u.b)) || out.some(w => k2(...w.a) === k2(...u.a))) continue;
+        out.push({ kind: "window", ...u }); want--;
+      }
+    }
+  }
+  return out;
+}
+
+/** Lays out one upper floor on footprint U with its landing band (o, c0) and the stairs that arrive (`arrive`) and leave (`leave`). */
+export function upperFloor(id, U, o, c0, arrive, leave, { means, purposes, rand, reserved, roof }) {
+  const [a0, a1, u0, u1] = o === "h" ? [U.x, U.x + U.w, U.y, U.y + U.h] : [U.y, U.y + U.h, U.x, U.x + U.w];
+  const rect = (t0, t1, s0, s1) => (o === "h" ? { x: t0, y: s0, w: t1 - t0, h: s1 - s0 } : { x: s0, y: t0, w: s1 - s0, h: t1 - t0 });
+  const hall = { id: id === "top" ? "top-landing" : "landing", purpose: "corridor", zone: "corridor", label: id === "top" ? "the top landing" : "the landing", ...rect(a0, a1, c0, c0 + 2), floor: "planks" };
+  const rooms = [hall], word = id === "top" ? "top-floor" : "upstairs";
+  const sideRooms = [];
+  for (const [s0, s1] of [[u0, c0], [c0 + 2, u1]]) {
+    const d = s1 - s0; if (d <= 0) continue;
+    const ws = splitSide(a1 - a0, d); if (!ws) return null;
+    let t = a0; for (const w of ws) { sideRooms.push(rect(t, t + w, s0, s1)); t += w; }
+  }
+  /* purposes: a storeroom where a room is too small for a bed, and one storeroom in a floor of four rooms or more; the rest are bedrooms */
+  /* a room a bed, the chest at its foot and their clear floor can't fit (a 3-wide room was tried: the chest found no place; so a smithy's
+     narrow upper floor over its house end is a loft of storerooms) */
+  const small = r => r.w * r.h < 20 || Math.min(r.w, r.h) < 4;
+  const order = [...sideRooms].sort((p, q) => p.w * p.h - q.w * q.h);
+  const storeAt = new Set(sideRooms.filter(small));
+  if (sideRooms.length >= 4 && !storeAt.size) storeAt.add(order[0]);
+  if (purposes === "shop" && !storeAt.size && sideRooms.length >= 2) storeAt.add(order[0]);   /* the shop's stock upstairs */
+  let nb = 0, ns = 0;
+  const nb0 = sideRooms.filter(r => !storeAt.has(r)).length, ns0 = storeAt.size;
+  const ORD = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"];
+  for (const r of sideRooms) {
+    const store = storeAt.has(r), n = store ? ns++ : nb++, many = store ? ns0 > 1 : nb0 > 1;
+    const what = store ? "storeroom" : "bedroom", label = `the ${many ? `${ORD[n]} ` : ""}${word} ${what}`;
+    rooms.push({ id: `${id}-${what}${many ? `-${n + 1}` : ""}`, purpose: store ? "store" : "bedroom", zone: store ? "service" : "private", label, ...r, floor: "planks" });
+  }
+  /* the stairs' squares: none may hold a door's square */
+  const blocked = new Set([...arrive.squares, arrive.head, ...(leave ? [...leave.squares, leave.foot] : [])].map(p => k2(...p)));
+  const doors = landingDoors(rooms, hall, o, blocked, rand); if (!doors) return null;
+  const windows = upperWindows(rooms, means, reserved, doors);
+  return { id, name: FLOOR_NAMES[id], elev: ELEV[id], height: 10, outside: "below", rooms, walls: wallsOf(rooms), openings: [...doors, ...windows], pieces: [], lights: [], ...(roof ? { roofs: [roof] } : {}) };
+}
+
+/** Every way to set the landing and the up stair on ground floor `ground` for footprint U, best first. */
+export function upCandidates(ground, U, blocked, fromRooms, rand) {
+  const out = [];
+  for (const o of ["h", "v"]) {
+    const [a0, a1, u0, u1] = o === "h" ? [U.x, U.x + U.w, U.y, U.y + U.h] : [U.y, U.y + U.h, U.x, U.x + U.w];
+    for (let c0 = u0; c0 + 2 <= u1; c0++) {
+      const dA = c0 - u0, dB = u1 - (c0 + 2);
+      if ((dA && dA < 3) || (dB && dB < 3) || (!dA && !dB)) continue;
+      for (const c of [c0, c0 + 1]) for (let t0 = a0; t0 + FLIGHT <= a1; t0++) for (const dir of [1, -1]) {
+        const f = flight(o, c, t0, dir), [hx, hy] = f.head;
+        if (!(o === "h" ? hx >= a0 && hx < a1 : hy >= a0 && hy < a1)) continue;
+        const below = [...f.squares, f.foot], r = roomOf(ground.rooms, ...f.foot);
+        if (!r || !fromRooms.includes(r.purpose) || counterWall(ground, r, o, c) || !below.every(p => roomOf(ground.rooms, ...p) === r) || below.some(p => blocked.has(k2(...p)))) continue;
+        /* against a wall of that room: its row (or column) is the room's first or last */
+        const edge = o === "h" ? (c === r.y || c === r.y + r.h - 1) : (c === r.x || c === r.x + r.w - 1); if (!edge) continue;
+        const depthPen = [dA, dB].reduce((a, d) => a + (d === 3 ? 2 : d > 7 ? d - 7 : 0), 0);
+        const t = o === "h" ? [r.x, r.x + r.w] : [r.y, r.y + r.h], corner = Math.min(t0 - t[0], t[1] - (t0 + FLIGHT));
+        out.push({ o, c0, f, room: r, s: fromRooms.indexOf(r.purpose) * 3 + depthPen + Math.min(corner, 3) * 0.3 + rand() * 0.5 });
+      }
+    }
+  }
+  return out.sort((a, b) => a.s - b.s);
+}
+
+/** Adds the floors a brief asks for (`upper` 0 to 2, `cellar`) to a shell from a brief; returns the shell, or throws in plain words when
+    the building has no room for them. `reserved`: the ground floor's hearth and forge walls (brief.mjs), kept free of windows above too. */
+export function addFloors(shell, brief, { reserved = [], rand }) {
+  const ground = shell.floors[0], up = Math.max(0, Math.min(2, Math.round(Number(brief.upper) || 0))), stone = true;
+  shell.stairs = [];
+  const blocked = blockedOn(ground, reserved);
+  if (up > 0) {
+    const from = ground.rooms.some(r => r.purpose === "smithy") ? ["living", "corridor"] : UP_FROM;
+    const outer = reserved.filter(z => z.room && ground.rooms.find(r => r.id === z.room)?.purpose !== "smithy");
+    let made = null;
+    for (const { U, roof } of upperFootprint(ground)) {
+      if (made) break;
+      for (const cand of upCandidates(ground, U, blocked, from, rand).slice(0, 200)) {
+        const { o, c0, f } = cand, floors = [];
+        /* the second flight, to the top floor: in the landing's same row, clear of the first's squares and head */
+        let f2 = null;
+        if (up > 1) {
+          const [a0, a1] = o === "h" ? [U.x, U.x + U.w] : [U.y, U.y + U.h], taken = new Set([...f.squares, f.head].map(p => k2(...p)));
+          const opts = [];
+          for (let t0 = a0; t0 + FLIGHT <= a1; t0++) for (const dir of [1, -1]) {
+            const g = flight(o, f.c, t0, dir), [hx, hy] = g.head, [fx, fy] = g.foot, inA = v => v >= a0 && v < a1;
+            if (!(o === "h" ? inA(hx) && inA(fx) : inA(hy) && inA(fy)) || [...g.squares, g.foot, g.head].some(p => taken.has(k2(...p)))) continue;
+            opts.push({ g, s: -Math.abs(t0 - f.t0) + rand() * 0.2 });
+          }
+          f2 = opts.sort((a, b) => a.s - b.s)[0]?.g; if (!f2) continue;
+        }
+        const ctx = { means: brief.means, purposes: brief.kind, rand, reserved: outer, roof };
+        const u1 = upperFloor("upper", U, o, c0, f, f2, ctx); if (!u1) continue;
+        floors.push(u1);
+        if (f2) { const t = upperFloor("top", U, o, c0, f2, null, ctx); if (!t) continue; floors.push(t); }
+        made = { cand, f, f2, floors }; break;
+      }
+    }
+    if (!made) throw new Error(`This ${brief.size} building has no room for ${up > 1 ? "two upper floors" : "an upper floor"} and its stairs${brief.kind === "smithy" ? " (a smithy's workshop is open to its roof, so its upper floors stand over the rest of the building only)" : ""}; try another layout number${up > 1 ? " or one upper floor" : ""}.`);
+    const s1 = stairPieces(made.f, "stair-upper", "ground", "upper", false);
+    ground.pieces.push(s1[0]); made.floors[0].pieces.push(s1[1]);
+    shell.stairs.push({ id: "stair-upper", lower: "ground", upper: "upper", ...boxOf(made.f) });
+    if (made.f2) { const s2 = stairPieces(made.f2, "stair-top", "upper", "top", false); made.floors[0].pieces.push(s2[0]); made.floors[1].pieces.push(s2[1]);
+      shell.stairs.push({ id: "stair-top", lower: "upper", upper: "top", ...boxOf(made.f2) }); }
+    shell.floors.push(...made.floors);
+    for (const p of made.f ? [...made.f.squares, made.f.foot] : []) blocked.add(k2(...p));
+  }
+  if (brief.cellar) {
+    const c = cellarFor(ground, blocked, brief, rand);
+    if (!c) throw new Error(`This ${brief.size} building has no room for cellar steps; try another layout number.`);
+    const s = stairPieces(c.f, "stair-cellar", "cellar", "ground", stone);
+    c.floor.pieces.push(s[0]); ground.pieces.push(s[1]);
+    shell.stairs.push({ id: "stair-cellar", lower: "cellar", upper: "ground", ...boxOf(c.f) });
+    shell.floors.push(c.floor);
+  }
+  return shell;
+}
+
+/** The cellar: the steps down along a wall of the best room for them (`DOWN_FROM`), and the cellar under that room's whole strip. */
+function cellarFor(ground, blocked, brief, rand) {
+  const F = footprintOf(ground), cands = [];
+  for (const r of ground.rooms.filter(q => DOWN_FROM.includes(q.purpose))) {
+    for (const o of ["h", "v"]) {
+      const [t0r, t1r] = o === "h" ? [r.x, r.x + r.w] : [r.y, r.y + r.h], edges = o === "h" ? [r.y, r.y + r.h - 1] : [r.x, r.x + r.w - 1];
+      for (const c of new Set(edges)) for (let t0 = t0r; t0 + FLIGHT <= t1r; t0++) for (const dir of [1, -1]) {
+        /* the flight rises from the cellar towards its head, the square of the room above where the steps come out */
+        const f = flight(o, c, t0, dir), above = [...f.squares, f.head];
+        if (counterWall(ground, r, o, c) || !above.every(p => roomOf(ground.rooms, ...p) === r) || above.some(p => blocked.has(k2(...p)))) continue;
+        /* the cellar: the room's strip across the whole building */
+        const C = o === "h" ? { x: F.x, y: r.y, w: F.w, h: r.h } : { x: r.x, y: F.y, w: r.w, h: F.h };
+        if (Math.min(C.w, C.h) < 3) continue;
+        const [fx, fy] = f.foot; if (!inRect(C, fx, fy)) continue;
+        const outerWall = o === "h" ? (c === F.y || c === F.y + F.h - 1) : (c === F.x || c === F.x + F.w - 1);
+        const t = Math.min(t0 - t0r, t1r - (t0 + FLIGHT));
+        cands.push({ f, C, s: DOWN_FROM.indexOf(r.purpose) * 3 - (outerWall ? 1 : 0) + Math.min(t, 3) * 0.3 + rand() * 0.5 });
+      }
+    }
+  }
+  cands.sort((a, b) => a.s - b.s);
+  for (const { f, C } of cands.slice(0, 40)) {
+    const floor = cellarFloor(C, f, brief, rand);
+    if (floor) return { f, floor };
+  }
+  return null;
+}
+
+/** The cellar's rooms: one, or two for a long or grand cellar, split across its length away from the steps, with a door between. */
+function cellarFloor(C, f, brief, rand) {
+  const long = C.w >= C.h ? "x" : "y", L = long === "x" ? C.w : C.h, stairSq = new Set([...f.squares, f.foot].map(p => k2(...p)));
+  const humble = brief.means === "humble", kind = brief.kind;
+  const second = kind === "smithy" ? "the coal cellar" : humble ? "the root cellar" : "the wine cellar";
+  const rooms = [], openings = [];
+  const split = L >= 12 || (brief.means === "grand" && L >= 8);
+  if (!split) rooms.push({ id: "cellar", purpose: "cellar", zone: "service", label: "the cellar", ...C, floor: "stone" });
+  else {
+    const tries = [];
+    for (let s = 4; s <= L - 4; s++) tries.push({ s, d: Math.abs(s - L / 2) + rand() * 0.3 });
+    tries.sort((a, b) => a.d - b.d);
+    let ok = false;
+    for (const { s } of tries) {
+      const A = long === "x" ? { x: C.x, y: C.y, w: s, h: C.h } : { x: C.x, y: C.y, w: C.w, h: s };
+      const B = long === "x" ? { x: C.x + s, y: C.y, w: C.w - s, h: C.h } : { x: C.x, y: C.y + s, w: C.w, h: C.h - s };
+      /* the steps and their foot in one room */
+      const inA = [...stairSq].every(k => inRect(A, ...k.split(",").map(Number))), inB = [...stairSq].every(k => inRect(B, ...k.split(",").map(Number)));
+      if (!inA && !inB) continue;
+      /* the door between, in the middle of the split wall, its squares off the steps */
+      const o = long === "x" ? "v" : "h", l = long === "x" ? C.x + s : C.y + s, [w0, w1] = long === "x" ? [C.y, C.y + C.h] : [C.x, C.x + C.w];
+      const ts = [...Array(w1 - w0)].map((_, i) => w0 + i).filter(t => (w1 - w0 < 3 || (t > w0 && t < w1 - 1)) && !doorSquares(unit(o, l, t)).some(q => stairSq.has(q)))
+        .sort((p, q) => Math.abs(p + 0.5 - (w0 + w1) / 2) - Math.abs(q + 0.5 - (w0 + w1) / 2));
+      if (!ts.length) continue;
+      const main = inA ? A : B, other = inA ? B : A;
+      rooms.push({ id: "cellar", purpose: "cellar", zone: "service", label: "the cellar", ...main, floor: "stone" },
+        { id: "cellar-2", purpose: "cellar", zone: "service", label: second, ...other, floor: "stone" });
+      openings.push({ kind: "door", ...unit(o, l, ts[0]), label: `the door between the cellar and ${second}` });
+      ok = true; break;
+    }
+    if (!ok) rooms.push({ id: "cellar", purpose: "cellar", zone: "service", label: "the cellar", ...C, floor: "stone" });
+  }
+  return { id: "cellar", name: FLOOR_NAMES.cellar, elev: ELEV.cellar, height: 10, outside: "earth", rooms, walls: wallsOf(rooms), openings, pieces: [], lights: [] };
+}
+
+/** The floors of a place from the lowest up (the order of Foundry's levels). */
+export const floorsUp = place => [...place.floors].sort((a, b) => (a.elev ?? 0) - (b.elev ?? 0));
+/** Chimneys run straight up: every upper floor gets the ground floor's chimney stacks, standing where they stand below (outside the walls,
+    or rising past the workshop's roof). */
+export function carryChimneys(place) {
+  const stacks = place.floors[0].pieces.filter(p => p.kind === "chimney");
+  const hit = (a, b) => a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01;
+  const sqBox = k => { const [x, y] = k.split(",").map(Number); return { x, y, w: 1, h: 1 }; };
+  for (const f of place.floors) if ((f.elev ?? 0) > 0) for (const c of stacks) {
+    f.pieces.push({ ...c, id: `${f.id}-${c.id}` });
+    /* the stack goes up the outside of the wall: a window upstairs it would cover is not made (the furnishing picks the hearth's wall after
+       the upper floors are laid out, so their windows can't keep off it beforehand) */
+    f.openings = f.openings.filter(o => o.kind !== "window" || !doorSquares(o).some(k => hit(sqBox(k), c)));
+  }
+  return place;
+}

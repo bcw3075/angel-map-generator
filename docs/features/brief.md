@@ -26,6 +26,9 @@ The shell from a brief: the GM picks what kind of building, its size, the owner'
 - The furnishing engine renames piece ids by room where two rooms would share one (two bedrooms' beds, a kitchen's and a parlour's hearth).
 - The API: `fromBrief`, `shellFromBrief`, `briefProblems` and `kinds`; `build(api.fromBrief({ kind, size, means, condition, seed }))` builds one.
 
+## How it works, 0.4.0
+- `normalBrief` adds `upper` (0 to 2) and `cellar` (true only for true, "true" or "on"); `shellFromBrief` names the floors ("with a cellar and an upper floor") and calls floors.mjs `addFloors` with the hearth walls it reserved, from its own stream of numbers so the ground floor is the same with or without floors; `placeFromBrief` carries the chimneys up after furnishing; `briefProblems` runs per floor, the back-door rule on the ground floor only, and a cellar's shape is free (it follows the room above).
+
 ## Checks
 - (br-1) {unit} Every kind, size and means with layout numbers 1 to 8 (216 buildings): no problems from place.mjs, the furnishing or the brief's rules; unique piece ids; every light on its fixture; every room's anchor (hearth, forge, bed, counter, shelves) in it; the paint prompt within the bridge's 8,000 characters; the map at most 30 squares a side. (The record runs 60 numbers a kind, 1,620 buildings, once a release.)
 - (br-2) {unit} The same brief gives the same building, and its name says the size once; another number gives another; an unknown brief value falls back to the first choice.

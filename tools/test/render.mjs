@@ -24,11 +24,13 @@ try {
   /* the 0.1.1 test smithy and the three furnished buildings (0.2.0) */
   const all = await page.evaluate(async () => {
     const { testSmithy } = await import("/scripts/place.mjs"), B = await import("/scripts/brief.mjs"), { photograph } = await import("/scripts/render.mjs"), F = await import("/scripts/furnish.mjs");
-    const places = [testSmithy(), F.furnish(F.smithyShell(testSmithy())), F.furnish(F.houseShell()), F.furnish(F.shopShell()), B.placeFromBrief({ kind: "smithy", size: "small", means: "humble", seed: 1 }), B.placeFromBrief({ kind: "house", size: "medium", means: "humble", seed: 1 })], got = [];
-    for (const place of places) {
-      const t0 = performance.now(), { blob } = await photograph(place, place.floors[0], { ppsq: 64 });
+    const places = [testSmithy(), F.furnish(F.smithyShell(testSmithy())), F.furnish(F.houseShell()), F.furnish(F.shopShell()), B.placeFromBrief({ kind: "smithy", size: "small", means: "humble", seed: 1 }), B.placeFromBrief({ kind: "house", size: "medium", means: "humble", seed: 1 }),
+      /* 0.4.0: every floor of a house with a cellar and two upper floors, and of a smithy with an upper floor over its house end */
+      B.placeFromBrief({ kind: "house", size: "medium", means: "comfortable", seed: 2, cellar: true, upper: 2 }), B.placeFromBrief({ kind: "smithy", size: "medium", means: "common", seed: 1, cellar: true, upper: 1 })], got = [];
+    for (const place of places) for (const floor of place.floors.length > 1 ? place.floors : [place.floors[0]]) {
+      const t0 = performance.now(), { blob } = await photograph(place, floor, { ppsq: 64 });
       const buf = new Uint8Array(await blob.arrayBuffer()); let s = ""; for (let i = 0; i < buf.length; i += 32768) s += String.fromCharCode(...buf.subarray(i, i + 32768));
-      got.push({ id: place.id, floor: place.floors[0].id, ms: Math.round(performance.now() - t0), b64: btoa(s), size: buf.length });
+      got.push({ id: place.id, floor: floor.id, ms: Math.round(performance.now() - t0), b64: btoa(s), size: buf.length });
     }
     return got;
   });

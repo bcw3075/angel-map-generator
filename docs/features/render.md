@@ -18,7 +18,12 @@ The photographer: builds a floor in 3D with three.js and photographs it from str
 - `photograph` renders with an orthographic camera looking straight down (so one square is exactly `ppsq` pixels) over the padded area (`padTo`) into its own canvas and WebGL context, returns `{ blob, pad }`, and frees the context. three.js's bundle has no cone: a cone is a cylinder with a top radius of 0. Spheres were added for sacks in 0.2.0 (`SphereGeometry` in `tools/three-entry.mjs`; a new three.js part means rebuilding the bundle, or the page fails with "is not a constructor").
 - `tools/test/render.mjs` runs it in headless Chromium and saves the pictures of the 0.1.1 test smithy and the three furnished buildings (0.2.0) to `tools/test/out/` to look at.
 
+## How it works, 0.4.0
+- What lies outside a floor follows `floor.outside`: the yard at the floor's level (ground), the yard 10 or 20 ft below and shaded darker with the floors casting the building's shadow on it, and the roofs of `floor.roofs` as shingled slabs just under the floor (an upper floor), or dark earth with no paths (a cellar).
+- Stairs are six treads rising away from the foot (`face`) up to 9 ft; a stairwell is its drawing laid flat (treads fading into the dark away from the head) with a railing on its three sides other than the head; casks are a cradle of casks on their sides with two hoops each.
+
 ## Checks
+- (rn-4) {unit} The render test photographs every floor of a house with a cellar and two upper floors and of a smithy with an upper floor and a cellar with no page error; looked at: the stairs rise, the stairwell is a dark hole with its railing, the upper floor shows the yard below and the smithy's roof, the cellar is surrounded by earth.
 - (rn-1) {unit} The render test makes a picture of the test building at 1280 x 1024 with no page error; looked at: doors as empty doorways with a threshold (0.3.1; the front pair one doorway), windows with frame and pane, every piece reads as what it is, no long shadows.
 - (rn-3) {live} Rebuilt from the button, the small smithy and the medium house (layout 1) come back painted with an empty doorway at every door and no painted door anywhere (none outside the wall), and Foundry's door picture sits on each door wall, in the gap, looked at full size over the painting.
 - (rn-2) {live} On a GM's page in Foundry the photograph is made beside Foundry's own canvas without breaking it (the map still draws and pans afterwards), and the time it took is reported.

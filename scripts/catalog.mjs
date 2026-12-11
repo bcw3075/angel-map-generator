@@ -37,11 +37,17 @@ export const KINDS = {
   stool:     { tall: false, shape: "stool",    round: true },
   sack:      { tall: false, shape: "sack",     plural: "sacks" },
   wheel:     { tall: false, shape: "stump",    round: true, plural: "wheels" },
-  desk:      { tall: false, use: "front", clear: 1, shape: "table", surface: true }
+  desk:      { tall: false, use: "front", clear: 1, shape: "table", surface: true },
+  /* 0.4.0, floors: a flight of stairs on the floor it leaves (its face: the foot, kept clear), and its open stairwell with a railing on the floor
+     above (its face: the head, where you step off, kept clear). `walk`: a token may stand on it, so it takes nothing from a room's fighting floor */
+  stairs:    { tall: false, use: "front", clear: 1, shape: "stairs", walk: true, plural: "flights of stairs" },
+  stairwell: { tall: false, use: "front", clear: 1, shape: "stairwell", walk: true },
+  roof:      { tall: false, shape: "roof", flat: true },   /* drawn only: the roof of a room below no upper floor covers (render.mjs) */
+  casks:     { tall: false, use: "front", clear: 1, shape: "casks", plural: "cask racks" }
 };
 
 /** The catalogue entry of a piece (an unknown kind is a plain low box). */
 export const kindOf = p => KINDS[p.kind] ?? { tall: (p.z ?? 0) > 3, shape: "box" };
 
 /** The share of a room's squares kept fully clear for a fight: two fifths (Rhea, 2026-12-06, 4:19 PM, card "Two-fifths clear"), a third in store rooms. */
-export const clearShare = r => /store|pantry/.test(r.purpose) ? 1 / 3 : 2 / 5;
+export const clearShare = r => /store|pantry|cellar/.test(r.purpose) ? 1 / 3 : 2 / 5;   /* a cellar is a store (0.4.0) */

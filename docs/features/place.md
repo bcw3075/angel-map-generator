@@ -25,7 +25,12 @@ The place model: a built place as plain data, and everything derived from it (wa
 
 - 0.3.0: `deadSpace` skips a hallway (a room for walking), and counts a wall square in another piece's clear floor as in use (no filler could take it). `paintPrompt` gives a large building's piece list in the short form, "(34%, 56%)", with one line saying what it means, when the long form would pass `PROMPT_MAX - 200` (the bridge cuts at 8,000 characters); a building that fits keeps the long form word for word.
 
+## How it works, 0.4.0
+- `problems(place, floor)` enters the ground floor from outside and needs a front door there; a cellar or upper floor is entered from its stair squares (and has no stairs to it is a problem), and each flight of `place.stairs` must have its piece on this floor on the same squares with its use side in a room. Walk pieces (stairs) count as no obstacle in the room-to-fight count.
+- The paint prompt says which floor it is ("the upper floor of ..., seen from above with the roof taken off", "the cellar of ..."), what lies outside (the yard far below and the roofs just under the floor; solid dark earth), how stairs and a stairwell look, no windows when there are none, and in the short form says the commonest floor once; surfaces are listed once each.
+
 ## Checks
+- (pl-9) {unit} The prompts of a cellar, an upper and a top floor say what lies outside, how the stairs look and no porch or path at their doorways (fl-2 runs them); a long upper floor's prompt fits the bridge's limit (fl-1).
 - (pl-1) {unit} The test building (0.1.1: no placement problems either) has no problems; a sealed room, a window on an inside wall and a missing front door are each reported.
 - (pl-2) {unit} Segments cover every wall run end to end with no overlap; the test building gives 5 door leaves and 11 windows.
 - (pl-3) {unit} Foundry walls: windows don't block sight, doors are shut doors with Foundry's swing door picture (a pair's two leaves start at the doorway's two outer ends), coordinates are whole pixels inside the scene.

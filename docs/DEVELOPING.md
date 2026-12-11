@@ -30,11 +30,12 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | check | `docs/features/check.md` | scripts/check.mjs | 8 |
 | describe | `docs/features/describe.md` | scripts/describe.mjs | 3 |
 | doors | `docs/features/doors.md` | scripts/doors.mjs | 2 |
+| floors | `docs/features/floors.md` | scripts/floors.mjs | 7 |
 | furnish | `docs/features/furnish.md` | scripts/furnish.mjs | 3 |
 | module | `docs/features/module.md` | scripts/main.mjs, scripts/ids.mjs, module.json, tools/test/unit.mjs, tools/setup/calendar-off.js | 4 |
-| paint | `docs/features/paint.md` | scripts/paint.mjs | 5 |
-| place | `docs/features/place.md` | scripts/place.mjs, scripts/catalog.mjs | 8 |
+| paint | `docs/features/paint.md` | scripts/paint.mjs | 6 |
+| place | `docs/features/place.md` | scripts/place.mjs, scripts/catalog.mjs | 9 |
 | progress | `docs/features/progress.md` | scripts/progress.mjs | 4 |
-| render | `docs/features/render.md` | scripts/render.mjs, scripts/vendor/three.mjs, tools/test/render.mjs, tools/build-three.sh, tools/three-entry.mjs | 3 |
+| render | `docs/features/render.md` | scripts/render.mjs, scripts/vendor/three.mjs, tools/test/render.mjs, tools/build-three.sh, tools/three-entry.mjs | 4 |
 | writer | `docs/features/writer.md` | scripts/writer.mjs | 2 |
 <!-- feature-index:end -->

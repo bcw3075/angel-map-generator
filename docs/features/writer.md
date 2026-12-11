@@ -8,13 +8,16 @@ since: 0.1.0
 The Foundry writer: a place becomes a scene with its walls, doors, windows, lights and picture.
 
 ## Decisions
-- **One scene, the floor's picture on its Level** (design doc): v14 keeps backgrounds on levels; one Level per floor comes in 0.4.0.
+- **One scene, the floor's picture on its Level** (design doc): v14 keeps backgrounds on levels. Since 0.4.0 a building with floors gets one native Level a floor (floors.md), made in the same `Scene.create` (`levels`, `initialLevel` the ground floor); a building of one floor keeps Foundry's default level.
+- **Stairs are Change Level regions** (0.4.0): a region over each flight, on both levels it joins, with Foundry's own `changeLevel` behaviour, so a token stepping on the stairs is asked which floor and moved there with no code of ours.
+- **Floors are painted one after another** (0.4.0): the ground floor first, then the rest from the lowest; the scene holds one paint ask at a time, so the next floor is asked once the last one's check has settled (paint.md).
 - **Pictures in the world's folder** `worlds/<world>/angel-map-generator/` (a module folder can't be uploaded into before it exists).
 
 ## How it works
 - `buildPlace` checks `problems`, photographs the floor (nothing is made if that fails), creates the scene (100 px squares, 5 ft, token vision, fog, global light up to half dark) in the "Angel's Map Generator" folder with the model on its flag `place`, uploads the photograph, creates the walls and lights (each flagged `gen` with the floor id and `part`), and sets the level's picture last of the documents so every client redraws once; if anything up to there fails, the scene is deleted again. Only then, with the scene whole, does it ask for a painting and view the scene (a failure there leaves the scene standing).
 - The photograph is padded to the image model's ratio; `pad` is kept on the floor's flag (`floors.<id>.pad`) for the crop after painting.
 - `requestPaint(scene, floor, { size, round, first, bare, fix })` replaces the scene's flag `paint` whole (`ForcedReplacement`, so nothing of the last ask is carried over) with the ask: floor, `seq`, `state: "waiting"`, the photograph's path, the prompt, aspect, size (1K or 2K only), `at` on the server's clock and the launch, `by` (the asking GM), `round` (1, or 2 for the repaint) with `first` for a repaint; `fix: { src, spots }` makes the ask an edit of the painting at `src` with `fixPrompt` (the spots' words kept in the ask as `fix`). `upload` is exported for the crop. Since 0.2.0 every ask also carries `look`, the vision model's words (`lookPrompt`), and a repaint's `fix` may name pieces the look found moved (`missing`), which `fixPrompt` asks to be painted back at their places.
+- 0.4.0: every floor is photographed before anything is made; each floor's walls and lights are created with `levels: [its level]` (lights also at the floor's elevation); `regions` for `place.stairs` (shape a rectangle by its top-left corner, `levels` both floors, elevation from the lower floor's to the top of the upper, behaviour `changeLevel`, flag `gen` the stair id); the flag `floors.<id>.level` names each floor's level and `levelOf(scene, floorId)` finds it (the scene's only level for a building of one floor or one built before 0.4.0). With Paint, `flags.<id>.queue` holds the floors still to paint `{ floors, size, by }`.
 - Runs on a GM page that can upload (the bridge's own page can't).
 
 ## Checks

@@ -5,7 +5,7 @@ import { furnish, furnishProblems, smithyShell, houseShell, shopShell } from "./
 import { buildPlace, requestPaint } from "./writer.mjs";
 import { placeFromBrief, shellFromBrief, briefProblems, normalBrief, BUILDINGS as KINDS, SIZES, MEANS, CONDITIONS } from "./brief.mjs";
 import { track, trackAll, forget, local } from "./progress.mjs";
-import { pending, answer, noticePaint, showPhoto, expireAsks, afterPaint, checkLeftovers, grantMore, liveGrant, requestLook, lookAnswer } from "./paint.mjs";
+import { pending, answer, noticePaint, showPhoto, expireAsks, afterPaint, checkLeftovers, grantMore, liveGrant, requestLook, lookAnswer, paintNext } from "./paint.mjs";
 import { judgePixels, bareSquares, judgeLook } from "./check.mjs";
 import { registerDescribe, describe, describeSystem, readAnswer, pending as describePending, answer as describeAnswer, TEXT_MAX } from "./describe.mjs";
 
@@ -49,7 +49,7 @@ const BUILDINGS = {
 /* the dialog (0.3.0, the shell from a brief): what kind of building, how big, the owner's means, its condition and a layout number; the
    0.2.0 fixed buildings stay at the foot of the list for comparison. Each choice keeps its last value on this page, so a second build
    with the next layout number is one change and a press. */
-let lastBrief = { kind: "house", size: "medium", means: "humble", condition: "kept", seed: 1, paint: true };
+let lastBrief = { kind: "house", size: "medium", means: "humble", condition: "kept", seed: 1, upper: 0, cellar: false, paint: true };
 const opt = (table, at, lab = v => v.label ?? v) => Object.entries(table).map(([k, v]) => `<option value="${k}"${k === at ? " selected" : ""}>${lab(v)}</option>`).join("");
 async function buildDialog() {
   const size = game.settings.get(ID, "paintSize"), cents = size === "2K" ? 5 : 3.4, L = lastBrief, row = "display:flex;gap:.5em;align-items:center;margin:.3em 0";
@@ -64,22 +64,25 @@ async function buildDialog() {
       <label style="${row}">Size <select name="size">${opt(SIZES, L.size)}</select></label>
       <label style="${row}">The owner's means <select name="means">${opt(MEANS, L.means)}</select></label>
       <label style="${row}">Condition <select name="condition">${opt(CONDITIONS, L.condition)}</select></label>
+      <label style="${row}">Upper floors <select name="upper">${opt({ 0: "None", 1: "One upper floor", 2: "Two upper floors" }, String(L.upper ?? 0))}</select>
+        <input type="checkbox" name="cellar"${L.cellar ? " checked" : ""}> A cellar</label>
       <label style="${row}">Layout number <input type="number" name="seed" value="${L.seed}" min="1" step="1" style="width:5em"> <span style="opacity:.7">(the same choices and number always give the same building; another number gives another sensible layout)</span></label>
-      <label style="${row}"><input type="checkbox" name="paint"${L.paint ? " checked" : ""}> Paint it in the finished style (about ${cents} cents, through the bridge, ${size}; the painting is checked against the model, and painted once more if something was added)</label>
-      <p style="opacity:.7;margin:.3em 0">Size, means and condition don't change the fixed test buildings.</p>`,
+      <label style="${row}"><input type="checkbox" name="paint"${L.paint ? " checked" : ""}> Paint it in the finished style (about ${cents} cents a floor, through the bridge, ${size}; each floor in turn; the painting is checked against the model, and painted once more if something was added)</label>
+      <p style="opacity:.7;margin:.3em 0">Size, means, condition and floors don't change the fixed test buildings.</p>`,
     ok: { label: "Build" }, rejectClose: false, render: (event, dialog) => wireDescribe(dialog.element) });
   if (!data) return;
   const seed = Math.max(1, Math.round(Number(data.seed) || 1));
-  lastBrief = { kind: data.kind, size: data.size, means: data.means, condition: data.condition, seed, paint: !!data.paint, words: String(data.words ?? "") };
+  const upper = Math.max(0, Math.min(2, Math.round(Number(data.upper) || 0))), cellar = !!data.cellar;
+  lastBrief = { kind: data.kind, size: data.size, means: data.means, condition: data.condition, seed, upper, cellar, paint: !!data.paint, words: String(data.words ?? "") };
   let place, what;
   if (String(data.kind).startsWith("fixed:")) { const b = BUILDINGS[data.kind.slice(6)] ?? BUILDINGS.smithy; place = b.make(seed); what = b.label.replace(/ \(.*\)$/, ""); }
   else {
-    const brief = normalBrief({ kind: data.kind, size: data.size, means: data.means, condition: data.condition, seed });
+    const brief = normalBrief({ kind: data.kind, size: data.size, means: data.means, condition: data.condition, seed, upper, cellar });
     place = placeFromBrief(brief); what = place.name;
     const bad = briefProblems(place); if (bad.length) throw new Error(`That layout breaks the brief's rules: ${bad.join(" ")} Try another layout number.`);
   }
   /* the bridge cuts a prompt at 8,000 characters: say so rather than let a list be cut unseen (review, 2026-12-08) */
-  if (data.paint && paintPrompt(place).length > PROMPT_MAX) ui.notifications.warn("This building's piece list is longer than the bridge takes: the painter will not hear the end of it.");
+  if (data.paint && place.floors.some(f => paintPrompt(place, f).length > PROMPT_MAX)) ui.notifications.warn("This building's piece list is longer than the bridge takes: the painter will not hear the end of it.");
   const left = place.furnished ? [...place.furnished.missed, ...place.furnished.skipped] : [];
   if (left.length) ui.notifications.warn(`Left out of the layout: ${left.join("; ")}.`);
   /* a square painted at 1K gets about 50 pixels up to 22 squares across (design, "The photograph"): say so for a wide building */
@@ -88,7 +91,7 @@ async function buildDialog() {
   /* the panel shows the build until the paint ask takes over (progress.mjs) */
   const end = local(what, "Building the 3D model and its photograph, then uploading it");
   let r; try { r = await buildPlace(place, { paint: !!data.paint, size }); end(); } catch (e) { end(e); throw e; }
-  ui.notifications.info(`Built "${r.name}": ${r.walls} walls, ${r.lights} lights.${data.paint ? " The painting is on its way: the panel at the top shows each step until it is done." : ""}`);
+  ui.notifications.info(`Built "${r.name}": ${r.floors.length > 1 ? `${r.floors.length} floors, ${r.regions} flights of stairs, ` : ""}${r.walls} walls, ${r.lights} lights.${data.paint ? " The painting is on its way: the panel at the top shows each step until it is done." : ""}`);
 }
 
 /* the dialog's "Fill the form from my words": the reading fills only the choices it read; what the words asked that the form can't do is said */
@@ -103,8 +106,10 @@ function wireDescribe(el) {
     try {
       const r = await describe(words);
       if (r.error) return say(r.error, true);
-      for (const [f, v] of Object.entries(r.values)) { const sel = el.querySelector(`select[name=${f}]`); if (sel) sel.value = v; }
-      const v = r.values, parts = [`Filled in: ${[KINDS[v.kind]?.label, SIZES[v.size], MEANS[v.means]?.label, CONDITIONS[v.condition]?.label].filter(Boolean).join(", ")}.`];
+      for (const [f, v] of Object.entries(r.values)) { const sel = el.querySelector(`select[name=${f}]`); if (sel) sel.value = String(v); }
+      const box = el.querySelector("input[name=cellar]"); if (box && typeof r.values.cellar === "boolean") box.checked = r.values.cellar;
+      const v = r.values, floorsW = [v.upper === 1 ? "one upper floor" : v.upper === 2 ? "two upper floors" : v.upper === 0 ? "no upper floor" : "", v.cellar === true ? "a cellar" : v.cellar === false ? "no cellar" : ""].filter(Boolean).join(" and ");
+      const parts = [`Filled in: ${[KINDS[v.kind]?.label, SIZES[v.size], MEANS[v.means]?.label, CONDITIONS[v.condition]?.label, floorsW].filter(Boolean).join(", ")}.`];
       if (r.unread.length) parts.push(`Not read, so left as it was: ${r.unread.join(", ")}.`);
       if (r.notes) parts.push(r.notes);
       say(parts.join(" "));
@@ -136,6 +141,8 @@ Hooks.once("ready", () => {
     furnish, furnishProblems, shells: { smithy: () => smithyShell(testSmithy()), house: houseShell, shop: shopShell }, buildings: Object.fromEntries(Object.entries(BUILDINGS).map(([k, b]) => [k, b.make])),
     build: (place = testSmithy(), opts = {}) => buildPlace(place, opts),
     paint: {
+      /* 0.4.0: `floor` names any floor ("cellar", "ground", "upper", "top"); `next` sends the next floor waiting in a build's queue */
+      next: s => paintNext(typeof s === "string" ? game.scenes.get(s) : s),
       request: (sceneOrId, floor = "ground", opts = {}) => { const s = typeof sceneOrId === "string" ? game.scenes.get(sceneOrId) : sceneOrId; return requestPaint(s, floor, { size: game.settings.get(ID, "paintSize"), ...opts }); },
       pending, answer, expireAsks, lookAnswer, look: (s, floor = null, opts = {}) => requestLook(typeof s === "string" ? game.scenes.get(s) : s, floor, opts), judgeLook, showPhoto: s => showPhoto(typeof s === "string" ? game.scenes.get(s) : s),
       check: s => afterPaint(typeof s === "string" ? game.scenes.get(s) : s), grantMore, grant: liveGrant, judgePixels, bareSquares,
