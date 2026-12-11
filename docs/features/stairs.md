@@ -33,7 +33,9 @@ Painted stairs that line up and match: each flight is painted again close up, bo
 ## Traps
 - The painted sheet comes back at Google's own size and a little off 4:5 (928 by 1152 for a 853 by 1067 sheet in the sample): scale across and down separately before turning it back (review 2).
 - Both floors' new pictures are uploaded first and the two levels changed in one update, so the floors never disagree.
+- Google paints a sheet past its placeholder about one time in two (five of nine sheets on two houses: 21.9 to 47.2 on the sheet check, against 2.6 to 9.7 for good sides). Painting again usually mends it (37.3 to 6.6 on the second try); it can also fail three times running, and then the best sheet is kept with a warning.
 
 ## Open items
-- The limit of the sheet check (12) rests on four sheets of two houses; watch the `spill` numbers on later houses and move it if good sheets are asked again or bad ones pass.
+- The limit of the sheet check (12) rests on nine sheets of two houses; watch the `spill` numbers on later houses and move it if good sheets are asked again or bad ones pass.
+- When the best of three tries is still over the limit (21.9 on the 0.4.1 house's hall stairs: a small block at the foot, about 0.3 of a square past the rectangle), the kept sheet is laid on with the usual margin. Idea, not built: cut the laid-on margin to nothing on the side that strayed.
 - A floor repainted by hand after the stairs pass loses its close-ups until `api.paint.stairs` is run for its flights.

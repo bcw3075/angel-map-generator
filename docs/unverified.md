@@ -16,3 +16,5 @@ The gate counts the open ones; above the limit in `.modtools.json` a release mus
 - (u-9) [0.3.0] open: A building wider than 22 squares painted at 2K: whether the painting is sharp enough for the widest from a brief (28 squares)
 - (u-10) [0.3.0] open: The look check's added and missing lists can carry positions over 100% (x 204, y 543 seen on test build 1's large shop): whether the look model's coordinates or check.mjs's reading of them is wrong
 - (u-11) [0.4.0] open: 0.4.0: dead space (a bare wall stretch or corner) on about 1 in 150 upper floors from a brief; the furnishing's filler stops early there
+- (u-12) [0.4.1] open: 0.4.1: a repeat stairs ask stopped by the bridge's hourly limit, then allowed with "Allow 30 more this hour", should go again as the same try with the best earlier sheet kept; not seen live (the limit wasn't reached).
+- (u-13) [0.4.1] open: 0.4.1: a repeat stairs ask that fails or runs out of time should lay the best earlier sheet (layBest) and move on to the next flight; not seen live (no ask failed in the test house).
