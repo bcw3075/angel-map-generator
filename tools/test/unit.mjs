@@ -14,6 +14,7 @@ import { SQ_FT } from "../../scripts/place.mjs";
 import { closeUp, apply, invert, compose, toSheet, placeholder, stairsPrompt, materialOf, pasteBox, pasteArea, MARGIN, END, SHEET, STEPS, spillOf, SPILL, TRIES } from "../../scripts/stairs.mjs";
 import { sunTimes, darknessAt, warmthOf, lightNow, modelLightOf, roomHasWindow, EMBERS, DAY } from "../../scripts/clock.mjs";
 import { seasonOf, SEASON_WORDS, yardPieces, seasonOfLand, groundOfLand, shrubOfLand, landProblems, dressYard, GROUND, MAX_TREES, LAND_SCHEMAS } from "../../scripts/yard.mjs";
+import { ROLES, fightOf, ring, slowSquares, slowRects, furnitureWalls, slowRegion, fightSummary, THIN, THIN_RING, TRUNK } from "../../scripts/fight.mjs";
 import { placeFromBrief, spoiled, shellFromBrief, briefProblems, wallsOf, normalBrief, BUILDINGS as BKINDS, SIZES as BSIZES, MEANS as BMEANS, ROOMS as BROOMS } from "../../scripts/brief.mjs";
 
 let n = 0; const t = (name, f) => { try { f(); n++; } catch (e) { console.error(`FAIL: ${name}`); throw e; } };
@@ -808,5 +809,88 @@ t("yd-6 the season from the spot, water, and a read we don't know", () => {
   assert.deepEqual(LAND_SCHEMAS, [1]);
   /* no spot: the 0.5.1 yard, unchanged */
   const plain = placeFromBrief(brief); assert.equal(plain.spot, undefined); assert.equal(plain.yard.ground, "grass"); assert.ok(paintPrompt(plain).includes("Outside: grass"));
+});
+
+/* ---------- 0.6.0: furniture in a fight (fight.mjs) ---------- */
+t("fi-1 every kind's part in a fight: tall pieces block, low pieces slow, small and flat things nothing", () => {
+  for (const k of Object.keys(ROLES)) assert.ok(KINDS[k], `${k} is in the catalogue`);
+  for (const [k, e] of Object.entries(KINDS)) {
+    if (e.tall) assert.equal(ROLES[k], "block", `${k} is tall, so it blocks`);
+    if (e.flat || e.hung || e.on || e.walk) assert.equal(ROLES[k], undefined, `${k} gets nothing`);
+  }
+  for (const k of ["chair", "stool", "bucket", "candle", "rug", "pegs", "anvil", "stairs", "stairwell", "lanternpost", "garden", "flowers"]) assert.equal(fightOf({ kind: k, x: 0, y: 0, w: 1, h: 1 }).role, null, k);
+  const sm = furnish(smithyShell(testSmithy()), { seed: 1 }), f = sm.floors[0];
+  const wardrobe = fightOf({ kind: "wardrobe", x: 1, y: 1, w: 0.6, h: 1.5 }), rack = fightOf({ kind: "rack", x: 1, y: 1, w: 0.5, h: 3.2, face: "e" }), loose = fightOf({ kind: "rack", x: 1, y: 1, w: 0.4, h: 3.2 });
+  assert.equal(wardrobe.moves, true); assert.equal(wardrobe.sight, "limited"); assert.equal(wardrobe.cover, "standard");
+  assert.equal(rack.moves, false, "a rack half a square deep or less leaves its square usable"); assert.equal(rack.sight, "limited");
+  assert.ok(Math.abs(rack.shape.w - THIN_RING) < 1e-9 && rack.shape.x === 1, "its ring stops short of the square's centre, from the wall behind it");
+  const west = fightOf({ kind: "shelves", x: 1.5, y: 1, w: 0.5, h: 2, face: "w" }); assert.ok(Math.abs(west.shape.x - (2 - THIN_RING)) < 1e-9, "facing west: the wall is east");
+  assert.equal(loose.moves, true, "a thin rack with no wall behind it (no use side) still blocks");
+  assert.equal(fightOf({ kind: "mystery", x: 0, y: 0, w: 1, h: 1, z: 6 }).role, "block", "an unknown tall kind blocks");
+  const table = fightOf({ kind: "table", x: 12.8, y: 4.3, w: 1.9, h: 1.3 }); assert.equal(table.role, "slow"); assert.equal(table.moves, false); assert.equal(table.cover, "standard");
+  assert.equal(fightOf({ kind: "barrel", x: 0, y: 0, w: 0.55, h: 0.55 }).cover, "lesser", "under 3 ft across: lesser cover");
+  assert.equal(fightOf({ kind: "shrub", x: 0, y: 0, w: 1, h: 1 }).cover, null, "a shrub slows and gives no cover");
+  assert.ok(fightSummary(f).blocks >= 3 && fightSummary(f).slows >= 5, JSON.stringify(fightSummary(f)));
+});
+t("fi-2 the squares a low piece slows: square centres inside it, else the one it covers most; a fence the squares it runs through", () => {
+  assert.deepEqual(slowSquares({ kind: "table", x: 12.8, y: 4.3, w: 1.9, h: 1.3 }), [[13, 4], [13, 5], [14, 4], [14, 5]]);
+  assert.deepEqual(slowSquares({ kind: "bed", x: 15.9, y: 11.6, w: 2, h: 1.3 }), [[16, 12], [17, 12]]);
+  assert.deepEqual(slowSquares({ kind: "barrel", x: 3.1, y: 3.1, w: 0.6, h: 0.6 }), [[3, 3]]);
+  assert.deepEqual(slowSquares({ kind: "barrel", x: 3.6, y: 3.6, w: 0.6, h: 0.6 }), [], "a small piece across four squares, under a third of each, slows none");
+  assert.equal(slowSquares({ kind: "shrub", x: 0, y: 0, w: 4, h: 4 }).length, 12, "a round piece: the corner squares' centres are outside it");
+  assert.deepEqual(slowSquares({ kind: "fence", x: 2, y: 5.4, w: 3, h: 0.15 }), [[2, 5], [3, 5], [4, 5]]);
+  assert.deepEqual(slowSquares({ kind: "table", x: -0.5, y: 0.2, w: 1.6, h: 1 }, { cols: 10, rows: 10 }), [[0, 0]], "nothing off the map");
+  const rects = slowRects({ pieces: [{ kind: "table", x: 1, y: 1, w: 2, h: 2 }, { kind: "bench", x: 1, y: 3.1, w: 2, h: 0.8 }, { kind: "chest", x: 5, y: 1, w: 1, h: 1 }] });
+  assert.deepEqual(rects, [{ x: 1, y: 1, w: 2, h: 3 }, { x: 5, y: 1, w: 1, h: 1 }]);
+});
+t("fi-3 Foundry walls and the region: tall rings stop movement and are seen into, not past; low rings stop nothing and carry Visioner's cover", () => {
+  const f = { pieces: [{ id: "w", kind: "wardrobe", x: 1, y: 1, w: 0.6, h: 1.5 }, { id: "t", kind: "table", x: 3, y: 3, w: 2, h: 1 }, { id: "b", kind: "barrel", x: 6.2, y: 6.2, w: 0.55, h: 0.55 },
+    { id: "c", kind: "chair", x: 3, y: 4, w: 0.5, h: 0.5 }, { id: "s", kind: "shrub", x: 8, y: 8, w: 1, h: 1 }] };
+  const ws = furnitureWalls(f, { px: 100, ox: 50, oy: 50, S, scope: "mod", gen: "ground" });
+  const by = id => ws.filter(w => w.flags.mod.piece === id);
+  assert.equal(by("w").length, 4); assert.equal(by("t").length, 4); assert.equal(by("b").length, 8, "a round piece's ring has eight sides"); assert.equal(by("c").length + by("s").length, 0);
+  for (const w of by("w")) { assert.equal(w.move, 20); assert.equal(w.sight, 10); assert.equal(w.light, 10); assert.equal(w.sound, 0); assert.equal(w.flags["pf2e-visioner"].coverOverride, "standard"); }
+  for (const w of [...by("t"), ...by("b")]) { assert.equal(w.move, 0); assert.equal(w.sight, 0); assert.equal(w.light, 0); assert.equal(w.sound, 0); assert.equal(w.flags.mod.part, "furniture"); }
+  assert.equal(by("t")[0].flags["pf2e-visioner"].coverOverride, "standard"); assert.equal(by("b")[0].flags["pf2e-visioner"].coverOverride, "lesser");
+  assert.deepEqual(by("w")[0].c, [150, 150, 210, 150]);
+  for (const w of ws) for (const v of w.c) assert.ok(Number.isInteger(v));
+  const r = slowRegion(f, { px: 100, ox: 50, oy: 50, scope: "mod", gen: "upper", levels: ["L"], elevation: { bottom: 10, top: 20, topInclusive: false } });
+  assert.deepEqual(r.levels, ["L"]); assert.equal(r.elevation.bottom, 10); assert.equal(r.behaviors[0].type, "modifyMovementCost");
+  assert.equal(r.behaviors[0].system.difficulties.walk, 2); assert.equal(r.behaviors[0].system.difficulties.travel, 2, "PF2e tokens travel outside a fight");
+  assert.deepEqual(r.shapes.map(q => [q.x, q.y, q.width, q.height]), [[350, 350, 200, 100], [650, 650, 100, 100], [850, 850, 100, 100]]);
+  assert.equal(slowRegion({ pieces: [] }, { px: 100, ox: 0, oy: 0, scope: "mod", gen: "g" }), null);
+  const one = slowRegion(f, { px: 100, ox: 0, oy: 0, scope: "mod", gen: "ground" }); assert.equal(one.levels, undefined, "a building of one floor keeps Foundry's own level");
+});
+t("fi-4 a tree's trunk by its size: none under 0.75 ft, seen into from there, solid from 1.6 ft; standard cover from 1.5 ft", () => {
+  const tree = trunk => fightOf({ kind: "tree", x: 2, y: 2, w: 3, h: 3, trunk });
+  assert.equal(tree(0.5).role, null); assert.equal(tree(1).sight, "limited"); assert.equal(tree(1).cover, "lesser"); assert.equal(tree(1.5).cover, "standard"); assert.equal(tree(2).sight, "normal");
+  const s = tree(1).shape; assert.ok(Math.abs(s.x + s.w / 2 - 3.5) < 1e-9 && Math.abs(s.w - 0.4) < 1e-9, "the ring is the trunk at the crown's centre, 2 ft across");
+  assert.equal(tree(undefined).trunk, TRUNK.fallback, "a tree from before 0.6.0 gets a middling trunk");
+  assert.equal(ring(tree(1).shape).length, 8);
+});
+/* a square's centre is in a piece's ring that stops movement */
+const blockedAt = (f, x, y) => (f.pieces ?? []).some(p => { const q = fightOf(p); return q.moves && x > q.shape.x && x < q.shape.x + q.shape.w && y > q.shape.y && y < q.shape.y + q.shape.h; });
+const doorSquares = f => f.openings.filter(o => o.kind === "door").flatMap(o => { const mx = (o.a[0] + o.b[0]) / 2, my = (o.a[1] + o.b[1]) / 2, v = o.a[0] === o.b[0];
+  return v ? [[Math.floor(mx - 0.5), Math.floor(my)], [Math.floor(mx + 0.5), Math.floor(my)]] : [[Math.floor(mx), Math.floor(my - 0.5)], [Math.floor(mx), Math.floor(my + 0.5)]]; });
+t("fi-5 every brief, with floors: no door's squares slowed or blocked, every room square a token can stand on still reachable", () => {
+  let n = 0;
+  everyBrief(4, b => { for (const extra of [{}, { upper: 2, cellar: true }]) {
+    let p; try { p = placeFromBrief({ ...b, ...extra }); } catch (e) { if (/no room for/.test(e.message)) continue; throw e; }
+    for (const f of p.floors) {
+      const tag = `${JSON.stringify({ ...b, ...extra })} ${f.id}`, slow = new Set(f.pieces.flatMap(q => slowSquares(q, p)).map(q => q.join(",")));
+      for (const [x, y] of doorSquares(f)) { assert.ok(!slow.has(`${x},${y}`), `${tag}: door square ${x},${y} is slowed`); assert.ok(!blockedAt(f, x + 0.5, y + 0.5), `${tag}: door square ${x},${y} blocked`); }
+      /* walk from the doors and stairs over square centres, never into a blocking ring, never across a wall or window (a ring is inside its square, so a
+         step is stopped only by the target square) */
+      const segs = segments(f).filter(s => s.type !== "door"), crosses = (ax, ay, bx, by) => segs.some(s => { const [x1, y1] = s.a, [x2, y2] = s.b;
+        const d = (bx - ax) * (y2 - y1) - (by - ay) * (x2 - x1); if (Math.abs(d) < 1e-12) return false;
+        const u = ((x1 - ax) * (y2 - y1) - (y1 - ay) * (x2 - x1)) / d, v = ((x1 - ax) * (by - ay) - (y1 - ay) * (bx - ax)) / d; return u > 0 && u < 1 && v >= 0 && v <= 1; });
+      const inRoom = (x, y) => roomAt(f, x + 0.5, y + 0.5), start = [...doorSquares(f), ...f.pieces.filter(q => kindOf(q).walk).flatMap(q => [[Math.floor(q.x + q.w / 2), Math.floor(q.y + q.h / 2)]])].filter(([x, y]) => inRoom(x, y));
+      const seen = new Set(start.map(q => q.join(","))), queue = [...start];
+      while (queue.length) { const [x, y] = queue.shift(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = `${nx},${ny}`;
+        if (seen.has(k) || !inRoom(nx, ny) || blockedAt(f, nx + 0.5, ny + 0.5) || crosses(x + 0.5, y + 0.5, nx + 0.5, ny + 0.5)) continue; seen.add(k); queue.push([nx, ny]); } }
+      for (const r of f.rooms) for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) if (!blockedAt(f, x + 0.5, y + 0.5)) assert.ok(seen.has(`${x},${y}`), `${tag}: square ${x},${y} (${r.purpose}) can't be reached`);
+      n++;
+    } } });
+  assert.ok(n > 300, `${n} floors`);
 });
 console.log(`unit: ${n} passed`);

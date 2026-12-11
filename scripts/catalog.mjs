@@ -2,7 +2,7 @@
    needs, what the painter may lay on top of it, and how the photographer shapes it. Pure data, no Foundry globals.
    Clear floor (design doc, "Furnishing: placement that makes sense"): may be shared by two pieces, never filled by one.
    `use`: "front" (the piece's `face` side), "long" (one long side, the `face` one), "all" (every side), or none.
-   `tall`: over about 3 ft and solid (stops movement and the view behind it, in a later release); low pieces may stand under a window. */
+   `tall`: over about 3 ft and solid (stops movement and the view behind it: fight.mjs `ROLES`, 0.6.0); low pieces may stand under a window. */
 export const KINDS = {
   forge:     { tall: true,  use: "front", clear: 2, shape: "forge",    plural: "forges" },
   bellows:   { tall: false, shape: "bellows" },
@@ -44,14 +44,14 @@ export const KINDS = {
   stairwell: { tall: false, use: "front", clear: 1, shape: "stairwell", walk: true },
   roof:      { tall: false, shape: "roof", flat: true },   /* drawn only: the roof of a room below no upper floor covers (render.mjs) */
   casks:     { tall: false, use: "front", clear: 1, shape: "casks", plural: "cask racks" },
-  /* 0.5.1, the yard (yard.mjs): outside pieces, no walls yet (0.6.0) */
+  /* 0.5.1, the yard (yard.mjs): outside pieces (their part in a fight: fight.mjs, 0.6.0) */
   seat:      { tall: false, shape: "seat",     outside: true, plural: "benches" },
   lanternpost:{ tall: false, shape: "lanternpost", round: true, outside: true, plural: "lantern posts" },
   garden:    { tall: false, shape: "garden",   flat: true, outside: true },
   flowers:   { tall: false, shape: "flowers",  flat: true, outside: true, plural: "flower beds" },
   shrub:     { tall: false, shape: "shrub",    round: true, outside: true, plural: "shrubs" },
   fence:     { tall: false, shape: "fence",    outside: true },
-  /* 0.5.2: a tree of the land round the spot (yard.mjs, from Survey Sheet's read); no trunk wall yet (0.6.0) */
+  /* 0.5.2: a tree of the land round the spot (yard.mjs, from Survey Sheet's read); since 0.6.0 its `trunk` (radius in feet) is a ring of walls (fight.mjs) */
   tree:      { tall: false, shape: "tree",     round: true, outside: true, plural: "trees" }
 };
 

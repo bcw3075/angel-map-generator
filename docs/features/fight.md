@@ -1,0 +1,40 @@
+---
+feature: fight
+files: [scripts/fight.mjs]
+functions: []
+dependsOn: [place, writer]
+since: 0.6.0
+---
+Furniture in a fight: tall pieces block movement and sight, low pieces are difficult terrain that gives cover, a tree's trunk stands in the way.
+
+## Decisions
+- **Tall blocks, low slows** (Rhea, 2026-12-06, 11:44 AM, the card's option, as recommended; design doc "Furniture"): tall, solid pieces (wardrobe, tall shelves, rack, forge, hearth and chimney, a tree's trunk) get a ring of walls that stops movement and limits sight; low pieces (tables, beds, benches, chests, troughs, crates, barrels, counters...) stop nothing, become difficult terrain and give cover, so a goblin can jump on the table. Rugs, hung things, things on a surface and small clutter (a chair, a stool, a bucket, a candle) get nothing.
+- **Seen into, not past** (design doc, from Dungeon Alchemist's post rings and Survey Sheet's trunks): a tall piece's ring is Foundry's "limited" sight and light, so a line crosses one side and stops at the other. Sound passes furniture.
+- **A thin tall piece against a wall leaves its square usable** (design doc, "Whole squares for a battle map"): shelves or a rack half a square deep or less keep their ring for sight but stop no movement, so a token can stand at them. Only one with its back to a wall counts as thin (it has a use side, `face`, and is thin across it); its ring is drawn at most 0.45 square from the wall, short of the square's centre.
+- **Cover sizes follow Rhea's trunk rule** (Survey Sheet 0.12.2, 2026-11-06): 3 ft across or more standard cover, less lesser. A tall piece's ring says standard too, as trunks do, because Visioner's own reckoning from walls gave greater cover behind most of them. A shrub slows and gives no cover (Survey Sheet's undergrowth is difficult terrain only).
+- **Trunks as Survey Sheet draws them** (its trunk walls): under 0.75 ft radius nothing, under 1.6 ft limited, from 1.6 ft solid; standard cover from 1.5 ft. The size comes from Survey Sheet's read of the land (`trunk`, radius in feet); a tree with no size gets 1 ft.
+- **Whole squares for difficult terrain** (Angel's, 0.6.0): a square is slowed when its centre lies in the piece (inside the ellipse for a round piece; Foundry measures a token by its centre, and PF2e counts difficult terrain by squares), else the one square a small piece covers most when that is a third of it or more; a fence slows the squares it runs half a square or more through.
+
+## How it works
+- `ROLES` gives each catalogue kind "block", "slow" or nothing (a kind it doesn't name blocks when the catalogue calls it tall); `fightOf(piece)` its part: `role`, `moves` (does it stop movement), `sight` ("limited", "normal" or none), `cover` ("standard", "lesser" or none) and `shape` (the footprint, or a tree's trunk at its crown's centre; `round` for barrels, stumps, shrubs, trunks).
+- `ring(shape)` is four wall runs round a rectangle or eight round a round piece. `furnitureWalls(floor, at)` writes them: a block's ring stops movement (unless thin) with limited sight and light; a low piece's ring blocks nothing at all. Every ring that gives cover carries PF2e Visioner's wall flag `coverOverride` (Visioner applies a wall's override whenever the line between the two creatures' centres crosses it, whether or not the wall blocks anything: read in its cover detector's wall-override check, 8.15.7). Flagged `part: "furniture"`, `piece` and `role`.
+- `slowSquares(piece)`, `slowRects(floor)` (the floor's slowed squares merged into rectangles) and `slowRegion(floor, at)`: one region a floor, "Furniture: difficult terrain", PF2e's `modifyMovementCost` with walk and travel 2 (PF2e tokens travel outside a fight); on a building with floors it is on that floor's level and elevation only.
+- The writer (writer.md) adds the rings to each floor's walls and creates the regions with the stairs' ones, before the pictures. `buildPlace` answers `furniture: { walls, slowSquares }`; the Build notice says both.
+- API: `fight`, with of(piece) and read(sceneId) (each floor's counts and every piece's part, for other modules such as Encounter Builder).
+
+## Checks
+- (fi-1) {unit} Every catalogue kind's part: tall kinds block, flat, hung, on-a-surface and walk kinds get nothing, the small clutter nothing; a thin rack stops no movement, a wardrobe does; a small barrel gives lesser cover, a shrub none.
+- (fi-2) {unit} The squares a low piece slows (a table, a bed, a barrel in one square and across four, a fence, a piece at the map's edge) and their rectangles.
+- (fi-3) {unit} Foundry walls and the region: block rings move 20, sight and light limited, sound none, standard cover; low rings block nothing and carry the cover; a round piece eight sides; whole pixels; the region on its level and elevation with walk and travel 2; none on a floor with nothing low.
+- (fi-4) {unit} Trunks by size: none, limited, solid; lesser and standard cover; a tree with no size.
+- (fi-5) {unit} Every brief (4 layout numbers each), with and without a cellar and two upper floors: no door's squares slowed or blocked, every room square a token can stand on still reached from the doors and stairs.
+- (fi-6) {live} A building from the real Build button in PF2 Test: the furniture rings and the region are there on every floor's level; as Test Player with real drags, a token can't walk into a wardrobe or forge, can stand at thin shelves, can step onto a table and pays double for it; Visioner gives standard cover across a table and nothing in the open; a token behind a wardrobe can't be seen.
+- (fi-7) {live} A building on a Survey Sheet spot: its trees' trunks are rings by size; a token can't walk through a trunk.
+
+## Traps
+- A creature standing on a low piece counts as behind it for Visioner (the line from inside the ring crosses it). The GM can set cover by hand; see Open items.
+
+## Open items
+- A creature standing on a table or bed gets cover from it against everyone (the line leaves through its own ring). A fix needs Visioner to know who stands where: look again if it matters in play.
+- A token put by hand or by a script on a square whose centre is inside a blocking ring (a wardrobe, a thick trunk) is shut in it until moved with a teleport. Placement code can avoid those squares through the API's fight read.
+- Encounter Builder doesn't read the API's fight read yet; it sees the walls and the region as any map's.

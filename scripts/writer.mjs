@@ -8,6 +8,7 @@ import { photograph } from "./render.mjs";
 import { syncClock, calendarNow } from "./lighting.mjs";
 import { seasonOf } from "./yard.mjs";
 import { warmthOf } from "./clock.mjs";
+import { furnitureWalls, slowRegion } from "./fight.mjs";
 
 const FP = () => foundry.applications.apps.FilePicker.implementation;
 
@@ -70,17 +71,21 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
   try {
     /* each floor's level must be the one asked for, or every floor would land on one level unseen (review 5) */
     if (many) for (const f of floors) if (!scene.levels.get(ids[f.id])) throw new Error(`Foundry didn't make the ${f.name ?? f.id}'s level.`);
-    const d = scene.dimensions, totals = { walls: 0, lights: 0, regions: 0 }, photos = {}, maps = {};
+    const d = scene.dimensions, totals = { walls: 0, lights: 0, regions: 0 }, photos = {}, maps = {}, slowRegions = [];
+    let furnWalls = 0;
     for (const f of floors) {
       const photo = photos[f.id] = await upload(shots[f.id].blob, `${scene.id}-${f.id}-model-${rev}.jpg`), lv = levelOf(scene, f.id);
       /* 0.4.2 (MG-1): the level shows the photograph cropped to the map; the padded one is the painter's */
       maps[f.id] = shots[f.id].map === shots[f.id].blob ? photo : await upload(shots[f.id].map, `${scene.id}-${f.id}-model-map-${rev}.jpg`);
       const at = { px: PX, ox: d.sceneX, oy: d.sceneY, scope: ID, gen: f.id }, on = many ? { levels: [lv.id] } : {};
-      const walls = foundryWalls(f, { ...at, S: CONST }).map(w => ({ ...w, ...on }));
+      /* 0.6.0: furniture in a fight (fight.mjs): tall pieces' rings, low pieces' cover rings and their difficult terrain */
+      const walls = [...foundryWalls(f, { ...at, S: CONST }), ...furnitureWalls(f, { ...at, S: CONST })].map(w => ({ ...w, ...on }));
+      const slow = slowRegion(f, { ...at, cols: place.cols, rows: place.rows, ...(many ? { levels: [lv.id], elevation: { bottom: f.elev ?? 0, top: (f.elev ?? 0) + (f.height ?? 10), topInclusive: false } } : {}) });
+      if (slow) slowRegions.push(slow);
       const lights = foundryLights(f, at).map(l => ({ ...l, ...on, ...(many ? { elevation: f.elev ?? 0 } : {}) }));
       await scene.createEmbeddedDocuments("Wall", walls);
       if (lights.length) await scene.createEmbeddedDocuments("AmbientLight", lights);
-      totals.walls += walls.length; totals.lights += lights.length;
+      totals.walls += walls.length; totals.lights += lights.length; furnWalls += walls.filter(w => w.flags?.[ID]?.part === "furniture").length;
     }
     /* each flight: a Change Level region over its squares on both floors it joins. A token stepping onto the stairs is asked which floor to go to */
     const regions = (place.stairs ?? []).map(st => {
@@ -90,7 +95,9 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
         shapes: [{ type: "rectangle", x: d.sceneX + st.x * PX, y: d.sceneY + st.y * PX, width: st.w * PX, height: st.h * PX, rotation: 0, hole: false }],
         behaviors: [{ name: "Take the stairs", type: "changeLevel", system: {} }], visibility: 0, flags: { [ID]: { gen: st.id } } };
     });
-    if (many && regions.length) { await scene.createEmbeddedDocuments("Region", regions); totals.regions = regions.length; }
+    const allRegions = [...(many ? regions : []), ...slowRegions];
+    if (allRegions.length) await scene.createEmbeddedDocuments("Region", allRegions);
+    totals.regions = many ? regions.length : 0; totals.furniture = { walls: furnWalls, slowSquares: slowRegions.reduce((m, r) => m + r.shapes.reduce((k, q) => k + q.width * q.height / (PX * PX), 0), 0) };
     const forPaint = {};
     for (const f of floors) if (bare[f.id]) forPaint[`flags.${ID}.${FLAG}.floors.${f.id}.paintPhoto`] = await upload(bare[f.id].blob, `${scene.id}-${f.id}-model-nostairs-${rev}.jpg`);
     await scene.update({ ...Object.fromEntries(floors.flatMap(f => [[`flags.${ID}.${FLAG}.floors.${f.id}.photo`, photos[f.id]], [`flags.${ID}.${FLAG}.floors.${f.id}.mapPhoto`, maps[f.id]]])), ...forPaint });

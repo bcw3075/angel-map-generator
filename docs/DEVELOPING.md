@@ -31,6 +31,7 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | clock | `docs/features/clock.md` | scripts/clock.mjs, scripts/lighting.mjs | 8 |
 | describe | `docs/features/describe.md` | scripts/describe.mjs | 3 |
 | doors | `docs/features/doors.md` | scripts/doors.mjs | 2 |
+| fight | `docs/features/fight.md` | scripts/fight.mjs | 7 |
 | floors | `docs/features/floors.md` | scripts/floors.mjs | 7 |
 | furnish | `docs/features/furnish.md` | scripts/furnish.mjs | 3 |
 | module | `docs/features/module.md` | scripts/main.mjs, scripts/ids.mjs, module.json, tools/test/unit.mjs, tools/setup/calendar-off.js | 4 |

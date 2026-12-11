@@ -1,0 +1,129 @@
+/* Furniture in a fight (0.6.0; Rhea, 2026-12-06, 11:44 AM: "Yes, tall blocks, low slows"). Pure: no Foundry globals.
+   - Tall, solid pieces (a wardrobe, tall shelves, a rack, a forge, a hearth and its chimney, a tree's trunk) get a ring of walls round their
+     footprint that stops movement and limits sight and light: a ring is seen into, not past (Foundry's "limited" sense: the first limited
+     wall on a line passes, the second stops it). A thin tall piece against a wall (half a square deep or less) leaves its square usable
+     (design doc, "Whole squares for a battle map"), so its ring stops no movement.
+   - Low pieces (tables, beds, benches, chests, troughs, crates, barrels, counters...) stop nothing: the squares they stand on become
+     difficult terrain (a goblin can jump on the table), and a ring that blocks no sense carries PF2e Visioner's wall flag `coverOverride`,
+     so a line between two creatures' centres that crosses the piece gives cover.
+   - Rugs, hung things, things on a surface and small clutter (a chair, a stool, a bucket, a candle) get nothing.
+   Cover size, Rhea's rule for trunks (Survey Sheet 0.12.2, 2026-11-06): 3 ft across or more standard, less lesser. */
+import { kindOf } from "./catalog.mjs";
+import { SQ_FT } from "./place.mjs";
+
+/* each kind's part in a fight: "block" (tall), "slow" (low), or none. Kinds not named here get nothing. */
+export const ROLES = {
+  forge: "block", rack: "block", hearth: "block", chimney: "block", shelves: "block", wardrobe: "block", tree: "block",
+  bellows: "slow", stump: "slow", trough: "slow", coal: "slow", bench: "slow", grindstone: "slow", crate: "slow", barrel: "slow",
+  woodbox: "slow", table: "slow", sideboard: "slow", bed: "slow", chest: "slow", washstand: "slow", counter: "slow", desk: "slow",
+  casks: "slow", woodpile: "slow", sack: "slow", wheel: "slow", seat: "slow", fence: "slow", shrub: "slow"
+};
+/* low pieces that slow but give no cover: a shrub hides, it doesn't shield (Survey Sheet's undergrowth is difficult terrain only) */
+const NO_COVER = new Set(["shrub"]);
+/** The thinnest a tall piece may be and still stop movement: deeper than half a square (design doc, "Whole squares for a battle map"). */
+export const THIN = 0.5;
+/** How deep a thin tall piece's ring is drawn at most, from its wall: short of the square's centre. */
+export const THIN_RING = 0.45;
+/** A tree's trunk by its radius in feet (Survey Sheet's trunk walls, `upgrade/cards` of the overland map): under 0.75 ft nothing; under 1.6 ft
+    a ring seen into, not past; from 1.6 ft a ring nothing sees through. Cover standard from 1.5 ft (3 ft across), else lesser. */
+export const TRUNK = { none: 0.75, solid: 1.6, standard: 1.5, fallback: 1 };
+/** A square is slowed when its centre is in the piece, or when no centre is and the piece covers this much of the one it covers most. */
+export const SLOW_SHARE = 0.3;
+
+/** A piece's part in a fight: { role: "block"|"slow"|null, cover: "standard"|"lesser"|null, moves: does it stop movement,
+    sight: "limited"|"normal"|null, shape: { round, x, y, w, h } in squares (a tree: its trunk) }. */
+export function fightOf(p) {
+  const k = kindOf(p), role = ROLES[p.kind] ?? (k.tall ? "block" : null);   /* an unknown tall kind blocks (review 0.6.0 #to-check) */
+  if (!role || k.flat || k.hung || k.on || k.walk) return { role: null };
+  if (p.kind === "tree") {
+    const r = Number.isFinite(p.trunk) ? p.trunk : TRUNK.fallback;   /* a tree from before 0.6.0 has no trunk size */
+    if (r < TRUNK.none) return { role: null, trunk: r };
+    const R = r / SQ_FT, cx = p.x + p.w / 2, cy = p.y + p.h / 2;
+    return { role: "block", moves: true, sight: r >= TRUNK.solid ? "normal" : "limited", cover: r >= TRUNK.standard ? "standard" : "lesser",
+      shape: { round: true, x: cx - R, y: cy - R, w: 2 * R, h: 2 * R }, trunk: r };
+  }
+  const shape = { round: !!k.round, x: p.x, y: p.y, w: p.w, h: p.h }, across = Math.max(p.w, p.h) * SQ_FT;
+  /* a thin tall piece with its back to a wall (it has a use side, `face`, and the wall is behind it) stops no movement, so a token stands at it.
+     Its ring is drawn no deeper than THIN_RING from the wall, so its front never runs through the square's centre (review 0.6.0 #4) */
+  if (role === "block") {
+    const thin = Math.min(p.w, p.h) <= THIN && "nesw".includes(p.face ?? "x") && (/[ns]/.test(p.face) ? p.h <= p.w : p.w <= p.h);
+    if (thin) { const d = THIN_RING;
+      if (p.face === "n") { shape.y = p.y + p.h - Math.min(p.h, d); shape.h = Math.min(p.h, d); } else if (p.face === "s") shape.h = Math.min(p.h, d);
+      else if (p.face === "w") { shape.x = p.x + p.w - Math.min(p.w, d); shape.w = Math.min(p.w, d); } else shape.w = Math.min(p.w, d); }
+    return { role, moves: !thin, sight: "limited", cover: "standard", shape };
+  }
+  return { role, moves: false, sight: null, cover: NO_COVER.has(p.kind) ? null : across >= 3 ? "standard" : "lesser", shape };
+}
+
+/** The ring round a shape as wall runs in squares: a rectangle's four sides, or eight sides round a round piece. */
+export function ring(s) {
+  if (!s.round) { const a = [s.x, s.y], b = [s.x + s.w, s.y], c = [s.x + s.w, s.y + s.h], d = [s.x, s.y + s.h]; return [[a, b], [b, c], [c, d], [d, a]]; }
+  const cx = s.x + s.w / 2, cy = s.y + s.h / 2, rx = s.w / 2, ry = s.h / 2;
+  const pts = Array.from({ length: 8 }, (_, i) => { const t = (i / 8) * Math.PI * 2 + Math.PI / 8; return [cx + Math.cos(t) * rx, cy + Math.sin(t) * ry]; });
+  return pts.map((q, i) => [q, pts[(i + 1) % 8]]);
+}
+
+/** The squares a slowing piece makes difficult terrain: [x, y] in whole squares. */
+export function slowSquares(p, { cols = Infinity, rows = Infinity } = {}) {
+  const f = fightOf(p); if (f.role !== "slow") return [];
+  const s = f.shape, out = [], cover = [];
+  for (let x = Math.floor(s.x); x < Math.ceil(s.x + s.w); x++) for (let y = Math.floor(s.y); y < Math.ceil(s.y + s.h); y++) {
+    if (x < 0 || y < 0 || x >= cols || y >= rows) continue;
+    const ox = Math.max(0, Math.min(x + 1, s.x + s.w) - Math.max(x, s.x)), oy = Math.max(0, Math.min(y + 1, s.y + s.h) - Math.max(y, s.y));
+    /* a round piece: the centre inside its ellipse (review 0.6.0 #6) */
+    const centre = s.round ? ((x + 0.5 - s.x - s.w / 2) / (s.w / 2)) ** 2 + ((y + 0.5 - s.y - s.h / 2) / (s.h / 2)) ** 2 < 1
+      : x + 0.5 > s.x && x + 0.5 < s.x + s.w && y + 0.5 > s.y && y + 0.5 < s.y + s.h;
+    /* a thin piece (a fence) slows the squares it runs half a square or more through */
+    const thin = Math.min(s.w, s.h) <= 0.3 && Math.max(ox, oy) >= 0.5 && Math.min(ox, oy) > 0;
+    if (centre || thin) out.push([x, y]); else cover.push({ x, y, a: ox * oy });
+  }
+  if (!out.length) { const best = cover.sort((a, b) => b.a - a.a)[0]; if (best && best.a >= SLOW_SHARE) out.push([best.x, best.y]); }
+  return out;
+}
+
+/** Every square of a floor its low pieces make difficult terrain, once each, as rectangles merged along rows: [{ x, y, w, h }] in squares. */
+export function slowRects(floor, bounds = {}) {
+  const set = new Set();
+  for (const p of floor.pieces ?? []) for (const [x, y] of slowSquares(p, bounds)) set.add(`${x},${y}`);
+  const sq = [...set].map(k => k.split(",").map(Number)).sort((a, b) => a[1] - b[1] || a[0] - b[0]), runs = [];
+  for (const [x, y] of sq) { const last = runs[runs.length - 1]; if (last && last.y === y && last.x + last.w === x) last.w++; else runs.push({ x, y, w: 1, h: 1 }); }
+  /* a run with the same span as the run straight above it joins it */
+  const out = [];
+  for (const r of runs) { const up = out.find(o => o.x === r.x && o.w === r.w && o.y + o.h === r.y); if (up) up.h++; else out.push({ ...r }); }
+  return out;
+}
+
+/** Foundry wall data for a floor's furniture: each tall piece's ring, and each low piece's cover ring (blocks nothing; Visioner's
+    `coverOverride` gives the cover). Flagged in `scope` with the floor (`gen`), `part: "furniture"` and the piece's id. */
+export function furnitureWalls(floor, { px, ox, oy, S, scope, gen, visioner = "pf2e-visioner" }) {
+  const P = p => [Math.round(ox + p[0] * px), Math.round(oy + p[1] * px)];
+  const E = S.EDGE_SENSE_TYPES, M = S.WALL_MOVEMENT_TYPES, out = [];
+  for (const p of floor.pieces ?? []) {
+    const f = fightOf(p); if (!f.role || (f.role === "slow" && !f.cover)) continue;
+    const sight = f.sight === "normal" ? E.NORMAL : f.sight === "limited" ? E.LIMITED : E.NONE;
+    for (const [a, b] of ring(f.shape)) {
+      const c = [...P(a), ...P(b)]; if (c[0] === c[2] && c[1] === c[3]) continue;   /* too small to be a wall at this scale */
+      out.push({ c, move: f.moves ? M.NORMAL : M.NONE, sight, light: sight, sound: E.NONE,
+        flags: { [scope]: { gen, part: "furniture", piece: p.id, role: f.role }, ...(f.cover ? { [visioner]: { coverOverride: f.cover } } : {}) } });
+    }
+  }
+  return out;
+}
+
+/** The difficult terrain region of a floor's low pieces (PF2e's `modifyMovementCost`, walk and travel: PF2e tokens travel outside a fight),
+    or null when nothing slows. `levels`/`elevation` are the floor's (a building of one floor passes none). */
+export function slowRegion(floor, { px, ox, oy, scope, gen, cols, rows, levels = null, elevation = null }) {
+  const rects = slowRects(floor, { cols, rows }); if (!rects.length) return null;
+  const name = "Furniture: difficult terrain";
+  return { name, color: "#8a6a44", visibility: 0, ...(levels ? { levels } : {}), ...(elevation ? { elevation } : {}),
+    shapes: rects.map(r => ({ type: "rectangle", x: Math.round(ox + r.x * px), y: Math.round(oy + r.y * px), width: r.w * px, height: r.h * px, rotation: 0, hole: false })),
+    behaviors: [{ name, type: "modifyMovementCost", system: { difficulties: { walk: 2, travel: 2, fly: 1, swim: 1, burrow: 1, deploy: 1 } } }],
+    flags: { [scope]: { gen, part: "furniture" } } };
+}
+
+/** What a floor's furniture does in a fight, for the GM's line and for other modules: counts and each piece's part. */
+export function fightSummary(floor, bounds = {}) {
+  const pieces = (floor.pieces ?? []).map(p => ({ id: p.id, kind: p.kind, label: p.label, ...fightOf(p) })).filter(p => p.role);
+  return { blocks: pieces.filter(p => p.role === "block").length, slows: pieces.filter(p => p.role === "slow").length,
+    squares: slowRects(floor, bounds).reduce((m, r) => m + r.w * r.h, 0), pieces: pieces.map(({ shape, ...q }) => q) };
+}

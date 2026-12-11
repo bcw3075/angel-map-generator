@@ -29,6 +29,6 @@ Where it stands: a building tied to a spot on a Survey Sheet, its yard matched t
 
 ## Open items
 - Water in the yard (a creek or a pond through it) is drawn as dry ground; draw it from the read's water grid.
-- Trees have no trunk walls yet (0.6.0 with furniture). A tree on the ground floor isn't seen from an upper floor's open air.
+- Since 0.6.0 each tree keeps its trunk's size from the read (`trunk`, radius in feet), and its trunk is a ring of walls (fight.md). A tree on the ground floor isn't seen from an upper floor's open air.
 - The slope is read (the spot's `slope`) but not shown.
 - "Back to the overland" from a building, as Survey Sheet's encounter maps have.

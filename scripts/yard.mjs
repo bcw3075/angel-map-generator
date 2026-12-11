@@ -90,7 +90,7 @@ function landTrees(land, season, fitsTree) {
     const D = (t.crown * 2) / sq, sizes = [...new Set([Math.min(3, D), 2.4, 1.8].filter(d => d <= Math.min(3, D) + 0.01))];
     for (const d of sizes) {
       const q = { id: `yard-tree-${out.length + 1}`, kind: "tree", x: +(cx - d / 2).toFixed(3), y: +(cy - d / 2).toFixed(3), w: +d.toFixed(3), h: +d.toFixed(3), z: 6,
-        species: t.species, evergreen: !!t.evergreen, dead: !!t.dead, bare: bare || !!t.dead, color: t.dead ? "#7c7468" : TREE_COLOR[t.species] ?? "#56642f",
+        species: t.species, ...(Number.isFinite(t.trunk) ? { trunk: t.trunk } : {}), evergreen: !!t.evergreen, dead: !!t.dead, bare: bare || !!t.dead, color: t.dead ? "#7c7468" : TREE_COLOR[t.species] ?? "#56642f",
         label: t.dead ? `a dead ${t.species} tree, bare and grey` : `${t.young ? "a young" : /^[aeiou]/.test(t.species) ? "an" : "a"} ${t.species} tree${bare ? ", bare for the winter" : ""}${true_ > d + 0.5 ? ` (its crown about ${true_} squares across, overhanging the edge of the yard)` : ""}` };
       if (fitsTree(q)) { out.push(q); break; }
     }

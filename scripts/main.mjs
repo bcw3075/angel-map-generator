@@ -1,4 +1,5 @@
 /* Angel's Map Generator: settings, hooks, the left-bar buttons and the API. */
+import { fightOf, fightSummary } from "./fight.mjs";
 import { ID, FLAG } from "./ids.mjs";
 import { testSmithy, problems, paintPrompt, PROMPT_MAX } from "./place.mjs";
 import { furnish, furnishProblems, smithyShell, houseShell, shopShell } from "./furnish.mjs";
@@ -107,7 +108,7 @@ async function buildDialog() {
   /* the panel shows the build until the paint ask takes over (progress.mjs) */
   const end = local(what, "Building the 3D model and its photograph, then uploading it");
   let r; try { r = await buildPlace(place, { paint: !!data.paint, size }); end(); } catch (e) { end(e); throw e; }
-  ui.notifications.info(`Built "${r.name}": ${r.floors.length > 1 ? `${r.floors.length} floors, ${r.regions} flights of stairs, ` : ""}${r.walls} walls, ${r.lights} lights.${data.paint ? " The painting is on its way: the panel at the top shows each step until it is done." : ""}`);
+  ui.notifications.info(`Built "${r.name}": ${r.floors.length > 1 ? `${r.floors.length} floors, ${r.regions} flights of stairs, ` : ""}${r.walls} walls (${r.furniture?.walls ?? 0} of them round furniture), ${r.lights} lights${r.furniture?.slowSquares ? `, ${r.furniture.slowSquares} squares of furniture to climb over` : ""}.${data.paint ? " The painting is on its way: the panel at the top shows each step until it is done." : ""}`);
 }
 
 /* the dialog's "Fill the form from my words": the reading fills only the choices it read; what the words asked that the form can't do is said */
@@ -168,6 +169,8 @@ Hooks.once("ready", () => {
       placeStairs: s => afterStairs(typeof s === "string" ? game.scenes.get(s) : s)
     },
     place: id => game.scenes.get(id)?.getFlag(ID, FLAG) ?? null,
+    /* 0.6.0: what a built place's furniture does in a fight, floor by floor (fight.mjs): which pieces block, which slow, the cover each gives */
+    fight: { of: fightOf, read: id => { const m = game.scenes.get(id)?.getFlag(ID, FLAG)?.model; return m ? Object.fromEntries(m.floors.map(f => [f.id, fightSummary(f, { cols: m.cols, rows: m.rows })])) : null; } },
     /* 0.5.0: the darkness and lights by the game clock (lighting.mjs); `sync` one scene or, with none, every built place */
     clock: { now: calendarNow, moment: momentFor, lightNow, sync: s => s ? syncClock(typeof s === "string" ? game.scenes.get(s) : s) : syncAll() }
   };
