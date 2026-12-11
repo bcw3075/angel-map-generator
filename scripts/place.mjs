@@ -397,7 +397,11 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
      a chimney or woodpile hard against the building still by its wall */
   const pcOut = p => [Math.round(100 * (pad.ox + p.x + p.w / 2) / pad.cols), Math.round(100 * (pad.oy + p.y + p.h / 2) / pad.rows)];
   const outs = floor.pieces.filter(p => !p.on && !p.part && !floor.rooms.some(r => roomAt(floor, p.x + p.w / 2, p.y + p.h / 2) === r)), grouped = new Map();
-  for (const p of outs) { const cx = p.x + p.w / 2, cy = p.y + p.h / 2, side = cx <= bx0 + 0.3 ? "left" : cx >= bx1 - 0.3 ? "right" : cy <= by0 + 0.3 ? "top" : "bottom";
+  /* 0.5.2 live: told only in the season line that the flower bed is bare, Google still painted it in bloom in winter; so the bed's and the
+     garden's own entry says it too */
+  const wintry = place.yard?.season === "winter" || place.yard?.season === "snow";
+  const yardLabel = p => wintry && (p.kind === "flowers" || p.kind === "garden") ? `${p.label}, bare for the winter: dug earth, nothing growing and no flowers` : p.label;
+  for (const p0 of outs) { const p = { ...p0, label: yardLabel(p0) }, cx = p.x + p.w / 2, cy = p.y + p.h / 2, side = cx <= bx0 + 0.3 ? "left" : cx >= bx1 - 0.3 ? "right" : cy <= by0 + 0.3 ? "top" : "bottom";
     if (!p.id?.startsWith("yard-")) { grouped.set(Symbol(), `${p.label} against the outside of the building's ${side} wall`); continue; }
     const [x, y] = pcOut(p), g = grouped.get(p.label) ?? { kind: p, at: [] }; g.at.push(short ? `${x}%, ${y}%` : `${x}% across, ${y}% down`); grouped.set(p.label, g); }
   const outside = [...grouped.entries()].map(([k, v]) => typeof k === "symbol" ? v

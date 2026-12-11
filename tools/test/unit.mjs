@@ -798,6 +798,11 @@ t("yd-6 the season from the spot, water, and a read we don't know", () => {
   const winter = placeFromBrief(brief, { land: fakeLand(shell.cols, shell.rows, { trees: 9, season: S({ leaf: 0.05, autumn: 1 }) }) });
   assert.equal(winter.yard.season, "winter"); assert.ok(winter.floors[0].pieces.filter(q => q.kind === "tree" && !q.dead).every(q => q.bare && /bare for the winter/.test(q.label)));
   assert.ok(paintPrompt(winter).includes(SEASON_WORDS.winter));
+  /* 0.5.2 live: the bed's and the garden's own entries say bare in winter, and not in summer */
+  const kept = { kind: "house", size: "medium", means: "comfortable", condition: "kept", seed: 1 }, ks = shellFromBrief(kept);
+  const pw = paintPrompt(placeFromBrief(kept, { land: fakeLand(ks.cols, ks.rows, { season: S({ leaf: 0.05, autumn: 1 }) }) }));
+  assert.match(pw, /flower bed along the front wall, bare for the winter/); assert.match(pw, /garden[^(]*, bare for the winter/);
+  assert.doesNotMatch(paintPrompt(placeFromBrief(kept, { land: fakeLand(ks.cols, ks.rows, {}) })), /bare for the winter: dug earth/);
   assert.throws(() => placeFromBrief(brief, { land: { ...fakeLand(shell.cols, shell.rows), schema: 99 } }), /doesn't know/);
   assert.throws(() => placeFromBrief(brief, { land: fakeLand(shell.cols + 2, shell.rows) }), /was read for/);
   assert.deepEqual(LAND_SCHEMAS, [1]);
