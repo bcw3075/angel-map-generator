@@ -22,6 +22,9 @@ The photographer: builds a floor in 3D with three.js and photographs it from str
 - What lies outside a floor follows `floor.outside`: the yard at the floor's level (ground), the yard 10 or 20 ft below and shaded darker with the floors casting the building's shadow on it, and the roofs of `floor.roofs` as shingled slabs just under the floor (an upper floor), or dark earth with no paths (a cellar).
 - Stairs are six treads rising away from the foot (`face`) up to 9 ft; a stairwell is its drawing laid flat (treads fading into the dark away from the head) with a railing on its three sides other than the head; casks are a cradle of casks on their sides with two hoops each.
 
+## How it works, 0.4.2
+- `photograph` returns `{ blob, pad, map }`: `blob` padded to the image model's ratio (the painter's), `map` the same picture cropped to the map's own squares (the level's; writer.md). With no padding `map` is `blob`. Wall thickness `WALL_T` lives in place.mjs since 0.4.2 (stairs.mjs keeps its close-ups off the walls with it).
+
 ## Checks
 - (rn-4) {unit} The render test photographs every floor of a house with a cellar and two upper floors and of a smithy with an upper floor and a cellar with no page error; looked at: the stairs rise, the stairwell is a dark hole with its railing, the upper floor shows the yard below and the smithy's roof, the cellar is surrounded by earth.
 - (rn-1) {unit} The render test makes a picture of the test building at 1280 x 1024 with no page error; looked at: doors as empty doorways with a threshold (0.3.1; the front pair one doorway), windows with frame and pane, every piece reads as what it is, no long shadows.

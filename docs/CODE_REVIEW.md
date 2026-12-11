@@ -42,7 +42,7 @@ Rhea, 2026-12-11: "look for bugs, poorly written code, ways to improve each proj
 
 ### MG-1 (High, to check live): the plain photograph on the map is stretched on most buildings
 
-- **Status:** open
+- **Status:** fixed in 0.4.2 (the level shows a photograph cropped to the map, `mapPhoto`; writer.md)
 - **Where:** `scripts/writer.mjs` L58 (the scene is `place.cols` by `place.rows` squares), L62 (`pad` is kept), L69 and L90 (the padded photograph is uploaded and set as each level's background); `scripts/render.mjs` L305-322 (`photograph` makes a picture of `pad.cols` by `pad.rows` squares); `scripts/paint.mjs` L308-313 (`showPhoto`); `scripts/stairs.mjs` L129 and L203.
 - **What is wrong:** The photograph is padded to the image model's ratio, which is right for the painter. But the same padded picture is put on the level, and Foundry stretches a background over the scene. The scene is the size of the map without the padding, so the photograph is squeezed: its walls no longer sit on the scene's walls. Paintings don't have this fault: `answer` (paint.mjs L107-113) holds a padded painting back and `afterPaint` crops it first, and the comment there says why ("doesn't fit the scene until it is cropped"). The photograph was missed.
 - **Why it matters:** Of 108 buildings from a brief (3 kinds, 3 sizes, 3 means, seeds 1 to 4, one upper floor and a cellar), 85 have a padded photograph. The padding is up to 1.125 squares a side; on the worst one (a large shop, 24 by 21 squares) the pictured map edge lands about a square inside the scene's edge. It shows whenever the photograph is what the level shows: Paint unticked (for good), every floor until its painting arrives (upper floors wait minutes), a floor whose painting failed, and after `showPhoto`. A token then walks through pictured walls. `stairs.mjs` also takes `img.width / place.cols` as the scale with no offset, so a flight asked by hand on a floor still showing its photograph is cut from, and laid on, the wrong place. The docs know half of it: place.md L48 and open item u-6 say padding is "tested only on paper".
@@ -60,7 +60,7 @@ Rhea, 2026-12-11: "look for bugs, poorly written code, ways to improve each proj
 
 ### MG-3 (Medium): a flight whose first close-up fails leaves no stairs painted
 
-- **Status:** open
+- **Status:** fixed in 0.4.2 (a failed flight is asked once more, then marked with the photograph's stairs, `layPhoto`; notices and stairs.md say so)
 - **Where:** `scripts/place.mjs` L367 (`forPainter`); `scripts/writer.mjs` L87 and L115 (`paintPhoto`); `scripts/paint.mjs` L150, L163, L270-272; `scripts/stairs.mjs` L185-196 (`layBest`); `docs/features/stairs.md` L18.
 - **What is wrong:** Since test build 2 the floors are painted without their stairs, and the stairs come only from the close-up pass. So when a flight's close-up can't be asked, fails at the painter or can't be laid on, both floors show plain floor where the flight is, over a working Change Level region. Test build 4's `layBest` saves a flight that was asked again (it needs an earlier sheet in `best`), not one whose first try failed. The words still describe the old design: the comment at L163 and the notice at L272 say the flight "keeps its painted stairs", L150 says "the floors keep their paintings", and stairs.md L18 says "A failed flight leaves the floors with their own painted stairs" (its own L23 says the floors are painted without stairs).
 - **Why it matters:** The GM is told the stairs are fine when the map has none; players see no stairs where the token changes floor.
@@ -78,7 +78,7 @@ Rhea, 2026-12-11: "look for bugs, poorly written code, ways to improve each proj
 
 ### MG-5 (Medium): a look answer off the scale buys a repaint
 
-- **Status:** open
+- **Status:** fixed in 0.4.2 (an answer in thousandths is read as such; one off even that scale is no look; check.md)
 - **Where:** `scripts/check.mjs` L215-235 (`judgeLook`), and `lookSpots` below it.
 - **What is wrong:** Positions in the look's answer are percentages of the picture. Nothing checks they are between 0 and 100. With the very values in open item u-10 (x 204, y 543), `judgeLook` counts one major added piece in the zone "outside", and `lookSpots` writes a repaint spot "centred about 224% from the left and 563% from the top of the picture".
 - **Why it matters:** One unreadable answer from the vision model costs a repaint with an instruction the painter can't follow, and can lose a good first painting to a worse second one.

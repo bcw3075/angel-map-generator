@@ -28,16 +28,19 @@ try {
       /* 0.4.0: every floor of a house with a cellar and two upper floors, and of a smithy with an upper floor over its house end */
       B.placeFromBrief({ kind: "house", size: "medium", means: "comfortable", seed: 2, cellar: true, upper: 2 }), B.placeFromBrief({ kind: "smithy", size: "medium", means: "common", seed: 1, cellar: true, upper: 1 })], got = [];
     for (const place of places) for (const floor of place.floors.length > 1 ? place.floors : [place.floors[0]]) {
-      const t0 = performance.now(), { blob } = await photograph(place, floor, { ppsq: 64 });
+      const t0 = performance.now(), { blob, map, pad } = await photograph(place, floor, { ppsq: 64 });
       const buf = new Uint8Array(await blob.arrayBuffer()); let s = ""; for (let i = 0; i < buf.length; i += 32768) s += String.fromCharCode(...buf.subarray(i, i + 32768));
-      got.push({ id: place.id, floor: floor.id, ms: Math.round(performance.now() - t0), b64: btoa(s), size: buf.length });
+      /* 0.4.2 (MG-1): the level's picture is the map alone, the painter's is padded */
+      const dims = async b => { const bm = await createImageBitmap(b); return [bm.width, bm.height]; }, [pw, ph] = await dims(blob), [mw, mh] = await dims(map);
+      got.push({ id: place.id, floor: floor.id, ms: Math.round(performance.now() - t0), b64: btoa(s), size: buf.length, padded: [pw, ph], map: [mw, mh], want: [Math.round(place.cols * 64), Math.round(place.rows * 64)], padWant: [Math.round(pad.cols * 64), Math.round(pad.rows * 64)] });
     }
     return got;
   });
   for (const res of all) {
     const file = path.join(out, `${res.id}-${res.floor}.jpg`);
     fs.writeFileSync(file, Buffer.from(res.b64, "base64"));
-    console.log(`render: ${file} (${res.size} bytes, ${res.ms} ms)`);
+    console.log(`render: ${file} (${res.size} bytes, ${res.ms} ms; padded ${res.padded.join("x")}, map ${res.map.join("x")})`);
+    if (res.map.join() !== res.want.join() || res.padded.join() !== res.padWant.join()) { errors.push(`${res.id} ${res.floor}: map ${res.map} for ${res.want}, padded ${res.padded} for ${res.padWant}`); }
   }
   if (errors.length) { console.log("errors: " + errors.join("\n")); process.exitCode = 1; }
 } finally { await browser.close(); server.close(); }

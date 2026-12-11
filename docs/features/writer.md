@@ -21,10 +21,12 @@ The Foundry writer: a place becomes a scene with its walls, doors, windows, ligh
 - Runs on a GM page that can upload (the bridge's own page can't).
 - 0.4.1: a build with Paint ticked and more than one floor queues every flight after the floors (`queue.stairs`), for the close-up pass (stairs.md).
 - 0.4.1: with painting on, a floor with stairs is also photographed without them (`paintPhoto`, place.mjs `forPainter`); `requestPaint` sends that one, with a prompt and a look that don't name the stairs, so the floor painting has no stairs to stray (the close-up pass adds them). The map shows the photograph with its stairs until the painting comes.
+- **The level shows the photograph cropped to the map** (0.4.2, code review MG-1): the photograph is padded to the image model's ratio for the painter, and that padded picture used to be the level's background, which Foundry stretched over the scene (walls up to a square off on a large shop). `photograph` now also returns `map`, the same picture cropped to the map; the build uploads it as `floors.<floor>.mapPhoto` and shows it on the level, and `showPhoto` uses it. `photo` (padded) stays the painter's and the check's. A place already 5:4 (no padding) uploads one picture.
 
 ## Checks
 - (wr-1) {live} The button builds the scene as GM (Angel) with the photograph, 5 door leaves (the smithy's front door two), 11 windows and 4 lights (candles dim 10 ft, forge and hearth 20/40); the scene is in the "Angel's Map Generator" folder; nothing of the GM's is touched.
 - (wr-2) {live} {player} As Test Player on the built scene (pulled there): vision stops at walls and shut doors, sees through windows, and the lights show.
+- (wr-3) {live} A building that isn't 5:4 (a large shop from a brief) built with Paint unticked: each level's picture has the map's own ratio (not the padded one) and the scene's walls sit on the pictured walls, drawn over it at full size.
 
 ## Traps
 

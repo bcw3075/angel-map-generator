@@ -5,10 +5,10 @@
    a pane and a patch of daylight; each piece is shaped and drawn so it reads as what it is; every light has its fixture; and the picture is
    padded to the image model's ratio. Runs in any browser with WebGL; no Foundry globals, so the render test runs it as is. */
 import * as T from "./vendor/three.mjs";
-import { segments, SQ_FT, roomAt, padTo, same } from "./place.mjs";
+import { segments, SQ_FT, WALL_T, roomAt, padTo, same } from "./place.mjs";
 import { kindOf } from "./catalog.mjs";
 
-const WALL_H = { outer: 9, inner: 8 }, WALL_T = { outer: 1.4, inner: 0.9 };   /* feet */
+const WALL_H = { outer: 9, inner: 8 };   /* feet; WALL_T is in place.mjs */
 const COLORS = { grass: "#7f9d55", path: "#9b8462", earth: "#8a7558", deepEarth: "#4a3c2e", roof: "#6d5a4a", planks: "#9a6b3f", stone: "#8c8a85",
   wallTop: "#c9c1b4", wall: "#9e968a", threshold: "#57524b", frame: "#7a5a3a", glass: "#6fb0d4", daylight: "#fff4c8" };
 
@@ -318,8 +318,17 @@ export async function photograph(place, floor, { ppsq = 64, quality = 0.92, doc 
     cam.up.set(0, 0, -1); cam.position.set(0, 100, 0); cam.lookAt(0, 0, 0);
     cam.left = -pad.ox * F; cam.right = (pad.cols - pad.ox) * F; cam.top = pad.oy * F; cam.bottom = -(pad.rows - pad.oy) * F; cam.updateProjectionMatrix();
     renderer.render(scene, cam);
-    const blob = await new Promise((ok, no) => canvas.toBlob(b => b ? ok(b) : no(new Error("The browser couldn't make the picture.")), "image/jpeg", quality));
-    return { blob, pad };
+    const toBlob = c => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error("The browser couldn't make the picture.")), "image/jpeg", quality));
+    const blob = await toBlob(canvas);
+    /* 0.4.2 (code review MG-1): the padded picture is the painter's; the level shows the map alone, or Foundry stretches the padding over the
+       scene and the pictured walls miss the real ones (up to a square on a large shop) */
+    let map = blob;
+    if (pad.ox || pad.oy) {
+      const mw = Math.round(place.cols * ppsq), mh = Math.round(place.rows * ppsq), crop = doc.createElement("canvas"); crop.width = mw; crop.height = mh;
+      crop.getContext("2d").drawImage(canvas, Math.round(pad.ox * ppsq), Math.round(pad.oy * ppsq), mw, mh, 0, 0, mw, mh);
+      map = await toBlob(crop);
+    }
+    return { blob, pad, map };
   } finally {
     renderer.dispose(); renderer.forceContextLoss?.();
     scene.traverse(o => { o.geometry?.dispose?.(); for (const m of [o.material].flat()) if (m) { m.map?.dispose?.(); m.dispose?.(); } });

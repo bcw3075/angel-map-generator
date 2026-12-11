@@ -384,8 +384,27 @@ export function placeFromBrief(input) {
     f.pieces = f.pieces.filter(p => p.kind !== "candle");
     /* no candle left on a surface either (review, 2026-12-08) */
     for (const p of f.pieces) if (p.surface) p.surface = p.surface.replace(/,? (and )?a candle( stub)?\b/g, "").replace(/^a candle( stub)?, /, "");
+    /* 0.4.2: no fresh food in a place left for years (the 0.3.0 abandoned shop's prompt still asked for "a barrel of apples" and "open sacks
+       of grain and beans for sale"): the words the painter gets say it has rotted */
+    for (const p of f.pieces) { p.label = spoiled(p.label); if (p.surface) p.surface = spoiled(p.surface); }
   }
   return place;
+}
+
+/** Food words turned to what years of neglect leave (0.4.2): rotted roots and fruit, mouldy grain, spoiled meat and fish, a crust gone green,
+    rat-gnawed sacks, nothing for sale. Pure; words with no food in them come back as they were. */
+export function spoiled(text) {
+  return String(text ?? "")
+    .replace(/ for sale\b/g, "")
+    .replace(/(?<!rat-gnawed )\b(sacks?) of\b/g, "rat-gnawed $1 of")
+    .replace(/(?<!rotted |(?:apples|onions|turnips|potatoes|roots) and )\b(apples|onions|turnips|potatoes|roots)( and (?:apples|onions|turnips|potatoes|roots))?\b/g, "rotted $1$2")
+    .replace(/(?<!mouldy |wood |(?:grain|beans|flour) and )\b(grain|beans|flour)( and (?:grain|beans|flour))?\b(?! mill)/g, "mouldy $1$2")
+    .replace(/(?<!spoiled )\b(salt fish|salted meat)\b/g, "spoiled $1")
+    .replace(/\bjars of preserves\b/g, "jars of spoiled preserves")
+    .replace(/(?<!soured )\b(ale|cider|wine)\b(?! cellar| rack|-house)/g, "soured $1")
+    .replace(/\ba loaf\b/g, "a crust gone green")
+    .replace(/\ba cheese\b(?! press)/g, "a mould-black rind")
+    .replace(/\ba bread crock\b/g, "an empty bread crock");
 }
 
 /** What a shell from a brief breaks beyond place.mjs `problems`, in plain words: the brief's own rules (design, "The shell from a brief"). */

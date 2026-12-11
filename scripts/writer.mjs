@@ -64,9 +64,11 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
   try {
     /* each floor's level must be the one asked for, or every floor would land on one level unseen (review 5) */
     if (many) for (const f of floors) if (!scene.levels.get(ids[f.id])) throw new Error(`Foundry didn't make the ${f.name ?? f.id}'s level.`);
-    const d = scene.dimensions, totals = { walls: 0, lights: 0, regions: 0 }, photos = {};
+    const d = scene.dimensions, totals = { walls: 0, lights: 0, regions: 0 }, photos = {}, maps = {};
     for (const f of floors) {
       const photo = photos[f.id] = await upload(shots[f.id].blob, `${scene.id}-${f.id}-model-${rev}.jpg`), lv = levelOf(scene, f.id);
+      /* 0.4.2 (MG-1): the level shows the photograph cropped to the map; the padded one is the painter's */
+      maps[f.id] = shots[f.id].map === shots[f.id].blob ? photo : await upload(shots[f.id].map, `${scene.id}-${f.id}-model-map-${rev}.jpg`);
       const at = { px: PX, ox: d.sceneX, oy: d.sceneY, scope: ID, gen: f.id }, on = many ? { levels: [lv.id] } : {};
       const walls = foundryWalls(f, { ...at, S: CONST }).map(w => ({ ...w, ...on }));
       const lights = foundryLights(f, at).map(l => ({ ...l, ...on, ...(many ? { elevation: f.elev ?? 0 } : {}) }));
@@ -85,9 +87,9 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
     if (many && regions.length) { await scene.createEmbeddedDocuments("Region", regions); totals.regions = regions.length; }
     const forPaint = {};
     for (const f of floors) if (bare[f.id]) forPaint[`flags.${ID}.${FLAG}.floors.${f.id}.paintPhoto`] = await upload(bare[f.id].blob, `${scene.id}-${f.id}-model-nostairs-${rev}.jpg`);
-    await scene.update({ ...Object.fromEntries(floors.map(f => [`flags.${ID}.${FLAG}.floors.${f.id}.photo`, photos[f.id]])), ...forPaint });
+    await scene.update({ ...Object.fromEntries(floors.flatMap(f => [[`flags.${ID}.${FLAG}.floors.${f.id}.photo`, photos[f.id]], [`flags.${ID}.${FLAG}.floors.${f.id}.mapPhoto`, maps[f.id]]])), ...forPaint });
     /* last of the documents: the pictures, so each client redraws once with everything in place */
-    for (const f of floors) { const lv = levelOf(scene, f.id); await lv.update({ background: { ...lv.toObject().background, src: `${photos[f.id]}?v=${rev}` } }); }
+    for (const f of floors) { const lv = levelOf(scene, f.id); await lv.update({ background: { ...lv.toObject().background, src: `${maps[f.id]}?v=${rev}` } }); }
     made = { ok: true, scene: scene.id, name: scene.name, floors: floors.map(f => f.id), ...totals, photo: photos[ground.id], photos, renderMs: ms };
   } catch (e) { await scene.delete().catch(() => {}); throw e; }
   /* the scene is whole now: a failure past here leaves it standing. The ground floor is painted first, then the rest in turn (paint.mjs

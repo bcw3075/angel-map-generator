@@ -10,8 +10,9 @@ import { KINDS, kindOf } from "../../scripts/catalog.mjs";
 import { furnish, furnishProblems, reachable, smithyShell, houseShell, shopShell, PURPOSES } from "../../scripts/furnish.mjs";
 import { describeSystem, readAnswer } from "../../scripts/describe.mjs";
 import { FLIGHT, FLOOR_NAMES, floorsUp } from "../../scripts/floors.mjs";
-import { closeUp, apply, invert, compose, toSheet, placeholder, stairsPrompt, materialOf, pasteBox, MARGIN, SHEET, STEPS, spillOf, SPILL, TRIES } from "../../scripts/stairs.mjs";
-import { placeFromBrief, shellFromBrief, briefProblems, wallsOf, normalBrief, BUILDINGS as BKINDS, SIZES as BSIZES, MEANS as BMEANS, ROOMS as BROOMS } from "../../scripts/brief.mjs";
+import { SQ_FT } from "../../scripts/place.mjs";
+import { closeUp, apply, invert, compose, toSheet, placeholder, stairsPrompt, materialOf, pasteBox, pasteArea, MARGIN, END, SHEET, STEPS, spillOf, SPILL, TRIES } from "../../scripts/stairs.mjs";
+import { placeFromBrief, spoiled, shellFromBrief, briefProblems, wallsOf, normalBrief, BUILDINGS as BKINDS, SIZES as BSIZES, MEANS as BMEANS, ROOMS as BROOMS } from "../../scripts/brief.mjs";
 
 let n = 0; const t = (name, f) => { try { f(); n++; } catch (e) { console.error(`FAIL: ${name}`); throw e; } };
 const dir = new URL("../../scripts/", import.meta.url);
@@ -220,6 +221,16 @@ t("ck-5 the look's answer is read against the model: furniture or half a square 
   assert.equal(pieceNamed(standing(floor), "a cabinet"), null);
   assert.equal(judgeLook(place, floor, "Sure:\n```json\n{\"added\": [], \"missing\": []}\n```\nThat's all {done}.").major, 0, "a fenced block is read even with braces around it");
   assert.equal(judgeLook(place, floor, '{"added": [], "missing": []}').major, 0);
+  /* u-10 (0.4.2): an answer in thousandths is read as thousandths, the same as in percent; one off even that scale is unreadable */
+  const k = JSON.parse(ans.split("```json\n")[1].split("\n```")[0]), x10 = o => ({ ...o, ...Object.fromEntries(["x", "y", "w", "h"].filter(q => Number.isFinite(o[q])).map(q => [q, o[q] * 10])) });
+  const th = judgeLook(place, floor, JSON.stringify({ added: k.added.map(x10), missing: k.missing.map(x10) }));
+  assert.ok(th.thousandths && !l.thousandths); assert.equal(th.major, l.major);
+  assert.deepEqual(th.added.map(x => [x.what, x.zone, x.major, x.pct.x, x.pct.y]), l.added.map(x => [x.what, x.zone, x.major, x.pct.x, x.pct.y]));
+  assert.match(judgeLook(place, floor, JSON.stringify({ added: [{ what: "a crate", x: 2040, y: 5430, w: 50, h: 50, furniture: true }], missing: [] })).error, /off the scale/);
+  const edge = judgeLook(place, floor, JSON.stringify({ added: [{ what: "a crate", x: 90, y: 40, w: 25, h: 10, furniture: true }], missing: [] }));
+  assert.ok(!edge.thousandths && edge.added[0].pct.x === 103, "a percent box running past the edge stays percent (review)");
+  const u10 = judgeLook(place, floor, JSON.stringify({ added: [{ what: "a crate", x: 204, y: 543, w: 40, h: 40, furniture: true }], missing: [] }));
+  assert.ok(u10.thousandths && !u10.error && u10.added[0].pct.x === 22 && u10.added[0].pct.y === 56, "the values seen in u-10 land inside the picture");
   const spots = lookSpots(place, floor, l);
   assert.equal(spots.length, 2); assert.match(spots[0].words, /a washstand beside the wall pegs in the bedroom, centred about 59% from the left and 65% from the top/);
   assert.ok(!fixPrompt(place, floor, { spots: [], missing: [{ what: "a washstand", pct: { x: 85, y: 53 }, zone: "bedroom" }] }).includes("Something was painted"), "no empty remove list when only a piece moved");
@@ -401,6 +412,21 @@ t("br-4 the rule checks catch a broken shell", () => {
   assert.deepEqual(ws.filter(w => w.kind === "inner"), [{ a: [3, 0], b: [3, 3], kind: "inner" }]);
   assert.equal(ws.filter(w => w.kind === "outer").reduce((a, w) => a + Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]), 0), 20);
 });
+t("br-10 an abandoned building has no fresh food: its labels and surfaces say the food has rotted, nothing is for sale", () => {
+  const fresh = /for sale|\ba loaf\b|\ba cheese\b|(barrel|crate) of apples|sacks? of (grain|beans|flour|onions|turnips|potatoes)|board, onions|of (ale|salt fish|salted meat)\b/;
+  for (const kind of ["house", "smithy", "shop"]) for (const seed of [1, 2, 3]) {
+    const a = placeFromBrief({ kind, size: "large", means: "grand", condition: "abandoned", seed, upper: 1, cellar: true }), k = placeFromBrief({ kind, size: "large", means: "grand", condition: "kept", seed, upper: 1, cellar: true });
+    for (const f of a.floors) { for (const q of f.pieces) for (const w of [q.label, q.surface]) if (w) assert.doesNotMatch(w, fresh, `${kind} ${seed}: ${w}`); assert.doesNotMatch(paintPrompt(a, f), / for sale|a barrel of apples|a loaf/); }
+    /* a kept building keeps its food; the pieces and their kinds are the same */
+    assert.deepEqual(a.floors.flatMap(f => f.pieces.map(q => q.kind)).filter(x => x !== "candle"), k.floors.flatMap(f => f.pieces.map(q => q.kind)).filter(x => x !== "candle"));
+  }
+  assert.equal(spoiled("open sacks of grain and beans for sale"), "open rat-gnawed sacks of mouldy grain and beans");
+  assert.equal(spoiled("a loaf, bowls and mugs"), "a crust gone green, bowls and mugs");
+  assert.equal(spoiled("crocks, jars of preserves and a cheese"), "crocks, jars of spoiled preserves and a mould-black rind");
+  assert.equal(spoiled(spoiled("open sacks of grain and beans for sale")), "open rat-gnawed sacks of mouldy grain and beans", "twice is the same as once");
+  for (const w of ["a wine rack", "a cheese press", "a flour mill", "wood grain"]) assert.equal(spoiled(w), w);
+  assert.equal(spoiled("the wine cellar"), "the wine cellar"); assert.equal(spoiled("a grindstone on a wooden frame"), "a grindstone on a wooden frame");
+});
 t("br-5 an abandoned building is dark and cold", () => {
   const p = placeFromBrief({ kind: "smithy", size: "medium", means: "humble", condition: "abandoned", seed: 3 }), f = p.floors[0];
   assert.deepEqual(f.lights, []); assert.ok(!f.pieces.some(q => q.glow || q.kind === "candle")); assert.match(p.condition, /abandoned/);
@@ -534,11 +560,58 @@ t("st-1 each flight's close-up turns it to run left to right, foot at the left, 
     }
     /* only the flight and a thin margin are laid on, and that part lies inside the close-up (test build 3) */
     const pb = pasteBox(flight);
-    assert.deepEqual([pb.x, pb.y, pb.w, pb.h], [flight.x - MARGIN, flight.y - MARGIN, flight.w + 2 * MARGIN, flight.h + 2 * MARGIN]);
-    assert.ok(MARGIN > 0 && MARGIN < 0.5 && pb.x > cu.box.x && pb.y > cu.box.y && pb.x + pb.w < cu.box.x + cu.box.w && pb.y + pb.h < cu.box.y + cu.box.h);
+    const horiz = flight.w >= flight.h, mx = horiz ? END : MARGIN, my = horiz ? MARGIN : END;
+    assert.deepEqual([pb.x, pb.y, pb.w, pb.h], [flight.x - mx, flight.y - my, flight.w + 2 * mx, flight.h + 2 * my]);
+    assert.ok(MARGIN > 0 && MARGIN < 0.5 && END > 0 && END < MARGIN && pb.x > cu.box.x && pb.y > cu.box.y && pb.x + pb.w < cu.box.x + cu.box.w && pb.y + pb.h < cu.box.y + cu.box.h);
   }
   assert.throws(() => closeUp({ x: 1, y: 1, w: 3, h: 1, footFace: "n" }), /can't have its foot/);
   assert.equal(SHEET.w * 5, SHEET.h * 4); assert.equal(SHEET.panelH * 2 + SHEET.gap, SHEET.h);
+});
+t("st-7 the part of a stairs close-up laid on never covers a wall: each side stops at a wall's near face, crossing walls are cut out", () => {
+  const T = { outer: 1.4 / SQ_FT, inner: 0.9 / SQ_FT }, near2 = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-9, `${m}: ${a} vs ${b}`);
+  const inside = (r, x, y) => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h;
+  /* a flight along an outer wall (its top side on the wall line), its head end against an inner wall */
+  const flight = { x: 4, y: 2, w: 3, h: 1, footFace: "w" };
+  const floor = { walls: [{ a: [2, 2], b: [12, 2], kind: "outer" }, { a: [7, 2], b: [7, 6], kind: "inner" }, { a: [0, 9], b: [12, 9], kind: "inner" }] };
+  const { box, cuts } = pasteArea(flight, floor);
+  near2(box.y, 2 + T.outer / 2, "top stops at the outer wall's inner face");
+  near2(box.x + box.w, 7 - T.inner / 2, "head end stops at the inner wall's face");
+  near2(box.x, 4 - END, "the foot end keeps its end margin");
+  near2(box.y + box.h, 3 + MARGIN, "the open side keeps its margin");
+  assert.equal(cuts.length, 0, "walls the sides stopped at need no cut, and the far wall is not cut");
+  /* no point of the box is inside any wall band */
+  for (let x = box.x + 0.01; x < box.x + box.w; x += 0.05) for (let y = box.y + 0.01; y < box.y + box.h; y += 0.05)
+    for (const w of floor.walls) { const h = T[w.kind] / 2, r = { x: Math.min(w.a[0], w.b[0]) - h, y: Math.min(w.a[1], w.b[1]) - h, w: Math.abs(w.b[0] - w.a[0]) + 2 * h, h: Math.abs(w.b[1] - w.a[1]) + 2 * h };
+      assert.ok(!inside(r, x, y) || cuts.some(c => inside(c, x, y)), `a point on a wall left uncut at ${x},${y}`); }
+  /* a wall's stub poking into the margin from the side (a wall ending at the flight's corner) is cut out, not the whole side */
+  const stub = { walls: [{ a: [5, 4], b: [5, 3], kind: "inner" }] }, a2 = pasteArea({ x: 2, y: 2, w: 1, h: 3, footFace: "n" }, stub);
+  near2(a2.box.x + a2.box.w, 3 + MARGIN, "a wall past the margin changes nothing");
+  const a3 = pasteArea({ x: 4, y: 2, w: 3, h: 1, footFace: "w" }, { walls: [{ a: [5, 3], b: [5, 6], kind: "inner" }] });
+  near2(a3.box.y + a3.box.h, 3 + MARGIN, "a wall ending at the flight's side doesn't shrink the side");
+  assert.equal(a3.cuts.length, 1, "its band is cut out instead");
+  /* review: an outer wall starting at the head's corner and running away reaches only the end margin: cut out, the side stays */
+  const a4 = pasteArea({ x: 2, y: 3, w: 4, h: 1, footFace: "w" }, { walls: [{ a: [6, 3], b: [10, 3], kind: "outer" }] });
+  near2(a4.box.y, 3 - MARGIN, "the top side keeps its margin"); assert.equal(a4.cuts.length, 1);
+  /* every flight of buildings from a brief, on both its floors: the part laid on keeps the flight's middle line and no point of it, cuts
+     taken out, lies on a wall's band */
+  let flights = 0, clipped = 0;
+  for (const kind of ["house", "smithy", "shop"]) for (const size of ["small", "medium", "large"]) for (const seed of [1, 2, 3, 4]) {
+    let p; try { p = placeFromBrief({ kind, size, means: "comfortable", seed, upper: size === "small" ? 1 : 2, cellar: true }); } catch (e) { continue; }
+    for (const fl of p.stairs) for (const fid of [fl.lower, fl.upper]) {
+      const floor = p.floors.find(q => q.id === fid), { box, cuts } = pasteArea(fl, floor); flights++;
+      const pb = pasteBox(fl); if (box.w < pb.w - 1e-9 || box.h < pb.h - 1e-9 || cuts.length) clipped++;
+      const mx = fl.x + fl.w / 2, my = fl.y + fl.h / 2;
+      assert.ok(inside(box, mx, my), `${kind} ${size} ${seed} ${fl.id} on ${fid}: the flight's middle is laid on`);
+      for (let x = box.x + 0.02; x < box.x + box.w; x += 0.06) for (let y = box.y + 0.02; y < box.y + box.h; y += 0.06) {
+        if (cuts.some(c => inside(c, x, y))) continue;
+        for (const w of floor.walls) { const h = T[w.kind] / 2, r = { x: Math.min(w.a[0], w.b[0]) - h, y: Math.min(w.a[1], w.b[1]) - h, w: Math.abs(w.b[0] - w.a[0]) + 2 * h, h: Math.abs(w.b[1] - w.a[1]) + 2 * h };
+          assert.ok(!inside(r, x, y), `${kind} ${size} ${seed} ${fl.id} on ${fid}: laid on over a wall at ${x.toFixed(2)},${y.toFixed(2)}`); }
+      }
+    }
+  }
+  assert.ok(flights > 40 && clipped > 0, `${flights} flights, ${clipped} clipped`);
+  /* every flight of the built buildings: the box covers the flight's squares away from walls and lies inside the close-up */
+  for (const fl of [{ x: 4, y: 4, w: 1, h: 3, footFace: "s" }]) { const a = pasteArea(fl, { walls: [] }); near2(a.box.y, fl.y - END, "upright ends"); near2(a.box.x, fl.x - MARGIN, "upright sides"); }
 });
 t("st-6 a painted sheet that strays outside a placeholder is found, on the side it strays, and one that stays inside is not", () => {
   const w = SHEET.w / SPILL.k, h = SHEET.h / SPILL.k, k = 1 / SPILL.k, sent = new Uint8ClampedArray(w * h * 4).fill(120);

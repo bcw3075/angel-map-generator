@@ -12,6 +12,7 @@
    The geometry here is pure (unit-tested); the canvas work runs on the asking GM's page. */
 import { ID, FLAG } from "./ids.mjs";
 import { upload, levelOf } from "./writer.mjs";
+import { SQ_FT, WALL_T } from "./place.mjs";
 
 /** The sheet sent to the painter, in pixels: two panels of 5 by 3 squares, PANEL px a square, a gap between; 900 by 1125 is 4:5. */
 export const SHEET = { sq: 180, w: 900, panelH: 540, gap: 45, h: 1125, aspect: "4:5" };
@@ -21,8 +22,44 @@ export const FEATHER = 0.14;
     Test build 2: with the whole close-up laid on, Google's stairwell on the upper floor ran 0.7 of a square past its squares (Rhea: the
     stairs must line up exactly), so what lies past this margin stays the floor's own painting, which is painted without its stairs. */
 export const MARGIN = 0.35;
-/** The part of the picture (squares) that a flight's painted close-up is laid on. */
-export const pasteBox = flight => ({ x: flight.x - MARGIN, y: flight.y - MARGIN, w: flight.w + 2 * MARGIN, h: flight.h + 2 * MARGIN });
+/** 0.4.2: the margin at the flight's two ends (foot and head), in squares. The railings run along the sides; past the ends there is only
+    floor, and on the 0.4.1 house the hall flight's foot ran about a third of a square past its squares inside the old margin. */
+export const END = 0.2;
+/** The part of the picture (squares) that a flight's painted close-up is laid on: MARGIN along its sides, END at its ends. */
+export const pasteBox = flight => { const horiz = flight.w >= flight.h, mx = horiz ? END : MARGIN, my = horiz ? MARGIN : END;
+  return { x: flight.x - mx, y: flight.y - my, w: flight.w + 2 * mx, h: flight.h + 2 * my }; };
+/** 0.4.2 (Rhea, 2026-12-11, 11:06 AM, on the 0.4.1 stairs: "just make sure they don't cover the walls"): the part laid on never covers a
+    wall. `floor` is the model's floor the close-up goes on; walls run on grid lines, as thick as render.mjs builds them (WALL_T). Each side
+    of the paste box stops at the near face of a wall parallel to it inside the margin (so nothing past a wall is laid on either), and
+    every wall's band that still crosses the box is cut out (`cuts`, rectangles in squares, each its wall's band and half a thickness past
+    its ends, as the render closes corners). Pure. */
+export function pasteArea(flight, floor) {
+  const box = pasteBox(flight), cuts = [];
+  let x0 = box.x, y0 = box.y, x1 = box.x + box.w, y1 = box.y + box.h;
+  const fx0 = flight.x, fy0 = flight.y, fx1 = flight.x + flight.w, fy1 = flight.y + flight.h;
+  for (const w of floor?.walls ?? []) {
+    const t = (WALL_T[w.kind] ?? WALL_T.inner) / SQ_FT, h = t / 2;
+    const ax = Math.min(w.a[0], w.b[0]), bx = Math.max(w.a[0], w.b[0]), ay = Math.min(w.a[1], w.b[1]), by = Math.max(w.a[1], w.b[1]);
+    /* a wall parallel to a side, on the flight's edge or out in the margin, moves that side in to its near face; one standing inside the
+       flight's span (a wall ending at its side) is left to the cuts */
+    /* only a wall alongside the flight itself moves a side; one that merely reaches the margin past an end is cut out instead (review) */
+    if (ay === by) {
+      if (bx <= fx0 + 1e-6 || ax >= fx1 - 1e-6) continue;
+      if (ay <= fy0 + 1e-6 && ay > y0 - h) y0 = Math.max(y0, ay + h);
+      else if (ay >= fy1 - 1e-6 && ay < y1 + h) y1 = Math.min(y1, ay - h);
+    } else if (ax === bx) {
+      if (by <= fy0 + 1e-6 || ay >= fy1 - 1e-6) continue;
+      if (ax <= fx0 + 1e-6 && ax > x0 - h) x0 = Math.max(x0, ax + h);
+      else if (ax >= fx1 - 1e-6 && ax < x1 + h) x1 = Math.min(x1, ax - h);
+    }
+  }
+  for (const w of floor?.walls ?? []) {
+    const t = (WALL_T[w.kind] ?? WALL_T.inner) / SQ_FT, h = t / 2;
+    const r = { x: Math.min(w.a[0], w.b[0]) - h, y: Math.min(w.a[1], w.b[1]) - h, w: Math.abs(w.b[0] - w.a[0]) + t, h: Math.abs(w.b[1] - w.a[1]) + t };
+    if (r.x < x1 && r.x + r.w > x0 && r.y < y1 && r.y + r.h > y0) cuts.push(r);
+  }
+  return { box: { x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0) }, cuts };
+}
 /** The check on a painted sheet (test build 4): on test build 3's house Google painted one stairwell a third of a square wider than its
     placeholder, so the part laid on ended in a soft edge across the steps. Everything outside the placeholders was to stay as it was, so
     the bands just outside each placeholder (`from` to `to` squares out, one a side) are compared with the sheet as sent, on a sheet shrunk
@@ -197,26 +234,59 @@ export async function layBest(scene) {
 
 /** Lays a painted sheet's two close-ups on their floors' pictures, uploads them and shows them on their levels. */
 async function lay(scene, p, flight, painted, kept, spill) {
-  const place = scene.getFlag(ID, FLAG)?.model, cu = closeUp(flight), out = [];
-  for (const [i, pic] of (p.pics ?? []).entries()) {
-    /* the floor's picture now (another flight may have changed it since the sheet was cut) */
-    const src = shown(scene, pic.floor), img = await load(src), s = img.width / place.cols;
-    const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const g = c.getContext("2d"); g.drawImage(img, 0, 0);
-    /* the close-up, turned back, on a layer the size of the picture, then faded at its edges and laid on */
-    const layer = document.createElement("canvas"); layer.width = img.width; layer.height = img.height; const l = layer.getContext("2d");
-    l.imageSmoothingQuality = "high";
-    const sheetToPic = invert(toSheet(cu, s, i)), fromPainted = [SHEET.w / painted.width, 0, 0, SHEET.h / painted.height, 0, 0];   /* Google stretches the sheet a little out of 4:5 (review 2) */
-    l.setTransform(...compose(fromPainted, sheetToPic)); l.drawImage(painted, 0, 0); l.setTransform(1, 0, 0, 1, 0, 0);
-    const pb = pasteBox(flight), f = FEATHER * s, bx = pb.x * s, by = pb.y * s, bw = pb.w * s, bh = pb.h * s;
-    const mask = document.createElement("canvas"); mask.width = img.width; mask.height = img.height; const m = mask.getContext("2d");
-    m.filter = `blur(${Math.max(1, f / 2)}px)`; m.fillStyle = "#000"; m.fillRect(bx + f, by + f, bw - 2 * f, bh - 2 * f);
-    l.globalCompositeOperation = "destination-in"; l.drawImage(mask, 0, 0);
-    g.drawImage(layer, 0, 0);
-    out.push({ floor: pic.floor, path: await upload(await blobOf(c), `${scene.id}-${pic.floor}-stairs-${p.seq}.jpg`) });
-  }
-  /* both floors' pictures are made and uploaded before either level changes, so the two floors never disagree (review) */
-  const ups = out.map(o => { const level = levelOf(scene, o.floor); return { _id: level.id, background: { ...level.toObject().background, src: `${o.path}?v=${p.seq}` } }; });
-  await scene.updateEmbeddedDocuments("Level", ups);
+  const cu = closeUp(flight);
+  /* the close-up, turned back: Google stretches the sheet a little out of 4:5 (review 2) */
+  const out = await layOn(scene, flight, (p.pics ?? []).map((pic, i) => ({ floor: pic.floor, draw: (l, s) => {
+    l.setTransform(...compose([SHEET.w / painted.width, 0, 0, SHEET.h / painted.height, 0, 0], invert(toSheet(cu, s, i)))); l.drawImage(painted, 0, 0); } })), p.seq);
   await scene.update({ [`flags.${ID}.paint.placed`]: out, ...(spill ? { [`flags.${ID}.paint.spill`]: spill } : {}), ...Object.fromEntries(out.map(o => [`flags.${ID}.${FLAG}.floors.${o.floor}.stairs`, o.path])) });
   return { placed: out, spill, kept };
+}
+
+/** 0.4.2 (code review MG-3): the floors are painted without their stairs, so a flight that never got a painted sheet (it couldn't be asked,
+    or every try failed) would leave plain floor over a working Change Level region. Its squares get the plain photograph's own stairs
+    instead (each floor's `photo`, padded to the painter's ratio: `pad` says where the map sits in it), so the place is always marked. When
+    the scene's paint flag is still this flight's ask (failed, or done with a sheet that couldn't be laid), it is marked placed, so a page that
+    loads later doesn't ask again. Returns what it did, or null when there is nothing to lay. */
+export async function layPhoto(scene, flightId) {
+  const st = scene.getFlag(ID, FLAG), flight = st?.model?.stairs?.find(f => f.id === flightId);
+  if (!flight) return null;
+  const floors = [flight.lower, flight.upper].map(id => ({ id, photo: st.floors?.[id]?.photo, pad: st.floors?.[id]?.pad }));
+  if (floors.some(f => !f.photo || !f.pad)) return null;
+  const imgs = await Promise.all(floors.map(f => load(f.photo))), seq = Date.now();
+  const out = await layOn(scene, flight, floors.map((f, i) => ({ floor: f.id, draw: (l, s) => {
+    const k = s / (imgs[i].width / f.pad.cols); l.setTransform(k, 0, 0, k, -f.pad.ox * s, -f.pad.oy * s); l.drawImage(imgs[i], 0, 0); } })), seq);
+  const p = scene.getFlag(ID, "paint"), mine = p?.stairs === flightId && (p.state === "failed" || p.state === "done") && !p.placed;
+  await scene.update({ ...(mine ? { [`flags.${ID}.paint.placed`]: out, [`flags.${ID}.paint.photo`]: true } : {}), ...Object.fromEntries(out.map(o => [`flags.${ID}.${FLAG}.floors.${o.floor}.stairs`, o.path])) });
+  return { placed: out, photo: true };
+}
+
+/** Lays a picture on each named floor's current picture, inside the flight's paste area (pasteArea: never over a wall), with soft edges;
+    uploads all of them, then changes the levels in one update. `parts` = [{ floor, draw(layerContext, pixelsPerSquare) }]. */
+async function layOn(scene, flight, parts, seq) {
+  const place = scene.getFlag(ID, FLAG)?.model, out = [];
+  for (const part of parts) {
+    /* the floor's picture now (another flight may have changed it since the sheet was cut) */
+    const src = shown(scene, part.floor), img = await load(src), s = img.width / place.cols;
+    const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const g = c.getContext("2d"); g.drawImage(img, 0, 0);
+    const layer = document.createElement("canvas"); layer.width = img.width; layer.height = img.height; const l = layer.getContext("2d");
+    l.imageSmoothingQuality = "high"; part.draw(l, s); l.setTransform(1, 0, 0, 1, 0, 0);
+    /* 0.4.2: the mask is the paste box with every wall's band cut out (pasteArea), drawn sharp a feather inside its edges and then
+       blurred, so the soft edge lies on this side of each wall and never over it. Blurred on a scratch canvas the box's size (a blur over
+       the whole picture costs a whole pass). */
+    const area = pasteArea(flight, place.floors?.find(fl => fl.id === part.floor)), f = FEATHER * s, pad = Math.ceil(2 * f);
+    const bx = Math.floor(area.box.x * s) - pad, by = Math.floor(area.box.y * s) - pad, bw = Math.ceil(area.box.w * s) + 2 * pad, bh = Math.ceil(area.box.h * s) + 2 * pad;
+    const sharp = document.createElement("canvas"); sharp.width = Math.max(1, bw); sharp.height = Math.max(1, bh); const sh = sharp.getContext("2d");
+    sh.fillStyle = "#000"; sh.fillRect(area.box.x * s - bx + f, area.box.y * s - by + f, Math.max(0, area.box.w * s - 2 * f), Math.max(0, area.box.h * s - 2 * f));
+    sh.globalCompositeOperation = "destination-out";
+    for (const r of area.cuts) sh.fillRect(r.x * s - bx - f, r.y * s - by - f, r.w * s + 2 * f, r.h * s + 2 * f);
+    const mask = document.createElement("canvas"); mask.width = img.width; mask.height = img.height; const m = mask.getContext("2d");
+    m.filter = `blur(${Math.max(1, f / 2)}px)`; m.drawImage(sharp, bx, by);
+    l.globalCompositeOperation = "destination-in"; l.drawImage(mask, 0, 0);
+    g.drawImage(layer, 0, 0);
+    out.push({ floor: part.floor, path: await upload(await blobOf(c), `${scene.id}-${part.floor}-stairs-${seq}.jpg`) });
+  }
+  /* both floors' pictures are made and uploaded before either level changes, so the two floors never disagree (review) */
+  const ups = out.map(o => { const level = levelOf(scene, o.floor); return { _id: level.id, background: { ...level.toObject().background, src: `${o.path}?v=${seq}` } }; });
+  await scene.updateEmbeddedDocuments("Level", ups);
+  return out;
 }

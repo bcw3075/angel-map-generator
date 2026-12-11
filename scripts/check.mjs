@@ -180,7 +180,7 @@ export async function loadCropped(src, place, pad, doc = globalThis.document) {
    time, passes it (u-7, 0.1.1 live: a second washstand by the pegs, a second bedside table by the bed). The bridge sends the photograph
    and the painting with `lookPrompt` to a cheap vision model (about a cent); `judgeLook` reads its answer against the model. Rhea, 2026-12-06,
    1:05 PM: "a small amout of extra, as long it's minor should be ok": so only furniture, or anything of half a square or more, counts. */
-export const LOOK = { major: 0.5, inside: 0.6, near: 1.5 };
+export const LOOK = { major: 0.5, inside: 0.6, near: 1.5, overPct: 110 };
 
 /** What the model holds, in the render's own words, for the look: each room's pieces with the centre of where the render shows them. */
 function lookInventory(place, floor, pad) {
@@ -212,7 +212,14 @@ export function lookPrompt(place, floor = place.floors[0], pad = padTo(place)) {
 export function judgeLook(place, floor, text, pad = padTo(place)) {
   const j = lookJson(text);
   if (!j || typeof j !== "object" || (!Array.isArray(j.added) && !Array.isArray(j.missing))) return { added: [], missing: [], major: 0, error: "The look's answer wasn't JSON in the asked shape." };
-  const num = v => Number.isFinite(+v) ? +v : NaN, sq = (v, n, o) => v / 100 * n - o;
+  /* 0.4.2 (u-10, code review MG-5): the look once answered x 204, y 543 for percent. Gemini's vision models are trained to give boxes in
+     thousandths (0 to 1000), so an answer with any position past 110 is read whole as thousandths; one still off the scale after that is
+     unreadable: no look, as a failed look is (a repaint is never bought on it) */
+  /* positions only: a percent box may run a little past the edge (x 90, w 25), which must not turn the whole answer into thousandths (review) */
+  const vals = [...(Array.isArray(j.added) ? j.added : []), ...(Array.isArray(j.missing) ? j.missing : [])].flatMap(t => [+t?.x, +t?.y]).filter(Number.isFinite);
+  const top = vals.length ? Math.max(...vals) : 0, scale = top > LOOK.overPct ? 10 : 1;
+  if (top > LOOK.overPct * scale || Math.min(0, ...vals) < -LOOK.overPct / 10 * scale) return { added: [], missing: [], major: 0, error: `The look's answer was off the scale (a position of ${Math.round(top)}).` };
+  const num = v => Number.isFinite(+v) ? +v / scale : NaN, sq = (v, n, o) => v / 100 * n - o;
   const stand = standing(floor);
   const added = [];
   for (const t of Array.isArray(j?.added) ? j.added : []) {
@@ -247,7 +254,7 @@ export function judgeLook(place, floor, text, pad = padTo(place)) {
     if (mover?.piece) mover.moved = true;
     missing.push({ what, pct: { x: Math.round(x), y: Math.round(y) }, piece: piece ? (piece.id ?? piece.label) : null, major: counted, moved, ...(drifted ? { drift: true } : {}) });
   }
-  return { added, missing, major: added.filter(x => x.major).length + missing.filter(x => x.major && !x.moved).length };
+  return { added, missing, major: added.filter(x => x.major).length + missing.filter(x => x.major && !x.moved).length, ...(scale !== 1 ? { thousandths: true } : {}) };
 }
 
 /** The JSON in a look's answer: a fenced block first, else the widest {...}; null when there is none. */

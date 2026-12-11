@@ -7,7 +7,7 @@ import { requestPaint, upload, levelOf } from "./writer.mjs";
 import { padTo, roomAt } from "./place.mjs";
 import { settle } from "./progress.mjs";
 import { paintedDoors } from "./doors.mjs";
-import { requestStairs, afterStairs, layBest, TRIES } from "./stairs.mjs";
+import { requestStairs, afterStairs, layBest, layPhoto, TRIES } from "./stairs.mjs";
 import { loadCropped, judgePixels, needsRepaint, fixSpots, LIMITS, judgeLook, lookSpots, lookPrompt, changedPieces, CHANGE } from "./check.mjs";
 
 const STALE_MS = 15 * 60 * 1000;   /* an ask nobody answered in 15 minutes is left alone */
@@ -123,7 +123,7 @@ export async function expireAsks() {
     const p = s.getFlag(ID, "paint"), l = s.getFlag(ID, "look");
     if (l?.state === "waiting" && stale(l)) { await s.update({ [`flags.${ID}.look.state`]: "failed", [`flags.${ID}.look.reason`]: "No bridge answered the look in 15 minutes (looks need bridge 0.8.0 or later).", [`flags.${ID}.look.done`]: Date.now() }); n++; }
     if (p?.state !== "waiting" || !stale(p)) continue;
-    await s.update({ [`flags.${ID}.paint`]: { ...p, state: "failed", reason: "No painter answered in 15 minutes. Is the Foundry bridge running, with the painter's key on the server?", done: Date.now() } }); n++;
+    await s.update({ [`flags.${ID}.paint`]: { ...p, state: "failed", reason: "No painter answered in 15 minutes. Is the Foundry bridge running, with the painter's key on the server?", expired: true, done: Date.now() } }); n++;
   }
   return n;
 }
@@ -147,8 +147,11 @@ export function noticePaint(scene, changed) {
       return paintNext(scene).catch(nextFailed);
     }, e => {
       console.error(`${ID} | the stairs`, e); settle(scene, e);
-      ui.notifications.warn(`${scene.name}: the ${stairWords(scene, now.stairs)} couldn't be laid on the floors (${e.message}); the floors keep their paintings.`);
-      return paintNext(scene).catch(nextFailed);
+      /* 0.4.2 (MG-3): the floors are painted without their stairs, so the plain photograph's stairs mark the squares instead */
+      return layPhoto(scene, now.stairs).catch(() => null).then(marked => {
+        ui.notifications.warn(`${scene.name}: the ${stairWords(scene, now.stairs)} couldn't be laid on the floors (${e.message}); ${marked ? "the plain picture's stairs mark their squares" : "the floors show no stairs there"}.`);
+        return paintNext(scene).catch(nextFailed);
+      });
     });
   } else if (p.state === "done") {
     ui.notifications.info(`${scene.name}: painted (${now.model || "image model"}, about $${(now.cost || 0).toFixed(3)}, ${Math.round(now.seconds || 0)} s).${now.by === game.user.id ? " Checking it against the model..." : ""}`);
@@ -160,14 +163,13 @@ export function noticePaint(scene, changed) {
     ui.notifications.warn(`${scene.name}: the painting failed. ${now.reason}`);
     /* the floors still waiting are not sent: the GM paints them again from the API once the painter works (0.4.0) */
     const q = scene.getFlag(ID, "queue");
-    /* 0.4.1: a flight that failed keeps the floors' own painted stairs; the next flight is still sent */
-    /* test build 4: a flight asked again that failed still gets the best sheet of its earlier tries (painted and paid for) */
-    if (now.stairs && now.by === game.user.id && now.limit !== "hour") {
-      layBest(scene).catch(e => { console.warn(`${ID} | the stairs' best sheet`, e); return null; }).then(r => {
-        if (r) ui.notifications.info(`${scene.name}: the ${stairWords(scene, now.stairs)} are painted on both floors from an earlier try.`);
-        if (scene.getFlag(ID, "queue")?.by === game.user.id) return paintNext(scene).catch(e => ui.notifications.warn(`${scene.name}: the next stairs couldn't be sent (${e.message}).`));
-      });
-    }
+    /* the floors are painted without their stairs (0.4.1), so a failed flight must still be laid on (0.4.2, code review MG-3): the best
+       sheet of its earlier tries (painted and paid for); with none, its first failure is asked once more (not after the 15-minute expiry,
+       when no painter is there to answer); failing that, the plain photograph's own stairs mark its squares. Then the next flight. */
+    if (now.stairs && now.by === game.user.id && now.limit !== "hour") stairsFailed(scene, now).then(() => {
+      if (scene.getFlag(ID, "paint")?.state === "waiting") return;   /* asked once more: its answer moves the queue on */
+      if (scene.getFlag(ID, "queue")?.by === game.user.id) return paintNext(scene).catch(e => ui.notifications.warn(`${scene.name}: the next stairs couldn't be sent (${e.message}).`));
+    });
     else if ((q?.floors?.length || q?.stairs?.length) && q.by === game.user.id && now.limit !== "hour") { ui.notifications.warn(`${scene.name}: ${[q.floors?.length ? `${q.floors.length} more floor(s)` : "", q.stairs?.length ? `the close-ups of ${q.stairs.length} flight(s) of stairs` : ""].filter(Boolean).join(" and ")} were waiting to be painted and are not sent.`); scene.update({ [`flags.${ID}.queue`]: foundry.data.operators.ForcedDeletion.create() }).catch(() => {}); }
     if (now.limit === "hour" && now.by === game.user.id) offerMore(scene, now).catch(e => ui.notifications.error(e.message));
   }
@@ -254,6 +256,24 @@ export async function afterPaint(scene) {
   } finally { checking.delete(k); }
 }
 
+/** A flight whose ask failed (0.4.2, MG-3): lays the best earlier sheet, or asks once more, or lays the photograph's stairs. `again` false
+    never asks (a page that finds the failure later). Says what it did in a notice. */
+async function stairsFailed(scene, now, { again = true } = {}) {
+  const words = stairWords(scene, now.stairs);
+  try {
+    const laid = await layBest(scene).catch(e => { console.warn(`${ID} | the stairs' best sheet`, e); return null; });
+    if (laid) return ui.notifications.info(`${scene.name}: the ${words} are painted on both floors from an earlier try.`);
+    /* another run on this page laid it, or a newer ask took the scene (review): nothing more to do here */
+    const cur = scene.getFlag(ID, "paint"); if (cur?.seq !== now.seq || cur.placed) return;
+    if (again && !now.best && (now.attempt ?? 1) < 2 && !now.expired && scene.getFlag(ID, "paint")?.seq === now.seq) {
+      try { await requestStairs(scene, now.stairs, { size: now.size, queue: now.queue ?? null, attempt: 2 }); return ui.notifications.info(`${scene.name}: asking for the ${words} once more.`); }
+      catch (e) { console.warn(`${ID} | the stairs asked again`, e); }
+    }
+    if (await layPhoto(scene, now.stairs)) return ui.notifications.warn(`${scene.name}: the ${words} couldn't be painted; the plain picture's stairs mark their squares on both floors (api.paint.stairs paints them again).`);
+  } catch (e) { console.warn(`${ID} | the stairs after a failure`, e); }
+  ui.notifications.warn(`${scene.name}: the ${words} couldn't be painted or marked; the floors show no stairs there (api.paint.stairs paints them again).`);
+}
+
 /** Sends the next floor of a building with several floors to the painter (writer.mjs puts the order on the scene's `queue` flag when it
     builds with painting on). Only the asking GM's page does it, once a floor's check has settled. Returns the floor sent, or null. */
 export async function paintNext(scene, { force = false } = {}) {
@@ -267,9 +287,11 @@ export async function paintNext(scene, { force = false } = {}) {
     const [flight, ...more] = q.stairs;
     try { await requestStairs(scene, flight, { size: q.size ?? "1K", queue: q.rev ?? null }); }
     catch (e) {
-      /* a flight that can't be asked is taken off, so it can't hold up the rest (review 1); the floors keep their own painted stairs */
+      /* a flight that can't be asked is taken off, so it can't hold up the rest (review 1); the floors are painted without their stairs, so
+         the plain photograph's stairs mark its squares (0.4.2, MG-3) */
       await scene.update(more.length ? { [`flags.${ID}.queue.stairs`]: more } : done);
-      ui.notifications.warn(`${scene.name}: the ${stairWords(scene, flight)} couldn't be sent to the painter (${e.message}); that flight keeps its painted stairs.`);
+      const marked = await layPhoto(scene, flight).catch(err => { console.warn(`${ID} | the stairs' photograph`, err); return null; });
+      ui.notifications.warn(`${scene.name}: the ${stairWords(scene, flight)} couldn't be sent to the painter (${e.message}); ${marked ? "the plain picture's stairs mark their squares" : "the floors show no stairs there"}.`);
       return more.length ? paintNext(scene, { force: true }) : null;
     }
     await scene.update(more.length ? { [`flags.${ID}.queue.stairs`]: more } : done);
@@ -299,7 +321,7 @@ export async function checkLeftovers() {
     /* 0.4.1: a flight's close-ups that came back while away are laid on the floors now, and the next flight sent */
     if (p?.state === "done" && p.stairs && !p.placed && p.by === game.user.id) await afterStairs(s).then(r => r && !r.again && paintNext(s)).catch(e => console.warn(`${ID} | the stairs`, e));
     /* a flight that failed or expired while away: the next one is still sent (review 3) */
-    if (p?.state === "failed" && p.stairs && p.limit !== "hour" && p.by === game.user.id) await layBest(s).catch(e => console.warn(`${ID} | the stairs' best sheet`, e));
+    if (p?.state === "failed" && p.stairs && !p.placed && p.limit !== "hour" && p.by === game.user.id) await stairsFailed(s, p, { again: false });
     if (p?.state === "failed" && p.stairs && p.limit !== "hour" && p.by === game.user.id && s.getFlag(ID, "queue")?.by === game.user.id) await paintNext(s).catch(e => console.warn(`${ID} | the next stairs`, e));
   }
 }
@@ -307,7 +329,8 @@ export async function checkLeftovers() {
 /** Puts the plain photograph back as the floor's picture (the painting stays stored). */
 export async function showPhoto(scene) {
   const st = scene?.getFlag(ID, FLAG), p = scene?.getFlag(ID, "paint"), floor = p?.floor ?? Object.keys(st?.floors ?? {})[0];
-  const photo = st?.floors?.[floor]?.photo; if (!photo) throw new Error("That scene has no photograph.");
+  /* 0.4.2 (MG-1): the map-sized photograph; a scene built before 0.4.2 has only the padded one */
+  const photo = st?.floors?.[floor]?.mapPhoto ?? st?.floors?.[floor]?.photo; if (!photo) throw new Error("That scene has no photograph.");
   const level = levelOf(scene, floor);
   await level.update({ background: { ...level.toObject().background, src: photo } });
 }

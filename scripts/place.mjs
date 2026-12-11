@@ -5,6 +5,8 @@ import { kindOf, clearShare } from "./catalog.mjs";
 
 export const SCHEMA = 2;   /* 2 (0.1.1): pieces carry kind, id and face; doors are leaves; lights name their fixture */
 export const SQ_FT = 5;
+/** Wall thickness in feet, by kind (render.mjs builds them so; stairs.mjs keeps its laid-on close-ups off them, 0.4.2). */
+export const WALL_T = { outer: 1.4, inner: 0.9 };
 
 const r2 = v => Math.round(v * 1000) / 1000;
 const key = (x, y) => `${r2(x)},${r2(y)}`;
