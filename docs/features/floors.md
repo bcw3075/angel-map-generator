@@ -38,6 +38,7 @@ Floors: a cellar and up to two upper floors for a building from a brief, joined 
 - An upper floor's windows must be placed with the landing counted as a room, or a window lands on the wall between a bedroom and the landing (first test run).
 - A room with no door (a cellar of one room) has its way in from the stairs: the furnishing's reach test refused every piece until the stairs counted as an entrance.
 - The bed group's chest needs a room at least 4 wide: 3-wide bedrooms upstairs lost their chests.
+- Google may paint a one-row flight about two rows wide on an upper floor (seen 2026-12-11 on the four-floor house); the walls are untouched, so the check passes it. If Rhea minds, the prompt's Stairs line is the place to tighten.
 
 ## Open items
 - Dead space (a bare wall stretch or corner) on about 1 in 150 upper floors: the furnishing's filler stops early there.
