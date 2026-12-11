@@ -43,7 +43,14 @@ export const KINDS = {
   stairs:    { tall: false, use: "front", clear: 1, shape: "stairs", walk: true, plural: "flights of stairs" },
   stairwell: { tall: false, use: "front", clear: 1, shape: "stairwell", walk: true },
   roof:      { tall: false, shape: "roof", flat: true },   /* drawn only: the roof of a room below no upper floor covers (render.mjs) */
-  casks:     { tall: false, use: "front", clear: 1, shape: "casks", plural: "cask racks" }
+  casks:     { tall: false, use: "front", clear: 1, shape: "casks", plural: "cask racks" },
+  /* 0.5.1, the yard (yard.mjs): outside pieces, no walls yet (0.6.0) */
+  seat:      { tall: false, shape: "seat",     outside: true, plural: "benches" },
+  lanternpost:{ tall: false, shape: "lanternpost", round: true, outside: true, plural: "lantern posts" },
+  garden:    { tall: false, shape: "garden",   flat: true, outside: true },
+  flowers:   { tall: false, shape: "flowers",  flat: true, outside: true, plural: "flower beds" },
+  shrub:     { tall: false, shape: "shrub",    round: true, outside: true, plural: "shrubs" },
+  fence:     { tall: false, shape: "fence",    outside: true }
 };
 
 /** The catalogue entry of a piece (an unknown kind is a plain low box). */

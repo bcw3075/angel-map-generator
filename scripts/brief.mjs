@@ -7,6 +7,7 @@
    Rhea's rule above all (2026-12-06, 11:43 AM): realism. A room is there because that kind of building, for those people, has it. */
 import { furnish } from "./furnish.mjs";
 import { addFloors, carryChimneys, FLOOR_NAMES } from "./floors.mjs";
+import { dressYard } from "./yard.mjs";
 
 /* ---------- the room purposes a shell knows, as data ----------
    zone: who uses it (public: the way in; service: work and stores; private: sleeping; corridor: walking only).
@@ -68,7 +69,7 @@ export const MEANS = { humble: { label: "Humble", area: [0.05, 0.4], windows: 0.
 /* condition: kept and worn places are lived in (lights lit); an abandoned one is dark and cold. Ruins (gaps and rubble) come with the ruins kind. */
 export const CONDITIONS = { kept: { label: "Kept and lived in", words: "kept and lived in", lived: true }, worn: { label: "Worn but lived in", words: "worn, patched and lived in", lived: true },
   abandoned: { label: "Abandoned", words: "abandoned for years: dust, cobwebs, cold hearths and no lamps lit", lived: false } };
-export const YARD = 2;   /* squares of yard round the building: chimneys, the woodpile and the paths stand there */
+export const YARD = 3;   /* squares of yard round the building (0.5.1: was 2; 4 made the widest building 32 squares, past the 30 a 2K painting holds sharp): chimneys, the paths and the yard's pieces stand there (yard.mjs), and a fight can step outside */
 
 function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
 const hashOf = str => [...String(str)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
@@ -389,7 +390,8 @@ export function placeFromBrief(input) {
        of grain and beans for sale"): the words the painter gets say it has rotted */
     for (const p of f.pieces) { p.label = spoiled(p.label); if (p.surface) p.surface = spoiled(p.surface); }
   }
-  return place;
+  /* 0.5.1: the yard round it (an abandoned one's pieces broken and overgrown, its lanterns dark) */
+  return dressYard(place);
 }
 
 /** Food words turned to what years of neglect leave (0.4.2): rotted roots and fruit, mouldy grain, spoiled meat and fish, a crust gone green,

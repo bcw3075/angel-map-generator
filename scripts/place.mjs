@@ -1,6 +1,7 @@
 /* The place model: one built place as plain data, in grid squares (5 ft each), with the map's top-left corner at (0, 0).
    Pure logic, no Foundry globals: the unit tests run it in plain Node. Everything Foundry gets (walls, doors, windows,
    lights) and everything the picture shows comes from this model; the painting is only ever judged against it (check.mjs), never read for geometry. */
+import { SEASON_WORDS } from "./yard.mjs";
 import { kindOf, clearShare } from "./catalog.mjs";
 
 export const SCHEMA = 2;   /* 2 (0.1.1): pieces carry kind, id and face; doors are leaves; lights name their fixture */
@@ -392,10 +393,16 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
   }).filter(Boolean);
   /* outside: the pieces outside every room, by the building's side they stand at */
   const bx0 = Math.min(...floor.rooms.map(r => r.x)), by0 = Math.min(...floor.rooms.map(r => r.y)), bx1 = Math.max(...floor.rooms.map(r => r.x + r.w)), by1 = Math.max(...floor.rooms.map(r => r.y + r.h));
-  const outside = floor.pieces.filter(p => !p.on && !p.part && !floor.rooms.some(r => roomAt(floor, p.x + p.w / 2, p.y + p.h / 2) === r)).map(p => {
-    const cx = p.x + p.w / 2, cy = p.y + p.h / 2, side = cx <= bx0 + 0.3 ? "left" : cx >= bx1 - 0.3 ? "right" : cy <= by0 + 0.3 ? "top" : "bottom";
-    return `${p.label} against the outside of the building's ${side} wall`;
-  });
+  /* 0.5.1: the yard's pieces (yard.mjs) are said with where the render shows them, like the rooms' (several of one label as one entry);
+     a chimney or woodpile hard against the building still by its wall */
+  const pcOut = p => [Math.round(100 * (pad.ox + p.x + p.w / 2) / pad.cols), Math.round(100 * (pad.oy + p.y + p.h / 2) / pad.rows)];
+  const outs = floor.pieces.filter(p => !p.on && !p.part && !floor.rooms.some(r => roomAt(floor, p.x + p.w / 2, p.y + p.h / 2) === r)), grouped = new Map();
+  for (const p of outs) { const cx = p.x + p.w / 2, cy = p.y + p.h / 2, side = cx <= bx0 + 0.3 ? "left" : cx >= bx1 - 0.3 ? "right" : cy <= by0 + 0.3 ? "top" : "bottom";
+    if (!p.id?.startsWith("yard-")) { grouped.set(Symbol(), `${p.label} against the outside of the building's ${side} wall`); continue; }
+    const [x, y] = pcOut(p), g = grouped.get(p.label) ?? { kind: p, at: [] }; g.at.push(short ? `${x}%, ${y}%` : `${x}% across, ${y}% down`); grouped.set(p.label, g); }
+  const outside = [...grouped.entries()].map(([k, v]) => typeof k === "symbol" ? v
+    : v.at.length === 1 ? `${k} (${v.at[0]})` : `${k} (${v.kind.kind === "fence" ? `in ${count(v.at.length)} lengths` : `${count(v.at.length)} of them`}: ${v.at.join("; ")})`);   /* review 0.5.1 #1 */
+  const season = place.yard?.season ? SEASON_WORDS[place.yard.season] : null;
   /* each kind of surface once (0.4.0: an upper floor of eight bedrooms said "on the washstand: a basin and a jug" eight times) */
   const surfaces = [...new Set(floor.pieces.filter(p => p.surface).map(p => `on ${label(p).replace(/^an? /, "the ").replace(/ with .*/, "")}: ${p.surface}`))];
   const fires = floor.pieces.filter(p => p.glow).map(p => p.label.replace(/^an? /, "the ").replace(/ with .*/, ""));
@@ -406,7 +413,7 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
   const roofs = (floor.roofs ?? []).map(r => `${r.label}${(r.below ?? 1) > 1 ? ` (${count(r.below)} storeys down)` : ""}`);
   const outsideLine = under ? "- Outside the walls: solid, dark packed earth (this floor is underground): no grass, no paths, no light, nothing else."
     : up ? `- Outside: open air. Far below, ${storeys > 1 ? `${count(storeys)} storeys` : "one storey"} down and a little darker, the grass and dirt paths of the yard${roofs.length ? `; below this floor, ${roofs.join(" and ")}, shingled` : ""}${outside.length ? `; ${outside.join(", ")}` : ""}.`
-    : `- Outside: grass, a dirt path to each outside doorway${outside.length ? `, ${outside.join(", ")}` : ""}.`;
+    : `- Outside: grass, a dirt path to each outside doorway${outside.length ? `; in the yard, each once where the render shows it: ${outside.join(", ")}` : ""}.${season ? ` The season is ${season}.` : ""}`;
   const stairs = floor.pieces.some(p => kindOf(p).shape === "stairs" || kindOf(p).shape === "stairwell");
   return [
     `Repaint this top-down render of ${which} (${place.condition ?? "lived in"}) as a finished, realistic painted fantasy battle map, seen straight from above with no perspective and no tilt.`,

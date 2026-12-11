@@ -111,6 +111,15 @@ export function drawTop(p, g, W, H, n, extra = {}) {
     case "grindstone": { grain(long); border(); g.fillStyle = "#9c968c"; g.beginPath(); g.ellipse(W / 2, H / 2, W * 0.18, H * 0.42, 0, 0, Math.PI * 2); g.fill(); break; }
     case "barstock": { rect(0, 0, W, H, shade("#6b4a2c", 0.9)); for (let i = 1; i < 7; i++) line(n * 0.08, (H * i) / 7, W - n * 0.08, (H * i) / 7, "#5d6064", n * 0.05); break; }
     case "woodbox": case "woodpile": { border(dark); for (let i = 0; i < 14; i++) { g.fillStyle = r() > .5 ? "#8a6a44" : "#6e5034"; g.beginPath(); g.ellipse(n * 0.15 + r() * (W - n * 0.3), n * 0.15 + r() * (H - n * 0.3), n * 0.12, n * 0.09, r() * 3, 0, Math.PI * 2); g.fill(); } break; }
+    /* 0.5.1, the yard */
+    case "seat": { grain(long); border(); break; }
+    case "lanternpost": { g.clearRect(0, 0, W, H); disc(W / 2, H / 2, W / 2, "#2e2e30"); disc(W / 2, H / 2, W * 0.28, p.lit ? "#d8b46a" : "#4a4844"); break; }
+    case "garden": { rect(0, 0, W, H, "#5e4630"); const rowsN = Math.max(2, Math.round((long ? H : W) / (n * 0.45)));
+      for (let i = 0; i < rowsN; i++) { const o = (i + 0.5) * (long ? H : W) / rowsN; for (let j = 0; j < (long ? W : H) / (n * 0.22); j++) { const t = (j + 0.5) * n * 0.22; disc(long ? t : o, long ? o : t, n * 0.08, r() > .3 ? "#5f8a3a" : "#7aa04a"); } }
+      border("#4a3826"); break; }
+    case "flowers": { rect(0, 0, W, H, "#5e4630"); for (let i = 0; i < 30; i++) disc(n * 0.08 + r() * (W - n * 0.16), n * 0.08 + r() * (H - n * 0.16), n * 0.07, ["#5f8a3a", "#d8c040", "#c04a5a", "#e8e0d0", "#8a5ab0"][Math.floor(r() * 5)]); break; }
+    case "shrub": { g.clearRect(0, 0, W, H); disc(W / 2, H / 2, W / 2, shade(col, 0.8)); for (let i = 0; i < 12; i++) disc(W / 2 + (r() - .5) * W * 0.6, H / 2 + (r() - .5) * H * 0.6, W * (0.12 + r() * 0.1), r() > .5 ? col : shade(col, 1.25)); break; }
+    case "fence": { rect(0, 0, W, H, shade(col, 0.8)); for (let x = 0; x < W; x += n * 0.25) rect(x, 0, n * 0.1, H, shade(col, 1.15)); break; }
     case "rug": { rect(0, 0, W, H, col); const b = n * 0.15; g.strokeStyle = "#d9b26a"; g.lineWidth = n * 0.05; g.strokeRect(b, b, W - 2 * b, H - 2 * b); g.strokeRect(b * 2, b * 2, W - 4 * b, H - 4 * b); break; }
     case "pegs": { rect(0, 0, W, H, "#5e4128"); for (let i = 0; i < 3; i++) disc(W / 2, H * (i + 0.5) / 3, n * 0.16, ["#4f5a3a", "#6a3a32", "#3d4a5a"][i]); break; }
     case "candle": { g.clearRect(0, 0, W, H); disc(W / 2, H / 2, W / 2, "#efe6cf"); disc(W / 2, H / 2, W * 0.18, "#ffcf60"); break; }

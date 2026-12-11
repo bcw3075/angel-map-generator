@@ -13,6 +13,7 @@ import { FLIGHT, FLOOR_NAMES, floorsUp } from "../../scripts/floors.mjs";
 import { SQ_FT } from "../../scripts/place.mjs";
 import { closeUp, apply, invert, compose, toSheet, placeholder, stairsPrompt, materialOf, pasteBox, pasteArea, MARGIN, END, SHEET, STEPS, spillOf, SPILL, TRIES } from "../../scripts/stairs.mjs";
 import { sunTimes, darknessAt, warmthOf, lightNow, modelLightOf, roomHasWindow, EMBERS, DAY } from "../../scripts/clock.mjs";
+import { seasonOf, SEASON_WORDS, yardPieces } from "../../scripts/yard.mjs";
 import { placeFromBrief, spoiled, shellFromBrief, briefProblems, wallsOf, normalBrief, BUILDINGS as BKINDS, SIZES as BSIZES, MEANS as BMEANS, ROOMS as BROOMS } from "../../scripts/brief.mjs";
 
 let n = 0; const t = (name, f) => { try { f(); n++; } catch (e) { console.error(`FAIL: ${name}`); throw e; } };
@@ -697,5 +698,34 @@ t("cl-4 a Foundry light finds its model light", () => {
   assert.equal(modelLightOf(g, undefined, { x: -9, y: -9 }), null);
   /* lights flag their index (place.mjs foundryLights) */
   const fl = foundryLights(g, { px: 100, ox: 0, oy: 0, scope: "mod", gen: "ground" }); assert.ok(fl.every((x, i) => x.flags.mod.light === i));
+});
+
+/* 0.5.1, the yard (yard.mjs) */
+t("yd-1 every brief's yard: something by the front door, planting, nothing on a path, before a door, in the building or off the map", () => {
+  const ov = (a, b) => a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01;
+  for (const kind of Object.keys(BKINDS)) for (const size of Object.keys(BSIZES)) for (const means of Object.keys(BMEANS)) for (const condition of ["kept", "abandoned"]) for (let seed = 1; seed <= 4; seed++) {
+    const p = placeFromBrief({ kind, size, means, condition, seed }), g = p.floors[0], tag = `${kind} ${size} ${means} ${condition} ${seed}`;
+    const yard = g.pieces.filter(q => q.id?.startsWith("yard-")), b = { x: Math.min(...g.rooms.map(r => r.x)), y: Math.min(...g.rooms.map(r => r.y)) };
+    b.w = Math.max(...g.rooms.map(r => r.x + r.w)) - b.x; b.h = Math.max(...g.rooms.map(r => r.y + r.h)) - b.y;
+    assert.ok(yard.some(q => ({ house: "seat", shop: "lanternpost", smithy: "trough" })[kind] === q.kind), `${tag}: something by the front door`);
+    assert.ok(yard.some(q => q.kind === "shrub"), `${tag}: planting at the edges`);
+    for (const q of yard) {
+      assert.ok(q.x >= 0 && q.y >= 0 && q.x + q.w <= p.cols && q.y + q.h <= p.rows, `${tag}: ${q.id} on the map`);
+      assert.ok(!ov(q, b), `${tag}: ${q.id} not in the building`);
+      if (q.kind !== "fence") for (const path of p.yard.paths) assert.ok(!ov(q, path), `${tag}: ${q.id} off the path`);
+    }
+    /* lit lanterns only by a kept shop, each with its fixture; an abandoned yard says so */
+    const lan = g.lights.filter(l => l.kind === "lantern");
+    assert.equal(lan.length, kind === "shop" && condition === "kept" ? 2 : 0, `${tag}: lanterns`);
+    if (condition === "abandoned") assert.ok(yard.filter(q => q.kind !== "shrub").every(q => /broken|rotted|empty|overgrown|weed|rusted|split|dry|old/.test(q.label)), `${tag}: an abandoned yard`);
+    assert.ok(paintPrompt(p).includes("in the yard, each once where the render shows it"), `${tag}: the prompt lists the yard`);
+  }
+});
+t("yd-2 the season the painter is told", () => {
+  assert.equal(seasonOf({ yearFrac: 0, warmth: 0 }), "snow"); assert.equal(seasonOf({ yearFrac: 0.5, warmth: 1 }), "summer");
+  assert.equal(seasonOf({ yearFrac: 0.3, warmth: 0.5 }), "spring"); assert.equal(seasonOf({ yearFrac: 0.7, warmth: 0.5 }), "autumn");
+  assert.equal(seasonOf({ yearFrac: 0.12, warmth: 0.2 }), "winter"); assert.equal(seasonOf({ yearFrac: 0.12, warmth: 0.2, y: 1150 }), "snow", "snow sooner up north");
+  const p = placeFromBrief({ kind: "house", size: "small", means: "humble", seed: 1 }); p.yard.season = "autumn";
+  assert.ok(paintPrompt(p).includes(SEASON_WORDS.autumn));
 });
 console.log(`unit: ${n} passed`);
