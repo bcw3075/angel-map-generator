@@ -17,6 +17,12 @@ import { upload, levelOf } from "./writer.mjs";
 export const SHEET = { sq: 180, w: 900, panelH: 540, gap: 45, h: 1125, aspect: "4:5" };
 /** How soft the edge of a close-up put back is, in squares. */
 export const FEATHER = 0.14;
+/** How far past the flight's own squares the painted close-up is laid on (squares): room for its railings and side boards, and no more.
+    Test build 2: with the whole close-up laid on, Google's stairwell on the upper floor ran 0.7 of a square past its squares (Rhea: the
+    stairs must line up exactly), so what lies past this margin stays the floor's own painting, which is painted without its stairs. */
+export const MARGIN = 0.35;
+/** The part of the picture (squares) that a flight's painted close-up is laid on. */
+export const pasteBox = flight => ({ x: flight.x - MARGIN, y: flight.y - MARGIN, w: flight.w + 2 * MARGIN, h: flight.h + 2 * MARGIN });
 /** Steps a flight is painted with (a 10 ft rise over 15 ft). */
 export const STEPS = 12;
 
@@ -125,7 +131,7 @@ export async function afterStairs(scene) {
       l.imageSmoothingQuality = "high";
       const sheetToPic = invert(toSheet(cu, s, i)), fromPainted = [SHEET.w / painted.width, 0, 0, SHEET.h / painted.height, 0, 0];   /* Google stretches the sheet a little out of 4:5 (review 2) */
       l.setTransform(...compose(fromPainted, sheetToPic)); l.drawImage(painted, 0, 0); l.setTransform(1, 0, 0, 1, 0, 0);
-      const f = FEATHER * s, bx = cu.box.x * s, by = cu.box.y * s, bw = cu.box.w * s, bh = cu.box.h * s;
+      const pb = pasteBox(flight), f = FEATHER * s, bx = pb.x * s, by = pb.y * s, bw = pb.w * s, bh = pb.h * s;
       const mask = document.createElement("canvas"); mask.width = img.width; mask.height = img.height; const m = mask.getContext("2d");
       m.filter = `blur(${Math.max(1, f / 2)}px)`; m.fillStyle = "#000"; m.fillRect(bx + f, by + f, bw - 2 * f, bh - 2 * f);
       l.globalCompositeOperation = "destination-in"; l.drawImage(mask, 0, 0);

@@ -10,7 +10,7 @@ import { KINDS, kindOf } from "../../scripts/catalog.mjs";
 import { furnish, furnishProblems, reachable, smithyShell, houseShell, shopShell, PURPOSES } from "../../scripts/furnish.mjs";
 import { describeSystem, readAnswer } from "../../scripts/describe.mjs";
 import { FLIGHT, FLOOR_NAMES, floorsUp } from "../../scripts/floors.mjs";
-import { closeUp, apply, invert, compose, toSheet, placeholder, stairsPrompt, materialOf, SHEET, STEPS } from "../../scripts/stairs.mjs";
+import { closeUp, apply, invert, compose, toSheet, placeholder, stairsPrompt, materialOf, pasteBox, MARGIN, SHEET, STEPS } from "../../scripts/stairs.mjs";
 import { placeFromBrief, shellFromBrief, briefProblems, wallsOf, normalBrief, BUILDINGS as BKINDS, SIZES as BSIZES, MEANS as BMEANS, ROOMS as BROOMS } from "../../scripts/brief.mjs";
 
 let n = 0; const t = (name, f) => { try { f(); n++; } catch (e) { console.error(`FAIL: ${name}`); throw e; } };
@@ -532,6 +532,10 @@ t("st-1 each flight's close-up turns it to run left to right, foot at the left, 
       assert.deepEqual([Math.min(...corners.map(c => c[1])), Math.max(...corners.map(c => c[1]))].map(v => Math.round(v) + 0), [i * (SHEET.panelH + SHEET.gap), i * (SHEET.panelH + SHEET.gap) + SHEET.panelH]);
       near(apply(compose(T, invert(T)), 123.4, 567.8), [123.4, 567.8], "round trip");
     }
+    /* only the flight and a thin margin are laid on, and that part lies inside the close-up (test build 3) */
+    const pb = pasteBox(flight);
+    assert.deepEqual([pb.x, pb.y, pb.w, pb.h], [flight.x - MARGIN, flight.y - MARGIN, flight.w + 2 * MARGIN, flight.h + 2 * MARGIN]);
+    assert.ok(MARGIN > 0 && MARGIN < 0.5 && pb.x > cu.box.x && pb.y > cu.box.y && pb.x + pb.w < cu.box.x + cu.box.w && pb.y + pb.h < cu.box.y + cu.box.h);
   }
   assert.throws(() => closeUp({ x: 1, y: 1, w: 3, h: 1, footFace: "n" }), /can't have its foot/);
   assert.equal(SHEET.w * 5, SHEET.h * 4); assert.equal(SHEET.panelH * 2 + SHEET.gap, SHEET.h);
