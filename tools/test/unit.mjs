@@ -10,7 +10,7 @@ import { KINDS, kindOf } from "../../scripts/catalog.mjs";
 import { furnish, furnishProblems, reachable, smithyShell, houseShell, shopShell, PURPOSES } from "../../scripts/furnish.mjs";
 import { describeSystem, readAnswer } from "../../scripts/describe.mjs";
 import { FLIGHT, FLOOR_NAMES, floorsUp } from "../../scripts/floors.mjs";
-import { closeUp, apply, invert, compose, toSheet, placeholder, stairsPrompt, materialOf, pasteBox, MARGIN, SHEET, STEPS } from "../../scripts/stairs.mjs";
+import { closeUp, apply, invert, compose, toSheet, placeholder, stairsPrompt, materialOf, pasteBox, MARGIN, SHEET, STEPS, spillOf, SPILL, TRIES } from "../../scripts/stairs.mjs";
 import { placeFromBrief, shellFromBrief, briefProblems, wallsOf, normalBrief, BUILDINGS as BKINDS, SIZES as BSIZES, MEANS as BMEANS, ROOMS as BROOMS } from "../../scripts/brief.mjs";
 
 let n = 0; const t = (name, f) => { try { f(); n++; } catch (e) { console.error(`FAIL: ${name}`); throw e; } };
@@ -540,7 +540,27 @@ t("st-1 each flight's close-up turns it to run left to right, foot at the left, 
   assert.throws(() => closeUp({ x: 1, y: 1, w: 3, h: 1, footFace: "n" }), /can't have its foot/);
   assert.equal(SHEET.w * 5, SHEET.h * 4); assert.equal(SHEET.panelH * 2 + SHEET.gap, SHEET.h);
 });
+t("st-6 a painted sheet that strays outside a placeholder is found, on the side it strays, and one that stays inside is not", () => {
+  const w = SHEET.w / SPILL.k, h = SHEET.h / SPILL.k, k = 1 / SPILL.k, sent = new Uint8ClampedArray(w * h * 4).fill(120);
+  const paint = (a, x0, y0, x1, y1, v) => { for (let y = Math.round(y0); y < Math.round(y1); y++) for (let x = Math.round(x0); x < Math.round(x1); x++) a.fill(v, (y * w + x) * 4, (y * w + x) * 4 + 3); return a; };
+  assert.equal(spillOf(sent, sent.slice()).worst, 0);
+  /* the staircase itself, repainted inside its placeholder and a railing's width round it: nothing strays */
+  for (const i of [0, 1]) { const r = placeholder(i), m = 0.12 * SHEET.sq;
+    assert.equal(spillOf(sent, paint(sent.slice(), (r.x - m) * k, (r.y - m) * k, (r.x + r.w + m) * k, (r.y + r.h + m) * k, 30)).worst, 0, `panel ${i}`); }
+  /* the stairwell painted half a square too deep on the lower panel (test build 3's house): its bottom side says so, the others don't */
+  const r = placeholder(1), deep = spillOf(sent, paint(sent.slice(), r.x * k, r.y * k, (r.x + r.w) * k, (r.y + r.h + 0.5 * SHEET.sq) * k, 30));
+  assert.ok(deep.panels[1].bottom > SPILL.limit && deep.worst === deep.panels[1].bottom, JSON.stringify(deep));
+  assert.equal(deep.panels[1].top, 0); assert.equal(deep.panels[0].bottom, 0);
+  /* the same on each other side, and on the upper panel */
+  const r0 = placeholder(0), wide = spillOf(sent, paint(sent.slice(), (r0.x - 0.5 * SHEET.sq) * k, r0.y * k, (r0.x + r0.w) * k, (r0.y + r0.h) * k, 30));
+  assert.ok(wide.panels[0].left > SPILL.limit); assert.equal(wide.panels[0].right, 0); assert.equal(wide.panels[1].left, 0);
+  /* a change far from the placeholders (the painter touching up the room's corner) is not the stairs straying */
+  assert.equal(spillOf(sent, paint(sent.slice(), 0, 0, 20, 10, 30)).worst, 0);
+  assert.ok(TRIES >= 2 && TRIES <= 4);
+});
+
 t("pg-1 a stairs ask shows as the stairs being painted, laid, then done", () => {
+  assert.match(stageOf({ state: "waiting", stairs: "stair-upper", at: 900, attempt: 2 }, { server: 1000, epoch: 1000 }).text, /once more.*try 2/);
   const now = { server: 1000, local: 1000 };
   assert.match(stageOf({ state: "waiting", stairs: "stair-upper", at: 900 }, now).text, /stairs close up/);
   assert.match(stageOf({ state: "done", stairs: "stair-upper", at: 900, doneAt: 950 }, now).text, /Laying the painted stairs/);

@@ -7,7 +7,7 @@ import { requestPaint, upload, levelOf } from "./writer.mjs";
 import { padTo, roomAt } from "./place.mjs";
 import { settle } from "./progress.mjs";
 import { paintedDoors } from "./doors.mjs";
-import { requestStairs, afterStairs } from "./stairs.mjs";
+import { requestStairs, afterStairs, layBest, TRIES } from "./stairs.mjs";
 import { loadCropped, judgePixels, needsRepaint, fixSpots, LIMITS, judgeLook, lookSpots, lookPrompt, changedPieces, CHANGE } from "./check.mjs";
 
 const STALE_MS = 15 * 60 * 1000;   /* an ask nobody answered in 15 minutes is left alone */
@@ -84,7 +84,7 @@ async function offerMore(scene, p) {
   if (!ok) return false;
   const extra = await grantMore();
   ui.notifications.info(`Allowed ${extra} more paintings this hour. Painting ${scene.name} again.`);
-  if (p.stairs) await requestStairs(scene, p.stairs, { size: p.size, queue: p.queue ?? null });   /* 0.4.1: a flight's close-ups, asked again as they were */
+  if (p.stairs) await requestStairs(scene, p.stairs, { size: p.size, queue: p.queue ?? null, attempt: p.attempt ?? 1, best: p.best ?? null });   /* 0.4.1: a flight's close-ups, asked again as they were */
   else await requestPaint(scene, p.floor, { size: p.size, round: p.round ?? 1, first: p.first ?? null, bare: p.bare ?? [], queue: p.queue ?? null });
   return true;
 }
@@ -139,7 +139,10 @@ export function noticePaint(scene, changed) {
     const nextFailed = e => ui.notifications.warn(`${scene.name}: the next stairs couldn't be sent to the painter (${e.message}).`);
     afterStairs(scene).then(r => {
       if (!r) return;
+      /* test build 4: the painter strayed outside the stairs' squares, so that flight is being painted once more; nothing is laid on yet */
+      if (r.again) { ui.notifications.info(`${scene.name}: the painter went outside the squares of the ${stairWords(scene, now.stairs)}; painting them once more (try ${r.attempt} of ${TRIES}).`); return; }
       settle(scene);
+      if (r.spill && r.spill.worst > r.spill.limit && r.spill.tries > 1) ui.notifications.warn(`${scene.name}: the ${stairWords(scene, now.stairs)} still run a little outside their squares after ${r.spill.tries} tries; the best one is kept.`);
       ui.notifications.info(`${scene.name}: the ${stairWords(scene, now.stairs)} are painted on both floors.`);
       return paintNext(scene).catch(nextFailed);
     }, e => {
@@ -158,7 +161,13 @@ export function noticePaint(scene, changed) {
     /* the floors still waiting are not sent: the GM paints them again from the API once the painter works (0.4.0) */
     const q = scene.getFlag(ID, "queue");
     /* 0.4.1: a flight that failed keeps the floors' own painted stairs; the next flight is still sent */
-    if (now.stairs && q?.by === game.user.id && now.limit !== "hour") { paintNext(scene).catch(e => ui.notifications.warn(`${scene.name}: the next stairs couldn't be sent (${e.message}).`)); }
+    /* test build 4: a flight asked again that failed still gets the best sheet of its earlier tries (painted and paid for) */
+    if (now.stairs && now.by === game.user.id && now.limit !== "hour") {
+      layBest(scene).catch(e => { console.warn(`${ID} | the stairs' best sheet`, e); return null; }).then(r => {
+        if (r) ui.notifications.info(`${scene.name}: the ${stairWords(scene, now.stairs)} are painted on both floors from an earlier try.`);
+        if (scene.getFlag(ID, "queue")?.by === game.user.id) return paintNext(scene).catch(e => ui.notifications.warn(`${scene.name}: the next stairs couldn't be sent (${e.message}).`));
+      });
+    }
     else if ((q?.floors?.length || q?.stairs?.length) && q.by === game.user.id && now.limit !== "hour") { ui.notifications.warn(`${scene.name}: ${[q.floors?.length ? `${q.floors.length} more floor(s)` : "", q.stairs?.length ? `the close-ups of ${q.stairs.length} flight(s) of stairs` : ""].filter(Boolean).join(" and ")} were waiting to be painted and are not sent.`); scene.update({ [`flags.${ID}.queue`]: foundry.data.operators.ForcedDeletion.create() }).catch(() => {}); }
     if (now.limit === "hour" && now.by === game.user.id) offerMore(scene, now).catch(e => ui.notifications.error(e.message));
   }
@@ -288,8 +297,9 @@ export async function checkLeftovers() {
     const p = s.getFlag(ID, "paint");
     if (p?.state === "done" && p.round != null && !p.check && p.by === game.user.id) await afterPaint(s).catch(e => console.warn(`${ID} | check after painting`, e));
     /* 0.4.1: a flight's close-ups that came back while away are laid on the floors now, and the next flight sent */
-    if (p?.state === "done" && p.stairs && !p.placed && p.by === game.user.id) await afterStairs(s).then(r => r && paintNext(s)).catch(e => console.warn(`${ID} | the stairs`, e));
+    if (p?.state === "done" && p.stairs && !p.placed && p.by === game.user.id) await afterStairs(s).then(r => r && !r.again && paintNext(s)).catch(e => console.warn(`${ID} | the stairs`, e));
     /* a flight that failed or expired while away: the next one is still sent (review 3) */
+    if (p?.state === "failed" && p.stairs && p.limit !== "hour" && p.by === game.user.id) await layBest(s).catch(e => console.warn(`${ID} | the stairs' best sheet`, e));
     if (p?.state === "failed" && p.stairs && p.limit !== "hour" && p.by === game.user.id && s.getFlag(ID, "queue")?.by === game.user.id) await paintNext(s).catch(e => console.warn(`${ID} | the next stairs`, e));
   }
 }

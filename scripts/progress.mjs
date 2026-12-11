@@ -20,7 +20,7 @@ export function stageOf(p, now, { old = false } = {}) {
   if (p.state === "waiting") {
     if (old) return null;
     /* 0.4.1: a flight's close-ups (stairs.mjs) */
-    if (p.stairs) return { kind: "active", step: "paint", since: p.at, clock: "server", expect: EXPECT.paint, text: "Google is painting the stairs close up, so they line up on both floors" };
+    if (p.stairs) return { kind: "active", step: "paint", since: p.at, clock: "server", expect: EXPECT.paint, text: (p.attempt ?? 1) > 1 ? `Google is painting the stairs once more: it went outside their squares (try ${p.attempt})` : "Google is painting the stairs close up, so they line up on both floors" };
     const again = (p.round ?? 1) >= 2;
     return { kind: "active", step: again ? "repaint" : "paint", since: p.at, clock: "server", expect: again ? EXPECT.repaint : EXPECT.paint,
       text: again ? "Google is repainting the spots the check found (step 3: the one repaint)" : "Google is painting the map (step 1; the check comes next)" };

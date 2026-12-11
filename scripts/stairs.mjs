@@ -23,6 +23,30 @@ export const FEATHER = 0.14;
 export const MARGIN = 0.35;
 /** The part of the picture (squares) that a flight's painted close-up is laid on. */
 export const pasteBox = flight => ({ x: flight.x - MARGIN, y: flight.y - MARGIN, w: flight.w + 2 * MARGIN, h: flight.h + 2 * MARGIN });
+/** The check on a painted sheet (test build 4): on test build 3's house Google painted one stairwell a third of a square wider than its
+    placeholder, so the part laid on ended in a soft edge across the steps. Everything outside the placeholders was to stay as it was, so
+    the bands just outside each placeholder (`from` to `to` squares out, one a side) are compared with the sheet as sent, on a sheet shrunk
+    `k` times. Measured on that house: 2.6 to 9.7 for the eleven good sides, 15 for a pale strip that showed, 47 for the wide stairwell.
+    A sheet over `limit` is asked again, `TRIES` times at most; the best one is laid on. */
+export const SPILL = { from: 0.25, to: 0.6, limit: 12, k: 5 };
+export const TRIES = 3;
+/** How far a painted sheet strays outside its two placeholders: the mean difference (0 to 255) from the sheet as sent in the band on each
+    side of each placeholder, and the worst of them. `sent` and `painted` are the two sheets' RGBA pixels, both shrunk to `w` by `h`
+    (the sheet's size over `SPILL.k`). Pure. */
+export function spillOf(sent, painted, w = SHEET.w / SPILL.k, h = SHEET.h / SPILL.k) {
+  const k = w / SHEET.w, a = SPILL.from * SHEET.sq * k, b = SPILL.to * SHEET.sq * k;
+  const band = (x0, y0, x1, y1) => {
+    let sum = 0, n = 0;
+    for (let y = Math.max(0, Math.round(y0)); y < Math.min(h, Math.round(y1)); y++) for (let x = Math.max(0, Math.round(x0)); x < Math.min(w, Math.round(x1)); x++) {
+      const i = (y * w + x) * 4; sum += Math.abs(sent[i] - painted[i]) + Math.abs(sent[i + 1] - painted[i + 1]) + Math.abs(sent[i + 2] - painted[i + 2]); n += 3;
+    }
+    return n ? Math.round((sum / n) * 10) / 10 : 0;
+  };
+  const panels = [0, 1].map(i => { const r = placeholder(i), x = r.x * k, y = r.y * k, rw = r.w * k, rh = r.h * k;
+    return { top: band(x, y - b, x + rw, y - a), bottom: band(x, y + rh + a, x + rw, y + rh + b), left: band(x - b, y, x - a, y + rh), right: band(x + rw + a, y, x + rw + b, y + rh) }; });
+  return { worst: Math.max(...panels.flatMap(o => Object.values(o))), panels };
+}
+
 /** Steps a flight is painted with (a 10 ft rise over 15 ft). */
 export const STEPS = 12;
 
@@ -80,8 +104,15 @@ const plain = src => String(src ?? "").split("?")[0];
 /** The picture a floor's level shows now. */
 const shown = (scene, floorId) => plain(levelOf(scene, floorId)?.background?.src);
 
+/** A sheet's pixels shrunk `SPILL.k` times, for `spillOf`. */
+async function shrunk(img) {
+  const w = SHEET.w / SPILL.k, h = SHEET.h / SPILL.k, c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(img, 0, 0, w, h);
+  return g.getImageData(0, 0, w, h).data;
+}
+
 /** Cuts the flight's sheet from its two floors' pictures, uploads it and asks the bridge to paint it. Returns the ask's seq. */
-export async function requestStairs(scene, flightId, { size = "1K", queue = null } = {}) {
+export async function requestStairs(scene, flightId, { size = "1K", queue = null, attempt = 1, best = null } = {}) {
   const st = scene.getFlag(ID, FLAG), place = st?.model, flight = place?.stairs?.find(f => f.id === flightId);
   if (!flight) throw new Error(`That scene has no flight of stairs "${flightId}".`);
   /* one ask at a time on a scene: a hand-made ask must not replace a floor or flight still being painted (review) */
@@ -106,7 +137,8 @@ export async function requestStairs(scene, flightId, { size = "1K", queue = null
   const sheet = await upload(await blobOf(c), `${scene.id}-${flight.id}-sheet-${Date.now()}.jpg`);
   const seq = Date.now();
   const ask = { floor: flight.lower, stairs: flight.id, seq, state: "waiting", src: sheet, prompt: stairsPrompt({ material: materialOf(piece), lowerName: (lower.name ?? "the floor below").toLowerCase(), upperName: (upper.name ?? "the floor above").toLowerCase() }),
-    aspect: SHEET.aspect, size, at: game.time.serverTime, launch: game.world.lastPlayed ?? null, by: game.user.id, pics, ...(queue ? { queue } : {}) };
+    aspect: SHEET.aspect, size, at: game.time.serverTime, launch: game.world.lastPlayed ?? null, by: game.user.id, pics, ...(queue ? { queue } : {}),
+    ...(attempt > 1 ? { attempt, ...(best ? { best } : {}) } : {}) };   /* test build 4: a sheet asked again after the painter strayed outside the placeholders */
   await scene.update({ [`flags.${ID}.paint`]: foundry.data.operators.ForcedReplacement.create(ask) });
   return seq;
 }
@@ -121,27 +153,70 @@ export async function afterStairs(scene) {
   try {
     const st = scene.getFlag(ID, FLAG), place = st?.model, flight = place?.stairs?.find(f => f.id === p.stairs);
     if (!flight) return null;
-    const cu = closeUp(flight), painted = await load(p.path), out = [];
-    for (const [i, pic] of (p.pics ?? []).entries()) {
-      /* the floor's picture now (another flight may have changed it since the sheet was cut) */
-      const src = shown(scene, pic.floor), img = await load(src), s = img.width / place.cols;
-      const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const g = c.getContext("2d"); g.drawImage(img, 0, 0);
-      /* the close-up, turned back, on a layer the size of the picture, then faded at its edges and laid on */
-      const layer = document.createElement("canvas"); layer.width = img.width; layer.height = img.height; const l = layer.getContext("2d");
-      l.imageSmoothingQuality = "high";
-      const sheetToPic = invert(toSheet(cu, s, i)), fromPainted = [SHEET.w / painted.width, 0, 0, SHEET.h / painted.height, 0, 0];   /* Google stretches the sheet a little out of 4:5 (review 2) */
-      l.setTransform(...compose(fromPainted, sheetToPic)); l.drawImage(painted, 0, 0); l.setTransform(1, 0, 0, 1, 0, 0);
-      const pb = pasteBox(flight), f = FEATHER * s, bx = pb.x * s, by = pb.y * s, bw = pb.w * s, bh = pb.h * s;
-      const mask = document.createElement("canvas"); mask.width = img.width; mask.height = img.height; const m = mask.getContext("2d");
-      m.filter = `blur(${Math.max(1, f / 2)}px)`; m.fillStyle = "#000"; m.fillRect(bx + f, by + f, bw - 2 * f, bh - 2 * f);
-      l.globalCompositeOperation = "destination-in"; l.drawImage(mask, 0, 0);
-      g.drawImage(layer, 0, 0);
-      out.push({ floor: pic.floor, path: await upload(await blobOf(c), `${scene.id}-${pic.floor}-stairs-${p.seq}.jpg`) });
+    /* the same GM on a second page may have gone on meanwhile: only the page whose ask is still the scene's ask acts (review, test build 4) */
+    const still = () => scene.getFlag(ID, "paint")?.seq === p.seq;
+    let painted = await load(p.path), kept = p.path, spill = null;
+    /* test build 4: did the painter stay inside the placeholders? A sheet that strayed is asked again; the best of the tries is laid on.
+       A measure that fails never holds the stairs up. */
+    let now = null;
+    try { now = spillOf(await shrunk(await load(p.src)), await shrunk(painted)); } catch (e) { console.warn(`${ID} | the stairs' check`, e); }
+    const attempt = p.attempt ?? 1;
+    /* a try that can't be measured counts as worse than an earlier one that was */
+    const best = p.best && (!now || p.best.worst <= now.worst) ? p.best : now ? { path: p.path, worst: now.worst, attempt } : null;
+    if (best) {
+      /* a sheet found long after (a page away) isn't paid for again; both clocks must say it is new (the answering page's and the server's) */
+      const age = game.time.serverTime - (p.doneAt ?? 0), fresh = Date.now() - (p.done ?? 0) < 3600e3 && age >= 0 && age < 3600e3;
+      if (best.worst > SPILL.limit && attempt < TRIES && fresh) {
+        if (!still()) return null;
+        /* an ask that can't be sent doesn't lose the flight: the best sheet so far is laid on */
+        try { await requestStairs(scene, flight.id, { size: p.size, queue: p.queue ?? null, attempt: attempt + 1, best }); return { again: true, attempt: attempt + 1, worst: best.worst }; }
+        catch (e) { if (!still()) return null; console.warn(`${ID} | the stairs asked again`, e); }
+      }
+      if (best.path !== p.path) { painted = await load(best.path); kept = best.path; }
+      spill = { worst: best.worst, limit: SPILL.limit, tries: attempt, kept: best.attempt ?? attempt, ...(now ? { this: now.worst } : {}) };
     }
-    /* both floors' pictures are made and uploaded before either level changes, so the two floors never disagree (review) */
-    const ups = out.map(o => { const level = levelOf(scene, o.floor); return { _id: level.id, background: { ...level.toObject().background, src: `${o.path}?v=${p.seq}` } }; });
-    await scene.updateEmbeddedDocuments("Level", ups);
-    await scene.update({ [`flags.${ID}.paint.placed`]: out, ...Object.fromEntries(out.map(o => [`flags.${ID}.${FLAG}.floors.${o.floor}.stairs`, o.path])) });
-    return { placed: out };
+    if (!still()) return null;
+    return await lay(scene, p, flight, painted, kept, spill);
   } finally { placing.delete(k); }
+}
+
+/** On the asking GM's page, when a flight asked again failed at the painter (or was never answered): the best sheet of the earlier tries,
+    already painted and paid for, is laid on. Returns what it did, or null when there is nothing of this page's to lay. */
+export async function layBest(scene) {
+  const p = scene.getFlag(ID, "paint"), k = `${scene.id}|${p?.seq}`;
+  if (p?.state !== "failed" || !p.stairs || !p.best?.path || p.placed || p.by !== game.user.id || placing.has(k)) return null;
+  placing.add(k);
+  try {
+    const flight = scene.getFlag(ID, FLAG)?.model?.stairs?.find(f => f.id === p.stairs);
+    if (!flight) return null;
+    const painted = await load(p.best.path);
+    if (scene.getFlag(ID, "paint")?.seq !== p.seq) return null;
+    return await lay(scene, p, flight, painted, p.best.path, { worst: p.best.worst, limit: SPILL.limit, tries: p.attempt ?? 1, kept: p.best.attempt ?? 1 });
+  } finally { placing.delete(k); }
+}
+
+/** Lays a painted sheet's two close-ups on their floors' pictures, uploads them and shows them on their levels. */
+async function lay(scene, p, flight, painted, kept, spill) {
+  const place = scene.getFlag(ID, FLAG)?.model, cu = closeUp(flight), out = [];
+  for (const [i, pic] of (p.pics ?? []).entries()) {
+    /* the floor's picture now (another flight may have changed it since the sheet was cut) */
+    const src = shown(scene, pic.floor), img = await load(src), s = img.width / place.cols;
+    const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const g = c.getContext("2d"); g.drawImage(img, 0, 0);
+    /* the close-up, turned back, on a layer the size of the picture, then faded at its edges and laid on */
+    const layer = document.createElement("canvas"); layer.width = img.width; layer.height = img.height; const l = layer.getContext("2d");
+    l.imageSmoothingQuality = "high";
+    const sheetToPic = invert(toSheet(cu, s, i)), fromPainted = [SHEET.w / painted.width, 0, 0, SHEET.h / painted.height, 0, 0];   /* Google stretches the sheet a little out of 4:5 (review 2) */
+    l.setTransform(...compose(fromPainted, sheetToPic)); l.drawImage(painted, 0, 0); l.setTransform(1, 0, 0, 1, 0, 0);
+    const pb = pasteBox(flight), f = FEATHER * s, bx = pb.x * s, by = pb.y * s, bw = pb.w * s, bh = pb.h * s;
+    const mask = document.createElement("canvas"); mask.width = img.width; mask.height = img.height; const m = mask.getContext("2d");
+    m.filter = `blur(${Math.max(1, f / 2)}px)`; m.fillStyle = "#000"; m.fillRect(bx + f, by + f, bw - 2 * f, bh - 2 * f);
+    l.globalCompositeOperation = "destination-in"; l.drawImage(mask, 0, 0);
+    g.drawImage(layer, 0, 0);
+    out.push({ floor: pic.floor, path: await upload(await blobOf(c), `${scene.id}-${pic.floor}-stairs-${p.seq}.jpg`) });
+  }
+  /* both floors' pictures are made and uploaded before either level changes, so the two floors never disagree (review) */
+  const ups = out.map(o => { const level = levelOf(scene, o.floor); return { _id: level.id, background: { ...level.toObject().background, src: `${o.path}?v=${p.seq}` } }; });
+  await scene.updateEmbeddedDocuments("Level", ups);
+  await scene.update({ [`flags.${ID}.paint.placed`]: out, ...(spill ? { [`flags.${ID}.paint.spill`]: spill } : {}), ...Object.fromEntries(out.map(o => [`flags.${ID}.${FLAG}.floors.${o.floor}.stairs`, o.path])) });
+  return { placed: out, spill, kept };
 }
