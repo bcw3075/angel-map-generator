@@ -18,6 +18,7 @@ Painted stairs that line up and match: each flight is painted again close up, bo
 - The bridge paints it like any ask; `answer` keeps the path and touches no level. On the asking GM's page `afterStairs` maps each painted close-up back through the inverse of the same transform (`toSheet`, `invert`, `compose`), fades its outer `FEATHER` (0.14 of a square), lays it on that floor's current picture, uploads the result and shows it on the floor's level; `flags.<id>.place.floors.<floor>.stairs` keeps the path. Then the next flight. A failed flight leaves the floors with their own painted stairs and the next flight is still sent; a sheet that came back while the page was away is laid when it loads (`checkLeftovers`).
 - The API: `api.paint.stairs(scene, flightId)` paints one flight again by hand; `api.paint.placeStairs(scene)` lays a sheet that came back.
 - Note for anyone extending it: a module that exports a function named `then` makes its namespace a thenable, and `import()` of it hangs or throws; the combiner is called `compose`.
+- The floor paintings are made without stairs (writer.md, `paintPhoto`): on the first test house a flight Google painted two rows deep left a ghost of planks beside its stairwell that the close-up kept, one square off its rectangle.
 
 ## Checks
 - (st-1) {unit} Every way a flight can face (foot west, east, north, south): the foot square lands at the placeholder's left, the top step at its right, the close-up fills its panel exactly, and the way back is exact; a level flight with its foot to the north is refused; the sheet is 4:5.

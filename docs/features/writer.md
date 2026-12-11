@@ -20,6 +20,7 @@ The Foundry writer: a place becomes a scene with its walls, doors, windows, ligh
 - 0.4.0: every floor is photographed before anything is made; each floor's walls and lights are created with `levels: [its level]` (lights also at the floor's elevation); `regions` for `place.stairs` (shape a rectangle by its top-left corner, `levels` both floors, elevation from the lower floor's to the top of the upper, behaviour `changeLevel`, flag `gen` the stair id); the flag `floors.<id>.level` names each floor's level and `levelOf(scene, floorId)` finds it (the scene's only level for a building of one floor or one built before 0.4.0). With Paint, `flags.<id>.queue` holds the floors still to paint `{ floors, size, by }`.
 - Runs on a GM page that can upload (the bridge's own page can't).
 - 0.4.1: a build with Paint ticked and more than one floor queues every flight after the floors (`queue.stairs`), for the close-up pass (stairs.md).
+- 0.4.1: with painting on, a floor with stairs is also photographed without them (`paintPhoto`, place.mjs `forPainter`); `requestPaint` sends that one, with a prompt and a look that don't name the stairs, so the floor painting has no stairs to stray (the close-up pass adds them). The map shows the photograph with its stairs until the painting comes.
 
 ## Checks
 - (wr-1) {live} The button builds the scene as GM (Angel) with the photograph, 5 door leaves (the smithy's front door two), 11 windows and 4 lights (candles dim 10 ft, forge and hearth 20/40); the scene is in the "Angel's Map Generator" folder; nothing of the GM's is touched.

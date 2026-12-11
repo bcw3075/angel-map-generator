@@ -362,6 +362,9 @@ export function roomInventory(floor, pad, { short = false } = {}) {
 
 /** The floor most of a floor's rooms have. */
 const mainFloor = floor => { const n = {}; for (const r of floor.rooms) n[r.floor] = (n[r.floor] ?? 0) + r.w * r.h; return Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0]; };
+/** A floor as the painter sees it (0.4.1): without its stairs and stairwells, which are painted afterwards in close-ups (stairs.mjs), so the
+    floor painting has no stairs of its own to stray off their squares (the 0.4.1 test house: a flight's ghost left a square beside its well). */
+export const forPainter = floor => floor.pieces.some(p => p.stair) ? { ...floor, pieces: floor.pieces.filter(p => !p.stair) } : floor;
 export const PROMPT_MAX = 8000;   /* the bridge cuts a prompt at 8,000 characters */
 export function paintPrompt(place, floor = place.floors[0], opts = {}) {
   const long = promptText(place, floor, opts);

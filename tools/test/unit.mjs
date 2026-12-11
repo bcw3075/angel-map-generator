@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { doorColour, DOOR_FALLBACK } from "../../scripts/doors.mjs";
-import { standing, testSmithy, segments, problems, foundryWalls, foundryLights, paintPrompt, aspectOf, wallOf, placementProblems, deadSpace, whereIn, padTo, useZones, fixPrompt, roomInventory, DOOR_TEXTURE, roomAt } from "../../scripts/place.mjs";
+import { forPainter, standing, testSmithy, segments, problems, foundryWalls, foundryLights, paintPrompt, aspectOf, wallOf, placementProblems, deadSpace, whereIn, padTo, useZones, fixPrompt, roomInventory, DOOR_TEXTURE, roomAt } from "../../scripts/place.mjs";
 import { bareSquares, judgePixels, needsRepaint, bareWords, fixSpots, SAMPLE, LIMITS, lookPrompt, judgeLook, lookSpots, LOOK, pieceNamed, changedPieces, CHANGE } from "../../scripts/check.mjs";
 import { stageOf, doneWords, EXPECT } from "../../scripts/progress.mjs";
 import { KINDS, kindOf } from "../../scripts/catalog.mjs";
@@ -547,7 +547,10 @@ t("st-2 the stairs prompt says the direction, the steps and the railing, and eve
   assert.match(w, /rises from left to right/); assert.match(w, new RegExp(`Exactly ${STEPS} steps`)); assert.match(w, /turned balusters/); assert.match(w, /it stays open, with no railing/);
   assert.match(w, /becomes plain floor/); assert.ok(w.length < 4000);
   assert.match(stairsPrompt({ material: "stone" }), /stone staircase/);
-  assert.equal(materialOf({ label: "a flight of stone steps going up to the ground floor" }), "stone"); assert.equal(materialOf({ label: "a wooden staircase" }), "wood");
+  assert.equal(materialOf({ label: "a flight of stone steps going up to the ground floor" }), "stone");
+  /* the painter's floor has no stairs, so the floor painting can't stray them; its prompt says nothing of stairs; a floor with none is the same object */
+  { const h = placeFromBrief({ kind: "house", size: "medium", means: "comfortable", seed: 2, upper: 2, cellar: true }), up = h.floors.find(f => f.id === "upper"), bare = forPainter(up);
+    assert.ok(up.pieces.some(q => q.stair) && !bare.pieces.some(q => q.stair)); assert.doesNotMatch(paintPrompt(h, bare), /staircase|stairwell/i); assert.equal(forPainter(placeFromBrief({ kind: "house", size: "medium", means: "humble", seed: 1 }).floors[0]).pieces.length, placeFromBrief({ kind: "house", size: "medium", means: "humble", seed: 1 }).floors[0].pieces.length); } assert.equal(materialOf({ label: "a wooden staircase" }), "wood");
   for (const b of [{ kind: "house", size: "medium", means: "comfortable", seed: 2, upper: 2, cellar: true }, { kind: "smithy", size: "medium", means: "common", seed: 1, upper: 1, cellar: true }, { kind: "shop", size: "large", means: "grand", seed: 3, upper: 2, cellar: true }]) {
     const p = placeFromBrief(b);
     for (const f of p.stairs) { const cu = closeUp(f); assert.ok(cu.box.x >= 0 && cu.box.y >= 0 && cu.box.x + cu.box.w <= p.cols && cu.box.y + cu.box.h <= p.rows, `${b.kind} ${f.id} close-up inside the map`); }

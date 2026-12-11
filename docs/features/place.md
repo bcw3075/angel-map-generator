@@ -24,6 +24,7 @@ The place model: a built place as plain data, and everything derived from it (wa
 - `aspectOf` picks the image model's ratio nearest the map's; `padTo` pads the picture to it (`{ aspect, cols, rows, ox, oy }` in squares) and the painting is cropped back after (check.mjs `loadCropped`).
 
 - 0.3.0: `deadSpace` skips a hallway (a room for walking), and counts a wall square in another piece's clear floor as in use (no filler could take it). `paintPrompt` gives a large building's piece list in the short form, "(34%, 56%)", with one line saying what it means, when the long form would pass `PROMPT_MAX - 200` (the bridge cuts at 8,000 characters); a building that fits keeps the long form word for word.
+- 0.4.1: `forPainter(floor)` is the floor without its stair pieces, for the painter's photograph, prompt and look (stairs.md).
 
 ## How it works, 0.4.0
 - `problems(place, floor)` enters the ground floor from outside and needs a front door there; a cellar or upper floor is entered from its stair squares (and has no stairs to it is a problem), and each flight of `place.stairs` must have its piece on this floor on the same squares with its use side in a room. Walk pieces (stairs) count as no obstacle in the room-to-fight count.
