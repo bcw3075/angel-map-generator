@@ -893,4 +893,21 @@ t("fi-5 every brief, with floors: no door's squares slowed or blocked, every roo
     } } });
   assert.ok(n > 300, `${n} floors`);
 });
+t("pl-10 the prompt counts the chimneys, says where each stands and forbids any other; a cellar says nothing of chimneys", () => {
+  let seen = 0;
+  for (const kind of ["house", "shop", "smithy"]) for (let seed = 1; seed <= 4; seed++) {
+    const p = placeFromBrief({ kind, size: "medium", means: "comfortable", seed, cellar: true, upper: 1 });
+    for (const f of p.floors) {
+      const pr = paintPrompt(p, f), n = f.pieces.filter(q => q.kind === "chimney").length;
+      if (f.outside === "earth") { assert.doesNotMatch(pr, /- Chimneys:/, `${kind} ${seed} ${f.id}: a cellar names no chimney`); continue; }
+      if (n) { seen++; const m = pr.match(/- Chimneys: exactly (\w+)(, each rising from the ground past this floor)?: (.*)\. No other chimney or stone stack anywhere\./);
+        assert.ok(m, `${kind} ${seed} ${f.id}: the Chimneys line`); assert.equal(m[1], ["zero", "one", "two", "three"][n] ?? String(n));
+        assert.equal(!!m[2], f.outside === "below", `${kind} ${seed} ${f.id}: an upper floor's stack rises past it`);
+        assert.equal((m[3].match(/chimney \(\d+%/g) ?? []).length, n, `${kind} ${seed} ${f.id}: each chimney's place`);
+        assert.equal((pr.match(/chimney/gi) ?? []).length, n + 2, `${kind} ${seed} ${f.id}: no chimney said anywhere else`); }
+      else assert.match(pr, /- Chimneys: none; paint no chimney or stone stack\./);
+    }
+  }
+  assert.ok(seen > 10, `floors with a chimney (${seen})`);
+});
 console.log(`unit: ${n} passed`);

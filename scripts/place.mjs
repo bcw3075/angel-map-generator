@@ -396,14 +396,19 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
   /* 0.5.1: the yard's pieces (yard.mjs) are said with where the render shows them, like the rooms' (several of one label as one entry);
      a chimney or woodpile hard against the building still by its wall */
   const pcOut = p => [Math.round(100 * (pad.ox + p.x + p.w / 2) / pad.cols), Math.round(100 * (pad.oy + p.y + p.h / 2) / pad.rows)];
-  const outs = floor.pieces.filter(p => !p.on && !p.part && !floor.rooms.some(r => roomAt(floor, p.x + p.w / 2, p.y + p.h / 2) === r)), grouped = new Map();
+  const outs = floor.pieces.filter(p => !p.on && !p.part && !floor.rooms.some(r => roomAt(floor, p.x + p.w / 2, p.y + p.h / 2) === r)), grouped = new Map(), chimneys = [];
   /* 0.5.2 live: told only in the season line that the flower bed is bare, Google still painted it in bloom in winter; so the bed's and the
      garden's own entry says it too */
   const wintry = place.yard?.season === "winter" || place.yard?.season === "snow";
   const yardLabel = p => wintry && (p.kind === "flowers" || p.kind === "garden") ? `${p.label}, bare for the winter: dug earth, nothing growing and no flowers` : p.label;
   for (const p0 of outs) { const p = { ...p0, label: yardLabel(p0) }, cx = p.x + p.w / 2, cy = p.y + p.h / 2, side = cx <= bx0 + 0.3 ? "left" : cx >= bx1 - 0.3 ? "right" : cy <= by0 + 0.3 ? "top" : "bottom";
+    const [x, y] = pcOut(p), at = short ? `${x}%, ${y}%` : `${x}% across, ${y}% down`;
+    /* 0.6.1: a chimney said only by its wall let Google paint a second stack on that wall (Rhea, 2026-12-11, 10:47 PM: "I definitely don't like
+       that 2nd chimney"): each is said once, with its place, in the prompt's own Chimneys line (not in the yard's list, which on an upper floor
+       is "far below"; review 0.6.1 #1), and by its wall only when it stands against one of this floor's walls (#2) */
+    if (p.kind === "chimney") { const wall = cx <= bx0 + 0.3 || cx >= bx1 - 0.3 || cy <= by0 + 0.3 || cy >= by1 - 0.3; chimneys.push(`${p.label} (${at}${wall ? `, against the outside of the ${side} wall` : ""})`); continue; }
     if (!p.id?.startsWith("yard-")) { grouped.set(Symbol(), `${p.label} against the outside of the building's ${side} wall`); continue; }
-    const [x, y] = pcOut(p), g = grouped.get(p.label) ?? { kind: p, at: [] }; g.at.push(short ? `${x}%, ${y}%` : `${x}% across, ${y}% down`); grouped.set(p.label, g); }
+    const g = grouped.get(p.label) ?? { kind: p, at: [] }; g.at.push(short ? `${x}%, ${y}%` : `${x}% across, ${y}% down`); grouped.set(p.label, g); }
   const outside = [...grouped.entries()].map(([k, v]) => typeof k === "symbol" ? v
     : v.at.length === 1 ? `${k} (${v.at[0]})` : `${k} (${v.kind.kind === "fence" ? `in ${count(v.at.length)} lengths` : `${count(v.at.length)} of them`}: ${v.at.join("; ")})`);   /* review 0.5.1 #1 */
   /* 0.5.2: on ground that isn't grass (a woodland floor, rock) the season's words speak of what grows there, not of grass (review 0.5.2 #4) */
@@ -419,6 +424,8 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
   const outsideLine = under ? "- Outside the walls: solid, dark packed earth (this floor is underground): no grass, no paths, no light, nothing else."
     : up ? `- Outside: open air. Far below, ${storeys > 1 ? `${count(storeys)} storeys` : "one storey"} down and a little darker, the yard's ${place.yard?.groundWords ? `ground (${place.yard.groundWords})` : "grass"} and dirt paths${roofs.length ? `; below this floor, ${roofs.join(" and ")}, shingled` : ""}${outside.length ? `; ${outside.join(", ")}` : ""}.`
     : `- Outside: ${place.yard?.groundWords ?? "grass"}, a dirt path to each outside doorway${outside.length ? `; in the yard, each once where the render shows it: ${outside.join(", ")}` : ""}.${season ? ` The season is ${season}.` : ""}`;
+  /* 0.6.1: the chimneys counted, each with its place, and no others (a cellar's prompt names none) */
+  const chimneyLine = under ? null : chimneys.length ? `- Chimneys: exactly ${count(chimneys.length)}${up ? ", each rising from the ground past this floor" : ""}: ${chimneys.join("; ")}. No other chimney or stone stack anywhere.` : "- Chimneys: none; paint no chimney or stone stack.";
   const stairs = floor.pieces.some(p => kindOf(p).shape === "stairs" || kindOf(p).shape === "stairwell");
   return [
     `Repaint this top-down render of ${which} (${place.condition ?? "lived in"}) as a finished, realistic painted fantasy battle map, seen straight from above with no perspective and no tilt.`,
@@ -432,6 +439,7 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     `The rooms and everything standing in them, each with the centre of where the render already shows it (percent of the picture from the left edge and from the top edge${short ? ", written (across, down)" : ""}). ${short ? `Every floor is ${FLOOR_WORDS[mainFloor(floor)] ?? mainFloor(floor)} unless a room says otherwise. ` : ""}This is the whole list. Paint each piece once, over its shape in the render, and nowhere else:`,
     ...roomLines,
     outsideLine,
+    ...(chimneyLine ? [chimneyLine] : []),
     ...(stairs ? ["Stairs: a staircase is painted as steps rising from its foot, each tread higher than the last (the lighter treads in the render are the higher ones). An open stairwell is a hole in the floor showing the steps going down into shadow, with a wooden railing round it except on the side where you step off."] : []),
     `Bare floor in the render is bare floor, and bare ${under ? "earth is bare earth" : "grass is bare grass"}. Paint nothing standing on the floor or the ground that is not in this list: no extra furniture, cabinets, crates, barrels or sacks. The only shadows are the small soft ones right under the listed pieces.`,
     ...(bare.length ? [`Last time something was painted on bare floor. These spots are bare floor with nothing on them: ${bare.join("; ")}.`] : []),
