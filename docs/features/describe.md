@@ -22,6 +22,9 @@ since: 0.3.0
 ## How it works, 0.4.0
 - The prompt offers `upper` (0, 1 or 2) and `cellar` (true or false) with what words mean them (two-storey or a loft is 1, three-storey 2; a basement or undercroft is a cellar); `readAnswer` keeps them only as the form has them and names them unread otherwise; the dialog sets the select and the checkbox and says the floors in its "Filled in" line. More than two upper floors is a note.
 
+## How it works, 0.7.0
+Claude's reading learns the crypt (its sizes in words, the tomb words by means), the ruin conditions (ruined, roofless or tumbledown is crumbling; mostly fallen is fallen), a crypt's states and its way in (`entrance`, read only for a crypt). A ruin has no upper floors and a crypt none and no cellar.
+
 ## Checks
 - (dc-1) {unit} The prompt names every kind, size, means and condition; an answer fills only values the form has (case ignored), names the rest, and refuses no building, an unknown kind, a fixed test building and a non-object.
 - (dc-2) {live} As Angel in PF2 Test, plain words typed in the dialog fill the four choices sensibly within seconds, with a short note when they ask for something the form can't do; Build then builds from the filled form.

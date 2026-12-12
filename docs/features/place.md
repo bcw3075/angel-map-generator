@@ -32,6 +32,9 @@ The place model: a built place as plain data, and everything derived from it (wa
 - `problems(place, floor)` enters the ground floor from outside and needs a front door there; a cellar or upper floor is entered from its stair squares (and has no stairs to it is a problem), and each flight of `place.stairs` must have its piece on this floor on the same squares with its use side in a room. Walk pieces (stairs) count as no obstacle in the room-to-fight count.
 - The paint prompt says which floor it is ("the upper floor of ..., seen from above with the roof taken off", "the cellar of ..."), what lies outside (the yard far below and the roofs just under the floor; solid dark earth), how stairs and a stairwell look, no windows when there are none, and in the short form says the commonest floor once; surfaces are listed once each.
 
+## How it works, 0.7.0
+Two new kinds of opening: `gap` (an empty doorway, a crypt's stone archway `arch`, a ruin's breach `broken`; a ruin's old doorway keeps `was: "door"`) and `stub` (a wall fallen to a low stub). `PASSABLE` (door, gap, stub) don't block the reachability walk; `WAY` (door, gap) count as doorways for placement. `foundryWalls` writes no wall for a gap and a no-block wall with Visioner's standard cover for a stub. A `sparse` floor skips the dead-space check. The paint prompt learns rock outside (a crypt), ruin wording (no roof, breaches, low walls, empty window holes, weeds), archways, no-doors floors and the crypt states' floors. New catalog kinds: rubble, sarcophagus, niches, altar, statue, pillar, urn, bones, brazier, pew, ossuary, ritual circle; a tomb keeps a third of its floor clear.
+
 ## Checks
 - (pl-10) {unit} The paint prompt counts each floor's chimneys, says where each stands and forbids any other; a floor with none says none; a cellar names none.
 - (pl-11) {live} A house with one hearth painted from the button in PF2 Test shows one chimney, where the model has it.

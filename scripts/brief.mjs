@@ -8,6 +8,12 @@
 import { furnish } from "./furnish.mjs";
 import { addFloors, carryChimneys, FLOOR_NAMES } from "./floors.mjs";
 import { dressYard } from "./yard.mjs";
+import { ruinPlace, RUIN } from "./ruin.mjs";
+import { cryptFromBrief, cryptShell } from "./crypt.mjs";
+/* a crypt's words by means, and its ways in (0.7.0; crypt.mjs re-exports them) */
+export const CRYPT_WORDS = { humble: "family tomb", comfortable: "village catacomb", grand: "noble family's crypt" };
+export const ENTRANCES = { house: "A tomb house above it (a chapel when grand)", none: "Just the crypt: steps up to the surface" };
+
 
 /* ---------- the room purposes a shell knows, as data ----------
    zone: who uses it (public: the way in; service: work and stores; private: sleeping; corridor: walking only).
@@ -27,7 +33,13 @@ export const ROOMS = {
   bedroom:  { zone: "private",  area: [25, 36], min: 5, floor: "planks", windows: 3, dead: true, label: "the bedroom" },
   corridor: { zone: "corridor", floor: "planks", windows: 0, label: "the hallway" },
   /* 0.4.0: under the building (floors.mjs); no windows, earth beyond its walls */
-  cellar:   { zone: "service",  area: [16, 260], min: 3, floor: "stone", windows: 0, label: "the cellar" }
+  cellar:   { zone: "service",  area: [16, 260], min: 3, floor: "stone", windows: 0, label: "the cellar" },
+  /* 0.7.0: a crypt's rooms (crypt.mjs lays them out itself; these give the brief's checks their shapes) */
+  passage:  { zone: "corridor", floor: "stone", windows: 0, long: 99, label: "the burial passage" },
+  tomb:     { zone: "private",  floor: "stone", windows: 0, long: 2.5, label: "a burial chamber" },
+  crypthall:{ zone: "public",   floor: "stone", windows: 0, long: 3, label: "the hall of the dead" },
+  tombhouse:{ zone: "public",   floor: "stone", windows: 0, label: "the tomb house" },
+  chapel:   { zone: "public",   floor: "stone", windows: 4, label: "the chapel" }
 };
 
 /* ---------- the kinds of building, as data ----------
@@ -61,14 +73,27 @@ export const BUILDINGS = {
       medium: { front: ["shop"], back: ["store", { purpose: "living", zone: "service", label: "the shopkeeper's main room (kitchen and hearth)" }, { purpose: "bedroom", label: "the shopkeeper's bedroom" }] },
       large: { front: ["shop"], hall: true, back: ["store", { purpose: "living", zone: "service", label: "the shopkeeper's main room (kitchen and hearth)" }, { purpose: "bedroom", label: "the shopkeeper's bedroom" }, "bedroom"] }
     }
+  },
+  /* 0.7.0 (crypt.mjs): underground; its own layout, not strips. `crypt` marks it; `rooms` says what each size holds, for "describe it" */
+  crypt: {
+    label: "Crypt", crypt: true, words: CRYPT_WORDS,
+    rooms: { small: "a burial passage, two burial chambers and a burial hall", medium: "a burial passage, four burial chambers and a burial hall", large: "two burial passages, seven burial chambers (one under the hall) and a great burial hall" }
   }
 };
 export const SIZES = { small: "Small", medium: "Medium", large: "Large" };
 /* means: where in each room's size range it falls, and how many windows (a glazed window costs money) */
 export const MEANS = { humble: { label: "Humble", area: [0.05, 0.4], windows: 0.8 }, comfortable: { label: "Comfortable", area: [0.35, 0.7], windows: 1 }, grand: { label: "Grand", area: [0.65, 1], windows: 1.3 } };
-/* condition: kept and worn places are lived in (lights lit); an abandoned one is dark and cold. Ruins (gaps and rubble) come with the ruins kind. */
-export const CONDITIONS = { kept: { label: "Kept and lived in", words: "kept and lived in", lived: true }, worn: { label: "Worn but lived in", words: "worn, patched and lived in", lived: true },
-  abandoned: { label: "Abandoned", words: "abandoned for years: dust, cobwebs, cold hearths and no lamps lit", lived: false } };
+/* condition: kept and worn places are lived in (lights lit); an abandoned one is dark and cold. 0.7.0: a ruin, crumbling or fallen (ruin.mjs),
+   for every building; a crypt's own states, tended and defiled (crypt.mjs), with abandoned shared. `for`: which kinds it fits. */
+export const CONDITIONS = { kept: { label: "Kept and lived in", words: "kept and lived in", lived: true, for: "building" },
+  worn: { label: "Worn but lived in", words: "worn, patched and lived in", lived: true, for: "building" },
+  abandoned: { label: "Abandoned", words: "abandoned for years: dust, cobwebs, cold hearths and no lamps lit", lived: false, for: "both" },
+  crumbling: { label: "Crumbling ruin (roof gone, walls breached)", words: RUIN.crumbling.words, lived: false, ruin: "crumbling", for: "building" },
+  fallen: { label: "Fallen ruin (low broken walls)", words: RUIN.fallen.words, lived: false, ruin: "fallen", for: "building" },
+  tended: { label: "Tended (a crypt: candles lit)", words: "tended: swept clean, candles and braziers lit", lived: true, for: "crypt" },
+  defiled: { label: "Defiled (a crypt: cultists or the risen dead)", words: "defiled: tombs broken open, bones scattered, lit by a cold green-blue flame", lived: true, for: "crypt" } };
+/* a crypt's words for abandoned: no hearths in a tomb */
+const CRYPT_ABANDONED = "abandoned for years: thick dust, cobwebs, cold braziers and no light at all";
 export const YARD = 3;   /* squares of yard round the building (0.5.1: was 2; 4 made the widest building 32 squares, past the 30 a 2K painting holds sharp): chimneys, the paths and the yard's pieces stand there (yard.mjs), and a fight can step outside */
 
 function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
@@ -79,10 +104,20 @@ const ORD = ["", "", "second ", "third ", "fourth ", "fifth "];
     (a medium size). */
 export function normalBrief(b = {}) {
   const pick = (v, table, dflt = Object.keys(table)[0]) => (Object.hasOwn(table, v) ? v : dflt);
-  return { kind: pick(b.kind, BUILDINGS), size: pick(b.size, SIZES, "medium"), means: pick(b.means, MEANS), condition: pick(b.condition, CONDITIONS),
+  const out = { kind: pick(b.kind, BUILDINGS), size: pick(b.size, SIZES, "medium"), means: pick(b.means, MEANS), condition: pick(b.condition, CONDITIONS),
     seed: Math.max(1, Math.round(Number(b.seed) || 1)),
     /* 0.4.0: floors above the ground floor (0 to 2) and a cellar */
     upper: Math.max(0, Math.min(2, Math.round(Number(b.upper) || 0))), cellar: b.cellar === true || b.cellar === "true" || b.cellar === "on" };
+  /* 0.7.0: a crypt takes a crypt's state (kept or worn is tended, a ruin abandoned), the way in, and no floors of a building; a building
+     takes a building's condition (tended is kept, defiled abandoned); a ruin's upper floors fell in */
+  if (BUILDINGS[out.kind].crypt) {
+    if (CONDITIONS[out.condition].for === "building") out.condition = CONDITIONS[out.condition].lived ? "tended" : "abandoned";
+    out.entrance = Object.hasOwn(ENTRANCES, b.entrance) ? b.entrance : "house"; out.upper = 0; out.cellar = false;
+  } else {
+    if (CONDITIONS[out.condition].for === "crypt") out.condition = out.condition === "tended" ? "kept" : "abandoned";
+    if (CONDITIONS[out.condition].ruin) out.upper = 0;
+  }
+  return out;
 }
 
 /* ---------- 1. the rooms' sizes and the strips ---------- */
@@ -244,7 +279,9 @@ const PARENTS = { corridor: ["public"], service: ["corridor", "service", "public
 /** Lays out a brief as a shell: { schema, id, name, kind, condition, cols, rows, yard, brief, floors: [one floor with rooms, walls,
     openings, no pieces yet] }. Throws in plain words when no layout fits (never expected: the unit tests try every brief). */
 export function shellFromBrief(input) {
-  const brief = normalBrief(input), rand = rng(hashOf(`${brief.kind}|${brief.size}|${brief.means}|${brief.seed}`));
+  const brief = normalBrief(input);
+  if (BUILDINGS[brief.kind].crypt) return Object.assign(cryptShell(brief), cryptNames(brief));
+  const rand = rng(hashOf(`${brief.kind}|${brief.size}|${brief.means}|${brief.seed}`));
   const R = roomList(brief, rand), fp = footprint(R, rand);
   if (!fp) throw new Error(`No layout fits a ${brief.size} ${BUILDINGS[brief.kind].words[brief.means]}.`);
   const X0 = YARD, Y0 = YARD, hallD = R.hall ? 2 : 0, D = fp.d1 + fp.d2 + hallD;
@@ -365,8 +402,10 @@ export function shellFromBrief(input) {
      so both are furnished alike) */
   /* the size word only once: a grand shop's words already start "large town..." (test build 2 named one "large large town") */
   /* 0.4.2: a place left for years isn't "well-kept" (seen live: "Abandoned large well-kept general goods shop"), in its name or in the painter's words */
-  const size = SIZES[brief.size].toLowerCase(), kindWords = brief.condition === "abandoned" ? B.words[brief.means].replace(/^well-kept /, "") : B.words[brief.means];
-  const words = `${brief.condition === "abandoned" ? "abandoned " : ""}${kindWords.startsWith(`${size} `) ? "" : `${size} `}${kindWords}`;
+  /* 0.7.0: a ruin is named so ("crumbling ruin of a small village house") */
+  const C = CONDITIONS[brief.condition], size = SIZES[brief.size].toLowerCase(), kindWords = !C.lived ? B.words[brief.means].replace(/^well-kept /, "") : B.words[brief.means];
+  const core = `${kindWords.startsWith(`${size} `) ? "" : `${size} `}${kindWords}`;
+  const words = C.ruin ? `${C.ruin} ruin of a ${core}` : `${brief.condition === "abandoned" ? "abandoned " : ""}${core}`;
   /* 0.4.0: the floors are said in the name ("with a cellar and two upper floors") */
   const fl = [brief.cellar ? "a cellar" : "", brief.upper === 1 ? "an upper floor" : brief.upper === 2 ? "two upper floors" : ""].filter(Boolean).join(" and ");
   const shell = { schema: 2, id: `brief-${brief.kind}-${brief.size}-${brief.means}-${brief.seed}`, name: `${words[0].toUpperCase()}${words.slice(1)}${fl ? ` with ${fl}` : ""} (layout ${brief.seed})`,
@@ -377,9 +416,24 @@ export function shellFromBrief(input) {
   return shell;
 }
 
-/** A whole place from a brief: the shell, furnished, and dark and cold when abandoned (no lights, no glowing fires). */
+/** A crypt's name and the painter's words (0.7.0). */
+function cryptNames(brief) {
+  const what = `${SIZES[brief.size].toLowerCase()} ${CRYPT_WORDS[brief.means]}`, state = brief.condition === "abandoned" ? "abandoned" : brief.condition;
+  const above = brief.entrance === "house" ? (brief.means === "grand" ? " under its chapel" : " under its tomb house") : "";
+  return { id: `brief-crypt-${brief.size}-${brief.means}-${brief.seed}-${brief.entrance}`, name: `${state[0].toUpperCase()}${state.slice(1)} ${what}${above} (layout ${brief.seed})`,
+    kind: `${what}${above}`, condition: brief.condition === "abandoned" ? CRYPT_ABANDONED : CONDITIONS[brief.condition].words, brief };
+}
+
+/** A whole place from a brief: the shell, furnished, and dark and cold when abandoned (no lights, no glowing fires). 0.7.0: a ruin's walls
+    broken and its furniture wrecked (ruin.mjs); a crypt by its own engine (crypt.mjs), its tomb house's yard dressed as any. */
 export function placeFromBrief(input, { land = null } = {}) {
-  const brief = normalBrief(input), place = carryChimneys(furnish(shellFromBrief(brief), { seed: brief.seed }));
+  const brief = normalBrief(input);
+  if (BUILDINGS[brief.kind].crypt) {
+    const place = cryptFromBrief(brief, cryptNames(brief));
+    return place.yard ? dressYard(place, land) : place;
+  }
+  const place = carryChimneys(furnish(shellFromBrief(brief), { seed: brief.seed }));
+  place.lived = CONDITIONS[brief.condition].lived;
   if (!CONDITIONS[brief.condition].lived) for (const f of place.floors) {
     f.lights = [];
     for (const p of f.pieces) if (p.glow) { delete p.glow; p.label = `${p.label.replace(/ with .*$/, "")}, cold`; }
@@ -392,7 +446,8 @@ export function placeFromBrief(input, { land = null } = {}) {
   }
   /* 0.5.1: the yard round it (an abandoned one's pieces broken and overgrown, its lanterns dark); 0.5.2: tied to a spot, it matches
      Survey Sheet's read of the land there (`land`, the place's own size, centred on it) */
-  return dressYard(place, land);
+  dressYard(place, land);
+  return CONDITIONS[brief.condition].ruin ? ruinPlace(place, CONDITIONS[brief.condition].ruin, brief.seed) : place;
 }
 
 /** Food words turned to what years of neglect leave (0.4.2): rotted roots and fruit, mouldy grain, spoiled meat and fish, a crust gone green,
@@ -416,15 +471,17 @@ export function briefProblems(place) {
   return place.floors.flatMap(f => floorProblems(f).map(b => (place.floors.length > 1 ? `${f.name}: ${b}` : b)));
 }
 function floorProblems(f) {
-  const bad = [], rooms = f.rooms, doors = f.openings.filter(o => o.kind === "door"), ground = (f.elev ?? 0) === 0;
+  const bad = [], rooms = f.rooms, doors = f.openings.filter(o => o.kind === "door"), ground = (f.elev ?? 0) === 0 && f.entry !== "stairs";
   const roomsAt = o => rooms.filter(r => sqOf(o).some(s => { const [x, y] = s.split(",").map(Number); return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; }));
   for (const r of rooms) {
-    if (r.purpose !== "corridor" && Math.min(r.w, r.h) < 3) bad.push(`${r.label} is narrower than 3 squares.`);
+    if (ROOMS[r.purpose]?.zone !== "corridor" && Math.min(r.w, r.h) < 3) bad.push(`${r.label} is narrower than 3 squares.`);
     if (!aspectOk(r, r.w, r.h)) bad.push(`${r.label} is more than twice as long as it is wide.`);
     const inside = doors.filter(o => roomsAt(o).length === 2 && roomsAt(o).includes(r));
     if (ROOMS[r.purpose]?.dead && inside.length > 1) bad.push(`${r.label} is walked through (${inside.length} inside doors); it should be a dead end.`);
   }
-  if (ground && rooms.filter(r => r.purpose !== "corridor").length >= 3 && !doors.some(o => !o.front && roomsAt(o).length === 1)) bad.push("A building of three rooms or more has no back door.");
+  /* 0.7.0: a ruin's doorways are empty gaps, so its back doorway is a gap */
+  const ways = f.openings.filter(o => o.kind === "door" || (o.kind === "gap" && o.was === "door"));
+  if (ground && rooms.filter(r => r.purpose !== "corridor").length >= 3 && !ways.some(o => !o.front && roomsAt(o).length === 1)) bad.push("A building of three rooms or more has no back door.");
   const seen = new Map();
   for (const o of doors) for (const s of sqOf(o)) { if (seen.has(s) && seen.get(s) !== (o.pair ?? o)) bad.push(`Two doors open into the square ${s}.`); seen.set(s, o.pair ?? o); }
   return bad;

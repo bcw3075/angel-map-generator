@@ -72,7 +72,7 @@ export function judgePixels(place, floor, px, S = SAMPLE) {
   for (const q of inRun) q.run = true;
   /* doors and windows: the opening's strip against the solid wall next to it on the same run */
   const segs = segments(floor), looks = [];
-  for (const s of segs.filter(x => x.type !== "wall")) {
+  for (const s of segs.filter(x => x.type === "door" || x.type === "window")) {   /* 0.7.0: not a ruin's breaches and stubs, nor a crypt's archways */
     const horiz = s.a[1] === s.b[1], x0 = Math.min(s.a[0], s.b[0]), y0 = Math.min(s.a[1], s.b[1]), t = 0.14;
     const box = horiz ? { x: x0 + 0.2, y: y0 - t, w: Math.abs(s.b[0] - s.a[0]) - 0.4, h: 2 * t } : { x: x0 - t, y: y0 + 0.2, w: 2 * t, h: Math.abs(s.b[1] - s.a[1]) - 0.4 };
     /* the solid wall touching this opening on the same run, sampled over its square next to the opening */

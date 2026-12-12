@@ -5,6 +5,7 @@ import { testSmithy, problems, paintPrompt, PROMPT_MAX } from "./place.mjs";
 import { furnish, furnishProblems, smithyShell, houseShell, shopShell } from "./furnish.mjs";
 import { buildPlace, requestPaint } from "./writer.mjs";
 import { placeFromBrief, shellFromBrief, briefProblems, normalBrief, BUILDINGS as KINDS, SIZES, MEANS, CONDITIONS } from "./brief.mjs";
+import { ENTRANCES } from "./crypt.mjs";
 import { track, trackAll, forget, local } from "./progress.mjs";
 import { requestStairs, afterStairs } from "./stairs.mjs";
 import { pending, answer, noticePaint, showPhoto, expireAsks, afterPaint, checkLeftovers, grantMore, liveGrant, requestLook, lookAnswer, paintNext } from "./paint.mjs";
@@ -56,7 +57,9 @@ const BUILDINGS = {
 /* the dialog (0.3.0, the shell from a brief): what kind of building, how big, the owner's means, its condition and a layout number; the
    0.2.0 fixed buildings stay at the foot of the list for comparison. Each choice keeps its last value on this page, so a second build
    with the next layout number is one change and a press. */
-let lastBrief = { kind: "house", size: "medium", means: "humble", condition: "kept", seed: 1, upper: 0, cellar: false, paint: true, stand: "none" };
+let lastBrief = { kind: "house", size: "medium", means: "humble", condition: "kept", entrance: "house", seed: 1, upper: 0, cellar: false, paint: true, stand: "none" };
+/* 0.7.0: the conditions in two groups, a building's and a crypt's (abandoned fits both) */
+const conditionOptions = at => [["building", "For a building"], ["crypt", "For a crypt"]].map(([k, l]) => `<optgroup label="${l}">${opt(Object.fromEntries(Object.entries(CONDITIONS).filter(([, v]) => v.for === k || (v.for === "both" && k === "building"))), at)}</optgroup>`).join("");
 const opt = (table, at, lab = v => v.label ?? v) => Object.entries(table).map(([k, v]) => `<option value="${k}"${k === at ? " selected" : ""}>${lab(v)}</option>`).join("");
 async function buildDialog() {
   const ss = surveySheet(), size = game.settings.get(ID, "paintSize"), cents = size === "2K" ? 5 : 3.4, L = lastBrief, row = "display:flex;gap:.5em;align-items:center;margin:.3em 0";
@@ -70,24 +73,28 @@ async function buildDialog() {
       <label style="${row}">Building <select name="kind">${opt(KINDS, L.kind)}<optgroup label="The fixed test buildings (0.2.0)">${Object.entries(BUILDINGS).map(([k, b]) => `<option value="fixed:${k}"${`fixed:${k}` === L.kind ? " selected" : ""}>${b.label}</option>`).join("")}</optgroup></select></label>
       <label style="${row}">Size <select name="size">${opt(SIZES, L.size)}</select></label>
       <label style="${row}">The owner's means <select name="means">${opt(MEANS, L.means)}</select></label>
-      <label style="${row}">Condition <select name="condition">${opt(CONDITIONS, L.condition)}</select></label>
+      <label style="${row}">Condition <select name="condition">${conditionOptions(L.condition)}</select> <span style="opacity:.7">(abandoned fits a crypt too)</span></label>
+      <label style="${row}">A crypt's way in <select name="entrance">${opt(ENTRANCES, L.entrance ?? "house")}</select></label>
       <label style="${row}">Upper floors <select name="upper">${opt({ 0: "None", 1: "One upper floor", 2: "Two upper floors" }, String(L.upper ?? 0))}</select>
         <input type="checkbox" name="cellar"${L.cellar ? " checked" : ""}> A cellar</label>
       ${ss ? `<label style="${row}">Where it stands <select name="stand">${opt(STANDS, L.stand ?? "none")}</select></label>
       <p style="opacity:.7;margin:.3em 0">On a spot, the yard takes the land's ground, trees, plants and season from the overland sheet, and the clock its latitude. With "a spot I click", press Build and then click the spot.</p>` : ""}
       <label style="${row}">Layout number <input type="number" name="seed" value="${L.seed}" min="1" step="1" style="width:5em"> <span style="opacity:.7">(the same choices and number always give the same building; another number gives another sensible layout)</span></label>
       <label style="${row}"><input type="checkbox" name="paint"${L.paint ? " checked" : ""}> Paint it in the finished style (about ${cents} cents a floor, through the bridge, ${size}; each floor in turn; the painting is checked against the model, and painted once more if something was added)</label>
-      <p style="opacity:.7;margin:.3em 0">Size, means, condition and floors don't change the fixed test buildings.</p>`,
+      <p style="opacity:.7;margin:.3em 0">Size, means, condition and floors don't change the fixed test buildings. A ruin has no upper floors (they fell in); a crypt has none and no cellar.</p>`,
     ok: { label: "Build" }, rejectClose: false, render: (event, dialog) => wireDescribe(dialog.element) });
   if (!data) return;
   const seed = Math.max(1, Math.round(Number(data.seed) || 1));
   const upper = Math.max(0, Math.min(2, Math.round(Number(data.upper) || 0))), cellar = !!data.cellar;
-  lastBrief = { kind: data.kind, size: data.size, means: data.means, condition: data.condition, seed, upper, cellar, paint: !!data.paint, words: String(data.words ?? ""), stand: ss && STANDS[data.stand] ? data.stand : (lastBrief.stand ?? "none") };
+  lastBrief = { kind: data.kind, size: data.size, means: data.means, condition: data.condition, entrance: data.entrance, seed, upper, cellar, paint: !!data.paint, words: String(data.words ?? ""), stand: ss && STANDS[data.stand] ? data.stand : (lastBrief.stand ?? "none") };
   let place, what;
   if (String(data.kind).startsWith("fixed:")) { const b = BUILDINGS[data.kind.slice(6)] ?? BUILDINGS.smithy; place = b.make(seed); what = b.label.replace(/ \(.*\)$/, "");
     if (data.stand && data.stand !== "none") ui.notifications.info("The fixed test buildings stand nowhere in particular: the spot is only for a building from a brief."); }   /* review 0.5.2 #6 */
   else {
-    const brief = normalBrief({ kind: data.kind, size: data.size, means: data.means, condition: data.condition, seed, upper, cellar });
+    const brief = normalBrief({ kind: data.kind, size: data.size, means: data.means, condition: data.condition, entrance: data.entrance, seed, upper, cellar });
+    /* 0.7.0: say when the brief changed a choice that didn't fit (a crypt's state on a house, a ruin's upper floors) */
+    if (brief.condition !== data.condition) ui.notifications.info(`"${CONDITIONS[data.condition]?.label}" doesn't fit a ${KINDS[brief.kind].label.toLowerCase()}: built as "${CONDITIONS[brief.condition].label}".`);
+    if (brief.upper !== upper || brief.cellar !== cellar) ui.notifications.info(KINDS[brief.kind].crypt ? "A crypt has no upper floors or cellar: built without them." : "A ruin's upper floors fell in: built without them.");
     /* 0.5.2: where it stands. The shell's size is known before the yard, so the land is read at the place's own size, centred on the spot */
     const spot = ss && data.stand && data.stand !== "none" ? await pickSpot(data.stand) : null;
     if (ss && data.stand === "click" && !spot) return ui.notifications.info("No spot picked: nothing built.");
@@ -126,7 +133,7 @@ function wireDescribe(el) {
       for (const [f, v] of Object.entries(r.values)) { const sel = el.querySelector(`select[name=${f}]`); if (sel) sel.value = String(v); }
       const box = el.querySelector("input[name=cellar]"); if (box && typeof r.values.cellar === "boolean") box.checked = r.values.cellar;
       const v = r.values, floorsW = [v.upper === 1 ? "one upper floor" : v.upper === 2 ? "two upper floors" : v.upper === 0 ? "no upper floor" : "", v.cellar === true ? "a cellar" : v.cellar === false ? "no cellar" : ""].filter(Boolean).join(" and ");
-      const parts = [`Filled in: ${[KINDS[v.kind]?.label, SIZES[v.size], MEANS[v.means]?.label, CONDITIONS[v.condition]?.label, floorsW].filter(Boolean).join(", ")}.`];
+      const parts = [`Filled in: ${[KINDS[v.kind]?.label, SIZES[v.size], MEANS[v.means]?.label, CONDITIONS[v.condition]?.label, v.entrance ? ENTRANCES[v.entrance] : "", floorsW].filter(Boolean).join(", ")}.`];
       if (r.unread.length) parts.push(`Not read, so left as it was: ${r.unread.join(", ")}.`);
       if (r.notes) parts.push(r.notes);
       say(parts.join(" "));

@@ -215,6 +215,84 @@ export const PURPOSES = {
       { kind: "barrel", label: "a cask of ale", w: 0.8, h: 0.8, z: 3, color: "#5e4026" },
       { kind: "sack", label: "a sack of onions", w: 0.8, h: 0.7, z: 2, color: "#a88f62" }
     ]
+  },
+  /* 0.7.0, crypts (crypt.mjs): stone rooms of the dead. The state's words (tended, abandoned, defiled) are laid on afterwards by crypt.mjs
+     `dress`; the lists here are the tended crypt's. Crypts are sparse by nature: no fillers (their floors skip the dead-space check). */
+  tomb: {
+    anchor: [
+      { id: "sarcophagus", kind: "sarcophagus", label: "a carved stone sarcophagus", at: "free", w: 1.1, h: 2.2, z: 3.2, color: "#8f8a80", want: { middle: true }, candle: true }
+    ],
+    groups: [
+      { id: "tomb-niches", kind: "niches", label: "burial niches cut into the wall, each holding wrapped bones", at: "hung", w: 2.6, h: 0.3, z: 5, color: "#5d5850", want: { door: "away" } }
+    ],
+    storage: [
+      { id: "tomb-niches-2", kind: "niches", label: "burial niches cut into the wall, each holding wrapped bones", at: "hung", w: 2.6, h: 0.3, z: 5, color: "#5d5850", want: { far: ["tomb-niches", 1] } },
+      { id: "tomb-urn", kind: "urn", label: "a stone funeral urn", at: "corner", w: 0.6, h: 0.6, z: 2.5, color: "#7a6e60" }
+    ],
+    middle: [
+      { id: "sarcophagus-2", kind: "sarcophagus", label: "a plainer stone sarcophagus", at: "free", w: 1.1, h: 2.2, z: 3, color: "#878278", want: { far: ["sarcophagus", 0.6] }, minArea: 24 }
+    ],
+    fill: []
+  },
+  passage: {
+    anchor: [],
+    groups: [
+      /* optional: a large crypt's lower passage is all archways on both sides, with no wall left for them */
+      { id: "passage-niches-1", kind: "niches", label: "burial niches cut into the passage wall", at: "hung", w: 3, h: 0.3, z: 5, color: "#5d5850", want: { door: "away" }, optional: true },
+      { id: "passage-niches-2", kind: "niches", label: "burial niches cut into the passage wall", at: "hung", w: 3, h: 0.3, z: 5, color: "#5d5850", want: { far: ["passage-niches-1", 2] }, optional: true }
+    ],
+    storage: [
+      { id: "passage-urn", kind: "urn", label: "a stone funeral urn", at: "corner", w: 0.6, h: 0.6, z: 2.5, color: "#7a6e60", optional: true }
+    ],
+    fill: []
+  },
+  crypthall: {
+    anchor: [
+      { id: "altar", kind: "altar", label: "a stone altar", at: "wall", w: 2.2, h: 1, z: 3.2, color: "#8f8a80", want: { door: "away", centred: true }, surface: "candles, a bowl of offerings and dried flowers", candle: true }
+    ],
+    groups: [
+      { id: "brazier-1", kind: "brazier", label: "an iron brazier", at: "free", w: 0.7, h: 0.7, z: 3.5, color: "#2e3033", want: { near: ["altar", 1] }, light: { kind: "brazier", bright: 20, dim: 40, color: "#ff9a40", at: "mouth" } },
+      { id: "brazier-2", kind: "brazier", label: "an iron brazier", at: "free", w: 0.7, h: 0.7, z: 3.5, color: "#2e3033", want: { near: ["altar", 1], far: ["brazier-1", 1.5] }, light: { kind: "brazier", bright: 20, dim: 40, color: "#ff9a40", at: "mouth" } },
+      { id: "hall-sarcophagus", kind: "sarcophagus", label: "the great carved sarcophagus of the founder", at: "free", w: 1.3, h: 2.4, z: 3.5, color: "#958f84", want: { middle: true, far: ["altar", 1.5] } }
+    ],
+    storage: [
+      { id: "hall-niches", kind: "niches", label: "rows of burial niches cut into the wall", at: "hung", w: 3, h: 0.3, z: 5, color: "#5d5850", want: { far: ["altar", 1] } },
+      { id: "statue-1", kind: "statue", label: "a stone statue of a robed mourner", at: "corner", w: 0.9, h: 0.9, z: 7, color: "#8a857c", want: { near: ["altar", 3] }, optional: true },
+      { id: "statue-2", kind: "statue", label: "a stone statue of a robed mourner", at: "corner", w: 0.9, h: 0.9, z: 7, color: "#8a857c", want: { near: ["altar", 3], far: ["statue-1", 2] }, optional: true }
+    ],
+    middle: [
+      { id: "pillar-1", kind: "pillar", label: "a thick stone pillar", at: "free", w: 1, h: 1, z: 10, color: "#7d786f", want: { far: ["altar", 2] }, minArea: 70 },
+      { id: "pillar-2", kind: "pillar", label: "a thick stone pillar", at: "free", w: 1, h: 1, z: 10, color: "#7d786f", want: { far: ["pillar-1", 3] }, minArea: 70 }
+    ],
+    fill: []
+  },
+  /* the building over a crypt (crypt.mjs, Rhea 2026-12-12: "Pick it in the dialog"): a small stone tomb house, or a chapel for a grand crypt */
+  tombhouse: {
+    anchor: [
+      { id: "offering", kind: "altar", label: "a stone offering table", at: "wall", w: 1.6, h: 0.8, z: 3, color: "#8f8a80", want: { door: "away", centred: true }, surface: "candles, dried flowers and a few coins", candle: true }
+    ],
+    groups: [
+      { id: "mourners-bench", kind: "bench", label: "a stone bench for mourners", at: "wall", w: 1.8, h: 0.7, z: 1.5, color: "#8a857c", want: { far: ["offering", 1] } }
+    ],
+    storage: [
+      { id: "house-urn", kind: "urn", label: "a stone funeral urn", at: "corner", w: 0.6, h: 0.6, z: 2.5, color: "#7a6e60", optional: true }
+    ],
+    fill: []
+  },
+  chapel: {
+    anchor: [
+      { id: "chapel-altar", kind: "altar", label: "the chapel's stone altar", at: "wall", w: 2.4, h: 1, z: 3.2, color: "#8f8a80", want: { door: "away", centred: true }, surface: "candles, a holy book and a silver bowl", candle: true }
+    ],
+    groups: [
+      { id: "pew-1", kind: "pew", label: "a wooden pew", at: "free", w: 2.4, h: 0.7, z: 2.5, color: "#6e4a2c", want: { far: ["chapel-altar", 2.5], middle: true } },
+      { id: "pew-2", kind: "pew", label: "a wooden pew", at: "free", w: 2.4, h: 0.7, z: 2.5, color: "#6e4a2c", want: { near: ["pew-1", 1.6] } },
+      { id: "pew-3", kind: "pew", label: "a wooden pew", at: "free", w: 2.4, h: 0.7, z: 2.5, color: "#6e4a2c", want: { near: ["pew-2", 1.6], far: ["pew-1", 1] }, optional: true }
+    ],
+    storage: [
+      { id: "chapel-statue", kind: "statue", label: "a stone statue of a saint", at: "corner", w: 0.9, h: 0.9, z: 7, color: "#8a857c", want: { near: ["chapel-altar", 3] }, optional: true },
+      { id: "chapel-urn", kind: "urn", label: "a tall stone urn", at: "corner", w: 0.6, h: 0.6, z: 3, color: "#7a6e60", optional: true }
+    ],
+    fill: []
   }
 };
 
@@ -259,7 +337,8 @@ function openingsOn(floor, r, s, kind) {
     return [];
   });
 }
-const doorsOf = (floor, r) => floor.openings.filter(o => o.kind === "door" &&
+/* 0.7.0: an empty doorway or archway (`gap`: a crypt's) is a way in like a door */
+const doorsOf = (floor, r) => floor.openings.filter(o => (o.kind === "door" || o.kind === "gap") &&
   (() => { const [x0, y0] = o.a, [x1, y1] = o.b; return y0 === y1 ? (y0 === r.y || y0 === r.y + r.h) && Math.min(x0, x1) >= r.x - EPS && Math.max(x0, x1) <= r.x + r.w + EPS : (x0 === r.x || x0 === r.x + r.w) && Math.min(y0, y1) >= r.y - EPS && Math.max(y0, y1) <= r.y + r.h + EPS; })());
 /** The square just inside a room at a door. */
 function doorSquare(o, r) {
@@ -316,7 +395,7 @@ export function illegal(floor, r, p, pieces) {
   if (kindOf(p).hung) { for (const o of floor.openings) { const [x0, y0] = o.a, [x1, y1] = o.b, ob = { x: Math.min(x0, x1) - 0.1, y: Math.min(y0, y1) - 0.1, w: Math.abs(x1 - x0) + 0.2, h: Math.abs(y1 - y0) + 0.2 }; if (hits(p, ob)) return "hung across an opening"; } return ""; }
   if (!mine && !kindOf(p).flat) return "";
   /* doors: nothing standing in the squares on either side; a rug lies flat and may */
-  for (const o of floor.openings.filter(o => o.kind === "door")) {
+  for (const o of floor.openings.filter(o => o.kind === "door" || o.kind === "gap")) {
     const [x0, y0] = o.a, [x1, y1] = o.b, sq = y0 === y1 ? [{ x: Math.min(x0, x1), y: y0 - 1, w: 1, h: 1 }, { x: Math.min(x0, x1), y: y0, w: 1, h: 1 }] : [{ x: x0 - 1, y: Math.min(y0, y1), w: 1, h: 1 }, { x: x0, y: Math.min(y0, y1), w: 1, h: 1 }];
     if (mine && sq.some(s => hits(p, s))) return "in a door's square";
   }

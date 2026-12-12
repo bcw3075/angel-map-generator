@@ -52,11 +52,25 @@ export const KINDS = {
   shrub:     { tall: false, shape: "shrub",    round: true, outside: true, plural: "shrubs" },
   fence:     { tall: false, shape: "fence",    outside: true },
   /* 0.5.2: a tree of the land round the spot (yard.mjs, from Survey Sheet's read); since 0.6.0 its `trunk` (radius in feet) is a ring of walls (fight.mjs) */
-  tree:      { tall: false, shape: "tree",     round: true, outside: true, plural: "trees" }
+  tree:      { tall: false, shape: "tree",     round: true, outside: true, plural: "trees" },
+  /* 0.7.0, ruins (ruin.mjs): a heap of fallen stone and timber, difficult terrain with lesser cover (fight.mjs) */
+  rubble:    { tall: false, shape: "rubble",   plural: "heaps of rubble" },
+  /* 0.7.0, crypts (crypt.mjs): the dead's furniture. A sarcophagus is used from its long sides (lid, carvings), niches are cut into a wall */
+  sarcophagus:{ tall: false, use: "long", clear: 1, shape: "sarcophagus", plural: "sarcophagi" },
+  niches:    { tall: false, hung: true, shape: "niches" },
+  altar:     { tall: false, use: "front", clear: 1, shape: "altar", surface: true },
+  statue:    { tall: true,  shape: "statue",   plural: "statues" },
+  pillar:    { tall: true,  shape: "pillar",   round: true, plural: "pillars" },
+  urn:       { tall: false, shape: "urn",      round: true, plural: "urns" },
+  bones:     { tall: false, flat: true, shape: "bones" },
+  brazier:   { tall: false, shape: "brazier",  round: true, plural: "braziers" },
+  pew:       { tall: false, use: "front", clear: 1, shape: "pew", plural: "pews" },
+  ossuary:   { tall: true,  use: "front", clear: 1, shape: "ossuary", surface: true },
+  circle:    { tall: false, flat: true, shape: "circle" }
 };
 
 /** The catalogue entry of a piece (an unknown kind is a plain low box). */
 export const kindOf = p => KINDS[p.kind] ?? { tall: (p.z ?? 0) > 3, shape: "box" };
 
 /** The share of a room's squares kept fully clear for a fight: two fifths (Rhea, 2026-12-06, 4:19 PM, card "Two-fifths clear"), a third in store rooms. */
-export const clearShare = r => /store|pantry|cellar/.test(r.purpose) ? 1 / 3 : 2 / 5;   /* a cellar is a store (0.4.0) */
+export const clearShare = r => /store|pantry|cellar/.test(r.purpose) || r.purpose === "tomb" ? 1 / 3 : 2 / 5;   /* a cellar is a store (0.4.0) */

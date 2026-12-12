@@ -95,7 +95,14 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
         shapes: [{ type: "rectangle", x: d.sceneX + st.x * PX, y: d.sceneY + st.y * PX, width: st.w * PX, height: st.h * PX, rotation: 0, hole: false }],
         behaviors: [{ name: "Take the stairs", type: "changeLevel", system: {} }], visibility: 0, flags: { [ID]: { gen: st.id } } };
     });
-    const allRegions = [...(many ? regions : []), ...slowRegions];
+    /* 0.7.0: a crypt is underground: dark at any hour, lit only by its own lights. A region over its whole level holds the darkness at full
+       (Foundry's Adjust Darkness Level, override), whatever the game clock does to the scene above */
+    const OVERRIDE = foundry.data?.regionBehaviors?.AdjustDarknessLevelRegionBehaviorType?.MODES?.OVERRIDE ?? 0;
+    const dark = floors.filter(f => f.outside === "rock").map(f => ({ name: `Underground: ${f.name ?? f.id}`, color: "#202030", visibility: 0,
+      ...(many ? { levels: [ids[f.id]], elevation: { bottom: f.elev ?? 0, top: (f.elev ?? 0) + (f.height ?? 10), topInclusive: false } } : {}),
+      shapes: [{ type: "rectangle", x: d.sceneX, y: d.sceneY, width: place.cols * PX, height: place.rows * PX, rotation: 0, hole: false }],
+      behaviors: [{ name: "Always dark", type: "adjustDarknessLevel", system: { mode: OVERRIDE, modifier: 1 } }], flags: { [ID]: { gen: f.id, part: "underground" } } }));
+    const allRegions = [...(many ? regions : []), ...slowRegions, ...dark];
     if (allRegions.length) await scene.createEmbeddedDocuments("Region", allRegions);
     totals.regions = many ? regions.length : 0; totals.furniture = { walls: furnWalls, slowSquares: slowRegions.reduce((m, r) => m + r.shapes.reduce((k, q) => k + q.width * q.height / (PX * PX), 0), 0) };
     const forPaint = {};

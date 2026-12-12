@@ -16,8 +16,12 @@ export const ROLES = {
   forge: "block", rack: "block", hearth: "block", chimney: "block", shelves: "block", wardrobe: "block", tree: "block",
   bellows: "slow", stump: "slow", trough: "slow", coal: "slow", bench: "slow", grindstone: "slow", crate: "slow", barrel: "slow",
   woodbox: "slow", table: "slow", sideboard: "slow", bed: "slow", chest: "slow", washstand: "slow", counter: "slow", desk: "slow",
-  casks: "slow", woodpile: "slow", sack: "slow", wheel: "slow", seat: "slow", fence: "slow", shrub: "slow"
+  casks: "slow", woodpile: "slow", sack: "slow", wheel: "slow", seat: "slow", fence: "slow", shrub: "slow",
+  /* 0.7.0: ruins and crypts */
+  rubble: "slow", sarcophagus: "slow", altar: "slow", pew: "slow", statue: "block", pillar: "block", ossuary: "block"
 };
+/* low pieces whose cover is lesser whatever their size: a loose heap of rubble (design doc, "Any kind of place", Angel's rules calls) */
+const LESSER = new Set(["rubble"]);
 /* low pieces that slow but give no cover: a shrub hides, it doesn't shield (Survey Sheet's undergrowth is difficult terrain only) */
 const NO_COVER = new Set(["shrub"]);
 /** The thinnest a tall piece may be and still stop movement: deeper than half a square (design doc, "Whole squares for a battle map"). */
@@ -52,7 +56,7 @@ export function fightOf(p) {
       else if (p.face === "w") { shape.x = p.x + p.w - Math.min(p.w, d); shape.w = Math.min(p.w, d); } else shape.w = Math.min(p.w, d); }
     return { role, moves: !thin, sight: "limited", cover: "standard", shape };
   }
-  return { role, moves: false, sight: null, cover: NO_COVER.has(p.kind) ? null : across >= 3 ? "standard" : "lesser", shape };
+  return { role, moves: false, sight: null, cover: NO_COVER.has(p.kind) ? null : LESSER.has(p.kind) ? "lesser" : across >= 3 ? "standard" : "lesser", shape };
 }
 
 /** The ring round a shape as wall runs in squares: a rectangle's four sides, or eight sides round a round piece. */
@@ -81,10 +85,24 @@ export function slowSquares(p, { cols = Infinity, rows = Infinity } = {}) {
   return out;
 }
 
-/** Every square of a floor its low pieces make difficult terrain, once each, as rectangles merged along rows: [{ x, y, w, h }] in squares. */
+/** The squares on both sides of a ruin's low wall stubs (0.7.0): the fallen stone lies both ways, so crossing a stub costs as rubble does.
+    [x, y] in whole squares, inside the map. */
+export function stubSquares(floor, { cols = Infinity, rows = Infinity } = {}) {
+  const out = [];
+  for (const o of floor.openings ?? []) if (o.kind === "stub") {
+    const horiz = o.a[1] === o.b[1], t0 = Math.min(horiz ? o.a[0] : o.a[1], horiz ? o.b[0] : o.b[1]), t1 = Math.max(horiz ? o.a[0] : o.a[1], horiz ? o.b[0] : o.b[1]);
+    for (let t = Math.floor(t0); t < t1 - 1e-6; t++) for (const [x, y] of horiz ? [[t, o.a[1] - 1], [t, o.a[1]]] : [[o.a[0] - 1, t], [o.a[0], t]])
+      if (x >= 0 && y >= 0 && x < cols && y < rows) out.push([x, y]);
+  }
+  return out;
+}
+
+/** Every square of a floor its low pieces make difficult terrain, once each, as rectangles merged along rows: [{ x, y, w, h }] in squares.
+    0.7.0: with a ruin's stub squares (`stubSquares`). */
 export function slowRects(floor, bounds = {}) {
   const set = new Set();
   for (const p of floor.pieces ?? []) for (const [x, y] of slowSquares(p, bounds)) set.add(`${x},${y}`);
+  for (const [x, y] of stubSquares(floor, bounds)) set.add(`${x},${y}`);
   const sq = [...set].map(k => k.split(",").map(Number)).sort((a, b) => a[1] - b[1] || a[0] - b[0]), runs = [];
   for (const [x, y] of sq) { const last = runs[runs.length - 1]; if (last && last.y === y && last.x + last.w === x) last.w++; else runs.push({ x, y, w: 1, h: 1 }); }
   /* a run with the same span as the run straight above it joins it */

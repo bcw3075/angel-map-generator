@@ -27,6 +27,9 @@ The Foundry writer: a place becomes a scene with its walls, doors, windows, ligh
 
 - 0.6.0: each floor's walls also get its furniture's rings, and its low pieces' difficult terrain is one region on its level, made with the stairs' regions before the pictures (fight.md). The answer's `regions` counts stairs only; `furniture` says the rings and slowed squares.
 
+## How it works, 0.7.0
+A floor under rock (a crypt) gets an "Underground" region with Foundry's Adjust Darkness Level behaviour (override to full dark) on its level, so the day never lights it; only its own lights do (cr-5 checks it live).
+
 ## Checks
 - (wr-1) {live} The button builds the scene as GM (Angel) with the photograph, 5 door leaves (the smithy's front door two), 11 windows and 4 lights (candles dim 10 ft, forge and hearth 20/40; since 0.5.0 each shown, hidden or banked by the clock, clock.md); the scene is in the "Angel's Map Generator" folder; nothing of the GM's is touched.
 - (wr-2) {live} {player} As Test Player on the built scene (pulled there): vision stops at walls and shut doors, sees through windows, and the lights show.

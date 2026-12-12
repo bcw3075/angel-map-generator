@@ -35,7 +35,7 @@ const ours = s => !!s.getFlag(ID, FLAG)?.model;
 /** Sets one built place's darkness and lights for now. Returns what it did. Called on the active GM's page, or by hand from the API. */
 export async function syncClock(scene, cal = calendarNow()) {
   const st = scene?.getFlag(ID, FLAG), model = st?.model; if (!model) return null;
-  const now = momentFor(model, cal), lived = model.brief ? model.brief.condition !== "abandoned" : true, opts = { [ID]: { clock: true } };
+  const now = momentFor(model, cal), lived = model.lived ?? (model.brief ? model.brief.condition !== "abandoned" : true), opts = { [ID]: { clock: true } };
   /* the darkness is ours: PF2e's own world-clock sync is switched off for the scene, global light only while it is light enough */
   const env = {};
   if (scene.getFlag("pf2e", "syncDarkness") !== "disabled") env["flags.pf2e.syncDarkness"] = "disabled";

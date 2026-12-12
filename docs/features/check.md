@@ -26,6 +26,9 @@ The check after painting: judges a painting against the model (bare floor still 
 - `loadCropped` (browser) loads a painting, crops the padding back off by the floor's `pad` (`padTo` in place.mjs) and shrinks it. `afterPaint` in paint.mjs uses it.
 - **A look answered in thousandths** (0.4.2, u-10, code review MG-5): the look once gave x 204, y 543 for percent; Gemini's vision models are trained to give boxes on a 0 to 1000 scale. `judgeLook` reads an answer with any position past `LOOK.overPct` (110) whole as thousandths (`thousandths` on the result); one still off the scale after that is unreadable (`error`): no look, so it never buys a repaint.
 
+## How it works, 0.7.0
+The look check only judges doors and windows; a ruin's gaps and stubs and a crypt's archways are walls' business (the scene's walls are written from the model).
+
 ## Checks
 - (ck-1) {unit} Bare squares come from the model; a flat painting passes; smooth soot in a room with a fire passes and a dark patch with structure there doesn't; a dark block of four squares on bare floor is a run and asks for the repaint with words naming where; a lone dark square doesn't; a bright, busy daylight patch doesn't.
 - (ck-4) {unit} The repaint's edit: one spot a run with its size and place in percent, a lone square is no spot, and the prompt lists only the touched rooms again.

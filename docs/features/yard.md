@@ -22,6 +22,9 @@ The yard: what stands round a building from a brief (by its kind, means and cond
 - `seasonOf({ yearFrac, warmth, y })` and `SEASON_WORDS`; writer.mjs sets `place.yard.season` at the build from the clock (clock.md).
 - The catalogue's yard kinds (`seat`, `lanternpost`, `garden`, `flowers`, `shrub`, `fence`) are `outside`; render.mjs draws each.
 
+## How it works, 0.7.0
+Whether a yard is kept comes from `place.lived` before the brief's condition, so a ruin's or an abandoned crypt's yard is overgrown and broken.
+
 ## Checks
 - (yd-1) {unit} Every brief (kind, size, means, kept and abandoned, layouts 1 to 4): something by the front door (a house's bench, a shop's lanterns, a smithy's trough), a shrub, nothing off the map, in the building or on a path (a fence crosses its path by its gap); two lit lanterns only by a kept shop, each with its fixture; an abandoned yard's pieces say so; the prompt lists the yard.
 - (yd-2) {unit} The season: snow on the coldest day, summer on the warmest, spring and autumn by the half of the year, winter between, snow sooner far north; the prompt carries the season's words.

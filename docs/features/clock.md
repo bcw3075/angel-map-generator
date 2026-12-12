@@ -18,6 +18,9 @@ The clock: a built place's darkness and lights follow the game's hour, the time 
 - `lighting.mjs` (Foundry): `calendarNow()` reads Simple Calendar when it runs (the coldest day is the middle of its Winter), else the world clock as a Gregorian year; `momentFor(model)` takes the latitude from the model's `spot` (its `y`) (world miles) when the place is tied to a spot. `syncClock(scene)` sets the scene's darkness (only when it moved 0.02 or more), switches PF2e's sync off once, makes the scene's window walls stop light (scenes built before 0.5.0 had them passing it), and for every light flagged `gen` hides it (`hidden`) or shows it, and sets its bright and dim for embers; every update carries `{ "angel-map-generator": { clock: true } }`. A light finds its model light by the flag `light` (its index, written since 0.5.0), else the nearest light of its floor within half a square (scenes built before).
 - When it runs: on the active GM's page only, half a second after the world's time stops moving (`updateWorldTime`), when a page loads (catching up after time passed with no GM on) and again when Simple Calendar says it is ready (its API can come up after our `ready`), and in `buildPlace` before the scene is shown. API: `clock` with `now()`, `moment(model)`, `lightNow` and `sync(scene?)` (every built place when no scene is given).
 
+## How it works, 0.7.0
+A light with `always` (a crypt's candles and braziers) burns day and night when the place is lived in. `lived` comes from the place (`place.lived`) before the brief's condition, so a ruin is never lit and an abandoned crypt is dark.
+
 ## Checks
 - (cl-1) {unit} A window wall stops light (`light` NORMAL) and still passes sight and stops movement.
 - (cl-2) {unit} The sun: a midsummer day of 14 to 16.5 hours and a midwinter one of 8 to 10 at the origin, shorter winter days further north; midday 0, midnight 0.95, sunset in twilight.

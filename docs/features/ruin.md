@@ -1,0 +1,32 @@
+---
+feature: ruin
+files: [scripts/ruin.mjs]
+functions: []
+dependsOn: [place, brief, furnish, fight]
+since: 0.7.0
+---
+Ruins: any building from a brief, crumbling or fallen down, made by wrecking the kept building (its doors, roof, lights and most furniture gone, its walls breached or fallen to low stubs, rubble about).
+
+## Decisions
+- **Ruins and crypts together** (Rhea, 2026-12-12, 10:06 AM, card "Which new kinds of place should the next Map Generator build make?", as recommended): one build makes a Ruined condition for every building kind and crypts underground; more buildings come after.
+- **Two levels in the dialog** (Rhea, 2026-12-12, 10:20 AM, card "How fallen-down should a ruin be?", as recommended, over one level or a slider): crumbling (roof gone, most walls standing, some breaches) or fallen (mostly low stubs and rubble, a few walls standing), picked per build as the building's condition.
+- **A low wall is not a wall** (Angel's rules call, told to Rhea 2026-12-12; Pathfinder has no rule for crossing a low wall: AoN Movement, Rules 2345, and Rubble, Rules 2786): a fallen stub is no Foundry wall for movement, sight, light or sound; its squares (both sides) are difficult terrain and it gives standard cover through Visioner's cover override, as a low piece of furniture does since 0.6.0. A breach is an empty gap with rubble. A rubble heap is difficult terrain with lesser cover.
+- **What a ruin keeps**: masonry (hearths, forges, chimneys) and stairs stay, cold and cracked; rugs, candles, cloth, flowers and gardens go; about a third (crumbling) or an eighth (fallen) of the other furniture stays as broken, rotted wrecks; no doors (each doorway an empty gap), no lights, no roof, no upper floors (they fell in); a cellar stays.
+
+## How it works
+`ruinPlace(place, level, seed)` runs after the building is furnished and its yard dressed (brief.mjs `placeFromBrief`). On each floor it turns doors into `gap` openings (`was: "door"`) and wrecks the pieces. On the ground floor it breaks the outer and inner walls square by square (`RUIN[level]`: how often a breach, a stub or a standing square), never where a standing piece (indoors or out) occupies the squares on either side, never behind masonry; a window beside broken squares falls with them; neighbouring broken squares merge into one opening (`broken: true`). Rubble heaps go near the breaches first, off every doorway's squares, the stairs and every kept piece's clear floor, and within the room's clear-floor share. The floor is then `sparse` (no dead-space check) and `ruin`.
+`ruinSummary(floor)` counts standing squares, stubs, breaches, windows and rubble, for the tests and the build notice.
+
+## Checks
+- (ru-1) {unit} Every kind and size, crumbling and fallen, layouts 1 to 3 (a cellar on 2): no doors or lights, no upper floor, the front door a gap, a breach and rubble (and stubs when fallen), and no problems from place, furnish or brief.
+- (ru-2) {unit} Fallen is more fallen than crumbling: fewer standing squares, more stubs and more rubble, every kind, layouts 1 to 4.
+- (ru-3) {unit} A gap writes no Foundry wall; a stub writes one that stops nothing and gives standard cover through Visioner; its squares are in the difficult-terrain rectangles; rubble is difficult terrain with lesser cover.
+- (ru-4) {unit} A ruin's paint prompt names the ruin, its breaches and windows with no glass, and no doorways; a kept building's names none of that.
+- (ru-5) {live} A crumbling and a fallen ruin built as Angel by the button: the scene's walls drawn over the photograph sit on its standing walls, no wall in a breach, stubs as walls that stop nothing; one painted: the painting shows the breaches, rubble and low walls where the model has them, no roof and no doors.
+- (ru-6) {live} {player} As Test Player on the fallen ruin: the token walks through a breach, crosses a stub's squares as difficult terrain, and sees over a stub.
+
+## Traps
+- A breach in front of a yard piece or the cellar's stairwell failed the doorway check: the breach test counts every standing piece, outdoor and walk pieces too.
+
+## Open items
+- A ruin's upper floors are dropped; a ruined tower or castle with a standing upper floor waits for those kinds of place.

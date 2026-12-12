@@ -114,7 +114,7 @@ function doorSide(o, b) {
     condition. Each piece is checked against the paths, the squares in front of every door, the building, the chimneys and the map's edge;
     a piece that fits nowhere is left out. */
 export function yardPieces(place, floor, brief, land = null) {
-  const b = bounds(floor), cols = place.cols, rows = place.rows, kept = brief.condition !== "abandoned";
+  const b = bounds(floor), cols = place.cols, rows = place.rows, kept = place.crypt ? place.crypt === "tended" : place.lived ?? brief.condition !== "abandoned";   /* 0.7.0: a ruin isn't lived in either (place.lived); only a tended crypt's yard is kept (a defiled one's is neglected, review 0.7.0) */
   const taken = [...(place.yard?.paths ?? []).map(p => ({ ...p, path: true })), ...floor.pieces.filter(p => kindOf(p).outside).map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h }))];
   const doors = floor.openings.filter(o => o.kind === "door").map(o => ({ o, ...doorSide(o, b) })).filter(d => d.sq.x < b.x0 || d.sq.x >= b.x1 || d.sq.y < b.y0 || d.sq.y >= b.y1);
   for (const d of doors) taken.push({ x: d.sq.x - 0.5, y: d.sq.y - 0.5, w: 2, h: 2 });   /* a square and a half clear before every outside door */

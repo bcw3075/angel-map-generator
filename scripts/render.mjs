@@ -12,7 +12,7 @@ const WALL_H = { outer: 9, inner: 8 };   /* feet; WALL_T is in place.mjs */
 const COLORS = { grass: "#7f9d55", path: "#9b8462", earth: "#8a7558", deepEarth: "#4a3c2e", roof: "#6d5a4a", planks: "#9a6b3f", stone: "#8c8a85",
   wallTop: "#c9c1b4",
   /* 0.5.2: the yard's ground by the land (yard.mjs GROUND) */
-  rough: "#8a9157", litter: "#7a6a46", wet: "#5f7d4c", stony: "#8f9670", rock: "#8e897c", wall: "#9e968a", threshold: "#57524b", frame: "#7a5a3a", glass: "#6fb0d4", daylight: "#fff4c8" };
+  rough: "#8a9157", litter: "#7a6a46", wet: "#5f7d4c", stony: "#8f9670", rock: "#8e897c", bedrock: "#3d3a36", wall: "#9e968a", threshold: "#57524b", frame: "#7a5a3a", glass: "#6fb0d4", daylight: "#fff4c8" };
 
 /* a small seeded random, so the same model always makes the same picture */
 function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
@@ -21,7 +21,7 @@ const hashOf = str => [...String(str)].reduce((h, c) => (h * 31 + c.charCodeAt(0
 /* simple painted-looking floor textures drawn in a 2D canvas: they tell the painter what each floor is */
 function floorTexture(kind, seed, doc) {
   const c = doc.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d"), r = rng(seed);
-  g.fillStyle = COLORS[kind] ?? COLORS.earth; g.fillRect(0, 0, 256, 256);   /* deepEarth: a cellar's surround (0.4.0) */
+  g.fillStyle = COLORS[kind] ?? COLORS.earth; g.fillRect(0, 0, 256, 256);   /* deepEarth: a cellar's surround (0.4.0); bedrock: a crypt's (0.7.0) */
   if (kind === "planks") {
     for (let y = 0; y < 256; y += 32) { g.fillStyle = `rgba(0,0,0,${0.04 + r() * 0.06})`; g.fillRect(0, y, 256, 32);
       g.fillStyle = "rgba(40,20,5,.4)"; g.fillRect(0, y, 256, 2); const cut = r() * 256; g.fillRect(cut, y, 2, 32); }
@@ -162,6 +162,20 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       /* rows of shingles across the roof, so it never reads as a floor */
       for (let y = 0; y < H; y += n * 0.3) { line(0, y, W, y, shade(col, 0.6), n * 0.04); const o = (Math.round(y / (n * 0.3)) % 2) * n * 0.25; for (let x = o; x < W; x += n * 0.5) line(x, y, x, y + n * 0.3, shade(col, 0.7), n * 0.02); }
       border(shade(col, 0.5), n * 0.08); break; }
+    /* 0.7.0: ruins and crypts */
+    case "rubble": { g.clearRect(0, 0, W, H); for (let i = 0; i < 26; i++) { const rx = W * (0.1 + r() * 0.8), ry = H * (0.1 + r() * 0.8), rr = n * (0.06 + r() * 0.12); g.fillStyle = ["#8a8378", "#6f695f", "#9c958a", "#5e4a36"][Math.floor(r() * 4)]; g.beginPath(); g.ellipse(rx, ry, rr * 1.3, rr, r() * 3, 0, Math.PI * 2); g.fill(); } break; }
+    case "sarcophagus": { border(shade(col, 0.6), n * 0.08); const b = n * 0.14; rect(b, b, W - 2 * b, H - 2 * b, shade(col, 1.1)); g.strokeStyle = shade(col, 0.7); g.lineWidth = n * 0.03; g.strokeRect(b * 1.6, b * 1.6, W - 3.2 * b, H - 3.2 * b); break; }
+    case "niches": { rect(0, 0, W, H, "#4a4640"); const m = Math.max(1, Math.round((long ? W : H) / (n * 0.7))); for (let i = 0; i < m; i++) { const a = (i + 0.15) * (long ? W : H) / m, L = 0.7 * (long ? W : H) / m; long ? rect(a, H * 0.15, L, H * 0.7, "#24221f") : rect(W * 0.15, a, W * 0.7, L, "#24221f"); } break; }
+    case "altar": { border(shade(col, 0.6), n * 0.08); rect(n * 0.12, n * 0.12, W - n * 0.24, n * 0.1, shade(col, 1.2)); break; }
+    case "statue": { g.clearRect(0, 0, W, H); rect(0, 0, W, H, shade(col, 0.8)); disc(W / 2, H / 2, Math.min(W, H) * 0.32, shade(col, 1.15)); disc(W / 2, H * 0.4, Math.min(W, H) * 0.14, shade(col, 1.3)); break; }
+    case "pillar": { g.clearRect(0, 0, W, H); disc(W / 2, H / 2, W / 2, shade(col, 0.85)); disc(W / 2, H / 2, W * 0.4, shade(col, 1.1)); break; }
+    case "urn": { g.clearRect(0, 0, W, H); disc(W / 2, H / 2, W / 2, shade(col, 0.9)); disc(W / 2, H / 2, W * 0.25, "#2a2622"); break; }
+    case "bones": { g.clearRect(0, 0, W, H); for (let i = 0; i < 9; i++) { const x0 = W * r(), y0 = H * r(), a = r() * Math.PI; line(x0, y0, x0 + Math.cos(a) * n * 0.35, y0 + Math.sin(a) * n * 0.35, "#e2dac4", n * 0.06); } disc(W * 0.7, H * 0.4, n * 0.13, "#e8e0cc"); break; }
+    case "brazier": { g.clearRect(0, 0, W, H); disc(W / 2, H / 2, W / 2, "#2e3033"); disc(W / 2, H / 2, W * 0.34, p.lit === false ? "#3a3632" : "#c8743a"); break; }
+    case "pew": { grain(long); border(); line(0, long ? H * 0.2 : 0, long ? W : W * 0.2, long ? H * 0.2 : H, shade(col, 0.55), n * 0.08); break; }
+    case "ossuary": { rect(0, 0, W, H, "#5b4129"); for (let i = 0; i < 12; i++) disc(W * (0.08 + r() * 0.84), H * (0.2 + r() * 0.6), Math.min(W, H) * 0.25, r() > .7 ? "#e8e0cc" : "#d6ccb2"); break; }
+    case "circle": { g.clearRect(0, 0, W, H); g.strokeStyle = col; g.lineWidth = n * 0.06; g.beginPath(); g.arc(W / 2, H / 2, Math.min(W, H) * 0.45, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(W / 2, H / 2, Math.min(W, H) * 0.36, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); for (let i = 0; i <= 5; i++) { const a = -Math.PI / 2 + i * 4 * Math.PI / 5, R = Math.min(W, H) * 0.36; i ? g.lineTo(W / 2 + Math.cos(a) * R, H / 2 + Math.sin(a) * R) : g.moveTo(W / 2 + Math.cos(a) * R, H / 2 + Math.sin(a) * R); } g.stroke(); break; }
     default: border();
   }
 }
@@ -193,10 +207,10 @@ export function buildScene(place, floor, doc = globalThis.document) {
      down); or solid dark earth with no paths (a cellar, "earth") */
   const GW = (pad.cols + 4) * F, GH = (pad.rows + 4) * F, out = floor.outside ?? "yard", drop = out === "below" ? -Math.max(10, floor.elev ?? 10) : 0;
   /* the yard far below is shaded a little darker, and the rooms' floors cast the building's shadow on it, so it reads as further away */
-  const ground = new T.Mesh(new T.PlaneGeometry(GW, GH), mat(drop < 0 ? "#b8b8b8" : "#ffffff", { map: floorTexture(out === "earth" ? "deepEarth" : COLORS[place.yard?.ground] ? place.yard.ground : "grass", 7, doc) }));
+  const ground = new T.Mesh(new T.PlaneGeometry(GW, GH), mat(drop < 0 ? "#b8b8b8" : "#ffffff", { map: floorTexture(out === "earth" ? "deepEarth" : out === "rock" ? "bedrock" : COLORS[place.yard?.ground] ? place.yard.ground : "grass", 7, doc) }));
   ground.rotation.x = -Math.PI / 2; ground.position.set(W / 2, drop, H / 2); ground.receiveShadow = true; scene.add(ground);
   ground.material.map.repeat.set(GW / F / 3, GH / F / 3);
-  if (out !== "earth") for (const p of place.yard?.paths ?? []) {
+  if (out !== "earth" && out !== "rock") for (const p of place.yard?.paths ?? []) {
     const m = new T.Mesh(new T.PlaneGeometry(p.w * F, p.h * F), mat(COLORS.path)); m.rotation.x = -Math.PI / 2;
     m.position.set((p.x + p.w / 2) * F, drop + 0.02, (p.y + p.h / 2) * F); m.receiveShadow = true; scene.add(m);
   }
@@ -221,11 +235,13 @@ export function buildScene(place, floor, doc = globalThis.document) {
   const dayM = new T.MeshBasicMaterial({ map: dayTex, transparent: true, depthWrite: false });
   /* the ends of every doorway: a wall stops there flush, so the gap in the photograph is the door's full square (0.3.1) */
   /* only a doorway in the same wall run counts: a door starting at a corner leaves the wall across it running on to close the corner */
-  const doorEnds = segments(floor).filter(x => x.type === "door").flatMap(x => [[x.a, x.wall], [x.b, x.wall]]);
+  const doorEnds = segments(floor).filter(x => x.type === "door" || x.type === "gap" || x.type === "stub").flatMap(x => [[x.a, x.wall], [x.b, x.wall]]);
   const atDoor = (q, wi) => doorEnds.some(([d, w]) => w === wi && same(d, q));
   for (const s of segments(floor)) {
     const ax = s.a[0] * F, az = s.a[1] * F, bx = s.b[0] * F, bz = s.b[1] * F, len = Math.hypot(bx - ax, bz - az), horiz = Math.abs(bz - az) < 1e-6;
-    const t = WALL_T[s.kind] ?? 1, h = WALL_H[s.kind] ?? 8, cx = (ax + bx) / 2, cz = (az + bz) / 2;
+    const t = WALL_T[s.kind] ?? 1, cx = (ax + bx) / 2, cz = (az + bz) / 2, rs = rng(hashOf(`${s.a}|${s.b}`));
+    /* 0.7.0: a ruin's standing walls are broken off at the top, each stretch at its own height */
+    const h = (WALL_H[s.kind] ?? 8) * (floor.ruin ? (floor.ruin === "fallen" ? 0.5 : 0.6) + rs() * 0.35 : 1);
     const along = (L, across, y, hh, m, opts) => scene.add(box(horiz ? L : across, hh, horiz ? across : L, m, cx, y, cz, opts));
     if (s.type === "wall") {
       /* solid walls run a half thickness past their ends so corners close, except at a doorway: 0.3.1 (Rhea, 2026-12-08, 9:58 PM, "make sure
@@ -249,11 +265,25 @@ export function buildScene(place, floor, doc = globalThis.document) {
         const end = (horiz ? s.a[0] < s.b[0] : s.a[1] < s.b[1]) === (sgn < 0) ? s.a : s.b;
         if (!shared(end)) scene.add(box(horiz ? 0.25 : t, h, horiz ? t : 0.25, frameM, cx + sgn * jx, h / 2, cz + sgn * jz));
       }
+    } else if (s.type === "gap") {
+      /* 0.7.0: an empty doorway (a ruin's, a crypt's archway): a stone threshold; a breach in a ruin: the wall's broken footing, a little stone
+         left along the line. A crypt's archway has stone jambs (no timber) so the painter sees where it stops */
+      const o = s.opening;
+      if (o?.broken) along(len, t, 0.3, 0.6, wallM, { cast: false });
+      else along(len, t, 0.15, 0.3, thM, { cast: false });
+      if (o?.arch) { const jx = horiz ? len / 2 - 0.2 : 0, jz = horiz ? 0 : len / 2 - 0.2, mate = o.pair ? floor.openings.find(d => d !== o && d.pair === o.pair) : null;
+        for (const sgn of [-1, 1]) { const end = (horiz ? s.a[0] < s.b[0] : s.a[1] < s.b[1]) === (sgn < 0) ? s.a : s.b; if (mate && [mate.a, mate.b].some(m => same(m, end))) continue;
+          scene.add(box(horiz ? 0.4 : t + 0.3, WALL_H.inner, horiz ? t + 0.3 : 0.4, wallM, cx + sgn * jx, WALL_H.inner / 2, cz + sgn * jz)); } }
+    } else if (s.type === "stub") {
+      /* 0.7.0: a wall fallen to a low stub, knee to waist high, its top ragged: short blocks of different heights along it */
+      const m = Math.max(1, Math.round(len / 1.6));
+      for (let i = 0; i < m; i++) { const hh = 1.2 + rs() * 2.2, L = len / m, c = -len / 2 + L * (i + 0.5);
+        scene.add(box(horiz ? L : t, hh, horiz ? t : L, wallM, cx + (horiz ? c : 0), hh / 2, cz + (horiz ? 0 : c))); }
     } else {
       /* a window: low wall, a light frame across the wall's whole thickness, a wide pane, and daylight on the floor inside */
       along(len, t, 1.5, 3, wallM);
-      along(len, t, 3.15, 0.3, frameM, { cast: false });
-      along(len - 0.8, t * 0.45, 3.35, 0.1, glassM, { cast: false });
+      if (!floor.ruin) along(len, t, 3.15, 0.3, frameM, { cast: false });   /* a ruin's window hole has no frame left either (review 0.7.0) */
+      if (!floor.ruin) along(len - 0.8, t * 0.45, 3.35, 0.1, glassM, { cast: false });   /* 0.7.0: a ruin's window hole has no glass */
       const mid = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2], off = horiz ? [[0, -0.5], [0, 0.5]] : [[-0.5, 0], [0.5, 0]];
       for (const [dx, dy] of off) if (roomAt(floor, mid[0] + dx, mid[1] + dy)) {
         /* a plane 3.5 ft deep into the room, its texture's top (the bright edge) at the window */
@@ -315,7 +345,7 @@ export function buildScene(place, floor, doc = globalThis.document) {
   const sun = new T.DirectionalLight(0xfff4e2, 1.6); sun.position.set(W / 2 + 3, 120, H / 2 + 5); sun.target.position.set(W / 2, 0, H / 2);
   sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.radius = 6; sun.shadow.bias = -0.0005;
   Object.assign(sun.shadow.camera, { left: -W, right: W, top: H, bottom: -H, near: 1, far: 300 }); scene.add(sun); scene.add(sun.target);
-  for (const l of floor.lights) if (l.kind === "forge" || l.kind === "hearth") {
+  for (const l of floor.lights) if (l.kind === "forge" || l.kind === "hearth" || l.kind === "brazier") {
     const p = new T.PointLight(new T.Color(l.color), 40, 9, 2); p.position.set(l.x * F, 3.5, l.y * F); scene.add(p);
   }
   return { scene, W, H, pad };

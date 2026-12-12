@@ -15,6 +15,10 @@ import { closeUp, apply, invert, compose, toSheet, placeholder, stairsPrompt, ma
 import { sunTimes, darknessAt, warmthOf, lightNow, modelLightOf, roomHasWindow, EMBERS, DAY } from "../../scripts/clock.mjs";
 import { seasonOf, SEASON_WORDS, yardPieces, seasonOfLand, groundOfLand, shrubOfLand, landProblems, dressYard, GROUND, MAX_TREES, LAND_SCHEMAS } from "../../scripts/yard.mjs";
 import { ROLES, fightOf, ring, slowSquares, slowRects, furnitureWalls, slowRegion, fightSummary, THIN, THIN_RING, TRUNK } from "../../scripts/fight.mjs";
+import { RUIN, ruinSummary } from "../../scripts/ruin.mjs";
+import { ENTRANCES, COLD_LIGHT } from "../../scripts/crypt.mjs";
+import { stubSquares } from "../../scripts/fight.mjs";
+import { CONDITIONS as BCONDS } from "../../scripts/brief.mjs";
 import { placeFromBrief, spoiled, shellFromBrief, briefProblems, wallsOf, normalBrief, BUILDINGS as BKINDS, SIZES as BSIZES, MEANS as BMEANS, ROOMS as BROOMS } from "../../scripts/brief.mjs";
 
 let n = 0; const t = (name, f) => { try { f(); n++; } catch (e) { console.error(`FAIL: ${name}`); throw e; } };
@@ -355,6 +359,7 @@ t("pg-1 the panel's stages follow the paint flag", () => {
 });
 
 /* ---------- 0.3.0: the shell from a brief ---------- */
+const BUILD_KINDS = Object.keys(BKINDS).filter(k => !BKINDS[k].crypt);   /* 0.7.0: the buildings (a crypt has its own tests, cr-*) */
 const everyBrief = (seeds, f) => { for (const kind of Object.keys(BKINDS)) for (const size of Object.keys(BSIZES)) for (const means of Object.keys(BMEANS)) for (let seed = 1; seed <= seeds; seed++) f({ kind, size, means, condition: "kept", seed }); };
 t("br-1 every brief makes a sound, furnished building (8 layout numbers each)", () => {
   let n = 0;
@@ -369,7 +374,7 @@ t("br-1 every brief makes a sound, furnished building (8 layout numbers each)", 
     assert.ok(p.cols <= 30 && p.rows <= 30, `${tag}: ${p.cols} x ${p.rows}`);
     n++;
   });
-  assert.equal(n, 3 * 3 * 3 * 8);
+  assert.equal(n, Object.keys(BKINDS).length * 3 * 3 * 8);
 });
 t("br-2 the same brief gives the same building; another layout number another", () => {
   const b = { kind: "house", size: "medium", means: "comfortable", condition: "kept", seed: 4 };
@@ -478,6 +483,7 @@ t("fl-1 every brief with floors is sound on every floor, or says in plain words 
   let n = 0, built = 0, refused = 0, dead = 0;
   const tooSmall = [];
   everyBrief(4, b => {
+    if (BKINDS[b.kind].crypt) return;   /* a crypt has no upper floors or cellar (cr-1) */
     for (const [upper, cellar] of COMBOS) {
       const brief = { ...b, upper, cellar }, tag = JSON.stringify(brief); n++;
       let p; try { p = placeFromBrief(brief); } catch (e) {
@@ -704,7 +710,7 @@ t("cl-4 a Foundry light finds its model light", () => {
 /* 0.5.1, the yard (yard.mjs) */
 t("yd-1 every brief's yard: something by the front door, planting, nothing on a path, before a door, in the building or off the map", () => {
   const ov = (a, b) => a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01;
-  for (const kind of Object.keys(BKINDS)) for (const size of Object.keys(BSIZES)) for (const means of Object.keys(BMEANS)) for (const condition of ["kept", "abandoned"]) for (let seed = 1; seed <= 4; seed++) {
+  for (const kind of BUILD_KINDS) for (const size of Object.keys(BSIZES)) for (const means of Object.keys(BMEANS)) for (const condition of ["kept", "abandoned"]) for (let seed = 1; seed <= 4; seed++) {
     const p = placeFromBrief({ kind, size, means, condition, seed }), g = p.floors[0], tag = `${kind} ${size} ${means} ${condition} ${seed}`;
     const yard = g.pieces.filter(q => q.id?.startsWith("yard-")), b = { x: Math.min(...g.rooms.map(r => r.x)), y: Math.min(...g.rooms.map(r => r.y)) };
     b.w = Math.max(...g.rooms.map(r => r.x + r.w)) - b.x; b.h = Math.max(...g.rooms.map(r => r.y + r.h)) - b.y;
@@ -747,7 +753,7 @@ t("yd-5 a yard on a spot: the land's ground, trees, edge planting and season; no
   const ov = (a, b, m = 0) => a.x < b.x + b.w - m && b.x < a.x + a.w - m && a.y < b.y + b.h - m && b.y < a.y + a.h - m;
   const lands = [["fields", {}], ["woods", { trees: 13, kinds: ["beech", "oak", "birch"] }], ["old", { trees: 11, kinds: ["pine", "hemlock"] }], ["damp", { trees: 17, kinds: ["willow"] }], ["hills", { trees: 30, kinds: ["oak"], young: true }]];
   let treesSeen = 0;
-  for (const kind of Object.keys(BKINDS)) for (const size of Object.keys(BSIZES)) for (const [main, o] of lands) for (const condition of ["kept", "abandoned"]) for (let seed = 1; seed <= 3; seed++) {
+  for (const kind of BUILD_KINDS) for (const size of Object.keys(BSIZES)) for (const [main, o] of lands) for (const condition of ["kept", "abandoned"]) for (let seed = 1; seed <= 3; seed++) {
     const brief = { kind, size, means: "comfortable", condition, seed }, shell = shellFromBrief(brief), land = fakeLand(shell.cols, shell.rows, { main, ...o });
     const p = placeFromBrief(brief, { land }), g = p.floors[0], tag = `${kind} ${size} ${main} ${condition} ${seed}`;
     assert.equal(p.cols, shell.cols, `${tag}: the shell's size is the place's`);
@@ -870,9 +876,9 @@ t("fi-4 a tree's trunk by its size: none under 0.75 ft, seen into from there, so
 });
 /* a square's centre is in a piece's ring that stops movement */
 const blockedAt = (f, x, y) => (f.pieces ?? []).some(p => { const q = fightOf(p); return q.moves && x > q.shape.x && x < q.shape.x + q.shape.w && y > q.shape.y && y < q.shape.y + q.shape.h; });
-const doorSquares = f => f.openings.filter(o => o.kind === "door").flatMap(o => { const mx = (o.a[0] + o.b[0]) / 2, my = (o.a[1] + o.b[1]) / 2, v = o.a[0] === o.b[0];
+const doorSquares = f => f.openings.filter(o => o.kind === "door" || o.kind === "gap").flatMap(o => { const mx = (o.a[0] + o.b[0]) / 2, my = (o.a[1] + o.b[1]) / 2, v = o.a[0] === o.b[0];
   return v ? [[Math.floor(mx - 0.5), Math.floor(my)], [Math.floor(mx + 0.5), Math.floor(my)]] : [[Math.floor(mx), Math.floor(my - 0.5)], [Math.floor(mx), Math.floor(my + 0.5)]]; });
-t("fi-5 every brief, with floors: no door's squares slowed or blocked, every room square a token can stand on still reachable", () => {
+t("fi-5 every brief, with floors: no door (or archway or breach, 0.7.0)'s squares slowed or blocked, every room square a token can stand on still reachable", () => {
   let n = 0;
   everyBrief(4, b => { for (const extra of [{}, { upper: 2, cellar: true }]) {
     let p; try { p = placeFromBrief({ ...b, ...extra }); } catch (e) { if (/no room for/.test(e.message)) continue; throw e; }
@@ -881,7 +887,7 @@ t("fi-5 every brief, with floors: no door's squares slowed or blocked, every roo
       for (const [x, y] of doorSquares(f)) { assert.ok(!slow.has(`${x},${y}`), `${tag}: door square ${x},${y} is slowed`); assert.ok(!blockedAt(f, x + 0.5, y + 0.5), `${tag}: door square ${x},${y} blocked`); }
       /* walk from the doors and stairs over square centres, never into a blocking ring, never across a wall or window (a ring is inside its square, so a
          step is stopped only by the target square) */
-      const segs = segments(f).filter(s => s.type !== "door"), crosses = (ax, ay, bx, by) => segs.some(s => { const [x1, y1] = s.a, [x2, y2] = s.b;
+      const segs = segments(f).filter(s => !["door", "gap", "stub"].includes(s.type)), crosses = (ax, ay, bx, by) => segs.some(s => { const [x1, y1] = s.a, [x2, y2] = s.b;
         const d = (bx - ax) * (y2 - y1) - (by - ay) * (x2 - x1); if (Math.abs(d) < 1e-12) return false;
         const u = ((x1 - ax) * (y2 - y1) - (y1 - ay) * (x2 - x1)) / d, v = ((x1 - ax) * (by - ay) - (y1 - ay) * (bx - ax)) / d; return u > 0 && u < 1 && v >= 0 && v <= 1; });
       const inRoom = (x, y) => roomAt(f, x + 0.5, y + 0.5), start = [...doorSquares(f), ...f.pieces.filter(q => kindOf(q).walk).flatMap(q => [[Math.floor(q.x + q.w / 2), Math.floor(q.y + q.h / 2)]])].filter(([x, y]) => inRoom(x, y));
@@ -909,5 +915,93 @@ t("pl-10 the prompt counts the chimneys, says where each stands and forbids any 
     }
   }
   assert.ok(seen > 10, `floors with a chimney (${seen})`);
+});
+
+/* 0.7.0: ruins and crypts (design doc "Any kind of place"; Rhea's cards 2026-12-12) */
+const scan = (fn) => { let n = 0; for (const kind of ["house", "shop", "smithy"]) for (const size of ["small", "medium", "large"]) for (const level of ["crumbling", "fallen"]) for (let seed = 1; seed <= 3; seed++) { fn(kind, size, level, seed, placeFromBrief({ kind, size, means: "humble", condition: level, seed, cellar: seed === 2 })); n++; } return n; };
+t("ru-1 a ruin has no doors, no lights, no upper floors, a gap where each door was, and no problems", () => {
+  const n = scan((kind, size, level, seed, p) => {
+    const tag = `${kind} ${size} ${level} ${seed}`;
+    assert.equal(p.ruin, level, tag); assert.equal(p.lived, false, tag);
+    assert.ok(p.floors.every(f => f.elev <= 0), `${tag}: no upper floor`);
+    for (const f of p.floors) { assert.equal(f.openings.filter(o => o.kind === "door").length, 0, `${tag} ${f.id}: no doors`); assert.equal((f.lights ?? []).length, 0, `${tag} ${f.id}: no lights`);
+      assert.deepEqual(problems(p, f), [], `${tag} ${f.id}`); }
+    assert.deepEqual(furnishProblems(p), [], tag);
+    const g = p.floors.find(f => f.elev === 0);
+    assert.ok(g.openings.some(o => o.kind === "gap" && o.was === "door"), `${tag}: the front door is a gap`);
+    assert.ok(g.openings.some(o => o.kind === "gap" && o.broken), `${tag}: a breach`);
+    assert.ok(g.pieces.some(q => q.kind === "rubble"), `${tag}: rubble`);
+    if (level === "fallen") assert.ok(g.openings.some(o => o.kind === "stub"), `${tag}: low stubs`);
+    assert.deepEqual(briefProblems(p), [], tag);
+  });
+  assert.equal(n, 54);
+});
+t("ru-2 fallen is more fallen than crumbling: fewer pieces kept, more stubs, more rubble", () => {
+  let more = 0, total = 0;
+  for (const kind of ["house", "shop", "smithy"]) for (let seed = 1; seed <= 4; seed++) {
+    const c = ruinSummary(placeFromBrief({ kind, size: "medium", means: "humble", condition: "crumbling", seed }).floors[0]);
+    const f = ruinSummary(placeFromBrief({ kind, size: "medium", means: "humble", condition: "fallen", seed }).floors[0]);
+    total++; if (f.stubs > c.stubs && f.rubble > c.rubble && f.standing < c.standing) more++;
+  }
+  assert.equal(more, total, `${more} of ${total}`);
+  assert.ok(RUIN.fallen.keep < RUIN.crumbling.keep);
+});
+t("ru-3 a gap is no Foundry wall; a stub stops nothing and gives standard cover through Visioner; its squares are difficult terrain", () => {
+  const p = placeFromBrief({ kind: "house", size: "medium", means: "humble", condition: "fallen", seed: 1 }), g = p.floors[0];
+  const ws = foundryWalls(g, { px: 100, ox: 0, oy: 0, S, scope: "mod", gen: "ground" });
+  assert.equal(ws.filter(w => w.flags.mod.part === "gap").length, 0);
+  const stubs = ws.filter(w => w.flags.mod.part === "stub"); assert.ok(stubs.length > 0);
+  assert.ok(stubs.every(w => w.move === 0 && w.sight === 0 && w.light === 0 && w.sound === 0 && w.flags["pf2e-visioner"].coverOverride === "standard"));
+  const sq = stubSquares(g), rect = slowRects(g), inRect = (x, y) => rect.some(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
+  assert.ok(sq.length > 0 && sq.every(([x, y]) => inRect(x, y)), "every stub square is in a slow rectangle");
+  const rub = g.pieces.filter(q => q.kind === "rubble"); assert.ok(rub.length && rub.every(q => fightOf(q).cover === "lesser" && fightOf(q).role === "slow"));
+});
+t("ru-4 a ruin's paint prompt says no roof, no doors, empty window holes and the breaches; a kept building's says none of that", () => {
+  const p = placeFromBrief({ kind: "smithy", size: "medium", means: "humble", condition: "crumbling", seed: 1 }), pr = paintPrompt(p, p.floors[0]);
+  assert.match(pr, /ruin/i); assert.match(pr, /breach/i); assert.match(pr, /no glass/i); assert.doesNotMatch(pr, /- Doorways/);
+  const k = placeFromBrief({ kind: "smithy", size: "medium", means: "humble", condition: "kept", seed: 1 }), kp = paintPrompt(k, k.floors[0]);
+  assert.doesNotMatch(kp, /breach|ruin|low wall/i);
+});
+t("cr-1 every crypt builds clean: each size, means, state and way in", () => {
+  let n = 0;
+  for (const size of ["small", "medium", "large"]) for (const means of ["humble", "comfortable", "grand"]) for (const condition of ["tended", "abandoned", "defiled"]) for (const entrance of Object.keys(ENTRANCES)) for (let seed = 1; seed <= 2; seed++) {
+    const p = placeFromBrief({ kind: "crypt", size, means, condition, entrance, seed }), tag = `${size} ${means} ${condition} ${entrance} ${seed}`;
+    assert.equal(p.crypt, condition, tag); assert.equal(p.lived, condition !== "abandoned", tag);
+    const c = p.floors.find(f => f.outside === "rock"); assert.ok(c, `${tag}: a crypt floor`);
+    if (entrance === "house") { assert.equal(p.floors.length, 2, tag); assert.equal(c.elev, -10, tag); assert.ok(p.stairs?.some(s => s.lower === c.id), `${tag}: a stair down`); }
+    else { assert.equal(p.floors.length, 1, tag); assert.equal(c.entry, "stairs", tag); assert.ok(c.pieces.some(q => q.entry), `${tag}: the steps to the surface`); }
+    for (const f of p.floors) assert.deepEqual(problems(p, f), [], `${tag} ${f.id}`);
+    assert.deepEqual(furnishProblems(p), [], tag); assert.deepEqual(briefProblems(p), [], tag);
+    assert.ok(p.cols <= 30 && p.rows <= 30, `${tag}: ${p.cols} x ${p.rows}`);
+    if (condition === "defiled") assert.ok(c.pieces.some(q => q.kind === "circle"), `${tag}: the ritual circle`);
+    assert.ok(c.pieces.some(q => q.kind === "sarcophagus"), `${tag}: a sarcophagus`);
+    n++;
+  }
+  assert.equal(n, 108);
+});
+t("cr-2 tended: lights always burning; abandoned: dark; defiled: cold green-blue light, bones and a ritual circle", () => {
+  const at = (cond) => placeFromBrief({ kind: "crypt", size: "medium", means: "comfortable", condition: cond, entrance: "none", seed: 1 }).floors[0];
+  const t1 = at("tended"), a = at("abandoned"), d = at("defiled"), at2 = { hour: 12, dark: 0, warmth: 0.5 };
+  assert.ok(t1.lights.length > 0 && t1.lights.every(l => l.always));
+  assert.ok(t1.lights.every(l => lightNow(t1, l, at2).on), "a tended crypt's lights burn at noon too");
+  assert.equal(a.lights.length, 0); assert.ok(!a.pieces.some(q => q.kind === "candle"));
+  assert.ok(d.lights.length > 0 && d.lights.every(l => l.color === COLD_LIGHT));
+  assert.ok(d.pieces.some(q => q.kind === "bones") && d.pieces.some(q => q.kind === "circle"));
+  assert.ok(!t1.pieces.some(q => q.kind === "bones"));
+});
+t("cr-3 the crypt's paint prompt says carved rock with no outside and no windows; a crypt's conditions are only offered for a crypt", () => {
+  const p = placeFromBrief({ kind: "crypt", size: "small", means: "humble", condition: "defiled", entrance: "none", seed: 1 }), pr = paintPrompt(p, p.floors[0]);
+  assert.match(pr, /Outside the walls: solid, dark rock/); assert.doesNotMatch(pr, /garden|yard|daylight through|Windows \(/i);
+  for (const [k, v] of Object.entries(BCONDS)) if (v.for === "crypt") assert.equal(normalBrief({ kind: "house", condition: k }).condition !== k, true, `${k} is not a house's`);
+  assert.equal(normalBrief({ kind: "crypt", condition: "kept" }).condition, "tended");
+  assert.equal(normalBrief({ kind: "house", condition: "fallen", upper: 2 }).upper, 0, "a ruin has no upper floors");
+});
+t("cr-4 describe-it names crypts, ruins and the way in, and reads an entrance only for a crypt", () => {
+  const sys = describeSystem();
+  for (const w of ["\"crypt\"", "\"crumbling\"", "\"fallen\"", "\"tended\"", "\"defiled\"", "\"house\"", "\"none\"", "entrance"]) assert.ok(sys.includes(w), w);
+  const c = readAnswer({ kind: "crypt", size: "small", means: "grand", condition: "defiled", entrance: "none", upper: 0, cellar: false });
+  assert.equal(c.values.entrance, "none"); assert.equal(c.values.condition, "defiled");
+  assert.ok(readAnswer({ kind: "crypt", size: "small", upper: 0, cellar: false }).unread.includes("entrance"));
+  assert.equal(readAnswer({ kind: "house", entrance: "none", upper: 0, cellar: false }).values.entrance, undefined);
 });
 console.log(`unit: ${n} passed`);

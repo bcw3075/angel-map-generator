@@ -22,6 +22,9 @@ Furniture in a fight: tall pieces block movement and sight, low pieces are diffi
 - The writer (writer.md) adds the rings to each floor's walls and creates the regions with the stairs' ones, before the pictures. `buildPlace` answers `furniture: { walls, slowSquares }`; the Build notice says both.
 - API: `fight`, with of(piece) and read(sceneId) (each floor's counts and every piece's part, for other modules such as Encounter Builder).
 
+## How it works, 0.7.0
+Rubble, sarcophagi, altars and pews are difficult terrain; statues, pillars and ossuaries block. Rubble always gives lesser cover. `stubSquares` puts the squares on both sides of each fallen stub into the difficult-terrain rectangles (ruin.md: a low wall is difficult terrain with standard cover).
+
 ## Checks
 - (fi-1) {unit} Every catalogue kind's part: tall kinds block, flat, hung, on-a-surface and walk kinds get nothing, the small clutter nothing; a thin rack stops no movement, a wardrobe does; a small barrel gives lesser cover, a shrub none.
 - (fi-2) {unit} The squares a low piece slows (a table, a bed, a barrel in one square and across four, a fence, a piece at the map's edge) and their rectangles.

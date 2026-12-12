@@ -52,6 +52,9 @@ export function lightNow(floor, light, now, { lived = true } = {}) {
   const full = why => ({ on: true, bright: light.bright, dim: light.dim, why });
   const embers = why => ({ on: true, ...EMBERS, why });
   if (!lived) return off("nobody lives here");
+  /* 0.7.0: a crypt's votive candles and braziers burn day and night (it is underground; a tended crypt's are kept lit, a defiled one's are
+     the cult's or the dead's) */
+  if (light.always) return full(light.why ?? "always burning");
   const h = ((now.hour % 24) + 24) % 24, awake = h >= DAY.up && h < DAY.bed, meal = DAY.meals.some(m => within(h, m));
   if (light.kind === "forge") return awake && within(h, DAY.work) ? full("working hours") : embers("banked after work");
   if (light.kind === "hearth") {

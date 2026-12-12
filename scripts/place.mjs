@@ -115,10 +115,15 @@ const onSeg = (p, a, b) => {
 };
 const tOf = (p, a, b) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); return Math.hypot(p[0] - a[0], p[1] - a[1]) / L; };
 
+/** Openings a token walks through: a door, an empty doorway or breach (`gap`, 0.7.0: a ruin's doorways, a crypt's archways) and a wall
+    fallen to a low stub (`stub`, 0.7.0: a ruin's; difficult terrain with cover, fight.mjs). A window stops movement. */
+export const PASSABLE = new Set(["door", "gap", "stub"]);
+/** Openings that are a way in or through, whose squares stay clear: a door or an empty doorway (not a stub, which runs along a wall). */
+export const WAY = new Set(["door", "gap"]);
 /** The wall an opening sits on, or -1. */
 export function wallOf(floor, o) { return floor.walls.findIndex(w => onSeg(o.a, w.a, w.b) && onSeg(o.b, w.a, w.b)); }
 
-/** Every wall run cut into pieces: { a, b, type: "wall" | "door" | "window", kind, wall (its run's index), opening? }, in squares. */
+/** Every wall run cut into pieces: { a, b, type: "wall" | "door" | "window" | "gap" | "stub" (0.7.0), kind, wall (its run's index), opening? }, in squares. */
 export function segments(floor) {
   const out = [];
   floor.walls.forEach((w, wi) => {
@@ -145,19 +150,20 @@ export function problems(place, floor = place.floors[0]) {
   /* every room reachable from a front door: walk the squares, crossing only doors */
   const blocked = new Set();   /* edges between squares that a wall or window closes */
   for (const s of segments(floor)) {
-    if (s.type === "door") continue;
+    if (PASSABLE.has(s.type)) continue;
     const [x0, y0] = s.a, [x1, y1] = s.b;
     if (y0 === y1) for (let x = Math.min(x0, x1); x < Math.max(x0, x1) - 1e-6; x++) blocked.add(`h${Math.floor(x)},${y0}`);
     else for (let y = Math.min(y0, y1); y < Math.max(y0, y1) - 1e-6; y++) blocked.add(`v${x0},${Math.floor(y)}`);
   }
-  /* 0.4.0: the ground floor is entered from outside by a front door; a cellar or an upper floor by its stairs */
-  const ground = (floor.elev ?? 0) === 0, fronts = floor.openings.filter(o => o.kind === "door" && o.front);
+  /* 0.4.0: the ground floor is entered from outside by a front door; a cellar or an upper floor by its stairs. 0.7.0: a ruin's front
+     doorway may stand empty (a gap); a crypt with nothing above it (`entry: "stairs"`) is entered by its steps from the surface */
+  const ground = (floor.elev ?? 0) === 0 && floor.entry !== "stairs", fronts = floor.openings.filter(o => WAY.has(o.kind) && o.front);
   if (ground && !fronts.length) bad.push("The floor has no front door.");
   const roomAt = (x, y) => floor.rooms.find(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
   const seen = new Set(), queue = [];
   /* start outside: every square of the map not in a room is outside, and outside is one open space */
   if (ground) { for (let x = 0; x < place.cols; x++) for (let y = 0; y < place.rows; y++) if (!roomAt(x, y)) { seen.add(key(x, y)); queue.push([x, y]); } }
-  else for (const p of floor.pieces.filter(q => q.stair)) for (let x = Math.floor(p.x); x < p.x + p.w - 0.02; x++) for (let y = Math.floor(p.y); y < p.y + p.h - 0.02; y++) { seen.add(key(x, y)); queue.push([x, y]); }
+  else for (const p of floor.pieces.filter(q => q.stair || q.entry)) for (let x = Math.floor(p.x); x < p.x + p.w - 0.02; x++) for (let y = Math.floor(p.y); y < p.y + p.h - 0.02; y++) { seen.add(key(x, y)); queue.push([x, y]); }
   if (!ground && !queue.length) bad.push(`${floor.name ?? "This floor"} has no stairs to it.`);
   while (queue.length) {
     const [x, y] = queue.pop();
@@ -209,7 +215,7 @@ const sameGroup = (a, b) => (a.group && a.group === b.group) || a.part === b.id 
 /** What is wrong with where the pieces stand, in plain words (design doc, "Furnishing: placement that makes sense"). */
 export function placementProblems(place, floor = place.floors[0]) {
   const bad = [], stand = standing(floor), name = p => `${p.label} (${p.id ?? p.kind})`;
-  const doors = floor.openings.filter(o => o.kind === "door"), windows = floor.openings.filter(o => o.kind === "window");
+  const doors = floor.openings.filter(o => WAY.has(o.kind)), windows = floor.openings.filter(o => o.kind === "window");
   for (const p of floor.pieces) {
     const k = kindOf(p);
     if (p.on && !floor.pieces.some(q => q.id === p.on)) bad.push(`${name(p)} sits on a piece that isn't there.`);
@@ -238,6 +244,8 @@ export function placementProblems(place, floor = place.floors[0]) {
 /** Dead space the generator should have filled: an inside corner with nothing within a square and a half of it, and a stretch of more
     than 3 squares of wall with no door, window or piece within a square of it (Rhea, 2026-12-06, 10:09 AM: fill it with sensible pieces). */
 export function deadSpace(floor) {
+  /* 0.7.0: a ruin (its furniture mostly gone) and a crypt (bare stone chambers) are sparse by nature: no dead space to fill */
+  if (floor.sparse) return [];
   const bad = [], any = floor.pieces.filter(p => !kindOf(p).flat && !p.on), doors = floor.openings.filter(o => o.kind === "door");
   for (const r of floor.rooms) {
     if (r.purpose === "corridor") continue;   /* a hallway is for walking (0.3.0): its bare walls are not dead space */
@@ -274,13 +282,17 @@ export const same = (p, q) => Math.abs(p[0] - q[0]) < 0.01 && Math.abs(p[1] - q[
 
 export const DOOR_TEXTURE = "canvas/doors/small/Door_Wood_Walnut_H_1x1.webp";
 
-export function foundryWalls(floor, { px, ox, oy, S, scope, gen }) {
+export function foundryWalls(floor, { px, ox, oy, S, scope, gen, visioner = "pf2e-visioner" }) {
   const P = p => [Math.round(ox + p[0] * px), Math.round(oy + p[1] * px)];
   const E = S.EDGE_SENSE_TYPES, M = S.WALL_MOVEMENT_TYPES, D = S.WALL_DOOR_TYPES, DS = S.WALL_DOOR_STATES;
   const doors = floor.openings.filter(o => o.kind === "door");
-  return segments(floor).map(s => {
+  /* 0.7.0: an empty doorway or breach (`gap`) is no wall at all; a wall fallen to a low stub (`stub`) stops nothing and gives standard
+     cover through Visioner's `coverOverride` (as a low piece's ring, fight.mjs; Pathfinder has no rule for crossing a low wall, so it is
+     difficult terrain instead, design doc "Any kind of place") */
+  return segments(floor).filter(s => s.type !== "gap").map(s => {
     let c = [...P(s.a), ...P(s.b)];
     const f = { flags: { [scope]: { gen, part: s.type } } };
+    if (s.type === "stub") return { c, move: M.NONE, sight: E.NONE, light: E.NONE, sound: E.NONE, flags: { [scope]: { gen, part: "stub" }, [visioner]: { coverOverride: "standard" } } };
     if (s.type === "door") {
       /* 0.3.1: Foundry draws the door, not the painting (Rhea's card, 2026-12-08: Google painted the smithy's pair outside the wall and the
          house's doors as gaps, even with a clear leaf and a direct instruction). A swing door pivots on its wall's first point, so a leaf of a
@@ -387,6 +399,17 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     const at = `in the ${sideOf(o, r)} wall of ${r.label}`;
     doorWords.push(`${(o.label ?? "a door").replace(/\bdoors?\b/gi, "doorway")} ${at}${leaves > 1 ? `, ${count(leaves)} squares wide` : ""}`);
   }
+  /* 0.7.0: empty doorways (a ruin's, whose doors rotted away), a crypt's stone archways, a ruin's breaches and its low broken walls */
+  const gaps = floor.openings.filter(o => o.kind === "gap"), seenGap = new Set(), gapWords = [], breachBy = {};
+  for (const o of gaps) {
+    const r = roomsOf(floor, o)[0]; if (!r) continue;
+    if (o.broken) { const k = `${r.label}|${sideOf(o, r)}`; breachBy[k] = (breachBy[k] ?? 0) + 1; continue; }
+    if (o.pair && seenGap.has(o.pair)) continue; if (o.pair) seenGap.add(o.pair);
+    const n = o.pair ? gaps.filter(d => d.pair === o.pair).length : 1;
+    gapWords.push(`${o.arch ? (o.label ?? "an archway").replace(/^the archway/, "an open stone archway") : (o.label ?? "a doorway").replace(/\bdoors?\b/gi, "doorway").replace(/^the /, "the empty ")} in the ${sideOf(o, r)} wall of ${r.label}${n > 1 ? `, ${count(n)} squares wide` : ""}`);
+  }
+  const breachWords = Object.entries(breachBy).map(([k, n]) => { const [room, side] = k.split("|"); return `${count(n)} in the ${side} wall of ${room}`; });
+  const stubWords = [...new Set(floor.openings.filter(o => o.kind === "stub").map(o => { const r = roomsOf(floor, o)[0]; return r ? `the ${sideOf(o, r)} wall of ${r.label}` : null; }).filter(Boolean))];
   const wins = floor.openings.filter(o => o.kind === "window"), winWords = floor.rooms.map(r => {
     const by = {}; for (const o of wins) if (roomsOf(floor, o)[0] === r) by[sideOf(o, r)] = (by[sideOf(o, r)] ?? 0) + 1;
     const parts = Object.entries(by).map(([side, n]) => `${count(n)} in the ${side} wall`); return parts.length ? `${r.label}: ${parts.join(", ")}` : "";
@@ -418,10 +441,13 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
   const fires = floor.pieces.filter(p => p.glow).map(p => p.label.replace(/^an? /, "the ").replace(/ with .*/, ""));
   /* 0.4.0: which floor this is, and what lies outside its walls (render.mjs draws the same: the yard, the yard far below with the lower
      roofs, or solid earth) */
-  const out = floor.outside ?? "yard", up = out === "below", under = out === "earth", storeys = Math.max(1, Math.round((floor.elev ?? 10) / 10));
-  const which = up ? `the ${(floor.name ?? "upper floor").toLowerCase()} of a ${place.kind}, seen from above with the roof taken off` : under ? `the cellar of a ${place.kind}, seen from above with the floor above taken off` : `a ${place.kind}`;
+  const out = floor.outside ?? "yard", up = out === "below", rock = out === "rock", under = out === "earth" || rock, ruin = floor.ruin, storeys = Math.max(1, Math.round((floor.elev ?? 10) / 10));
+  const which = up ? `the ${(floor.name ?? "upper floor").toLowerCase()} of a ${place.kind}, seen from above with the roof taken off`
+    : rock ? `a ${place.kind}: the crypt itself, underground, cut into solid rock and seen from above with the rock and earth above it taken off`
+    : under ? `the cellar of a ${place.kind}, seen from above with the floor above taken off` : ruin ? `the ruin of a ${place.kind}, seen from above` : `a ${place.kind}`;
   const roofs = (floor.roofs ?? []).map(r => `${r.label}${(r.below ?? 1) > 1 ? ` (${count(r.below)} storeys down)` : ""}`);
-  const outsideLine = under ? "- Outside the walls: solid, dark packed earth (this floor is underground): no grass, no paths, no light, nothing else."
+  const outsideLine = rock ? "- Outside the walls: solid, dark rock (this floor is underground): no grass, no paths, no light, nothing else."
+    : under ? "- Outside the walls: solid, dark packed earth (this floor is underground): no grass, no paths, no light, nothing else."
     : up ? `- Outside: open air. Far below, ${storeys > 1 ? `${count(storeys)} storeys` : "one storey"} down and a little darker, the yard's ${place.yard?.groundWords ? `ground (${place.yard.groundWords})` : "grass"} and dirt paths${roofs.length ? `; below this floor, ${roofs.join(" and ")}, shingled` : ""}${outside.length ? `; ${outside.join(", ")}` : ""}.`
     : `- Outside: ${place.yard?.groundWords ?? "grass"}, a dirt path to each outside doorway${outside.length ? `; in the yard, each once where the render shows it: ${outside.join(", ")}` : ""}.${season ? ` The season is ${season}.` : ""}`;
   /* 0.6.1: the chimneys counted, each with its place, and no others (a cellar's prompt names none) */
@@ -430,12 +456,16 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
   return [
     `Repaint this top-down render of ${which} (${place.condition ?? "lived in"}) as a finished, realistic painted fantasy battle map, seen straight from above with no perspective and no tilt.`,
     "Keep the exact layout: every wall, doorway, window and piece stays exactly where it is, at the same size and shape. Straight things stay straight. Stone stays stone and wood stays wood.",
-    "WALL THICKNESS IS FIXED: every wall stays exactly as thin as the light grey band in the render. Do not thicken any wall and add no stone footing, ledge or skirting inside or outside it; the floor runs right up to the wall's band. Walls are fieldstone with timber, painted inside that band only.",
-    `Doorways (${count(doorWords.length)}): ${doorWords.join("; ")}.`,
+    `WALL THICKNESS IS FIXED: every wall stays exactly as thin as the light grey band in the render. Do not thicken any wall and add no stone footing, ledge or skirting inside or outside it; the floor runs right up to the wall's band. ${rock ? "Walls are dressed grey stone blocks, old and cold, painted inside that band only." : ruin ? "Walls are weathered fieldstone, their timber long rotted away, painted inside that band only; the standing walls are broken off at the top, ragged, with moss and creepers." : "Walls are fieldstone with timber, painted inside that band only."}`,
+    ...(doorWords.length ? [`Doorways (${count(doorWords.length)}): ${doorWords.join("; ")}.`] : []),
+    ...(gapWords.length ? [`${ruin ? "Empty doorways, their doors rotted away" : "Open archways, with no door"} (${count(gapWords.length)}): ${gapWords.join("; ")}. Each is an empty gap exactly as wide as the render shows, from post to post${rock ? " (the stone jambs in the render)" : ""}; the floor runs through it.`] : []),
+    ...(breachWords.length ? [`Breaches, where the wall has fallen down to its broken footing (${breachWords.join("; ")}): a gap over a low line of broken stones exactly where the render shows it, with a few fallen stones beside it; the floor and the ground run through.`] : []),
+    ...(stubWords.length ? [`Low broken walls (on ${stubWords.join("; ")}): where the render shows a wall only knee to waist high, it has fallen to a ragged stub of stones with its top broken and fallen stones and weeds along both sides. Paint it exactly as low as the render shows, along the same line.`] : []),
     /* 0.3.1: Google painted a smithy's pair of doors outside its wall and a house's doors as gaps, even when told how (Rhea, 2026-12-08); so the
        game draws every door itself, on the wall line, and the painting shows only the doorway (Rhea's card "Foundry draws the doors"). */
-    `The game draws its own door leaf in every doorway, so paint NO door anywhere: each doorway is an empty gap exactly one floor square wide (a double doorway two), from post to post: the two timber posts in the render mark its ends and the wall runs right up to them. Never paint a doorway wider. A worn stone threshold crosses the wall's thickness and the floor runs through it. Nothing in or around a doorway: no door leaf, open or shut${up || under ? "." : ", and no porch, step or awning; the path outside runs right up to the threshold."}`,
-    wins.length ? `Windows (${count(wins.length)}, each one square wide, a wooden frame with glass, in the outside walls only): ${winWords.join("; ")}.` : "Windows: none on this floor; paint none.",
+    doorWords.length ? `The game draws its own door leaf in every doorway, so paint NO door anywhere: each doorway is an empty gap exactly one floor square wide (a double doorway two), from post to post: the two timber posts in the render mark its ends and the wall runs right up to them. Never paint a doorway wider. A worn stone threshold crosses the wall's thickness and the floor runs through it. Nothing in or around a doorway: no door leaf, open or shut${up || under ? "." : ", and no porch, step or awning; the path outside runs right up to the threshold."}`
+      : "There are no doors anywhere: paint no door leaf, open or shut, in any doorway, archway or breach.",
+    wins.length ? `Windows (${count(wins.length)}, each one square wide, ${ruin ? "an empty hole in the wall with no frame and no glass left" : "a wooden frame with glass"}, in the outside walls only): ${winWords.join("; ")}.` : "Windows: none on this floor; paint none.",
     `The rooms and everything standing in them, each with the centre of where the render already shows it (percent of the picture from the left edge and from the top edge${short ? ", written (across, down)" : ""}). ${short ? `Every floor is ${FLOOR_WORDS[mainFloor(floor)] ?? mainFloor(floor)} unless a room says otherwise. ` : ""}This is the whole list. Paint each piece once, over its shape in the render, and nowhere else:`,
     ...roomLines,
     outsideLine,
@@ -443,8 +473,11 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     ...(stairs ? ["Stairs: a staircase is painted as steps rising from its foot, each tread higher than the last (the lighter treads in the render are the higher ones). An open stairwell is a hole in the floor showing the steps going down into shadow, with a wooden railing round it except on the side where you step off."] : []),
     `Bare floor in the render is bare floor, and bare ${under ? "earth is bare earth" : "grass is bare grass"}. Paint nothing standing on the floor or the ground that is not in this list: no extra furniture, cabinets, crates, barrels or sacks. The only shadows are the small soft ones right under the listed pieces.`,
     ...(bare.length ? [`Last time something was painted on bare floor. These spots are bare floor with nothing on them: ${bare.join("; ")}.`] : []),
-    `Small things may lie only on top of these surfaces, and only things that belong there: ${surfaces.join("; ")}. The floors and walls may show wear: scuffs and footpaths${fires.length ? `, soot near ${fires.join(" and ")}` : ""}.`,
-    `Light: ${under ? "soft, even light from straight above, as if lamplit (a cellar has no daylight and no windows)" : "soft, even daylight from straight above"}. ${fires.length ? `${(t => t[0].toUpperCase() + t.slice(1))(fires.join(" and "))} show${fires.length > 1 ? "" : "s"} coals and flame, with no wide glow across the floor.` : ""}`,
+    /* 0.7.0: a ruin's floor is overgrown and littered (flat ground cover only); a crypt's state shows on its floor */
+    ...(ruin ? [`Ground cover, flat on the floor only: ${ruin === "fallen" ? "grass and weeds over most of the floor, the old floor showing through in broken patches" : "weeds, grass and moss growing through cracks in the floor, thickest along the walls"}; dead leaves, dirt and a few small stones drift against the walls. Nothing that stands up: no bushes, no trees, no extra rubble heaps.`] : []),
+    ...(place.crypt === "abandoned" && under ? ["The floor and everything on it lie under thick dust, with cobwebs in the corners and across the niches."] : place.crypt === "defiled" && under ? ["The floor is filthy: old stains, scattered grave dirt and torn grave cloths, but nothing standing that is not in the list."] : place.crypt === "tended" && under ? ["The floor is swept clean and the stone well kept."] : []),
+    surfaces.length ? `Small things may lie only on top of these surfaces, and only things that belong there: ${surfaces.join("; ")}. The floors and walls may show wear: scuffs and footpaths${fires.length ? `, soot near ${fires.join(" and ")}` : ""}.` : "Nothing lies on top of any piece.",
+    `Light: ${rock ? `soft, even light from straight above, ${place.crypt === "abandoned" ? "dim and grey (nothing burns here; a crypt has no daylight and no windows, but the floor stays readable)" : "as if lit by the crypt's own flames (a crypt has no daylight and no windows)"}${place.crypt === "defiled" ? ", with a faint cold green-blue tint" : ""}` : under ? "soft, even light from straight above, as if lamplit (a cellar has no daylight and no windows)" : ruin ? "soft, even daylight from straight above, falling into every room (the roof is gone)" : "soft, even daylight from straight above"}. ${fires.length ? `${(t => t[0].toUpperCase() + t.slice(1))(fires.join(" and "))} show${fires.length > 1 ? "" : "s"} coals and flame, with no wide glow across the floor.` : ""}`,
     "Style: rich painted textures; edges are made by colour and shadow, as in a gouache or oil painting, with no drawn lines and no black ink outlines. No grid lines, no text, no labels, no border, no frame."
   ].join("\n");
 }

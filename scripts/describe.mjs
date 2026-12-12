@@ -5,6 +5,7 @@
    and only with values the form has (`readAnswer`). */
 import { ID } from "./ids.mjs";
 import { BUILDINGS, SIZES, MEANS, CONDITIONS, ROOMS } from "./brief.mjs";
+import { ENTRANCES } from "./crypt.mjs";
 
 export const SETTING = "describeAsk";
 export const WAIT_MS = 120000;         /* the dialog gives up after this; the bridge gives a reading three tries of 30 s and two pauses, about 105 s */
@@ -17,7 +18,8 @@ const roomsOf = s => [...s.front, ...s.back.flat()].map(roomName).join(", ") + (
 
 /** The system prompt: the form's choices, each with what it makes, and the answer's shape. Built from the module's own tables. */
 export function describeSystem() {
-  const kinds = Object.entries(BUILDINGS).map(([k, b]) => `- "${k}": ${b.label}. Rooms by size: ${Object.entries(b.sizes).map(([s, v]) => `${s}: ${roomsOf(v)}`).join("; ")}.`).join("\n");
+  /* 0.7.0: a crypt says its rooms in words (it has no strips) */
+  const kinds = Object.entries(BUILDINGS).map(([k, b]) => `- "${k}": ${b.label}${b.crypt ? " (underground; a family tomb when humble, a village catacomb when comfortable, a noble family's crypt when grand)" : ""}. Rooms by size: ${b.crypt ? Object.entries(b.rooms).map(([s, v]) => `${s}: ${v}`).join("; ") : Object.entries(b.sizes).map(([s, v]) => `${s}: ${roomsOf(v)}`).join("; ")}.`).join("\n");
   return `You fill in a form that builds one building for a fantasy tabletop game map. A game master describes the building in plain words (speech to text, so words may be misheard). Pick the form's values that best match. You cannot add rooms or anything the form has no choice for.
 
 The form's choices:
@@ -25,19 +27,22 @@ kind (what building):
 ${kinds}
 size: ${Object.keys(SIZES).map(k => `"${k}"`).join(", ")} (the room lists above).
 means (the owner's wealth, which sets room sizes, windows and the painting's look): ${Object.entries(MEANS).map(([k, v]) => `"${k}"`).join(", ")}.
-condition: ${Object.entries(CONDITIONS).map(([k, v]) => `"${k}" (${v.words})`).join(", ")}.
+condition: for a building ${Object.entries(CONDITIONS).filter(([, v]) => v.for !== "crypt").map(([k, v]) => `"${k}" (${v.words})`).join(", ")}; for a crypt ${Object.entries(CONDITIONS).filter(([, v]) => v.for !== "building").map(([k, v]) => `"${k}" (${k === "abandoned" ? "abandoned for years, dark and dusty" : v.words})`).join(", ")}.
+entrance (a crypt only): ${Object.entries(ENTRANCES).map(([k, v]) => `"${k}" (${v})`).join(", ")}.
 upper: 0, 1 or 2 (upper floors above the ground floor, with bedrooms and storerooms off a landing; a smithy's workshop stays open to its roof).
 cellar: true or false (a cellar under part of the building, reached by stone steps).
 
 Rules:
 - Pick the kind whose purpose fits best (a forge or blacksmith is "smithy"; a store, trader or general goods is "shop"; a home, cottage or farmhouse is "house").
-- Pick the size from how big it sounds or how many rooms are asked for; with no hint, "medium". Means: with no hint, "humble". Condition: with no hint, "kept"; ruined, deserted or empty is "abandoned"; shabby, old or run-down but lived in is "worn".
+- Pick the size from how big it sounds or how many rooms are asked for; with no hint, "medium". Means: with no hint, "humble". Condition: with no hint, "kept"; deserted or empty is "abandoned"; shabby, old or run-down but lived in is "worn"; a ruin, ruined, roofless or tumbledown building is "crumbling", and one mostly fallen down to low walls or foundations is "fallen".
+- A crypt, tomb, catacomb, mausoleum, burial vault or barrow is "crypt". Its condition: with no hint "abandoned"; cared for, visited or candle-lit is "tended"; cultists, necromancers, undead, desecrated or haunted is "defiled". Its entrance: under a chapel, a mausoleum or a tomb house, or with no hint, "house"; just the crypt, a hidden way in or steps from the surface is "none". A crypt has no upper floors and no cellar.
+- A ruin's upper floors fell in, so a ruin has upper 0.
 - Upper floors: "two-storey", "with an upstairs" or "a loft" is 1; "three-storey" or "tall" is 2; with no hint, 0. Cellar: a cellar, basement, undercroft or wine cellar is true; with no hint, false.
 - In "notes", say in one or two short plain sentences what in the words the form can't do (for example more than two upper floors, a kind of building it doesn't have, a room the size doesn't give), or "" when everything fits.
 - If the words describe no building at all, answer {"none": "why, in one sentence"}.
 
 Answer with one JSON object and nothing else:
-{"kind": "...", "size": "...", "means": "...", "condition": "...", "upper": 0, "cellar": false, "notes": "..."}`;
+{"kind": "...", "size": "...", "means": "...", "condition": "...", "entrance": "house", "upper": 0, "cellar": false, "notes": "..."}`;
 }
 
 /** An answer, checked against the form: `{ values: { kind, size, means, condition, upper, cellar }, notes, unread: [fields] }` or `{ error }`.
@@ -52,6 +57,8 @@ export function readAnswer(a) {
   if (Number.isInteger(up) && up >= 0 && up <= 2) values.upper = up; else unread.push("upper");
   if (typeof a.cellar === "boolean") values.cellar = a.cellar; else unread.push("cellar");
   if (!values.kind) return { error: "Claude's answer named no building the form has." };
+  /* 0.7.0: a crypt's way in (only read for a crypt; a building's answer may leave it out) */
+  if (BUILDINGS[values.kind].crypt) { const e = String(a.entrance ?? "").trim().toLowerCase(); if (Object.hasOwn(ENTRANCES, e)) values.entrance = e; else unread.push("entrance"); }
   return { values, notes: typeof a.notes === "string" ? a.notes.trim().slice(0, 500) : "", unread };
 }
 

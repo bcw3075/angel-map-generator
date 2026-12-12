@@ -26,7 +26,10 @@ try {
     const { testSmithy } = await import("/scripts/place.mjs"), B = await import("/scripts/brief.mjs"), { photograph } = await import("/scripts/render.mjs"), F = await import("/scripts/furnish.mjs");
     const places = [testSmithy(), F.furnish(F.smithyShell(testSmithy())), F.furnish(F.houseShell()), F.furnish(F.shopShell()), B.placeFromBrief({ kind: "smithy", size: "small", means: "humble", seed: 1 }), B.placeFromBrief({ kind: "house", size: "medium", means: "humble", seed: 1 }),
       /* 0.4.0: every floor of a house with a cellar and two upper floors, and of a smithy with an upper floor over its house end */
-      B.placeFromBrief({ kind: "house", size: "medium", means: "comfortable", seed: 2, cellar: true, upper: 2 }), B.placeFromBrief({ kind: "smithy", size: "medium", means: "common", seed: 1, cellar: true, upper: 1 })], got = [];
+      B.placeFromBrief({ kind: "house", size: "medium", means: "comfortable", seed: 2, cellar: true, upper: 2 }), B.placeFromBrief({ kind: "smithy", size: "medium", means: "common", seed: 1, cellar: true, upper: 1 }),
+      /* 0.7.0: a crumbling and a fallen ruin (the house with its cellar), a crypt under a chapel, and a large defiled crypt alone */
+      B.placeFromBrief({ kind: "smithy", size: "medium", means: "humble", condition: "crumbling", seed: 1 }), B.placeFromBrief({ kind: "house", size: "medium", means: "humble", condition: "fallen", seed: 2, cellar: true }),
+      B.placeFromBrief({ kind: "crypt", size: "medium", means: "grand", condition: "tended", entrance: "house", seed: 1 }), B.placeFromBrief({ kind: "crypt", size: "large", means: "comfortable", condition: "defiled", entrance: "none", seed: 1 })], got = [];
     for (const place of places) for (const floor of place.floors.length > 1 ? place.floors : [place.floors[0]]) {
       const t0 = performance.now(), { blob, map, pad } = await photograph(place, floor, { ppsq: 64 });
       const buf = new Uint8Array(await blob.arrayBuffer()); let s = ""; for (let i = 0; i < buf.length; i += 32768) s += String.fromCharCode(...buf.subarray(i, i + 32768));
