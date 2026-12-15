@@ -373,7 +373,10 @@ export function roomInventory(floor, pad, { short = false } = {}) {
   return floor.rooms.map(r => {
     const here = shown.filter(p => { const h = host(p); return h && roomAt(floor, h.x + h.w / 2, h.y + h.h / 2) === r; });
     const items = here.map(p => p.on ? `${p.label} on ${(byId.get(p.on)?.label ?? "a table").replace(/^an? /, "the ").replace(/ with .*/, "")}` : `${p.label}${at(p)}`);
-    return { id: r.id, line: `- ${r.label}${r.floor === main ? "" : ` (floor of ${FLOOR_WORDS[r.floor] ?? r.floor})`}: ${items.join("; ") || "nothing: bare floor"}.` };
+    /* 0.7.1 live: the stairway's steps are laid on after the painting, so its render shows bare floor, and Google painted a flight twice
+       its length running out through the end wall into the rock; so the line says what the room is and that it ends at its walls */
+    const empty = r.purpose === "stairway" ? "bare floor (the steps down from above are added later, on this floor only); the room ends at its own walls, with solid rock beyond: no steps or passage run on past them" : "nothing: bare floor";
+    return { id: r.id, line: `- ${r.label}${r.floor === main ? "" : ` (floor of ${FLOOR_WORDS[r.floor] ?? r.floor})`}: ${items.join("; ") || empty}.` };
   });
 }
 

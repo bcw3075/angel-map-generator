@@ -1069,6 +1069,21 @@ t("cr-3 the crypt's paint prompt says carved rock with no outside and no windows
   assert.equal(normalBrief({ kind: "crypt", condition: "kept" }).condition, "tended");
   assert.equal(normalBrief({ kind: "house", condition: "fallen", upper: 2 }).upper, 0, "a ruin has no upper floors");
 });
+t("ck-9 below ground: a passage painted into the rock is flagged in rock words; the rough cut edge by the walls is not; the stairway ends at its walls", () => {
+  const p = placeFromBrief({ kind: "crypt", size: "small", means: "grand", condition: "defiled", entrance: "house", seed: 1 }), f = p.floors.find(x => x.id === "crypt");
+  const sw = f.rooms.find(r => r.purpose === "stairway"); assert.ok(sw, "a stairway room");
+  const W2 = p.cols * SAMPLE, H2 = p.rows * SAMPLE, inRoom = (x, y) => f.rooms.some(r => x >= r.x - 0.3 && x < r.x + r.w + 0.3 && y >= r.y - 0.3 && y < r.y + r.h + 0.3);
+  const near = (x, y, m) => f.rooms.some(r => x >= r.x - m && x < r.x + r.w + m && y >= r.y - m && y < r.y + r.h + m);
+  const pic = extra => { const data = new Uint8ClampedArray(W2 * H2 * 4); for (let j = 0; j < H2; j++) for (let i = 0; i < W2; i++) { const x = i / SAMPLE, y = j / SAMPLE, n = ((i * 7 + j * 13) % 5) - 2;
+    const c = extra(x, y) ?? (inRoom(x, y) ? [120 + n * 3, 125 + n * 3, 118 + n * 3] : near(x, y, 1.6) ? [70 + n * 6, 55 + n * 6, 40 + n * 6] : [16 + n, 15 + n, 14 + n]);
+    const k = (j * W2 + i) * 4; data[k] = c[0]; data[k + 1] = c[1]; data[k + 2] = c[2]; data[k + 3] = 255; } return { data, width: W2, height: H2 }; };
+  const clean = judgePixels(p, f, pic(() => null)); assert.equal(clean.flagged.filter(q => q.zone === "outside").length, 0, "the cut edge and plain rock pass");
+  const stretched = judgePixels(p, f, pic((x, y) => x >= sw.x - 6 && x < sw.x && y >= sw.y && y < sw.y + sw.h ? [110, 112, 108] : null));
+  const out = stretched.flagged.filter(q => q.zone === "outside"); assert.ok(out.length >= 4, `the painted passage is flagged (${out.length})`); assert.equal(needsRepaint(stretched), true);
+  assert.match(bareWords(p, f, out)[0], /solid rock outside the walls/); assert.doesNotMatch(bareWords(p, f, out).join(" "), /grass/);
+  const pr = paintPrompt(p, forPainter(f)); assert.match(pr, /the stairway[^:]*: bare floor \(the steps down from above are added later[^]*no steps or passage run on past them/);
+  assert.match(lookPrompt(p, f), /Outside the walls: solid rock, with nothing in it/); assert.doesNotMatch(lookPrompt(p, f), /Outside on the grass/);
+});
 t("cr-4 describe-it names crypts, ruins and the way in, and reads an entrance only for a crypt", () => {
   const sys = describeSystem();
   for (const w of ["\"crypt\"", "\"crumbling\"", "\"fallen\"", "\"tended\"", "\"defiled\"", "\"house\"", "\"none\"", "entrance"]) assert.ok(sys.includes(w), w);

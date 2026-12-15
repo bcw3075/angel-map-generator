@@ -35,6 +35,9 @@ The place model: a built place as plain data, and everything derived from it (wa
 ## How it works, 0.7.0
 Two new kinds of opening: `gap` (an empty doorway, a crypt's stone archway `arch`, a ruin's breach `broken`; a ruin's old doorway keeps `was: "door"`) and `stub` (a wall fallen to a low stub). `PASSABLE` (door, gap, stub) don't block the reachability walk; `WAY` (door, gap) count as doorways for placement. `foundryWalls` writes no wall for a gap and a no-block wall with Visioner's standard cover for a stub. A `sparse` floor skips the dead-space check. The paint prompt learns rock outside (a crypt), ruin wording (no roof, breaches, low walls, empty window holes, weeds), archways, no-doors floors and the crypt states' floors. New catalog kinds: rubble, sarcophagus, niches, altar, statue, pillar, urn, bones, brazier, pew, ossuary, ritual circle; a tomb keeps a third of its floor clear.
 
+## How it works, 0.7.1
+- `roomInventory`: a room with nothing listed whose purpose is "stairway" (a crypt's) is said as bare floor whose steps are added later, ending at its own walls with solid rock beyond (crypt.md, 0.7.1).
+
 ## Checks
 - (pl-10) {unit} The paint prompt counts each floor's chimneys, says where each stands and forbids any other; a floor with none says none; a cellar names none.
 - (pl-11) {live} A house with one hearth painted from the button in PF2 Test shows one chimney, where the model has it.

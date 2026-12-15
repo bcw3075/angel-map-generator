@@ -7,7 +7,7 @@ import { roomAt, segments, whereIn, roomInventory, padTo, standing } from "./pla
 import { kindOf } from "./catalog.mjs";
 
 export const SAMPLE = 16;          /* pixels a square the painting is shrunk to */
-export const LIMITS = { dark: 0.72, busy: 2.2, busyFloor: 7, allowed: 2, soot: 2 };   /* set on the test building, 0.1.1 (the change record says how) */
+export const LIMITS = { dark: 0.72, busy: 2.2, busyFloor: 7, allowed: 2, soot: 2, bright: 1.35 };   /* set on the test building, 0.1.1 (the change record says how) */
 
 const hit = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.02 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.02;
 
@@ -20,8 +20,9 @@ export function bareSquares(place, floor = place.floors[0]) {
   for (let x = 0; x < place.cols; x++) for (let y = 0; y < place.rows; y++) {
     const r = roomAt(floor, x + 0.5, y + 0.5);
     if (r) { if (!near(x, y, 0.1)) out.push({ x, y, zone: r.id }); continue; }
-    /* outside: a square clear of every room by one square, of the paths and of every piece */
-    const sq = { x: x - 1, y: y - 1, w: 3, h: 3 };
+    /* outside: a square clear of every room by one square, of the paths and of every piece; below ground by two (0.7.1 live: the painted
+       rock has a rough, lighter cut edge up to two squares out from the walls) */
+    const m = floor.outside === "rock" || floor.outside === "earth" ? 2 : 1, sq = { x: x - m, y: y - m, w: 1 + 2 * m, h: 1 + 2 * m };
     if (floor.rooms.some(q => hit(q, sq)) || paths.some(p => hit(p, { x, y, w: 1, h: 1 })) || near(x, y, 0.5)) continue;
     out.push({ x, y, zone: "outside" });
   }
@@ -58,9 +59,17 @@ export function judgePixels(place, floor, px, S = SAMPLE) {
   const flagged = [];
   /* rooms with a fire (forge, hearth): Rhea allows soot there, and soot is dark but smooth, so darker counts only with some structure */
   const fire = new Set(floor.pieces.filter(p => p.glow).map(p => roomAt(floor, p.x + p.w / 2, p.y + p.h / 2)?.id).filter(Boolean));
+  /* 0.7.1 live: below ground the rock round the walls is dark and plain, and Google painted a long stair passage into it, brighter than the
+     rock; so there a square much brighter than the rock, or busier at any brightness, counts too */
+  const under = floor.outside === "rock" || floor.outside === "earth";
   for (const [zone, qs] of Object.entries(zones)) {
-    const ml = median(qs.map(q => q.lum)), ms = median(qs.map(q => q.sd));
+    const ml = median(qs.map(q => q.lum)), ms = median(qs.map(q => q.sd)), rock = under && zone === "outside";
     for (const q of qs) {
+      if (rock) {
+        const bright = q.lum > Math.max(ml * LIMITS.bright, ml + 12), busy = q.sd > Math.max(ms * LIMITS.busy, ms + LIMITS.busyFloor);
+        if (bright || busy) flagged.push({ x: q.x, y: q.y, zone, why: bright && busy ? "brighter and busier than the rock" : bright ? "brighter than the rock" : "busier than the rock", lum: Math.round(q.lum), sd: Math.round(q.sd), ref: [Math.round(ml), Math.round(ms)] });
+        continue;
+      }
       /* busier only counts when not brighter: daylight from a window is busy and bright, an added thing is busy and dark */
       const dark = q.lum < ml * LIMITS.dark && (!fire.has(zone) || q.sd > ms * LIMITS.soot), busy = q.sd > Math.max(ms * LIMITS.busy, ms + LIMITS.busyFloor) && q.lum < ml * 1.05;
       if (dark || busy) flagged.push({ x: q.x, y: q.y, zone, why: dark && busy ? "darker and busier" : dark ? "darker" : "busier", lum: Math.round(q.lum), sd: Math.round(q.sd), ref: [Math.round(ml), Math.round(ms)] });
@@ -155,7 +164,7 @@ export function bareWords(place, floor, flagged) {
   const out = new Map();
   for (const q of flagged) {
     const r = floor.rooms.find(x => x.id === q.zone), w = r ? whereIn({ x: q.x, y: q.y, w: 1, h: 1 }, r) : "";
-    const where = !r ? "the grass outside" : w.startsWith("free-standing") ? `the floor ${w.replace("free-standing in the ", "in the ").replace(" of the room", " part")} of ${r.label}` : `the floor ${w} of ${r.label}`;
+    const where = !r ? (floor.outside === "rock" || floor.outside === "earth" ? "the solid rock outside the walls" : "the grass outside") : w.startsWith("free-standing") ? `the floor ${w.replace("free-standing in the ", "in the ").replace(" of the room", " part")} of ${r.label}` : `the floor ${w} of ${r.label}`;
     out.set(where, (out.get(where) ?? 0) + 1);
   }
   return [...out.keys()];
@@ -187,7 +196,8 @@ function lookInventory(place, floor, pad) {
   const lines = roomInventory(floor, pad).map(r => r.line);
   const at = p => `${Math.round(100 * (pad.ox + p.x + p.w / 2) / pad.cols)}% across and ${Math.round(100 * (pad.oy + p.y + p.h / 2) / pad.rows)}% down`;
   const out = floor.pieces.filter(p => !p.on && !p.part && !roomAt(floor, p.x + p.w / 2, p.y + p.h / 2)).map(p => `${p.label} at about ${at(p)}`);
-  return [...lines, `- Outside on the grass: ${out.length ? out.join("; ") : "nothing but the paths"}.`];
+  const under = floor.outside === "rock" || floor.outside === "earth";
+  return [...lines, under ? `- Outside the walls: solid rock, with nothing in it: no passage, steps or room.` : `- Outside on the grass: ${out.length ? out.join("; ") : "nothing but the paths"}.`];
 }
 
 /** The words the bridge sends to the vision model with the photograph (picture 1) and the painting (picture 2). */
@@ -287,7 +297,7 @@ export function lookSpots(place, floor, look, pad = padTo(place)) {
     const r = floor.rooms.find(q => q.id === x.zone);   /* x.pct is the box's centre in percent of picture 2 */
     const p = x.piece ? stand.find(q => (q.id ?? q.label) === x.piece) : null;
     const own = p ? `centred about ${Math.round(100 * (pad.ox + p.x + p.w / 2) / pad.cols)}% from the left and ${Math.round(100 * (pad.oy + p.y + p.h / 2) / pad.rows)}% from the top` : "";
-    const where = `${x.what}${x.beside && !/^none$/i.test(x.beside) ? ` beside ${x.beside}` : ""} ${r ? `in ${r.label}` : "on the grass outside"}, centred about ${x.pct.x}% from the left and ${x.pct.y}% from the top of the picture`;
+    const where = `${x.what}${x.beside && !/^none$/i.test(x.beside) ? ` beside ${x.beside}` : ""} ${r ? `in ${r.label}` : floor.outside === "rock" || floor.outside === "earth" ? "in the solid rock outside the walls" : "on the grass outside"}, centred about ${x.pct.x}% from the left and ${x.pct.y}% from the top of the picture`;
     /* a listed piece's second copy, or the piece itself away from its place: never "not in the list", which wiped the real one live */
     const words = p ? (x.moved ? `${where}, is ${p.label} away from its own place (${own}): move it back there` : `${where}, is a second ${p.label.replace(/^(a|an|the) /i, "")}: the list has one, ${own}; keep that one exactly where it is and remove only this copy`)
       : `${where}, is not in the list`;

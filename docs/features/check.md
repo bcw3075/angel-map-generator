@@ -29,17 +29,22 @@ The check after painting: judges a painting against the model (bare floor still 
 ## How it works, 0.7.0
 The look check only judges doors and windows; a ruin's gaps and stubs and a crypt's archways are walls' business (the scene's walls are written from the model).
 
+## How it works, 0.7.1
+- Below ground (`floor.outside` rock or earth) the rock is checked too: its bare squares are those two squares clear of every room, and one counts when it is much brighter than the rock's median (`LIMITS.bright`, 1.35, and at least 12 levels) or busier at any brightness. The repaint's words call it "the solid rock outside the walls", and the look's list says the rock holds nothing. Why: the first live chapel crypt came back with its stairway painted twice as long, running out through its end wall into the rock, and nothing looked there.
+
 ## Checks
 - (ck-1) {unit} Bare squares come from the model; a flat painting passes; smooth soot in a room with a fire passes and a dark patch with structure there doesn't; a dark block of four squares on bare floor is a run and asks for the repaint with words naming where; a lone dark square doesn't; a bright, busy daylight patch doesn't.
 - (ck-4) {unit} The repaint's edit: one spot a run with its size and place in percent, a lone square is no spot, and the prompt lists only the touched rooms again.
 - (ck-2) {unit} A door painted over as wall is reported; painted doors are not.
 - (ck-5) {unit} The look's prompt lists the model's pieces with their places and asks for JSON; its answer is read against the model: furniture or half a square counts, a small loose thing doesn't, a box over a listed piece is that piece, a missing piece counts only when it is the model's, an answer that isn't JSON says so; an answer in thousandths reads the same as in percent and one off even that scale is unreadable (0.4.2); its spots and the moved pieces go into the repaint's edit.
 - (ck-7) {unit} A look's added thing that names a piece the model has one of is that piece: a little off passes, far off is a second copy (keep the one at its place) or the piece moved (move it back), never "not in the list"; a chair that only a table's label mentions names nothing, nor a piece of a kind the model has more than one of; a piece a little off but in the next room is not drift. A pixel run beside a listed piece names it and asks it back. The repaint against the first painting: a wiped piece is found, the rest pass, a whole-picture shift is allowed for, flat, hung and on-top pieces aren't judged.
+- (ck-9) {unit} Below ground, a passage or steps painted out into the rock round the walls is flagged (brighter or busier than the rock, two squares clear of the walls so the painted cut edge passes) and named as solid rock, never grass; the look is told the rock holds nothing.
 - (ck-8) {live} A real build's repaint is compared with its first painting: the pieces it changed unasked are in the check's flag (`compared`, `lost`) and the GM's notice, and weigh in which painting is kept.
 - (ck-6) {live} With bridge 0.8.0 the look runs after a real painting and on its own (`api.paint.look`): on 0.1.1's kept paintings it names the pieces Google added beside listed ones (the second washstand and bedside table of test build 3) and nothing in a faithful painting; its cost is about a cent.
 - (ck-3) {live} A real build's painting is checked on Angel's page: the scene's flag `paint.check` holds the result and the GM sees it in words; when the painting is doubtful, one repaint is asked as an edit of that painting at the spots named, and after it the better painting is kept.
 
 ## Traps
+- Below ground the painting's rock is not plain: a rough, lighter cut edge runs up to two squares out from the walls. A check square nearer than that reads as something added (0.7.1 live).
 
 ## Open items
 - The look is a model's opinion: it can miss a piece or name one that isn't there. Measured on the kept paintings in 0.2.0 (the record says how often).
