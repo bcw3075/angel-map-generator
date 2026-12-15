@@ -247,3 +247,44 @@ Rhea, 2026-12-11: "look for bugs, poorly written code, ways to improve each proj
 - The render test (`tools/test/render.mjs`): it needs Playwright, which is not installed on the review's computer.
 - The bundled `scripts/vendor/three.mjs` was not read or compared with a fresh build.
 - Change records 0.1.0 to 0.4.0 were searched, not read in full.
+
+## Review of 0.7.0 (2026-12-14, late evening Eastern)
+
+Rhea asked for a review of the night's releases, and added: "Make sure Fable isn't just looking for code bugs but also that it does what it's intended to do correctly." This section reviews the change from 0.6.1 (`f15d967`) to 0.7.0 (`c0e0a3a`): ruins and crypts. The 0.7.1 build in progress (the crypt's steps) was left alone and is not reviewed here. Nothing was fixed.
+
+No proven bug was found in the parts read. The ruin and crypt logic, the Foundry walls for breaches and low walls, the always-dark region and the dialog's handling of choices that don't fit all read as doing what the feature docs and Rhea's decisions say.
+
+| Id | Severity | What |
+|---|---|---|
+| MG-19 | Note | The crypt's steps, which Rhea judged badly placed in 0.7.0, are the one part known not to meet its goal; 0.7.1 is redoing them |
+| MG-20 | Note | A low wall's cover and rubble's cover are Angel's rules calls and depend on Visioner |
+| MG-21 | Low | Small wording leftovers in `scripts/crypt.mjs` |
+
+### MG-19 (Note): the steps down to a crypt
+
+- **Status:** in work (0.7.1). Rhea, 2026-12-14, 10:42 PM, on 0.7.0: the stairs are "poorly placed", "look cut off and out of place in the ground floor". Recorded in `docs/features/crypt.md`. Not reviewed again here so as not to cross the build in progress.
+
+### MG-20 (Note): cover from low walls and rubble
+
+- **Status:** a note, nothing to fix unless Rhea decides otherwise.
+- **What:** a fallen wall stub is written as a Foundry wall that stops nothing, with Visioner's cover override set to standard (`foundryWalls` in `scripts/place.mjs`), and the squares on both sides are difficult terrain (`stubSquares` in `scripts/fight.mjs`); a rubble heap is difficult terrain with lesser cover. Archives of Nethys has no rule for a low wall, and its Rubble rule (https://2e.aonprd.com/Rules.aspx?ID=2786) gives difficult terrain, or uneven ground when deep, and no cover. So the terrain matches the rules and the cover is a house call, as `docs/features/ruin.md` already says. Two things follow from how it is built: the cover exists only in a world with Visioner on, and a stub gives standard cover to anyone on the far side of it, however far from the stub either creature stands.
+
+### MG-21 (Low): wording leftovers
+
+- **Status:** open.
+- `scripts/crypt.mjs`: the header says a large crypt has six chambers; the code and the dialog's words give seven (the third row's last chamber under the hall).
+- `dress` in `scripts/crypt.mjs`: every tended crypt's lights carry the reason "kept lit by the family's servants", a village catacomb's too.
+
+### What was checked (0.7.0)
+
+- Read in full: the diff of `scripts/brief.mjs`, `catalog.mjs`, `check.mjs`, `clock.mjs`, `crypt.mjs`, `fight.mjs`, `ruin.mjs`, `writer.mjs`, `yard.mjs`, and the changed lines of `main.mjs` and `place.mjs`.
+- Intent, against Rhea's decisions in `docs/features/ruin.md` and `docs/features/crypt.md`: two ruin levels, no doors, lights or upper floors in a ruin, a cellar kept whole, breaches a token can walk through, stubs as difficult terrain with cover; a crypt's three states, its two ways in, dark at any hour with its own lights always on, at most 30 squares a side.
+- That a choice that doesn't fit is changed and said (a crypt's state on a house, a ruin's upper floors), and that "describe it" takes an entrance only from the list.
+- Rules on Archives of Nethys: Rubble.
+- `node tools/test/unit.mjs` at `c0e0a3a`: 77 passed.
+
+### What was not checked (0.7.0)
+
+- The diffs of `scripts/furnish.mjs`, `render.mjs`, `describe.mjs` (beyond the entrance reading) and `lighting.mjs` were not read: the crypt's furniture placing and the 3D look of ruins and crypts are unreviewed.
+- Nothing was run in Foundry and no painting was looked at.
+- The 0.7.1 build in progress.
