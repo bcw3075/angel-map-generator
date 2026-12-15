@@ -238,7 +238,7 @@ export async function afterPaint(scene) {
     /* 0.7.1: a framed building's painting is shown laid on the ground round it (joinFrame); `joined` keeps the last joined picture */
     let joined = null;
     const level = levelOf(scene, p.floor), show = async f => {
-      if (fr) { joined = await joinFrame(scene, model, fr, f, p.seq); const src = `${joined.path}?v=${p.seq}`; await level.update({ background: { ...level.toObject().background, src } }); return; }
+      if (fr) { joined = await joinFrame(scene, model, fr, f, p.seq, { tight: !!model.site && whole.outside === "below" }); const src = `${joined.path}?v=${p.seq}`; await level.update({ background: { ...level.toObject().background, src } }); return; }
       const src = f === p.path ? `${f}?v=${p.seq}` : f; if (level.background?.src !== src) await level.update({ background: { ...level.toObject().background, src } }); };
     const doors = j.likeWall ? ` ${j.likeWall} door or window square(s) look like solid wall.` : "";
     /* this painting (cropped) goes on the level now, so the map is right whatever happens to a repaint */
@@ -305,7 +305,7 @@ export async function afterSurround(scene) {
 
 /** Lays a framed building's painting (`src`, cropped to the frame) on the ground round it, at the frame's exact squares, its edges blended
     into the ground over BLEND squares (none along the map's own edge). Uploads it; returns `{ canvas, path }`. */
-export async function joinFrame(scene, model, fr, src, seq) {
+export async function joinFrame(scene, model, fr, src, seq, { tight = false } = {}) {
   const load = u => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = () => no(new Error(`The picture ${u} couldn't be loaded.`)); i.src = u; });
   if (!fr.surround) throw new Error("The ground round the building isn't painted yet.");
   const [ground, inner] = await Promise.all([load(fr.surround), load(src)]);
@@ -322,7 +322,11 @@ export async function joinFrame(scene, model, fr, src, seq) {
   const b = BLEND * s / 2, k = 2.5 * b, edge = { l: R.x <= 0, t: R.y <= 0, r: R.x + R.w >= model.cols, btm: R.y + R.h >= model.rows };
   { const X = Math.round(R.x * s), Y = Math.round(R.y * s), W = Math.round(R.w * s), H = Math.round(R.h * s);
     const fd = l.getImageData(X, Y, W, H); matchTone(fd.data, g.getImageData(X, Y, W, H).data, W, H, (R.m ?? YARD) * s, s, edge); l.putImageData(fd, X, Y); }
-  const x0 = R.x * s + (edge.l ? -k : k), y0 = R.y * s + (edge.t ? -k : k), x1 = (R.x + R.w) * s - (edge.r ? -k : k), y1 = (R.y + R.h) * s - (edge.btm ? -k : k);
+  let x0 = R.x * s + (edge.l ? -k : k), y0 = R.y * s + (edge.t ? -k : k), x1 = (R.x + R.w) * s - (edge.r ? -k : k), y1 = (R.y + R.h) * s - (edge.btm ? -k : k);
+  /* 0.8.0: on a site's upper floor only the building (or its roof) and half a square round it come from the frame's painting; the yard
+     stays the ground floor's own painting (Rhea, 2026-12-15, 4:06 PM) */
+  const B = tight ? model.buildings?.find(x => x.id === R.bld)?.box : null;
+  if (B) { const h = 0.5 * s; x0 = Math.max(x0, B.x * s - h); y0 = Math.max(y0, B.y * s - h); x1 = Math.min(x1, (B.x + B.w) * s + h); y1 = Math.min(y1, (B.y + B.h) * s + h); }
   const mask = document.createElement("canvas"); mask.width = c.width; mask.height = c.height; const m = mask.getContext("2d");
   m.filter = `blur(${Math.max(1, b)}px)`; m.fillStyle = "#000"; m.fillRect(x0, y0, x1 - x0, y1 - y0);
   l.globalCompositeOperation = "destination-in"; l.drawImage(mask, 0, 0);

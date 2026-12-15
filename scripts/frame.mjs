@@ -46,6 +46,12 @@ export function framesOf(place, floor) {
     const x1 = Math.min(place.cols, Math.max(...rs.map(r => r.x + r.w)) + m), y1 = Math.min(place.rows, Math.max(...rs.map(r => r.y + r.h)) + m);
     return { x: Math.floor(x0), y: Math.floor(y0), w: Math.ceil(x1) - Math.floor(x0), h: Math.ceil(y1) - Math.floor(y0), m, bld: b };
   });
+  /* 0.8.0 (Rhea, 2026-12-15, 4:06 PM, on the sample farm: "the ground is completely different between the two"): an upper floor keeps the
+     ground floor's own painted yard, so a building with no floor this high gets a frame of its own in which only its roof is painted */
+  if (out === "below") for (const r of (floor.roofs ?? []).filter(r => r.bld != null && !Rs.some(R => R.bld === r.bld))) {
+    const x0 = Math.max(0, r.x - m), y0 = Math.max(0, r.y - m), x1 = Math.min(place.cols, r.x + r.w + m), y1 = Math.min(place.rows, r.y + r.h + m);
+    Rs.push({ x: Math.floor(x0), y: Math.floor(y0), w: Math.ceil(x1) - Math.floor(x0), h: Math.ceil(y1) - Math.floor(y0), m, bld: r.bld, roof: true });
+  }
   /* review 0.8.0 R-4: a yard piece reaching over a frame's edge would be cut there by the join, so the frame it reaches into grows to hold
      it whole (with half a square to spare), as long as it stays on the map and clear of the other frames; a few passes, as growing can
      reach the next piece */

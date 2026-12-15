@@ -1181,12 +1181,12 @@ t("si-2 a farm's barn, its stalls and its loft; a farm's house is a farmhouse; t
 t("si-3 a site's floor has one frame a building, none overlapping; each framed view holds only its building, in its own words; the ground keeps what no frame holds", () => {
   for (const { b, p } of farms.filter(x => x.b.condition === "kept" || x.b.condition === "fallen")) for (const f of p.floors) {
     const Rs = framesOf(p, f), tag = `${b.size} ${b.means} ${b.condition} ${b.seed} ${f.id}`;
-    assert.equal(Rs.length, new Set(f.rooms.map(r => r.bld)).size, tag);
+    /* a frame a building with rooms on the floor; on an upper floor also a roof's frame for each building with no floor that high (0.8.0, Rhea 4:06 PM) */
+    assert.equal(Rs.length, new Set([...f.rooms.map(r => r.bld), ...(f.outside === "below" ? (f.roofs ?? []).map(r => r.bld) : [])]).size, tag);
     for (const R of Rs) for (const Q of Rs) if (R !== Q) assert.ok(R.x + R.w <= Q.x || Q.x + Q.w <= R.x || R.y + R.h <= Q.y || Q.y + Q.h <= R.y, `${tag}: frames ${R.bld} and ${Q.bld} overlap`);
     for (const R of Rs) {
       const v = framed(p, f, R); assert.ok(v.floor.rooms.every(r => r.bld === R.bld) && v.floor.walls.every(w => w.bld === R.bld), tag);
-      assert.equal(v.place.kind, p.buildings.find(x => x.id === R.bld).kind); assert.deepEqual(problems(v.place, v.floor), [], `${tag} ${R.bld}`);
-      assert.ok(paintPrompt(v.place, v.floor).includes(v.place.kind), tag);
+      assert.equal(v.place.kind, p.buildings.find(x => x.id === R.bld).kind); if (!R.roof) { assert.deepEqual(problems(v.place, v.floor), [], `${tag} ${R.bld}`); assert.ok(paintPrompt(v.place, v.floor).includes(v.place.kind), tag); }   /* a roof's frame is painted by its words alone */
       /* review 0.8.0 R-1: a framed ruin's walls are pictured as high as they are written in play */
       const H = new Map(segments(f).filter(x => x.type === "wall").map(x => [`${x.a}|${x.b}`, wallHeight(f, x)])), r3t = n => Math.round(n * 1000) / 1000;
       for (const x of segments(v.floor).filter(x => x.type === "wall")) { const k = `${[r3t(x.a[0] + R.x), r3t(x.a[1] + R.y)]}|${[r3t(x.b[0] + R.x), r3t(x.b[1] + R.y)]}`; if (H.has(k)) assert.equal(wallHeight(v.floor, x), H.get(k), `${tag} ${R.bld}: ${k}`); }
@@ -1196,7 +1196,7 @@ t("si-3 a site's floor has one frame a building, none overlapping; each framed v
     /* every yard piece is painted once: in the ground or in exactly one frame */
     /* review 0.8.0 R-3, R-4: the trough and every other piece outside the rooms count, and none reaches over a frame's edge where it could stay whole */
     for (const q of f.pieces.filter(q => isYard(f, q))) assert.equal(Rs.filter(R => framed(p, f, R).floor.pieces.some(z => z.id === q.id)).length + (y.pieces.includes(q) ? 1 : 0), 1, `${tag}: ${q.id}`);
-    if (f.id === "upper") { assert.ok(y.roofs.length >= 1); assert.match(surroundPrompt(p, y), /roof of/); }
+    if (f.id === "upper") { const rf = Rs.filter(R => R.roof); assert.ok(rf.length >= 1 && !y.roofs.length, tag); for (const R of rf) { const v = framed(p, f, R); assert.equal(v.floor.rooms.length, 0); assert.equal(v.floor.roofs.length, 1); assert.match(surroundPrompt(v.place, v.floor), /roof of/); } }
   }
 });
 t("si-4 frameAt: a 0.7.1 frame is frame 0 and the last; a site's list gives each frame over the last join", () => {

@@ -156,6 +156,14 @@ export async function requestPaint(scene, floorId, { size = "1K", round = 1, fir
   if (!whole) throw new Error("That scene has no photographed floor to paint.");
   /* 0.7.1 (frame.mjs): a framed floor is painted in two asks: first the ground round the building (no check), then the building in its
      frame, which is checked and repainted as any building, all in the frame's own squares, and laid on the ground's painting after */
+  /* 0.8.0 (Rhea, 2026-12-15, 4:06 PM: "the ground is completely different between the two"): a site's upper floor is laid on the ground
+     floor's own finished painting, not a yard painted again; only the buildings are painted on it, each in its frame (a roof where a
+     building has no floor this high) */
+  const groundDone = st?.floors?.ground?.painted?.split("?")[0];
+  if (fr && model.site && whole.outside === "below" && fi === 0 && !fr.surround && groundDone) {
+    await scene.update({ [`flags.${ID}.${FLAG}.floors.${floorId}.frame.surround`]: groundDone });
+    fr.surround = groundDone;
+  }
   if (fr && !fix && round === 1 && fi === 0 && !fr.surround) {
     const seq = Date.now(), ask = { floor: floorId, part: "surround", seq, state: "waiting", src: fr.around, prompt: surroundPrompt(model, yardOnly(whole, model.site ? fr.list.map(e => e.R) : fr.R)), aspect: fr.aroundPad.aspect, size,
       at: game.time.serverTime, launch: game.world.lastPlayed ?? null, by: game.user.id, ...(queue ? { queue } : {}) };
@@ -173,10 +181,10 @@ export async function requestPaint(scene, floorId, { size = "1K", round = 1, fir
   const seq = Date.now(), at = game.time.serverTime;
   const pad = fr ? fr.pad : st.floors[floorId].pad ?? padTo(place);
   /* fix = { src, spots }: the repaint edits the first painting at those spots instead of painting the photograph again */
-  const ask = { floor: floorId, seq, state: "waiting", src: fix?.src ?? photo, prompt: fix ? fixPrompt(place, shown, { spots: fix.spots, missing: fix.missing ?? [], pad }) : paintPrompt(place, shown, { bare, pad }), aspect: pad.aspect, size, at,
+  const ask = { floor: floorId, seq, state: "waiting", src: fix?.src ?? photo, prompt: fix ? fixPrompt(place, shown, { spots: fix.spots, missing: fix.missing ?? [], pad }) : fr?.R?.roof ? surroundPrompt(place, shown) : paintPrompt(place, shown, { bare, pad }), aspect: pad.aspect, size, at,
     launch: game.world.lastPlayed ?? null, by: game.user.id, round, ...(fr ? { part: "frame", fi } : {}), ...(queue ? { queue } : {}), ...(first ? { first } : {}), ...(bare.length ? { bare } : {}), ...(fix ? { fix: fix.spots.map(s => s.words) } : {}),
     /* 0.2.0: a bridge from 0.8.0 on also has a vision model compare the painting with the photograph (check.mjs `lookPrompt`); an older one ignores it */
-    look: lookPrompt(place, shown, pad), lookSrc: photo };   /* the look compares with the photograph, also when a repaint edits the first painting (bridge 0.8.1) */
+    ...(fr?.R?.roof ? {} : { look: lookPrompt(place, shown, pad), lookSrc: photo }) };   /* a roof's frame holds no rooms or pieces to look for */   /* the look compares with the photograph, also when a repaint edits the first painting (bridge 0.8.1) */
   await scene.update({ [`flags.${ID}.paint`]: foundry.data.operators.ForcedReplacement.create(ask) });
   return seq;
 }
