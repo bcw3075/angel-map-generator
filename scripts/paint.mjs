@@ -258,7 +258,7 @@ export async function afterPaint(scene) {
         return { repainting: true, ...check };
       } catch (e) { check.repaintFailed = String(e.message).slice(0, 200); }
     }
-    await scene.update({ [`flags.${ID}.paint.check`]: check, [`flags.${ID}.${FLAG}.floors.${p.floor}.painted`]: joined?.path ?? keep, ...(fr ? { [`flags.${ID}.${FLAG}.floors.${p.floor}.frame.painted`]: keep, [`flags.${ID}.${FLAG}.floors.${p.floor}.frame.base`]: joined?.path ?? null } : {}) });
+    await scene.update({ [`flags.${ID}.paint.check`]: check, [`flags.${ID}.${FLAG}.floors.${p.floor}.painted`]: joined?.path ?? keep, ...(fr ? { [`flags.${ID}.${FLAG}.floors.${p.floor}.frame.painted`]: keep, [`flags.${ID}.${FLAG}.floors.${p.floor}.frame.base`]: joined?.path ?? fr.surround ?? null } : {}) });
     /* 0.8.0: a site's next building on this floor is painted now, laid on this join; the doors and the next floor wait for the last one */
     if (fr && !fr.last) {
       try {

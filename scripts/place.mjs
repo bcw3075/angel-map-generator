@@ -18,10 +18,13 @@ function rngOf(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 +
 const hashStr = str => [...String(str)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 /** A wall segment's drawn height in feet: full on a whole building; a ruin's standing wall broken off at its own seeded height
     (0.7.0: fallen 0.5 to 0.85 of full, crumbling 0.6 to 0.95). The one number the photograph and the writer share (MG-24). */
+const r3w = v => Math.round(v * 1000) / 1000;
 export function wallHeight(floor, s) {
   const full = WALL_H[s.kind] ?? 8;
   if (!floor.ruin) return full;
-  return full * ((floor.ruin === "fallen" ? 0.5 : 0.6) + rngOf(hashStr(`${s.a}|${s.b}`))() * 0.35);
+  /* seeded by the wall's ends on the map: a framed view (frame.mjs) is moved by `at`, added back so its picture and the walls agree (review 0.8.0 R-1) */
+  const [ax, ay] = floor.at ?? [0, 0], k = p => `${r3w(p[0] + ax)},${r3w(p[1] + ay)}`;
+  return full * ((floor.ruin === "fallen" ? 0.5 : 0.6) + rngOf(hashStr(`${k(s.a)}|${k(s.b)}`))() * 0.35);
 }
 
 const r2 = v => Math.round(v * 1000) / 1000;
@@ -220,7 +223,7 @@ export function useZones(p) {
     : f === "w" ? { x: p.x - c, y: p.y, w: c, h: p.h } : { x: p.x + p.w, y: p.y, w: c, h: p.h }];
 }
 /** The squares on both sides of a one-square opening. */
-function openingSquares(o) {
+export function openingSquares(o) {
   const [x0, y0] = o.a, [x1, y1] = o.b;
   if (y0 === y1) { const x = Math.min(x0, x1); return [{ x, y: y0 - 1, w: 1, h: 1 }, { x, y: y0, w: 1, h: 1 }]; }
   const y = Math.min(y0, y1); return [{ x: x0 - 1, y, w: 1, h: 1 }, { x: x0, y, w: 1, h: 1 }];

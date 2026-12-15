@@ -34,6 +34,7 @@ A site: several buildings on one map in one yard (a farm's farmhouse, barn, shed
 ## Traps
 - A small barn of 6 by 8 squares couldn't hold three stalls, hay and a feed bin and keep two fifths of its floor clear: its corners came out bare (18 of 108 farms). The barn grew to 7 by 9.
 - The farmyard's pieces are checked both ways against what stands there: a trough set where a tree's crown already hung failed place.mjs `problems` (its clear floor), found by yd-5 on a wooded spot.
+- A yard piece lying across a building's frame edge is cut by the join: 129 of 1,556 were in a first scan (the review's R-4). The farmyard's pieces are placed wholly in or out of each frame (the cart and haystack are a little smaller than first drawn for it), the farmhouse's fence runs along its own frame only, and a house yard piece across an edge is left out.
 
 ## Open items
 - Five more kinds after Rhea's look at the farm: mill, guard tower, temple (with the Faith list from her Notion pages), inn, manor.

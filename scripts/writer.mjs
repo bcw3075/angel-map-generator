@@ -157,11 +157,12 @@ export async function requestPaint(scene, floorId, { size = "1K", round = 1, fir
   /* 0.7.1 (frame.mjs): a framed floor is painted in two asks: first the ground round the building (no check), then the building in its
      frame, which is checked and repainted as any building, all in the frame's own squares, and laid on the ground's painting after */
   if (fr && !fix && round === 1 && fi === 0 && !fr.surround) {
-    const seq = Date.now(), ask = { floor: floorId, part: "surround", seq, state: "waiting", src: fr.around, prompt: surroundPrompt(model, yardOnly(whole, fr.R)), aspect: fr.aroundPad.aspect, size,
+    const seq = Date.now(), ask = { floor: floorId, part: "surround", seq, state: "waiting", src: fr.around, prompt: surroundPrompt(model, yardOnly(whole, model.site ? fr.list.map(e => e.R) : fr.R)), aspect: fr.aroundPad.aspect, size,
       at: game.time.serverTime, launch: game.world.lastPlayed ?? null, by: game.user.id, ...(queue ? { queue } : {}) };
     await scene.update({ [`flags.${ID}.paint`]: foundry.data.operators.ForcedReplacement.create(ask) });
     return seq;
   }
+  if (fr && fi > 0 && !fr.surround) throw new Error("The buildings before this one on that floor aren't painted and joined yet.");   /* review 0.8.0 R-5 */
   const view = fr ? framed(model, whole, fr.R) : null, place = view?.place ?? model, floor = view?.floor ?? whole;
   /* 0.4.1: the painter gets the floor without its stairs (they are painted afterwards, close up) when the build made that photograph */
   const photo = fr ? fr.photo : st?.floors?.[floorId]?.paintPhoto ?? st?.floors?.[floorId]?.photo, shown = fr || st?.floors?.[floorId]?.paintPhoto ? forPainter(floor) : floor;

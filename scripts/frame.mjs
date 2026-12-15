@@ -40,13 +40,32 @@ export function frameOf(place, floor) {
 export function framesOf(place, floor) {
   if (!place.site) { const R = frameOf(place, floor); return R ? [R] : []; }
   const out = floor.outside ?? "yard", m = out === "rock" || out === "earth" ? ROCK_MARGIN : SITE_MARGIN;
-  return [...new Set(floor.rooms.map(r => r.bld))].map(b => {
+  const Rs = [...new Set(floor.rooms.map(r => r.bld))].map(b => {
     const rs = floor.rooms.filter(r => r.bld === b);
     const x0 = Math.max(0, Math.min(...rs.map(r => r.x)) - m), y0 = Math.max(0, Math.min(...rs.map(r => r.y)) - m);
     const x1 = Math.min(place.cols, Math.max(...rs.map(r => r.x + r.w)) + m), y1 = Math.min(place.rows, Math.max(...rs.map(r => r.y + r.h)) + m);
     return { x: Math.floor(x0), y: Math.floor(y0), w: Math.ceil(x1) - Math.floor(x0), h: Math.ceil(y1) - Math.floor(y0), m, bld: b };
   });
+  /* review 0.8.0 R-4: a yard piece reaching over a frame's edge would be cut there by the join, so the frame it reaches into grows to hold
+     it whole (with half a square to spare), as long as it stays on the map and clear of the other frames; a few passes, as growing can
+     reach the next piece */
+  const hits = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  for (let pass = 0; pass < 3; pass++) for (const p of floor.pieces.filter(q => isYard(floor, q))) {
+    const i = Rs.findIndex(R => insideH(R, p.x + p.w / 2, p.y + p.h / 2)), j = i >= 0 ? i : Rs.findIndex(R => hits(R, p)), R = Rs[j];
+    if (!R || (p.x >= R.x && p.y >= R.y && p.x + p.w <= R.x + R.w && p.y + p.h <= R.y + R.h)) continue;
+    const x0 = Math.max(0, Math.min(R.x, Math.floor(p.x - 0.5))), y0 = Math.max(0, Math.min(R.y, Math.floor(p.y - 0.5)));
+    const x1 = Math.min(place.cols, Math.max(R.x + R.w, Math.ceil(p.x + p.w + 0.5))), y1 = Math.min(place.rows, Math.max(R.y + R.h, Math.ceil(p.y + p.h + 0.5)));
+    const G = { ...R, x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    if (!Rs.some((Q, k) => k !== j && hits(G, Q))) Rs[j] = G;
+  }
+  return Rs;
 }
+
+/** 0.8.0: a piece of the yard (anything outside every room: an outside kind, or the trough or bench a yard puts down), painted by the frame
+    its middle is in or else by the ground (review 0.8.0 R-3) */
+export const isYard = (floor, p) => kindOf(p).outside || !floor.rooms.some(r => p.x < r.x + r.w && r.x < p.x + p.w && p.y < r.y + r.h && r.y < p.y + p.h);
+/* half-open, so a middle on the line two site frames share is in one of them only (review 0.8.0 R-6) */
+const insideH = (R, x, y) => x >= R.x && x < R.x + R.w && y >= R.y && y < R.y + R.h;
 
 const inside = (R, x, y) => x >= R.x && x <= R.x + R.w && y >= R.y && y <= R.y + R.h;
 const pt = (R, [x, y]) => [x - R.x, y - R.y];
@@ -60,6 +79,7 @@ function clip(R, r) {
     (-R.x, -R.y), and only the pieces and lights whose middle is inside. Every check, prompt and photograph works on it unchanged. */
 export function framed(place, floor, R) {
   const f = JSON.parse(JSON.stringify(floor));
+  f.at = [(floor.at?.[0] ?? 0) + R.x, (floor.at?.[1] ?? 0) + R.y];   /* where its squares sit on the map (place.mjs `wallHeight`) */
   /* 0.8.0: a site's frame holds its own building only (the others are painted in theirs): its rooms, walls, openings, pieces, lights and
      stairs, and the yard's pieces whose middle is in the frame; the painter's words are that building's (a farmhouse, a barn) */
   const B = R.bld != null ? place.buildings?.find(b => b.id === R.bld) : null;
@@ -67,7 +87,7 @@ export function framed(place, floor, R) {
     const own = x => x.bld === R.bld;
     f.rooms = f.rooms.filter(own); f.walls = f.walls.filter(own); f.openings = f.openings.filter(own); f.lights = (f.lights ?? []).filter(own);
     /* a yard piece goes with the frame its middle is in, whoever's it is (frames never overlap, so it is painted once) */
-    f.pieces = f.pieces.filter(p => own(p) || kindOf(p).outside);
+    f.pieces = f.pieces.filter(p => isYard(floor, p) ? insideH(R, p.x + p.w / 2, p.y + p.h / 2) : own(p));
     if (f.roofs) f.roofs = f.roofs.filter(own);
   }
   for (const r of f.rooms) { r.x -= R.x; r.y -= R.y; }
@@ -87,9 +107,9 @@ export function framed(place, floor, R) {
 export function yardOnly(floor, R) {
   /* 0.8.0: `R` may be a list of frames (a site): the ground keeps what lies outside every one of them, and on an upper floor the roofs of
      the buildings with no floor at that height (none of them is in a frame) */
-  const Rs = Array.isArray(R) ? R : [R], out = (x, y) => !Rs.some(q => inside(q, x, y));
+  const Rs = Array.isArray(R) ? R : [R], out = (x, y) => !Rs.some(q => (Array.isArray(R) ? insideH : inside)(q, x, y));
   return { ...floor, rooms: [], walls: [], openings: [], lights: [], roofs: (floor.roofs ?? []).filter(r => Array.isArray(R) && out(r.x + r.w / 2, r.y + r.h / 2)),
-    pieces: floor.pieces.filter(p => kindOf(p).outside && out(p.x + p.w / 2, p.y + p.h / 2)) };
+    pieces: floor.pieces.filter(p => isYard(floor, p) && out(p.x + p.w / 2, p.y + p.h / 2)) };
 }
 
 /** The painter's words for the surround: open ground only, in the same look and season as the building's painting. */

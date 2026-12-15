@@ -17,7 +17,7 @@ import { seasonOf, SEASON_WORDS, yardPieces, seasonOfLand, groundOfLand, shrubOf
 import { ROLES, fightOf, ring, slowSquares, slowRects, furnitureWalls, slowRegion, fightSummary, THIN, THIN_RING, TRUNK } from "../../scripts/fight.mjs";
 import { RUIN, ruinSummary } from "../../scripts/ruin.mjs";
 import { ENTRANCES, COLD_LIGHT, wayDown } from "../../scripts/crypt.mjs";
-import { frameOf, framesOf, frameAt, framed, yardOnly, surroundPrompt, FRAME_SHARE, ROCK_MARGIN, matchTone } from "../../scripts/frame.mjs";
+import { frameOf, framesOf, frameAt, framed, yardOnly, isYard, surroundPrompt, FRAME_SHARE, ROCK_MARGIN, matchTone } from "../../scripts/frame.mjs";
 import { GAP, SITE_MARGIN, SITES, sitePaths } from "../../scripts/site.mjs";
 import { SHEET2, sheetOf } from "../../scripts/stairs.mjs";
 import { stubSquares } from "../../scripts/fight.mjs";
@@ -1175,6 +1175,8 @@ t("si-2 a farm's barn, its stalls and its loft; a farm's house is a farmhouse; t
   assert.ok(p.stairs.some(s => s.id === "barn-barn-loft-stair" && s.lower === "ground" && s.upper === "upper"));
   /* the barn's great doors face the approach: a pair in its bottom wall */
   const bx = p.buildings.find(x => x.id === "barn").box; assert.equal(g.openings.filter(o => o.bld === "barn" && o.kind === "door" && o.a[1] === bx.y + bx.h).length, 2);
+  /* review 0.8.0 R-9: only that pair is a front door; the back pair is not */
+  assert.ok(g.openings.filter(o => o.bld === "barn" && o.kind === "door").every(o => !!o.front === (o.a[1] === bx.y + bx.h)), "the barn's back pair is no front door");
 });
 t("si-3 a site's floor has one frame a building, none overlapping; each framed view holds only its building, in its own words; the ground keeps what no frame holds", () => {
   for (const { b, p } of farms.filter(x => x.b.condition === "kept" || x.b.condition === "fallen")) for (const f of p.floors) {
@@ -1185,11 +1187,15 @@ t("si-3 a site's floor has one frame a building, none overlapping; each framed v
       const v = framed(p, f, R); assert.ok(v.floor.rooms.every(r => r.bld === R.bld) && v.floor.walls.every(w => w.bld === R.bld), tag);
       assert.equal(v.place.kind, p.buildings.find(x => x.id === R.bld).kind); assert.deepEqual(problems(v.place, v.floor), [], `${tag} ${R.bld}`);
       assert.ok(paintPrompt(v.place, v.floor).includes(v.place.kind), tag);
+      /* review 0.8.0 R-1: a framed ruin's walls are pictured as high as they are written in play */
+      const H = new Map(segments(f).filter(x => x.type === "wall").map(x => [`${x.a}|${x.b}`, wallHeight(f, x)])), r3t = n => Math.round(n * 1000) / 1000;
+      for (const x of segments(v.floor).filter(x => x.type === "wall")) { const k = `${[r3t(x.a[0] + R.x), r3t(x.a[1] + R.y)]}|${[r3t(x.b[0] + R.x), r3t(x.b[1] + R.y)]}`; if (H.has(k)) assert.equal(wallHeight(v.floor, x), H.get(k), `${tag} ${R.bld}: ${k}`); }
     }
-    const y = yardOnly(f, Rs), inAny = q => Rs.some(R => q.x + q.w / 2 >= R.x && q.x + q.w / 2 <= R.x + R.w && q.y + q.h / 2 >= R.y && q.y + q.h / 2 <= R.y + R.h);
+    const y = yardOnly(f, Rs), inAny = q => Rs.some(R => q.x + q.w / 2 >= R.x && q.x + q.w / 2 < R.x + R.w && q.y + q.h / 2 >= R.y && q.y + q.h / 2 < R.y + R.h);
     assert.ok(!y.rooms.length && !y.walls.length && !y.pieces.some(inAny), tag);
     /* every yard piece is painted once: in the ground or in exactly one frame */
-    for (const q of f.pieces.filter(q => kindOf(q).outside)) assert.equal(Rs.filter(R => framed(p, f, R).floor.pieces.some(z => z.id === q.id)).length + (y.pieces.includes(q) ? 1 : 0), 1, `${tag}: ${q.id}`);
+    /* review 0.8.0 R-3, R-4: the trough and every other piece outside the rooms count, and none reaches over a frame's edge where it could stay whole */
+    for (const q of f.pieces.filter(q => isYard(f, q))) assert.equal(Rs.filter(R => framed(p, f, R).floor.pieces.some(z => z.id === q.id)).length + (y.pieces.includes(q) ? 1 : 0), 1, `${tag}: ${q.id}`);
     if (f.id === "upper") { assert.ok(y.roofs.length >= 1); assert.match(surroundPrompt(p, y), /roof of/); }
   }
 });
