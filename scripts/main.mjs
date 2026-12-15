@@ -1,7 +1,8 @@
 /* Angel's Map Generator: settings, hooks, the left-bar buttons and the API. */
 import { fightOf, fightSummary } from "./fight.mjs";
 import { ID, FLAG } from "./ids.mjs";
-import { testSmithy, problems, paintPrompt, PROMPT_MAX } from "./place.mjs";
+import { testSmithy, problems, paintPrompt, PROMPT_MAX, forPainter } from "./place.mjs";
+import { framesOf, framed } from "./frame.mjs";
 import { furnish, furnishProblems, smithyShell, houseShell, shopShell } from "./furnish.mjs";
 import { buildPlace, requestPaint } from "./writer.mjs";
 import { placeFromBrief, shellFromBrief, briefProblems, normalBrief, BUILDINGS as KINDS, SIZES, MEANS, CONDITIONS } from "./brief.mjs";
@@ -106,7 +107,9 @@ async function buildDialog() {
     const bad = briefProblems(place); if (bad.length) throw new Error(`That layout breaks the brief's rules: ${bad.join(" ")} Try another layout number.`);
   }
   /* the bridge cuts a prompt at 8,000 characters: say so rather than let a list be cut unseen (review, 2026-12-08) */
-  if (data.paint && place.floors.some(f => paintPrompt(place, f).length > PROMPT_MAX)) ui.notifications.warn("This building's piece list is longer than the bridge takes: the painter will not hear the end of it.");
+  /* 0.8.0: a site is painted a building at a time, so each frame's own prompt is what the bridge gets */
+  const prompts = f => place.site ? framesOf(place, f).map(R => { const v = framed(place, f, R); return paintPrompt(v.place, forPainter(v.floor)); }) : [paintPrompt(place, f)];
+  if (data.paint && place.floors.some(f => prompts(f).some(t => t.length > PROMPT_MAX))) ui.notifications.warn("This building's piece list is longer than the bridge takes: the painter will not hear the end of it.");
   const left = place.furnished ? [...place.furnished.missed, ...place.furnished.skipped] : [];
   if (left.length) ui.notifications.warn(`Left out of the layout: ${left.join("; ")}.`);
   /* a square painted at 1K gets about 50 pixels up to 22 squares across (design, "The photograph"): say so for a wide building */

@@ -246,7 +246,9 @@ export function dressSite(place, land = null) {
     const ours = pieces.map(p => {
       if (p.kind !== "fence") return p;
       const h = p.w >= p.h, a0 = h ? Math.max(p.x, mine.x) : Math.max(p.y, mine.y), a1 = h ? Math.min(p.x + p.w, mine.x + mine.w) : Math.min(p.y + p.h, mine.y + mine.h);
-      return a1 - a0 < 1 ? null : h ? { ...p, x: r3(a0), w: r3(a1 - a0) } : { ...p, y: r3(a0), h: r3(a1 - a0) };
+      /* 0.8.0 live: told only "along the front", Google ran the farmhouse's fence across the whole farm's front; the words say whose it is */
+      const label = p.label.replace("along the front", "along the front of the farmhouse only (none before the other buildings)");
+      return a1 - a0 < 1 ? null : h ? { ...p, label, x: r3(a0), w: r3(a1 - a0) } : { ...p, label, y: r3(a0), h: r3(a1 - a0) };
     }).filter(p => p && !across(p));
     g.pieces.push(...ours.map(p => ({ ...p, bld: bd.id }))); g.lights.push(...lights.filter(l => ours.some(p => p.id === l.fixture)).map(l => ({ ...l, bld: bd.id })));
     landSpot(place, land, ground, season);
