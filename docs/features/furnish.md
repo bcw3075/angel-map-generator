@@ -34,6 +34,9 @@ The furnishing engine: fills a building's rooms with pieces by each room's purpo
 ## How it works, 0.7.0
 New purposes: a burial chamber (a sarcophagus with a candle, wall niches, an urn, a second sarcophagus in a big one), the passage (niches, optional), the crypt's hall (an altar with a candle, two braziers lit at 20/40 ft, the founder's sarcophagus, niches, statues, pillars in a big one), a tomb house (an offering altar, a stone bench, an urn) and a chapel (altar, pews, a statue, an urn). A gap is a doorway for the clear-floor rules.
 
+## How it works, 0.7.1
+- A piece the shell placed by hand (`keep`) under a step's id stands for that step: the step isn't placed again and its candle still comes (a chapel's altar placed with its steps, crypt.md). The chapel's pews moved to crypt.md (placed with the steps, in rows facing the altar).
+
 ## Checks
 - (fu-1) {unit} Each of the three shells furnished with layout numbers 1 to 12: no problems, nothing missed or left out, every room crossable to every door and piece, every room's whole list there, every light on its fixture, unique ids, every kind in the catalogue; the same number gives the same layout.
 - (fu-2) {unit} Pieces sit where their room keeps them, over six layout numbers: the forge has its chimney, the anvil is a step from the forge, the bellows at the forge; the shop counter faces the front door with shelves behind it; the bedside table is beside the bed.

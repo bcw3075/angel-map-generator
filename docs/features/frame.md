@@ -1,0 +1,30 @@
+---
+feature: frame
+files: [scripts/frame.mjs]
+functions: []
+dependsOn: [paint, writer, place, render]
+since: 0.7.1
+---
+The framed painting: a building standing in a big stretch of open ground is painted in its own frame, the ground round it on its own, and the two joined.
+
+## Decisions
+- **The painting must keep the model's walls** (the module's rule: the model wins). On 0.7.0's chapel over a crypt Google painted the chapel about twice its size, because the chapel was a small building in the middle of a big empty yard (the crypt below runs on under the yard, so the level is the crypt's size); the walls in play missed the painted ones (Rhea, 2026-12-14, 10:42 PM: "the staira ... look cut off and out of place in the ground floor"). Every building from a brief fills most of its map and was painted true, so the fix makes a lone building's painting look like theirs.
+
+## How it works, 0.7.1
+- `frameOf(place, floor)`: a ground floor (elevation 0) in its yard whose rooms and YARD squares round them cover at most FRAME_SHARE (0.6) of the map gets a frame (whole squares, inside the map); no building from a brief does (fr-1).
+- `framed(place, floor, R)`: the place seen through the frame, a place of its own R.w by R.h squares with only that floor, every room, wall, opening, piece, light, path and stair moved by (-R.x, -R.y), only the pieces and lights whose middle is inside. Every prompt, photograph and check runs on it unchanged.
+- `yardOnly(floor, R)`: the floor with no building: no rooms, walls, openings or lights, only the yard's own pieces outside the frame. `surroundPrompt` asks for open ground only, in the building's season words, and forbids any building.
+- At the build (writer.mjs, with or without Paint ticked, so a floor painted later from the API is framed too) a framed floor also gets `floors.<id>.frame` = { R, photo (the frame's photograph, stairs left out), pad, around (the ground's photograph), aroundPad }.
+- `requestPaint` on a framed floor with no painted ground yet asks for the ground (`part: "surround"`, no round, no look); `afterSurround` (the asking GM's page) crops it to the map, keeps it as `frame.surround` and asks for the building (`part: "frame"`), which is checked and repainted as any building in the frame's own squares (paint.md). `joinFrame` lays the kept painting on the ground at the frame's squares, blended inside each side that isn't the map's edge (the mask's sharp edge 2.5 blur widths in, BLEND 0.8 squares of blur, so it has faded to nothing at the frame's edge), uploads it and shows it; the door picture is taken from the joined picture. `answer` never puts either part on the level by itself.
+
+## Checks
+- (fr-1) {unit} A chapel over a crypt is framed (its rooms and 3 squares round them); the crypt below and every house, smithy and shop from a brief are not; the place seen through the frame has the frame's size, its rooms moved, every piece inside it, no problems, and a prompt naming the chapel; the ground has no rooms, walls, openings or lights and no piece inside the frame, and its prompt forbids a building.
+- (fr-2) {live} A crypt under a chapel built with Paint ticked: the ground is painted first, then the chapel in its frame and checked; the level shows the chapel joined onto the ground with no seam that reads as a patch, and the scene's walls drawn over the painting at full size sit on the painted walls.
+
+## Traps
+- Google fills its picture with the subject: a building in under about half its picture's area comes back bigger than the model. Never send a lone building in a big empty map.
+
+## Open items
+- Once the ground is painted, a repaint from the API repaints only the building in its frame; there is no way yet to ask for the ground again (review 0.7.1, 9).
+- A yard piece standing across the frame's edge is kept whole by its middle in the framed place and hangs a little past it (review 0.7.1, 7); harmless today (the photograph cuts it at the edge).
+- The ground round a chapel is plain grass; a churchyard (graves, a wall, yews) round a chapel would read better and is Rhea's call.

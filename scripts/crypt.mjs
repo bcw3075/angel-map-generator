@@ -26,15 +26,55 @@ const CHAMBER = { humble: { w: 4, d: 5 }, comfortable: { w: 5, d: 5 }, grand: { 
 const HALL_W = { humble: 6, comfortable: 7, grand: 9 };
 const SEALED = { small: 1, medium: 1, large: 2 };
 /* the tomb house: humble and comfortable a small stone tomb house, grand a chapel; its inside size */
-const HOUSE = { humble: { w: 5, h: 5 }, comfortable: { w: 6, h: 6 }, grand: { w: 8, h: 10 } };
+/* 0.7.1: the chapel's nave runs east and west, from its door to its altar (was 8 by 10, its door in a long wall) */
+const HOUSE = { humble: { w: 5, h: 5 }, comfortable: { w: 6, h: 6 }, grand: { w: 10, h: 8 } };
 const ROCK = 2;   /* squares of solid rock round a crypt alone */
-const ENTRY = 4;  /* the passage's near end, where the steps come down: no chambers off it */
+const ENTRY = 4;  /* 0.7.1: the stairway: the flight (FLIGHT, 3) and the landing at its foot */
 export const COLD_LIGHT = "#5fe0c8";   /* a defiled crypt's light: cold green-blue */
 const ORD = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth"];
 
 function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
 const hashOf = str => [...String(str)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 const unitH = (x, y) => ({ a: [x, y], b: [x + 1, y] }), unitV = (x, y) => ({ a: [x, y], b: [x, y + 1] });
+
+/** 0.7.1 (Rhea, 2026-12-14, 10:42 PM: "the staira are poorly placed ... the orentqation makes no since"; 10:46 PM: "this should not be a
+    fixed thing but should depend on the layout of the first floor, and the general kind of crypt it is"): where the steps go down, chosen
+    from the building above and the crypt. Every building over a crypt has its door in its west wall and its altar or offering table at the
+    east end; the steps always go down eastward, so the crypt below starts at their foot and runs on east, under the floor and the yard.
+    - a humble tomb house: one narrow flight straight on from the door, down the middle;
+    - a comfortable tomb house: straight on from the door, or along its north or south wall (by the layout number);
+    - a chapel: two squares wide (a grand crypt's stair). Tended: down the side aisle, along the north or south wall, past the pews, so
+      mourners can come and go; defiled: at the back, behind the altar, hidden from the nave; abandoned: either.
+    - the crypt alone: one narrow flight, two squares wide for a grand one.
+    Returns the room's size, the flight's place in it (`fx`, `fy`: its west end and top row, in squares from the room's top-left), its
+    width, the way chosen, the door rows, and the pieces the way needs placed by hand (the chapel's pews, the altar in front of back steps). */
+export function wayDown(brief, rand, { maxFx = 99 } = {}) {
+  const house = brief.entrance === "house", chapel = house && brief.means === "grand", wide = brief.means === "grand" ? 2 : 1;
+  if (!house) return { wide, way: "edge" };
+  const H = HOUSE[brief.means], W = H.w, D = H.h, mid = Math.floor((D - wide) / 2);
+  if (!chapel) {
+    const side = brief.means === "comfortable" && rand() < 0.5, north = rand() < 0.5;
+    /* straight on: the door, one clear square, then the head of the steps; along a wall: the steps run by the north or south wall from
+       the room's second square, the door in the middle of the west wall */
+    return side ? { W, D, wide, way: north ? "side-north" : "side-south", fx: 2, fy: north ? 0 : D - 1, door: [Math.floor(D / 2)] }
+      : { W, D, wide, way: "straight", fx: 1, fy: mid, door: [mid] };
+  }
+  /* back steps put the crypt's start at the chapel's east end: where the crypt is too long for that (past the 30 squares a painting holds),
+     the side aisle */
+  const back = W - 3 <= maxFx && (brief.condition === "defiled" || (brief.condition !== "tended" && rand() < 0.5)), north = rand() < 0.5, door = [3, 4];
+  const altar = (x, y, h) => ({ id: "chapel-altar", kind: "altar", label: "the chapel's stone altar", x, y, w: 0.9, h, z: 3.2, color: "#8f8a80", face: "w", surface: "candles, a holy book and a silver bowl" });
+  let pews = 0;
+  const pew = (x, y) => ({ id: `pew-${++pews}`, kind: "pew", label: "a wooden pew", x, y, w: 0.7, h: 2.4, z: 2.5, color: "#6e4a2c", face: "e" });
+  if (back) {
+    /* behind the altar: the steps against the east wall, the altar standing free in front of their head, two squares long so the ways
+       round it stay clear; the pews in two blocks either side of the aisle from the door */
+    return { W, D, wide, way: "back", fx: W - 3, fy: 3, door, place: [altar(5.1, 3, 2), ...[1.5, 3.2].flatMap(x => [pew(x, 0.3), pew(x, 5.3)])] };
+  }
+  /* down the side aisle: the steps along the north (or south) wall from the fourth square, the altar against the east wall facing the door,
+     the pews in one block on the far side of the aisle */
+  const fy = north ? 0 : D - 2, py = north ? 5.3 : 0.3;
+  return { W, D, wide, way: north ? "side-north" : "side-south", fx: 4, fy, door, place: [altar(W - 1.05, 2.8, 2.4), ...[1.5, 3.2, 4.9, 6.6].map(x => pew(x, py))] };
+}
 
 /** A crypt from a normal brief (`kind` "crypt"; brief.mjs `normalBrief` fills `entrance` and keeps `condition` to a crypt's state): a shell
     with its floors, rooms, walls and openings, its steps' pieces, and no furniture yet. */
@@ -44,7 +84,10 @@ export function cryptShell(brief) {
   /* chamber widths: the means' width, one wider or narrower by the layout number (never under 4) */
   const ws = () => Array.from({ length: n }, () => Math.max(4, C.w + (rand() < 0.3 ? 1 : rand() < 0.2 ? -1 : 0)));
   const tiers = Array.from({ length: TIERS[brief.size] }, ws);
-  const H = HOUSE[brief.means], X0 = house ? YARD + 2 : ROCK + 1, Y0 = ROCK;
+  /* 0.7.1: the way down first (wayDown): the crypt's steps lie under the building's stairwell, so the building's place sets the crypt's.
+     X0 is the flight's west end, Ys its top row; the building stands YARD squares in from the map's edge */
+  const way = wayDown(brief, rand, { maxFx: MAX_SIDE - (YARD + ENTRY + 4 * n + Math.max(6, d + 1) + ROCK) }), wide = way.wide, H = HOUSE[brief.means];
+  const X0 = house ? YARD + way.fx : ROCK + 1, Y0 = house ? Math.max(ROCK, YARD + way.fy - d) : ROCK;
   let run = Math.max(...tiers.map(r => r.reduce((a, b) => a + b, 0))), hallW = hw;
   /* fit the painting: narrow the hall (never under half its length, the room-shape rule), then the chambers (never under 4) */
   const hallMin = Math.max(6, d + 1);
@@ -61,11 +104,14 @@ export function cryptShell(brief) {
   const Ys = passY[0], xEnd = X0 + ENTRY + run, bottom = tierY[tierY.length - 1] + d, hallH = 2 * d + 2, rooms = [];
   if (tiers.length > 2) tiers[2].push(hallW);
   passY.forEach((py, i) => rooms.push(i === 0
-    ? { id: "passage", purpose: "passage", zone: "corridor", label: passY.length > 1 ? "the upper burial passage" : "the burial passage", x: X0, y: py, w: ENTRY + run, h: 2, floor: "stone" }
+    ? { id: "passage", purpose: "passage", zone: "corridor", label: passY.length > 1 ? "the upper burial passage" : "the burial passage", x: X0 + ENTRY, y: py, w: run, h: 2, floor: "stone" }
     : { id: `passage-${i + 1}`, purpose: "passage", zone: "corridor", label: "the lower burial passage", x: X0 + ENTRY, y: py, w: run + hallW, h: 2, floor: "stone" }));
   let k = 0;
   tiers.forEach((row, ti) => { let x = X0 + ENTRY;
     row.forEach((w, col) => { rooms.push({ id: `tomb-${k + 1}`, purpose: "tomb", zone: "private", label: `the ${ORD[k]} burial chamber`, x, y: tierY[ti], w, h: d, floor: "stone", tier: ti, col }); x += w; k++; }); });
+  /* 0.7.1: the steps come down in their own stairway, as wide as the flight, with a landing square at their foot, which opens by an archway
+     straight into the passage's west end (ENTRY is the flight and its landing) */
+  rooms.push({ id: "stairway", purpose: "stairway", zone: "corridor", label: "the stairway", x: X0, y: Ys, w: ENTRY, h: wide, floor: "stone" });
   const hallLabel = { humble: "the family's burial hall", comfortable: "the hall of the dead", grand: "the great hall of the crypt" }[brief.means];
   rooms.push({ id: "hall", purpose: "crypthall", zone: "public", label: hallLabel, x: xEnd, y: Y0, w: hallW, h: hallH, floor: "stone" });
   /* the ways through: an archway into each chamber (the sealed ones a door), the hall's archway two squares wide */
@@ -80,12 +126,13 @@ export function cryptShell(brief) {
     if (sealed.has(r.id)) r.label = r.label.replace(/^the /, "the sealed ");
   }
   for (const yy of [Ys, Ys + 1]) openings.push({ kind: "gap", ...unitV(xEnd, yy), arch: true, pair: "hall-arch", label: `the archway into ${hallLabel}` });
+  for (let yy = Ys; yy < Ys + wide; yy++) openings.push({ kind: "gap", ...unitV(X0 + ENTRY, yy), arch: true, ...(wide > 1 ? { pair: "stair-foot" } : {}), label: "the archway at the foot of the steps" });
   /* a large crypt's hall opens down onto the lower passage too, by a second archway two squares wide in the middle of its bottom wall */
   if (passY.length > 1) { const ax = xEnd + Math.floor(hallW / 2) - 1;
     for (const xx of [ax, ax + 1]) openings.push({ kind: "gap", ...unitH(xx, Y0 + hallH), arch: true, pair: "hall-arch-2", label: `the lower archway into ${hallLabel}` }); }
   for (const r of chambers) { delete r.tier; delete r.col; }
-  /* the steps: a flight along the passage's top wall at its near end, rising toward the near end (foot inside the passage) */
-  const box = { x: X0 + 0.04, y: Ys + 0.04, w: FLIGHT - 0.08, h: 0.92 };
+  /* the steps: the stairway's flight, rising westward (its foot at the passage) */
+  const box = { x: X0 + 0.04, y: Ys + 0.04, w: FLIGHT - 0.08, h: wide - 0.08 };
   const crypt = { id: "crypt", name: "Crypt", elev: house ? -10 : 0, height: 10, outside: "rock", rooms, walls: wallsOf(rooms), openings, pieces: [], lights: [], sparse: true,
     ...(house ? {} : { entry: "stairs" }) };
   const place = { schema: 2, cols: 0, rows: 0, crypt: brief.condition, floors: [crypt] };
@@ -93,24 +140,25 @@ export function cryptShell(brief) {
   crypt.pieces.push({ id: house ? "stair-crypt-up" : "steps-up", kind: "stairs", label: stoneUp, ...box, z: 9, color: "#8a847a", face: "e", keep: true, ...(house ? { stair: "stair-crypt" } : { entry: true }) });
   let cols = xEnd + hallW + ROCK, rows = bottom + ROCK;
   if (house) {
-    /* the building above: its top-left room square one left of the steps' head, its top wall the steps' wall, so the stairwell stands against
-       it; the front door in its bottom wall; a yard of YARD squares round it (the crypt runs on under the yard) */
-    const hx = X0 - 2, hy = Ys, chapel = brief.means === "grand";
+    /* the building above, placed so its stairwell (wayDown) lies over the stairway; its door in the west wall, in line with the nave;
+       a yard of YARD squares round it (the crypt runs on under the yard) */
+    const hx = X0 - way.fx, hy = Ys - way.fy, chapel = brief.means === "grand";
     const room = { id: chapel ? "chapel" : "tombhouse", purpose: chapel ? "chapel" : "tombhouse", zone: "public", label: chapel ? "the chapel" : "the tomb house", x: hx, y: hy, w: H.w, h: H.h, floor: "stone" };
     const ops = [];
-    const fx = hx + Math.floor(H.w / 2) - (chapel ? 1 : 0);
-    if (chapel) ops.push({ kind: "door", ...unitH(fx, hy + H.h), front: true, pair: "chapel-front", label: "the chapel's double front door" }, { kind: "door", ...unitH(fx + 1, hy + H.h), front: true, pair: "chapel-front", label: "the chapel's double front door" });
-    else ops.push({ kind: "door", ...unitH(fx, hy + H.h), front: true, label: "the tomb house's iron-bound door" });
-    /* windows: none in a humble tomb house, two narrow ones in a comfortable one, four in a chapel's side walls */
-    const winYs = chapel ? [hy + 3, hy + H.h - 3] : brief.means === "comfortable" ? [hy + Math.floor(H.h / 2)] : [];
-    for (const wy of winYs) ops.push({ kind: "window", ...unitV(hx, wy) }, { kind: "window", ...unitV(hx + H.w, wy) });
+    for (const r of way.door) ops.push(chapel ? { kind: "door", ...unitV(hx, hy + r), front: true, pair: "chapel-front", label: "the chapel's double front door" }
+      : { kind: "door", ...unitV(hx, hy + r), front: true, label: "the tomb house's iron-bound door" });
+    /* windows in the long walls: none in a humble tomb house, one each side in a comfortable one, two each side in a chapel */
+    const winXs = chapel ? [hx + 2, hx + H.w - 3] : brief.means === "comfortable" ? [hx + Math.floor(H.w / 2)] : [];
+    for (const wx of winXs) ops.push({ kind: "window", ...unitH(wx, hy) }, { kind: "window", ...unitH(wx, hy + H.h) });
     const ground = { id: "ground", name: "Ground floor", elev: 0, height: 10, outside: "yard", rooms: [room], walls: wallsOf([room]), openings: ops, pieces: [], lights: [], sparse: true };
+    for (const q of way.place ?? []) ground.pieces.push({ ...q, x: hx + q.x, y: hy + q.y, keep: true });
     ground.pieces.push({ id: "stair-crypt-down", kind: "stairwell", label: "the open stairwell of the stone steps down to the crypt, with an iron railing", ...box, z: 3, color: "#5d5850", face: "w", stair: "stair-crypt", floor: "ground", keep: true });
     crypt.pieces[0].floor = "crypt";
     place.floors.unshift(ground);
-    place.stairs = [{ id: "stair-crypt", lower: "crypt", upper: "ground", x: X0, y: Ys, w: FLIGHT, h: 1, footFace: "e", headFace: "w" }];
+    place.stairs = [{ id: "stair-crypt", lower: "crypt", upper: "ground", x: X0, y: Ys, w: FLIGHT, h: wide, footFace: "e", headFace: "w" }];
+    place.way = way.way;
     rows = Math.max(rows, hy + H.h + YARD); cols = Math.max(cols, hx + H.w + YARD);
-    place.yard = { ground: "grass", paths: [{ x: fx, y: hy + H.h, w: chapel ? 2 : 1, h: rows - (hy + H.h) }] };
+    place.yard = { ground: "grass", paths: [{ x: 0, y: hy + way.door[0], w: hx, h: way.door.length }] };
   }
   place.cols = cols; place.rows = rows;
   return place;

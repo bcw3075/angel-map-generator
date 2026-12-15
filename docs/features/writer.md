@@ -30,6 +30,9 @@ The Foundry writer: a place becomes a scene with its walls, doors, windows, ligh
 ## How it works, 0.7.0
 A floor under rock (a crypt) gets an "Underground" region with Foundry's Adjust Darkness Level behaviour (override to full dark) on its level, so the day never lights it; only its own lights do (cr-5 checks it live).
 
+## How it works, 0.7.1
+- With Paint ticked, a floor `frameOf` frames also gets its frame's photograph (stairs left out) and the ground's (`yardOnly`) at the build, kept on `floors.<id>.frame` (frame.md). `requestPaint` asks for the ground first on such a floor, then the building in its frame (`part`).
+
 ## Checks
 - (wr-1) {live} The button builds the scene as GM (Angel) with the photograph, 5 door leaves (the smithy's front door two), 11 windows and 4 lights (candles dim 10 ft, forge and hearth 20/40; since 0.5.0 each shown, hidden or banked by the clock, clock.md); the scene is in the "Angel's Map Generator" folder; nothing of the GM's is touched.
 - (wr-2) {live} {player} As Test Player on the built scene (pulled there): vision stops at walls and shut doors, sees through windows, and the lights show.

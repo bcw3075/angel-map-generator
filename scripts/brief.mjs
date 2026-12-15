@@ -36,6 +36,7 @@ export const ROOMS = {
   cellar:   { zone: "service",  area: [16, 260], min: 3, floor: "stone", windows: 0, label: "the cellar" },
   /* 0.7.0: a crypt's rooms (crypt.mjs lays them out itself; these give the brief's checks their shapes) */
   passage:  { zone: "corridor", floor: "stone", windows: 0, long: 99, label: "the burial passage" },
+  stairway: { zone: "corridor", floor: "stone", windows: 0, long: 99, label: "the stairway" },   /* 0.7.1: the steps down and their landing */
   tomb:     { zone: "private",  floor: "stone", windows: 0, long: 2.5, label: "a burial chamber" },
   crypthall:{ zone: "public",   floor: "stone", windows: 0, long: 3, label: "the hall of the dead" },
   tombhouse:{ zone: "public",   floor: "stone", windows: 0, label: "the tomb house" },

@@ -16,7 +16,9 @@ import { sunTimes, darknessAt, warmthOf, lightNow, modelLightOf, roomHasWindow, 
 import { seasonOf, SEASON_WORDS, yardPieces, seasonOfLand, groundOfLand, shrubOfLand, landProblems, dressYard, GROUND, MAX_TREES, LAND_SCHEMAS } from "../../scripts/yard.mjs";
 import { ROLES, fightOf, ring, slowSquares, slowRects, furnitureWalls, slowRegion, fightSummary, THIN, THIN_RING, TRUNK } from "../../scripts/fight.mjs";
 import { RUIN, ruinSummary } from "../../scripts/ruin.mjs";
-import { ENTRANCES, COLD_LIGHT } from "../../scripts/crypt.mjs";
+import { ENTRANCES, COLD_LIGHT, wayDown } from "../../scripts/crypt.mjs";
+import { frameOf, framed, yardOnly, surroundPrompt, FRAME_SHARE } from "../../scripts/frame.mjs";
+import { SHEET2, sheetOf } from "../../scripts/stairs.mjs";
 import { stubSquares } from "../../scripts/fight.mjs";
 import { CONDITIONS as BCONDS } from "../../scripts/brief.mjs";
 import { placeFromBrief, spoiled, shellFromBrief, briefProblems, wallsOf, normalBrief, BUILDINGS as BKINDS, SIZES as BSIZES, MEANS as BMEANS, ROOMS as BROOMS } from "../../scripts/brief.mjs";
@@ -978,6 +980,77 @@ t("cr-1 every crypt builds clean: each size, means, state and way in", () => {
     n++;
   }
   assert.equal(n, 108);
+});
+/* 0.7.1 (Rhea, 2026-12-14: the steps "should depend on the layout of the first floor, and the general kind of crypt it is") */
+t("cr-7 the steps down: chosen by the building and the crypt, lined up on both floors, the crypt starting at their foot", () => {
+  const ways = new Map();
+  for (const size of ["small", "medium", "large"]) for (const means of ["humble", "comfortable", "grand"]) for (const condition of ["tended", "abandoned", "defiled"]) for (let seed = 1; seed <= 4; seed++) {
+    const p = placeFromBrief({ kind: "crypt", size, means, condition, entrance: "house", seed }), tag = `${size} ${means} ${condition} ${seed}`;
+    const g = p.floors.find(f => f.id === "ground"), c = p.floors.find(f => f.outside === "rock"), st = p.stairs[0], room = g.rooms[0];
+    ways.set(`${means}|${condition}|${p.way}`, true);
+    /* a chapel's stair is two squares wide, a tomb house's one */
+    assert.equal(st.h, means === "grand" ? 2 : 1, tag); assert.equal(st.w, FLIGHT, tag); assert.equal(st.footFace, "e", tag);
+    /* the stairwell above and the steps below on the very same squares */
+    const up = c.pieces.find(q => q.stair === st.id && q.kind === "stairs"), down = g.pieces.find(q => q.stair === st.id && q.kind === "stairwell");
+    for (const q of [up, down]) assert.deepEqual([Math.floor(q.x), Math.floor(q.y), Math.round(q.w), Math.round(q.h)], [st.x, st.y, st.w, st.h], `${tag} ${q.id}`);
+    /* the flight inside the building, its head square (west of it) inside and clear of every piece */
+    assert.ok(st.x - 1 >= room.x && st.x + st.w <= room.x + room.w && st.y >= room.y && st.y + st.h <= room.y + room.h, `${tag}: inside`);
+    for (let y = st.y; y < st.y + st.h; y++) assert.ok(!g.pieces.some(q => q !== down && q.x < st.x && q.x + q.w > st.x - 1 && q.y < y + 1 && q.y + q.h > y), `${tag}: head clear`);
+    /* the door in the west wall, the altar or offering table east of the door */
+    const doors = g.openings.filter(o => o.kind === "door");
+    assert.ok(doors.length && doors.every(o => o.a[0] === room.x && o.b[0] === room.x), `${tag}: the door in the west wall`);
+    /* below: the stairway, then the passage from its landing, by an archway as wide as the flight */
+    const sw = c.rooms.find(r => r.id === "stairway"), pass = c.rooms.find(r => r.id === "passage");
+    assert.deepEqual([sw.x, sw.y, sw.h], [st.x, st.y, st.h], tag); assert.equal(pass.x, sw.x + sw.w, tag);
+    assert.equal(c.openings.filter(o => o.kind === "gap" && o.a[0] === pass.x && o.b[0] === pass.x && o.a[1] >= st.y && o.a[1] < st.y + st.h).length, st.h, `${tag}: the stairway's archway`);
+    /* a chapel's pews stand in rows, a square apart, facing the altar */
+    if (means === "grand") { const pews = g.pieces.filter(q => q.kind === "pew"); assert.ok(pews.length >= 4 && pews.every(q => q.face === "e"), tag);
+      assert.ok(g.pieces.some(q => q.id === "chapel-altar"), `${tag}: the altar`); }
+  }
+  /* each kind gets its own ways: a humble tomb house straight on; a comfortable one either; a tended chapel down the side aisle; a
+     defiled one at the back where it fits (a small crypt), else the side */
+  for (const c of ["tended", "abandoned", "defiled"]) assert.ok(ways.has(`humble|${c}|straight`) && ![...ways.keys()].some(k => k.startsWith(`humble|${c}|side`)), c);
+  assert.ok([...ways.keys()].some(k => /^comfortable\|.*\|straight$/.test(k)) && [...ways.keys()].some(k => /^comfortable\|.*\|side-/.test(k)));
+  assert.ok(ways.has("grand|defiled|back") && !ways.has("grand|tended|back") && [...ways.keys()].some(k => /^grand\|tended\|side-/.test(k)));
+  assert.deepEqual(wayDown({ entrance: "none", means: "grand" }, () => 0.5), { wide: 2, way: "edge" });
+});
+t("fr-1 a building in a big yard is painted in its frame: the frame, the place seen through it, the ground without it", () => {
+  const p = placeFromBrief({ kind: "crypt", size: "medium", means: "grand", condition: "defiled", entrance: "house", seed: 1 }), g = p.floors.find(f => f.id === "ground");
+  const R = frameOf(p, g), room = g.rooms[0];
+  assert.ok(R && R.w * R.h <= FRAME_SHARE * p.cols * p.rows, "framed");
+  assert.deepEqual([R.x, R.y, R.x + R.w, R.y + R.h], [Math.max(0, room.x - 3), Math.max(0, room.y - 3), Math.min(p.cols, room.x + room.w + 3), Math.min(p.rows, room.y + room.h + 3)]);
+  /* the crypt below is never framed; no building from a brief is (each already fills its map) */
+  assert.equal(frameOf(p, p.floors.find(f => f.outside === "rock")), null);
+  for (const kind of ["house", "smithy", "shop"]) for (const size of ["small", "medium", "large"]) { const b = placeFromBrief({ kind, size, means: "comfortable", seed: 1 }); assert.equal(frameOf(b, b.floors.find(f => (f.elev ?? 0) === 0)), null, `${kind} ${size}`); }
+  /* the place through the frame: moved, its own size, sound by every check */
+  const v = framed(p, g, R);
+  assert.deepEqual([v.place.cols, v.place.rows, v.floor.rooms[0].x, v.floor.rooms[0].y], [R.w, R.h, room.x - R.x, room.y - R.y]);
+  assert.deepEqual(problems(v.place, v.floor), []);
+  assert.ok(v.floor.pieces.every(q => q.x >= -0.5 && q.y >= -0.5 && q.x + q.w <= R.w + 0.5 && q.y + q.h <= R.h + 0.5));
+  assert.equal(v.floor.pieces.length, g.pieces.filter(q => q.x + q.w / 2 >= R.x && q.x + q.w / 2 <= R.x + R.w && q.y + q.h / 2 >= R.y && q.y + q.h / 2 <= R.y + R.h).length);
+  assert.equal(paintPrompt(v.place, v.floor).includes("the chapel"), true);
+  /* the ground: no building, only the yard's own pieces outside the frame; the painter told so */
+  const y = yardOnly(g, R); assert.deepEqual([y.rooms.length, y.walls.length, y.openings.length, y.lights.length], [0, 0, 0, 0]);
+  assert.ok(y.pieces.every(q => !(q.x + q.w / 2 > R.x && q.x + q.w / 2 < R.x + R.w && q.y + q.h / 2 > R.y && q.y + q.h / 2 < R.y + R.h)));
+  assert.match(surroundPrompt(p, y), /NO building anywhere/);
+});
+t("st-8 a flight two squares wide gets a taller close-up, still turned to run left to right and back exactly", () => {
+  const near = (a, b, msg) => { assert.ok(Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9, `${msg}: ${a} against ${b}`); };
+  for (const flight of [{ x: 3, y: 8, w: 3, h: 2, footFace: "e" }, { x: 11, y: 8, w: 3, h: 2, footFace: "w" }, { x: 7, y: 5, w: 2, h: 3, footFace: "s" }, { x: 2, y: 2, w: 2, h: 3, footFace: "n" }]) {
+    const sh = sheetOf(flight), cu = closeUp(flight), s = 50; assert.equal(sh, SHEET2);
+    for (const i of [0, 1]) {
+      const T = toSheet(cu, s, i, sh), r = placeholder(i, sh);
+      assert.equal(r.h, 2 * sh.sq);
+      const corners = [[0, 0], [cu.box.w, 0], [0, cu.box.h], [cu.box.w, cu.box.h]].map(([u, v]) => apply(T, (cu.box.x + u) * s, (cu.box.y + v) * s));
+      assert.deepEqual([Math.min(...corners.map(c => c[0])), Math.max(...corners.map(c => c[0]))].map(v => Math.round(v) + 0), [0, sh.w], `${flight.footFace} ${i}`);
+      assert.deepEqual([Math.min(...corners.map(c => c[1])), Math.max(...corners.map(c => c[1]))].map(v => Math.round(v) + 0), [i * (sh.panelH + sh.gap), i * (sh.panelH + sh.gap) + sh.panelH], `${flight.footFace} ${i}`);
+      /* the flight's own box lands exactly on the placeholder */
+      const fc = [[0, 0], [flight.w, flight.h]].map(([u, v]) => apply(T, (flight.x + u) * s, (flight.y + v) * s));
+      near([Math.min(fc[0][0], fc[1][0]), Math.min(fc[0][1], fc[1][1])], [r.x, r.y], `${flight.footFace} ${i} placeholder`);
+    }
+  }
+  assert.equal(sheetOf({ w: 3, h: 1 }), SHEET); assert.equal(SHEET2.panelH * 2 + SHEET2.gap, SHEET2.h); assert.equal(SHEET2.panelH, 4 * SHEET2.sq);
+  assert.ok(Math.abs(SHEET2.w / SHEET2.h - 9 / 16) < 0.002);
 });
 t("cr-2 tended: lights always burning; abandoned: dark; defiled: cold green-blue light, bones and a ritual circle", () => {
   const at = (cond) => placeFromBrief({ kind: "crypt", size: "medium", means: "comfortable", condition: cond, entrance: "none", seed: 1 }).floors[0];

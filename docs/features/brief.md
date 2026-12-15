@@ -34,6 +34,9 @@ The shell from a brief: the GM picks what kind of building, its size, the owner'
 ## How it works, 0.7.0
 `kind: "crypt"` goes to the crypt engine (crypt.md); its sizes are said in words (`rooms`), not room strips. Conditions say which kinds they fit (`for`): crumbling and fallen (`ruin`) for a building, tended and defiled for a crypt, kept, worn and abandoned for either; `normalBrief` maps a building's to a crypt's (kept to tended, worn to abandoned) and back, fills `entrance` (default a tomb house), and gives a ruin no upper floors. `placeFromBrief` dresses the yard, then sets `lived` and wrecks a ruin (ruin.md). A ruin is named "crumbling ruin of a ..." or "fallen ruin of a ...". The checks treat a doorway that was a door (a ruin's gap) as one, and a floor reached by its own steps (`entry: "stairs"`) as entered there, not by a front door.
 
+## How it works, 0.7.1
+- A `stairway` room kind (a crypt's steps and their landing; long, like the passage).
+
 ## Checks
 - (br-1) {unit} Every kind, size and means with layout numbers 1 to 8 (216 buildings): no problems from place.mjs, the furnishing or the brief's rules; unique piece ids; every light on its fixture; every room's anchor (hearth, forge, bed, counter, shelves) in it; the paint prompt within the bridge's 8,000 characters; the map at most 30 squares a side. (The record runs 60 numbers a kind, 1,620 buildings, once a release.)
 - (br-2) {unit} The same brief gives the same building, and its name says the size once; another number gives another; an unknown brief value falls back to the first choice.

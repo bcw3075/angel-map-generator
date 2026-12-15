@@ -8,6 +8,7 @@ import { padTo, roomAt } from "./place.mjs";
 import { settle } from "./progress.mjs";
 import { paintedDoors } from "./doors.mjs";
 import { requestStairs, afterStairs, layBest, layPhoto, TRIES } from "./stairs.mjs";
+import { framed, BLEND } from "./frame.mjs";
 import { loadCropped, judgePixels, needsRepaint, fixSpots, LIMITS, judgeLook, lookSpots, lookPrompt, changedPieces, CHANGE } from "./check.mjs";
 
 const STALE_MS = 15 * 60 * 1000;   /* an ask nobody answered in 15 minutes is left alone */
@@ -110,8 +111,10 @@ export async function answer(sceneId, seq, result = {}) {
   if (p.stairs) { await scene.update({ [`flags.${ID}.paint`]: { ...p, state: "done", path, ...meta, done: Date.now(), doneAt: game.time.serverTime } }); return { state: "painted" }; }
   const pad = scene.getFlag(ID, FLAG)?.floors?.[p.floor]?.pad, padded = !!(pad && (pad.ox || pad.oy));
   const level = levelOf(scene, p.floor);   /* 0.4.0: the floor's own level */
-  if (!padded) await level.update({ background: { ...level.toObject().background, src: `${path}?v=${p.seq}` } });
-  await scene.update({ [`flags.${ID}.paint`]: { ...p, state: "done", path, ...meta, done: Date.now(), doneAt: game.time.serverTime }, [`flags.${ID}.${FLAG}.floors.${p.floor}.painted`]: path });
+  /* 0.7.1: a framed floor's two parts are laid together by the asking GM's page (afterSurround, afterPaint) */
+  if (!padded && !p.part) await level.update({ background: { ...level.toObject().background, src: `${path}?v=${p.seq}` } });
+  /* 0.7.1 (review): a framed floor's part isn't the floor's picture; `painted` is set once the parts are joined */
+  await scene.update({ [`flags.${ID}.paint`]: { ...p, state: "done", path, ...meta, done: Date.now(), doneAt: game.time.serverTime }, ...(p.part ? {} : { [`flags.${ID}.${FLAG}.floors.${p.floor}.painted`]: path }) });
   return { state: "painted" };
 }
 
@@ -153,6 +156,13 @@ export function noticePaint(scene, changed) {
         return paintNext(scene).catch(nextFailed);
       });
     });
+  } else if (p.state === "done" && now.part === "surround") {
+    /* 0.7.1: the ground round a framed building came back: kept, then the building in its frame is asked for */
+    if (now.by !== game.user.id) return;
+    afterSurround(scene).catch(e => { console.error(`${ID} | the ground round the building`, e); settle(scene, e);
+      ui.notifications.warn(`${scene.name}: the building couldn't be sent to the painter after its ground (${e.message}).`);
+      /* review: the floors still waiting go on all the same */
+      paintNext(scene).catch(err => ui.notifications.warn(`${scene.name}: the next floor couldn't be sent to the painter (${err.message}).`)); });
   } else if (p.state === "done") {
     ui.notifications.info(`${scene.name}: painted (${now.model || "image model"}, about $${(now.cost || 0).toFixed(3)}, ${Math.round(now.seconds || 0)} s).${now.by === game.user.id ? " Checking it against the model..." : ""}`);
     /* the panel's check step ends with the check's own flag write; a check this page didn't run (not its ask, or already running) leaves it to that one */
@@ -184,8 +194,10 @@ export async function afterPaint(scene) {
   if (p?.state !== "done" || p.round == null || p.check || p.by !== game.user.id || checking.has(k)) return null;   /* asks from before 0.1.1 carry no round and aren't checked */
   checking.add(k);
   try {
-    const st = scene.getFlag(ID, FLAG), place = st?.model, floor = place?.floors.find(f => f.id === p.floor), pad = st?.floors?.[p.floor]?.pad ?? null;
-    if (!floor) return null;
+    const st = scene.getFlag(ID, FLAG), model = st?.model, whole = model?.floors.find(f => f.id === p.floor), fr = p.part === "frame" ? st?.floors?.[p.floor]?.frame : null;
+    if (!whole) return null;
+    /* 0.7.1: a framed building is judged in its frame's own squares (frame.mjs), as any building is */
+    const view = fr ? framed(model, whole, fr.R) : null, place = view?.place ?? model, floor = view?.floor ?? whole, pad = fr ? fr.pad : st?.floors?.[p.floor]?.pad ?? null;
     const { canvas, px, cropped } = await loadCropped(p.path, place, pad);
     let path = p.path;
     if (cropped) {
@@ -221,7 +233,11 @@ export async function afterPaint(scene) {
       look: looked ? { major, added: lk.added.map(x => ({ what: x.what, zone: x.zone, area: x.area, furniture: x.furniture, major: x.major, same: x.same, pct: x.pct, ...(x.drift ? { drift: x.drift } : {}), ...(x.piece ? { piece: x.piece, moved: !!x.moved } : {}) })), missing: lk.missing, cost: p.look.cost ?? 0 }
         : { none: lk?.error ? `the look's answer ${lk.error.replace(/^The look's answer /, "")}` : p.look?.failed ? `the look failed: ${String(p.look.failed).slice(0, 200)}` : "no look (a bridge before 0.8.0)" },
       ...(round >= 2 && p.first ? { first: p.first, compared: compared?.error ? compared : { median: compared?.median, limit: compared?.limit, changed: (compared?.pieces ?? []).filter(x => x.changed).map(x => ({ id: x.id, diff: x.diff })) }, lost: lost.map(x => x.label) } : {}) };
-    const level = levelOf(scene, p.floor), show = async f => { const src = f === p.path ? `${f}?v=${p.seq}` : f; if (level.background?.src !== src) await level.update({ background: { ...level.toObject().background, src } }); };
+    /* 0.7.1: a framed building's painting is shown laid on the ground round it (joinFrame); `joined` keeps the last joined picture */
+    let joined = null;
+    const level = levelOf(scene, p.floor), show = async f => {
+      if (fr) { joined = await joinFrame(scene, model, fr, f, p.seq); const src = `${joined.path}?v=${p.seq}`; await level.update({ background: { ...level.toObject().background, src } }); return; }
+      const src = f === p.path ? `${f}?v=${p.seq}` : f; if (level.background?.src !== src) await level.update({ background: { ...level.toObject().background, src } }); };
     const doors = j.likeWall ? ` ${j.likeWall} door or window square(s) look like solid wall.` : "";
     /* this painting (cropped) goes on the level now, so the map is right whatever happens to a repaint */
     await show(keep);
@@ -236,13 +252,13 @@ export async function afterPaint(scene) {
         await requestPaint(scene, p.floor, { size: p.size, round: 2, queue: p.queue ?? null, first: { path, runs: j.runs, score, looked, asked, check: { ...check, kept: "repainting" } }, fix: { src: p.path, spots, missing } });
         const what = [needsRepaint(j) ? `${j.runs} squares of bare floor came back with something painted on them` : "", major ? `the look found ${major} piece(s) added or moved (${[...(lk.added.filter(x => x.major).map(x => x.what)), ...(lk.missing.filter(x => x.major && !x.moved).map(x => `${x.what} moved`))].join(", ")})` : ""].filter(Boolean).join(", and ") || "the painting needs fixing";
         ui.notifications.warn(`${scene.name}: ${what}. Asking the painter to fix those spots (about ${(p.cost || 0.034).toFixed(3)} dollars).${doors}`);
-        await scene.update({ [`flags.${ID}.${FLAG}.floors.${p.floor}.painted`]: path });
+        await scene.update({ [`flags.${ID}.${FLAG}.floors.${p.floor}.painted`]: joined?.path ?? path, ...(fr ? { [`flags.${ID}.${FLAG}.floors.${p.floor}.frame.painted`]: path } : {}) });
         return { repainting: true, ...check };
       } catch (e) { check.repaintFailed = String(e.message).slice(0, 200); }
     }
-    await scene.update({ [`flags.${ID}.paint.check`]: check, [`flags.${ID}.${FLAG}.floors.${p.floor}.painted`]: keep });
+    await scene.update({ [`flags.${ID}.paint.check`]: check, [`flags.${ID}.${FLAG}.floors.${p.floor}.painted`]: joined?.path ?? keep, ...(fr ? { [`flags.${ID}.${FLAG}.floors.${p.floor}.frame.painted`]: keep } : {}) });
     /* 0.3.1: the doors Foundry draws take their colour from the painting that was kept (doors.mjs) */
-    try { const kept = keepFirst ? (await loadCropped(p.first.path, place, null)).canvas : canvas; await paintedDoors(scene, p.floor, kept, p.seq); }
+    try { const kept = joined ? joined.canvas : keepFirst ? (await loadCropped(p.first.path, place, null)).canvas : canvas; await paintedDoors(scene, p.floor, kept, p.seq); }
     catch (e) { console.warn(`${ID} | the door picture`, e); ui.notifications.warn(`${scene.name}: the doors keep Foundry's own picture (${e.message}).`); }
     /* 0.4.0: the next floor waiting to be painted, now this one is settled */
     await paintNext(scene).catch(e => ui.notifications.warn(`${scene.name}: the next floor couldn't be sent to the painter (${e.message}).`));
@@ -254,6 +270,50 @@ export async function afterPaint(scene) {
     else ui.notifications.info(`${scene.name}: the painting matches the model (${j.runs} doubtful squares, up to ${LIMITS.allowed} allowed).${lookWords}${doors}`);
     return check;
   } finally { checking.delete(k); }
+}
+
+/* ---------- 0.7.1: the framed painting (frame.mjs) ---------- */
+const surrounding = new Set();
+/** On the asking GM's page, when the ground round a framed building came back: crops it to the map, keeps it on the floor's frame, and asks
+    for the building in its frame. */
+export async function afterSurround(scene) {
+  const p = scene.getFlag(ID, "paint"), k = `${scene.id}|${p?.seq}`;
+  if (p?.state !== "done" || p.part !== "surround" || p.by !== game.user.id || surrounding.has(k)) return null;
+  surrounding.add(k);
+  try {
+    const st = scene.getFlag(ID, FLAG), fr = st?.floors?.[p.floor]?.frame;
+    if (!fr) return null;
+    const { canvas } = await loadCropped(p.path, st.model, fr.aroundPad);
+    const blob = await new Promise((ok, no) => canvas.toBlob(b => b ? ok(b) : no(new Error("The browser couldn't crop the painting.")), "image/jpeg", 0.92));
+    const path = await upload(blob, `${scene.id}-${p.floor}-around-${p.seq}.jpg`);
+    await scene.update({ [`flags.${ID}.${FLAG}.floors.${p.floor}.frame.surround`]: path });
+    ui.notifications.info(`${scene.name}: the ground round the building is painted; now the building itself.`);
+    await requestPaint(scene, p.floor, { size: p.size, queue: p.queue ?? null });
+    return { path };
+  } finally { surrounding.delete(k); }
+}
+
+/** Lays a framed building's painting (`src`, cropped to the frame) on the ground round it, at the frame's exact squares, its edges blended
+    into the ground over BLEND squares (none along the map's own edge). Uploads it; returns `{ canvas, path }`. */
+export async function joinFrame(scene, model, fr, src, seq) {
+  const load = u => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = () => no(new Error(`The picture ${u} couldn't be loaded.`)); i.src = u; });
+  if (!fr.surround) throw new Error("The ground round the building isn't painted yet.");
+  const [ground, inner] = await Promise.all([load(fr.surround), load(src)]);
+  const s = ground.width / model.cols, R = fr.R, c = document.createElement("canvas"); c.width = ground.width; c.height = ground.height;
+  const g = c.getContext("2d"); g.drawImage(ground, 0, 0);
+  /* the frame's painting on a layer, masked by a rectangle blurred inward from each side that isn't the map's edge */
+  const layer = document.createElement("canvas"); layer.width = c.width; layer.height = c.height; const l = layer.getContext("2d");
+  l.imageSmoothingQuality = "high"; l.drawImage(inner, R.x * s, R.y * s, R.w * s, R.h * s);
+  /* the blur's half-width b; the sharp rectangle sits 2.5 b inside each blended side, so the mask has faded to nothing at the frame's own
+     edge, past which the layer holds nothing (review: inset b left a 16% step there) */
+  const b = BLEND * s / 2, k = 2.5 * b, edge = { l: R.x <= 0, t: R.y <= 0, r: R.x + R.w >= model.cols, btm: R.y + R.h >= model.rows };
+  const x0 = R.x * s + (edge.l ? -k : k), y0 = R.y * s + (edge.t ? -k : k), x1 = (R.x + R.w) * s - (edge.r ? -k : k), y1 = (R.y + R.h) * s - (edge.btm ? -k : k);
+  const mask = document.createElement("canvas"); mask.width = c.width; mask.height = c.height; const m = mask.getContext("2d");
+  m.filter = `blur(${Math.max(1, b)}px)`; m.fillStyle = "#000"; m.fillRect(x0, y0, x1 - x0, y1 - y0);
+  l.globalCompositeOperation = "destination-in"; l.drawImage(mask, 0, 0);
+  g.drawImage(layer, 0, 0);
+  const blob = await new Promise((ok, no) => c.toBlob(bl => bl ? ok(bl) : no(new Error("The browser couldn't make the picture.")), "image/jpeg", 0.92));
+  return { canvas: c, path: await upload(blob, `${scene.id}-framed-${seq}-${Date.now().toString(36)}.jpg`) };
 }
 
 /** A flight whose ask failed (0.4.2, MG-3): lays the best earlier sheet, or asks once more, or lays the photograph's stairs. `again` false
@@ -317,6 +377,8 @@ function stairWords(scene, id) {
 export async function checkLeftovers() {
   for (const s of game.scenes.contents) {
     const p = s.getFlag(ID, "paint");
+    /* 0.7.1 (review): the ground round a framed building that came back while away: kept, and the building asked for */
+    if (p?.state === "done" && p.part === "surround" && p.by === game.user.id && !s.getFlag(ID, FLAG)?.floors?.[p.floor]?.frame?.surround) await afterSurround(s).catch(e => console.warn(`${ID} | the ground round the building`, e));
     if (p?.state === "done" && p.round != null && !p.check && p.by === game.user.id) await afterPaint(s).catch(e => console.warn(`${ID} | check after painting`, e));
     /* 0.4.1: a flight's close-ups that came back while away are laid on the floors now, and the next flight sent */
     if (p?.state === "done" && p.stairs && !p.placed && p.by === game.user.id) await afterStairs(s).then(r => r && !r.again && paintNext(s)).catch(e => console.warn(`${ID} | the stairs`, e));

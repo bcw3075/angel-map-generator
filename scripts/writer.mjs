@@ -9,6 +9,7 @@ import { syncClock, calendarNow } from "./lighting.mjs";
 import { seasonOf } from "./yard.mjs";
 import { warmthOf } from "./clock.mjs";
 import { furnitureWalls, slowRegion } from "./fight.mjs";
+import { frameOf, framed, yardOnly, surroundPrompt } from "./frame.mjs";
 
 const FP = () => foundry.applications.apps.FilePicker.implementation;
 
@@ -55,6 +56,12 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
      photograph with its stairs until the painting comes */
   const bare = {};
   if (paint) for (const f of floors) if (forPainter(f) !== f) bare[f.id] = await photograph(place, forPainter(f), { ppsq: 64 });
+  /* 0.7.1 (frame.mjs): a building in a big stretch of open ground is painted in its frame, and the ground round it on its own */
+  const frames = {};
+  /* review: made with or without Paint ticked, so a floor painted later from the API is framed too */
+  for (const f of floors) { const R = frameOf(place, f); if (!R) continue;
+    const fr = framed(place, forPainter(f), R);
+    frames[f.id] = { R, inner: await photograph(fr.place, fr.floor, { ppsq: 64 }), around: await photograph(place, yardOnly(f, R), { ppsq: 64 }) }; }
   const ms = Math.round(performance.now() - t0);
   /* a level a floor, each its height in feet from its floor (Foundry's elevation is in the grid's units); one floor keeps Foundry's default level */
   const ids = Object.fromEntries(floors.map(f => [f.id, foundry.utils.randomID(16)]));
@@ -107,6 +114,9 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
     totals.regions = many ? regions.length : 0; totals.furniture = { walls: furnWalls, slowSquares: slowRegions.reduce((m, r) => m + r.shapes.reduce((k, q) => k + q.width * q.height / (PX * PX), 0), 0) };
     const forPaint = {};
     for (const f of floors) if (bare[f.id]) forPaint[`flags.${ID}.${FLAG}.floors.${f.id}.paintPhoto`] = await upload(bare[f.id].blob, `${scene.id}-${f.id}-model-nostairs-${rev}.jpg`);
+    for (const [id, fr] of Object.entries(frames)) forPaint[`flags.${ID}.${FLAG}.floors.${id}.frame`] = { R: fr.R,
+      photo: await upload(fr.inner.blob, `${scene.id}-${id}-model-frame-${rev}.jpg`), pad: fr.inner.pad,
+      around: await upload(fr.around.blob, `${scene.id}-${id}-model-around-${rev}.jpg`), aroundPad: fr.around.pad };
     await scene.update({ ...Object.fromEntries(floors.flatMap(f => [[`flags.${ID}.${FLAG}.floors.${f.id}.photo`, photos[f.id]], [`flags.${ID}.${FLAG}.floors.${f.id}.mapPhoto`, maps[f.id]]])), ...forPaint });
     /* last of the documents: the pictures, so each client redraws once with everything in place */
     for (const f of floors) { const lv = levelOf(scene, f.id); await lv.update({ background: { ...lv.toObject().background, src: `${maps[f.id]}?v=${rev}` } }); }
@@ -135,18 +145,28 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
     after the check, with `first` (the first painting's path and its doubtful squares) and `bare` (spots to name as bare floor). */
 export async function requestPaint(scene, floorId, { size = "1K", round = 1, first = null, bare = [], fix = null, queue = null } = {}) {
   /* fix = { src, spots, missing }: see below */
-  const st = scene.getFlag(ID, FLAG), place = st?.model, floor = place?.floors.find(f => f.id === floorId);
+  const st = scene.getFlag(ID, FLAG), model = st?.model, whole = model?.floors.find(f => f.id === floorId), fr = st?.floors?.[floorId]?.frame;
+  if (!whole) throw new Error("That scene has no photographed floor to paint.");
+  /* 0.7.1 (frame.mjs): a framed floor is painted in two asks: first the ground round the building (no check), then the building in its
+     frame, which is checked and repainted as any building, all in the frame's own squares, and laid on the ground's painting after */
+  if (fr && !fix && round === 1 && !fr.surround) {
+    const seq = Date.now(), ask = { floor: floorId, part: "surround", seq, state: "waiting", src: fr.around, prompt: surroundPrompt(model, yardOnly(whole, fr.R)), aspect: fr.aroundPad.aspect, size,
+      at: game.time.serverTime, launch: game.world.lastPlayed ?? null, by: game.user.id, ...(queue ? { queue } : {}) };
+    await scene.update({ [`flags.${ID}.paint`]: foundry.data.operators.ForcedReplacement.create(ask) });
+    return seq;
+  }
+  const view = fr ? framed(model, whole, fr.R) : null, place = view?.place ?? model, floor = view?.floor ?? whole;
   /* 0.4.1: the painter gets the floor without its stairs (they are painted afterwards, close up) when the build made that photograph */
-  const photo = st?.floors?.[floorId]?.paintPhoto ?? st?.floors?.[floorId]?.photo, shown = st?.floors?.[floorId]?.paintPhoto ? forPainter(floor) : floor;
-  if (!floor || !photo) throw new Error("That scene has no photographed floor to paint.");
+  const photo = fr ? fr.photo : st?.floors?.[floorId]?.paintPhoto ?? st?.floors?.[floorId]?.photo, shown = fr || st?.floors?.[floorId]?.paintPhoto ? forPainter(floor) : floor;
+  if (!photo) throw new Error("That scene has no photographed floor to paint.");
   if (!["1K", "2K"].includes(size)) throw new Error("A painting is 1K or 2K.");
   /* `at` on the server's clock (the same on every page), so the bridge's page and the GM's agree on how old an ask is.
      The whole flag is replaced, so nothing of the last ask (its path, its reason) is carried into this one. */
   const seq = Date.now(), at = game.time.serverTime;
-  const pad = st.floors[floorId].pad ?? padTo(place);
+  const pad = fr ? fr.pad : st.floors[floorId].pad ?? padTo(place);
   /* fix = { src, spots }: the repaint edits the first painting at those spots instead of painting the photograph again */
   const ask = { floor: floorId, seq, state: "waiting", src: fix?.src ?? photo, prompt: fix ? fixPrompt(place, shown, { spots: fix.spots, missing: fix.missing ?? [], pad }) : paintPrompt(place, shown, { bare, pad }), aspect: pad.aspect, size, at,
-    launch: game.world.lastPlayed ?? null, by: game.user.id, round, ...(queue ? { queue } : {}), ...(first ? { first } : {}), ...(bare.length ? { bare } : {}), ...(fix ? { fix: fix.spots.map(s => s.words) } : {}),
+    launch: game.world.lastPlayed ?? null, by: game.user.id, round, ...(fr ? { part: "frame" } : {}), ...(queue ? { queue } : {}), ...(first ? { first } : {}), ...(bare.length ? { bare } : {}), ...(fix ? { fix: fix.spots.map(s => s.words) } : {}),
     /* 0.2.0: a bridge from 0.8.0 on also has a vision model compare the painting with the photograph (check.mjs `lookPrompt`); an older one ignores it */
     look: lookPrompt(place, shown, pad), lookSrc: photo };   /* the look compares with the photograph, also when a repaint edits the first painting (bridge 0.8.1) */
   await scene.update({ [`flags.${ID}.paint`]: foundry.data.operators.ForcedReplacement.create(ask) });

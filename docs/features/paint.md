@@ -31,6 +31,9 @@ The painter's door: the bridge paints a floor's photograph with Rhea's Google ke
 - The painting goes on the floor's own level (`levelOf`), in `answer`, `afterPaint` and `showPhoto`. When a floor's check has settled (kept, not repainting), `paintNext` sends the next floor in the scene's `queue` (only on the asking GM's page, and only after an ask the build itself made: each such ask carries the build's `rev` as `queue`, so a left-over queue never sends paid paintings after a hand-made ask) and says so; a floor leaves the queue only once its ask is written; a failed painting stops the queue with a notice. In the API, `next` in the paint group sends the next one by hand, and `request` any floor.
 - **A failed flight of stairs** (0.4.2, code review MG-3): `stairsFailed` lays the best sheet of its earlier tries; with none, a first failure that isn't the 15-minute expiry (`expired` on the flag) is asked once more; failing that, `layPhoto` (stairs.md) lays the plain photograph's stairs on its squares; each says so in a notice. A flight that couldn't be asked at all, or whose sheet couldn't be laid on, gets the photograph's stairs too. A page that finds a failed flight on load (`checkLeftovers`) lays the best sheet or the photograph's stairs without asking again.
 
+## How it works, 0.7.1
+- A framed floor (frame.md) is painted in two asks: `part: "surround"` (the ground, no check, no look, never put on the level by `answer`), then `part: "frame"`, checked and repainted in the frame's own squares (`afterPaint` judges `framed(...)` with the frame's pad), shown and kept joined onto the ground (`joinFrame`); `floors.<id>.painted` is the joined picture, `frame.painted` the frame's own.
+
 ## Checks
 - (pa-6) {live} A building with floors built with Paint ticked: after the ground floor's check the next floor is asked by itself, and so on to the last; each painting lands on its own level only.
 - (pa-4) {live} With the bridge's painter not answering, an ask turns failed with words after 15 minutes and the GM sees the notice.
@@ -40,5 +43,6 @@ The painter's door: the bridge paints a floor's photograph with Rhea's Google ke
 - (pa-3) {live} The painting keeps the layout: walls, doors, windows and the named pieces where the model has them (looked at against the photograph, both sent to Rhea).
 
 ## Traps
+- Before showing a painted place, draw the scene's walls over EVERY level's painting at full size, not only the level the change was about. 0.7.0: the crypt's walls were checked, the chapel's weren't, and the chapel had been painted at about twice its model size.
 
 ## Open items

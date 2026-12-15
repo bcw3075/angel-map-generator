@@ -283,11 +283,8 @@ export const PURPOSES = {
     anchor: [
       { id: "chapel-altar", kind: "altar", label: "the chapel's stone altar", at: "wall", w: 2.4, h: 1, z: 3.2, color: "#8f8a80", want: { door: "away", centred: true }, surface: "candles, a holy book and a silver bowl", candle: true }
     ],
-    groups: [
-      { id: "pew-1", kind: "pew", label: "a wooden pew", at: "free", w: 2.4, h: 0.7, z: 2.5, color: "#6e4a2c", want: { far: ["chapel-altar", 2.5], middle: true } },
-      { id: "pew-2", kind: "pew", label: "a wooden pew", at: "free", w: 2.4, h: 0.7, z: 2.5, color: "#6e4a2c", want: { near: ["pew-1", 1.6] } },
-      { id: "pew-3", kind: "pew", label: "a wooden pew", at: "free", w: 2.4, h: 0.7, z: 2.5, color: "#6e4a2c", want: { near: ["pew-2", 1.6], far: ["pew-1", 1] }, optional: true }
-    ],
+    /* 0.7.1: the pews stand in rows facing the altar, placed with the steps by crypt.mjs (wayDown) */
+    groups: [],
     storage: [
       { id: "chapel-statue", kind: "statue", label: "a stone statue of a saint", at: "corner", w: 0.9, h: 0.9, z: 7, color: "#8a857c", want: { near: ["chapel-altar", 3] }, optional: true },
       { id: "chapel-urn", kind: "urn", label: "a tall stone urn", at: "corner", w: 0.6, h: 0.6, z: 3, color: "#7a6e60", optional: true }
@@ -556,6 +553,8 @@ function furnishFloor(place, floor, rand, missed, skipped) {
     /* a storage piece (or one marked optional) that finds no spot is left out with a note (furnished.skipped), as a piece that would crowd the fighting floor is:
        the room is whole without it. An anchor or a use group that finds none is a real miss (furnishProblems). 0.3.0: a room from a brief
        is not hand-sized for its list, as 0.2.0's three fixed shells were. */
+    /* 0.7.1: a piece the shell placed by hand (keep) under a step's id stands for that step (a chapel's altar in front of its back steps) */
+    const had = placed.find(q => q.id === step.id); if (had) return had;
     const got = place1(floor, r, step, placed, rand); if (!got) { if (!extra) (step.pass === "storage" || step.optional ? skipped : missed).push(`${step.label} in ${r.label}${place.floors.length > 1 ? ` (${(floor.name ?? floor.id).toLowerCase()})` : ""}`); return null; }
     /* past the anchor, a piece that would leave less than the room's fighting floor is left out (said in furnished.skipped) */
     if (step.pass !== "anchor" && !roomToFight(r, [...placed, ...got], 0)) { if (!extra) skipped.push(`${step.label} in ${r.label}`); return null; }
