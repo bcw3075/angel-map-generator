@@ -5,6 +5,7 @@
    - the building in its frame: the building and YARD squares of its yard round it, cut out as a place of its own and painted as any
      building is (the size every other building is painted at, which holds its walls), then checked as any building is;
    and the frame's painting is laid on the surround's at its exact squares, its outer edge blended over the yard.
+   Below ground (a crypt's level) the same: the rooms and ROCK_MARGIN squares of rock in the frame, and plain rock round it.
    Pure: the unit tests run it. */
 import { YARD } from "./brief.mjs";
 import { kindOf } from "./catalog.mjs";
@@ -15,14 +16,21 @@ export const FRAME_SHARE = 0.6;
 /** How far in from the frame's edge (squares) its painting is blended into the surround's. */
 export const BLEND = 0.8;
 
+/** Squares of rock kept round an underground floor's rooms in its frame (0.7.1 live: given a crypt in a wide field of plain rock, Google
+    painted a long stair passage, then a whole room, out in the rock; two squares hold the painted cut edge and leave it no room). */
+export const ROCK_MARGIN = 2;
+
 /** The frame round a floor's building (squares, whole): its rooms and YARD squares round them, inside the map; or null when the floor
     needs no frame (not a ground floor in its yard, or the frame would cover most of the map anyway). */
 export function frameOf(place, floor) {
-  if ((floor.outside ?? "yard") !== "yard" || (floor.elev ?? 0) !== 0 || !floor.rooms?.length) return null;
-  const x0 = Math.max(0, Math.min(...floor.rooms.map(r => r.x)) - YARD), y0 = Math.max(0, Math.min(...floor.rooms.map(r => r.y)) - YARD);
-  const x1 = Math.min(place.cols, Math.max(...floor.rooms.map(r => r.x + r.w)) + YARD), y1 = Math.min(place.rows, Math.max(...floor.rooms.map(r => r.y + r.h)) + YARD);
-  const R = { x: Math.floor(x0), y: Math.floor(y0), w: Math.ceil(x1) - Math.floor(x0), h: Math.ceil(y1) - Math.floor(y0) };
-  return R.w * R.h <= FRAME_SHARE * place.cols * place.rows ? R : null;
+  const out = floor.outside ?? "yard", under = out === "rock" || out === "earth";
+  if (!(under || (out === "yard" && (floor.elev ?? 0) === 0)) || !floor.rooms?.length) return null;
+  const m = under ? ROCK_MARGIN : YARD;
+  const x0 = Math.max(0, Math.min(...floor.rooms.map(r => r.x)) - m), y0 = Math.max(0, Math.min(...floor.rooms.map(r => r.y)) - m);
+  const x1 = Math.min(place.cols, Math.max(...floor.rooms.map(r => r.x + r.w)) + m), y1 = Math.min(place.rows, Math.max(...floor.rooms.map(r => r.y + r.h)) + m);
+  const R = { x: Math.floor(x0), y: Math.floor(y0), w: Math.ceil(x1) - Math.floor(x0), h: Math.ceil(y1) - Math.floor(y0), m };
+  /* below ground the frame is always used when it leaves any rock out (the rock round it is plain, so nothing is lost) */
+  return R.w * R.h <= (under ? 0.98 : FRAME_SHARE) * place.cols * place.rows ? R : null;
 }
 
 const inside = (R, x, y) => x >= R.x && x <= R.x + R.w && y >= R.y && y <= R.y + R.h;
@@ -57,6 +65,13 @@ export function yardOnly(floor, R) {
 
 /** The painter's words for the surround: open ground only, in the same look and season as the building's painting. */
 export function surroundPrompt(place, floor) {
+  if (floor.outside === "rock" || floor.outside === "earth") return [
+    `Repaint this top-down render of solid underground ${floor.outside === "rock" ? "rock" : "packed earth"} as a finished, realistic painted fantasy battle map texture, seen straight from above with no perspective and no tilt.`,
+    `It is only ${floor.outside === "rock" ? "dark, solid rock: rough natural stone with cracks and a few seams of earth" : "dark, solid packed earth with a few stones"}, the same all over, as the ground deep below a building.`,
+    "There is NOTHING built anywhere in this picture: no walls, no floor, no room, no passage, no tunnel, no steps or stairs, no door, no pillar, no bones, no light and no glow. Paint only the plain rock, even and dark.",
+    "Light: dim and even, as deep underground.",
+    "Style: rich painted textures; edges are made by colour and shadow, as in a gouache or oil painting, with no drawn lines and no black ink outlines. No grid lines, no text, no labels, no border, no frame."
+  ].join("\n");
   const counts = new Map(); for (const p of floor.pieces.filter(q => kindOf(q).outside)) counts.set(p.label, (counts.get(p.label) ?? 0) + 1);
   const outside = [...counts].map(([label, n]) => (n > 1 ? `${label} (${n} of them)` : label));
   const sw = place.yard?.season ? (place.yard.groundWords && place.yard.ground !== "grass" ? SEASON_WORDS[place.yard.season].replace(/\bgrass\b/g, "growth") : SEASON_WORDS[place.yard.season]) : null;
@@ -68,4 +83,24 @@ export function surroundPrompt(place, floor) {
     "Light: soft, even daylight from straight above.",
     "Style: rich painted textures; edges are made by colour and shadow, as in a gouache or oil painting, with no drawn lines and no black ink outlines. No grid lines, no text, no labels, no border, no frame."
   ].join("\n");
+}
+
+/** 0.7.1 live: Google darkens the edges of a frame's painting (a vignette), so the joined yard showed a darker band round the building.
+    The frame's colour along its blended sides is matched to the ground's there: a gain per channel from the means of a ring 0.6 squares
+    deep, none within `m` pixels of the building's side of the frame and rising smoothly to the full gain at its edge. F and G are the frame's
+    and the ground's RGBA pixels over the frame (W by H); F is changed in place. `edge` names the sides on the map's own edge (not blended). */
+export function matchTone(F, G, W, H, m, s, edge) {
+  const sides = ["l", "t", "r", "btm"].filter(k => !edge[k]); if (!sides.length) return null;
+  const ring = Math.max(2, 0.6 * s), side = (x, y) => Math.min(...sides.map(k => k === "l" ? x : k === "t" ? y : k === "r" ? W - 1 - x : H - 1 - y));
+  const sf = [0, 0, 0], sg = [0, 0, 0]; let n = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (side(x, y) >= ring) continue; const i = (y * W + x) * 4; for (let c = 0; c < 3; c++) { sf[c] += F[i + c]; sg[c] += G[i + c]; } n++; }
+  if (!n) return null;
+  const gain = sf.map((v, c) => Math.min(1.6, Math.max(0.6, (sg[c] + n) / (v + n))));
+  const ix0 = edge.l ? -1e9 : m, iy0 = edge.t ? -1e9 : m, ix1 = edge.r ? 1e9 : W - m, iy1 = edge.btm ? 1e9 : H - m, span = Math.max(1, m - ring / 2);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const d = Math.max(ix0 - x, x - ix1, iy0 - y, y - iy1, 0); if (!d) continue;
+    const t0 = Math.min(1, d / span), t = t0 * t0 * (3 - 2 * t0), i = (y * W + x) * 4;
+    for (let c = 0; c < 3; c++) F[i + c] = Math.min(255, F[i + c] * (1 + (gain[c] - 1) * t));
+  }
+  return gain;
 }

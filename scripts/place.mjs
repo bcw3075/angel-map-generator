@@ -372,7 +372,12 @@ export function roomInventory(floor, pad, { short = false } = {}) {
   const main = short ? mainFloor(floor) : null;
   return floor.rooms.map(r => {
     const here = shown.filter(p => { const h = host(p); return h && roomAt(floor, h.x + h.w / 2, h.y + h.h / 2) === r; });
-    const items = here.map(p => p.on ? `${p.label} on ${(byId.get(p.on)?.label ?? "a table").replace(/^an? /, "the ").replace(/ with .*/, "")}` : `${p.label}${at(p)}`);
+    let items = here.map(p => p.on ? `${p.label} on ${(byId.get(p.on)?.label ?? "a table").replace(/^an? /, "the ").replace(/ with .*/, "")}` : `${p.label}${at(p)}`);
+    /* short (0.7.1, review MG-22): a large defiled crypt's list was still over the bridge's 8,000 characters, and the bridge cut the light and
+       style lines; so in the short list a label said several times in one room is said once with all its places */
+    if (short) { const g = new Map(), rest = [];
+      for (const p of here) { if (p.on) { rest.push(items[here.indexOf(p)]); continue; } const e = g.get(p.label) ?? []; e.push(at(p).trim()); g.set(p.label, e); }
+      items = [...[...g].map(([l, a]) => a.length > 1 ? `${l}, ${count(a.length)} of them ${a.join(" ")}` : `${l} ${a[0]}`), ...rest]; }
     /* 0.7.1 live: the stairway's steps are laid on after the painting, so its render shows bare floor, and Google painted a flight twice
        its length running out through the end wall into the rock; so the line says what the room is and that it ends at its walls */
     const empty = r.purpose === "stairway" ? "bare floor (the steps down from above are added later, on this floor only); the room ends at its own walls, with solid rock beyond: no steps or passage run on past them" : "nothing: bare floor";
@@ -393,7 +398,12 @@ export function paintPrompt(place, floor = place.floors[0], opts = {}) {
 function promptText(place, floor, { bare = [], pad = padTo(place), short = false } = {}) {
   const byId = new Map(floor.pieces.filter(p => p.id).map(p => [p.id, p]));
   const label = p => p.on ? `${p.label} on ${(byId.get(p.on)?.label ?? "a table").replace(/^an? /, "the ").replace(/ with .*/, "")}` : p.label;
-  const roomLines = roomInventory(floor, pad, { short }).map(r => r.line);
+  let roomLines = roomInventory(floor, pad, { short }).map(r => r.line);
+  /* short (0.7.1, review MG-22): a long label said in three rooms or more ("a carved stone sarcophagus, its lid shoved aside and its body
+     gone") is said whole once, in a line of its own, and by its first words in the rooms */
+  const tails = [];
+  if (short) { const seen = new Map(); for (const p of floor.pieces) if (!p.on && p.label.includes(", ")) { const rs = seen.get(p.label) ?? new Set(); const r = roomAt(floor, p.x + p.w / 2, p.y + p.h / 2); if (r) rs.add(r.id); seen.set(p.label, rs); }
+    for (const [label, rs] of seen) if (rs.size >= 3) { const head = label.slice(0, label.indexOf(", ")); if (roomLines.some(l => l.includes(head) && !l.includes(label))) continue; roomLines = roomLines.map(l => l.split(label).join(head)); tails.push(`${head.replace(/^(a|an) /i, "Each ")}: ${label.slice(label.indexOf(", ") + 2)}.`); } }
   /* doorways: a pair of leaves is one doorway, two squares wide */
   const doors = floor.openings.filter(o => o.kind === "door"), seenPair = new Set(), doorWords = [];
   for (const o of doors) {
@@ -461,7 +471,7 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     "Keep the exact layout: every wall, doorway, window and piece stays exactly where it is, at the same size and shape. Straight things stay straight. Stone stays stone and wood stays wood.",
     `WALL THICKNESS IS FIXED: every wall stays exactly as thin as the light grey band in the render. Do not thicken any wall and add no stone footing, ledge or skirting inside or outside it; the floor runs right up to the wall's band. ${rock ? "Walls are dressed grey stone blocks, old and cold, painted inside that band only." : ruin ? "Walls are weathered fieldstone, their timber long rotted away, painted inside that band only; the standing walls are broken off at the top, ragged, with moss and creepers." : "Walls are fieldstone with timber, painted inside that band only."}`,
     ...(doorWords.length ? [`Doorways (${count(doorWords.length)}): ${doorWords.join("; ")}.`] : []),
-    ...(gapWords.length ? [`${ruin ? "Empty doorways, their doors rotted away" : "Open archways, with no door"} (${count(gapWords.length)}): ${gapWords.join("; ")}. Each is an empty gap exactly as wide as the render shows, from post to post${rock ? " (the stone jambs in the render)" : ""}; the floor runs through it.`] : []),
+    ...(gapWords.length ? [`${ruin ? "Empty doorways, their doors rotted away" : "Open archways, with no door"} (${count(gapWords.length)}): ${short && gapWords.length > 3 ? "each exactly where the render shows a gap in a wall" : gapWords.join("; ")}. Each is an empty gap exactly as wide as the render shows, from post to post${rock ? " (the stone jambs in the render)" : ""}; the floor runs through it.`] : []),
     ...(breachWords.length ? [`Breaches, where the wall has fallen down to its broken footing (${breachWords.join("; ")}): a gap over a low line of broken stones exactly where the render shows it, with a few fallen stones beside it; the floor and the ground run through.`] : []),
     ...(stubWords.length ? [`Low broken walls (on ${stubWords.join("; ")}): where the render shows a wall only knee to waist high, it has fallen to a ragged stub of stones with its top broken and fallen stones and weeds along both sides. Paint it exactly as low as the render shows, along the same line.`] : []),
     /* 0.3.1: Google painted a smithy's pair of doors outside its wall and a house's doors as gaps, even when told how (Rhea, 2026-12-08); so the
@@ -471,6 +481,7 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     wins.length ? `Windows (${count(wins.length)}, each one square wide, ${ruin ? "an empty hole in the wall with no frame and no glass left" : "a wooden frame with glass"}, in the outside walls only): ${winWords.join("; ")}.` : "Windows: none on this floor; paint none.",
     `The rooms and everything standing in them, each with the centre of where the render already shows it (percent of the picture from the left edge and from the top edge${short ? ", written (across, down)" : ""}). ${short ? `Every floor is ${FLOOR_WORDS[mainFloor(floor)] ?? mainFloor(floor)} unless a room says otherwise. ` : ""}This is the whole list. Paint each piece once, over its shape in the render, and nowhere else:`,
     ...roomLines,
+    ...tails,
     outsideLine,
     ...(chimneyLine ? [chimneyLine] : []),
     ...(stairs ? ["Stairs: a staircase is painted as steps rising from its foot, each tread higher than the last (the lighter treads in the render are the higher ones). An open stairwell is a hole in the floor showing the steps going down into shadow, with a wooden railing round it except on the side where you step off."] : []),
@@ -491,7 +502,8 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     listed again so a piece the painter moved goes back to its place rather than vanishing. `spots` = [{ zone, words }]. */
 export function fixPrompt(place, floor = place.floors[0], { spots = [], missing = [], pad = padTo(place) } = {}) {
   const inv = roomInventory(floor, pad), rooms = [...new Set([...spots.map(s => s.zone), ...missing.map(m => m.zone)].filter(Boolean))];
-  const floorOf = id => { const r = floor.rooms.find(x => x.id === id); return r ? (FLOOR_WORDS[r.floor] ?? r.floor) : "grass"; };
+  /* review MG-23: below ground what lies outside the rooms is rock or earth, never grass */
+  const floorOf = id => { const r = floor.rooms.find(x => x.id === id); return r ? (FLOOR_WORDS[r.floor] ?? r.floor) : floor.outside === "rock" ? "solid rock" : floor.outside === "earth" ? "packed earth" : "grass"; };
   const words = spots;
   return [
     `This is a painted top-down battle map of a ${place.kind}. Edit it: change only the spots named below and leave everything else exactly as it is, the same picture, style, light and colours.`,

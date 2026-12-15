@@ -8,7 +8,8 @@ import { padTo, roomAt } from "./place.mjs";
 import { settle } from "./progress.mjs";
 import { paintedDoors } from "./doors.mjs";
 import { requestStairs, afterStairs, layBest, layPhoto, TRIES } from "./stairs.mjs";
-import { framed, BLEND } from "./frame.mjs";
+import { framed, BLEND, matchTone } from "./frame.mjs";
+import { YARD } from "./brief.mjs";
 import { loadCropped, judgePixels, needsRepaint, fixSpots, LIMITS, judgeLook, lookSpots, lookPrompt, changedPieces, CHANGE } from "./check.mjs";
 
 const STALE_MS = 15 * 60 * 1000;   /* an ask nobody answered in 15 minutes is left alone */
@@ -307,6 +308,8 @@ export async function joinFrame(scene, model, fr, src, seq) {
   /* the blur's half-width b; the sharp rectangle sits 2.5 b inside each blended side, so the mask has faded to nothing at the frame's own
      edge, past which the layer holds nothing (review: inset b left a 16% step there) */
   const b = BLEND * s / 2, k = 2.5 * b, edge = { l: R.x <= 0, t: R.y <= 0, r: R.x + R.w >= model.cols, btm: R.y + R.h >= model.rows };
+  { const X = Math.round(R.x * s), Y = Math.round(R.y * s), W = Math.round(R.w * s), H = Math.round(R.h * s);
+    const fd = l.getImageData(X, Y, W, H); matchTone(fd.data, g.getImageData(X, Y, W, H).data, W, H, (R.m ?? YARD) * s, s, edge); l.putImageData(fd, X, Y); }
   const x0 = R.x * s + (edge.l ? -k : k), y0 = R.y * s + (edge.t ? -k : k), x1 = (R.x + R.w) * s - (edge.r ? -k : k), y1 = (R.y + R.h) * s - (edge.btm ? -k : k);
   const mask = document.createElement("canvas"); mask.width = c.width; mask.height = c.height; const m = mask.getContext("2d");
   m.filter = `blur(${Math.max(1, b)}px)`; m.fillStyle = "#000"; m.fillRect(x0, y0, x1 - x0, y1 - y0);

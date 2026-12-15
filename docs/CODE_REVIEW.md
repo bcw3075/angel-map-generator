@@ -303,7 +303,7 @@ An earlier review of the same release was stopped before it could check its own 
 
 ### MG-22 (Medium): a large defiled crypt's prompt runs over 8,000 characters
 
-- **Status:** open.
+- **Status:** fixed in 0.7.1 (test build 3): the short list says a label repeated in one room once with all its places, a long label used in three rooms or more by its first words with its whole wording once in its own line, and more than three archways by "where the render shows"; every crypt (324 briefs, as framed for painting) now fits, the worst 7,836 characters, and cr-3 checks it with the style line last.
 - **Where:** `paintPrompt` in `scripts/place.mjs` (`PROMPT_MAX = 8000`; after falling back to the short wording nothing checks the length again), the per-room labels in `scripts/crypt.mjs` (`dress`), and `scripts/main.mjs` (only warns the GM).
 - **What is wrong:** measured over every crypt brief (3 sizes, 3 means, 3 states, 2 entrances, 6 seeds): all 36 large defiled crypts give a crypt-floor prompt over the limit, up to 9,537 characters at 0.7.0 and 9,618 on 0.7.1 test build 2. No other crypt goes over. The bridge cuts the text at 8,000, and what is cut is the end: the light and the style lines (no grid, no text).
 - **Why it matters:** the painting of the biggest, most dressed crypt is the one made without its style rules. The 0.7.0 live check built this very case.
@@ -312,7 +312,7 @@ An earlier review of the same release was stopped before it could check its own 
 
 ### MG-23 (Medium): a crypt's rock is called "grass"
 
-- **Status:** open.
+- **Status:** fixed in 0.7.1: `lookPrompt` says below ground that the rock holds nothing, `lookSpots` and `bareWords` say "the solid rock outside the walls", and `fixPrompt`'s `floorOf` says solid rock or packed earth from `floor.outside` (ck-9).
 - **Where:** `lookPrompt` in `scripts/check.mjs` ("Outside on the grass: nothing but the paths") and `fixPrompt` in `scripts/place.mjs` (`floorOf` falls back to "grass" for a spot outside every room).
 - **What is wrong:** a crypt floor's surround is solid rock, and the paint prompt says so ("no grass, no paths"). The look check and the repaint ask still speak of grass outside the walls.
 - **Why it matters:** the checker is told to expect grass where the painting was told to paint rock, so it can fail a correct painting or ask the painter to add grass. It makes MG-6 worse for crypts.

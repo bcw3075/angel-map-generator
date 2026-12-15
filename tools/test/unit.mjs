@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { doorColour, DOOR_FALLBACK } from "../../scripts/doors.mjs";
-import { forPainter, standing, testSmithy, segments, problems, foundryWalls, foundryLights, paintPrompt, aspectOf, wallOf, placementProblems, deadSpace, whereIn, padTo, useZones, fixPrompt, roomInventory, DOOR_TEXTURE, roomAt } from "../../scripts/place.mjs";
+import { forPainter, standing, testSmithy, segments, problems, foundryWalls, foundryLights, paintPrompt, aspectOf, wallOf, placementProblems, deadSpace, whereIn, padTo, useZones, fixPrompt, roomInventory, DOOR_TEXTURE, roomAt, PROMPT_MAX } from "../../scripts/place.mjs";
 import { bareSquares, judgePixels, needsRepaint, bareWords, fixSpots, SAMPLE, LIMITS, lookPrompt, judgeLook, lookSpots, LOOK, pieceNamed, changedPieces, CHANGE } from "../../scripts/check.mjs";
 import { stageOf, doneWords, EXPECT } from "../../scripts/progress.mjs";
 import { KINDS, kindOf } from "../../scripts/catalog.mjs";
@@ -17,7 +17,7 @@ import { seasonOf, SEASON_WORDS, yardPieces, seasonOfLand, groundOfLand, shrubOf
 import { ROLES, fightOf, ring, slowSquares, slowRects, furnitureWalls, slowRegion, fightSummary, THIN, THIN_RING, TRUNK } from "../../scripts/fight.mjs";
 import { RUIN, ruinSummary } from "../../scripts/ruin.mjs";
 import { ENTRANCES, COLD_LIGHT, wayDown } from "../../scripts/crypt.mjs";
-import { frameOf, framed, yardOnly, surroundPrompt, FRAME_SHARE } from "../../scripts/frame.mjs";
+import { frameOf, framed, yardOnly, surroundPrompt, FRAME_SHARE, ROCK_MARGIN, matchTone } from "../../scripts/frame.mjs";
 import { SHEET2, sheetOf } from "../../scripts/stairs.mjs";
 import { stubSquares } from "../../scripts/fight.mjs";
 import { CONDITIONS as BCONDS } from "../../scripts/brief.mjs";
@@ -1019,8 +1019,15 @@ t("fr-1 a building in a big yard is painted in its frame: the frame, the place s
   const R = frameOf(p, g), room = g.rooms[0];
   assert.ok(R && R.w * R.h <= FRAME_SHARE * p.cols * p.rows, "framed");
   assert.deepEqual([R.x, R.y, R.x + R.w, R.y + R.h], [Math.max(0, room.x - 3), Math.max(0, room.y - 3), Math.min(p.cols, room.x + room.w + 3), Math.min(p.rows, room.y + room.h + 3)]);
-  /* the crypt below is never framed; no building from a brief is (each already fills its map) */
-  assert.equal(frameOf(p, p.floors.find(f => f.outside === "rock")), null);
+  /* the crypt below is framed with two squares of rock (0.7.1 live: Google painted a passage, then a room, out in the plain rock), and its
+     surround is plain rock; no building from a brief is framed (each already fills its map) */
+  for (const b of [p, placeFromBrief({ kind: "crypt", size: "small", means: "grand", condition: "defiled", entrance: "house", seed: 1 }), placeFromBrief({ kind: "crypt", size: "medium", means: "comfortable", condition: "tended", entrance: "house", seed: 2 })]) {
+    const c = b.floors.find(f => f.outside === "rock"), Rc = frameOf(b, c); assert.ok(Rc, "the crypt is framed"); assert.equal(Rc.m, ROCK_MARGIN);
+    const xs = c.rooms.map(r => [r.x, r.x + r.w]).flat(), ys = c.rooms.map(r => [r.y, r.y + r.h]).flat();
+    assert.deepEqual([Rc.x, Rc.y, Rc.x + Rc.w, Rc.y + Rc.h], [Math.max(0, Math.min(...xs) - 2), Math.max(0, Math.min(...ys) - 2), Math.min(b.cols, Math.max(...xs) + 2), Math.min(b.rows, Math.max(...ys) + 2)]);
+    assert.deepEqual(problems(framed(b, c, Rc).place, framed(b, c, Rc).floor), []);
+    const sp = surroundPrompt(b, yardOnly(c, Rc)); assert.match(sp, /NOTHING built anywhere/); assert.doesNotMatch(sp, /grass|season/i);
+  }
   for (const kind of ["house", "smithy", "shop"]) for (const size of ["small", "medium", "large"]) { const b = placeFromBrief({ kind, size, means: "comfortable", seed: 1 }); assert.equal(frameOf(b, b.floors.find(f => (f.elev ?? 0) === 0)), null, `${kind} ${size}`); }
   /* the place through the frame: moved, its own size, sound by every check */
   const v = framed(p, g, R);
@@ -1033,6 +1040,16 @@ t("fr-1 a building in a big yard is painted in its frame: the frame, the place s
   const y = yardOnly(g, R); assert.deepEqual([y.rooms.length, y.walls.length, y.openings.length, y.lights.length], [0, 0, 0, 0]);
   assert.ok(y.pieces.every(q => !(q.x + q.w / 2 > R.x && q.x + q.w / 2 < R.x + R.w && q.y + q.h / 2 > R.y && q.y + q.h / 2 < R.y + R.h)));
   assert.match(surroundPrompt(p, y), /NO building anywhere/);
+});
+t("fr-3 the frame's tone is matched to the ground along its blended sides, not at the building or on the map's edge", () => {
+  const W = 60, H = 40, s = 10, m = 20, F = new Uint8ClampedArray(W * H * 4), G = new Uint8ClampedArray(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; const vig = Math.min(x, y, W - 1 - x, H - 1 - y) < 8 ? 60 : 100; F.set([vig, vig + 20, vig - 20, 255], i); G.set([100, 120, 80, 255], i); }
+  const gain = matchTone(F, G, W, H, m, s, { l: false, t: false, r: false, btm: false });
+  assert.ok(gain[0] > 1.3 && gain[0] <= 1.6, `gain ${gain}`);
+  const px = (x, y) => [...F.slice((y * W + x) * 4, (y * W + x) * 4 + 3)];
+  assert.deepEqual(px(30, 20), [100, 120, 80], "the building's middle is untouched");
+  assert.ok(Math.abs(px(0, 20)[0] - 100) <= 8 && Math.abs(px(30, 0)[1] - 120) <= 10, `the edge comes close to the ground: ${px(0, 20)} ${px(30, 0)}`);
+  const F2 = new Uint8ClampedArray(W * H * 4).fill(90); assert.equal(matchTone(F2, G, W, H, m, s, { l: true, t: true, r: true, btm: true }), null, "no blended side, no change");
 });
 t("st-8 a flight two squares wide gets a taller close-up, still turned to run left to right and back exactly", () => {
   const near = (a, b, msg) => { assert.ok(Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9, `${msg}: ${a} against ${b}`); };
@@ -1067,6 +1084,11 @@ t("cr-3 the crypt's paint prompt says carved rock with no outside and no windows
   assert.match(pr, /Outside the walls: solid, dark rock/); assert.doesNotMatch(pr, /garden|yard|daylight through|Windows \(/i);
   for (const [k, v] of Object.entries(BCONDS)) if (v.for === "crypt") assert.equal(normalBrief({ kind: "house", condition: k }).condition !== k, true, `${k} is not a house's`);
   assert.equal(normalBrief({ kind: "crypt", condition: "kept" }).condition, "tended");
+  /* review MG-22: every crypt's paint prompt fits the bridge's 8,000 characters, as framed for painting, with its light and style lines */
+  for (const size of ["small", "medium", "large"]) for (const means of ["humble", "comfortable", "grand"]) for (const condition of ["tended", "abandoned", "defiled"]) for (const entrance of ["house", "none"]) for (let seed = 1; seed <= 3; seed++) {
+    const b = placeFromBrief({ kind: "crypt", size, means, condition, entrance, seed }), c = b.floors.find(f => f.outside === "rock"), Rc = frameOf(b, c), v = Rc ? framed(b, forPainter(c), Rc) : { place: b, floor: forPainter(c) };
+    const t = paintPrompt(v.place, v.floor); assert.ok(t.length <= PROMPT_MAX, `${size} ${means} ${condition} ${entrance} ${seed}: ${t.length}`); assert.match(t, /\nStyle: rich painted textures/);
+  }
   assert.equal(normalBrief({ kind: "house", condition: "fallen", upper: 2 }).upper, 0, "a ruin has no upper floors");
 });
 t("ck-9 below ground: a passage painted into the rock is flagged in rock words; the rough cut edge by the walls is not; the stairway ends at its walls", () => {
