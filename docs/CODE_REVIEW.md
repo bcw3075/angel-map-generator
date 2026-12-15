@@ -288,3 +288,64 @@ No proven bug was found in the parts read. The ruin and crypt logic, the Foundry
 - The diffs of `scripts/furnish.mjs`, `render.mjs`, `describe.mjs` (beyond the entrance reading) and `lighting.mjs` were not read: the crypt's furniture placing and the 3D look of ruins and crypts are unreviewed.
 - Nothing was run in Foundry and no painting was looked at.
 - The 0.7.1 build in progress.
+
+## Second pass on 0.7.0 (2026-12-15, early morning Eastern)
+
+An earlier review of the same release was stopped before it could check its own leads. Each lead was checked here against the code at `c0e0a3a`, and the first one again on 0.7.1 test build 2 (`50212e7`).
+
+| Id | Severity | What |
+|---|---|---|
+| MG-22 | Medium | A large defiled crypt's paint prompt is longer than the bridge takes |
+| MG-23 | Medium | A crypt's rock is called "grass" in the look check and the repaint ask |
+| MG-24 | Medium | A ruin's low standing walls block sight completely |
+| MG-25 | Low | Braziers are drawn burning orange in abandoned and defiled crypts |
+| MG-26 | Low | Smaller leads, real by reading |
+
+### MG-22 (Medium): a large defiled crypt's prompt runs over 8,000 characters
+
+- **Status:** open.
+- **Where:** `paintPrompt` in `scripts/place.mjs` (`PROMPT_MAX = 8000`; after falling back to the short wording nothing checks the length again), the per-room labels in `scripts/crypt.mjs` (`dress`), and `scripts/main.mjs` (only warns the GM).
+- **What is wrong:** measured over every crypt brief (3 sizes, 3 means, 3 states, 2 entrances, 6 seeds): all 36 large defiled crypts give a crypt-floor prompt over the limit, up to 9,537 characters at 0.7.0 and 9,618 on 0.7.1 test build 2. No other crypt goes over. The bridge cuts the text at 8,000, and what is cut is the end: the light and the style lines (no grid, no text).
+- **Why it matters:** the painting of the biggest, most dressed crypt is the one made without its style rules. The 0.7.0 live check built this very case.
+- **Suggested fix:** after the short wording, if the text is still too long, shorten the furniture list (group like pieces: "six stone sarcophagi, lids broken") and never the closing lines; or put the style lines first.
+- **Checked:** by a script over the real `placeFromBrief` and `paintPrompt`. Not checked: what the bridge does with the extra text beyond cutting it.
+
+### MG-23 (Medium): a crypt's rock is called "grass"
+
+- **Status:** open.
+- **Where:** `lookPrompt` in `scripts/check.mjs` ("Outside on the grass: nothing but the paths") and `fixPrompt` in `scripts/place.mjs` (`floorOf` falls back to "grass" for a spot outside every room).
+- **What is wrong:** a crypt floor's surround is solid rock, and the paint prompt says so ("no grass, no paths"). The look check and the repaint ask still speak of grass outside the walls.
+- **Why it matters:** the checker is told to expect grass where the painting was told to paint rock, so it can fail a correct painting or ask the painter to add grass. It makes MG-6 worse for crypts.
+- **Suggested fix:** take the outside word from the floor (`floor.outside`), as `paintPrompt` does.
+- **Checked:** by printing both prompts for a crypt floor at 0.7.0 and on main.
+
+### MG-24 (Medium): a ruin's low walls are full walls in Foundry
+
+- **Status:** open.
+- **Where:** `scripts/render.mjs` (a ruin's standing wall is drawn at 0.5 to 0.85 of its height when fallen, 0.6 to 0.95 when crumbling: about 4 to 7 feet for an 8-foot wall) and `foundryWalls` in `scripts/place.mjs` (every wall blocks movement, sight, light and sound).
+- **What is wrong:** the picture shows a broken wall a person could see over, and the wall in Foundry hides everything behind it. Only the openings marked as stubs let sight through.
+- **Why it matters:** a ruin's point at the table is broken cover and long sight lines; players will see a chest-high wall and be told they can't see past it. Related to MG-20 (cover from low walls is a house call).
+- **Suggested fix:** decide with Rhea: either a wall drawn below about 5 feet is written like a stub (blocks movement, limited sight), or the picture keeps every standing wall above head height.
+- **Checked:** the height formula and the wall writer, by reading. No painting was looked at.
+
+### MG-25 (Low): braziers burn orange where the prompt says cold or dead
+
+- **Status:** open.
+- **Where:** `scripts/render.mjs` (a brazier is drawn orange unless `lit === false`) and `dress` in `scripts/crypt.mjs` (sets the label to "a cold, rusted iron brazier" or "a cold green-blue flame" but never sets `lit`).
+- **What is wrong:** the photograph the painter works from shows a warm fire while the prompt asks for a dead brazier or a green-blue one.
+- **Suggested fix:** set `lit: false` for an abandoned crypt, and give the defiled one its own colour.
+
+### MG-26 (Low): smaller leads, real by reading
+
+- **Status:** open.
+- **Brazier and urn have no fight role.** `ROLES` in `scripts/fight.mjs` has no entry for them, so they are neither cover nor slow ground unless their kind is tall.
+- **A "sealed" chamber's door is a plain closed door.** `cryptShell` names the room "the sealed ..." and the door "iron-bound", and `foundryWalls` writes it closed, not locked. A question of intent for Rhea: should sealed mean locked?
+
+### What the second pass did not confirm
+
+- "A lone crypt drops the spot the GM clicked", "defiled bones can land on the steps' clear floor" and the three wording nits were not traced; they stay as leads.
+
+### What was checked and not (second pass)
+
+- Checked: the leads above against `scripts/place.mjs`, `check.mjs`, `render.mjs`, `crypt.mjs` and `fight.mjs`; prompt lengths by script over 324 crypt briefs.
+- Not checked: nothing was run in Foundry and no painting was looked at.
