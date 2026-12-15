@@ -35,6 +35,9 @@ The module itself: its setting, its hooks, the left-bar button and the API other
 ## How it works, 0.7.0
 The build dialog's condition list is grouped "For a building" (kept, worn, abandoned, crumbling, fallen) and "For a crypt" (tended, abandoned, defiled); a new select, "A crypt's way in" (a tomb house above, or just the crypt with steps to the surface). The build says when it changed the condition or the floors to fit the kind (a ruin's upper floors, a building's crypt state). Describe-it fills the way in.
 
+## How it works, 0.8.0
+The Build dialog offers the farm. Its warning that a piece list is too long for the bridge reads a site a frame at a time (each building's own prompt is what the painter gets), not the whole farm's list.
+
 ## Checks
 - (md-1) {live} The module loads in PF2 Test with no console error on the bridge's page, Angel's and Test Player's; `api` is there; the setting shows in Configure Settings.
 - (md-2) {live} The house button shows in the "Lythara Maps" group with Survey Sheet on, and only for GMs (Test Player sees no button).
