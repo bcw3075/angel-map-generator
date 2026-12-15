@@ -113,11 +113,13 @@ function doorSide(o, b) {
 /** Lays out the yard of a place from a brief (ground floor only): returns { pieces, lights } to add. `brief` gives kind, means and
     condition. Each piece is checked against the paths, the squares in front of every door, the building, the chimneys and the map's edge;
     a piece that fits nowhere is left out. */
-export function yardPieces(place, floor, brief, land = null) {
+export function yardPieces(place, floor, brief, land = null, { avoid = [], corners = true } = {}) {
   const b = bounds(floor), cols = place.cols, rows = place.rows, kept = place.crypt ? place.crypt === "tended" : place.lived ?? brief.condition !== "abandoned";   /* 0.7.0: a ruin isn't lived in either (place.lived); only a tended crypt's yard is kept (a defiled one's is neglected, review 0.7.0) */
   const taken = [...(place.yard?.paths ?? []).map(p => ({ ...p, path: true })), ...floor.pieces.filter(p => kindOf(p).outside).map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h }))];
   const doors = floor.openings.filter(o => o.kind === "door").map(o => ({ o, ...doorSide(o, b) })).filter(d => d.sq.x < b.x0 || d.sq.x >= b.x1 || d.sq.y < b.y0 || d.sq.y >= b.y1);
   for (const d of doors) taken.push({ x: d.sq.x - 0.5, y: d.sq.y - 0.5, w: 2, h: 2 });   /* a square and a half clear before every outside door */
+  /* 0.8.0: on a site, the other buildings and a square round them (site.mjs) */
+  for (const a of avoid) taken.push({ x: a.x - 1, y: a.y - 1, w: a.w + 2, h: a.h + 2 });
   const house = { x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0 };
   const fits = r => r.x >= 0.2 && r.y >= 0.2 && r.x + r.w <= cols - 0.2 && r.y + r.h <= rows - 0.2 && !overlap(r, house, -0.05) && !taken.some(t => overlap(r, t, 0.05));
   const pieces = [], lights = [];
@@ -193,7 +195,7 @@ export function yardPieces(place, floor, brief, land = null) {
     for (const q of landTrees(land, season, fitsTree)) { pieces.push(q); taken.push(q); }
   }
   /* planting at the edges: a shrub at each of the map's corners, a flower bed along the front of a kept house or shop */
-  [[0.5, 0.5], [cols - 1.5, 0.5], [0.5, rows - 1.5], [cols - 1.5, rows - 1.5]].forEach(([x, y], i) =>
+  if (corners) [[0.5, 0.5], [cols - 1.5, 0.5], [0.5, rows - 1.5], [cols - 1.5, rows - 1.5]].forEach(([x, y], i) =>
     put({ id: `yard-shrub-${i + 1}`, kind: "shrub", label: worn(land ? shrubOfLand(land, ground.main) : "a shrub", land ? `${shrubOfLand(land, ground.main)}, wild and overgrown` : "a wild, overgrown shrub"), x, y, w: 1, h: 1, z: 3, color: "#4e6b34" }, [{ x: x + (x < 1 ? 1 : -1), y }, { x, y: y + (y < 1 ? 1 : -1) }]));
   if (front && (brief.kind === "house" || brief.kind === "shop")) {   /* review 0.5.1 #3 */
     const bed = { id: "yard-flowers", kind: "flowers", label: worn("a flower bed along the front wall", "a bed of weeds along the front wall"), w: 2, h: 0.7, z: 0.5, color: "#5e4630" };
@@ -216,16 +218,25 @@ export function yardPieces(place, floor, brief, land = null) {
 /** Adds the yard to a place from a brief, in place, and returns it. */
 export function dressYard(place, land = null) {
   const g = place.floors.find(f => f.id === "ground"), brief = place.brief; if (!g || !brief) return place;
-  if (land && !LAND_SCHEMAS.includes(land.schema)) throw new Error(`Survey Sheet's read of the land is a version this Map Generator doesn't know (${land.schema}); update the Map Generator.`);
-  if (land && (land.cols !== place.cols || land.rows !== place.rows)) throw new Error(`The land was read for ${land.cols} by ${land.rows} squares, the place is ${place.cols} by ${place.rows}.`);
+  landFits(place, land);
   const { pieces, lights, ground, season } = yardPieces(place, g, brief, land);
   g.pieces.push(...pieces); g.lights.push(...lights);
-  /* 0.5.2: the spot, its ground and its season (the season read once, at the build: writer.mjs keeps one already set) */
-  if (land) {
-    place.spot = { x: land.world.x, y: land.world.y, from: land.from ?? null, latitude: land.latitude, elev: land.elev.centre, ground: ground.main, slope: land.slope, water: land.water.squares };
-    place.yard = { ...place.yard, ground: ground.tex, groundWords: ground.words, season };
-  }
+  landSpot(place, land, ground, season);
   return place;
+}
+
+/** Refuses a read of the land this version doesn't know, or one read for another size (0.8.0: shared with site.mjs `dressSite`). */
+export function landFits(place, land) {
+  if (land && !LAND_SCHEMAS.includes(land.schema)) throw new Error(`Survey Sheet's read of the land is a version this Map Generator doesn't know (${land.schema}); update the Map Generator.`);
+  if (land && (land.cols !== place.cols || land.rows !== place.rows)) throw new Error(`The land was read for ${land.cols} by ${land.rows} squares, the place is ${place.cols} by ${place.rows}.`);
+}
+
+/** 0.5.2: the spot, its ground and its season (the season read once, at the build: writer.mjs keeps one already set). 0.8.0: shared with
+    site.mjs `dressSite`. */
+export function landSpot(place, land, ground, season) {
+  if (!land) return;
+  place.spot = { x: land.world.x, y: land.world.y, from: land.from ?? null, latitude: land.latitude, elev: land.elev.centre, ground: ground.main, slope: land.slope, water: land.water.squares };
+  place.yard = { ...place.yard, ground: ground.tex, groundWords: ground.words, season };
 }
 
 /** What the land puts in the GM's way, in plain words: a spot mostly under water is no place for a building; water in the yard isn't drawn yet. */

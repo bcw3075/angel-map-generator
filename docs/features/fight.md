@@ -25,6 +25,9 @@ Furniture in a fight: tall pieces block movement and sight, low pieces are diffi
 ## How it works, 0.7.0
 Rubble, sarcophagi, altars and pews are difficult terrain; statues, pillars and ossuaries block. Rubble always gives lesser cover. `stubSquares` puts the squares on both sides of each fallen stub into the difficult-terrain rectangles (ruin.md: a low wall is difficult terrain with standard cover).
 
+## How it works, 0.8.0
+The farm's pieces: stalls, bales, the plough, barrow, feed bin, well, cart and muck heap slow (all but the muck heap give cover); a hay stack in the barn and the haystack in the yard block.
+
 ## Checks
 - (fi-1) {unit} Every catalogue kind's part: tall kinds block, flat, hung, on-a-surface and walk kinds get nothing, the small clutter nothing; a thin rack stops no movement, a wardrobe does; a small barrel gives lesser cover, a shrub none.
 - (fi-2) {unit} The squares a low piece slows (a table, a bed, a barrel in one square and across four, a fence, a piece at the map's edge) and their rectangles.

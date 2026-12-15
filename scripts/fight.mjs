@@ -18,12 +18,14 @@ export const ROLES = {
   woodbox: "slow", table: "slow", sideboard: "slow", bed: "slow", chest: "slow", washstand: "slow", counter: "slow", desk: "slow",
   casks: "slow", woodpile: "slow", sack: "slow", wheel: "slow", seat: "slow", fence: "slow", shrub: "slow",
   /* 0.7.0: ruins and crypts */
-  rubble: "slow", sarcophagus: "slow", altar: "slow", pew: "slow", statue: "block", pillar: "block", ossuary: "block"
+  rubble: "slow", sarcophagus: "slow", altar: "slow", pew: "slow", statue: "block", pillar: "block", ossuary: "block",
+  /* 0.8.0: a farm. A stall's sides and manger are chest high: climbed over, cover; hay piled high and a haystack block */
+  stall: "slow", bales: "slow", plough: "slow", barrow: "slow", bin: "slow", well: "slow", cart: "slow", muck: "slow", hay: "block", haystack: "block"
 };
 /* low pieces whose cover is lesser whatever their size: a loose heap of rubble (design doc, "Any kind of place", Angel's rules calls) */
 const LESSER = new Set(["rubble"]);
 /* low pieces that slow but give no cover: a shrub hides, it doesn't shield (Survey Sheet's undergrowth is difficult terrain only) */
-const NO_COVER = new Set(["shrub"]);
+const NO_COVER = new Set(["shrub", "muck"]);
 /** The thinnest a tall piece may be and still stop movement: deeper than half a square (design doc, "Whole squares for a battle map"). */
 export const THIN = 0.5;
 /** How deep a thin tall piece's ring is drawn at most, from its wall: short of the square's centre. */

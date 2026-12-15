@@ -25,6 +25,9 @@ since: 0.3.0
 ## How it works, 0.7.0
 Claude's reading learns the crypt (its sizes in words, the tomb words by means), the ruin conditions (ruined, roofless or tumbledown is crumbling; mostly fallen is fallen), a crypt's states and its way in (`entrance`, read only for a crypt). A ruin has no upper floors and a crypt none and no cellar.
 
+## How it works, 0.8.0
+The farm is offered as `"farm"`, with its buildings by size in words and a note that its floors are the main house's; the kind rule sends a farm, farmstead, homestead or a farmhouse with its barn there, and a farmhouse on its own to `"house"`.
+
 ## Checks
 - (dc-1) {unit} The prompt names every kind, size, means and condition; an answer fills only values the form has (case ignored), names the rest, and refuses no building, an unknown kind, a fixed test building and a non-object.
 - (dc-2) {live} As Angel in PF2 Test, plain words typed in the dialog fill the four choices sensibly within seconds, with a short note when they ask for something the form can't do; Build then builds from the filled form.

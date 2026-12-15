@@ -30,6 +30,9 @@ The photographer: builds a floor in 3D with three.js and photographs it from str
 ## How it works, 0.7.0
 Rock outside a crypt is a bedrock texture with no paths. A ruin's standing walls stand at uneven, lower heights; a gap is a broken footing (a breach) or a threshold between stone jambs (an archway); a stub is a run of jagged low blocks; a ruin's windows have no glass. Every new catalog kind has its top-down shape, and braziers glow in the photograph.
 
+## How it works, 0.8.0
+`WALL_H` and `wallHeight` come from place.mjs (one height for the picture and the walls in play). New top-down shapes for the farm: stall, hay and bales, haystack, well, cart, muck heap, plough, barrow, bin.
+
 ## Checks
 - (rn-4) {unit} The render test photographs every floor of a house with a cellar and two upper floors and of a smithy with an upper floor and a cellar with no page error; looked at: the stairs rise, the stairwell is a dark hole with its railing, the upper floor shows the yard below and the smithy's roof, the cellar is surrounded by earth.
 - (rn-1) {unit} The render test makes a picture of the test building at 1280 x 1024 with no page error; looked at: doors as empty doorways with a threshold (0.3.1; the front pair one doorway), windows with frame and pane, every piece reads as what it is, no long shadows.

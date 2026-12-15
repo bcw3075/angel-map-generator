@@ -10,6 +10,7 @@ import { addFloors, carryChimneys, FLOOR_NAMES } from "./floors.mjs";
 import { dressYard } from "./yard.mjs";
 import { ruinPlace, RUIN } from "./ruin.mjs";
 import { cryptFromBrief, cryptShell } from "./crypt.mjs";
+import { siteShell, dressSite, SITES, OUTBUILDINGS } from "./site.mjs";
 /* a crypt's words by means, and its ways in (0.7.0; crypt.mjs re-exports them) */
 export const CRYPT_WORDS = { humble: "family tomb", comfortable: "village catacomb", grand: "noble family's crypt" };
 export const ENTRANCES = { house: "A tomb house above it (a chapel when grand)", none: "Just the crypt: steps up to the surface" };
@@ -40,7 +41,12 @@ export const ROOMS = {
   tomb:     { zone: "private",  floor: "stone", windows: 0, long: 2.5, label: "a burial chamber" },
   crypthall:{ zone: "public",   floor: "stone", windows: 0, long: 3, label: "the hall of the dead" },
   tombhouse:{ zone: "public",   floor: "stone", windows: 0, label: "the tomb house" },
-  chapel:   { zone: "public",   floor: "stone", windows: 4, label: "the chapel" }
+  chapel:   { zone: "public",   floor: "stone", windows: 4, label: "the chapel" },
+  /* 0.8.0: a site's outbuildings (site.mjs lays them out itself; these give the brief's checks their shapes) */
+  barn:     { zone: "public",   floor: "earth", windows: 0, label: "the barn" },
+  loft:     { zone: "private",  floor: "planks", windows: 0, label: "the hayloft" },
+  shed:     { zone: "public",   floor: "earth", windows: 0, label: "the shed" },
+  granary:  { zone: "public",   floor: "planks", windows: 0, label: "the granary" }
 };
 
 /* ---------- the kinds of building, as data ----------
@@ -74,6 +80,12 @@ export const BUILDINGS = {
       medium: { front: ["shop"], back: ["store", { purpose: "living", zone: "service", label: "the shopkeeper's main room (kitchen and hearth)" }, { purpose: "bedroom", label: "the shopkeeper's bedroom" }] },
       large: { front: ["shop"], hall: true, back: ["store", { purpose: "living", zone: "service", label: "the shopkeeper's main room (kitchen and hearth)" }, { purpose: "bedroom", label: "the shopkeeper's bedroom" }, "bedroom"] }
     }
+  },
+  /* 0.8.0 (site.mjs): several buildings in one yard, each laid out as its own kind; `site` marks it; `rooms` says what each size holds, for
+     "describe it" */
+  farm: {
+    label: "Farm (farmhouse, barn and yard)", site: true, words: { humble: "humble farm", comfortable: "prosperous farm", grand: "wealthy farmstead" },
+    rooms: { small: "a small farmhouse and a barn", medium: "a farmhouse, a barn with a hayloft and a tool shed", large: "a large farmhouse, a big barn with a hayloft, a tool shed and a granary" }
   },
   /* 0.7.0 (crypt.mjs): underground; its own layout, not strips. `crypt` marks it; `rooms` says what each size holds, for "describe it" */
   crypt: {
@@ -282,6 +294,9 @@ const PARENTS = { corridor: ["public"], service: ["corridor", "service", "public
 export function shellFromBrief(input) {
   const brief = normalBrief(input);
   if (BUILDINGS[brief.kind].crypt) return Object.assign(cryptShell(brief), cryptNames(brief));
+  /* 0.8.0: a site: each building laid out and furnished on its own (as a lone building is), then set down in one yard (site.mjs) */
+  if (BUILDINGS[brief.kind].site) return siteShell(brief, { words: siteNames(brief), ruin: !!CONDITIONS[brief.condition].ruin,
+    buildOne: b => { const one = carryChimneys(furnish(shellFromBrief(b), { seed: b.seed })); return one; } });
   const rand = rng(hashOf(`${brief.kind}|${brief.size}|${brief.means}|${brief.seed}`));
   const R = roomList(brief, rand), fp = footprint(R, rand);
   if (!fp) throw new Error(`No layout fits a ${brief.size} ${BUILDINGS[brief.kind].words[brief.means]}.`);
@@ -417,6 +432,16 @@ export function shellFromBrief(input) {
   return shell;
 }
 
+/** A site's name and the painter's words (0.8.0): "Medium prosperous farm: farmhouse, barn and tool shed (layout 1)". */
+function siteNames(brief) {
+  const B = BUILDINGS[brief.kind], C = CONDITIONS[brief.condition], size = SIZES[brief.size].toLowerCase();
+  const parts = SITES[brief.kind][brief.size].map(p => (p.kind === "house" ? "farmhouse" : p.out ? OUTBUILDINGS[p.out].short : p.kind));
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
+  const core = `${size} ${B.words[brief.means]}`, words = C.ruin ? `${C.ruin} ruin of a ${core}` : `${brief.condition === "abandoned" ? "abandoned " : ""}${core}`;
+  const fl = [brief.cellar ? "a cellar" : "", brief.upper === 1 ? "an upper floor" : brief.upper === 2 ? "two upper floors" : ""].filter(Boolean).join(" and ");
+  return { name: `${words[0].toUpperCase()}${words.slice(1)}: ${list}${fl ? ` (the farmhouse with ${fl})` : ""} (layout ${brief.seed})`, kind: `${B.words[brief.means]} (${list})`, condition: C.words };
+}
+
 /** A crypt's name and the painter's words (0.7.0). */
 function cryptNames(brief) {
   const what = `${SIZES[brief.size].toLowerCase()} ${CRYPT_WORDS[brief.means]}`, state = brief.condition === "abandoned" ? "abandoned" : brief.condition;
@@ -433,7 +458,8 @@ export function placeFromBrief(input, { land = null } = {}) {
     const place = cryptFromBrief(brief, cryptNames(brief));
     return place.yard ? dressYard(place, land) : place;
   }
-  const place = carryChimneys(furnish(shellFromBrief(brief), { seed: brief.seed }));
+  /* 0.8.0: a site comes furnished from site.mjs, each building on its own */
+  const site = !!BUILDINGS[brief.kind].site, place = site ? shellFromBrief(brief) : carryChimneys(furnish(shellFromBrief(brief), { seed: brief.seed }));
   place.lived = CONDITIONS[brief.condition].lived;
   if (!CONDITIONS[brief.condition].lived) for (const f of place.floors) {
     f.lights = [];
@@ -447,7 +473,7 @@ export function placeFromBrief(input, { land = null } = {}) {
   }
   /* 0.5.1: the yard round it (an abandoned one's pieces broken and overgrown, its lanterns dark); 0.5.2: tied to a spot, it matches
      Survey Sheet's read of the land there (`land`, the place's own size, centred on it) */
-  dressYard(place, land);
+  if (site) dressSite(place, land); else dressYard(place, land);
   return CONDITIONS[brief.condition].ruin ? ruinPlace(place, CONDITIONS[brief.condition].ruin, brief.seed) : place;
 }
 
@@ -469,7 +495,9 @@ export function spoiled(text) {
 
 /** What a shell from a brief breaks beyond place.mjs `problems`, in plain words: the brief's own rules (design, "The shell from a brief"). */
 export function briefProblems(place) {
-  return place.floors.flatMap(f => floorProblems(f).map(b => (place.floors.length > 1 ? `${f.name}: ${b}` : b)));
+  /* 0.8.0: a site's buildings each keep their own rules (a back door for three rooms or more is the farmhouse's, not the farm's) */
+  const split = f => (place.site ? (place.buildings ?? []).map(b => ({ ...f, rooms: f.rooms.filter(r => r.bld === b.id), openings: f.openings.filter(o => o.bld === b.id), _b: b.id })).filter(x => x.rooms.length) : [f]);
+  return place.floors.flatMap(f => split(f).flatMap(x => floorProblems(x).map(b => `${place.floors.length > 1 ? `${f.name}: ` : ""}${x._b ? `${x._b}: ` : ""}${b}`)));
 }
 function floorProblems(f) {
   const bad = [], rooms = f.rooms, doors = f.openings.filter(o => o.kind === "door"), ground = (f.elev ?? 0) === 0 && f.entry !== "stairs";

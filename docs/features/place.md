@@ -39,6 +39,9 @@ Two new kinds of opening: `gap` (an empty doorway, a crypt's stone archway `arch
 - The short prompt (review MG-22): a label said several times in one room is said once with all its places; a long label (with a comma) used in three rooms or more is said by its first words in the rooms and whole once, in an "Each ..." line after them; more than three archways are said by count only. `fixPrompt`'s outside word comes from `floor.outside` (MG-23).
 - `roomInventory`: a room with nothing listed whose purpose is "stairway" (a crypt's) is said as bare floor whose steps are added later, ending at its own walls with solid rock beyond (crypt.md, 0.7.1).
 
+## How it works, 0.8.0
+**Wall heights** (0.8.0, MG-24): `wallHeight(floor, s)` is the one home of a wall's height (render.mjs draws it, `foundryWalls` writes it): full height in a kept building; in a ruin a share of it fixed by the wall's own ends. A ruin's standing wall under `LOW_WALL_FT` (5 ft) is written as a low wall: it stops movement, doesn't block sight, light or sound, and gives standard cover through Visioner (ruin.md).
+
 ## Checks
 - (pl-10) {unit} The paint prompt counts each floor's chimneys, says where each stands and forbids any other; a floor with none says none; a cellar names none.
 - (pl-11) {live} A house with one hearth painted from the button in PF2 Test shows one chimney, where the model has it.

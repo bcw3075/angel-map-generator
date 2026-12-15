@@ -30,18 +30,18 @@ export const doorSquares = op => (op.a[1] === op.b[1] ? [k2(Math.min(op.a[0], op
 
 /** A flight's squares, its foot (where it starts, on the lower floor) and its head (where it is left, on the upper floor). `dir` +1 rises
     towards the larger t. */
-function flight(o, c, t0, dir) {
+export function flight(o, c, t0, dir) {
   const ts = [0, 1, 2].map(i => t0 + i), foot = dir > 0 ? t0 - 1 : t0 + FLIGHT, head = dir > 0 ? t0 + FLIGHT : t0 - 1;
   return { o, c, t0, dir, squares: ts.map(t => sq(o, t, c)), foot: sq(o, foot, c), head: sq(o, head, c) };
 }
 /** The flight's box in squares and the sides its two pieces face: the stairs face their foot, the stairwell above faces its head. */
-function boxOf(f) {
+export function boxOf(f) {
   const [x, y] = f.squares[0], w = f.o === "h" ? FLIGHT : 1, h = f.o === "h" ? 1 : FLIGHT;
   const lowSide = f.o === "h" ? "w" : "n", highSide = f.o === "h" ? "e" : "s";
   return { x, y, w, h, footFace: f.dir > 0 ? lowSide : highSide, headFace: f.dir > 0 ? highSide : lowSide };
 }
 /** The two pieces of a flight: the stairs on the floor below, and the open stairwell with its railing on the floor above. */
-function stairPieces(f, id, lower, upper, stone) {
+export function stairPieces(f, id, lower, upper, stone) {
   const b = boxOf(f), inset = 0.04, box = { x: b.x + inset, y: b.y + inset, w: b.w - 2 * inset, h: b.h - 2 * inset };
   const up = { cellar: "the ground floor", ground: "the upper floor", upper: "the top floor" }[lower];
   const down = { ground: "the cellar", upper: "the ground floor", top: "the upper floor" }[upper];

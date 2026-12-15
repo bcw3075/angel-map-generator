@@ -37,6 +37,9 @@ The shell from a brief: the GM picks what kind of building, its size, the owner'
 ## How it works, 0.7.1
 - A `stairway` room kind (a crypt's steps and their landing; long, like the passage).
 
+## How it works, 0.8.0
+A **farm** (`BUILDINGS.farm`, `site: true`) is several buildings on one map (site.md): `shellFromBrief` hands it to `siteShell`, each building furnished on its own; `siteNames` names it by size, means and its buildings ("Medium prosperous farm: farmhouse, barn and tool shed (layout 1)"); the brief's floors are the farmhouse's. `placeFromBrief` dresses a site's yard with `dressSite` instead of `dressYard`; `briefProblems` runs per building. br-1 checks a site a frame at a time (each frame 30 squares at most, each frame's prompt and the ground's under 8,000 characters), since a site is painted a building at a time; fl-1 leaves sites to si-1.
+
 ## Checks
 - (br-1) {unit} Every kind, size and means with layout numbers 1 to 8 (216 buildings): no problems from place.mjs, the furnishing or the brief's rules; unique piece ids; every light on its fixture; every room's anchor (hearth, forge, bed, counter, shelves) in it; the paint prompt within the bridge's 8,000 characters; the map at most 30 squares a side. (The record runs 60 numbers a kind, 1,620 buildings, once a release.)
 - (br-2) {unit} The same brief gives the same building, and its name says the size once; another number gives another; an unknown brief value falls back to the first choice.

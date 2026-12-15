@@ -66,11 +66,23 @@ export const KINDS = {
   brazier:   { tall: false, shape: "brazier",  round: true, plural: "braziers" },
   pew:       { tall: false, use: "front", clear: 1, shape: "pew", plural: "pews" },
   ossuary:   { tall: true,  use: "front", clear: 1, shape: "ossuary", surface: true },
-  circle:    { tall: false, flat: true, shape: "circle" }
+  circle:    { tall: false, flat: true, shape: "circle" },
+  /* 0.8.0, a farm (site.mjs, furnish.mjs): a stall's low plank sides and manger; hay piled high (blocks) and bales (low); the yard's well,
+     cart, haystack and muck heap */
+  stall:     { tall: false, use: "front", clear: 1, shape: "stall",    plural: "stalls" },
+  hay:       { tall: true,  shape: "hay",      plural: "stacks of hay" },
+  bales:     { tall: false, shape: "bales",    plural: "rows of hay bales" },
+  plough:    { tall: false, shape: "plough",   plural: "ploughs" },
+  barrow:    { tall: false, shape: "barrow",   plural: "wheelbarrows" },
+  bin:       { tall: false, use: "front", clear: 1, shape: "bin", plural: "grain bins" },
+  well:      { tall: false, shape: "well",     round: true, outside: true, plural: "wells" },
+  cart:      { tall: false, shape: "cart",     outside: true, plural: "carts" },
+  haystack:  { tall: true,  shape: "haystack", round: true, outside: true, plural: "haystacks" },
+  muck:      { tall: false, shape: "muck",     outside: true }
 };
 
 /** The catalogue entry of a piece (an unknown kind is a plain low box). */
 export const kindOf = p => KINDS[p.kind] ?? { tall: (p.z ?? 0) > 3, shape: "box" };
 
 /** The share of a room's squares kept fully clear for a fight: two fifths (Rhea, 2026-12-06, 4:19 PM, card "Two-fifths clear"), a third in store rooms. */
-export const clearShare = r => /store|pantry|cellar/.test(r.purpose) || r.purpose === "tomb" ? 1 / 3 : 2 / 5;   /* a cellar is a store (0.4.0) */
+export const clearShare = r => /store|pantry|cellar|shed|granary/.test(r.purpose) || r.purpose === "tomb" ? 1 / 3 : 2 / 5;   /* a cellar is a store (0.4.0); 0.8.0: a shed and a granary are too */

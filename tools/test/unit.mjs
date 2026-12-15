@@ -17,13 +17,14 @@ import { seasonOf, SEASON_WORDS, yardPieces, seasonOfLand, groundOfLand, shrubOf
 import { ROLES, fightOf, ring, slowSquares, slowRects, furnitureWalls, slowRegion, fightSummary, THIN, THIN_RING, TRUNK } from "../../scripts/fight.mjs";
 import { RUIN, ruinSummary } from "../../scripts/ruin.mjs";
 import { ENTRANCES, COLD_LIGHT, wayDown } from "../../scripts/crypt.mjs";
-import { frameOf, framed, yardOnly, surroundPrompt, FRAME_SHARE, ROCK_MARGIN, matchTone } from "../../scripts/frame.mjs";
+import { frameOf, framesOf, frameAt, framed, yardOnly, surroundPrompt, FRAME_SHARE, ROCK_MARGIN, matchTone } from "../../scripts/frame.mjs";
+import { GAP, SITE_MARGIN, SITES, sitePaths } from "../../scripts/site.mjs";
 import { SHEET2, sheetOf } from "../../scripts/stairs.mjs";
 import { stubSquares } from "../../scripts/fight.mjs";
 import { CONDITIONS as BCONDS } from "../../scripts/brief.mjs";
 import { placeFromBrief, spoiled, shellFromBrief, briefProblems, wallsOf, normalBrief, BUILDINGS as BKINDS, SIZES as BSIZES, MEANS as BMEANS, ROOMS as BROOMS } from "../../scripts/brief.mjs";
 
-let n = 0; const t = (name, f) => { try { f(); n++; } catch (e) { console.error(`FAIL: ${name}`); throw e; } };
+let n = 0; const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null; const t = (name, f) => { if (ONLY && !ONLY.test(name)) return; try { f(); n++; } catch (e) { console.error(`FAIL: ${name}`); throw e; } };
 const dir = new URL("../../scripts/", import.meta.url);
 
 t("every script parses", () => { for (const f of readdirSync(dir)) if (f.endsWith(".mjs")) execFileSync(process.execPath, ["--check", new URL(f, dir).pathname]); });
@@ -372,8 +373,14 @@ t("br-1 every brief makes a sound, furnished building (8 layout numbers each)", 
     for (const l of f.lights) assert.ok(f.pieces.some(q => q.id === l.fixture), `${tag}: ${l.kind} has its fixture`);
     /* every room's anchor is there (the room is what it says) */
     for (const r of f.rooms) for (const st of PURPOSES[r.purpose]?.anchor ?? []) assert.ok(f.pieces.some(q => q.kind === st.kind && q.x >= r.x - 0.01 && q.x + q.w <= r.x + r.w + 0.01 && q.y >= r.y - 0.01 && q.y + q.h <= r.y + r.h + 0.01), `${tag}: ${r.label} has ${st.label}`);
-    assert.ok(paintPrompt(p).length <= 8000, `${tag}: the prompt fits the bridge's 8,000 characters`);
-    assert.ok(p.cols <= 30 && p.rows <= 30, `${tag}: ${p.cols} x ${p.rows}`);
+    if (BKINDS[b.kind].site) {   /* 0.8.0: a site is painted a frame per building (si-3), each with its own prompt, the ground first */
+      const Rs = framesOf(p, f);
+      assert.ok(surroundPrompt(p, yardOnly(f, Rs)).length <= 8000, `${tag}: the ground's prompt fits`);
+      for (const R of Rs) { const v = framed(p, f, R); assert.ok(R.w <= 30 && R.h <= 30, `${tag}: frame ${R.w} x ${R.h}`); assert.ok(paintPrompt(v.place, forPainter(v.floor)).length <= 8000, `${tag}: ${R.bld}'s prompt fits the bridge's 8,000 characters`); }
+    } else {
+      assert.ok(paintPrompt(p).length <= 8000, `${tag}: the prompt fits the bridge's 8,000 characters`);
+      assert.ok(p.cols <= 30 && p.rows <= 30, `${tag}: ${p.cols} x ${p.rows}`);
+    }
     n++;
   });
   assert.equal(n, Object.keys(BKINDS).length * 3 * 3 * 8);
@@ -485,7 +492,7 @@ t("fl-1 every brief with floors is sound on every floor, or says in plain words 
   let n = 0, built = 0, refused = 0, dead = 0;
   const tooSmall = [];
   everyBrief(4, b => {
-    if (BKINDS[b.kind].crypt) return;   /* a crypt has no upper floors or cellar (cr-1) */
+    if (BKINDS[b.kind].crypt || BKINDS[b.kind].site) return;   /* a crypt has no upper floors or cellar (cr-1); a site's floors are si-1's */
     for (const [upper, cellar] of COMBOS) {
       const brief = { ...b, upper, cellar }, tag = JSON.stringify(brief); n++;
       let p; try { p = placeFromBrief(brief); } catch (e) {
@@ -716,11 +723,13 @@ t("yd-1 every brief's yard: something by the front door, planting, nothing on a 
     const p = placeFromBrief({ kind, size, means, condition, seed }), g = p.floors[0], tag = `${kind} ${size} ${means} ${condition} ${seed}`;
     const yard = g.pieces.filter(q => q.id?.startsWith("yard-")), b = { x: Math.min(...g.rooms.map(r => r.x)), y: Math.min(...g.rooms.map(r => r.y)) };
     b.w = Math.max(...g.rooms.map(r => r.x + r.w)) - b.x; b.h = Math.max(...g.rooms.map(r => r.y + r.h)) - b.y;
-    assert.ok(yard.some(q => ({ house: "seat", shop: "lanternpost", smithy: "trough" })[kind] === q.kind), `${tag}: something by the front door`);
+    /* 0.8.0: a site's yard is its main building's (a farm's farmhouse), and nothing stands in any of its buildings */
+    const boxes = p.site ? p.buildings.map(x => x.box) : [b], main = p.site ? p.buildings.find(x => x.main).kind.split(" ").pop().replace("farmhouse", "house") : kind;
+    assert.ok(yard.some(q => ({ house: "seat", shop: "lanternpost", smithy: "trough" })[main] === q.kind), `${tag}: something by the front door`);
     assert.ok(yard.some(q => q.kind === "shrub"), `${tag}: planting at the edges`);
     for (const q of yard) {
       assert.ok(q.x >= 0 && q.y >= 0 && q.x + q.w <= p.cols && q.y + q.h <= p.rows, `${tag}: ${q.id} on the map`);
-      assert.ok(!ov(q, b), `${tag}: ${q.id} not in the building`);
+      for (const bx of boxes) assert.ok(!ov(q, bx), `${tag}: ${q.id} not in a building`);
       if (q.kind !== "fence") for (const path of p.yard.paths) assert.ok(!ov(q, path), `${tag}: ${q.id} off the path`);
     }
     /* lit lanterns only by a kept shop, each with its fixture; an abandoned yard says so */
@@ -761,7 +770,9 @@ t("yd-5 a yard on a spot: the land's ground, trees, edge planting and season; no
     assert.equal(p.cols, shell.cols, `${tag}: the shell's size is the place's`);
     const yard = g.pieces.filter(q => q.id?.startsWith("yard-")), trees = yard.filter(q => q.kind === "tree"), rest = yard.filter(q => q.kind !== "tree");
     const b = { x: Math.min(...g.rooms.map(r => r.x)), y: Math.min(...g.rooms.map(r => r.y)) }; b.w = Math.max(...g.rooms.map(r => r.x + r.w)) - b.x; b.h = Math.max(...g.rooms.map(r => r.y + r.h)) - b.y;
-    assert.ok(rest.some(q => ({ house: "seat", shop: "lanternpost", smithy: "trough" })[kind] === q.kind), `${tag}: something by the front door`);
+    /* 0.8.0: a site's yard is its main building's; no crown over any of its buildings, the square before each building's doors kept */
+    const boxes = p.site ? p.buildings.map(x => x.box) : [b], mk = p.site ? p.buildings.find(x => x.main).kind.split(" ").pop().replace("farmhouse", "house") : kind;
+    assert.ok(rest.some(q => ({ house: "seat", shop: "lanternpost", smithy: "trough" })[mk] === q.kind), `${tag}: something by the front door`);
     assert.ok(trees.length <= MAX_TREES, `${tag}: at most ${MAX_TREES} trees`);
     if (!o.trees) assert.equal(trees.length, 0, `${tag}: no trees where the land has none`);
     treesSeen += trees.length;
@@ -770,12 +781,13 @@ t("yd-5 a yard on a spot: the land's ground, trees, edge planting and season; no
       assert.ok(src, `${tag}: ${q.id} stands where the land has a tree`);
       assert.ok(q.label.includes(src.species), `${tag}: ${q.id} named by its kind`);
       assert.ok(q.w <= 3.001, `${tag}: a crown no wider than the yard`);
-      assert.ok(!ov(q, b), `${tag}: ${q.id} not over the building`);
+      for (const bx of boxes) assert.ok(!ov(q, bx), `${tag}: ${q.id} not over a building`);
       for (const path of p.yard.paths) assert.ok(!ov({ x: cx - 0.3, y: cy - 0.3, w: 0.6, h: 0.6 }, path), `${tag}: ${q.id}'s trunk off the path`);
       for (const r of rest) if (r.kind !== "fence") assert.ok(!ov(q, r, 0.01), `${tag}: ${q.id} clear of ${r.id}`);   /* a crown may hang over the low fence */
       if (src.dead) assert.ok(/dead/.test(q.label), `${tag}: a dead tree said so`);
     }
     for (const d of g.openings.filter(x => x.kind === "door")) { /* the squares before an outside door stay open */
+      const b = p.site ? p.buildings.find(x => x.id === d.bld).box : boxes[0];
       const [x0, y0] = d.a, [x1, y1] = d.b, sq = y0 === y1 ? { x: Math.min(x0, x1), y: y0 === b.y ? y0 - 1 : y0 } : { x: x0 === b.x ? x0 - 1 : x0, y: Math.min(y0, y1) };
       if (sq.x >= b.x && sq.x < b.x + b.w && sq.y >= b.y && sq.y < b.y + b.h) continue;
       for (const q of trees) assert.ok(!ov(q, { x: sq.x, y: sq.y, w: 1, h: 1 }), `${tag}: ${q.id} off the square before a door`);
@@ -1128,5 +1140,69 @@ t("ru-7 (MG-24) a ruin's standing wall below 5 ft stops movement, is seen over a
   assert.ok(low > 0 && high > 0, `low ${low}, high ${high}`);
   const k = placeFromBrief({ kind: "house", size: "medium", means: "humble", condition: "kept", seed: 1 }).floors[0];
   assert.ok(foundryWalls(k, { px: 100, ox: 0, oy: 0, S, scope: "mod", gen: "ground" }).every(w => w.flags.mod.part !== "low"));
+});
+/* ---------- 0.8.0: sites (site.mjs) ---------- */
+const farms = [];
+for (const size of ["small", "medium", "large"]) for (const means of ["humble", "comfortable", "grand"]) for (const condition of ["kept", "abandoned", "crumbling", "fallen"]) for (const seed of [1, 2, 3])
+  farms.push({ b: { kind: "farm", size, means, condition, seed, upper: seed === 2 ? 1 : 0, cellar: seed === 3 }, p: placeFromBrief({ kind: "farm", size, means, condition, seed, upper: seed === 2 ? 1 : 0, cellar: seed === 3 }) });
+t("si-1 every farm (size, means, condition, layouts 1 to 3, with and without floors) has its buildings, apart, sound, reachable, and everything named for its building", () => {
+  for (const { b, p } of farms) {
+    const tag = `${b.size} ${b.means} ${b.condition} ${b.seed}`, bad = [...furnishProblems(p), ...briefProblems(p)];
+    assert.deepEqual(bad, [], `${tag}: ${bad.join(" | ")}`);
+    assert.equal(p.buildings.length, SITES.farm[b.size].length, tag);
+    for (const x of p.buildings) for (const y of p.buildings) if (x !== y) {
+      const gx = Math.max(x.box.x - (y.box.x + y.box.w), y.box.x - (x.box.x + x.box.w)), gy = Math.max(x.box.y - (y.box.y + y.box.h), y.box.y - (x.box.y + x.box.h));
+      assert.ok(Math.max(gx, gy) >= GAP, `${tag}: ${x.id} and ${y.id} only ${Math.max(gx, gy)} apart`);
+    }
+    for (const f of p.floors) {
+      for (const k of ["rooms", "walls", "openings", "lights"]) assert.ok(f[k].every(e => p.buildings.some(x => x.id === e.bld)), `${tag} ${f.id} ${k} without a building`);
+      const ids = f.pieces.map(q => q.id).filter(Boolean); assert.equal(new Set(ids).size, ids.length, `${tag} ${f.id}: two pieces share an id`);
+    }
+    /* a ruin has no loft (its upper floors fell in) */
+    if (BCONDS[b.condition].ruin) assert.ok(p.floors.every(f => (f.elev ?? 0) <= 0), tag);
+    /* the paths: one square wide runs inside the map, none on a building */
+    for (const r of p.yard.paths) assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.w <= p.cols && r.y + r.h <= p.rows && !p.buildings.some(x => r.x < x.box.x + x.box.w && x.box.x < r.x + r.w && r.y < x.box.y + x.box.h && x.box.y < r.y + r.h), `${tag}: a path on a building`);
+    assert.ok(p.yard.paths.some(r => r.y + r.h === p.rows), `${tag}: no path to the approach`);
+  }
+});
+t("si-2 a farm's barn, its stalls and its loft; a farm's house is a farmhouse; the yard has a well; names list the buildings", () => {
+  const p = placeFromBrief({ kind: "farm", size: "medium", means: "comfortable", condition: "kept", seed: 1 }), g = p.floors[0];
+  assert.match(p.name, /^Medium prosperous farm: farmhouse, barn and tool shed \(layout 1\)$/);
+  assert.ok(g.pieces.filter(q => q.kind === "stall" && q.bld === "barn").length >= 2);
+  assert.ok(g.pieces.some(q => q.kind === "well"));
+  assert.equal(p.buildings[0].kind, "comfortable farmhouse");
+  const up = p.floors.find(f => f.id === "upper"); assert.ok(up && up.rooms.some(r => r.purpose === "loft") && up.roofs.some(r => r.bld === "house") && up.roofs.some(r => r.bld === "shed"));
+  assert.ok(p.stairs.some(s => s.id === "barn-barn-loft-stair" && s.lower === "ground" && s.upper === "upper"));
+  /* the barn's great doors face the approach: a pair in its bottom wall */
+  const bx = p.buildings.find(x => x.id === "barn").box; assert.equal(g.openings.filter(o => o.bld === "barn" && o.kind === "door" && o.a[1] === bx.y + bx.h).length, 2);
+});
+t("si-3 a site's floor has one frame a building, none overlapping; each framed view holds only its building, in its own words; the ground keeps what no frame holds", () => {
+  for (const { b, p } of farms.filter(x => x.b.condition === "kept" || x.b.condition === "fallen")) for (const f of p.floors) {
+    const Rs = framesOf(p, f), tag = `${b.size} ${b.means} ${b.condition} ${b.seed} ${f.id}`;
+    assert.equal(Rs.length, new Set(f.rooms.map(r => r.bld)).size, tag);
+    for (const R of Rs) for (const Q of Rs) if (R !== Q) assert.ok(R.x + R.w <= Q.x || Q.x + Q.w <= R.x || R.y + R.h <= Q.y || Q.y + Q.h <= R.y, `${tag}: frames ${R.bld} and ${Q.bld} overlap`);
+    for (const R of Rs) {
+      const v = framed(p, f, R); assert.ok(v.floor.rooms.every(r => r.bld === R.bld) && v.floor.walls.every(w => w.bld === R.bld), tag);
+      assert.equal(v.place.kind, p.buildings.find(x => x.id === R.bld).kind); assert.deepEqual(problems(v.place, v.floor), [], `${tag} ${R.bld}`);
+      assert.ok(paintPrompt(v.place, v.floor).includes(v.place.kind), tag);
+    }
+    const y = yardOnly(f, Rs), inAny = q => Rs.some(R => q.x + q.w / 2 >= R.x && q.x + q.w / 2 <= R.x + R.w && q.y + q.h / 2 >= R.y && q.y + q.h / 2 <= R.y + R.h);
+    assert.ok(!y.rooms.length && !y.walls.length && !y.pieces.some(inAny), tag);
+    /* every yard piece is painted once: in the ground or in exactly one frame */
+    for (const q of f.pieces.filter(q => kindOf(q).outside)) assert.equal(Rs.filter(R => framed(p, f, R).floor.pieces.some(z => z.id === q.id)).length + (y.pieces.includes(q) ? 1 : 0), 1, `${tag}: ${q.id}`);
+    if (f.id === "upper") { assert.ok(y.roofs.length >= 1); assert.match(surroundPrompt(p, y), /roof of/); }
+  }
+});
+t("si-4 frameAt: a 0.7.1 frame is frame 0 and the last; a site's list gives each frame over the last join", () => {
+  const old = { frame: { R: { x: 1 }, photo: "a", pad: { aspect: "1:1" }, surround: "g" } };
+  assert.deepEqual([frameAt(old, 0).R, frameAt(old, 0).last, frameAt(old, 0).surround, frameAt(old, 1)], [{ x: 1 }, true, "g", null]);
+  const site = { frame: { R: { x: 1 }, photo: "a", pad: {}, surround: "g", base: "j1", list: [{ R: { x: 1 }, photo: "a", pad: {} }, { R: { x: 9 }, photo: "b", pad: {} }] } };
+  assert.deepEqual([frameAt(site, 0).surround, frameAt(site, 0).last, frameAt(site, 1).R, frameAt(site, 1).photo, frameAt(site, 1).surround, frameAt(site, 1).last, frameAt(site, 1).count], ["g", false, { x: 9 }, "b", "j1", true, 2]);
+  assert.equal(frameAt({}, 0), null);
+});
+t("si-5 a lone building keeps 0.7.1's frames: a chapel over a crypt framed once, a house from a brief not at all", () => {
+  const c = placeFromBrief({ kind: "crypt", size: "medium", means: "grand", condition: "tended", entrance: "house", seed: 1 });
+  assert.equal(framesOf(c, c.floors.find(f => f.id === "ground")).length, 1);
+  const h = placeFromBrief({ kind: "house", size: "medium", means: "humble", seed: 1 }); assert.equal(framesOf(h, h.floors[0]).length, 0);
 });
 console.log(`unit: ${n} passed`);

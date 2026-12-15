@@ -19,6 +19,9 @@ Ruins: any building from a brief, crumbling or fallen down, made by wrecking the
 Since 0.8.0 the height a standing wall is broken off at is place.mjs `wallHeight(floor, segment)` (seeded by the segment's ends: fallen 0.5 to 0.85 of full, crumbling 0.6 to 0.95), read by both the photograph and the writer, so the wall in play matches the wall in the picture (`foundryWalls` writes a low one with `part: "low"`).
 `ruinSummary(floor)` counts standing squares, stubs, breaches, windows and rubble, for the tests and the build notice.
 
+## How it works, 0.8.0
+On a site each breach, stub and heap of rubble carries its building (`bld`), so each building's frame holds its own ruin (site.md).
+
 ## Checks
 - (ru-1) {unit} Every kind and size, crumbling and fallen, layouts 1 to 3 (a cellar on 2): no doors or lights, no upper floor, the front door a gap, a breach and rubble (and stubs when fallen), and no problems from place, furnish or brief.
 - (ru-2) {unit} Fallen is more fallen than crumbling: fewer standing squares, more stubs and more rubble, every kind, layouts 1 to 4.

@@ -3,7 +3,7 @@
    with Rhea's key (the key never reaches a browser), writes the picture into the world's folder on the server's disk, and
    hands its path to `answer()`. The painting becomes the floor's background; walls and lights stay as the model made them. */
 import { ID, FLAG } from "./ids.mjs";
-import { requestPaint, upload, levelOf } from "./writer.mjs";
+import { requestPaint, upload, levelOf, frameAt } from "./writer.mjs";
 import { padTo, roomAt } from "./place.mjs";
 import { settle } from "./progress.mjs";
 import { paintedDoors } from "./doors.mjs";
@@ -195,7 +195,8 @@ export async function afterPaint(scene) {
   if (p?.state !== "done" || p.round == null || p.check || p.by !== game.user.id || checking.has(k)) return null;   /* asks from before 0.1.1 carry no round and aren't checked */
   checking.add(k);
   try {
-    const st = scene.getFlag(ID, FLAG), model = st?.model, whole = model?.floors.find(f => f.id === p.floor), fr = p.part === "frame" ? st?.floors?.[p.floor]?.frame : null;
+    /* 0.8.0: a site's floor has a frame a building (frameAt): `p.fi` names which one this painting is */
+    const st = scene.getFlag(ID, FLAG), model = st?.model, whole = model?.floors.find(f => f.id === p.floor), fr = p.part === "frame" ? frameAt(st?.floors?.[p.floor], p.fi ?? 0) : null;
     if (!whole) return null;
     /* 0.7.1: a framed building is judged in its frame's own squares (frame.mjs), as any building is */
     const view = fr ? framed(model, whole, fr.R) : null, place = view?.place ?? model, floor = view?.floor ?? whole, pad = fr ? fr.pad : st?.floors?.[p.floor]?.pad ?? null;
@@ -250,14 +251,22 @@ export async function afterPaint(scene) {
       try {
         /* the new ask replaces the paint flag whole; round 1's check travels in `first`. The repaint edits this painting (as it came back,
            uncropped, so its shape matches the ask) at the flagged spots: a fresh painting of the photograph made new mistakes (0.1.1 live) */
-        await requestPaint(scene, p.floor, { size: p.size, round: 2, queue: p.queue ?? null, first: { path, runs: j.runs, score, looked, asked, check: { ...check, kept: "repainting" } }, fix: { src: p.path, spots, missing } });
+        await requestPaint(scene, p.floor, { size: p.size, round: 2, queue: p.queue ?? null, fi: p.fi ?? 0, first: { path, runs: j.runs, score, looked, asked, check: { ...check, kept: "repainting" } }, fix: { src: p.path, spots, missing } });
         const what = [needsRepaint(j) ? `${j.runs} squares of bare floor came back with something painted on them` : "", major ? `the look found ${major} piece(s) added or moved (${[...(lk.added.filter(x => x.major).map(x => x.what)), ...(lk.missing.filter(x => x.major && !x.moved).map(x => `${x.what} moved`))].join(", ")})` : ""].filter(Boolean).join(", and ") || "the painting needs fixing";
         ui.notifications.warn(`${scene.name}: ${what}. Asking the painter to fix those spots (about ${(p.cost || 0.034).toFixed(3)} dollars).${doors}`);
         await scene.update({ [`flags.${ID}.${FLAG}.floors.${p.floor}.painted`]: joined?.path ?? path, ...(fr ? { [`flags.${ID}.${FLAG}.floors.${p.floor}.frame.painted`]: path } : {}) });
         return { repainting: true, ...check };
       } catch (e) { check.repaintFailed = String(e.message).slice(0, 200); }
     }
-    await scene.update({ [`flags.${ID}.paint.check`]: check, [`flags.${ID}.${FLAG}.floors.${p.floor}.painted`]: joined?.path ?? keep, ...(fr ? { [`flags.${ID}.${FLAG}.floors.${p.floor}.frame.painted`]: keep } : {}) });
+    await scene.update({ [`flags.${ID}.paint.check`]: check, [`flags.${ID}.${FLAG}.floors.${p.floor}.painted`]: joined?.path ?? keep, ...(fr ? { [`flags.${ID}.${FLAG}.floors.${p.floor}.frame.painted`]: keep, [`flags.${ID}.${FLAG}.floors.${p.floor}.frame.base`]: joined?.path ?? null } : {}) });
+    /* 0.8.0: a site's next building on this floor is painted now, laid on this join; the doors and the next floor wait for the last one */
+    if (fr && !fr.last) {
+      try {
+        await requestPaint(scene, p.floor, { size: p.size, queue: p.queue ?? null, fi: fr.fi + 1 });
+        ui.notifications.info(`${scene.name}: building ${fr.fi + 1} of ${fr.count} on this floor is painted and laid on the ground (${j.runs} doubtful squares); now building ${fr.fi + 2}.`);
+      } catch (e) { ui.notifications.warn(`${scene.name}: the next building on this floor couldn't be sent to the painter (${e.message}).`); }
+      return check;
+    }
     /* 0.3.1: the doors Foundry draws take their colour from the painting that was kept (doors.mjs) */
     try { const kept = joined ? joined.canvas : keepFirst ? (await loadCropped(p.first.path, place, null)).canvas : canvas; await paintedDoors(scene, p.floor, kept, p.seq); }
     catch (e) { console.warn(`${ID} | the door picture`, e); ui.notifications.warn(`${scene.name}: the doors keep Foundry's own picture (${e.message}).`); }
@@ -300,8 +309,11 @@ export async function joinFrame(scene, model, fr, src, seq) {
   const load = u => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = () => no(new Error(`The picture ${u} couldn't be loaded.`)); i.src = u; });
   if (!fr.surround) throw new Error("The ground round the building isn't painted yet.");
   const [ground, inner] = await Promise.all([load(fr.surround), load(src)]);
-  const s = ground.width / model.cols, R = fr.R, c = document.createElement("canvas"); c.width = ground.width; c.height = ground.height;
-  const g = c.getContext("2d"); g.drawImage(ground, 0, 0);
+  /* 0.8.0: on a site the joined picture takes the buildings' own sharpness (a frame's pixels a square), up to 4096 across, and the painted
+     ground is drawn up to it, so a wide farm's buildings aren't shrunk to the ground's 1K */
+  const R = fr.R, sharp = model.site ? Math.min(4096 / model.cols, Math.max(ground.width / model.cols, inner.width / R.w)) : ground.width / model.cols;
+  const s = sharp, c = document.createElement("canvas"); c.width = Math.round(model.cols * s); c.height = Math.round(model.rows * s);
+  const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(ground, 0, 0, c.width, c.height);
   /* the frame's painting on a layer, masked by a rectangle blurred inward from each side that isn't the map's edge */
   const layer = document.createElement("canvas"); layer.width = c.width; layer.height = c.height; const l = layer.getContext("2d");
   l.imageSmoothingQuality = "high"; l.drawImage(inner, R.x * s, R.y * s, R.w * s, R.h * s);

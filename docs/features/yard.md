@@ -25,6 +25,9 @@ The yard: what stands round a building from a brief (by its kind, means and cond
 ## How it works, 0.7.0
 Whether a yard is kept comes from `place.lived` before the brief's condition, so a ruin's or an abandoned crypt's yard is overgrown and broken.
 
+## How it works, 0.8.0
+`yardPieces` takes `avoid` (boxes kept clear, a square round each) and `corners` (the corner shrubs). A site's main building gets its yard with the other buildings avoided and no corner shrubs; then the farmyard: a well, a trough, a cart, a haystack and a muck heap in the open ground between the buildings (site.md `dressSite`). `landFits` and `landSpot` are shared with `dressSite`, so a farm on a Survey Sheet spot keeps its spot, ground and season like a lone building.
+
 ## Checks
 - (yd-1) {unit} Every brief (kind, size, means, kept and abandoned, layouts 1 to 4): something by the front door (a house's bench, a shop's lanterns, a smithy's trough), a shrub, nothing off the map, in the building or on a path (a fence crosses its path by its gap); two lit lanterns only by a kept shop, each with its fixture; an abandoned yard's pieces say so; the prompt lists the yard.
 - (yd-2) {unit} The season: snow on the coldest day, summer on the warmest, spring and autumn by the half of the year, winter between, snow sooner far north; the prompt carries the season's words.

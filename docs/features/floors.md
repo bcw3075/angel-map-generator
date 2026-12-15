@@ -26,6 +26,9 @@ Floors: a cellar and up to two upper floors for a building from a brief, joined 
 - Unit test fl-1 runs every kind, size and means with layout numbers 1 to 4 and four floor choices (432 briefs); the record notes how many are refused.
 - 0.4.1: the painted stairs are made to line up and match by a close-up pass after the floors are painted (stairs.md).
 
+## How it works, 0.8.0
+`flight`, `boxOf` and `stairPieces` are exported for site.mjs, which uses them for the barn's hayloft stair.
+
 ## Checks
 - (fl-1) {unit} Every kind, size and means with layout numbers 1 to 4 and floors (one upper; a cellar; both; two upper and a cellar): every floor has no problems and no missed pieces (bare corners or walls on under 1% of floors), the right floors at the right heights, no window in a cellar and no front door off the ground floor, each flight's stairs and stairwell on the same squares (3 by 1), the chimneys on every upper floor, the ground floor's rooms, doors and windows the same as without floors; only two upper floors over a smithy may be refused, in plain words.
 - (fl-2) {unit} The same brief gives the same floors; the name says them; the prompts say earth round a cellar, the yard two storeys below a top floor, and how a stairwell looks; the brief's floor values are clamped.

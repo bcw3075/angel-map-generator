@@ -108,7 +108,7 @@ function breakWalls(f, R, level, rand) {
     /* consecutive units of one fate are one opening */
     for (let i = 0; i < L; i++) if (fate[i]) {
       let j = i; while (j + 1 < L && fate[j + 1] === fate[i]) j++;
-      add.push({ kind: fate[i], a: us[i].a, b: us[j].b, broken: true });
+      add.push({ kind: fate[i], a: us[i].a, b: us[j].b, broken: true, ...(w.bld != null ? { bld: w.bld } : {}) });   /* 0.8.0: a site's building */
       i = j;
     }
   });
@@ -159,7 +159,7 @@ function rubble(f, R, level, rand, place) {
       }
       tries.sort((a, b) => b.s - a.s);
       for (const { box } of tries) {
-        const p = { id: `rubble-${++n}`, kind: "rubble", label: big ? "a heap of fallen stones and rotted beams" : "a heap of fallen stones", x: r3(box.x), y: r3(box.y), w: box.w, h: box.h, z: big ? 2.5 : 1.8, color: "#7a7268" };
+        const p = { id: `rubble-${++n}`, ...(r.bld != null ? { bld: r.bld } : {}), kind: "rubble", label: big ? "a heap of fallen stones and rotted beams" : "a heap of fallen stones", x: r3(box.x), y: r3(box.y), w: box.w, h: box.h, z: big ? 2.5 : 1.8, color: "#7a7268" };
         if (clearOf([...f.pieces, p]) < clearShare(r) * r.w * r.h) continue;
         f.pieces.push(p); break;
       }

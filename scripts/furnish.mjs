@@ -290,6 +290,83 @@ export const PURPOSES = {
       { id: "chapel-urn", kind: "urn", label: "a tall stone urn", at: "corner", w: 0.6, h: 0.6, z: 3, color: "#7a6e60", optional: true }
     ],
     fill: []
+  },
+  /* ---------- 0.8.0: a farm's outbuildings (site.mjs) ---------- */
+  barn: {
+    /* the stalls in a row down one wall, away from the great doors, so the threshing floor between the doors stays open */
+    anchor: [
+      { id: "stall-1", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { door: "away" } }
+    ],
+    groups: [
+      { id: "stall-2", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-1", 0.1] } },
+      { id: "stall-3", kind: "stall", label: "a cow stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-2", 0.1], far: ["stall-1", 1] }, optional: true }
+    ],
+    storage: [
+      { id: "barn-hay", kind: "hay", label: "a stack of hay bales piled high", at: "corner", w: 2, h: 1.6, z: 7, color: "#c8a85a", want: { far: ["stall-1", 1], window: "away" } },
+      { id: "feed-bin", kind: "bin", label: "a feed bin of oats", at: "wall", w: 1.4, h: 0.8, z: 3, color: "#7a5a3a", want: { near: ["stall-1", 2] } },
+      { id: "tack", kind: "rack", label: "a rack of harness, halters and tack", at: "wall", w: 1.6, h: 0.4, z: 5.5, color: "#5b4129", want: { near: ["stall-2", 3], window: "away" }, optional: true }
+    ],
+    middle: [
+      { id: "plough", kind: "plough", label: "a wooden plough with an iron share", at: "free", w: 2.2, h: 0.9, z: 2.5, color: "#6a4a2c", want: { far: ["stall-1", 2] }, minArea: 56 },
+      { id: "grain-sacks", kind: "sack", label: "sacks of grain", at: "free", w: 1.0, h: 0.8, z: 2, color: "#b09a70", want: { near: ["feed-bin", 2] }, minArea: 70 }
+    ],
+    fill: [
+      { kind: "bales", label: "a few hay bales", w: 1.2, h: 0.8, z: 3, color: "#c8a85a" },
+      { kind: "barrel", label: "a water barrel", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" },
+      { kind: "rack", label: "a rack of pitchforks, rakes and scythes", w: 1.6, h: 0.4, z: 5.5, color: "#5b4129", at: "wall" },
+      { kind: "bucket", label: "a milking pail and stool", w: 0.6, h: 0.6, z: 2.5, color: "#7a6a50" },
+      { kind: "sack", label: "sacks of feed", w: 1.0, h: 0.8, z: 2, color: "#b09a70" }
+    ]
+  },
+  loft: {
+    anchor: [
+      { id: "loft-hay-1", kind: "hay", label: "loose hay piled high", at: "wall", w: 3, h: 2, z: 7, color: "#c8a85a", want: { window: "away" } }
+    ],
+    groups: [
+      { id: "loft-hay-2", kind: "hay", label: "loose hay piled high", at: "wall", w: 3, h: 2, z: 7, color: "#c8a85a", want: { far: ["loft-hay-1", 2], window: "away" }, optional: true }
+    ],
+    storage: [
+      { id: "loft-bales", kind: "bales", label: "a row of hay bales", at: "wall", w: 2.4, h: 0.9, z: 3, color: "#c8a85a", want: { far: ["loft-hay-1", 1] } },
+      { id: "loft-sacks", kind: "sack", label: "sacks of seed grain", at: "corner", w: 1.0, h: 0.8, z: 2, color: "#b09a70" }
+    ],
+    fill: [
+      { kind: "bales", label: "a few hay bales", w: 1.2, h: 0.8, z: 3, color: "#c8a85a" },
+      { kind: "sack", label: "sacks of seed grain", w: 1.0, h: 0.8, z: 2, color: "#b09a70" },
+      { kind: "crate", label: "a crate of old harness", w: 0.8, h: 0.8, z: 2, color: "#8a6a44" }
+    ]
+  },
+  shed: {
+    anchor: [
+      { id: "shed-bench", kind: "bench", label: "a workbench", at: "wall", w: 2, h: 0.8, z: 3, color: "#7b5634", want: { window: "under" }, surface: "a saw, a mallet, nails and a whetstone" }
+    ],
+    groups: [
+      { id: "shed-rack", kind: "rack", label: "a rack of spades, hoes and a scythe", at: "wall", w: 1.6, h: 0.4, z: 5.5, color: "#5b4129", want: { window: "away" }, optional: true }
+    ],
+    storage: [
+      { id: "shed-barrow", kind: "barrow", label: "a wheelbarrow", at: "corner", w: 0.8, h: 1.4, z: 2, color: "#6a4a2c" }
+    ],
+    fill: [
+      { kind: "barrel", label: "a barrel of lamp oil", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" },
+      { kind: "sack", label: "sacks of seed", w: 1.0, h: 0.8, z: 2, color: "#b09a70" },
+      { kind: "crate", label: "a crate of tools", w: 0.8, h: 0.8, z: 2, color: "#8a6a44" },
+      { kind: "bucket", label: "a bucket and a coil of rope", w: 0.6, h: 0.6, z: 2, color: "#7a6a50" }
+    ]
+  },
+  granary: {
+    anchor: [
+      { id: "bin-1", kind: "bin", label: "a wooden grain bin full of wheat", at: "wall", w: 2.4, h: 1, z: 4, color: "#7a5a3a" }
+    ],
+    groups: [
+      { id: "bin-2", kind: "bin", label: "a wooden grain bin full of barley", at: "wall", w: 2.4, h: 1, z: 4, color: "#7a5a3a", want: { far: ["bin-1", 1] }, optional: true }
+    ],
+    storage: [
+      { id: "granary-sacks", kind: "sack", label: "sacks of grain", at: "corner", w: 1.0, h: 0.8, z: 2, color: "#b09a70" }
+    ],
+    fill: [
+      { kind: "sack", label: "sacks of grain", w: 1.0, h: 0.8, z: 2, color: "#b09a70" },
+      { kind: "barrel", label: "a barrel of seed", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" },
+      { kind: "bucket", label: "a grain shovel and a wooden measure", w: 0.6, h: 0.6, z: 2, color: "#7a6a50" }
+    ]
   }
 };
 

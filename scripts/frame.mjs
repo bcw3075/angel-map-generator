@@ -10,6 +10,7 @@
 import { YARD } from "./brief.mjs";
 import { kindOf } from "./catalog.mjs";
 import { SEASON_WORDS } from "./yard.mjs";
+import { SITE_MARGIN } from "./site.mjs";
 
 /** The share of the map a building's frame may cover and still be painted whole in one ask. */
 export const FRAME_SHARE = 0.6;
@@ -33,6 +34,20 @@ export function frameOf(place, floor) {
   return R.w * R.h <= (under ? 0.98 : FRAME_SHARE) * place.cols * place.rows ? R : null;
 }
 
+/** 0.8.0: the frames of a floor, one a building: on a site (site.mjs) every building with rooms on the floor, its rooms and SITE_MARGIN
+    squares round them (half the gap between buildings, so two frames never overlap), each carrying `bld`; on a lone building the one frame
+    `frameOf` gives, or none. Painted in this order, each laid on the last. */
+export function framesOf(place, floor) {
+  if (!place.site) { const R = frameOf(place, floor); return R ? [R] : []; }
+  const out = floor.outside ?? "yard", m = out === "rock" || out === "earth" ? ROCK_MARGIN : SITE_MARGIN;
+  return [...new Set(floor.rooms.map(r => r.bld))].map(b => {
+    const rs = floor.rooms.filter(r => r.bld === b);
+    const x0 = Math.max(0, Math.min(...rs.map(r => r.x)) - m), y0 = Math.max(0, Math.min(...rs.map(r => r.y)) - m);
+    const x1 = Math.min(place.cols, Math.max(...rs.map(r => r.x + r.w)) + m), y1 = Math.min(place.rows, Math.max(...rs.map(r => r.y + r.h)) + m);
+    return { x: Math.floor(x0), y: Math.floor(y0), w: Math.ceil(x1) - Math.floor(x0), h: Math.ceil(y1) - Math.floor(y0), m, bld: b };
+  });
+}
+
 const inside = (R, x, y) => x >= R.x && x <= R.x + R.w && y >= R.y && y <= R.y + R.h;
 const pt = (R, [x, y]) => [x - R.x, y - R.y];
 /** A path or other rectangle clipped to the frame and moved into its squares, or null when none of it is inside. */
@@ -45,6 +60,16 @@ function clip(R, r) {
     (-R.x, -R.y), and only the pieces and lights whose middle is inside. Every check, prompt and photograph works on it unchanged. */
 export function framed(place, floor, R) {
   const f = JSON.parse(JSON.stringify(floor));
+  /* 0.8.0: a site's frame holds its own building only (the others are painted in theirs): its rooms, walls, openings, pieces, lights and
+     stairs, and the yard's pieces whose middle is in the frame; the painter's words are that building's (a farmhouse, a barn) */
+  const B = R.bld != null ? place.buildings?.find(b => b.id === R.bld) : null;
+  if (R.bld != null) {
+    const own = x => x.bld === R.bld;
+    f.rooms = f.rooms.filter(own); f.walls = f.walls.filter(own); f.openings = f.openings.filter(own); f.lights = (f.lights ?? []).filter(own);
+    /* a yard piece goes with the frame its middle is in, whoever's it is (frames never overlap, so it is painted once) */
+    f.pieces = f.pieces.filter(p => own(p) || kindOf(p).outside);
+    if (f.roofs) f.roofs = f.roofs.filter(own);
+  }
   for (const r of f.rooms) { r.x -= R.x; r.y -= R.y; }
   for (const w of f.walls ?? []) { w.a = pt(R, w.a); w.b = pt(R, w.b); }
   for (const o of f.openings ?? []) { o.a = pt(R, o.a); o.b = pt(R, o.b); }
@@ -52,15 +77,19 @@ export function framed(place, floor, R) {
   f.lights = (f.lights ?? []).filter(l => inside(R, l.x, l.y)).map(l => ({ ...l, x: l.x - R.x, y: l.y - R.y }));
   if (f.roofs) f.roofs = f.roofs.map(r => clip(R, r)).filter(Boolean);
   const yard = place.yard ? { ...place.yard, paths: (place.yard.paths ?? []).map(p => clip(R, p)).filter(Boolean) } : place.yard;
-  const stairs = (place.stairs ?? []).map(s => ({ ...s, x: s.x - R.x, y: s.y - R.y }));
-  return { place: { ...JSON.parse(JSON.stringify({ ...place, floors: [] })), cols: R.w, rows: R.h, floors: [f], yard, stairs }, floor: f };
+  const stairs = (place.stairs ?? []).filter(s => R.bld == null || s.bld === R.bld).map(s => ({ ...s, x: s.x - R.x, y: s.y - R.y }));
+  const words = B ? { kind: B.kind, site: null, buildings: [B] } : {};
+  return { place: { ...JSON.parse(JSON.stringify({ ...place, floors: [] })), cols: R.w, rows: R.h, floors: [f], yard, stairs, ...words }, floor: f };
 }
 
 /** The floor with no building: only the yard's own pieces outside the frame (each painted once by the surround; inside the frame the
     building's painting covers them). Its walls, rooms, doors, lights and everything inside the frame are gone. */
 export function yardOnly(floor, R) {
-  return { ...floor, rooms: [], walls: [], openings: [], lights: [], roofs: [],
-    pieces: floor.pieces.filter(p => kindOf(p).outside && !inside(R, p.x + p.w / 2, p.y + p.h / 2)) };
+  /* 0.8.0: `R` may be a list of frames (a site): the ground keeps what lies outside every one of them, and on an upper floor the roofs of
+     the buildings with no floor at that height (none of them is in a frame) */
+  const Rs = Array.isArray(R) ? R : [R], out = (x, y) => !Rs.some(q => inside(q, x, y));
+  return { ...floor, rooms: [], walls: [], openings: [], lights: [], roofs: (floor.roofs ?? []).filter(r => Array.isArray(R) && out(r.x + r.w / 2, r.y + r.h / 2)),
+    pieces: floor.pieces.filter(p => kindOf(p).outside && out(p.x + p.w / 2, p.y + p.h / 2)) };
 }
 
 /** The painter's words for the surround: open ground only, in the same look and season as the building's painting. */
@@ -72,6 +101,17 @@ export function surroundPrompt(place, floor) {
     "Light: dim and even, as deep underground.",
     "Style: rich painted textures; edges are made by colour and shadow, as in a gouache or oil painting, with no drawn lines and no black ink outlines. No grid lines, no text, no labels, no border, no frame."
   ].join("\n");
+  /* 0.8.0: an upper floor of a site: the farmyard seen from a storey up, with the roofs of the buildings that have no floor this high */
+  if (floor.outside === "below") {
+    const roofs = (floor.roofs ?? []).map(r => `${r.label} exactly where the render shows it${(r.below ?? 1) > 1 ? ` (${r.below} storeys down)` : ""}`);
+    return [
+      "Repaint this top-down render as a finished, realistic painted fantasy battle map, seen straight from above with no perspective and no tilt.",
+      `It is the open air outside the upper floor of a farm, looking straight down a storey or two onto the farmyard: ${place.yard?.groundWords ?? "grass"} and dirt paths exactly where the render shows them, a little darker and softer than ground close by${roofs.length ? `, and ${roofs.join("; ")}, each a plain pitched roof of old shingles seen from above, no bigger than the render shows` : ""}.`,
+      "There is NO other building anywhere in this picture: no walls, no floor, no rooms and no furniture. Paint nothing where the render shows plain ground.",
+      "Light: soft, even daylight from straight above.",
+      "Style: rich painted textures; edges are made by colour and shadow, as in a gouache or oil painting, with no drawn lines and no black ink outlines. No grid lines, no text, no labels, no border, no frame."
+    ].join("\n");
+  }
   const counts = new Map(); for (const p of floor.pieces.filter(q => kindOf(q).outside)) counts.set(p.label, (counts.get(p.label) ?? 0) + 1);
   const outside = [...counts].map(([label, n]) => (n > 1 ? `${label} (${n} of them)` : label));
   const sw = place.yard?.season ? (place.yard.groundWords && place.yard.ground !== "grass" ? SEASON_WORDS[place.yard.season].replace(/\bgrass\b/g, "growth") : SEASON_WORDS[place.yard.season]) : null;
@@ -103,4 +143,14 @@ export function matchTone(F, G, W, H, m, s, edge) {
     for (let c = 0; c < 3; c++) F[i + c] = Math.min(255, F[i + c] * (1 + (gain[c] - 1) * t));
   }
   return gain;
+}
+
+/** 0.8.0: frame `fi` of a floor's paint record (`floors.<id>` of the place flag), ready to paint and join: its own R, photo and pad over
+    the floor's shared ground; `surround` is the picture it is laid on (the painted ground for the first frame, the last join for the next),
+    `last` whether it is the floor's last. A 0.7.1 scene's one frame (no `list`) is frame 0. Null when there is no such frame. */
+export function frameAt(fl, fi = 0) {
+  const f = fl?.frame; if (!f) return null;
+  const L = Array.isArray(f.list) && f.list.length ? f.list : [{ R: f.R, photo: f.photo, pad: f.pad }], e = L[fi];
+  if (!e) return null;
+  return { ...f, ...e, fi, count: L.length, last: fi === L.length - 1, surround: fi === 0 ? f.surround : f.base };
 }

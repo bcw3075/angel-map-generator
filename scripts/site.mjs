@@ -1,0 +1,273 @@
+/* The site (0.8.0, "More buildings"; Rhea, 2026-12-15, 9:47 AM, card "Decide how a farm's barn and other outbuildings are built": "One map,
+   all of them enterable"): a place that holds several buildings in one yard, a farmhouse with its barn and sheds first. Each building is laid
+   out, furnished and given its floors on its own, exactly as a lone building from a brief is (so everything 0.2.0 to 0.7.1 does for one
+   building still holds for each), then set down on one map with at least GAP squares of yard between any two, and the place's floors are
+   joined level by level: the site's ground floor holds every building's ground floor, its upper floor every building's upper floor, and a
+   building with no floor at that height shows as its roof far below. Every room, wall, opening, piece, light and stair carries `bld`, the
+   building it belongs to, so each is painted in its own frame (frame.mjs `framesOf`) and checked on its own.
+   The yard (0.5.1) grows to hold them: a dirt path from every outside door, round the buildings, to the approach at the bottom of the map;
+   each house's own yard pieces; and the working ground of the kind (a farm's well, cart, trough and haystack).
+   Pure logic, no Foundry globals: the unit tests run it over every brief and many layout numbers. The same brief gives the same site. */
+import { furnish } from "./furnish.mjs";
+import { carryChimneys, stairPieces, flight, boxOf, FLOOR_NAMES } from "./floors.mjs";
+import { yardPieces, landFits, landSpot } from "./yard.mjs";
+import { kindOf } from "./catalog.mjs";
+import { useZones } from "./place.mjs";
+
+/** Squares of open yard kept between any two buildings of a site (the design's "at least 3 clear squares between buildings so a fight can
+    move", plus one so each building's painting frame (SITE_MARGIN round it) never reaches its neighbour's). */
+export const GAP = 4;
+/** Squares of yard round each building in its painting frame on a site (frame.mjs). Half the gap: two frames never overlap. */
+export const SITE_MARGIN = 2;
+/** Squares of yard round the whole site, to the map's edge. */
+export const EDGE = 3;
+const ELEV = { cellar: -10, ground: 0, upper: 10, top: 20 };
+
+function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
+const hashOf = str => [...String(str)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+const r3 = v => Math.round(v * 1000) / 1000;
+const overlap = (a, b, m = 0) => a.x < b.x + b.w + m && b.x < a.x + a.w + m && a.y < b.y + b.h + m && b.y < a.y + a.h + m;
+
+/* ---------- outbuildings: one big room each (a barn's hayloft above), laid out here, furnished by furnish.mjs's purposes ----------
+   size: [short side, long side] in squares, by the site's size. `ends`: a pair of one-square leaves in the middle of each short (gable) end, so
+   a cart drives through (a barn); else one door in the middle of a long side. `loft`: a hayloft over the whole floor, reached by a steep
+   wooden stair (a barn of medium size and up). `windows`: one-square windows on the long sides. */
+export const OUTBUILDINGS = {
+  barn: { label: "the barn", short: "barn", purpose: "barn", floor: "earth", sizes: { small: [7, 9], medium: [8, 10], large: [9, 12] }, ends: true, loft: { small: false, medium: true, large: true }, windows: 2,
+    words: { humble: "timber barn", comfortable: "big timber barn on a stone footing", grand: "great stone-footed barn" } },
+  shed: { label: "the shed", short: "tool shed", purpose: "shed", floor: "earth", sizes: { small: [4, 4], medium: [4, 5], large: [4, 5] }, windows: 1,
+    words: { humble: "tool shed", comfortable: "tool and cart shed", grand: "tool and cart shed" } },
+  granary: { label: "the granary", short: "granary", purpose: "granary", floor: "planks", sizes: { small: [4, 5], medium: [5, 5], large: [5, 6] }, windows: 0,
+    words: { humble: "small granary", comfortable: "granary", grand: "stone granary" } }
+};
+
+/** One outbuilding as a shell of its own, its rooms YARD-style at (m, m): `along` "v" runs its long side up the map (its gable doors top and
+    bottom), "h" across. Returns { cols, rows, floors, stairs }. */
+export function outbuildingShell(type, size, means, along, seed, { m = 3, loft = true } = {}) {
+  const T = OUTBUILDINGS[type], [s, l] = T.sizes[size] ?? T.sizes.medium, w = along === "v" ? s : l, h = along === "v" ? l : s;
+  const room = { id: type, purpose: T.purpose, zone: "public", label: T.label, x: m, y: m, w, h, floor: T.floor };
+  const X0 = m, Y0 = m, X1 = m + w, Y1 = m + h, openings = [];
+  const pair = (o, l0, t, id, label) => { for (const k of [0, 1]) openings.push(o === "h" ? { kind: "door", a: [t + k, l0], b: [t + k + 1, l0], front: true, pair: id, label } : { kind: "door", a: [l0, t + k], b: [l0, t + k + 1], front: true, pair: id, label }); };
+  if (T.ends) {
+    /* the gable ends: the short sides */
+    if (along === "v") { const t = X0 + Math.floor((w - 2) / 2); pair("h", Y1, t, `${type}-front`, `${T.label}'s great double doors`); pair("h", Y0, t, `${type}-back`, `${T.label}'s back double doors`); }
+    else { const t = Y0 + Math.floor((h - 2) / 2); pair("v", X0, t, `${type}-front`, `${T.label}'s great double doors`); pair("v", X1, t, `${type}-back`, `${T.label}'s back double doors`); }
+  } else {
+    /* the door in the middle of the side facing down the map (the approach), or the left side of a building lying across */
+    const one = (o, l0, t) => openings.push(o === "h" ? { kind: "door", a: [t, l0], b: [t + 1, l0], front: true, label: `the door of ${T.label}` } : { kind: "door", a: [l0, t], b: [l0, t + 1], front: true, label: `the door of ${T.label}` });
+    if (along === "v") one("v", X0, Y0 + Math.floor(h / 2)); else one("h", Y1, X0 + Math.floor(w / 2));
+  }
+  /* windows: on the long sides, away from the doors and the corners */
+  const longSides = along === "v" ? [["v", X0, Y0, Y1], ["v", X1, Y0, Y1]] : [["h", Y0, X0, X1], ["h", Y1, X0, X1]];
+  const used = new Set(openings.map(o => `${o.a}|${o.b}`)), near = (a, b) => openings.some(o => [o.a, o.b].some(p => (p[0] === a[0] && p[1] === a[1]) || (p[0] === b[0] && p[1] === b[1])));
+  const rand = rng(hashOf(`${type}|${size}|${means}|${seed}`));
+  let wn = T.windows * (means === "humble" ? 1 : means === "grand" ? 2 : 1.5);
+  for (const [o, l0, t0, t1] of longSides) {
+    const n = Math.min(Math.round(wn / 2 + rand() * 0.4), Math.floor((t1 - t0 - 2) / 3));
+    for (let i = 1; i <= n; i++) { const t = t0 + Math.round(i * (t1 - t0) / (n + 1)) - (rand() < 0.5 ? 1 : 0); if (t <= t0 || t + 1 >= t1) continue;
+      const u = o === "h" ? { a: [t, l0], b: [t + 1, l0] } : { a: [l0, t], b: [l0, t + 1] };
+      if (used.has(`${u.a}|${u.b}`) || near(u.a, u.b)) continue; openings.push({ kind: "window", ...u }); used.add(`${u.a}|${u.b}`); }
+  }
+  const walls = [{ a: [X0, Y0], b: [X1, Y0], kind: "outer" }, { a: [X1, Y0], b: [X1, Y1], kind: "outer" }, { a: [X1, Y1], b: [X0, Y1], kind: "outer" }, { a: [X0, Y1], b: [X0, Y0], kind: "outer" }];
+  const shell = { cols: X1 + m, rows: Y1 + m, stairs: [], floors: [{ id: "ground", name: FLOOR_NAMES.ground, elev: 0, height: 10, outside: "yard", rooms: [room], walls, openings, pieces: [], lights: [] }] };
+  if (loft && T.loft?.[size]) {
+    /* the hayloft: the whole floor again, reached by a steep wooden stair against a long wall near the back end, rising toward the back so
+       its foot faces the barn's middle; a hay door (a window, one square) high in the front gable */
+    const f = along === "v" ? flight("v", X0, Y0 + 1, -1) : flight("h", Y0, X1 - 4, 1);
+    const [up, down] = stairPieces(f, `${type}-loft-stair`, "ground", "upper", false);
+    up.label = "a steep wooden stair up to the hayloft"; down.label = "the open hatch of the steep stair down to the barn floor, with a railing";
+    shell.floors[0].pieces.push(up);
+    const loftRoom = { ...room, id: `${type}-loft`, purpose: "loft", zone: "private", label: "the hayloft", floor: "planks" };
+    const hay = along === "v" ? { kind: "window", a: [X0 + Math.floor(w / 2), Y1], b: [X0 + Math.floor(w / 2) + 1, Y1], label: "the hay door" } : { kind: "window", a: [X0, Y0 + Math.floor(h / 2)], b: [X0, Y0 + Math.floor(h / 2) + 1], label: "the hay door" };
+    shell.floors.push({ id: "upper", name: FLOOR_NAMES.upper, elev: ELEV.upper, height: 10, outside: "below", rooms: [loftRoom], walls: walls.map(x => ({ ...x })), openings: [hay], pieces: [down], lights: [] });
+    shell.stairs.push({ id: `${type}-loft-stair`, lower: "ground", upper: "upper", ...boxOf(f) });
+  }
+  return shell;
+}
+
+/* ---------- the sites a brief can be: which buildings, by size ---------- */
+/** The buildings of each site kind: `kind` a building kind from brief.mjs (laid out by its own strips), or `out` an outbuilding above. The
+    first is the main building: it takes the brief's floors (upper, cellar) and stands at the front. */
+export const SITES = {
+  farm: {
+    small: [{ id: "house", kind: "house", size: "small" }, { id: "barn", out: "barn", size: "small" }],
+    medium: [{ id: "house", kind: "house", size: "medium" }, { id: "barn", out: "barn", size: "medium" }, { id: "shed", out: "shed", size: "medium" }],
+    large: [{ id: "house", kind: "house", size: "large" }, { id: "barn", out: "barn", size: "large" }, { id: "shed", out: "shed", size: "large" }, { id: "granary", out: "granary", size: "large" }]
+  }
+};
+/** The words a farmhouse goes by (the house's own are a village house's). */
+const FARMHOUSE = { humble: "humble farmhouse", comfortable: "comfortable farmhouse", grand: "grand farmhouse" };
+
+/** Where each building stands: the main building at the front (the bottom of the map, its front door to the approach), the barn beside it
+    across the farmyard, the smaller ones behind. Returns { at: { id: { x, y } }, cols, rows } for boxes `B` ({ id: { w, h } }). The layout
+    number mirrors it left to right. */
+function arrange(parts, B, rand) {
+  const main = parts[0].id, side = parts[1]?.id, back = parts.slice(2).map(p => p.id);
+  const yardW = GAP + 2;   /* the farmyard between the house and the barn: room for a well and a cart */
+  const frontH = Math.max(B[main].h, side ? B[side].h : 0);
+  const backW = back.reduce((a, id) => a + B[id].w, 0) + Math.max(0, back.length - 1) * GAP, backH = Math.max(0, ...back.map(id => B[id].h));
+  const frontW = B[main].w + (side ? yardW + B[side].w : 0), W = Math.max(frontW, backW), y0 = EDGE + (back.length ? backH + GAP : 0);
+  const at = {};
+  at[main] = { x: EDGE, y: y0 + frontH - B[main].h };
+  if (side) at[side] = { x: EDGE + B[main].w + yardW, y: y0 + frontH - B[side].h };
+  /* behind: spread over the width, the first behind the house */
+  let x = EDGE; for (const id of back) { at[id] = { x, y: EDGE + backH - B[id].h }; x += B[id].w + GAP; }
+  const cols = W + 2 * EDGE, rows = y0 + frontH + EDGE;
+  if (rand() < 0.5) for (const id of Object.keys(at)) at[id].x = cols - at[id].x - B[id].w;
+  return { at, cols, rows };
+}
+
+/** Everything of a building moved by (dx, dy) and named as its own: ids get the building's id in front (so two buildings' "bed" or
+    "stair-upper" never meet), and every element carries `bld`. */
+function moveInto(shell, bid, dx, dy) {
+  const P = id => (id == null ? id : `${bid}-${id}`), pt = p => [r3(p[0] + dx), r3(p[1] + dy)];
+  const floors = shell.floors.map(f => ({ ...f,
+    rooms: f.rooms.map(r => ({ ...r, id: P(r.id), x: r.x + dx, y: r.y + dy, bld: bid })),
+    walls: f.walls.map(w => ({ ...w, a: pt(w.a), b: pt(w.b), bld: bid })),
+    openings: f.openings.map(o => ({ ...o, a: pt(o.a), b: pt(o.b), bld: bid, ...(o.pair ? { pair: P(o.pair) } : {}) })),
+    pieces: f.pieces.map(p => ({ ...p, x: r3(p.x + dx), y: r3(p.y + dy), bld: bid, id: P(p.id), ...(p.on ? { on: P(p.on) } : {}), ...(p.part ? { part: P(p.part) } : {}), ...(p.group ? { group: P(p.group) } : {}), ...(p.stair ? { stair: P(p.stair) } : {}) })),
+    lights: (f.lights ?? []).map(l => ({ ...l, x: r3(l.x + dx), y: r3(l.y + dy), bld: bid, fixture: P(l.fixture) })),
+    ...(f.roofs ? { roofs: f.roofs.map(r => ({ ...r, x: r.x + dx, y: r.y + dy, bld: bid })) } : {}) }));
+  const stairs = (shell.stairs ?? []).map(s => ({ ...s, id: P(s.id), x: s.x + dx, y: s.y + dy, bld: bid }));
+  return { floors, stairs };
+}
+
+/** The box a building's ground floor covers. */
+const boxOf2 = floor => { const xs = floor.rooms.flatMap(r => [r.x, r.x + r.w]), ys = floor.rooms.flatMap(r => [r.y, r.y + r.h]);
+  return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }; };
+
+/** A site from a brief: each building built and furnished on its own (`buildOne(part)` gives a furnished place for a `kind` part, from
+    brief.mjs, so this file needs none of the strips), then set down and joined. Returns the place before its yard is dressed and before
+    any abandoned or ruin pass (brief.mjs `placeFromBrief` runs those over the whole site, as over one building). */
+export function siteShell(brief, { buildOne, words, ruin = false }) {
+  const parts = SITES[brief.kind][brief.size], rand = rng(hashOf(`${brief.kind}|${brief.size}|${brief.means}|${brief.seed}|site`));
+  /* 1. each building alone. The barn runs up the map, its great doors facing the approach */
+  const built = {};
+  for (const [i, part] of parts.entries()) {
+    if (part.kind) built[part.id] = buildOne({ kind: part.kind, size: part.size, means: brief.means, condition: brief.condition, seed: brief.seed + i * 101, upper: i === 0 ? brief.upper : 0, cellar: i === 0 ? brief.cellar : false });
+    else { const sh = outbuildingShell(part.out, part.size, brief.means, part.out === "barn" ? "v" : rand() < 0.5 ? "h" : "v", brief.seed + i * 101, { loft: !ruin });   /* a ruin's loft fell in, as its upper floors do */
+      built[part.id] = carryChimneys(furnish({ ...sh, id: `out-${part.out}-${part.size}-${brief.means}`, brief: { kind: part.out } }, { seed: brief.seed + i * 101 })); }
+  }
+  const boxes = Object.fromEntries(parts.map(p => [p.id, boxOf2(built[p.id].floors.find(f => f.id === "ground"))]));
+  const { at, cols, rows } = arrange(parts, Object.fromEntries(Object.entries(boxes).map(([k, b]) => [k, { w: b.w, h: b.h }])), rand);
+  /* 2. set each down and join the floors level by level */
+  const levels = {}, stairs = [], buildings = [], missed = [], skipped = [];
+  for (const [i, part] of parts.entries()) {
+    const b = built[part.id], bx = boxes[part.id], dx = at[part.id].x - bx.x, dy = at[part.id].y - bx.y, moved = moveInto(b, part.id, dx, dy);
+    stairs.push(...moved.stairs);
+    missed.push(...(b.furnished?.missed ?? []).map(m => `${m} (${part.id})`)); skipped.push(...(b.furnished?.skipped ?? []).map(m => `${m} (${part.id})`));
+    for (const f of moved.floors) {
+      const L = levels[f.id] ??= { id: f.id, name: f.name, elev: f.elev, height: f.height ?? 10, outside: f.outside, rooms: [], walls: [], openings: [], pieces: [], lights: [], roofs: [] };
+      L.rooms.push(...f.rooms); L.walls.push(...f.walls); L.openings.push(...f.openings); L.pieces.push(...f.pieces); L.lights.push(...f.lights); L.roofs.push(...(f.roofs ?? []));
+    }
+    const kindWords = part.kind ? (part.kind === "house" && brief.kind === "farm" ? FARMHOUSE[brief.means] : b.kind) : OUTBUILDINGS[part.out].words[brief.means];
+    buildings.push({ id: part.id, kind: kindWords, box: { x: at[part.id].x, y: at[part.id].y, w: bx.w, h: bx.h }, floors: b.floors.map(f => f.id), main: i === 0 });
+  }
+  /* 3. a building with no floor at a level shows there as its roof, a storey (or two) below */
+  for (const L of Object.values(levels)) {
+    if ((L.elev ?? 0) <= 0) { delete L.roofs; continue; }
+    for (const bd of buildings) if (!bd.floors.includes(L.id)) {
+      const top = Math.max(...bd.floors.map(id => levels[id]?.elev ?? 0).filter(e => e < L.elev));
+      L.roofs.push({ ...bd.box, label: `the roof of ${bd.id === "house" ? "the farmhouse" : OUTBUILDINGS[parts.find(p => p.id === bd.id)?.out]?.label ?? `the ${bd.id}`}`, below: Math.max(1, Math.round((L.elev - top) / 10)), bld: bd.id });
+    }
+    if (!L.roofs.length) delete L.roofs;
+  }
+  const order = ["ground", "cellar", "upper", "top"].filter(id => levels[id]);
+  const place = { schema: 2, site: brief.kind, id: `brief-${brief.kind}-${brief.size}-${brief.means}-${brief.seed}`, name: words.name, kind: words.kind, condition: words.condition,
+    cols, rows, brief, buildings, stairs, yard: { ground: "grass", paths: [] }, floors: order.map(id => levels[id]), furnished: { seed: brief.seed, missed, skipped } };
+  place.yard.paths = sitePaths(place);
+  return place;
+}
+
+/* ---------- the yard of a site ---------- */
+/** The squares just outside each outside door of the site's ground floor, with the building it belongs to. */
+function outsideDoors(place) {
+  const g = place.floors.find(f => f.id === "ground"), out = [];
+  for (const o of g.openings.filter(o => o.kind === "door")) {
+    const bd = place.buildings.find(b => b.id === o.bld)?.box; if (!bd) continue;
+    const [x0, y0] = o.a, [x1, y1] = o.b;
+    if (y0 === y1) out.push({ o, sq: [Math.min(x0, x1), y0 === bd.y ? y0 - 1 : y0], side: y0 === bd.y ? "n" : "s" });
+    else out.push({ o, sq: [x0 === bd.x ? x0 - 1 : x0, Math.min(y0, y1)], side: x0 === bd.x ? "w" : "e" });
+  }
+  return out;
+}
+/** Dirt paths: from every outside door, the shortest way round the buildings (never within a square of a wall it doesn't lead to) to the
+    approach along the bottom edge of the map, joining paths already laid where it meets them. Returned as one-square-high or -wide runs. */
+export function sitePaths(place) {
+  const cols = place.cols, rows = place.rows, k = (x, y) => `${x},${y}`;
+  const nearBld = (x, y, except) => place.buildings.some(b => b.id !== except && x >= b.box.x - 1 && x < b.box.x + b.box.w + 1 && y >= b.box.y - 1 && y < b.box.y + b.box.h + 1);
+  const inBld = (x, y) => place.buildings.some(b => x >= b.box.x && x < b.box.x + b.box.w && y >= b.box.y && y < b.box.y + b.box.h);
+  const path = new Set();
+  /* the main building's front door first, so the others join its path */
+  const doors = outsideDoors(place).sort((a, b) => (b.o.front && b.o.bld === place.buildings[0].id) - (a.o.front && a.o.bld === place.buildings[0].id) || (a.o.bld === place.buildings[0].id ? -1 : 1));
+  const seenPair = new Set();
+  for (const d of doors) {
+    if (d.o.pair) { if (seenPair.has(d.o.pair)) { path.add(k(...d.sq)); continue; } seenPair.add(d.o.pair); }
+    /* breadth first from the door's outside square; costs: a step 1, leaving the line 0.3 more (straight runs) */
+    const start = d.sq, prev = new Map([[k(...start), null]]), q = [start]; let end = null;
+    while (q.length) {
+      const [x, y] = q.shift();
+      if (y === rows - 1 || (path.size && path.has(k(x, y)))) { end = [x, y]; break; }
+      for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+        const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= cols || ny >= rows || prev.has(k(nx, ny))) continue;
+        if (inBld(nx, ny) || nearBld(nx, ny, d.o.bld)) continue;
+        prev.set(k(nx, ny), [x, y]); q.push([nx, ny]);
+      }
+    }
+    if (!end) continue;
+    for (let c = end; c; c = prev.get(k(...c))) path.add(k(...c));
+  }
+  /* as runs: each row's squares merged left to right */
+  const byRow = {}; for (const s of path) { const [x, y] = s.split(",").map(Number); (byRow[y] ??= []).push(x); }
+  const runs = [];
+  for (const [y, xs] of Object.entries(byRow)) { xs.sort((a, b) => a - b); let s0 = xs[0], prevX = xs[0];
+    for (const x of [...xs.slice(1), Infinity]) { if (x === prevX + 1) { prevX = x; continue; } runs.push({ x: s0, y: +y, w: prevX - s0 + 1, h: 1 }); s0 = x; prevX = x; } }
+  return runs;
+}
+
+/** Dresses a site's yard (ground floor only): each house's own yard pieces as a lone house's (yard.mjs, kept off the other buildings), then
+    the working ground of a farm. `kept`: lived in (the pieces whole), else broken and overgrown. */
+export function dressSite(place, land = null) {
+  const g = place.floors.find(f => f.id === "ground"), brief = place.brief, kept = place.lived ?? true;
+  landFits(place, land);
+  const boxes = place.buildings.map(b => ({ ...b.box, bld: b.id }));
+  for (const [i, bd] of place.buildings.entries()) {
+    if (!bd.main) continue;   /* the main building is a house of a kind brief.mjs knows */
+    const own = { ...g, rooms: g.rooms.filter(r => r.bld === bd.id), openings: g.openings.filter(o => o.bld === bd.id) };
+    const kind = place.brief.kind === "farm" ? "house" : place.brief.kind;
+    const { pieces, lights, ground, season } = yardPieces(place, own, { ...brief, kind }, land, { avoid: boxes.filter(b => b.bld !== bd.id), corners: i === 0 });
+    g.pieces.push(...pieces.map(p => ({ ...p, bld: bd.id }))); g.lights.push(...lights.map(l => ({ ...l, bld: bd.id })));
+    landSpot(place, land, ground, season);
+  }
+  if (place.site === "farm") farmYard(place, g, kept, boxes);
+  return place;
+}
+
+/** A farm's working ground: a well in the farmyard between the house and the barn, a water trough by the barn's great doors, a cart, a
+    haystack beside the barn, a muck heap behind it. Each is checked against the buildings (and a square round them), the paths, the
+    squares before every door and the pieces already there; a piece that fits nowhere is left out. */
+function farmYard(place, g, kept, boxes) {
+  const cols = place.cols, rows = place.rows, worn = (a, b) => (kept ? a : b);
+  const doors = outsideDoors(place).map(d => ({ x: d.sq[0] - 0.5, y: d.sq[1] - 0.5, w: 2, h: 2 }));
+  const taken = () => [...place.yard.paths, ...doors, ...g.pieces.filter(p => kindOf(p).outside || !g.rooms.some(r => overlap(p, r, -0.05)))];
+  const fits = r => r.x >= 0.3 && r.y >= 0.3 && r.x + r.w <= cols - 0.3 && r.y + r.h <= rows - 0.3 && !boxes.some(b => overlap(r, b, 0.6)) && !taken().some(t => overlap(r, t, 0.1))
+    && g.pieces.every(p => useZones(p).every(z => !overlap(r, z, 0.05))) && useZones(r).every(z => !g.pieces.some(p => overlap(z, p, 0.05)));   /* its own clear floor too (a tree's crown in a trough's) */
+  const put = (p, spots) => { for (const s of spots) { const q = { ...p, x: r3(s.x), y: r3(s.y) }; if (fits(q)) { g.pieces.push(q); return q; } } return null; };
+  const barn = place.buildings.find(b => b.id === "barn")?.box, house = place.buildings[0].box;
+  /* the farmyard: between the house and the barn, along the front */
+  const yx0 = barn ? Math.min(house.x + house.w, barn.x + barn.w) : house.x + house.w, yx1 = barn ? Math.max(house.x, barn.x) : yx0 + 4;
+  const lo = Math.min(yx0, yx1), hi = Math.max(yx0, yx1), midY = house.y + house.h / 2;
+  const grid = (w, h, cx, cy) => { const out = []; for (let dy = -3; dy <= 3; dy += 0.5) for (let dx = -3; dx <= 3; dx += 0.5) out.push({ x: cx + dx - w / 2, y: cy + dy - h / 2, d: Math.hypot(dx, dy) }); return out.sort((a, b) => a.d - b.d); };
+  put({ id: "yard-well", kind: "well", label: worn("a stone well with a wooden winch and a bucket", "an old stone well, its winch rotted away"), w: 1.4, h: 1.4, z: 3, color: "#8a847a" }, grid(1.4, 1.4, (lo + hi) / 2, midY));
+  if (barn) {
+    const front = { x: barn.x + barn.w / 2, y: barn.y + barn.h };
+    put({ id: "yard-trough", kind: "trough", label: worn("a long stone water trough for the beasts", "a dry, cracked stone trough"), w: 0.8, h: 1.8, z: 2, color: "#6f6a62", face: barn.x > house.x ? "w" : "e" },
+      grid(0.8, 1.8, barn.x > house.x ? barn.x - 1.2 : barn.x + barn.w + 1.2, barn.y + barn.h - 2.5));
+    put({ id: "yard-cart", kind: "cart", label: worn("a farm cart, its shafts down", "a broken farm cart, one wheel off"), w: 1.6, h: 2.6, z: 3, color: "#7a5636" }, grid(1.6, 2.6, (lo + hi) / 2, front.y - 4));
+    put({ id: "yard-haystack", kind: "haystack", label: worn("a tall stack of hay", "a rotted, blackened heap of old hay"), w: 2.2, h: 2.2, z: 7, color: "#c8a85a" },
+      grid(2.2, 2.2, barn.x > house.x ? barn.x + barn.w + 1.6 : barn.x - 1.6, barn.y + 2));
+    put({ id: "yard-muck", kind: "muck", label: worn("a steaming muck heap", "an old, grassed-over muck heap"), w: 1.6, h: 1.4, z: 1.5, color: "#5a4632" },
+      grid(1.6, 1.4, barn.x + barn.w / 2, barn.y - 1.4));
+  }
+  return g;
+}

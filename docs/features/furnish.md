@@ -37,6 +37,9 @@ New purposes: a burial chamber (a sarcophagus with a candle, wall niches, an urn
 ## How it works, 0.7.1
 - A piece the shell placed by hand (`keep`) under a step's id stands for that step: the step isn't placed again and its candle still comes (a chapel's altar placed with its steps, crypt.md). The chapel's pews moved to crypt.md (placed with the steps, in rows facing the altar).
 
+## How it works, 0.8.0
+Purposes for the farm (site.md): **barn** (the first stall is its anchor, two more stalls, hay, a feed bin and tack along the walls, plough and grain sacks in the middle), **loft** (hay bales and sacks), **shed** and **granary**. The catalogue gains stall, hay, bales, plough, barrow, bin, and outside a well, cart, haystack and muck heap.
+
 ## Checks
 - (fu-1) {unit} Each of the three shells furnished with layout numbers 1 to 12: no problems, nothing missed or left out, every room crossable to every door and piece, every room's whole list there, every light on its fixture, unique ids, every kind in the catalogue; the same number gives the same layout.
 - (fu-2) {unit} Pieces sit where their room keeps them, over six layout numbers: the forge has its chimney, the anvil is a step from the forge, the bellows at the forge; the shop counter faces the front door with shelves behind it; the bedside table is beside the bed.
