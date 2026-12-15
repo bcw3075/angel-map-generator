@@ -8,6 +8,21 @@ export const SCHEMA = 2;   /* 2 (0.1.1): pieces carry kind, id and face; doors a
 export const SQ_FT = 5;
 /** Wall thickness in feet, by kind (render.mjs builds them so; stairs.mjs keeps its laid-on close-ups off them, 0.4.2). */
 export const WALL_T = { outer: 1.4, inner: 0.9 };
+/** Wall height in feet, by kind (render.mjs draws them so). */
+export const WALL_H = { outer: 9, inner: 8 };
+/** 0.8.0 (MG-24; Rhea, 2026-12-15, 9:47 AM, "See over the low ones"): a ruin's standing wall drawn lower than this (feet) stops movement
+    but is seen over and gives cover; a taller one blocks sight. */
+export const LOW_WALL_FT = 5;
+
+function rngOf(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
+const hashStr = str => [...String(str)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+/** A wall segment's drawn height in feet: full on a whole building; a ruin's standing wall broken off at its own seeded height
+    (0.7.0: fallen 0.5 to 0.85 of full, crumbling 0.6 to 0.95). The one number the photograph and the writer share (MG-24). */
+export function wallHeight(floor, s) {
+  const full = WALL_H[s.kind] ?? 8;
+  if (!floor.ruin) return full;
+  return full * ((floor.ruin === "fallen" ? 0.5 : 0.6) + rngOf(hashStr(`${s.a}|${s.b}`))() * 0.35);
+}
 
 const r2 = v => Math.round(v * 1000) / 1000;
 const key = (x, y) => `${r2(x)},${r2(y)}`;
@@ -311,6 +326,10 @@ export function foundryWalls(floor, { px, ox, oy, S, scope, gen, visioner = "pf2
     /* a window blocks movement and sound but not sight. It stops light too (0.5.0): a hearth's 40 ft of dim light shone out of the windows
        as long pale beams across the yard at night (0.4.2's night sample); Foundry's global light, the daylight, ignores walls anyway */
     if (s.type === "window") return { c, move: M.NORMAL, sight: E.NONE, light: E.NORMAL, sound: E.LIMITED, ...f };
+    /* 0.8.0 (MG-24): a ruin's standing wall broken off below LOW_WALL_FT stops movement, is seen over and gives standard cover (Visioner's
+       coverOverride with provideCover: a wall that blocks only movement gives no cover without it) */
+    if (s.type === "wall" && floor.ruin && wallHeight(floor, s) < LOW_WALL_FT) return { c, move: M.NORMAL, sight: E.NONE, light: E.NONE, sound: E.NONE,
+      flags: { [scope]: { gen, part: "low" }, [visioner]: { coverOverride: "standard", provideCover: true } } };
     return { c, move: M.NORMAL, sight: E.NORMAL, light: E.NORMAL, sound: E.NORMAL, ...f };
   });
 }

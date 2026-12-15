@@ -5,10 +5,9 @@
    a pane and a patch of daylight; each piece is shaped and drawn so it reads as what it is; every light has its fixture; and the picture is
    padded to the image model's ratio. Runs in any browser with WebGL; no Foundry globals, so the render test runs it as is. */
 import * as T from "./vendor/three.mjs";
-import { segments, SQ_FT, WALL_T, roomAt, padTo, same } from "./place.mjs";
+import { segments, SQ_FT, WALL_T, WALL_H, wallHeight, roomAt, padTo, same } from "./place.mjs";
 import { kindOf } from "./catalog.mjs";
 
-const WALL_H = { outer: 9, inner: 8 };   /* feet; WALL_T is in place.mjs */
 const COLORS = { grass: "#7f9d55", path: "#9b8462", earth: "#8a7558", deepEarth: "#4a3c2e", roof: "#6d5a4a", planks: "#9a6b3f", stone: "#8c8a85",
   wallTop: "#c9c1b4",
   /* 0.5.2: the yard's ground by the land (yard.mjs GROUND) */
@@ -241,7 +240,8 @@ export function buildScene(place, floor, doc = globalThis.document) {
     const ax = s.a[0] * F, az = s.a[1] * F, bx = s.b[0] * F, bz = s.b[1] * F, len = Math.hypot(bx - ax, bz - az), horiz = Math.abs(bz - az) < 1e-6;
     const t = WALL_T[s.kind] ?? 1, cx = (ax + bx) / 2, cz = (az + bz) / 2, rs = rng(hashOf(`${s.a}|${s.b}`));
     /* 0.7.0: a ruin's standing walls are broken off at the top, each stretch at its own height */
-    const h = (WALL_H[s.kind] ?? 8) * (floor.ruin ? (floor.ruin === "fallen" ? 0.5 : 0.6) + rs() * 0.35 : 1);
+    /* 0.8.0 (MG-24): the height is place.mjs `wallHeight`, the same number the writer reads; the stream's first number is that height's */
+    const h = wallHeight(floor, s); if (floor.ruin) rs();
     const along = (L, across, y, hh, m, opts) => scene.add(box(horiz ? L : across, hh, horiz ? across : L, m, cx, y, cz, opts));
     if (s.type === "wall") {
       /* solid walls run a half thickness past their ends so corners close, except at a doorway: 0.3.1 (Rhea, 2026-12-08, 9:58 PM, "make sure

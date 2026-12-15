@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { doorColour, DOOR_FALLBACK } from "../../scripts/doors.mjs";
-import { forPainter, standing, testSmithy, segments, problems, foundryWalls, foundryLights, paintPrompt, aspectOf, wallOf, placementProblems, deadSpace, whereIn, padTo, useZones, fixPrompt, roomInventory, DOOR_TEXTURE, roomAt, PROMPT_MAX } from "../../scripts/place.mjs";
+import { wallHeight, LOW_WALL_FT, WALL_H, forPainter, standing, testSmithy, segments, problems, foundryWalls, foundryLights, paintPrompt, aspectOf, wallOf, placementProblems, deadSpace, whereIn, padTo, useZones, fixPrompt, roomInventory, DOOR_TEXTURE, roomAt, PROMPT_MAX } from "../../scripts/place.mjs";
 import { bareSquares, judgePixels, needsRepaint, bareWords, fixSpots, SAMPLE, LIMITS, lookPrompt, judgeLook, lookSpots, LOOK, pieceNamed, changedPieces, CHANGE } from "../../scripts/check.mjs";
 import { stageOf, doneWords, EXPECT } from "../../scripts/progress.mjs";
 import { KINDS, kindOf } from "../../scripts/catalog.mjs";
@@ -1113,5 +1113,20 @@ t("cr-4 describe-it names crypts, ruins and the way in, and reads an entrance on
   assert.equal(c.values.entrance, "none"); assert.equal(c.values.condition, "defiled");
   assert.ok(readAnswer({ kind: "crypt", size: "small", upper: 0, cellar: false }).unread.includes("entrance"));
   assert.equal(readAnswer({ kind: "house", entrance: "none", upper: 0, cellar: false }).values.entrance, undefined);
+});
+t("ru-7 (MG-24) a ruin's standing wall below 5 ft stops movement, is seen over and gives standard cover; a taller one blocks sight; a whole building has no low wall", () => {
+  let low = 0, high = 0;
+  for (const kind of ["house", "smithy", "shop"]) for (const condition of ["crumbling", "fallen"]) for (const seed of [1, 2, 3]) {
+    const g = placeFromBrief({ kind, size: "medium", means: "humble", condition, seed }).floors[0];
+    const ws = foundryWalls(g, { px: 100, ox: 0, oy: 0, S, scope: "mod", gen: "ground" }), segs = segments(g).filter(x => x.type !== "gap");
+    assert.equal(ws.length, segs.length);
+    segs.forEach((sg, i) => { if (sg.type !== "wall") return; const w = ws[i], h = wallHeight(g, sg);
+      assert.ok(h <= WALL_H[sg.kind] && h >= WALL_H[sg.kind] * 0.5 - 1e-9);
+      if (h < LOW_WALL_FT) { low++; assert.equal(w.flags.mod.part, "low"); assert.ok(w.move === 20 && w.sight === 0 && w.light === 0 && w.sound === 0); assert.equal(w.flags["pf2e-visioner"].coverOverride, "standard"); assert.equal(w.flags["pf2e-visioner"].provideCover, true); }
+      else { high++; assert.equal(w.flags.mod.part, "wall"); assert.equal(w.sight, 20); } });
+  }
+  assert.ok(low > 0 && high > 0, `low ${low}, high ${high}`);
+  const k = placeFromBrief({ kind: "house", size: "medium", means: "humble", condition: "kept", seed: 1 }).floors[0];
+  assert.ok(foundryWalls(k, { px: 100, ox: 0, oy: 0, S, scope: "mod", gen: "ground" }).every(w => w.flags.mod.part !== "low"));
 });
 console.log(`unit: ${n} passed`);
