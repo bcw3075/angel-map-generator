@@ -28,8 +28,11 @@ Rubble, sarcophagi, altars and pews are difficult terrain; statues, pillars and 
 ## How it works, 0.8.0
 The farm's pieces: stalls, bales, the plough, barrow, feed bin, well, cart and muck heap slow (all but the muck heap give cover); a hay stack in the barn and the haystack in the yard block.
 
+The five kinds' pieces: a bar, bunks, the millstones and hopper, a race, a font, a hitching rail and a carriage slow; the gears and the water wheel block. A millrace lies flat but its running water is difficult terrain, so it slows and gives no cover (`NO_COVER`).
+
 ## Checks
-- (fi-1) {unit} Every catalogue kind's part: tall kinds block, flat, hung, on-a-surface and walk kinds get nothing, the small clutter nothing; a thin rack stops no movement, a wardrobe does; a small barrel gives lesser cover, a shrub none.
+- (bk-5) {unit} The race slows, the wheel and the gears block, and every new kind is in the catalogue.
+- (fi-1) {unit} Every catalogue kind's part: tall kinds block, flat, hung, on-a-surface and walk kinds get nothing (but a millrace, which slows), the small clutter nothing; a thin rack stops no movement, a wardrobe does; a small barrel gives lesser cover, a shrub none.
 - (fi-2) {unit} The squares a low piece slows (a table, a bed, a barrel in one square and across four, a fence, a piece at the map's edge) and their rectangles.
 - (fi-3) {unit} Foundry walls and the region: block rings move 20, sight and light limited, sound none, standard cover; low rings block nothing and carry the cover; a round piece eight sides; whole pixels; the region on its level and elevation with walk and travel 2; none on a floor with nothing low.
 - (fi-4) {unit} Trunks by size: none, limited, solid; lesser and standard cover; a tree with no size.

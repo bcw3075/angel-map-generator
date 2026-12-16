@@ -28,6 +28,8 @@ Claude's reading learns the crypt (its sizes in words, the tomb words by means),
 ## How it works, 0.8.0
 The farm is offered as `"farm"`, with its buildings by size in words and a note that its floors are the main house's; the kind rule sends a farm, farmstead, homestead or a farmhouse with its barn there, and a farmhouse on its own to `"house"`.
 
+The five kinds are offered with their rooms by size (`b.rooms`) and a rule each: an inn, tavern or roadhouse is `"inn"`; a manor, hall or great house `"manor"`; a temple, chapel, shrine or church `"temple"`; a watchtower or guard tower `"tower"`; a mill `"mill"` with `power` ("water" or "wind", read only for a mill: `readAnswer` marks it unread when missing). The floors rule says which kinds keep their own floors.
+
 ## Checks
 - (dc-1) {unit} The prompt names every kind, size, means and condition; an answer fills only values the form has (case ignored), names the rest, and refuses no building, an unknown kind, a fixed test building and a non-object.
 - (dc-2) {live} As Angel in PF2 Test, plain words typed in the dialog fill the four choices sensibly within seconds, with a short note when they ask for something the form can't do; Build then builds from the filled form.
