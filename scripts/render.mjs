@@ -128,7 +128,10 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       disc(cx, cy, R * 0.9, shade(col, 0.75)); for (let i = 0; i < 22; i++) { const a = r() * Math.PI * 2, d = r() * R * 0.6; disc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, R * (0.22 + r() * 0.14), r() > .5 ? col : shade(col, 1.25)); }
       break; }
     /* Fable review 3: a windmill's sails edge-on, a lattice of stock and frames */
-    case "sails": { g.clearRect(0, 0, W, H); rect(0, H * 0.4, W, H * 0.2, shade(col, 0.6)); for (let x = 0; x < W; x += n * 0.35) rect(x, 0, n * 0.06, H, shade(col, 0.8)); rect(0, 0, W, H * 0.12, col); rect(0, H * 0.88, W, H * 0.12, col); break; }
+    case "sails": { g.clearRect(0, 0, W, H);
+      if (W >= H) { rect(0, H * 0.4, W, H * 0.2, shade(col, 0.6)); for (let x = 0; x < W; x += n * 0.35) rect(x, 0, n * 0.06, H, shade(col, 0.8)); rect(0, 0, W, H * 0.12, col); rect(0, H * 0.88, W, H * 0.12, col); }
+      else { rect(W * 0.4, 0, W * 0.2, H, shade(col, 0.6)); for (let y = 0; y < H; y += n * 0.35) rect(0, y, W, n * 0.06, shade(col, 0.8)); rect(0, 0, W * 0.12, H, col); rect(W * 0.88, 0, W * 0.12, H, col); }   /* Fable review 4: on a side face */
+      break; }
     /* Fable review 2: a pigsty, trodden mud inside a low rail fence */
     case "pen": { rect(0, 0, W, H, "#6a5440"); const t = n * 0.12, c2 = shade(col, 1.1); rect(0, 0, W, t, c2); rect(0, H - t, W, t, c2); rect(0, 0, t, H, c2); rect(W - t, 0, t, H, c2); break; }
     case "fence": { rect(0, 0, W, H, shade(col, 0.8)); for (let x = 0; x < W; x += n * 0.25) rect(x, 0, n * 0.1, H, shade(col, 1.15)); break; }

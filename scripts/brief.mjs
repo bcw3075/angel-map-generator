@@ -32,7 +32,7 @@ export const ROOMS = {
   kitchen:  { zone: "service",  area: [25, 40], min: 5, floor: "stone",  windows: 3, hearth: 2.2, label: "the kitchen" },
   store:    { zone: "service",  area: [16, 30], min: 4, floor: "stone",  windows: 0, dead: true, label: "the storeroom" },
   bedroom:  { zone: "private",  area: [25, 36], min: 5, floor: "planks", windows: 3, dead: true, label: "the bedroom" },
-  corridor: { zone: "corridor", floor: "planks", windows: 0, label: "the hallway" },
+  corridor: { zone: "corridor", floor: "planks", windows: 1, label: "the hallway" },   /* Fable review 4: a long hallway has a window at its end where it reaches an outside wall */
   /* 0.4.0: under the building (floors.mjs); no windows, earth beyond its walls */
   cellar:   { zone: "service",  area: [16, 260], min: 3, floor: "stone", windows: 0, label: "the cellar" },
   /* 0.7.0: a crypt's rooms (crypt.mjs lays them out itself; these give the brief's checks their shapes) */
@@ -132,7 +132,9 @@ export const BUILDINGS = {
     sizes: {
       small: { front: ["greathall", "parlour"], back: ["kitchen", "store", "study"] },
       medium: { front: ["dining", "entrance", "greathall"], hall: true, back: ["kitchen", "store", { purpose: "bedroom", kit: "servants", label: "the servants' room" }, "study", { purpose: "parlour", zone: "private" }] },
-      large: { front: ["dining", "entrance", "greathall"], hall: true, back: ["kitchen", "store", { purpose: "bedroom", kit: "servants", label: "the servants' room" }, "study", { purpose: "parlour", zone: "private" }] }
+      /* Fable review 4 (a great manor no bigger than a medium one, three servants' cots everywhere): bigger rooms throughout (a bigger
+         house above), and a bigger servants' room */
+      large: { front: [{ purpose: "dining", area: [52, 64] }, { purpose: "entrance", area: [24, 32] }, { purpose: "greathall", area: [100, 126] }], hall: true, back: [{ purpose: "kitchen", area: [38, 50] }, "store", { purpose: "bedroom", kit: "servants", label: "the servants' room", area: [36, 48] }, { purpose: "study", area: [30, 40] }, { purpose: "parlour", zone: "private", area: [52, 64] }] }
     }
   },
   temple: {
@@ -585,6 +587,8 @@ export function shellFromBrief(input) {
     const rate = ROOMS[r.purpose].windows; if (!rate) continue;
     const area = r.w * r.h; let want = Math.max(rate >= 4 ? 2 : 1, ROOMS[r.purpose].minWindows ?? 0, Math.round(rate * mul * area / 100));   /* Fable review 3: a mill floor at least 3 */
     const ss = outer(r).filter(s => s.t1 - s.t0 >= 3);
+    /* Fable review 4: a hallway's light is the window in its end wall (two squares wide, so the corner rule gives way) */
+    if (r.purpose === "corridor") { for (const s of outer(r).filter(s => s.t1 - s.t0 === 2)) for (const t of [s.t0, s.t0 + 1]) if (want > 0 && ops.free(s.o, s.l, t, 1, "window")) { ops.add(s.o, s.l, t, 1, { kind: "window" }); want--; } continue; }
     if (r.purpose === "shop") {   /* the shop front: windows on both sides of the double door */
       const s = ss.find(x => x.side === "s");
       if (s) { const dt = ops.list.filter(o => o.front && o.pair === `${r.id}-front` && o.a[1] === s.l && o.b[1] === s.l).map(o => Math.min(o.a[0], o.b[0]));
@@ -727,9 +731,14 @@ export function aged(label, kind) {
   if (/\bchest of (?!drawers)/.test(t)) return `${t.replace(/chest of /, "chest of mouldered ")}, its lid hanging open`;
   if (/chest of drawers/.test(t)) return `${t}, its drawers hanging open`;
   if (/\bchest\b/.test(t)) return `${t}, its lid hanging open, nothing left inside`;
-  if (kind === "bed" || kind === "bunk") return `${t}, its bedding mouldered away`;
+  /* Fable review 4: "a sturdy bed with a wool blanket, its bedding mouldered away" said both; an abandoned post was looted of its arms */
+  if (kind === "bed" || kind === "bunk") return `${t.replace(/ with (a|an|the) [^,]*(blanket|quilt|mattress|cover)[^,]*/, "")}, its bedding mouldered away`;
+  if (kind === "rack" && /spears|halberds|crossbows|sword|weapons|bills/.test(t)) return "an empty weapon rack, one broken spear shaft left in it";
+  if (kind === "statue" && /mail|armour|jack/.test(t)) return "an empty armour stand, cobwebbed";
+  if ((kind === "stool" || kind === "chair") && !/,/.test(t)) return `${t}, grey with dust`;
   if (kind === "rack" && /spears|halberds|crossbows|sword|weapons|bills/.test(t)) return `${t}, rusted and cobwebbed`;
-  if (kind === "pegs" && /mail|cloaks|coats|aprons/.test(t)) return `${t}, the cloth rotted and the mail rusted`;
+  if (kind === "pegs" && /mail/.test(t)) return "bare wall pegs, one rotted cloak still hanging";   /* Fable review 4: the mail was taken */
+  if (kind === "pegs" && /cloaks|coats|aprons/.test(t)) return `${t}, the cloth rotted`;
   if (kind === "barrel" && /water/.test(t)) return /^(an?|the) /.test(t) ? t.replace(/^an? /, "an empty, dried-out ").replace(/^the /, "the empty, dried-out ") : `empty, dried-out ${t}`;
   if (kind === "statue" && /mail|armour|jack/.test(t)) return `${t}, rusted and cobwebbed`;
   /* Fable review 2: an abandoned tower's banner, its shields and stores; a coach no longer polished */

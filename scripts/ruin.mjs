@@ -48,7 +48,8 @@ export function ruinPlace(place, level, seed = 1) {
   const rand = rng(hashOf(`${place.id}|ruin|${level}|${seed}`));
   for (const f of place.floors) {
     /* every door is gone: its doorway stands empty (a pair of leaves, two empty squares side by side) */
-    for (const o of f.openings) if (o.kind === "door") { o.kind = "gap"; o.was = "door"; }
+    /* Fable review 4: named as the empty doorway it is ("the front door" read as a door still standing) */
+    for (const o of f.openings) if (o.kind === "door") { o.kind = "gap"; o.was = "door"; if (o.label) o.label = `${o.label.replace(/\b(double )?doors\b/, "doorway").replace(/\bdoor\b/, "doorway")}, its door long gone`; }
     wreck(f, R, rand);
     if ((f.elev ?? 0) === 0) breakWalls(f, R, level, rand);
     if ((f.elev ?? 0) === 0) rubble(f, R, level, rand, place);
@@ -128,12 +129,14 @@ function wreck(f, R, rand) {
     if (ROTTED.has(p.kind) || p.on || p.part) continue;
     if (rand() < R.keep) keep.add(p);
   }
+  const WOODEN_YARD = new Set(["privy", "coop", "seat", "cart", "rail", "sty", "bench"]);
   for (const p of f.pieces) {
     if (!keep.has(p)) continue;
     const q = { ...p };
     delete q.surface; delete q.glow;
     if (MASONRY.has(q.kind)) q.label = `${(q.label ?? q.kind).replace(/ with .*$/, "").replace(/, cold$/, "")}, cold, cracked and weathered`;
-    else if (!q.stair && q.kind !== "stairs" && q.kind !== "stairwell" && !kindOf(q).outside && !q.fallen) q.label = `the rotted, broken wreck of ${(q.label ?? q.kind).replace(/, polished/, "").replace(/^the /, "a ").replace(/\b(spare|new|fresh|clean) /, "")}`;   /* Fable review 3: no "wreck of a spare chair" */
+    else if (!q.stair && q.kind !== "stairs" && q.kind !== "stairwell" && !kindOf(q).outside && !q.fallen) q.label = `the rotted, broken wreck of ${(q.label ?? q.kind).replace(/, polished/, "").replace(/^the /, "a ").replace(/\b(spare|new|fresh|clean) /, "").replace(/ with .*$/, "").replace(/, .*$/, "")}`;   /* Fable review 3: no "wreck of a spare chair"; review 4: nor its straw */
+    else if (kindOf(q).outside && WOODEN_YARD.has(q.kind) && !/stone/.test(q.label ?? "")) { const base = (q.label ?? q.kind).replace(/^(an?|the) /, "").replace(/\b(rotted|rotting|leaning|broken|empty|old)[, ]+/g, "").replace(/, .*$/, ""); q.label = `the collapsed, rotted remains of ${/^[aeiou]/.test(base) ? "an" : "a"} ${base}`; }   /* review 4: no wooden privy left standing in a ruin */
     out.push(q);
   }
   f.pieces = out;

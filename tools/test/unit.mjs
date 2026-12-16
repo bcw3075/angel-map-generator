@@ -417,7 +417,8 @@ t("br-3 rooms by purpose: zones, doors by privacy, the back door, windows on out
     /* windows: never at a room's corner square, never touching a door */
     for (const o of f.openings.filter(o => o.kind === "window")) {
       const r = roomsOf(o)[0], along = o.a[1] === o.b[1] ? [Math.min(o.a[0], o.b[0]) - r.x, r.w] : [Math.min(o.a[1], o.b[1]) - r.y, r.h];
-      assert.ok(along[0] >= 1 && along[0] <= along[1] - 2, `${tag}: a window at ${o.a} sits at a corner of ${r.label}`);
+      /* Fable review 4: a hallway's two-square end wall takes its window, corner or no */
+      if (!(r.purpose === "corridor" && along[1] === 2)) assert.ok(along[0] >= 1 && along[0] <= along[1] - 2, `${tag}: a window at ${o.a} sits at a corner of ${r.label}`);
       assert.ok(!doors.some(d => [d.a, d.b].some(p => [o.a, o.b].some(q => p[0] === q[0] && p[1] === q[1]))), `${tag}: a window at ${o.a} touches a door`);
     }
   });
@@ -1416,7 +1417,7 @@ t("bk-8 Fable review 2's rules: a privy for a tower and a priest's temple, the i
     }
   }
 });
-t("fr-3 Fable review 3's rules: the service doors, a large tower's watch, a windmill's sails, every farm's garden and muck heap and children's room, servants' and grooms' beds, mill windows, an abandoned tower's words, an inn's drink store, the temple's and the miller's privy", () => {
+t("fv-3 Fable review 3's rules: the service doors, a large tower's watch, a windmill's sails, every farm's garden and muck heap and children's room, servants' and grooms' beds, mill windows, an abandoned tower's words, an inn's drink store, the temple's and the miller's privy", () => {
   const roomAt = (f, o) => f.rooms.filter(r => openingSquares(o).some(q => q.x + 0.5 >= r.x && q.x + 0.5 < r.x + r.w && q.y + 0.5 >= r.y && q.y + 0.5 < r.y + r.h));
   const bunks = {};
   for (const kind of ["tower", "temple", "inn", "manor", "farm", "mill"]) for (const size of Object.keys(BSIZES)) for (const means of Object.keys(BMEANS)) for (const seed of [1, 2]) {
@@ -1450,5 +1451,28 @@ t("fr-3 Fable review 3's rules: the service doors, a large tower's watch, a wind
   for (const k of Object.keys(bunks)) if (k.startsWith("large|")) assert.ok(bunks[k] > bunks[k.replace("large", "medium")], `tower ${k}: ${bunks[k]} sleepers against the medium's ${bunks[k.replace("large", "medium")]}`);
   const ab = placeFromBrief({ kind: "tower", size: "large", means: "comfortable", condition: "abandoned", seed: 1 }), al = ab.floors.flatMap(f => f.pieces.map(q => q.label ?? "")).join("\n");
   assert.ok(!/coals for warmth, cold|maps of the roads pinned|^a stack of firewood$|^a strongbox for the watch's pay$/m.test(al), "the abandoned tower's words are aged");
+});
+t("fv-4 Fable review 4's rules: a windmill's sails on a face with no door, a guest bed and a half for every guest room, no two rooms of one name, a manor's privy off its garden door, a farm's hands and beasts, a temple privy off the sanctuary's axis, no well at a lone mill, warmth in every bunk room, a ruin's doorways named as doorways", () => {
+  const wood = { n: 0, got: 0 };
+  for (const kind of ["mill", "inn", "manor", "farm", "temple", "tower"]) for (const size of Object.keys(BSIZES)) for (const means of Object.keys(BMEANS)) for (const seed of [1, 2]) {
+    const b = { kind, size, means, condition: "kept", seed, upper: kind === "inn" ? 2 : undefined, ...(kind === "mill" ? { power: seed === 1 ? "water" : "wind" } : {}) }, p = placeFromBrief(b), tag = JSON.stringify(b), g = p.floors[0];
+    const all = p.floors.flatMap(f => f.pieces), names = p.floors.flatMap(f => f.rooms.filter(r => r.purpose !== "corridor").map(r => `${r.bld ?? ""}|${r.label}`));
+    assert.equal(new Set(names).size, names.length, `${tag}: two rooms of one name`);
+    if (kind === "mill") {
+      const sails = g.pieces.find(q => q.id === "yard-sails");
+      if (sails) assert.ok(!g.openings.some(o => o.kind === "door" && o.bld === p.buildings[0].id && openingSquares(o).some(q => q.x < sails.x + sails.w + 0.5 && q.x + q.w > sails.x - 0.5 && q.y < sails.y + sails.h + 0.5 && q.y + q.h > sails.y - 0.5)), `${tag}: no door under the sails`);
+      if (!p.buildings.some(x => x.id === "house")) assert.ok(!g.pieces.some(q => q.id === "yard-well"), `${tag}: no well at a lone mill`);
+      else { wood.n++; if (g.pieces.some(q => /^yard-house-woodpile/.test(q.id))) wood.got++; }
+    }
+    if (kind === "inn") { const rooms = p.floors.flatMap(f => f.rooms.filter(r => r.kit === "guestroom")), beds = all.filter(q => q.kind === "bed" && /guest|companion|truckle/.test(q.label ?? "")).length; assert.ok(beds >= rooms.length * 1.5, `${tag}: ${beds} beds for ${rooms.length} guest rooms`); }
+    if (kind === "manor") { const pv = g.pieces.find(q => q.id === "yard-privy"); if (pv) for (const o of g.openings.filter(o => o.garden)) assert.ok(Math.hypot(pv.x + 0.6 - (o.a[0] + o.b[0]) / 2, pv.y + 0.6 - (o.a[1] + o.b[1]) / 2) >= 6, `${tag}: the privy off the garden door`); }
+    if (kind === "farm" && size === "large") assert.ok(g.pieces.filter(q => q.kind === "stall").length >= 6, `${tag}: a large farm's beasts`);
+    if (kind === "temple") { const sc = g.rooms.find(r => r.purpose === "sanctuary"), pv = g.pieces.find(q => q.id === "yard-privy"); if (sc && pv) assert.ok(Math.abs(pv.x + 0.6 - sc.x - sc.w / 2) >= 3, `${tag}: the privy off the altar's axis`); }
+    if (kind === "tower") for (const f of p.floors) for (const r of f.rooms.filter(r => r.purpose === "bunkroom")) assert.ok(f.pieces.some(q => q.kind === "brazier" && q.x >= r.x && q.x <= r.x + r.w && q.y >= r.y && q.y <= r.y + r.h), `${tag}: a brazier in the bunk room`);
+  }
+  assert.ok(wood.got >= wood.n * 0.75, `the miller's firewood by his house in ${wood.got} of ${wood.n} mills (a tight back yard may have no room)`);
+  const ru = placeFromBrief({ kind: "manor", size: "medium", means: "comfortable", condition: "crumbling", seed: 1 });
+  assert.ok(ru.floors[0].openings.filter(o => o.kind === "gap" && o.label).every(o => /doorway/.test(o.label)), "a ruin's doorways are named so");
+  assert.ok(!ru.floors[0].pieces.some(q => /wreck of .* with /.test(q.label ?? "")), "a wreck keeps no straw");
 });
 console.log(`unit: ${n} passed`);

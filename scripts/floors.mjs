@@ -176,7 +176,7 @@ function upperWindows(rooms, means, reserved, doors) {
 }
 
 /** Lays out one upper floor on footprint U with its landing band (o, c0) and the stairs that arrive (`arrive`) and leave (`leave`). */
-export function upperFloor(id, U, o, c0, arrive, leave, { means, purposes, rand, reserved, roof, upWord, upKit, master, farm, staff }) {
+export function upperFloor(id, U, o, c0, arrive, leave, { means, purposes, rand, reserved, roof, upWord, upKit, master, farm, staff, from = 0 }) {
   const [a0, a1, u0, u1] = o === "h" ? [U.x, U.x + U.w, U.y, U.y + U.h] : [U.y, U.y + U.h, U.x, U.x + U.w];
   const rect = (t0, t1, s0, s1) => (o === "h" ? { x: t0, y: s0, w: t1 - t0, h: s1 - s0 } : { x: s0, y: t0, w: s1 - s0, h: t1 - t0 });
   const hall = { id: id === "top" ? "top-landing" : "landing", purpose: "corridor", zone: "corridor", label: id === "top" ? "the top landing" : "the landing", ...rect(a0, a1, c0, c0 + 2), floor: "planks" };
@@ -196,21 +196,27 @@ export function upperFloor(id, U, o, c0, arrive, leave, { means, purposes, rand,
   const storeAt = new Set(sideRooms.filter(small));
   if (sideRooms.length >= 4 && !storeAt.size) storeAt.add(order[0]);
   if (purposes === "shop" && !storeAt.size && sideRooms.length >= 2) storeAt.add(order[0]);   /* the shop's stock upstairs */
-  let nb = 0, ns = 0;
+  let nb = from, ns = 0;   /* Fable review 4: a second floor of guest rooms numbers on from the first's (no two "first guest rooms") */
   const nb0 = sideRooms.filter(r => !storeAt.has(r)).length, ns0 = storeAt.size;
-  const ORD = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"];
+  const ORD = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth", "twentieth"];
   /* 0.8.0 (Fable review 1): a manor's biggest bedroom on its first upper floor is the master bedchamber */
   const masterAt = master && id === "upper" ? [...sideRooms].filter(r => !storeAt.has(r)).sort((p, q) => q.w * q.h - p.w * p.h)[0] : null;
   /* Fable review 2 (a farmhouse's two 60-by-35-foot bedrooms, one bed each): a family's first big upstairs room is the children's room */
-  const kidsAt = !upWord && !(upKit && upKit !== "bedroom") ? [...sideRooms].sort((p, q) => q.w * q.h - p.w * p.h).find(r => !storeAt.has(r) && r !== masterAt && r.w * r.h >= (farm ? 20 : 60)) : null;   /* a farm family has children, whatever the rooms' size */
+  /* a farm family has children, whatever the rooms' size; Fable review 4 (a 60-by-35-foot room for four small beds): a farmhouse's is the
+     biggest bedroom of 45 squares or less, else its smallest */
+  const kidsOk = r => !storeAt.has(r) && r !== masterAt, area = r => r.w * r.h;
+  const kidsAt = upWord || (upKit && upKit !== "bedroom") ? null : farm
+    ? ([...sideRooms].filter(r => kidsOk(r) && area(r) >= 20 && area(r) <= 45).sort((p, q) => area(q) - area(p))[0] ?? [...sideRooms].filter(r => kidsOk(r) && area(r) >= 20).sort((p, q) => area(p) - area(q))[0] ?? null)
+    : [...sideRooms].sort((p, q) => area(q) - area(p)).find(r => kidsOk(r) && area(r) >= 60) ?? null;
   /* Fable review 3: a farmhouse's second big upstairs room sleeps the farmhands */
-  const handsAt = farm && kidsAt ? sideRooms.find(r => !storeAt.has(r) && r !== masterAt && r !== kidsAt && r.w * r.h >= 60) : null;
+  /* Fable review 4: and in a farmhouse of four bedrooms or more upstairs the biggest of the rest, whatever its size (a large farm's hands) */
+  const handsAt = farm && kidsAt ? [...sideRooms].sort((p, q) => q.w * q.h - p.w * p.h).find(r => !storeAt.has(r) && r !== masterAt && r !== kidsAt && (r.w * r.h >= 60 || nb0 >= 4)) : null;
   const nb1 = nb0 - (masterAt ? 1 : 0) - (kidsAt ? 1 : 0) - (handsAt ? 1 : 0);
   for (const r of sideRooms) {
-    if (r === handsAt) { rooms.push({ id: `${id}-hands`, purpose: "bedroom", kit: "servants", zone: "private", label: "the farmhands' room", ...r, floor: "planks" }); continue; }
+    if (r === handsAt) { rooms.push({ id: `${id}-hands`, purpose: "bedroom", kit: "farmhands", zone: "private", label: "the farmhands' room", ...r, floor: "planks" }); continue; }
     if (r === kidsAt) { rooms.push({ id: `${id}-children`, purpose: "bedroom", kit: "children", zone: "private", label: "the children's room", ...r, floor: "planks" }); continue; }
     if (r === masterAt) { rooms.push({ id: `${id}-master`, purpose: "bedroom", kit: "masterbed", zone: "private", label: "the master bedchamber", ...r, floor: "planks" }); continue; }
-    const store = storeAt.has(r), n = store ? ns++ : nb++, many = store ? ns0 > 1 : nb1 > 1;
+    const store = storeAt.has(r), n = store ? ns++ : nb++, many = store ? ns0 > 1 : nb1 + from > 1;
     /* an inn's bedrooms upstairs are its guest rooms (0.8.0, `upWord`) */
     const what = store ? "storeroom" : upWord ?? "bedroom", label = `the ${many ? `${ORD[n] ?? `number ${n + 1}`} ` : ""}${upWord && !store ? "" : `${word} `}${what}`;
     /* an upstairs storeroom holds linen and trunks, not the kitchen's food (Fable review 1); a shop's is its stock */
@@ -284,7 +290,7 @@ export function addFloors(shell, brief, { reserved = [], rand, upWord, upFrom, u
         const u1 = upperFloor("upper", U, o, c0, f, f2, ctx); if (!u1) continue;
         floors.push(u1);
         /* the top floor looks down on the workshop's roof two storeys below, not one (review 6) */
-      if (f2) { const t = upperFloor("top", U, o, c0, f2, null, { ...ctx, roof: roof && { ...roof, below: 2 } }); if (!t) continue; floors.push(t); }
+      if (f2) { const t = upperFloor("top", U, o, c0, f2, null, { ...ctx, roof: roof && { ...roof, below: 2 }, from: upWord ? u1.rooms.filter(r => r.purpose === "bedroom" && r.kit !== "servants").length : 0 }); if (!t) continue; floors.push(t); }
         made = { cand, f, f2, floors }; break;
       }
     }

@@ -200,7 +200,9 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
     let ps = [...behind(1.2, 1.2, 2), ...behind(1.2, 1.2, 1.2), ...side(1.2, 1.2, 1.2)], pv = null;
     /* Fable review 3: a temple's privy never behind the altar window on the nave's axis: off to the priest's end, by his own door */
     const pr = brief.kind === "temple" && floor.rooms.find(r => r.purpose === "priestroom");
-    if (pr) { const px = pr.x + pr.w / 2, py = pr.y + pr.h / 2, onAxis = at => (away === "n" || away === "s" ? Math.abs(at.x + 0.6 - mid) : Math.abs(at.y + 0.6 - mid)) < 2.5;
+    /* Fable review 4: the axis is the sanctuary's (its altar window), not the building's middle, and three squares either side of it */
+    const sc = floor.rooms.find(r => r.purpose === "sanctuary"), ax = sc ? (away === "n" || away === "s" ? sc.x + sc.w / 2 : sc.y + sc.h / 2) : mid;
+    if (pr) { const px = pr.x + pr.w / 2, py = pr.y + pr.h / 2, onAxis = at => (away === "n" || away === "s" ? Math.abs(at.x + 0.6 - ax) : Math.abs(at.y + 0.6 - ax)) < 3.2;
       ps = ps.filter(at => !onAxis(at)).sort((p, q) => Math.hypot(p.x + 0.6 - px, p.y + 0.6 - py) - Math.hypot(q.x + 0.6 - px, q.y + 0.6 - py)); }
     for (const at of ps) if ((pv = put({ ...privy, ...at }))) break;
     if (brief.kind === "temple") {
@@ -209,7 +211,7 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
     }
   }
   /* by a back door of a house or smithy: the woodpile and the chopping stump (the fire's fuel, near the kitchen) */
-  if (backs.length && brief.kind !== "shop") {
+  if (backs.length && brief.kind !== "shop" && brief.kind !== "mill") {   /* Fable review 4: a mill keeps no fire (flour dust); its firewood is the miller's house's */
     const d = backs[0], pile = { id: "yard-woodpile", kind: "woodpile", label: worn("a stack of split firewood", "a rotted heap of old firewood"), w: 2, h: 0.9, z: 3, color: "#7a5a3a" };
     const along = d.side === "n" || d.side === "s", pw = along ? 2 : 0.9, ph = along ? 0.9 : 2;
     /* never stacked up under a window (Fable review 1) */
@@ -228,7 +230,7 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
   }
   /* 0.5.2: the land's trees, at their own spots, after what stands by the doors and behind (those belong to the household) and before the
      edge planting. A crown may overhang a path or the map's edge (it is above them), never the building or a door's clear squares; its trunk stands on open yard. */
-  if (land) {
+  if (land && corners) {   /* Fable review 4: the land's trees once, with the first building's yard (a miller's house has its own yard too) */
     const paths = taken.filter(t => t.path);
     const fitsTree = q => { const tx = q.x + q.w / 2, ty = q.y + q.h / 2, trunk = { x: tx - 0.3, y: ty - 0.3, w: 0.6, h: 0.6 };
       if (tx < 0.4 || ty < 0.4 || tx > cols - 0.4 || ty > rows - 0.4) return false;
