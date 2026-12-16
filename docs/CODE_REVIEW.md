@@ -321,7 +321,7 @@ An earlier review of the same release was stopped before it could check its own 
 
 ### MG-24 (Medium): a ruin's low walls are full walls in Foundry
 
-- **Status:** open.
+- **Status:** fixed in 0.8.0 (Rhea's choice, 2026-12-15, "See over the low ones"): a ruin's standing wall under 5 feet by `wallHeight` is written as a low wall that stops movement and lets sight, light and sound through, with Visioner standard cover (ruin.md, ru-7 unit over every kind); live, a fallen ruin's low wall stopped Test Player's drag and was seen over (ru-8), and a fallen ruin's breach and stubs were walked (ru-6). A guard tower's parapet is written the same way.
 - **Where:** `scripts/render.mjs` (a ruin's standing wall is drawn at 0.5 to 0.85 of its height when fallen, 0.6 to 0.95 when crumbling: about 4 to 7 feet for an 8-foot wall) and `foundryWalls` in `scripts/place.mjs` (every wall blocks movement, sight, light and sound).
 - **What is wrong:** the picture shows a broken wall a person could see over, and the wall in Foundry hides everything behind it. Only the openings marked as stubs let sight through.
 - **Why it matters:** a ruin's point at the table is broken cover and long sight lines; players will see a chest-high wall and be told they can't see past it. Related to MG-20 (cover from low walls is a house call).
