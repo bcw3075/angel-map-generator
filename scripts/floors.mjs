@@ -154,6 +154,7 @@ function upperWindows(rooms, means, reserved, doors) {
     /* an upstairs storeroom gets a window too (a loft under the eaves is lit, and a smithy's upper floor may be all storerooms) */
     const rate = ROOMS[r.purpose]?.windows || (r.purpose === "store" ? 1 : 0); if (!rate) continue;
     let want = Math.max(1, ROOMS[r.purpose]?.minWindows ?? 0, Math.round(rate * (MEANS[means]?.windows ?? 1) * r.w * r.h / 100));
+    const want0 = want;
     const sides = [
       { o: "h", l: r.y, t0: r.x, t1: r.x + r.w, out: t => !inAny(t, r.y - 1) },
       { o: "h", l: r.y + r.h, t0: r.x, t1: r.x + r.w, out: t => !inAny(t, r.y + r.h) },
@@ -161,14 +162,21 @@ function upperWindows(rooms, means, reserved, doors) {
       { o: "v", l: r.x + r.w, t0: r.y, t1: r.y + r.h, out: t => !inAny(r.x + r.w, t) }
     ].map(s => ({ ...s, free: [...Array(s.t1 - s.t0)].map((_, i) => s.t0 + i).filter(t => (t > s.t0 && t < s.t1 - 1 || (r.purpose === "corridor" && s.t1 - s.t0 === 2)) && s.out(t) && !res(s.o, s.l, t)) })).filter(s => s.free.length);   /* Fable review 5: a landing's light is its end window */
     sides.sort((a, b) => b.free.length - a.free.length);
-    for (const s of sides) {
+    /* Fable review 6 (a long landing's one window went on its long wall, where the flight then stood, and was taken off): a landing's end walls
+       first, where no flight runs */
+    if (r.purpose === "corridor") sides.sort((a, b) => (a.t1 - a.t0) - (b.t1 - b.t0));
+    const lit = new Set();
+    for (const [pass, s] of [...sides.map(x => [0, x]), ...sides.map(x => [1, x])]) {
       if (want <= 0) break;
-      const k = Math.min(want, Math.max(1, Math.ceil(s.free.length / 3)));
+      /* Fable review 6 (a mill floor's three windows all in one row on one wall): three or more are spread, at most half on a wall at
+         first, then any still wanted wherever there is wall */
+      if (pass === 1 && lit.has(s)) continue;
+      const k = Math.min(want, Math.max(1, Math.ceil(s.free.length / 3)), pass === 0 && want0 >= 3 ? Math.ceil(want0 / 2) : want);
       for (let i = 1; i <= k && want > 0; i++) {
         const t = s.free[Math.floor(i * s.free.length / (k + 1))], u = unit(s.o, s.l, t);
         /* never touching another window end to end (Fable review 1: two windows side by side read as one wide one) */
         if (doorEnds.has(k2(...u.a)) || doorEnds.has(k2(...u.b)) || out.some(w => [w.a, w.b].some(e => [u.a, u.b].some(f => k2(...e) === k2(...f))))) continue;
-        out.push({ kind: "window", ...u }); want--;
+        out.push({ kind: "window", ...u }); want--; lit.add(s);
       }
     }
   }
@@ -423,8 +431,8 @@ export function openFloors(shell, brief, open, { reserved = [], rand }) {
   const u1 = level("upper", open.upper);
   const floors = [u1];
   let f2 = null;
-  /* a large tower's captain's room (Fable review 1): its end of the upper floor kept clear before the second flight is laid */
-  const capEnd = brief.kind === "tower" && brief.size === "large" ? captainEnd(U, [...f1.squares, f1.head]) : null;
+  /* a large comfortable or grand tower's captain's room (Fable review 1; review 6: a humble watchtower's sergeant sleeps with his men): its end of the upper floor kept clear before the second flight is laid */
+  const capEnd = brief.kind === "tower" && brief.size === "large" && brief.means !== "humble" ? captainEnd(U, [...f1.squares, f1.head]) : null;
   if (up > 1) {
     const taken = new Set([...blocked, ...[...f1.squares, f1.head].map(p => k2(...p))]);   /* and the fire walls kept below (review 0.8.0 R2-11) */
     if (capEnd) for (let x = capEnd.C.x - 1; x <= capEnd.C.x + capEnd.C.w; x++) for (let y = capEnd.C.y - 1; y <= capEnd.C.y + capEnd.C.h; y++) taken.add(k2(x, y));
@@ -465,13 +473,14 @@ function slitsOf(U, reserved) {
   return out;
 }
 
-/** The end of a tower's upper floor the captain's room takes: the first of 5 or 4 squares deep at the n, s, w or e end that holds none of
+/** (Fable review 6: up to 2.75 long, so a four-deep room across an eleven-square floor leaves the bunk room the bigger share)
+    The end of a tower's upper floor the captain's room takes: the first of 5 or 4 squares deep at the n, s, w or e end that holds none of
     `stairSqs` and leaves a bunk room at least five squares each way. */
 function captainEnd(U, stairSqs) {
   const st = stairSqs.map(p => k2(...p));
   for (const d of [4, 5]) for (const end of ["n", "s", "w", "e"]) {
     const C = end === "n" ? { x: U.x, y: U.y, w: U.w, h: d } : end === "s" ? { x: U.x, y: U.y + U.h - d, w: U.w, h: d } : end === "w" ? { x: U.x, y: U.y, w: d, h: U.h } : { x: U.x + U.w - d, y: U.y, w: d, h: U.h };
-    if ((end === "n" || end === "s" ? U.h : U.w) - d < 5 || Math.max(C.w, C.h) / Math.min(C.w, C.h) > 2.5 || st.some(k => inRect(C, ...k.split(",").map(Number)))) continue;
+    if ((end === "n" || end === "s" ? U.h : U.w) - d < 5 || Math.max(C.w, C.h) / Math.min(C.w, C.h) > 2.75 || st.some(k => inRect(C, ...k.split(",").map(Number)))) continue;
     return { C, end, d };
   }
   return null;
@@ -484,7 +493,7 @@ function captainRoom(L, U, stairSqs) {
     const C = end === "n" ? { x: U.x, y: U.y, w: U.w, h: d } : end === "s" ? { x: U.x, y: U.y + U.h - d, w: U.w, h: d } : end === "w" ? { x: U.x, y: U.y, w: d, h: U.h } : { x: U.x + U.w - d, y: U.y, w: d, h: U.h };
     const Bk = end === "n" ? { ...U, y: U.y + d, h: U.h - d } : end === "s" ? { ...U, h: U.h - d } : end === "w" ? { ...U, x: U.x + d, w: U.w - d } : { ...U, w: U.w - d };
     if (Math.min(Bk.w, Bk.h) < 5 || [...st].some(k => inRect(C, ...k.split(",").map(Number)))) continue;
-    if (Math.max(C.w, C.h) / Math.min(C.w, C.h) > 2.5) continue;
+    if (Math.max(C.w, C.h) / Math.min(C.w, C.h) > 2.75) continue;
     /* the door: on the shared wall, its two squares clear of the stairs */
     const o = end === "n" || end === "s" ? "h" : "v", l = end === "n" ? U.y + d : end === "s" ? U.y + U.h - d : end === "w" ? U.x + d : U.x + U.w - d;
     const [t0, t1] = o === "h" ? [U.x, U.x + U.w] : [U.y, U.y + U.h], mid = (t0 + t1) / 2;

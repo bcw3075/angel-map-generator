@@ -143,7 +143,7 @@ export const BUILDINGS = {
     rooms: { small: "a wayside chapel: a nave and a sanctuary", medium: "a temple: a nave, a sanctuary, a vestry and the priest's room", large: "a great temple: a nave with two side chapels, a sanctuary, a vestry and the priest's room" },
     sizes: {
       small: { front: ["nave"], back: ["sanctuary"] },
-      medium: { front: ["nave"], back: ["vestry", "sanctuary", "priestroom"] },
+      medium: { front: [{ purpose: "nave", area: [90, 130] }], back: ["vestry", "sanctuary", "priestroom"] },   /* Fable review 6: never a smaller nave than a wayside chapel's */
       large: { front: ["sidechapel", "nave", "sidechapel"], back: ["vestry", "sanctuary", "priestroom"] }
     }
   },
@@ -152,13 +152,14 @@ export const BUILDINGS = {
     /* Fable review 1: one door only, no windows, arrow slits in every face of every floor; the large tower's captain sleeps upstairs */
     entry: "guardroom", backDoor: false, slits: true,
     words: { humble: "timber-floored stone watchtower", comfortable: "stone guard tower", grand: "strong stone guard tower" },
-    rooms: { small: "a guard tower: a guardroom and store below, a bunk room above, an open roof with a parapet", medium: "a guard tower with an armoury and a store behind the guardroom", large: "a big guard tower with an armoury and a store behind the guardroom, and the captain's room beside the bunk room" },
+    rooms: { small: "a guard tower: a guardroom and store below, a bunk room above, an open roof with a parapet", medium: "a guard tower with an armoury and a store behind the guardroom", large: "a big guard tower with an armoury and a store behind the guardroom, and (unless humble) the captain's room beside the bunk room" },
     sizes: {
       small: { front: ["guardroom"], back: [{ purpose: "store", kit: "towerstore", label: "the tower's store" }] },
       medium: { front: ["guardroom"], back: [{ purpose: "store", kit: "armoury", label: "the armoury" }, { purpose: "store", kit: "towerstore", label: "the tower's store" }] },
       /* Fable review 3 (a large tower no bigger than a medium one, sleeping fewer once the captain's room is walled off): a bigger guardroom
          and stores, so a bigger tower above */
-      large: { front: [{ purpose: "guardroom", area: [80, 100] }], back: [{ purpose: "store", kit: "armoury", label: "the armoury", area: [24, 30] }, { purpose: "store", kit: "towerstore", label: "the tower's store", area: [24, 30] }], captain: true }
+      large: { front: [{ purpose: "guardroom", area: [90, 110] }]   /* Fable review 6: bigger again, so the captain's room doesn't leave a large tower sleeping no more than a medium one */
+        , back: [{ purpose: "store", kit: "armoury", label: "the armoury", area: [24, 30] }, { purpose: "store", kit: "towerstore", label: "the tower's store", area: [24, 30] }], captain: true }
     }
   },
   mill: {
@@ -282,7 +283,7 @@ function widths(strip, W, d) {
 }
 /* a room may come out a little bigger than its range, never much smaller: the furnishing needs the floor */
 const fits = (r, w, d) => aspectOk(r, w, d) && (r.purpose === "corridor" || (w * d >= (r.range ?? ROOMS[r.purpose].area)[0] * 0.9 && w * d <= (r.range ?? ROOMS[r.purpose].area)[1] * 1.6));   /* a brief's own size for the room wins */
-const aspectOk = (r, w, d) => r.purpose === "store" || r.purpose === "corridor" || r.purpose === "cellar" || Math.max(w, d) / Math.min(w, d) <= (r.kit === "captain" ? 2.5 : ROOMS[r.purpose].long ?? 2) + 1e-9;   /* Fable review 3: a captain's room across a tower's end may be 2.5 long */
+const aspectOk = (r, w, d) => r.purpose === "store" || r.purpose === "corridor" || r.purpose === "cellar" || Math.max(w, d) / Math.min(w, d) <= (r.kit === "captain" ? 2.75 : ROOMS[r.purpose].long ?? 2) + 1e-9;   /* Fable review 3: a captain's room across a tower's end may be 2.5 long */
 
 /** The best footprint: the width W and the two strips' depths, scored by how close each room comes to its area and shape. */
 function footprint(rooms, rand) {
@@ -742,15 +743,19 @@ export function aged(label, kind) {
   /* Fable review 5: the guardroom's newer fillers left too */
   if (kind === "bench" && !/,/.test(t)) return `${t}, grey with dust, one leg split`;
   if (kind === "crate" && /torches|lantern oil/.test(t)) return `${t.replace(/torches and lantern oil/, "burnt-out torch stubs and dried lamp oil")}, the wood split`;
-  if (kind === "pegs" && /cloak|belt/.test(t)) return `${t.replace(/ with .*$/, "")}, bare but for a mouldered rag`;
+  if (kind === "pegs" && /mail/.test(t)) return "bare wall pegs, one rotted cloak still hanging";   /* Fable review 4: the mail was taken (review 6: before the cloak rule, which garbled it) */
+  if (kind === "pegs" && /cloak|belt/.test(t)) return `${t.replace(/ with .*$/, "").replace(/^pegs hung$/, "wall pegs")}, bare but for a mouldered rag`;
+  /* Fable review 6: a looted post's bolts and oil were taken with its arms; its wooden stair and roof hatch rotted */
+  if (kind === "crate" && /bolts|arrows|lamp oil/.test(t)) return `${t.replace(/^an? crate of /, "an empty crate that once held ")}, the wood split and mouldy`;
+  if (/steep wooden stair/.test(t)) return `${t}, its treads grey and rotten`;
+  if (/roof hatch, its heavy trapdoor thrown open/.test(t)) return t.replace(/its heavy trapdoor thrown open/, "its trapdoor rotted and hanging open");
   if (kind === "rack" && /spears|halberds|crossbows|sword|weapons|bills/.test(t)) return `${t}, rusted and cobwebbed`;
-  if (kind === "pegs" && /mail/.test(t)) return "bare wall pegs, one rotted cloak still hanging";   /* Fable review 4: the mail was taken */
   if (kind === "pegs" && /cloaks|coats|aprons/.test(t)) return `${t}, the cloth rotted`;
   if (kind === "barrel" && /water against fire/.test(t)) return "an empty, dried-out fire barrel";   /* Fable review 5: no "empty barrel of water" */
   if (kind === "barrel" && /water/.test(t)) return /^(an?|the) /.test(t) ? t.replace(/^an? /, "an empty, dried-out ").replace(/^the /, "the empty, dried-out ") : `empty, dried-out ${t}`;
   if (kind === "statue" && /mail|armour|jack/.test(t)) return `${t}, rusted and cobwebbed`;
   /* Fable review 2: an abandoned tower's banner, its shields and stores; a coach no longer polished */
-  if (/flagpole/.test(t)) return "a bare, leaning flagpole, a grey rag of the banner hanging from it";
+  if (/flagpole/.test(t)) return "a leaning flagpole, a grey rag of the old banner hanging from it";   /* Fable review 6: not "bare" and hung */
   if (kind === "carriage") return `${t.replace(/, polished/, "")}, its paint peeling and its leather cracked`;
   if (/painted shields/.test(t)) return `${t.replace(/painted /, "")}, their paint flaked away`;
   if (kind === "crate" && /bolts|arrows|candles|lamp oil/.test(t)) return `${t}, the wood split and mouldy`;

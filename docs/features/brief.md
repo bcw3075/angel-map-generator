@@ -28,6 +28,7 @@ The shell from a brief: the GM picks what kind of building, its size, the owner'
 - **Fable review 3 (0.8.0):** the service ways: a dining room off the hallway, the kitchen onto the hallway, an inn hallway's yard door, the priest's own door; an inn kitchen's hearth on its front wall so its door goes out the side; a bigger large tower (a brief's own room size counts in the fit test); an abandoned place's chests, strongbox, maps, firewood and cistern read as left years ago.
 - **Fable review 4 (0.8.0):** a hallway's end window; a large manor's bigger rooms; an abandoned post looted (empty racks and stands) and its beds, stools and chairs aged.
 - **Fable review 5 (0.8.0):** the priest's door toward one end of his wall (room for his window); more abandoned words (benches, torch crates, cloak pegs, a captain's chest, a fire barrel, each rack's own words).
+- **Fable review 6 (0.8.0):** a medium temple's nave 90 squares or more; a bigger large tower guardroom; the abandoned tower's mail pegs, flagpole, emptied crates, wooden stair and roof hatch.
 
 ## How it works
 - `shellFromBrief(brief)` returns a shell (rooms, walls, openings, no pieces) on a map with three squares of yard round the building (two before 0.5.1); `placeFromBrief(brief)` furnishes it (furnish.mjs), when abandoned takes the lights and the fires' glow away, and since 0.5.1 dresses the yard (yard.md). `normalBrief` fills and checks a brief; `briefProblems(place)` checks the brief's own rules (room shapes, dead ends, the back door, two doors into one square), on top of place.mjs `problems`.

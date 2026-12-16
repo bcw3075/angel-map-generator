@@ -112,7 +112,9 @@ function breakWalls(f, R, level, rand) {
       let j = i; while (j + 1 < L && fate[j + 1] === fate[i]) j++;
       /* the lower end first, whichever way the wall runs (Fable review 1: a breach in a wall drawn right to left read 36,24-35,24) */
       const [ea, eb] = [us[i].a, us[j].b].sort((p, q) => p[0] - q[0] || p[1] - q[1]);
-      add.push({ kind: fate[i], a: ea, b: eb, broken: true, ...(w.bld != null ? { bld: w.bld } : {}) });   /* 0.8.0: a site's building */
+      /* Fable review 6: a breach and a stub say what they are, as a doorway and a window hole do */
+      const said = fate[i] === "gap" ? "a breach in the wall, its stones fallen to the footing" : "a low broken stretch of wall, waist high, rubble at its foot";
+      add.push({ kind: fate[i], a: ea, b: eb, broken: true, label: said, ...(w.bld != null ? { bld: w.bld } : {}) });   /* 0.8.0: a site's building */
       i = j;
     }
   });

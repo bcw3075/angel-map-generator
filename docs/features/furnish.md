@@ -22,6 +22,7 @@ The furnishing engine: fills a building's rooms with pieces by each room's purpo
 - **Fable review 3 (0.8.0):** a big bunk room has a free row of bunks; the groom's cot among a stable's first pieces; new kit alestore; the guardroom fire has a kettle and a pot; the stone floor's tun of grain.
 - **Fable review 4 (0.8.0):** a second bed in every guest room; ox stalls in a big barn; the bunk room's brazier after six bunks, the captain's own; `once` fillers; kit farmhands.
 - **Fable review 5 (0.8.0):** more `once` fillers; new fillers for the dining room and the hayloft.
+- **Fable review 6 (0.8.0):** `maxArea` on a step (a small room's own order): a small barn's hay, harness and plough before its cow stalls; a stable's tack and hay before its extra stalls; a bedroom's chair and stool once each, with a bench and a shelf; a humble parlour's plain dresser.
 
 ## How it works
 - `furnish(shell, { seed })` returns a copy of the place with `pieces` and `lights` filled and `furnished: { seed, missed, skipped }`. Pieces the shell already holds with `keep: true` stay (the smithy's woodpile).

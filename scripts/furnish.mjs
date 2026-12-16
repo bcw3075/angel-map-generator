@@ -99,9 +99,12 @@ export const PURPOSES = {
     ],
     fill: [
       { kind: "chest", label: "a small chest", w: 0.8, h: 0.6, z: 2, color: "#5e3e22", at: "wall", once: true },
-      { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid },
+      /* Fable review 6 (four chairs and two stools in one bedroom): one of each, and a bench and a shelf for the rest of the wall */
+      { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid, once: true },
       { kind: "bucket", label: "a basket of laundry", w: 0.7, h: 0.7, z: 2, color: "#a08a60", once: true },
-      { kind: "chair", label: "a chair", w: 0.6, h: 0.6, z: 2.5, color: C.mid }
+      { kind: "chair", label: "a chair", w: 0.6, h: 0.6, z: 2.5, color: C.mid, once: true },
+      { kind: "bench", label: "a low bench along the wall", w: 1.4, h: 0.5, z: 1.5, color: C.mid, at: "wall", once: true },
+      { kind: "shelves", label: "a small shelf of a few books and keepsakes", w: 1.2, h: 0.4, z: 5, color: "#5e3e22", at: "wall", once: true }
     ]
   },
   shop: {
@@ -174,7 +177,9 @@ export const PURPOSES = {
       { id: "table", kind: "table", label: "a polished table with four chairs", at: "free", w: 1.9, h: 1.3, z: 2.5, color: "#8a5e38", want: { middle: true, far: ["hearth", 2] }, surface: "a cloth, a jug, cups and a candle", chairs: 4, candle: true, optional: true }
     ],
     storage: [
-      { id: "cabinet", kind: "shelves", label: "a tall glass-fronted cabinet", at: "wall", w: 1.6, h: 0.5, z: 6.5, color: C.dark, want: { window: "away", far: ["hearth", 1] }, surface: "pewter plates, a candlestick and a few books" },
+      { id: "cabinet", kind: "shelves", label: "a tall glass-fronted cabinet", at: "wall", w: 1.6, h: 0.5, z: 6.5, color: C.dark, want: { window: "away", far: ["hearth", 1] }, surface: "pewter plates, a candlestick and a few books" , means: ["comfortable", "grand"] },
+      /* Fable review 6: a humble parlour's is a plain dresser (glass is for comfortable means up) */
+      { id: "cabinet", kind: "shelves", label: "a plain oak dresser", at: "wall", w: 1.6, h: 0.5, z: 6.5, color: C.dark, want: { window: "away", far: ["hearth", 1] }, surface: "pewter plates, a candlestick and a few books", means: ["humble"] },
       { id: "sideboard", kind: "sideboard", label: "a low sideboard", at: "wall", w: 1.8, h: 0.7, z: 3, color: "#74502f", want: { near: ["table", 3] }, surface: "a decanter, cups and a lamp" }
     ],
     middle: [
@@ -303,6 +308,10 @@ export const PURPOSES = {
     ],
     groups: [
       { id: "stall-2", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-1", 0.1] } },
+      /* Fable review 6 (a small barn's cow stalls took every wall: no hay, no harness, no plough): those first, then the cows */
+      { id: "barn-hay", kind: "hay", label: "a stack of hay bales piled high", at: "corner", w: 2, h: 1.6, z: 7, color: "#c8a85a", want: { far: ["stall-1", 1], window: "away" }, maxArea: 70 },
+      { id: "tack", kind: "rack", label: "a rack of harness, halters and tack", at: "wall", w: 1.6, h: 0.4, z: 5.5, color: "#5b4129", want: { near: ["stall-2", 3], window: "away" }, optional: true, maxArea: 70 },
+      { id: "plough", kind: "plough", label: "a wooden plough with an iron share", at: "free", w: 2.2, h: 0.9, z: 2.5, color: "#6a4a2c", want: { far: ["stall-1", 2] }, minArea: 56, optional: true, maxArea: 70 },
       { id: "stall-3", kind: "stall", label: "a cow stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-2", 0.1], far: ["stall-1", 1] }, optional: true },
       /* Fable review 2: a farm keeps its milk cows, as many stalls as the barn's wall takes */
       { id: "stall-4", kind: "stall", label: "a cow stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-3", 0.1] }, optional: true },
@@ -313,12 +322,12 @@ export const PURPOSES = {
       { id: "stall-8", kind: "stall", label: "a cow stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-7", 0.1] }, optional: true, minArea: 100 }
     ],
     storage: [
-      { id: "barn-hay", kind: "hay", label: "a stack of hay bales piled high", at: "corner", w: 2, h: 1.6, z: 7, color: "#c8a85a", want: { far: ["stall-1", 1], window: "away" } },
+      { id: "barn-hay", kind: "hay", label: "a stack of hay bales piled high", at: "corner", w: 2, h: 1.6, z: 7, color: "#c8a85a", want: { far: ["stall-1", 1], window: "away" }, minArea: 71 },
+      { id: "tack", kind: "rack", label: "a rack of harness, halters and tack", at: "wall", w: 1.6, h: 0.4, z: 5.5, color: "#5b4129", want: { near: ["stall-2", 3], window: "away" }, optional: true, minArea: 71 },
       { id: "feed-bin", kind: "bin", label: "a feed bin of oats", at: "wall", w: 1.4, h: 0.8, z: 3, color: "#7a5a3a", want: { near: ["stall-1", 2] } },
-      { id: "tack", kind: "rack", label: "a rack of harness, halters and tack", at: "wall", w: 1.6, h: 0.4, z: 5.5, color: "#5b4129", want: { near: ["stall-2", 3], window: "away" }, optional: true }
     ],
     middle: [
-      { id: "plough", kind: "plough", label: "a wooden plough with an iron share", at: "free", w: 2.2, h: 0.9, z: 2.5, color: "#6a4a2c", want: { far: ["stall-1", 2] }, minArea: 56 },
+      { id: "plough", kind: "plough", label: "a wooden plough with an iron share", at: "free", w: 2.2, h: 0.9, z: 2.5, color: "#6a4a2c", want: { far: ["stall-1", 2] }, minArea: 71 },
       { id: "grain-sacks", kind: "sack", label: "sacks of grain", at: "free", w: 1.0, h: 0.8, z: 2, color: "#b09a70", want: { near: ["feed-bin", 2] }, minArea: 70 }
     ],
     fill: [
@@ -377,6 +386,9 @@ export const PURPOSES = {
       /* Fable review 2: the groom who keeps the horses sleeps by them */
       { id: "stable-groom-cot", kind: "bed", label: "a groom's cot with a horse blanket", at: "corner", w: 1, h: 2, z: 1.8, color: "#bfb08a", head: "wall", want: { door: "away" }, optional: true },
       { id: "stable-bin", kind: "bin", label: "a feed bin of oats", at: "wall", w: 1.4, h: 0.8, z: 3, color: "#7a5a3a", want: { near: ["stall-1", 2] }, optional: true },
+      /* Fable review 6 (three stables with no hay, one with no tack): the tack and hay before the extra stalls take the walls */
+      { id: "stable-tack", kind: "rack", label: "a rack of saddles, bridles and harness", at: "wall", w: 1.6, h: 0.4, z: 5.5, color: "#5b4129", want: { window: "away" } },
+      { id: "stable-hay", kind: "hay", label: "a stack of hay for the horses", at: "corner", w: 1.2, h: 1.2, z: 5, color: "#c8a85a", optional: true },
       /* 0.8.0 (Fable review 1): an inn's stable holds about half as many horses as it has guest beds, at least four; as many stalls as
          the walls take */
       { id: "stall-4", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-3", 0.1] }, optional: true },
@@ -385,10 +397,7 @@ export const PURPOSES = {
       { id: "stall-7", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-6", 0.1] }, optional: true },
       { id: "stall-8", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-7", 0.1] }, optional: true }
     ],
-    storage: [
-      { id: "stable-tack", kind: "rack", label: "a rack of saddles, bridles and harness", at: "wall", w: 1.6, h: 0.4, z: 5.5, color: "#5b4129", want: { window: "away" } },
-      { id: "stable-hay", kind: "hay", label: "a stack of hay for the horses", at: "corner", w: 1.2, h: 1.2, z: 5, color: "#c8a85a", optional: true }
-    ],
+    storage: [],
     middle: [
       { id: "stable-cart", kind: "carriage", label: "a covered cart, its shafts down", at: "free", w: 1.4, h: 2.6, z: 4, color: "#7a5636", want: { far: ["stall-1", 1.5] }, minArea: 48 }
     ],
@@ -1267,6 +1276,7 @@ function furnishFloor(place, floor, rand, missed, skipped) {
   /* 1. the anchors, 2. the use groups, 3. storage along the walls left: room by room within each pass, so every room's anchor goes first */
   const passes = list => { for (const pass of list) for (const r of rooms) for (const step of stepsOf(r, pass)) {
     if (step.minArea && r.w * r.h < step.minArea) continue;   /* the open floor of a big room only */
+    if (step.maxArea && r.w * r.h > step.maxArea) continue;   /* Fable review 6: a small room's own order (a small barn's hay and plough before its cows) */
     const p = add(r, { ...step, pass }); if (!p) continue;
     if (step.chimney) { const ch = chimneyFor(p, step); placed.push({ id: `${p.id}-chimney`, kind: "chimney", label: step.chimney.label, ...Object.fromEntries(Object.entries(ch).map(([k, v]) => [k, r3(v)])), z: step.chimney.z, color: step.chimney.color }); }
   } };

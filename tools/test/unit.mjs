@@ -1472,7 +1472,30 @@ t("fv-4 Fable review 4's rules: a windmill's sails on a face with no door, a gue
   }
   assert.ok(wood.got >= wood.n * 0.75, `the miller's firewood by his house in ${wood.got} of ${wood.n} mills (a tight back yard may have no room)`);
   const ru = placeFromBrief({ kind: "manor", size: "medium", means: "comfortable", condition: "crumbling", seed: 1 });
-  assert.ok(ru.floors[0].openings.filter(o => o.kind === "gap" && o.label).every(o => /doorway/.test(o.label)), "a ruin's doorways are named so");
+  assert.ok(ru.floors[0].openings.filter(o => o.kind === "gap" && o.was === "door" && o.label).every(o => /doorway/.test(o.label)), "a ruin's doorways are named so");
+  assert.ok(ru.floors[0].openings.filter(o => (o.kind === "gap" || o.kind === "stub") && o.broken).every(o => /breach|broken stretch/.test(o.label ?? "")), "a ruin's breaches and stubs are named (Fable review 6)");
   assert.ok(!ru.floors[0].pieces.some(q => /wreck of .* with /.test(q.label ?? "")), "a wreck keeps no straw");
+});
+t("fv-6 Fable review 6's rules: a temple's privy clear of every window, every landing lit, a manor's privy away from the kitchen door and its well by it, no outbuilding in a manor's garden, no captain's room in a humble tower, mill windows on two walls, wells and privies off a windmill's sails", () => {
+  const ctr = o => [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2], gapOf = (r, q) => Math.hypot(Math.max(0, Math.max(r.x, q.x) - Math.min(r.x + r.w, q.x + q.w)), Math.max(0, Math.max(r.y, q.y) - Math.min(r.y + r.h, q.y + q.h)));
+  for (const kind of ["temple", "manor", "tower", "mill", "farm", "inn"]) for (const size of Object.keys(BSIZES)) for (const means of Object.keys(BMEANS)) for (const seed of [1, 2]) {
+    const b = { kind, size, means, condition: "kept", seed, upper: kind === "temple" ? 0 : 1, ...(kind === "mill" ? { power: seed === 1 ? "water" : "wind", upper: seed === 1 ? 1 : 2 } : {}), ...(kind === "temple" ? { faith: "x", faithName: "f", faithLook: "l" } : {}) }, p = placeFromBrief(b), tag = JSON.stringify(b), g = p.floors[0];
+    const pv = g.pieces.find(q => q.id === "yard-privy"), well = g.pieces.find(q => q.id === "yard-well");
+    if (kind === "temple" && pv) assert.ok(g.openings.filter(o => o.kind === "window").every(o => Math.hypot(pv.x + 0.6 - ctr(o)[0], pv.y + 0.6 - ctr(o)[1]) >= 3), `${tag}: the privy three squares from every window`);
+    for (const f of p.floors.filter(f => f.elev > 0)) for (const r of f.rooms.filter(r => r.purpose === "corridor"))
+      assert.ok(f.openings.some(o => o.kind === "window" && (r.bld == null || o.bld === r.bld) && [o.a, o.b].every(([x, y]) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h)), `${tag}: ${f.id} ${r.label} has a window`);
+    if (kind === "manor") {
+      const kd = g.openings.find(o => o.kind === "door" && o.bld === p.buildings[0].id && /back door from the kitchen/.test(o.label ?? ""));
+      if (kd && pv && well) { const dp = Math.hypot(pv.x + pv.w / 2 - ctr(kd)[0], pv.y + 0.6 - ctr(kd)[1]), dw = Math.hypot(well.x + 0.7 - ctr(kd)[0], well.y + 0.7 - ctr(kd)[1]); assert.ok(dp >= 4 && dw <= 10, `${tag}: the privy four squares or more from the kitchen door, the well within ten`); }
+      const gd = g.openings.find(o => o.garden && o.bld === p.buildings[0].id), m = p.buildings[0].box;
+      if (gd) for (const x of p.buildings.slice(1)) assert.ok(!(x.box.y + x.box.h <= m.y && x.box.x < m.x + m.w && x.box.x + x.box.w > m.x), `${tag}: ${x.id} stands behind the house, in its garden`);
+    }
+    if (kind === "tower" && means === "humble") assert.ok(!p.floors.some(f => f.rooms.some(r => r.kit === "captain")), `${tag}: no captain's room`);
+    if (kind === "mill") {
+      const mb = p.buildings[0], sails = g.pieces.find(q => q.id === "yard-sails");
+      for (const f of p.floors.filter(f => f.elev > 0)) { const w = f.openings.filter(o => o.kind === "window" && o.bld === mb.id); if (w.length >= 3) assert.ok(new Set(w.map(o => o.a[0] === o.b[0] ? `v${o.a[0]}` : `h${o.a[1]}`)).size >= 2, `${tag}: ${f.id} windows on two walls`); }
+      if (sails) for (const q of [pv, well].filter(Boolean)) assert.ok(gapOf(q, sails) >= 1.4, `${tag}: ${q.id} clear of the sails`);
+    }
+  }
 });
 console.log(`unit: ${n} passed`);
