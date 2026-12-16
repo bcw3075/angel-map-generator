@@ -7,7 +7,7 @@ import { kindOf, clearShare } from "./catalog.mjs";
 export const SCHEMA = 2;   /* 2 (0.1.1): pieces carry kind, id and face; doors are leaves; lights name their fixture */
 export const SQ_FT = 5;
 /** Wall thickness in feet, by kind (render.mjs builds them so; stairs.mjs keeps its laid-on close-ups off them, 0.4.2). */
-export const WALL_T = { outer: 1.4, inner: 0.9 };
+export const WALL_T = { outer: 1.4, inner: 0.9, parapet: 1.2 };   /* 0.8.0: a parapet is stone, a little thinner than the tower wall (review 0.8.0 R2-2) */
 /** Wall height in feet, by kind (render.mjs draws them so). */
 export const WALL_H = { outer: 9, inner: 8, parapet: 3.5 };   /* 0.8.0: a tower's parapet, chest high, seen over (as a low ruin wall, MG-24) */
 /** 0.8.0 (MG-24; Rhea, 2026-12-15, 9:47 AM, "See over the low ones"): a ruin's standing wall drawn lower than this (feet) stops movement

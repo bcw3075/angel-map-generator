@@ -396,7 +396,7 @@ export function openFloors(shell, brief, open, { reserved = [], rand }) {
   const floors = [u1];
   let f2 = null;
   if (up > 1) {
-    const taken = new Set([...f1.squares, f1.head].map(p => k2(...p)));
+    const taken = new Set([...blocked, ...[...f1.squares, f1.head].map(p => k2(...p))]);   /* and the fire walls kept below (review 0.8.0 R2-11) */
     /* not on the first flight's wall stretch if another wall fits: a flight above the one below reads as one long stair */
     f2 = along(U, taken, new Set()).sort((a, b) => (a.f.o === f1.o && a.f.c === f1.c) - (b.f.o === f1.o && b.f.c === f1.c) || a.s - b.s)[0]?.f;
     if (!f2) throw new Error(`This ${brief.size} building has no room for its second flight of stairs; try another layout number.`);

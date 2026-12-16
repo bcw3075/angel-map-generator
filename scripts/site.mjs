@@ -330,11 +330,9 @@ function innYard(place, g, kept, boxes) {
 
 /** A manor's grounds (0.8.0): a walled garden beside the house (beds, clipped shrubs, a bench and a low wall), and a mounting block. */
 function manorYard(place, g, kept, boxes) {
-  const { put, grid, worn } = kit(place, g, kept, boxes), m = place.buildings[0].box, ch = place.buildings.find(b => b.id === "coachhouse")?.box;
-  /* the garden on the side away from the coach house, else behind */
+  const { put, grid, worn } = kit(place, g, kept, boxes), m = place.buildings[0].box;
   /* the garden behind the house (the site leaves six more rows of yard there, `arrange`'s top): two beds either side of a middle walk, a
      bench at its end, clipped shrubs along the back */
-  void ch;
   const gx = m.x + m.w / 2, gy = m.y - 4.5;
   for (const [i, d] of [[1, -2.2], [2, 2.2]]) put({ id: `yard-garden-${i}`, kind: "garden", label: worn("a neat garden bed of herbs and flowers edged with box", "an overgrown, weed-choked garden bed"), w: 3, h: 2, z: 0.4, color: "#5e4630" }, grid(3, 2, gx + d * 1.4, gy, 2.5));
   put({ id: "yard-garden-bench", kind: "seat", label: worn("a stone garden bench", "an old, cracked stone bench gone green with moss"), w: 1.6, h: 0.5, z: 1.5, color: "#8a847a" }, grid(1.6, 0.5, gx, gy - 1.8, 2));
@@ -344,7 +342,7 @@ function manorYard(place, g, kept, boxes) {
 }
 
 /** A mill's working ground (0.8.0): a watermill's wheel against its outer side wall in a stone-lined millrace that runs the length of the
-    map (water: difficult terrain, no cover), with a plank bridge where a path crosses it; sacks and a cart by the door. A windmill's
+    map (water: difficult terrain, no cover), between the mill and the map's edge; sacks and a cart by the door. A windmill's
     sails turn above the roof, out of the map's view. */
 function millYard(place, g, kept, boxes) {
   const { put, grid, worn } = kit(place, g, kept, boxes), mill = place.buildings[0].box, cols = place.cols, rows = place.rows;
@@ -358,8 +356,7 @@ function millYard(place, g, kept, boxes) {
     g.pieces.push(wheel);
     /* reeds on the race's bank, top and bottom (the yard's corner shrubs on that side would stand in the water) */
     for (const [i, y] of [[1, 0.6], [2, rows - 1.6], [3, rows / 2 + 3]]) put({ id: `yard-reeds-${i}`, kind: "shrub", label: worn("a clump of reeds on the millrace's bank", "a tangle of dead reeds on the millrace's bank"), w: 1, h: 1, z: 2, color: "#5d6e3a" }, grid(1, 1, west ? R.x + R.w + 0.6 : R.x - 0.6, y, 1));
-    /* a plank bridge wherever a path crosses the race */
-    for (const [i, pth] of place.yard.paths.entries()) if (overlap(pth, race, -0.05)) g.pieces.push({ id: `yard-bridge-${i + 1}`, kind: "seat", label: "a plank bridge over the millrace", x: r3(Math.max(pth.x, race.x) - 0.1), y: r3(pth.y - 0.1), w: r3(Math.min(pth.x + pth.w, race.x + race.w) - Math.max(pth.x, race.x) + 0.2), h: r3(pth.h + 0.2), z: 0.6, color: "#7a5636", bridge: true });
+    /* no path crosses the race: it lies between the mill and the map's edge, with nothing beyond it (`sitePaths` keeps out of it) */
   }
   const door = mill.y + mill.h + 1.4;
   put({ id: "yard-mill-sacks", kind: "sack", label: worn("sacks of grain waiting by the door", "rotted, split sacks"), w: 1.2, h: 0.8, z: 2, color: "#b09a70" }, [...grid(1.2, 0.8, mill.x + mill.w * 0.7, door, 2), ...grid(1.2, 0.8, mill.x + mill.w * 0.3, door, 2), ...grid(1.2, 0.8, mill.x + mill.w / 2, door + 0.5, Math.max(3, mill.w / 2))]);

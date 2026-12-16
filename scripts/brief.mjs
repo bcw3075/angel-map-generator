@@ -233,6 +233,9 @@ function roomList(brief, rand) {
   /* the second bedroom and on are named so: "the second bedroom" */
   /* (only a room with its purpose's own label: "the armoury" beside "the tower's store" isn't "the second tower's store", 0.8.0) */
   for (const r of [...front, ...back.flat()]) if (r.nth > 1 && r.label === ROOMS[r.purpose].label) r.label = r.label.replace(/^the /, `the ${ORD[r.nth] ?? `${r.nth}th `}`);
+  /* and two rooms given the same label by the kind (a large manor's two servants' rooms) are told apart the same way (review 0.8.0 R2-12) */
+  const named = new Map();
+  for (const r of [...front, ...back.flat()]) { const k = named.get(r.label) ?? 0; named.set(r.label, k + 1); if (k) r.label = r.label.replace(/^(the|an?) /, (m, w) => `${w === "the" ? "the" : "a"} ${ORD[k + 1] ?? `${k + 1}th `}`); }
   /* the layout number may mirror the building left to right; a grand front is set symmetric with the main room in the middle */
   if (rand() < 0.5) { front.reverse(); back.reverse(); if (grouped) for (const g of back) g.reverse(); }
   /* a room with a fire sits at an end of its strip, so it has a side wall for the hearth and its chimney, not only the front or back */

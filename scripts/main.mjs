@@ -63,7 +63,7 @@ const BUILDINGS = {
    with the next layout number is one change and a press. */
 let lastBrief = { kind: "house", size: "medium", means: "humble", condition: "kept", entrance: "house", seed: 1, upper: 0, cellar: false, paint: true, stand: "none", power: "water", faith: "" };
 /** The world's faiths for a temple (0.8.0), each { id, name, look }. */
-const faiths = () => (game.settings.get(ID, "faiths") ?? []).filter(f => f && f.id && f.name);
+const faiths = () => (game.settings.get(ID, "faiths") ?? []).filter(f => f && f.id && f.name).map(f => ({ id: String(f.id), name: String(f.name), look: String(f.look ?? "") }));   /* strings, as the form gives back (review 0.8.0 R2-13) */
 /* 0.7.0: the conditions in two groups, a building's and a crypt's (abandoned fits both) */
 const conditionOptions = at => [["building", "For a building"], ["crypt", "For a crypt"]].map(([k, l]) => `<optgroup label="${l}">${opt(Object.fromEntries(Object.entries(CONDITIONS).filter(([, v]) => v.for === k || (v.for === "both" && k === "building"))), at)}</optgroup>`).join("");
 const opt = (table, at, lab = v => v.label ?? v) => Object.entries(table).map(([k, v]) => `<option value="${k}"${k === at ? " selected" : ""}>${lab(v)}</option>`).join("");
@@ -105,8 +105,8 @@ async function buildDialog() {
     /* 0.7.0: say when the brief changed a choice that didn't fit (a crypt's state on a house, a ruin's upper floors) */
     if (brief.condition !== data.condition) ui.notifications.info(`"${CONDITIONS[data.condition]?.label}" doesn't fit a ${KINDS[brief.kind].label.toLowerCase()}: built as "${CONDITIONS[brief.condition].label}".`);
     if (brief.upper !== upper || brief.cellar !== cellar) ui.notifications.info(KINDS[brief.kind].crypt ? "A crypt has no upper floors or cellar: built without them."
-      : CONDITIONS[brief.condition].ruin ? "A ruin's upper floors fell in: built without them."
-      : `A ${KINDS[brief.kind].label.replace(/ \(.*\)$/, "").toLowerCase()} is built with ${["no upper floor", "one upper floor", "two upper floors"][brief.upper]}${brief.cellar ? " and a cellar" : cellar ? " and no cellar" : ""}.`);
+      : CONDITIONS[brief.condition].ruin ? `A ruin's upper floors fell in: built without them${cellar && !brief.cellar ? ", and with no cellar" : ""}.`
+      : `${/^[aeiou]/i.test(KINDS[brief.kind].label) ? "An" : "A"} ${KINDS[brief.kind].label.replace(/ \(.*\)$/, "").toLowerCase()} is built with ${["no upper floor", "one upper floor", "two upper floors"][brief.upper]}${brief.cellar ? " and a cellar" : cellar ? " and no cellar" : ""}.`);
     if (data.faith && !faith) ui.notifications.warn("That faith is no longer in the world's list: built with none named.");
     /* 0.5.2: where it stands. The shell's size is known before the yard, so the land is read at the place's own size, centred on the spot */
     const spot = ss && data.stand && data.stand !== "none" ? await pickSpot(data.stand) : null;

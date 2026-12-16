@@ -1273,6 +1273,14 @@ t("bk-2 normalBrief holds each kind to its own floors and reads a mill's power a
   const t = placeFromBrief({ kind: "temple", size: "medium", means: "comfortable", seed: 1, upper: 1, faith: "f1", faithName: "the Lantern", faithLook: "green glass lamps on every pillar" });
   assert.match(t.name, /^Medium village temple of the Lantern \(layout 1\)$/);
   assert.match(paintPrompt(t, t.floors[0]), /green glass lamps on every pillar/);
+  /* a large grand temple with the longest look still fits the bridge (review 0.8.0 R2-9) */
+  const big = placeFromBrief({ kind: "temple", size: "large", means: "grand", seed: 1, faith: "f1", faithName: "n".repeat(80), faithLook: "word ".repeat(120) });
+  assert.ok(paintPrompt(big, big.floors[0]).length <= PROMPT_MAX);
+  /* no two rooms of a building share a label (a large manor's two servants' rooms, review 0.8.0 R2-12) */
+  for (const k of ["inn", "manor", "temple", "tower", "mill"]) for (const size of Object.keys(BSIZES)) {
+    const q = placeFromBrief({ kind: k, size, means: "grand", seed: 1, upper: 2 });
+    for (const f of q.floors) { const L = f.rooms.map(r => `${r.bld ?? ""}:${r.label}`); assert.equal(new Set(L).size, L.length, `${k} ${size} ${f.id}: ${L}`); }
+  }
   assert.match(placeFromBrief({ kind: "mill", size: "small", means: "humble", seed: 1, power: "wind" }).name, /windmill/);
   assert.match(placeFromBrief({ kind: "mill", size: "small", means: "humble", seed: 1 }).name, /watermill/);
   assert.match(placeFromBrief({ kind: "tower", size: "small", means: "humble", seed: 1 }).name, /^Small [^(]*tower \(layout 1\)$/);   /* a fixed-floor kind's name doesn't count its floors */
@@ -1306,6 +1314,9 @@ t("bk-3 every inn, manor and mill site has its buildings, apart, sound and named
       const mill = p.buildings.find(x => x.id === "mill").box;
       assert.ok(wheel.x + wheel.w === mill.x || wheel.x === mill.x + mill.w, `${tag}: the wheel stands against the mill`);
       assert.ok(wheel.x >= race.x - 1e-9 && wheel.x + wheel.w <= race.x + race.w + 1e-9, `${tag}: the wheel stands in the race`);
+      /* no door of the mill opens onto the race (review 0.8.0 R2-5) */
+      const wallX = p.race.west ? mill.x : mill.x + mill.w;
+      assert.ok(!g.openings.some(o => o.bld === "mill" && o.kind === "door" && o.a[0] === wallX && o.b[0] === wallX), `${tag}: a door onto the race`);
     } else assert.ok(!p.race && !wheel && !race, tag);
   }
 });
