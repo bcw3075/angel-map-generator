@@ -9,7 +9,7 @@ import { stageOf, doneWords, EXPECT } from "../../scripts/progress.mjs";
 import { KINDS, kindOf } from "../../scripts/catalog.mjs";
 import { furnish, furnishProblems, reachable, smithyShell, houseShell, shopShell, PURPOSES } from "../../scripts/furnish.mjs";
 import { describeSystem, readAnswer } from "../../scripts/describe.mjs";
-import { FLIGHT, FLOOR_NAMES, floorsUp } from "../../scripts/floors.mjs";
+import { FLIGHT, FLOOR_NAMES, floorsUp, doorSquares as edgeSquares } from "../../scripts/floors.mjs";
 import { SQ_FT } from "../../scripts/place.mjs";
 import { closeUp, apply, invert, compose, toSheet, placeholder, stairsPrompt, materialOf, pasteBox, pasteArea, MARGIN, END, SHEET, STEPS, spillOf, SPILL, TRIES } from "../../scripts/stairs.mjs";
 import { sunTimes, darknessAt, warmthOf, lightNow, modelLightOf, roomHasWindow, EMBERS, DAY } from "../../scripts/clock.mjs";
@@ -487,6 +487,14 @@ t("dc-1 the reading's prompt names every choice, and an answer fills only values
 
 /* ---------- 0.4.0: floors (cellars and upper floors) ---------- */
 const COMBOS = [[1, false], [0, true], [1, true], [2, true]];
+/** The squares a flight in `place.stairs` stands on. */
+const stairSquares = st => { const out = []; for (let x = st.x; x < st.x + st.w; x++) for (let y = st.y; y < st.y + st.h; y++) out.push(`${x},${y}`); return out; };
+/** Asserts no window on either floor of a flight is against the flight's squares. */
+function noWindowBehind(p, tag) {
+  for (const st of p.stairs) { const on = new Set(stairSquares(st));
+    for (const fid of [st.lower, st.upper]) for (const op of p.floors.find(f => f.id === fid).openings.filter(o => o.kind === "window"))
+      assert.ok(!edgeSquares(op).some(k => on.has(k)), `${tag}: a window on ${fid} behind ${st.id}`); }
+}
 const deadOnly = b => /is bare\.$|are bare\.$/.test(b);
 t("fl-1 every brief with floors is sound on every floor, or says in plain words why it can't be built", () => {
   let n = 0, built = 0, refused = 0, dead = 0;
@@ -525,9 +533,14 @@ t("fl-1 every brief with floors is sound on every floor, or says in plain words 
       /* the chimneys go up through every upper floor */
       const stacks = p.floors[0].pieces.filter(q => q.kind === "chimney");
       for (const f of p.floors.filter(x => x.elev > 0)) for (const c of stacks) assert.ok(f.pieces.some(q => q.kind === "chimney" && q.x === c.x && q.y === c.y), `${tag}: ${c.id} on ${f.id}`);
-      /* the ground floor's rooms, doors and windows are the same as the building without floors: only the stairs are added */
+      /* no flight stands across a window, on either of its floors (Rhea, 2026-12-15) */
+      noWindowBehind(p, tag);
+      /* the ground floor's rooms, doors and windows are the same as the building without floors: only the stairs are added, and a window
+         behind a flight is not made */
       const plain = placeFromBrief(b).floors[0], g = p.floors[0];
-      assert.deepEqual(g.rooms, plain.rooms, tag); assert.deepEqual(g.openings, plain.openings, tag);
+      const under = new Set(p.stairs.filter(st => st.lower === "ground" || st.upper === "ground").flatMap(st => stairSquares(st)));
+      assert.deepEqual(g.rooms, plain.rooms, tag);
+      assert.deepEqual(g.openings, plain.openings.filter(op => op.kind !== "window" || !edgeSquares(op).some(k => under.has(k))), tag);
     }
   });
   /* dead space (a bare corner or wall stretch) is the furnishing's quality rule, not a fault: allowed in under 1% of the floors */
@@ -1150,6 +1163,7 @@ t("si-1 every farm (size, means, condition, layouts 1 to 3, with and without flo
     const tag = `${b.size} ${b.means} ${b.condition} ${b.seed}`, bad = [...furnishProblems(p), ...briefProblems(p)];
     assert.deepEqual(bad, [], `${tag}: ${bad.join(" | ")}`);
     assert.equal(p.buildings.length, SITES.farm[b.size].length, tag);
+    noWindowBehind(p, tag);
     for (const x of p.buildings) for (const y of p.buildings) if (x !== y) {
       const gx = Math.max(x.box.x - (y.box.x + y.box.w), y.box.x - (x.box.x + x.box.w)), gy = Math.max(x.box.y - (y.box.y + y.box.h), y.box.y - (x.box.y + x.box.h));
       assert.ok(Math.max(gx, gy) >= GAP, `${tag}: ${x.id} and ${y.id} only ${Math.max(gx, gy)} apart`);

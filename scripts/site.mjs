@@ -9,7 +9,7 @@
    each house's own yard pieces; and the working ground of the kind (a farm's well, cart, trough and haystack).
    Pure logic, no Foundry globals: the unit tests run it over every brief and many layout numbers. The same brief gives the same site. */
 import { furnish } from "./furnish.mjs";
-import { carryChimneys, stairPieces, flight, boxOf, FLOOR_NAMES } from "./floors.mjs";
+import { carryChimneys, stairPieces, flight, boxOf, clearWindows, FLOOR_NAMES } from "./floors.mjs";
 import { yardPieces, landFits, landSpot } from "./yard.mjs";
 import { kindOf } from "./catalog.mjs";
 import { useZones, openingSquares } from "./place.mjs";
@@ -76,7 +76,7 @@ export function outbuildingShell(type, size, means, along, seed, { m = 3, loft =
     const f = along === "v" ? flight("v", X0, Y0 + 1, -1) : flight("h", Y0, X1 - 4, 1);
     const [up, down] = stairPieces(f, `${type}-loft-stair`, "ground", "upper", false);
     up.label = "a steep wooden stair up to the hayloft"; down.label = "the open hatch of the steep stair down to the barn floor, with a railing";
-    shell.floors[0].pieces.push(up);
+    shell.floors[0].pieces.push(up); clearWindows(shell.floors[0], f);
     const loftRoom = { ...room, id: `${type}-loft`, purpose: "loft", zone: "private", label: "the hayloft", floor: "planks" };
     const hay = along === "v" ? { kind: "window", a: [X0 + Math.floor(w / 2), Y1], b: [X0 + Math.floor(w / 2) + 1, Y1], label: "the hay door" } : { kind: "window", a: [X0, Y0 + Math.floor(h / 2)], b: [X0, Y0 + Math.floor(h / 2) + 1], label: "the hay door" };
     shell.floors.push({ id: "upper", name: FLOOR_NAMES.upper, elev: ELEV.upper, height: 10, outside: "below", rooms: [loftRoom], walls: walls.map(x => ({ ...x })), openings: [hay], pieces: [down], lights: [] });

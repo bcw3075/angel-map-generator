@@ -51,9 +51,23 @@ export function stairPieces(f, id, lower, upper, stone) {
   ];
 }
 
-/** Squares on the ground floor nothing new may cover: both sides of every door, and the hearth's reserved wall. A flight may run along
-    a window (a stair window is common, and a low flight leaves it clear); the first test run kept stairs off windows too and found no room
-    for them in a third of the houses. */
+/** The squares just inside floor `floor`'s windows. */
+export function windowSquares(floor) {
+  const out = new Set();
+  for (const op of floor.openings) if (op.kind === "window") for (const s of doorSquares(op)) out.add(s);
+  return out;
+}
+/** Takes off floor `floor` every window a flight's squares stand against: a flight is never built across a window (Rhea, 2026-12-15, on
+    the sample farm: the farmhouse's stairs ran across a front window and looked wrong). Flights prefer a wall with no window
+    (`upCandidates`); where none is left, the window behind the steps is not made. */
+export function clearWindows(floor, f) {
+  const on = new Set(f.squares.map(p => k2(...p)));
+  floor.openings = floor.openings.filter(op => op.kind !== "window" || !doorSquares(op).some(s => on.has(s)));
+}
+
+/** Squares on the ground floor nothing new may cover: both sides of every door, and the hearth's reserved wall. Windows are not blocked
+    (keeping stairs off windows outright left no room in a third of the houses): a flight along a window costs in `upCandidates`, and the
+    window behind a chosen flight is taken off (`clearWindows`). */
 export function blockedOn(floor, reserved = []) {
   const out = new Set();
   for (const op of floor.openings) if (op.kind !== "window") for (const s of doorSquares(op)) out.add(s);
@@ -197,7 +211,7 @@ export function upperFloor(id, U, o, c0, arrive, leave, { means, purposes, rand,
 
 /** Every way to set the landing and the up stair on ground floor `ground` for footprint U, best first. */
 export function upCandidates(ground, U, blocked, fromRooms, rand) {
-  const out = [];
+  const out = [], wins = windowSquares(ground);
   for (const o of ["h", "v"]) {
     const [a0, a1, u0, u1] = o === "h" ? [U.x, U.x + U.w, U.y, U.y + U.h] : [U.y, U.y + U.h, U.x, U.x + U.w];
     for (let c0 = u0; c0 + 2 <= u1; c0++) {
@@ -212,7 +226,8 @@ export function upCandidates(ground, U, blocked, fromRooms, rand) {
         const edge = o === "h" ? (c === r.y || c === r.y + r.h - 1) : (c === r.x || c === r.x + r.w - 1); if (!edge) continue;
         const depthPen = [dA, dB].reduce((a, d) => a + (d === 3 ? 2 : d > 7 ? d - 7 : 0), 0);
         const t = o === "h" ? [r.x, r.x + r.w] : [r.y, r.y + r.h], corner = Math.min(t0 - t[0], t[1] - (t0 + FLIGHT));
-        out.push({ o, c0, f, room: r, s: fromRooms.indexOf(r.purpose) * 3 + depthPen + Math.min(corner, 3) * 0.3 + rand() * 0.5 });
+        const winPen = f.squares.some(p => wins.has(k2(...p))) ? 2.5 : 0;
+        out.push({ o, c0, f, room: r, s: fromRooms.indexOf(r.purpose) * 3 + depthPen + winPen + Math.min(corner, 3) * 0.3 + rand() * 0.5 });
       }
     }
   }
@@ -256,6 +271,8 @@ export function addFloors(shell, brief, { reserved = [], rand }) {
     if (!made) throw new Error(`This ${brief.size} building has no room for ${up > 1 ? "two upper floors" : "an upper floor"} and its stairs${brief.kind === "smithy" ? " (a smithy's workshop is open to its roof, so its upper floors stand over the rest of the building only)" : ""}; try another layout number${up > 1 ? " or one upper floor" : ""}.`);
     const s1 = stairPieces(made.f, "stair-upper", "ground", "upper", false);
     ground.pieces.push(s1[0]); made.floors[0].pieces.push(s1[1]);
+    clearWindows(ground, made.f); clearWindows(made.floors[0], made.f);
+    if (made.f2) { clearWindows(made.floors[0], made.f2); clearWindows(made.floors[1], made.f2); }
     shell.stairs.push({ id: "stair-upper", lower: "ground", upper: "upper", ...boxOf(made.f) });
     if (made.f2) { const s2 = stairPieces(made.f2, "stair-top", "upper", "top", false); made.floors[0].pieces.push(s2[0]); made.floors[1].pieces.push(s2[1]);
       shell.stairs.push({ id: "stair-top", lower: "upper", upper: "top", ...boxOf(made.f2) }); }
@@ -266,7 +283,7 @@ export function addFloors(shell, brief, { reserved = [], rand }) {
     const c = cellarFor(ground, blocked, brief, rand);
     if (!c) throw new Error(`This ${brief.size} building has no room for cellar steps; try another layout number.`);
     const s = stairPieces(c.f, "stair-cellar", "cellar", "ground", stone);
-    c.floor.pieces.push(s[0]); ground.pieces.push(s[1]);
+    c.floor.pieces.push(s[0]); ground.pieces.push(s[1]); clearWindows(ground, c.f);
     shell.stairs.push({ id: "stair-cellar", lower: "cellar", upper: "ground", ...boxOf(c.f) });
     shell.floors.push(c.floor);
   }
