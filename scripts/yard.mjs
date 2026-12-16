@@ -197,7 +197,11 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
     /* behind, then round either side toward the back */
     const side = (w, h, gap) => (away === "n" || away === "s" ? [b.x0 - gap - w, b.x1 + gap].flatMap(x => [0, 1.5, 3].map(k => ({ x, y: away === "n" ? b.y0 + k : b.y1 - h - k })))
       : [b.y0 - gap - h, b.y1 + gap].flatMap(y => [0, 1.5, 3].map(k => ({ y, x: away === "w" ? b.x0 + k : b.x1 - w - k }))));
-    const ps = [...behind(1.2, 1.2, 2), ...behind(1.2, 1.2, 1.2), ...side(1.2, 1.2, 1.2)]; let pv = null;
+    let ps = [...behind(1.2, 1.2, 2), ...behind(1.2, 1.2, 1.2), ...side(1.2, 1.2, 1.2)], pv = null;
+    /* Fable review 3: a temple's privy never behind the altar window on the nave's axis: off to the priest's end, by his own door */
+    const pr = brief.kind === "temple" && floor.rooms.find(r => r.purpose === "priestroom");
+    if (pr) { const px = pr.x + pr.w / 2, py = pr.y + pr.h / 2, onAxis = at => (away === "n" || away === "s" ? Math.abs(at.x + 0.6 - mid) : Math.abs(at.y + 0.6 - mid)) < 2.5;
+      ps = ps.filter(at => !onAxis(at)).sort((p, q) => Math.hypot(p.x + 0.6 - px, p.y + 0.6 - py) - Math.hypot(q.x + 0.6 - px, q.y + 0.6 - py)); }
     for (const at of ps) if ((pv = put({ ...privy, ...at }))) break;
     if (brief.kind === "temple") {
       const well = { id: "yard-well", kind: "well", label: worn("a stone well with a wooden winch and a bucket", "an old stone well, its winch rotted away"), w: 1.4, h: 1.4, z: 3, color: "#8a847a" };

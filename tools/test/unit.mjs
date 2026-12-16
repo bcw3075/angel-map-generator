@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { doorColour, DOOR_FALLBACK } from "../../scripts/doors.mjs";
-import { wallHeight, LOW_WALL_FT, WALL_H, forPainter, standing, testSmithy, segments, problems, foundryWalls, foundryLights, paintPrompt, aspectOf, wallOf, placementProblems, deadSpace, whereIn, padTo, useZones, fixPrompt, roomInventory, DOOR_TEXTURE, roomAt, PROMPT_MAX } from "../../scripts/place.mjs";
+import { wallHeight, LOW_WALL_FT, WALL_H, forPainter, standing, testSmithy, segments, problems, foundryWalls, foundryLights, paintPrompt, aspectOf, wallOf, placementProblems, deadSpace, whereIn, padTo, useZones, fixPrompt, roomInventory, DOOR_TEXTURE, roomAt, PROMPT_MAX, openingSquares } from "../../scripts/place.mjs";
 import { bareSquares, judgePixels, needsRepaint, bareWords, fixSpots, SAMPLE, LIMITS, lookPrompt, judgeLook, lookSpots, LOOK, pieceNamed, changedPieces, CHANGE } from "../../scripts/check.mjs";
 import { stageOf, doneWords, EXPECT } from "../../scripts/progress.mjs";
 import { KINDS, kindOf } from "../../scripts/catalog.mjs";
@@ -1415,5 +1415,40 @@ t("bk-8 Fable review 2's rules: a privy for a tower and a priest's temple, the i
       assert.ok(beds <= (means === "grand" ? 10 : 6), `${tag}: ${beds} bedrooms in the farmhouse`);
     }
   }
+});
+t("fr-3 Fable review 3's rules: the service doors, a large tower's watch, a windmill's sails, every farm's garden and muck heap and children's room, servants' and grooms' beds, mill windows, an abandoned tower's words, an inn's drink store, the temple's and the miller's privy", () => {
+  const roomAt = (f, o) => f.rooms.filter(r => openingSquares(o).some(q => q.x + 0.5 >= r.x && q.x + 0.5 < r.x + r.w && q.y + 0.5 >= r.y && q.y + 0.5 < r.y + r.h));
+  const bunks = {};
+  for (const kind of ["tower", "temple", "inn", "manor", "farm", "mill"]) for (const size of Object.keys(BSIZES)) for (const means of Object.keys(BMEANS)) for (const seed of [1, 2]) {
+    const b = { kind, size, means, condition: "kept", seed, ...(kind === "mill" ? { power: seed === 1 ? "water" : "wind" } : {}) }, p = placeFromBrief(b), tag = JSON.stringify(b), g = p.floors[0], has = id => g.pieces.some(q => q.id === id);
+    const all = p.floors.flatMap(f => f.pieces), labels = all.map(q => q.label ?? "").join("\n");
+    if (kind === "inn") {
+      if (g.rooms.some(r => r.purpose === "corridor")) assert.ok(g.openings.some(o => /yard door at the end of the hallway/.test(o.label ?? "")), `${tag}: the hallway's yard door`);
+      if (size === "large") assert.ok(g.rooms.some(r => r.kit === "alestore"), `${tag}: the ale and wine store`);
+      assert.ok(all.some(q => /groom/.test(q.label ?? "")), `${tag}: a groom's cot`);
+    }
+    if (kind === "manor") {
+      const hall = g.rooms.find(r => r.purpose === "corridor"), din = g.rooms.find(r => r.purpose === "dining"), kit = g.rooms.find(r => r.purpose === "kitchen");
+      if (hall && din) assert.ok(g.openings.some(o => o.kind === "door" && roomAt(g, o).includes(din) && (roomAt(g, o).includes(hall) || roomAt(g, o).includes(kit))), `${tag}: the dining room opens off the service side`);
+      if (size === "small") assert.ok(p.floors.some(f => f.rooms.some(r => r.kit === "servants")), `${tag}: a servants' room`);
+    }
+    if (kind === "temple" && g.rooms.some(r => r.purpose === "priestroom")) assert.ok(g.openings.some(o => /priest's own door out/.test(o.label ?? "")), `${tag}: the priest's own door`);
+    if (kind === "tower") { const k = `${size}|${means}`; bunks[k] = (bunks[k] ?? 0) + all.filter(q => q.kind === "bunk").length * 2 + (p.floors.some(f => f.rooms.some(r => r.kit === "captain")) ? 1 : 0); assert.ok(/pot of stew|kettle/.test(labels), `${tag}: something to cook with`); }
+    if (kind === "farm") {
+      assert.ok(has("yard-veg") && has("yard-muck"), `${tag}: a kitchen garden and a muck heap`);
+      if (p.floors.some(f => f.elev > 0 && f.rooms.some(r => r.bld === "house" && r.purpose === "bedroom"))) assert.ok(p.floors.some(f => f.rooms.some(r => r.kit === "children")), `${tag}: a children's room`);
+    }
+    if (kind === "mill") {
+      const mb = p.buildings[0].id;
+      for (const f of p.floors) if (f.rooms.some(r => r.bld === mb)) assert.ok(f.openings.filter(o => o.kind === "window" && o.bld === mb).length >= 2, `${tag}: ${f.name} has two windows or more`);
+      if (b.power === "wind") assert.ok(has("yard-sails"), `${tag}: the sails`);
+      const home = p.buildings.find(x => x.id === "house")?.box, pv = g.pieces.find(q => q.id === "yard-privy");
+      if (home && pv) { const d = x => Math.hypot(pv.x + 0.6 - (x.x + x.w / 2), pv.y + 0.6 - (x.y + x.h / 2)); assert.ok(d(home) < d(p.buildings[0].box), `${tag}: the privy by the miller's house`); }
+    }
+  }
+  /* a large tower sleeps more than a medium one, over the seeds (one seed's stairs can take a bunk's wall) */
+  for (const k of Object.keys(bunks)) if (k.startsWith("large|")) assert.ok(bunks[k] > bunks[k.replace("large", "medium")], `tower ${k}: ${bunks[k]} sleepers against the medium's ${bunks[k.replace("large", "medium")]}`);
+  const ab = placeFromBrief({ kind: "tower", size: "large", means: "comfortable", condition: "abandoned", seed: 1 }), al = ab.floors.flatMap(f => f.pieces.map(q => q.label ?? "")).join("\n");
+  assert.ok(!/coals for warmth, cold|maps of the roads pinned|^a stack of firewood$|^a strongbox for the watch's pay$/m.test(al), "the abandoned tower's words are aged");
 });
 console.log(`unit: ${n} passed`);

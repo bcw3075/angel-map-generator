@@ -97,6 +97,8 @@ export const KINDS = {
   axle:      { tall: false, shape: "barstock", plural: "axles" },
   privy:     { tall: true,  shape: "privy",    outside: true, plural: "privies" },
   /* Fable review 2: a farm's beasts beyond the barn: hens in a coop, pigs in a sty */
+  /* Fable review 3: a windmill's sails, high overhead (seen edge-on from above) */
+  sails:     { tall: false, shape: "sails",    outside: true, flat: true, plural: "sails" },
   coop:      { tall: false, shape: "privy",    outside: true, plural: "hen coops" },
   sty:       { tall: false, shape: "pen",      outside: true, plural: "pigsties" },
   grave:     { tall: false, shape: "grave",    outside: true, plural: "graves" },

@@ -367,6 +367,10 @@ export const PURPOSES = {
     groups: [
       { id: "stall-2", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-1", 0.1] } },
       { id: "stall-3", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-2", 0.1] }, optional: true },
+      /* Fable review 3: the groom and the feed before the extra stalls take the walls */
+      /* Fable review 2: the groom who keeps the horses sleeps by them */
+      { id: "stable-groom-cot", kind: "bed", label: "a groom's cot with a horse blanket", at: "corner", w: 1, h: 2, z: 1.8, color: "#bfb08a", head: "wall", want: { door: "away" }, optional: true },
+      { id: "stable-bin", kind: "bin", label: "a feed bin of oats", at: "wall", w: 1.4, h: 0.8, z: 3, color: "#7a5a3a", want: { near: ["stall-1", 2] }, optional: true },
       /* 0.8.0 (Fable review 1): an inn's stable holds about half as many horses as it has guest beds, at least four; as many stalls as
          the walls take */
       { id: "stall-4", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-3", 0.1] }, optional: true },
@@ -376,10 +380,7 @@ export const PURPOSES = {
       { id: "stall-8", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-7", 0.1] }, optional: true }
     ],
     storage: [
-      /* Fable review 2: the groom who keeps the horses sleeps by them */
-      { id: "stable-groom-cot", kind: "bed", label: "a groom's cot with a horse blanket", at: "corner", w: 1, h: 2, z: 1.8, color: "#bfb08a", head: "wall", want: { door: "away" }, optional: true },
       { id: "stable-tack", kind: "rack", label: "a rack of saddles, bridles and harness", at: "wall", w: 1.6, h: 0.4, z: 5.5, color: "#5b4129", want: { window: "away" } },
-      { id: "stable-bin", kind: "bin", label: "a feed bin of oats", at: "wall", w: 1.4, h: 0.8, z: 3, color: "#7a5a3a", want: { near: ["stall-1", 2] } },
       { id: "stable-hay", kind: "hay", label: "a stack of hay for the horses", at: "corner", w: 1.2, h: 1.2, z: 5, color: "#c8a85a", optional: true }
     ],
     middle: [
@@ -402,6 +403,9 @@ export const PURPOSES = {
     ],
     groups: [
       { id: "stall-2", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-1", 0.1] } },
+      /* Fable review 3: the groom and the feed before the extra stalls take the walls */
+      /* Fable review 2: the groom who keeps the horses sleeps by them */
+      { id: "coach-groom-cot", kind: "bed", label: "a groom's cot with a horse blanket", at: "corner", w: 1, h: 2, z: 1.8, color: "#bfb08a", head: "wall", want: { door: "away" }, optional: true },
       { id: "stall-3", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-2", 0.1] }, optional: true },
       /* 0.8.0 (Fable review 1): an inn's stable holds about half as many horses as it has guest beds, at least four; as many stalls as
          the walls take */
@@ -412,8 +416,6 @@ export const PURPOSES = {
       { id: "stall-8", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-7", 0.1] }, optional: true }
     ],
     storage: [
-      /* Fable review 2: the groom who keeps the horses sleeps by them */
-      { id: "coach-groom-cot", kind: "bed", label: "a groom's cot with a horse blanket", at: "corner", w: 1, h: 2, z: 1.8, color: "#bfb08a", head: "wall", want: { door: "away" }, optional: true },
       { id: "coach-tack", kind: "rack", label: "a rack of saddles, bridles and harness", at: "wall", w: 1.6, h: 0.4, z: 5.5, color: "#5b4129", want: { window: "away" } },
       { id: "coach-bin", kind: "bin", label: "a feed bin of oats", at: "wall", w: 1.4, h: 0.8, z: 3, color: "#7a5a3a", want: { near: ["stall-1", 2] } },
       { id: "coach-hay", kind: "hay", label: "a stack of hay for the horses", at: "corner", w: 1.2, h: 1.2, z: 5, color: "#c8a85a", optional: true }
@@ -610,7 +612,7 @@ export const PURPOSES = {
   },
   guardroom: {
     anchor: [
-      { id: "hearth", kind: "hearth", label: "a stone fireplace", at: "wall", w: 2, h: 0.75, z: 4, color: C.stone, want: { outside: true, window: "away", door: "away", centred: true }, glow: "#ff8a20",
+      { id: "hearth", kind: "hearth", label: "a stone fireplace with a kettle and a pot of stew on its hook", at: "wall", w: 2, h: 0.75, z: 4, color: C.stone, want: { outside: true, window: "away", door: "away", centred: true }, glow: "#ff8a20",
         chimney: { label: "the tower's stone chimney", w: 1.4, h: 0.9, z: 34, color: "#6b5a50" }, light: { kind: "hearth", bright: 20, dim: 40, color: "#ff8a20", at: "mouth" } }
     ],
     groups: [
@@ -635,6 +637,8 @@ export const PURPOSES = {
       /* a barracks sleeps a watch (Rhea, 2026-12-16, 12:07 AM: "a bunk room for a barracks would have quite a bit more"): bunks along every
          wall the room has, as many as fit with the fighting floor kept */
       ...[4, 5, 6, 7, 8, 9, 10].map(n => ({ id: `bunk-${n}`, kind: "bunk", label: "a two-tier wooden bunk", at: "wall", w: 1.1, h: 2, z: 5, color: "#7b5634", head: "wall", want: { near: [`bunk-${n - 1}`, 0.4] }, optional: true })),
+      /* Fable review 3 (a large tower slept fewer than a medium one): a big barracks room also has bunks standing free in a row down the middle */
+      ...[1, 2, 3].map(n => ({ id: `bunk-row-${n}`, kind: "bunk", label: "a two-tier wooden bunk standing free", at: "free", w: 1.1, h: 2, z: 5, color: "#7b5634", minArea: 88, optional: true, want: n === 1 ? { middle: true } : { near: [`bunk-row-${n - 1}`, 0.4] } })),
       { id: "bunk-table", kind: "table", label: "a plain table with benches", at: "free", optional: true, w: 1.8, h: 1.1, z: 2.5, color: "#8a5e38", want: { middle: true }, surface: "a lantern, dice and a jug", candle: true },
       { id: "bunk-brazier", kind: "brazier", label: "an iron brazier of coals for warmth", at: "free", optional: true, w: 0.8, h: 0.8, z: 3, color: "#2e3033", want: { far: ["bunk-table", 1] }, glow: "#ff8a20", light: { kind: "hearth", bright: 5, dim: 15, color: "#ff8a20", at: "mouth" } }
     ],
@@ -692,7 +696,7 @@ export const PURPOSES = {
     fill: [
       { kind: "sack", label: "sacks of grain", w: 1.0, h: 0.8, z: 2, color: "#b09a70" },
       { kind: "sack", label: "a stack of empty flour sacks", w: 0.9, h: 0.7, z: 1.2, color: "#c8b48a" },
-      { kind: "barrel", label: "a meal tub catching the flour", w: 0.8, h: 0.8, z: 2.5, color: "#6b4a2b" },
+      { kind: "barrel", label: "a tun of grain waiting to be tipped into the hopper", w: 0.9, h: 0.9, z: 3, color: "#6b4a2b" },   /* Fable review 3: the meal tub belongs below, at the spout */
       { kind: "crate", label: "a sack barrow", w: 0.7, h: 1.1, z: 2, color: "#6b4a2b", at: "wall" },
       { kind: "bucket", label: "a scoop and a bushel measure", w: 0.6, h: 0.6, z: 1.5, color: "#7a6a50" }
     ]
@@ -746,6 +750,21 @@ export const PURPOSES = {
       { kind: "barrel", label: "a barrel of water", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" },
       { kind: "chest", label: "a chest of spare boots and blankets", w: 1.0, h: 0.6, z: 2, color: "#5e3e22", at: "wall" },
       { kind: "bucket", label: "a bucket of sand against fire", w: 0.6, h: 0.6, z: 2, color: "#7a6a50" }
+    ]
+  },
+  /* Fable review 3: an inn's second store keeps its drink (casks of ale, a rack of wine) */
+  alestore: {
+    anchor: [
+      { id: "as-casks", kind: "casks", label: "a rack of ale casks lying on their sides, one tapped", at: "wall", w: 3, h: 1.1, z: 3.5, color: "#6b4a2b", want: { door: "away" } }
+    ],
+    groups: [],
+    storage: [
+      { id: "as-wine", kind: "rack", label: "a wine rack of dusty bottles", at: "wall", w: 1.4, h: 0.5, z: 5, color: "#5b4129", optional: true }
+    ],
+    fill: [
+      { kind: "barrel", label: "a barrel of ale", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" },
+      { kind: "barrel", label: "a small cask of wine", w: 0.7, h: 0.7, z: 2.5, color: "#5e3a26" },
+      { kind: "crate", label: "a crate of clay jugs and tankards", w: 0.8, h: 0.8, z: 2, color: "#8a6a44" }
     ]
   },
   mealstore: {

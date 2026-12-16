@@ -133,7 +133,7 @@ function wreck(f, R, rand) {
     const q = { ...p };
     delete q.surface; delete q.glow;
     if (MASONRY.has(q.kind)) q.label = `${(q.label ?? q.kind).replace(/ with .*$/, "").replace(/, cold$/, "")}, cold, cracked and weathered`;
-    else if (!q.stair && q.kind !== "stairs" && q.kind !== "stairwell" && !kindOf(q).outside && !q.fallen) q.label = `the rotted, broken wreck of ${(q.label ?? q.kind).replace(/, polished/, "").replace(/^the /, "a ")}`;
+    else if (!q.stair && q.kind !== "stairs" && q.kind !== "stairwell" && !kindOf(q).outside && !q.fallen) q.label = `the rotted, broken wreck of ${(q.label ?? q.kind).replace(/, polished/, "").replace(/^the /, "a ").replace(/\b(spare|new|fresh|clean) /, "")}`;   /* Fable review 3: no "wreck of a spare chair" */
     out.push(q);
   }
   f.pieces = out;

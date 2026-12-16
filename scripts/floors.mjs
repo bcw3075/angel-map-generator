@@ -153,7 +153,7 @@ function upperWindows(rooms, means, reserved, doors) {
   for (const r of rooms) {
     /* an upstairs storeroom gets a window too (a loft under the eaves is lit, and a smithy's upper floor may be all storerooms) */
     const rate = ROOMS[r.purpose]?.windows || (r.purpose === "store" ? 1 : 0); if (!rate) continue;
-    let want = Math.max(1, Math.round(rate * (MEANS[means]?.windows ?? 1) * r.w * r.h / 100));
+    let want = Math.max(1, ROOMS[r.purpose]?.minWindows ?? 0, Math.round(rate * (MEANS[means]?.windows ?? 1) * r.w * r.h / 100));
     const sides = [
       { o: "h", l: r.y, t0: r.x, t1: r.x + r.w, out: t => !inAny(t, r.y - 1) },
       { o: "h", l: r.y + r.h, t0: r.x, t1: r.x + r.w, out: t => !inAny(t, r.y + r.h) },
@@ -176,7 +176,7 @@ function upperWindows(rooms, means, reserved, doors) {
 }
 
 /** Lays out one upper floor on footprint U with its landing band (o, c0) and the stairs that arrive (`arrive`) and leave (`leave`). */
-export function upperFloor(id, U, o, c0, arrive, leave, { means, purposes, rand, reserved, roof, upWord, upKit, master }) {
+export function upperFloor(id, U, o, c0, arrive, leave, { means, purposes, rand, reserved, roof, upWord, upKit, master, farm, staff }) {
   const [a0, a1, u0, u1] = o === "h" ? [U.x, U.x + U.w, U.y, U.y + U.h] : [U.y, U.y + U.h, U.x, U.x + U.w];
   const rect = (t0, t1, s0, s1) => (o === "h" ? { x: t0, y: s0, w: t1 - t0, h: s1 - s0 } : { x: s0, y: t0, w: s1 - s0, h: t1 - t0 });
   const hall = { id: id === "top" ? "top-landing" : "landing", purpose: "corridor", zone: "corridor", label: id === "top" ? "the top landing" : "the landing", ...rect(a0, a1, c0, c0 + 2), floor: "planks" };
@@ -202,9 +202,12 @@ export function upperFloor(id, U, o, c0, arrive, leave, { means, purposes, rand,
   /* 0.8.0 (Fable review 1): a manor's biggest bedroom on its first upper floor is the master bedchamber */
   const masterAt = master && id === "upper" ? [...sideRooms].filter(r => !storeAt.has(r)).sort((p, q) => q.w * q.h - p.w * p.h)[0] : null;
   /* Fable review 2 (a farmhouse's two 60-by-35-foot bedrooms, one bed each): a family's first big upstairs room is the children's room */
-  const kidsAt = !upWord && !(upKit && upKit !== "bedroom") ? sideRooms.find(r => !storeAt.has(r) && r !== masterAt && r.w * r.h >= 60) : null;
-  const nb1 = nb0 - (masterAt ? 1 : 0) - (kidsAt ? 1 : 0);
+  const kidsAt = !upWord && !(upKit && upKit !== "bedroom") ? [...sideRooms].sort((p, q) => q.w * q.h - p.w * p.h).find(r => !storeAt.has(r) && r !== masterAt && r.w * r.h >= (farm ? 20 : 60)) : null;   /* a farm family has children, whatever the rooms' size */
+  /* Fable review 3: a farmhouse's second big upstairs room sleeps the farmhands */
+  const handsAt = farm && kidsAt ? sideRooms.find(r => !storeAt.has(r) && r !== masterAt && r !== kidsAt && r.w * r.h >= 60) : null;
+  const nb1 = nb0 - (masterAt ? 1 : 0) - (kidsAt ? 1 : 0) - (handsAt ? 1 : 0);
   for (const r of sideRooms) {
+    if (r === handsAt) { rooms.push({ id: `${id}-hands`, purpose: "bedroom", kit: "servants", zone: "private", label: "the farmhands' room", ...r, floor: "planks" }); continue; }
     if (r === kidsAt) { rooms.push({ id: `${id}-children`, purpose: "bedroom", kit: "children", zone: "private", label: "the children's room", ...r, floor: "planks" }); continue; }
     if (r === masterAt) { rooms.push({ id: `${id}-master`, purpose: "bedroom", kit: "masterbed", zone: "private", label: "the master bedchamber", ...r, floor: "planks" }); continue; }
     const store = storeAt.has(r), n = store ? ns++ : nb++, many = store ? ns0 > 1 : nb1 > 1;
@@ -212,6 +215,8 @@ export function upperFloor(id, U, o, c0, arrive, leave, { means, purposes, rand,
     const what = store ? "storeroom" : upWord ?? "bedroom", label = `the ${many ? `${ORD[n] ?? `number ${n + 1}`} ` : ""}${upWord && !store ? "" : `${word} `}${what}`;
     /* an upstairs storeroom holds linen and trunks, not the kitchen's food (Fable review 1); a shop's is its stock */
     /* Fable review 2 (an inn of 18 guest rooms and one staff bed): an inn's top storeroom is the maids' room */
+    /* Fable review 3: a small manor with no servants' room below gives them its upstairs storeroom */
+    if (store && staff && id === "upper" && !rooms.some(q => q.kit === "servants")) { rooms.push({ id: `${id}-servants`, purpose: "bedroom", kit: "servants", zone: "private", label: "the servants' room", ...r, floor: "planks" }); continue; }
     if (store && upWord && (id === "top" || !leave) && !rooms.some(q => q.kit === "servants")) { rooms.push({ id: `${id}-maids`, purpose: "bedroom", kit: "servants", zone: "private", label: "the maids' room", ...r, floor: "planks" }); continue; }
     const kit = store ? (purposes === "shop" ? null : "linenstore") : upKit && upKit !== "bedroom" ? upKit : null;
     rooms.push({ id: `${id}-${what.replace(/ /g, "-")}${many ? `-${n + 1}` : ""}`, purpose: store ? "store" : "bedroom", ...(kit ? { kit } : {}), zone: store ? "service" : "private", label, ...r, floor: "planks" });
@@ -275,7 +280,7 @@ export function addFloors(shell, brief, { reserved = [], rand, upWord, upFrom, u
           }
           f2 = opts.sort((a, b) => a.s - b.s)[0]?.g; if (!f2) continue;
         }
-        const ctx = { means: brief.means, purposes: brief.kind, rand, reserved: outer, roof, upWord, upKit, master };
+        const ctx = { means: brief.means, purposes: brief.kind, rand, reserved: outer, roof, upWord, upKit, master, farm: brief.farm, staff: master && !ground.rooms.some(r => r.kit === "servants") };
         const u1 = upperFloor("upper", U, o, c0, f, f2, ctx); if (!u1) continue;
         floors.push(u1);
         /* the top floor looks down on the workshop's roof two storeys below, not one (review 6) */
@@ -460,7 +465,7 @@ function captainEnd(U, stairSqs) {
   const st = stairSqs.map(p => k2(...p));
   for (const d of [4, 5]) for (const end of ["n", "s", "w", "e"]) {
     const C = end === "n" ? { x: U.x, y: U.y, w: U.w, h: d } : end === "s" ? { x: U.x, y: U.y + U.h - d, w: U.w, h: d } : end === "w" ? { x: U.x, y: U.y, w: d, h: U.h } : { x: U.x + U.w - d, y: U.y, w: d, h: U.h };
-    if ((end === "n" || end === "s" ? U.h : U.w) - d < 5 || Math.max(C.w, C.h) / Math.min(C.w, C.h) > 2 || st.some(k => inRect(C, ...k.split(",").map(Number)))) continue;
+    if ((end === "n" || end === "s" ? U.h : U.w) - d < 5 || Math.max(C.w, C.h) / Math.min(C.w, C.h) > 2.5 || st.some(k => inRect(C, ...k.split(",").map(Number)))) continue;
     return { C, end, d };
   }
   return null;
@@ -473,7 +478,7 @@ function captainRoom(L, U, stairSqs) {
     const C = end === "n" ? { x: U.x, y: U.y, w: U.w, h: d } : end === "s" ? { x: U.x, y: U.y + U.h - d, w: U.w, h: d } : end === "w" ? { x: U.x, y: U.y, w: d, h: U.h } : { x: U.x + U.w - d, y: U.y, w: d, h: U.h };
     const Bk = end === "n" ? { ...U, y: U.y + d, h: U.h - d } : end === "s" ? { ...U, h: U.h - d } : end === "w" ? { ...U, x: U.x + d, w: U.w - d } : { ...U, w: U.w - d };
     if (Math.min(Bk.w, Bk.h) < 5 || [...st].some(k => inRect(C, ...k.split(",").map(Number)))) continue;
-    if (Math.max(C.w, C.h) / Math.min(C.w, C.h) > 2) continue;
+    if (Math.max(C.w, C.h) / Math.min(C.w, C.h) > 2.5) continue;
     /* the door: on the shared wall, its two squares clear of the stairs */
     const o = end === "n" || end === "s" ? "h" : "v", l = end === "n" ? U.y + d : end === "s" ? U.y + U.h - d : end === "w" ? U.x + d : U.x + U.w - d;
     const [t0, t1] = o === "h" ? [U.x, U.x + U.w] : [U.y, U.y + U.h], mid = (t0 + t1) / 2;
