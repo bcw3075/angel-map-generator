@@ -201,13 +201,18 @@ export function upperFloor(id, U, o, c0, arrive, leave, { means, purposes, rand,
   const ORD = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"];
   /* 0.8.0 (Fable review 1): a manor's biggest bedroom on its first upper floor is the master bedchamber */
   const masterAt = master && id === "upper" ? [...sideRooms].filter(r => !storeAt.has(r)).sort((p, q) => q.w * q.h - p.w * p.h)[0] : null;
-  const nb1 = nb0 - (masterAt ? 1 : 0);
+  /* Fable review 2 (a farmhouse's two 60-by-35-foot bedrooms, one bed each): a family's first big upstairs room is the children's room */
+  const kidsAt = !upWord && !(upKit && upKit !== "bedroom") ? sideRooms.find(r => !storeAt.has(r) && r !== masterAt && r.w * r.h >= 60) : null;
+  const nb1 = nb0 - (masterAt ? 1 : 0) - (kidsAt ? 1 : 0);
   for (const r of sideRooms) {
+    if (r === kidsAt) { rooms.push({ id: `${id}-children`, purpose: "bedroom", kit: "children", zone: "private", label: "the children's room", ...r, floor: "planks" }); continue; }
     if (r === masterAt) { rooms.push({ id: `${id}-master`, purpose: "bedroom", kit: "masterbed", zone: "private", label: "the master bedchamber", ...r, floor: "planks" }); continue; }
     const store = storeAt.has(r), n = store ? ns++ : nb++, many = store ? ns0 > 1 : nb1 > 1;
     /* an inn's bedrooms upstairs are its guest rooms (0.8.0, `upWord`) */
     const what = store ? "storeroom" : upWord ?? "bedroom", label = `the ${many ? `${ORD[n] ?? `number ${n + 1}`} ` : ""}${upWord && !store ? "" : `${word} `}${what}`;
     /* an upstairs storeroom holds linen and trunks, not the kitchen's food (Fable review 1); a shop's is its stock */
+    /* Fable review 2 (an inn of 18 guest rooms and one staff bed): an inn's top storeroom is the maids' room */
+    if (store && upWord && (id === "top" || !leave) && !rooms.some(q => q.kit === "servants")) { rooms.push({ id: `${id}-maids`, purpose: "bedroom", kit: "servants", zone: "private", label: "the maids' room", ...r, floor: "planks" }); continue; }
     const kit = store ? (purposes === "shop" ? null : "linenstore") : upKit && upKit !== "bedroom" ? upKit : null;
     rooms.push({ id: `${id}-${what.replace(/ /g, "-")}${many ? `-${n + 1}` : ""}`, purpose: store ? "store" : "bedroom", ...(kit ? { kit } : {}), zone: store ? "service" : "private", label, ...r, floor: "planks" });
   }
@@ -373,7 +378,7 @@ export const floorsUp = place => [...place.floors].sort((a, b) => (a.elev ?? 0) 
 export function openFloors(shell, brief, open, { reserved = [], rand }) {
   const ground = shell.floors[0], up = Math.max(1, Math.min(2, brief.upper)), xs = ground.rooms.flatMap(r => [r.x, r.x + r.w]), ys = ground.rooms.flatMap(r => [r.y, r.y + r.h]);
   const U = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
-  const inU = ([x, y]) => inRect(U, x, y), blocked = blockedOn(ground, reserved);
+  const inU = ([x, y]) => inRect(U, x, y), blocked = blockedOn(ground, reserved), wheelWalls = brief.kind === "mill" && brief.power !== "wind";
   /* every flight along an outside wall of the area `room` (a ground room, or U itself), its squares and foot in that room and unblocked */
   const along = (room, avoid, wins) => {
     const out = [];
@@ -385,8 +390,11 @@ export function openFloors(shell, brief, open, { reserved = [], rand }) {
         for (let t0 = a0; t0 + FLIGHT <= a1; t0++) for (const dir of [1, -1]) {
           const f = flight(o, c, t0, dir), below = [...f.squares, f.foot];
           if (!below.every(p => inRect(room, ...p)) || !inU(f.head) || below.some(p => avoid.has(k2(...p)))) continue;
+          /* Fable review 2: a watermill's wheel turns on its west or east wall (site.mjs `raceBox`), its axle coming in to the gear: no flight
+             stands against either of those walls unless no other place takes one */
+          const onWheel = wheelWalls && [...f.squares, f.foot, f.head].some(([x]) => x <= U.x || x >= U.x + U.w - 1);
           const corner = Math.min(t0 - a0, a1 - (t0 + FLIGHT));
-          out.push({ f, s: (outside ? 0 : 1.5) + (f.squares.some(p => wins.has(k2(...p))) ? 2.5 : 0) + Math.min(corner, 2) * 0.4 + rand() * 0.3 });
+          out.push({ f, s: (onWheel ? 6 : 0) + (outside ? 0 : 1.5) + (f.squares.some(p => wins.has(k2(...p))) ? 2.5 : 0) + Math.min(corner, 2) * 0.4 + rand() * 0.3 });
         }
       }
     }
@@ -427,7 +435,7 @@ export function openFloors(shell, brief, open, { reserved = [], rand }) {
   if (f2) { const s2 = stairPieces(f2, "stair-top", "upper", "top", false); u1.pieces.push(s2[0]); floors[1].pieces.push(s2[1]);
     /* the roof's way down is a hatch, not an open hole (Fable review 1) */
     if (open.top === "rooftop") { s2[0].label = "a steep wooden stair up to the roof hatch"; s2[1].label = "the roof hatch, its heavy trapdoor thrown open over the steep stair down, with a low rail round it"; }
-    shell.stairs.push({ id: "stair-top", lower: "upper", upper: "top", ...boxOf(f2) }); clearWindows(u1, f2); }
+    shell.stairs.push({ id: "stair-top", lower: "upper", upper: "top", ...boxOf(f2) }); clearWindows(u1, f2); clearWindows(floors[1], f2); }   /* and the top floor's (round 2: three windows a mill floor found it) */
   shell.floors.push(...floors);
   if (brief.kind === "mill") millLine(shell, ground, floors, brief, [f1, f2].filter(Boolean), blocked);
   return shell;
@@ -489,7 +497,10 @@ function millLine(shell, ground, floors, brief, flights, blocked) {
   const busy = new Set([...blocked, ...flights.flatMap(f => [...f.squares, f.foot, f.head]).map(p => k2(...p))]);
   const free = (x, y, w, h) => { for (let i = x; i < x + w; i++) for (let j = y; j < y + h; j++) if (busy.has(k2(i, j)) || !inRect(room, i, j)) return false; return true; };
   const cx = room.x + room.w / 2, cy = room.y + room.h / 2, spots = [];
-  for (let x = room.x + 1; x + 2 <= room.x + room.w - 1; x++) for (let y = room.y + 1; y + 2 <= room.y + room.h - 1; y++) if (free(x, y, 2, 2)) spots.push({ x, y, d: Math.hypot(x + 1 - cx, y + 1 - cy) });
+  /* Fable review 2: a watermill's axle runs from the gear to the west or east wall (whichever the race is on, chosen later): a spot whose
+     row is clear of the flights to both walls comes first */
+  const lane = (x, y) => (brief.power === "wind" ? 0 : (free(room.x, y, x - room.x, 2) ? 0 : 4) + (free(x + 2, y, room.x + room.w - x - 2, 2) ? 0 : 4));
+  for (let x = room.x + 1; x + 2 <= room.x + room.w - 1; x++) for (let y = room.y + 1; y + 2 <= room.y + room.h - 1; y++) if (free(x, y, 2, 2)) spots.push({ x, y, d: Math.hypot(x + 1 - cx, y + 1 - cy) + lane(x, y) });
   const g = spots.sort((a, b) => a.d - b.d)[0]; if (!g) return;
   const wind = brief.power === "wind", box = { x: g.x + 0.1, y: g.y + 0.1, w: 1.8, h: 1.8 };
   ground.pieces.push({ id: "gear", kind: "gear", label: wind ? "the great spur wheel on the upright shaft coming down from the sails" : "the pit wheel on the water wheel's axle, meshing with the great spur wheel on its upright shaft", ...box, z: 8, color: "#6e4a2c", keep: true });

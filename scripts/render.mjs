@@ -127,6 +127,8 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       if (p.bare) { for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2 + r() * 0.4, L = R * (0.7 + r() * 0.25); line(cx, cy, cx + Math.cos(a) * L, cy + Math.sin(a) * L, p.dead ? "#8a8278" : "#5a4632", Math.max(2, R * 0.07)); } disc(cx, cy, R * 0.14, p.dead ? "#9a9286" : "#5a4632"); break; }
       disc(cx, cy, R * 0.9, shade(col, 0.75)); for (let i = 0; i < 22; i++) { const a = r() * Math.PI * 2, d = r() * R * 0.6; disc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, R * (0.22 + r() * 0.14), r() > .5 ? col : shade(col, 1.25)); }
       break; }
+    /* Fable review 2: a pigsty, trodden mud inside a low rail fence */
+    case "pen": { rect(0, 0, W, H, "#6a5440"); const t = n * 0.12, c2 = shade(col, 1.1); rect(0, 0, W, t, c2); rect(0, H - t, W, t, c2); rect(0, 0, t, H, c2); rect(W - t, 0, t, H, c2); break; }
     case "fence": { rect(0, 0, W, H, shade(col, 0.8)); for (let x = 0; x < W; x += n * 0.25) rect(x, 0, n * 0.1, H, shade(col, 1.15)); break; }
     case "rug": { rect(0, 0, W, H, col); const b = n * 0.15; g.strokeStyle = "#d9b26a"; g.lineWidth = n * 0.05; g.strokeRect(b, b, W - 2 * b, H - 2 * b); g.strokeRect(b * 2, b * 2, W - 4 * b, H - 4 * b); break; }
     case "pegs": { rect(0, 0, W, H, "#5e4128"); for (let i = 0; i < 3; i++) disc(W / 2, H * (i + 0.5) / 3, n * 0.16, ["#4f5a3a", "#6a3a32", "#3d4a5a"][i]); break; }

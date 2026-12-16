@@ -54,7 +54,7 @@ export const ROOMS = {
   greathall:  { zone: "public", area: [70, 110], min: 7, long: 2, floor: "stone",  windows: 6, hearth: 2.5, label: "the great hall" },
   dining:     { zone: "public", area: [36, 56],  min: 5, floor: "planks", windows: 5, label: "the dining room" },
   study:      { zone: "private", area: [20, 30], min: 4, floor: "planks", windows: 4, dead: true, label: "the study" },
-  nave:       { zone: "public", area: [60, 120], min: 6, long: 2.7, floor: "stone", windows: 4, label: "the nave" },
+  nave:       { zone: "public", area: [60, 120], min: 6, long: 2.7, floor: "stone", windows: 6, label: "the nave" },   /* Fable review 2: tall windows down both side walls */
   sanctuary:  { zone: "service", area: [20, 40], min: 4, long: 3, floor: "stone", windows: 3, label: "the sanctuary" },   /* not a dead end: the vestry opens off it, as off a chancel */
   vestry:     { zone: "service", area: [12, 20], min: 3, floor: "stone", windows: 2, dead: true, label: "the vestry" },
   sidechapel: { zone: "service", area: [20, 30], min: 4, floor: "stone", windows: 3, dead: true, label: "a side chapel" },
@@ -62,9 +62,9 @@ export const ROOMS = {
   guardroom:  { zone: "public", area: [30, 45], min: 5, long: 2.8, floor: "stone", windows: 2, hearth: 2, label: "the guardroom" },
   bunkroom:   { zone: "private", floor: "planks", windows: 2, label: "the bunk room" },
   rooftop:    { zone: "public", floor: "stone", windows: 0, label: "the open roof" },
-  millroom:   { zone: "public", area: [42, 64], min: 6, floor: "planks", windows: 2, label: "the meal floor" },
-  stonefloor: { zone: "public", floor: "planks", windows: 2, label: "the stone floor" },
-  binfloor:   { zone: "public", floor: "planks", windows: 1, label: "the bin floor" },
+  millroom:   { zone: "public", area: [42, 64], min: 6, floor: "planks", windows: 3, label: "the meal floor" },   /* Fable review 2: a mill works by daylight (no flame near flour dust): two or three windows a floor */
+  stonefloor: { zone: "public", floor: "planks", windows: 3, label: "the stone floor" },
+  binfloor:   { zone: "public", floor: "planks", windows: 3, label: "the bin floor" },
   /* 0.8.0 (Fable review 1): a manor's one way in, a hall in the middle of the front with the stairs in or beside it */
   entrance:   { zone: "corridor", area: [15, 24], min: 3, long: 3, floor: "stone", windows: 0, label: "the entrance hall" }
 };
@@ -114,9 +114,11 @@ export const BUILDINGS = {
     words: { humble: "roadside inn", comfortable: "busy coaching inn", grand: "grand town inn" },
     rooms: { small: "a small inn (common room, kitchen, store, the keeper's room, guest rooms upstairs) and a stable", medium: "an inn with a hallway, a private dining room and guest rooms upstairs, and a stable", large: "a large inn with a hallway, a private dining room, two stores and guest rooms upstairs, and a big stable" },
     sizes: {
-      small: { front: ["commonroom", "kitchen"], back: ["store", { purpose: "bedroom", label: "the innkeeper's bedroom" }] },
-      medium: { front: ["commonroom", "kitchen"], hall: true, back: ["store", { purpose: "dining", zone: "service", label: "the private dining room" }, { purpose: "bedroom", label: "the innkeeper's bedroom" }] },
-      large: { front: ["commonroom", "kitchen"], hall: true, back: ["store", "store", { purpose: "dining", zone: "service", label: "the private dining room" }, { purpose: "bedroom", label: "the innkeeper's bedroom" }] }
+      /* Fable review 2: the stores at the kitchen's end (left to right as the front: the kitchen is the front's right end), the keeper's room
+         over the common room */
+      small: { front: ["commonroom", "kitchen"], back: [{ purpose: "bedroom", label: "the innkeeper's bedroom" }, "store"] },
+      medium: { front: ["commonroom", "kitchen"], hall: true, back: [{ purpose: "bedroom", label: "the innkeeper's bedroom" }, { purpose: "dining", zone: "service", label: "the private dining room" }, "store"] },
+      large: { front: ["commonroom", "kitchen"], hall: true, back: [{ purpose: "bedroom", label: "the innkeeper's bedroom" }, { purpose: "dining", zone: "service", label: "the private dining room" }, "store", "store"] }
     }
   },
   manor: {
@@ -126,7 +128,7 @@ export const BUILDINGS = {
     /* Fable review 1: one principal entrance (the great hall's door in a small manor, an entrance hall in the middle of the front in a bigger
        one), every front room off the hall, the kitchen behind the dining room across the hallway (or off the great hall), the parlour at
        the back over the garden, the stairs by the entrance */
-    entry: { small: "greathall", medium: "entrance", large: "entrance" }, garden: ["parlour", "study", "greathall"], serve: { small: "greathall", medium: "dining", large: "dining" }, upFrom: ["entrance", "corridor", "greathall"],
+    entry: { small: "greathall", medium: "entrance", large: "entrance" }, garden: ["parlour", "study", "greathall"], serve: { small: "greathall", medium: "dining", large: "dining" }, upFrom: ["entrance", "greathall"],
     sizes: {
       small: { front: ["greathall", "parlour"], back: ["kitchen", "store", "study"] },
       medium: { front: ["dining", "entrance", "greathall"], hall: true, back: ["kitchen", "store", { purpose: "bedroom", kit: "servants", label: "the servants' room" }, "study", { purpose: "parlour", zone: "private" }] },
@@ -311,12 +313,14 @@ function templeLayout(R, brief, rand, mk, X0, Y0) {
   if (!nave || !sanct) return null;
   /* the nave: an even width by size (two more when grand), at least three squares longer than wide */
   let Wn = ({ small: 6, medium: 6, large: 8 }[brief.size] ?? 6) + (brief.means === "grand" ? 2 : 0), Dn = Math.round(nave.area / Wn);
-  Dn = Math.max(Wn + 3, Math.min(Math.floor(Wn * ROOMS.nave.long), Dn));
+  /* Fable review 2 (a large nave shorter than a small one): a bigger temple has a longer nave, at least 11 squares (medium) or 14 (large) */
+  Dn = Math.max(Wn + 3, { medium: 11, large: 14 }[brief.size] ?? 0, Math.min(Math.floor(Wn * ROOMS.nave.long), Dn));
   /* the sanctuary: as wide as the nave, 4 to 6 deep (5 when a room with a fire stands beside it, so the fire's wall fits) */
   const Ds = Math.max(priest ? 5 : 4, Math.min(6, Math.round(sanct.area / Wn)));
   const vw = vestry ? Math.max(ROOMS.vestry.min, Math.min(5, Math.round(vestry.area / Ds))) : 0;
   const pw = priest ? Math.max(5, Math.min(6, Math.round(priest.area / Ds))) : 0;   /* five wide: the bed, its chest and the fire (Fable review 1) */
-  const cw = chapels.length ? 4 : 0, cd = chapels.length ? Math.max(5, Math.min(Dn - 4, Math.round(chapels[0].area / cw))) : 0;
+  /* Fable review 2: the chapels leave six squares of the nave's side walls below them for its windows */
+  const cw = chapels.length ? 4 : 0, cd = chapels.length ? Math.max(5, Math.min(Dn - 6, Math.round(chapels[0].area / cw))) : 0;
   /* left and right of the axis, mirrored by the layout number */
   const flip = rand() < 0.5, [L, Rr] = flip ? [priest, vestry] : [vestry, priest], [lw, rw] = flip ? [pw, vw] : [vw, pw];
   const left = Math.max(lw, cw), right = Math.max(rw, cw), xn = X0 + left, yn = Y0 + Ds;
@@ -372,12 +376,24 @@ const unit = (o, l, t) => (o === "h" ? { a: [t, l], b: [t + 1, l] } : { a: [l, t
 function sidesOf(r, rooms) {
   const out = (o, l, t0, t1, beyond) => { for (let t = t0; t < t1; t++) if (rooms.some(q => q !== r && beyond(t, q))) return false; return true; };
   const inR = (q, x, y) => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h;
-  return [
-    { side: "n", o: "h", l: r.y, t0: r.x, t1: r.x + r.w, outside: out("h", r.y, r.x, r.x + r.w, (t, q) => inR(q, t, r.y - 1)) },
-    { side: "s", o: "h", l: r.y + r.h, t0: r.x, t1: r.x + r.w, outside: out("h", r.y + r.h, r.x, r.x + r.w, (t, q) => inR(q, t, r.y + r.h)) },
-    { side: "w", o: "v", l: r.x, t0: r.y, t1: r.y + r.h, outside: out("v", r.x, r.y, r.y + r.h, (t, q) => inR(q, r.x - 1, t)) },
-    { side: "e", o: "v", l: r.x + r.w, t0: r.y, t1: r.y + r.h, outside: out("v", r.x + r.w, r.y, r.y + r.h, (t, q) => inR(q, r.x + r.w, t)) }
+  const whole = [
+    { side: "n", o: "h", l: r.y, t0: r.x, t1: r.x + r.w, outside: out("h", r.y, r.x, r.x + r.w, (t, q) => inR(q, t, r.y - 1)), at: (t, q) => inR(q, t, r.y - 1) },
+    { side: "s", o: "h", l: r.y + r.h, t0: r.x, t1: r.x + r.w, outside: out("h", r.y + r.h, r.x, r.x + r.w, (t, q) => inR(q, t, r.y + r.h)), at: (t, q) => inR(q, t, r.y + r.h) },
+    { side: "w", o: "v", l: r.x, t0: r.y, t1: r.y + r.h, outside: out("v", r.x, r.y, r.y + r.h, (t, q) => inR(q, r.x - 1, t)), at: (t, q) => inR(q, r.x - 1, t) },
+    { side: "e", o: "v", l: r.x + r.w, t0: r.y, t1: r.y + r.h, outside: out("v", r.x + r.w, r.y, r.y + r.h, (t, q) => inR(q, r.x + r.w, t)), at: (t, q) => inR(q, r.x + r.w, t) }
   ];
+  /* Fable review 2 (a large nave's side walls past its chapels had no windows): a side partly against another room also gives its outside
+     runs of three squares or more, each as an outside side of its own */
+  const runs = [];
+  for (const s of whole.filter(x => !x.outside)) {
+    let t0 = null;
+    for (let t = s.t0; t <= s.t1; t++) {
+      const free = t < s.t1 && !rooms.some(q => q !== r && s.at(t, q));
+      if (free && t0 == null) t0 = t;
+      if (!free && t0 != null) { if (t - t0 >= 3) runs.push({ side: s.side, o: s.o, l: s.l, t0, t1: t, outside: true, part: true }); t0 = null; }
+    }
+  }
+  return [...whole.map(({ at, ...x }) => x), ...runs];
 }
 /** The stretch of wall two rooms share: { o, l, t0, t1 } or null. */
 function shared(a, b) {
@@ -505,6 +521,10 @@ export function shellFromBrief(input) {
   const linked = new Set();
   /* 0.8.0: a temple's chancel arch and its side chapels' arches, open to the nave (`templeLayout`) */
   if (temple) for (const a of temple.arches) { ops.add(a.o, a.l, a.t, a.n, { kind: "gap", arch: true, pair: a.pair, label: a.label }); a.room.reached = true; }
+  /* Fable review 2 (guests sent through the service hallway): an entrance hall opens straight into each public room beside it (the great
+     hall, the dining room) */
+  const hallIn = rooms.find(q => q.purpose === "entrance");
+  if (hallIn) for (const q of rooms.filter(q => q.zone === "public" && shared(hallIn, q))) if (door(hallIn, q)) q.reached = true;
   /* 0.8.0 (Fable review 1): the kitchen opens straight into the room it serves (an inn's common room, by the bar; a manor's dining room
      or great hall), marked `serve` so the furnishing sets the bar beside it */
   const serveTo = rooms.find(q => q.purpose === per(B0.serve)), kitchen = rooms.find(q => q.purpose === "kitchen");
@@ -527,7 +547,10 @@ export function shellFromBrief(input) {
   if (real.length >= 3 && B0.backDoor !== false) {
     const pref = ["kitchen", "store", "living", "corridor", "vestry", "priestroom"], cands = rooms.filter(r => pref.includes(r.purpose) && r.zone !== "public").sort((a, b) => pref.indexOf(a.purpose) - pref.indexOf(b.purpose));
     let done = false;
-    for (const r of cands) { for (const s of outer(r).filter(s => s.side !== "s").sort((a, b) => (b.side === "n") - (a.side === "n"))) {
+    /* Fable review 2: a kitchen with no back or side wall free (an inn's, in the front strip) has its door at the far end of the front wall,
+       a side door to the yard, before any store's */
+    const doorSides = r => [...outer(r).filter(s => s.side !== "s").sort((a, b) => (b.side === "n") - (a.side === "n")), ...(r.purpose === "kitchen" && B0.entry ? outer(r).filter(s => s.side === "s") : [])];
+    for (const r of cands) { for (const s of doorSides(r)) {
       /* a kitchen's back door keeps to one end of its wall, leaving the middle to the cooking hearth */
       const t = spot(ops, s.o, s.l, s.t0, s.t1, 1, r.purpose === "kitchen" ? 0.15 : 0.5, "door", rand); if (t == null) continue;
       ops.add(s.o, s.l, t, 1, { kind: "door", label: `the back door from ${r.label.replace(/ \(.*\)$/, "")}` }); done = true; break; } if (done) break; }
@@ -680,6 +703,12 @@ export function aged(label, kind) {
   if (kind === "pegs" && /mail|cloaks|coats|aprons/.test(t)) return `${t}, the cloth rotted and the mail rusted`;
   if (kind === "barrel" && /water/.test(t)) return /^(an?|the) /.test(t) ? t.replace(/^an? /, "an empty, dried-out ").replace(/^the /, "the empty, dried-out ") : `empty, dried-out ${t}`;
   if (kind === "statue" && /mail|armour|jack/.test(t)) return `${t}, rusted and cobwebbed`;
+  /* Fable review 2: an abandoned tower's banner, its shields and stores; a coach no longer polished */
+  if (/flagpole/.test(t)) return "a bare, leaning flagpole, a grey rag of the banner hanging from it";
+  if (kind === "carriage") return `${t.replace(/, polished/, "")}, its paint peeling and its leather cracked`;
+  if (/painted shields/.test(t)) return `${t.replace(/painted /, "")}, their paint flaked away`;
+  if (kind === "crate" && /bolts|arrows|candles|lamp oil/.test(t)) return `${t}, the wood split and mouldy`;
+  if (kind === "table" && !/candle/.test(t)) return `${t}, thick with dust`;
   if (kind === "brazier" && !/candle/.test(t)) return `${t.replace(/ (stacked with wood|of coals for warmth)/, "")}, cold and empty`;
   return t;
 }

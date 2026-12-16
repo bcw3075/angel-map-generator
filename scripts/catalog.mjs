@@ -96,6 +96,9 @@ export const KINDS = {
   trapdoor:  { tall: false, flat: true, walk: true, shape: "rug", plural: "trapdoors" },
   axle:      { tall: false, shape: "barstock", plural: "axles" },
   privy:     { tall: true,  shape: "privy",    outside: true, plural: "privies" },
+  /* Fable review 2: a farm's beasts beyond the barn: hens in a coop, pigs in a sty */
+  coop:      { tall: false, shape: "privy",    outside: true, plural: "hen coops" },
+  sty:       { tall: false, shape: "pen",      outside: true, plural: "pigsties" },
   grave:     { tall: false, shape: "grave",    outside: true, plural: "graves" },
   bellpost:  { tall: true,  shape: "pillar",   round: true, outside: true, plural: "bell posts" },
   sluice:    { tall: false, shape: "fence",    outside: true, plural: "sluice gates" },

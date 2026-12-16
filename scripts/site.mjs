@@ -36,7 +36,8 @@ export const OUTBUILDINGS = {
   barn: { label: "the barn", short: "barn", purpose: "barn", floor: "earth", sizes: { small: [7, 9], medium: [8, 10], large: [9, 12] }, ends: true, loft: { small: false, medium: true, large: true }, windows: 2,
     words: { humble: "timber barn", comfortable: "big timber barn on a stone footing", grand: "great stone-footed barn" } },
   shed: { label: "the shed", short: "tool shed", purpose: "shed", floor: "earth", sizes: { small: [4, 4], medium: [4, 5], large: [4, 5] }, windows: 1,
-    words: { humble: "tool shed", comfortable: "tool and cart shed", grand: "tool and cart shed" } },
+    /* Fable review 2: no cart in it and a one-square door, so not a cart shed (the farm cart stands in the yard) */
+    words: { humble: "tool shed", comfortable: "tool shed", grand: "tool shed and workshop" } },
   granary: { label: "the granary", short: "granary", purpose: "granary", floor: "planks", sizes: { small: [4, 5], medium: [5, 5], large: [5, 6] }, windows: 0,
     words: { humble: "small granary", comfortable: "granary", grand: "stone granary" } },
   /* 0.8.0, the inn's stable and the manor's coach house: one room of stalls, a pair of doors in a gable end for a horse and cart */
@@ -101,7 +102,8 @@ export const SITES = {
   farm: {
     small: [{ id: "house", kind: "house", size: "small" }, { id: "barn", out: "barn", size: "small" }],
     medium: [{ id: "house", kind: "house", size: "medium" }, { id: "barn", out: "barn", size: "medium" }, { id: "shed", out: "shed", size: "medium" }],
-    large: [{ id: "house", kind: "house", size: "large" }, { id: "barn", out: "barn", size: "large" }, { id: "shed", out: "shed", size: "large" }, { id: "granary", out: "granary", size: "large" }]
+    /* Fable review 2: a large farm's wealth is in its land and buildings; only a grand one keeps a large house (a humble one had ten bedrooms) */
+    large: [{ id: "house", kind: "house", size: "large", sizeBy: { humble: "medium", comfortable: "medium" } }, { id: "barn", out: "barn", size: "large" }, { id: "shed", out: "shed", size: "large" }, { id: "granary", out: "granary", size: "large" }]
   },
   /* 0.8.0, "More buildings": `name` is what the site's name calls a building (the farm's house is its farmhouse) */
   inn: {
@@ -172,7 +174,7 @@ export function siteShell(brief, { buildOne, words, ruin = false }) {
   /* 1. each building alone. The barn runs up the map, its great doors facing the approach */
   const built = {};
   for (const [i, part] of parts.entries()) {
-    if (part.kind) built[part.id] = buildOne({ kind: part.kind, size: part.size, means: brief.means, condition: brief.condition, seed: brief.seed + i * 101, upper: i === 0 ? brief.upper : 0, cellar: i === 0 ? brief.cellar : false, power: brief.power, alone: true });
+    if (part.kind) built[part.id] = buildOne({ kind: part.kind, size: part.sizeBy?.[brief.means] ?? part.size, means: brief.means, condition: brief.condition, seed: brief.seed + i * 101, upper: i === 0 ? brief.upper : 0, cellar: i === 0 ? brief.cellar : false, power: brief.power, alone: true });
     /* a stable's or coach house's great doors face the approach too (Fable review 1: lying across the map, its gable doors faced the map's
        edge); a shed or granary may lie either way, its door facing down the map */
     else { const along = part.out === "barn" || part.out === "stable" || part.out === "coachhouse" ? (rand(), "v") : rand() < 0.5 ? "h" : "v";
@@ -310,14 +312,25 @@ function wellAndPrivy(place, g, kept, boxes) {
   const { put, grid, worn, cols } = kit(place, g, kept, boxes), m = place.buildings[0].box;
   const back = outsideDoors(place).find(d => d.o.bld === place.buildings[0].id && !d.o.front);
   const bx = back ? back.sq[0] + 0.5 : m.x + m.w / 2, by = back ? back.sq[1] + 0.5 : m.y - 2;
+  /* Fable review 2: never across a watermill's race from the mill and its house (the well stood on the far bank) */
+  const R = place.race, ourSide = sp => !R || (R.west ? sp.x >= R.x + R.w + 0.3 : sp.x + 1.4 <= R.x - 0.3);
   let well = g.pieces.find(p => p.kind === "well");
   if (!well) well = put({ id: "yard-well", kind: "well", label: worn("a stone well with a wooden winch and a bucket", "an old stone well, its winch rotted away"), w: 1.4, h: 1.4, z: 3, color: "#8a847a" },
-    [...grid(1.4, 1.4, bx + (bx < m.x + m.w / 2 ? -2.5 : 2.5), by + (back && back.side === "n" ? -2.5 : 0), 3), ...grid(1.4, 1.4, m.x + m.w + 3, m.y + m.h / 2, 4), ...grid(1.4, 1.4, m.x - 3, m.y + m.h / 2, 4)]);
+    [...grid(1.4, 1.4, bx + (bx < m.x + m.w / 2 ? -2.5 : 2.5), by + (back && back.side === "n" ? -2.5 : 0), 3), ...grid(1.4, 1.4, m.x + m.w + 3, m.y + m.h / 2, 4), ...grid(1.4, 1.4, m.x - 3, m.y + m.h / 2, 4),
+      ...place.buildings.slice(1).flatMap(x => grid(1.4, 1.4, x.box.x + x.box.w / 2, x.box.y - 2, 4))].filter(ourSide));
   const far = s => !well || Math.hypot(s.x + 0.6 - (well.x + 0.7), s.y + 0.6 - (well.y + 0.7)) >= 6;
   /* behind the main building, toward the corner away from the well */
   const corner = well && well.x + 0.7 < m.x + m.w / 2 ? m.x + m.w + 1.5 : m.x - 1.5;
-  put({ id: "yard-privy", kind: "privy", label: worn("a little wooden privy with a crescent cut in its door", "a rotted, leaning wooden privy"), w: 1.2, h: 1.2, z: 7, color: "#7a5636" },
-    [...grid(1.2, 1.2, corner, m.y - 1.5, 3), ...grid(1.2, 1.2, corner, m.y + 1.5, 4), ...grid(1.2, 1.2, cols - 2, 2, 3), ...grid(1.2, 1.2, 2, 2, 3)].filter(far));
+  /* Fable review 2 (an inn's privy 180 feet off in the map's corner): first right behind the main building, inside its own frame, a few
+     steps from the back door; a big inn's or manor's has two seats */
+  const big = place.brief?.size === "large" && (place.brief?.kind === "inn" || place.brief?.kind === "manor"), pw = big ? 1.8 : 1.2, near = [];
+  for (let x = m.x; x + pw <= m.x + m.w; x += 0.5) near.push({ x, y: m.y - SITE_MARGIN + 0.1, d: Math.abs(x + 0.6 - bx) }, { x, y: m.y - SITE_MARGIN - 1.25, d: Math.abs(x + 0.6 - bx) + 3 });
+  for (let y = m.y; y + 1.2 <= m.y + m.h / 2; y += 0.5) for (const x of [m.x - SITE_MARGIN + 0.1, m.x + m.w + SITE_MARGIN - pw - 0.1]) near.push({ x, y, d: Math.hypot(x + 0.6 - bx, y + 0.6 - by) + 2 });
+  put({ id: "yard-privy", kind: "privy", label: big ? worn("a wooden two-seat privy with a crescent cut in its door", "a rotted, leaning two-seat privy") : worn("a little wooden privy with a crescent cut in its door", "a rotted, leaning wooden privy"), w: pw, h: 1.2, z: 7, color: "#7a5636" },
+    [...near.filter(sp => sp.d >= 2.5).sort((p, q) => p.d - q.d), ...grid(1.2, 1.2, corner, m.y - 1.5, 3), ...grid(1.2, 1.2, corner, m.y + 1.5, 4), ...grid(1.2, 1.2, cols - 2, 2, 3), ...grid(1.2, 1.2, 2, 2, 3),
+      /* Fable review 2: a tight map (a windmill and its house) still finds a corner for it, behind any of its buildings or at the map's edge */
+      ...place.buildings.slice(1).flatMap(x => [...grid(1.2, 1.2, x.box.x - 1.5, x.box.y - 1.5, 3), ...grid(1.2, 1.2, x.box.x + x.box.w + 1.5, x.box.y - 1.5, 3)]),
+      ...grid(1.2, 1.2, cols - 2, place.rows - 2, 3), ...grid(1.2, 1.2, 2, place.rows - 2, 3)].filter(far).filter(ourSide));
 }
 
 /** The working ground's shared tools: `put(piece, spots)` sets a piece at the first spot it fits (clear of the buildings and a square round
@@ -399,6 +412,8 @@ function millYard(place, g, kept, boxes) {
     g.openings = g.openings.filter(o => !(o.kind === "window" && o.bld === place.buildings[0].id && o.a[0] === wx && o.b[0] === wx && Math.max(o.a[1], o.b[1]) > wheel.y - 1 && Math.min(o.a[1], o.b[1]) < wheel.y + wheel.h + 1));
     if (gear) {
       const ax = west ? { x: mill.x + 0.05, w: gear.x - mill.x - 0.05 } : { x: gear.x + gear.w, w: mill.x + mill.w - 0.05 - gear.x - gear.w }, axle = { id: "mill-axle", kind: "axle", label: "the water wheel's great axle, through the wall to the pit wheel", ...ax, y: r3(gy - 0.2), h: 0.4, z: 3.5, color: "#5a3c22", bld: place.buildings[0].id };
+      /* Fable review 2 (the axle so often missing): the wall's filler pieces (a barrel, a crate) give way to the axle; a real piece still stops it */
+      if (axle.w > 0.3) g.pieces = g.pieces.filter(p => !(p.bld === axle.bld && /-fill-\d+$/.test(p.id) && overlap(p, axle, -0.02)));
       if (axle.w > 0.3 && !g.pieces.some(p => p !== gear && p.bld === axle.bld && !kindOf(p).flat && overlap(p, axle, -0.02))) g.pieces.push({ ...axle, x: r3(axle.x), w: r3(axle.w) });
     }
     /* the sluice gate across the race upstream of the mill (it stands in the race, so it is set there, not fitted round it) */
@@ -441,8 +456,20 @@ function farmYard(place, g, kept, boxes) {
     put({ id: "yard-cart", kind: "cart", label: worn("a farm cart, its shafts down", "a broken farm cart, one wheel off"), w: 1.2, h: 2.4, z: 3, color: "#7a5636" }, [...grid(1.2, 2.4, (lo + hi) / 2, front.y - 4), ...grid(1.2, 2.4, barn.x > house.x ? barn.x + barn.w + 1.2 : barn.x - 1.2, barn.y + barn.h / 2)]);
     put({ id: "yard-haystack", kind: "haystack", label: worn("a tall stack of hay", "a rotted, blackened heap of old hay"), w: 1.4, h: 1.4, z: 7, color: "#c8a85a" },
       [...grid(1.4, 1.4, barn.x > house.x ? barn.x + barn.w + 1.3 : barn.x - 1.3, barn.y + 2), ...grid(1.4, 1.4, barn.x + barn.w / 2, barn.y - 1.3), ...grid(1.4, 1.4, barn.x > house.x ? barn.x - 1.3 : barn.x + barn.w + 1.3, barn.y + 2)]);
-    put({ id: "yard-muck", kind: "muck", label: worn("a steaming muck heap", "an old, grassed-over muck heap"), w: 1.6, h: 1.4, z: 1.5, color: "#5a4632" },
-      grid(1.6, 1.4, barn.x + barn.w / 2, barn.y - 1.4));
+    /* the muck heap behind the barn, well away from the hay (Fable review 2: the two stood side by side) */
+    const hay = g.pieces.find(p => p.id === "yard-haystack"), offHay = sp => !hay || Math.hypot(sp.x + 0.8 - hay.x - 0.7, sp.y + 0.7 - hay.y - 0.7) >= 4;
+    const muck = put({ id: "yard-muck", kind: "muck", label: worn("a steaming muck heap", "an old, grassed-over muck heap"), w: 1.6, h: 1.4, z: 1.5, color: "#5a4632" },
+      [...grid(1.6, 1.4, barn.x + barn.w / 2, barn.y - 1.4), ...grid(1.6, 1.4, barn.x > house.x ? barn.x + barn.w + 1.4 : barn.x - 1.4, barn.y + barn.h - 2)].filter(offHay));
+    /* Fable review 2 ("almost no livestock"): pigs in a sty by the muck heap, hens in a coop near the house */
+    put({ id: "yard-sty", kind: "sty", label: worn("a pigsty, two pigs rooting in the mud behind a low rail fence", "an empty pigsty, its rails fallen, weeds in the dried mud"), w: 2.4, h: 2, z: 3, color: "#7a5a3a" },
+      [...(muck ? grid(2.4, 2, muck.x + 0.8 + (barn.x > house.x ? 2.4 : -2.4), muck.y + 0.7) : []), ...grid(2.4, 2, barn.x + barn.w / 2, barn.y - 2.2), ...grid(2.4, 2, barn.x > house.x ? barn.x + barn.w + 2 : barn.x - 2, barn.y + barn.h / 2)]);
+  }
+  put({ id: "yard-coop", kind: "coop", label: worn("a hen coop on short legs, hens scratching round it", "an empty, rotted hen coop, its roof caved in"), w: 1.2, h: 1, z: 4, color: "#7a5636" },
+    [...grid(1.2, 1, house.x > (barn?.x ?? 0) ? house.x - 1.5 : house.x + house.w + 1.5, house.y + 1.5), ...grid(1.2, 1, house.x + house.w / 2, house.y - 1.5)]);
+  /* the kitchen garden behind the house: rows of cabbages, beans and onions */
+  put({ id: "yard-veg", kind: "garden", label: worn("a kitchen garden, rows of cabbages, beans and onions", "an overgrown kitchen garden, gone to seed and weeds"), w: 3, h: 2, z: 0.3, color: "#4f6a34" },
+    [...grid(3, 2, house.x + house.w / 2, house.y - 1.8), ...grid(3, 2, house.x > (barn?.x ?? 0) ? house.x + house.w + 2.2 : house.x - 2.2, house.y + house.h / 2)]);
+  if (barn) {
   }
   return g;
 }

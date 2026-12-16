@@ -303,7 +303,10 @@ export const PURPOSES = {
     ],
     groups: [
       { id: "stall-2", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-1", 0.1] } },
-      { id: "stall-3", kind: "stall", label: "a cow stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-2", 0.1], far: ["stall-1", 1] }, optional: true }
+      { id: "stall-3", kind: "stall", label: "a cow stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-2", 0.1], far: ["stall-1", 1] }, optional: true },
+      /* Fable review 2: a farm keeps its milk cows, as many stalls as the barn's wall takes */
+      { id: "stall-4", kind: "stall", label: "a cow stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-3", 0.1] }, optional: true },
+      { id: "stall-5", kind: "stall", label: "a cow stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-4", 0.1] }, optional: true }
     ],
     storage: [
       { id: "barn-hay", kind: "hay", label: "a stack of hay bales piled high", at: "corner", w: 2, h: 1.6, z: 7, color: "#c8a85a", want: { far: ["stall-1", 1], window: "away" } },
@@ -373,6 +376,8 @@ export const PURPOSES = {
       { id: "stall-8", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-7", 0.1] }, optional: true }
     ],
     storage: [
+      /* Fable review 2: the groom who keeps the horses sleeps by them */
+      { id: "stable-groom-cot", kind: "bed", label: "a groom's cot with a horse blanket", at: "corner", w: 1, h: 2, z: 1.8, color: "#bfb08a", head: "wall", want: { door: "away" }, optional: true },
       { id: "stable-tack", kind: "rack", label: "a rack of saddles, bridles and harness", at: "wall", w: 1.6, h: 0.4, z: 5.5, color: "#5b4129", want: { window: "away" } },
       { id: "stable-bin", kind: "bin", label: "a feed bin of oats", at: "wall", w: 1.4, h: 0.8, z: 3, color: "#7a5a3a", want: { near: ["stall-1", 2] } },
       { id: "stable-hay", kind: "hay", label: "a stack of hay for the horses", at: "corner", w: 1.2, h: 1.2, z: 5, color: "#c8a85a", optional: true }
@@ -407,6 +412,8 @@ export const PURPOSES = {
       { id: "stall-8", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-7", 0.1] }, optional: true }
     ],
     storage: [
+      /* Fable review 2: the groom who keeps the horses sleeps by them */
+      { id: "coach-groom-cot", kind: "bed", label: "a groom's cot with a horse blanket", at: "corner", w: 1, h: 2, z: 1.8, color: "#bfb08a", head: "wall", want: { door: "away" }, optional: true },
       { id: "coach-tack", kind: "rack", label: "a rack of saddles, bridles and harness", at: "wall", w: 1.6, h: 0.4, z: 5.5, color: "#5b4129", want: { window: "away" } },
       { id: "coach-bin", kind: "bin", label: "a feed bin of oats", at: "wall", w: 1.4, h: 0.8, z: 3, color: "#7a5a3a", want: { near: ["stall-1", 2] } },
       { id: "coach-hay", kind: "hay", label: "a stack of hay for the horses", at: "corner", w: 1.2, h: 1.2, z: 5, color: "#c8a85a", optional: true }
@@ -660,8 +667,8 @@ export const PURPOSES = {
       { id: "gear", kind: "gear", label: "the great wooden spur gear on its upright shaft", at: "free", w: 2, h: 2, z: 8, color: "#6e4a2c", want: { middle: true } }
     ],
     groups: [
-      { id: "meal-bin", kind: "bin", label: "the meal bin under the spouts", at: "wall", w: 2, h: 1, z: 3, color: "#7a5a3a", want: { near: ["gear", 4] }, optional: true },
-      { id: "meal-sacks", kind: "sack", label: "filled sacks of flour", at: "wall", w: 1.6, h: 0.8, z: 2, color: "#d8cfb8", want: { near: ["meal-bin", 1.5] } }
+      { id: "meal-bin", kind: "bin", label: "the meal bin under the spouts", at: "wall", walls: ["n", "s"], w: 2, h: 1, z: 3, color: "#7a5a3a", want: { near: ["gear", 4] }, optional: true },
+      { id: "meal-sacks", kind: "sack", label: "filled sacks of flour", at: "wall", walls: ["n", "s"], w: 1.6, h: 0.8, z: 2, color: "#d8cfb8", want: { near: ["meal-bin", 1.5] } }
     ],
     storage: [
       { id: "sack-hoist", kind: "rack", label: "the sack hoist's chain and a scale", at: "wall", w: 1.4, h: 0.4, z: 6, color: "#5b4129", want: { window: "away" }, optional: true }
@@ -729,7 +736,8 @@ export const PURPOSES = {
     ],
     groups: [],
     storage: [
-      { id: "ts-water", kind: "barrel", label: "water barrels for a siege", at: "corner", w: 0.9, h: 0.9, z: 3, color: "#6b4a2b" },
+      /* Fable review 2: the tower's water, kept inside against a siege */
+      { id: "ts-water", kind: "bin", label: "a stone cistern of rainwater fed from the roof, a bucket on its lid", at: "corner", w: 1.2, h: 1.2, z: 3.5, color: "#8a847a" },
       { id: "ts-wood", kind: "woodbox", label: "a stack of firewood", at: "wall", w: 1.6, h: 0.7, z: 3, color: "#6e5034" },
       { id: "ts-sacks", kind: "sack", label: "sacks of oats and dried peas", at: "wall", w: 1.6, h: 0.8, z: 2, color: "#b49a6a" }
     ],
@@ -785,13 +793,37 @@ export const PURPOSES = {
       { kind: "crate", label: "a crate of old things", w: 0.8, h: 0.8, z: 2, color: "#8a6a44" }
     ]
   },
+  /* Fable review 2: a family's big upstairs room sleeps the children, three or four small beds */
+  children: {
+    anchor: [
+      { id: "kid-bed-1", kind: "bed", label: "a small bed with a patched quilt", at: "wall", w: 1, h: 1.8, z: 2, color: "#a8865a", head: "wall", want: { window: "away", door: "away" } }
+    ],
+    groups: [
+      { id: "kid-bed-2", kind: "bed", label: "a small bed with a patched quilt", at: "wall", w: 1, h: 1.8, z: 2, color: "#a8865a", head: "wall", want: { far: ["kid-bed-1", 0.6] } },
+      { id: "kid-bed-3", kind: "bed", label: "a small bed with a patched quilt", at: "wall", w: 1, h: 1.8, z: 2, color: "#a8865a", head: "wall", want: { far: ["kid-bed-2", 0.6] }, optional: true },
+      { id: "kid-bed-4", kind: "bed", label: "a small bed with a patched quilt", at: "wall", w: 1, h: 1.8, z: 2, color: "#a8865a", head: "wall", want: { far: ["kid-bed-3", 0.6] }, optional: true }
+    ],
+    storage: [
+      { id: "kid-toys", kind: "chest", label: "a toy chest, a wooden horse and a rag doll on its lid", at: "wall", w: 1, h: 0.6, z: 2, color: "#7a5636" },
+      { id: "kid-wash", kind: "table", label: "a washstand with a jug and basin", at: "wall", w: 0.8, h: 0.5, z: 3, color: "#7a5636", optional: true },
+      { id: "kid-pegs", kind: "pegs", label: "wall pegs with small coats and caps", at: "hung", w: 1.2, h: 0.2, z: 4, color: "#4f5a3a", optional: true }
+    ],
+    fill: [
+      { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid },
+      { kind: "rug", label: "a braided rag rug", w: 1.4, h: 1, z: 0.1, color: "#8a6a5a" }
+    ]
+  },
   servants: {
     anchor: [
       { id: "cot-1", kind: "bed", label: "a narrow servant's cot", at: "wall", w: 1, h: 2, z: 1.8, color: "#bfb08a", head: "wall", want: { window: "away", door: "away" } }
     ],
     groups: [
       { id: "cot-2", kind: "bed", label: "a narrow servant's cot", at: "wall", w: 1, h: 2, z: 1.8, color: "#bfb08a", head: "wall", want: { far: ["cot-1", 0.6] } },
-      { id: "cot-3", kind: "bed", label: "a narrow servant's cot", at: "wall", w: 1, h: 2, z: 1.8, color: "#bfb08a", head: "wall", want: { far: ["cot-2", 0.6] }, optional: true }
+      { id: "cot-3", kind: "bed", label: "a narrow servant's cot", at: "wall", w: 1, h: 2, z: 1.8, color: "#bfb08a", head: "wall", want: { far: ["cot-2", 0.6] }, optional: true },
+      /* Fable review 2 (a grand house of eight bedrooms kept by three servants): as many cots as the room takes */
+      { id: "cot-4", kind: "bed", label: "a narrow servant's cot", at: "wall", w: 1, h: 2, z: 1.8, color: "#bfb08a", head: "wall", want: { far: ["cot-3", 0.6] }, optional: true },
+      { id: "cot-5", kind: "bed", label: "a narrow servant's cot", at: "wall", w: 1, h: 2, z: 1.8, color: "#bfb08a", head: "wall", want: { far: ["cot-4", 0.6] }, optional: true },
+      { id: "cot-6", kind: "bed", label: "a narrow servant's cot", at: "wall", w: 1, h: 2, z: 1.8, color: "#bfb08a", head: "wall", want: { far: ["cot-5", 0.6] }, optional: true }
     ],
     storage: [
       { id: "sv-chest", kind: "chest", label: "a shared chest of plain clothes", at: "wall", w: 1, h: 0.6, z: 2, color: "#5e3e22" },
@@ -844,11 +876,14 @@ export const PURPOSES = {
   },
   masterbed: {
     anchor: [
+      /* Fable review 2 (no fire on any manor's upper floor): the master bedchamber's own fireplace, its chimney through the roof */
+      { id: "master-hearth", kind: "hearth", label: "a carved stone fireplace, a fire laid in the grate", at: "wall", w: 1.8, h: 0.7, z: 4.5, color: C.stone, want: { outside: true, window: "away", door: "away", centred: true }, glow: "#ff8a20",
+        chimney: { label: "the master bedchamber's chimney", w: 1.2, h: 0.8, z: 16, color: "#6b5a50" }, light: { kind: "hearth", bright: 10, dim: 20, color: "#ff8a20", at: "mouth" } },
       { id: "bed", kind: "bed", label: "a great curtained four-poster bed", at: "wall", w: 2, h: 2.3, z: 6, color: "#8a3b30", head: "wall", group: "sleep", want: { window: "away", door: "away" } }
     ],
     groups: [
       { id: "nightstand", kind: "nightstand", label: "a carved bedside table", at: "wall", w: 0.6, h: 0.6, z: 2.3, color: C.mid, group: "sleep", want: { beside: ["bed", "head"] }, candle: true },
-      { id: "chest", kind: "chest", label: "a carved chest at the foot of the bed", at: "foot", of: "bed", w: 1.3, h: 0.7, z: 2, color: "#5e3e22", group: "sleep" }
+      { id: "chest", kind: "chest", label: "a carved chest at the foot of the bed", at: "foot", of: "bed", w: 1.3, h: 0.7, z: 2, color: "#5e3e22", group: "sleep", optional: true }
     ],
     storage: [
       { id: "wardrobe", kind: "wardrobe", label: "a tall carved wardrobe", at: "wall", w: 1.8, h: 0.7, z: 7, color: C.dark, want: { window: "away", far: ["bed", 0.5] } },
@@ -975,6 +1010,14 @@ export function reachable(floor, r, pieces) {
   const at = b => { for (const k of seen) { const [i, j] = k.split(",").map(Number); if (hits({ x: r.x + i / H, y: r.y + j / H, w: 1, h: 1 }, b, 0.01)) return true; } return false; };
   if (!doors.every(at)) return false;
   for (const p of [...block, ...stairs]) for (const z of useZone(p)) { const zr = clip(z, r); if (zr && !at(zr)) return false; }
+  /* round 2 of Fable's review (unit check fl-*): no bare square shut in a pocket (a corner between a fireplace and a wardrobe) */
+  /* (as the check walks it: square to square by their middles, a square shut when a piece covers its middle) */
+  const shut = (x, y) => block.some(p => hits(p, { x: x + 0.45, y: y + 0.45, w: 0.1, h: 0.1 }));
+  const sq0 = doors.map(d => [Math.floor(d.x + 0.5), Math.floor(d.y + 0.5)]).filter(([x, y]) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h && !shut(x, y));
+  const met = new Set(sq0.map(q => q.join(","))), sq = [...sq0];
+  while (sq.length) { const [x, y] = sq.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = `${nx},${ny}`;
+    if (!met.has(k) && nx >= r.x && ny >= r.y && nx < r.x + r.w && ny < r.y + r.h && !shut(nx, ny)) { met.add(k); sq.push([nx, ny]); } } }
+  for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) if (!shut(x, y) && !met.has(`${x},${y}`)) return false;
   return true;
 }
 const clip = (z, r) => { const x0 = Math.max(z.x, r.x), y0 = Math.max(z.y, r.y), x1 = Math.min(z.x + z.w, r.x + r.w), y1 = Math.min(z.y + z.h, r.y + r.h); return x1 - x0 > EPS && y1 - y0 > EPS ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null; };
@@ -1012,7 +1055,8 @@ function candidates(floor, r, step, placed) {
   const out = [], STEP = 0.25, w = step.w, h = step.h, inset = step.inset ?? (kindOf(step).hung ? 0 : 0.1);
   const byId = id => placed.find(p => p.id === id);
   if (step.at === "wall" || step.at === "corner" || step.at === "hung") {
-    for (const s of sides(floor, r)) for (let a = 0.1; a <= s.len - w - 0.1 + 1e-6; a += STEP) {   /* a tenth of a square off the side walls too */
+    /* `walls`: only those sides (a watermill's meal bin keeps off the west and east walls, where the wheel's axle may come in: Fable review 2) */
+    for (const s of sides(floor, r).filter(x => !step.walls || step.walls.includes(x.side))) for (let a = 0.1; a <= s.len - w - 0.1 + 1e-6; a += STEP) {   /* a tenth of a square off the side walls too */
       if (step.at === "corner" && !(a < 0.3 || a > s.len - w - 0.3)) continue;
       out.push({ ...onSide(r, s.side, a, w, h, inset), face: FACE[s.side], wall: s.side, outside: s.outside, along: a, len: s.len, room: r });
     }

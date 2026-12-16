@@ -15,6 +15,7 @@ Furniture in a fight: tall pieces block movement and sight, low pieces are diffi
 - **Trunks as Survey Sheet draws them** (its trunk walls): under 0.75 ft radius nothing, under 1.6 ft limited, from 1.6 ft solid; standard cover from 1.5 ft. The size comes from Survey Sheet's read of the land (`trunk`, radius in feet); a tree with no size gets 1 ft.
 - **Whole squares for difficult terrain** (Angel's, 0.6.0): a square is slowed when its centre lies in the piece (inside the ellipse for a round piece; Foundry measures a token by its centre, and PF2e counts difficult terrain by squares), else the one square a small piece covers most when that is a third of it or more; a fence slows the squares it runs half a square or more through.
 - **Fable review 1 (0.8.0):** the new kinds' roles: shaft, privy and bell post block; axle, grave and sluice are difficult ground.
+- **Fable review 2 (0.8.0):** a hen coop blocks; a pigsty's low fence and mud are difficult ground.
 
 ## How it works
 - `ROLES` gives each catalogue kind "block", "slow" or nothing (a kind it doesn't name blocks when the catalogue calls it tall); `fightOf(piece)` its part: `role`, `moves` (does it stop movement), `sight` ("limited", "normal" or none), `cover` ("standard", "lesser" or none) and `shape` (the footprint, or a tree's trunk at its crown's centre; `round` for barrels, stumps, shrubs, trunks).

@@ -1396,4 +1396,24 @@ t("bk-7 Fable review 1's rules: a temple's chancel arch, a tower's slits and ful
     }
   }
 });
+t("bk-8 Fable review 2's rules: a privy for a tower and a priest's temple, the inn kitchen's own door, the manor's hall into the great hall, a fire in the master bedchamber, a farm's beasts, a farmhouse that fits its farm", () => {
+  for (const kind of ["tower", "temple", "inn", "manor", "farm"]) for (const size of Object.keys(BSIZES)) for (const means of Object.keys(BMEANS)) for (const seed of [1, 2]) {
+    const b = { kind, size, means, condition: "kept", seed }, p = placeFromBrief(b), tag = JSON.stringify(b), g = p.floors[0], has = id => g.pieces.some(q => q.id === id);
+    const main = p.buildings ? g.rooms.filter(r => r.bld === p.buildings[0].id) : g.rooms;
+    if (kind === "tower" || (kind === "temple" && g.rooms.some(r => r.purpose === "priestroom"))) assert.ok(has("yard-privy"), `${tag}: a privy`);
+    if (kind === "tower") assert.ok(g.pieces.some(q => /cistern/.test(q.label ?? "")), `${tag}: the tower's cistern`);
+    if (kind === "inn") { const k = main.find(r => r.purpose === "kitchen"); assert.ok(g.openings.some(o => o.kind === "door" && /back door from the kitchen/.test(o.label ?? "")), `${tag}: the kitchen's own door out`); }
+    if (kind === "manor") {
+      const hall = main.find(r => r.purpose === "entrance");
+      if (hall) assert.ok(g.openings.some(o => o.kind === "door" && /entrance hall and the great hall|great hall and the entrance hall/.test(o.label ?? "")), `${tag}: the entrance hall opens into the great hall`);
+      const up = p.floors.find(f => f.id === "upper"); if (up) assert.ok(up.pieces.some(q => /master-hearth$/.test(q.id)), `${tag}: a fire in the master bedchamber`);
+    }
+    if (kind === "farm") {
+      assert.ok(g.pieces.filter(q => q.kind === "stall").length >= 3, `${tag}: stalls for the beasts`);
+      assert.ok(has("yard-coop") || has("yard-sty"), `${tag}: hens or pigs`);
+      const beds = p.floors.flatMap(f => f.rooms.filter(r => r.bld === "house" && r.purpose === "bedroom")).length;
+      assert.ok(beds <= (means === "grand" ? 10 : 6), `${tag}: ${beds} bedrooms in the farmhouse`);
+    }
+  }
+});
 console.log(`unit: ${n} passed`);

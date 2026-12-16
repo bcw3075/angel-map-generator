@@ -186,6 +186,24 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
       for (const off of [-2.2, 2.2, -3.2, 3.2]) if (put({ ...wheel, ...beside(front, 1, 1, off, 0.4) })) break;
     }
   }
+  /* Fable review 2: a tower's watch and a temple's priest need a privy, out behind, and a temple with a priest its well; a tower draws
+     its water from the cistern in its store (furnish.mjs `towerstore`), safe in a siege */
+  const lives = brief.kind === "tower" || (brief.kind === "temple" && floor.rooms.some(r => r.purpose === "priestroom"));
+  if (front && lives) {
+    const away = { n: "s", s: "n", e: "w", w: "e" }[front.side], mid = away === "n" || away === "s" ? (b.x0 + b.x1) / 2 : (b.y0 + b.y1) / 2;
+    const behind = (w, h, gap) => [0, 1.5, -1.5, 3, -3, 4.5, -4.5, 6, -6].map(off => away === "n" || away === "s"
+      ? { x: mid + off - w / 2, y: away === "s" ? b.y1 + gap : b.y0 - gap - h } : { x: away === "e" ? b.x1 + gap : b.x0 - gap - w, y: mid + off - h / 2 });
+    const privy = { id: "yard-privy", kind: "privy", label: worn("a little wooden privy with a crescent cut in its door", "a rotted, leaning wooden privy"), w: 1.2, h: 1.2, z: 7, color: "#7a5636" };
+    /* behind, then round either side toward the back */
+    const side = (w, h, gap) => (away === "n" || away === "s" ? [b.x0 - gap - w, b.x1 + gap].flatMap(x => [0, 1.5, 3].map(k => ({ x, y: away === "n" ? b.y0 + k : b.y1 - h - k })))
+      : [b.y0 - gap - h, b.y1 + gap].flatMap(y => [0, 1.5, 3].map(k => ({ y, x: away === "w" ? b.x0 + k : b.x1 - w - k }))));
+    const ps = [...behind(1.2, 1.2, 2), ...behind(1.2, 1.2, 1.2), ...side(1.2, 1.2, 1.2)]; let pv = null;
+    for (const at of ps) if ((pv = put({ ...privy, ...at }))) break;
+    if (brief.kind === "temple") {
+      const well = { id: "yard-well", kind: "well", label: worn("a stone well with a wooden winch and a bucket", "an old stone well, its winch rotted away"), w: 1.4, h: 1.4, z: 3, color: "#8a847a" };
+      for (const at of [...behind(1.4, 1.4, 1.2), ...side(1.4, 1.4, 1.2)]) if ((!pv || Math.hypot(at.x + 0.7 - pv.x - 0.6, at.y + 0.7 - pv.y - 0.6) >= 6) && put({ ...well, ...at })) break;
+    }
+  }
   /* by a back door of a house or smithy: the woodpile and the chopping stump (the fire's fuel, near the kitchen) */
   if (backs.length && brief.kind !== "shop") {
     const d = backs[0], pile = { id: "yard-woodpile", kind: "woodpile", label: worn("a stack of split firewood", "a rotted heap of old firewood"), w: 2, h: 0.9, z: 3, color: "#7a5a3a" };
