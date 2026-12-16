@@ -6,7 +6,7 @@
   "developing": "docs/DEVELOPING.md",
   "manifest": "module.json",
   "zip": {"path": "dist/angel-map-generator.zip", "include": ["module.json", "scripts", "NOTICE.md", "README.md"]},
-  "tests": "node tools/test/unit.mjs",
+  "tests": "python3 tools/ledger/ledger.py check && node tools/critic/critic.mjs && node tools/test/unit.mjs",
   "mainBranch": "main",
   "reviewPaths": ["scripts"],
   "extraDocs": ["README.md"],

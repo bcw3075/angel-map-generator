@@ -1,0 +1,147 @@
+/* The critic: checks generated places against the rules the reviews taught (tools/ledger/rules.json).
+   One plain function a rule, a flat table, thresholds from rules.json. A `fail` rule broken by a place not in
+   tools/ledger/exceptions.json stops the run; a `warn` rule is counted, and its count may not rise past
+   tools/ledger/baseline.json. Usage:
+     node tools/critic/critic.mjs            the gate's sweep
+     node tools/critic/critic.mjs --full     seeds 1 to 4, every condition (before a review round)
+     node tools/critic/critic.mjs --baseline write the warn counts as the new baseline
+     node tools/critic/critic.mjs --json out.json   also write every hit */
+import { readFileSync, writeFileSync } from "node:fs";
+import { placeFromBrief, BUILDINGS } from "../../scripts/brief.mjs";
+
+const ROOT = new URL("../../", import.meta.url).pathname;
+const read = p => JSON.parse(readFileSync(ROOT + p, "utf8"));
+const RULES = read("tools/ledger/rules.json").rules.filter(r => r.check?.by === "critic" && r.stage !== "retired");
+const EXCEPT = read("tools/ledger/exceptions.json").exceptions;
+const args = process.argv.slice(2), FULL = args.includes("--full"), BASE = args.includes("--baseline");
+const JSON_OUT = args.includes("--json") ? args[args.indexOf("--json") + 1] : null;
+
+/* ---------- geometry ---------- */
+const mid = q => [q.x + q.w / 2, q.y + q.h / 2];
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const boxGap = (p, q) => Math.hypot(Math.max(0, q.x - (p.x + p.w), p.x - (q.x + q.w)), Math.max(0, q.y - (p.y + p.h), p.y - (q.y + q.h)));
+const opMid = o => [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2];
+const inRoom = (q, r) => { const [x, y] = mid(q); return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h && (!q.bld || !r.bld || q.bld === r.bld); };
+const onEdge = (o, r) => { const [x, y] = opMid(o), e = 0.01, inX = x >= r.x - e && x <= r.x + r.w + e, inY = y >= r.y - e && y <= r.y + r.h + e;
+  return (inY && (Math.abs(x - r.x) < e || Math.abs(x - r.x - r.w) < e)) || (inX && (Math.abs(y - r.y) < e || Math.abs(y - r.y - r.h) < e)); };
+const boxOf = (place, bld) => { const b = place.buildings?.find(x => x.id === bld)?.box; if (b) return b;
+  /* a lone building: the rooms' bounds */
+  const rs = place.floors[0].rooms; const x = Math.min(...rs.map(r => r.x)), y = Math.min(...rs.map(r => r.y));
+  return { x, y, w: Math.max(...rs.map(r => r.x + r.w)) - x, h: Math.max(...rs.map(r => r.y + r.h)) - y }; };
+const onBox = (pt, b) => { const e = 0.01, [x, y] = pt; return ((Math.abs(x - b.x) < e || Math.abs(x - b.x - b.w) < e) && y >= b.y - e && y <= b.y + b.h + e) || ((Math.abs(y - b.y) < e || Math.abs(y - b.y - b.h) < e) && x >= b.x - e && x <= b.x + b.w + e); };
+/* a room's walls that face outside: those on its building's outer box */
+const outerSides = (place, r) => { const b = boxOf(place, r.bld), e = 0.01, s = [];
+  if (Math.abs(r.x - b.x) < e) s.push("w"); if (Math.abs(r.x + r.w - b.x - b.w) < e) s.push("e"); if (Math.abs(r.y - b.y) < e) s.push("n"); if (Math.abs(r.y + r.h - b.y - b.h) < e) s.push("s"); return s; };
+const outsideDoors = (place, f, bld) => f.openings.filter(o => o.kind === "door" && (!bld || o.bld === bld) && onBox(opMid(o), boxOf(place, o.bld)));
+const yard = (f, kind) => f.pieces.filter(q => q.id?.startsWith("yard-") && q.kind === kind);
+const ground = place => place.floors.find(f => (f.elev ?? 0) === 0) ?? place.floors[0];
+const SLEEP = /bedroom|guest|servant|bunk|dormitor|farmhand|children|priest|maid|groom/;
+const sleeping = r => !/box room|hall|landing|store/.test(r.label ?? "") && (r.purpose === "bedroom" || SLEEP.test(r.label ?? ""));
+const dwelling = place => (place.buildings ?? []).find(b => ["house", "inn", "manor", "temple", "tower", "millhouse", "home"].includes(b.id))?.id ?? place.buildings?.[0]?.id;
+
+/* ---------- the rules: each returns [{ value, said }] for every break in one place ---------- */
+const CHECKS = {
+  /* C01: privy to well, between middles */
+  C01: (place, P) => { const f = ground(place), out = [];
+    for (const pv of yard(f, "privy")) for (const w of [...yard(f, "well")]) { const d = dist(mid(pv), mid(w)); if (d < P.min) out.push({ value: +d.toFixed(1), said: `privy ${d.toFixed(1)} from the well (at least ${P.min})` }); }
+    return out; },
+  /* C02: privy off every window (any building's), nearest edge to the window's middle */
+  C02: (place, P) => { const f = ground(place), out = [];
+    for (const pv of yard(f, "privy")) for (const o of f.openings.filter(o => o.kind === "window")) { const d = dist(mid(pv), opMid(o));   /* middle to middle, as fv-6 */
+      if (d < P.min) out.push({ value: +d.toFixed(1), said: `privy ${d.toFixed(1)} from a window of ${o.bld ?? "the building"} (at least ${P.min})` }); }
+    return out; },
+  /* C04: the well within reach of the dwelling's nearest outside door that isn't the front */
+  C04: (place, P) => { const f = ground(place), wells = yard(f, "well"); if (!wells.length) return [];
+    const bld = dwelling(place), doors = outsideDoors(place, f, bld).filter(o => !o.front); const use = doors.length ? doors : outsideDoors(place, f, bld); if (!use.length) return [];
+    const d = Math.min(...wells.flatMap(w => use.map(o => boxGap(w, { x: opMid(o)[0], y: opMid(o)[1], w: 0, h: 0 }))));
+    return d > P.max ? [{ value: +d.toFixed(1), said: `the nearest well is ${d.toFixed(1)} from the house's back or side door (at most ${P.max})` }] : []; },
+  /* C06: nothing but the path before an outbuilding's doors */
+  C06: (place, P) => { const f = ground(place), out = [];
+    for (const b of (place.buildings ?? []).filter(b => P.buildings.includes(b.kind) || P.buildings.some(k => b.id.includes(k)))) {
+      for (const o of outsideDoors(place, f, b.id)) { const [x, y] = opMid(o), box = b.box, vert = o.a[0] === o.b[0];
+        const dir = vert ? (Math.abs(x - box.x) < 0.01 ? -1 : 1) : (Math.abs(y - box.y) < 0.01 ? -1 : 1);
+        const lo = vert ? Math.min(o.a[1], o.b[1]) : Math.min(o.a[0], o.b[0]), len = vert ? Math.abs(o.a[1] - o.b[1]) : Math.abs(o.a[0] - o.b[0]);
+        const zone = vert ? { x: dir < 0 ? x - P.depth : x, y: lo, w: P.depth, h: len } : { x: lo, y: dir < 0 ? y - P.depth : y, w: len, h: P.depth };
+        for (const q of f.pieces.filter(q => q.id?.startsWith("yard-") && !P.allowed.includes(q.kind))) if (boxGap(q, zone) === 0 && overlapArea(q, zone) > 0.05)
+          out.push({ value: 0, said: `${q.label ?? q.kind} stands before ${o.label ?? "a door"} of the ${b.id}` }); } }
+    return out; },
+  /* C09: a household with a fire has a woodpile, near an outside door (warn) */
+  C09: (place, P) => { if (!place.lived || P.skip.includes(place.brief?.kind)) return [];
+    if (!place.floors.some(f => f.pieces.some(q => /fireplace|hearth|stove|range/.test(q.label ?? "")))) return [];   /* no fire, no firewood */ const f = ground(place), piles = f.pieces.filter(q => q.id?.startsWith("yard-") && /wood/.test(q.kind));
+    if (!piles.length) return [{ value: 99, said: "no woodpile in the yard" }];
+    const doors = outsideDoors(place, f, dwelling(place)); if (!doors.length) return [];
+    const d = Math.min(...piles.flatMap(w => doors.map(o => boxGap(w, { x: opMid(o)[0], y: opMid(o)[1], w: 0, h: 0 }))));
+    return d > P.max ? [{ value: +d.toFixed(1), said: `the woodpile is ${d.toFixed(1)} from the house's nearest outside door (at most ${P.max})` }] : []; },
+  /* C12: a sleeping room with an outside wall has a window */
+  C12: (place) => { const out = []; for (const f of place.floors) { if ((f.elev ?? 0) < 0) continue;
+      for (const r of f.rooms.filter(sleeping)) { if (!outerSides(place, r).length) continue;
+        if (!f.openings.some(o => o.kind === "window" && onEdge(o, r))) out.push({ value: 0, said: `${r.label} (${f.id}) has outside wall but no window` }); } }
+    return out; },
+  /* C16: a lived-in sleeping room has a light */
+  C16: (place) => { if (!place.lived) return []; const out = [];
+    for (const f of place.floors) for (const r of f.rooms.filter(sleeping)) {
+      const lit = (f.lights ?? []).some(l => { const x = l.x, y = l.y; return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h && (!l.bld || !r.bld || l.bld === r.bld); });
+      if (!lit) out.push({ value: 0, said: `${r.label} (${f.id}) has no light` }); }
+    return out; },
+  /* C28: a label is a whole phrase */
+  C28: (place, P) => { const out = [], seen = new Set();
+    for (const f of place.floors) for (const q of f.pieces) { const t = q.label; if (!t || seen.has(t)) continue; seen.add(t);
+      const why = !t.trim() ? "empty" : new RegExp(`\\b(${P.badEnds.join("|")})$`, "i").test(t.trim()) ? "ends mid-phrase"
+        : /\ba [aeiou]/i.test(t) && !/\ba (one|uni|use|eu|ewe)/i.test(t) ? "'a' before a vowel" : /\ban [bcdfgjklmnpqrstvwxyz]/i.test(t) && !/\ban (hour|honest|heir)/i.test(t) ? "'an' before a consonant"
+        : stemTwice(t) ? "a word stem twice running" : null;
+      if (why) out.push({ value: 0, said: `"${t}": ${why}` }); }
+    return out; },
+  /* C29: words that can't stand in a place of this condition */
+  C29: (place, P) => { const words = P.words[place.brief?.condition]; if (!words) return []; const out = [], re = new RegExp(`\\b(${words.join("|")})\\b`, "i"), seen = new Set();
+    for (const f of place.floors) for (const q of f.pieces) { const t = q.label; if (!t || seen.has(t)) continue; seen.add(t); const m = t.match(re); if (m) out.push({ value: 0, said: `"${t}" in a ${place.brief.condition} place ("${m[0]}")` }); }
+    return out; },
+  /* C30: words that can't stand at this means (and kind) */
+  C30: (place, P) => { const out = [], seen = new Set(), b = place.brief ?? {};
+    for (const L of P.lists) { if (L.means && !L.means.includes(b.means)) continue; if (L.kinds && !L.kinds.includes(b.kind)) continue;
+      const re = new RegExp(`\\b(${L.words.join("|")})`, "i");
+      for (const f of place.floors) for (const r of f.rooms) { if (L.rooms && !(new RegExp(L.rooms).test(r.label ?? "") || L.rooms.includes(r.purpose))) continue; if (L.notRooms && new RegExp(L.notRooms).test(r.label ?? "")) continue;
+        for (const q of f.pieces.filter(q => inRoom(q, r))) { const t = q.label; if (!t || seen.has(L.id + t)) continue; const m = t.match(re); if (m) { seen.add(L.id + t); out.push({ value: 0, said: `"${t}" in ${r.label} (${L.why})` }); } } } }
+    return out; }
+};
+const overlapArea = (p, q) => Math.max(0, Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x)) * Math.max(0, Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y));
+const stemTwice = t => { const w = t.toLowerCase().match(/[a-z]+/g) ?? []; for (let i = 1; i < w.length; i++) { const a = w[i - 1], b = w[i]; if (a.length > 3 && b.length > 3 && (a.startsWith(b.slice(0, 4)) && b.startsWith(a.slice(0, 4)))) return true; } return false; };
+
+/* C23: across the sweep, counts never fall as size or means rise */
+const counted = place => { const n = {}; for (const f of place.floors) for (const q of f.pieces) { const k = /bunk/.test(q.label ?? "") ? "bunks" : /\bcot\b/.test(q.label ?? "") ? "cots" : /stall/.test(q.kind + " " + (q.label ?? "")) && !/market/.test(q.label ?? "") ? "stalls" : q.kind === "bed" || /\bbed\b(?! of)/.test(q.label ?? "") && !/bedside|foot of the bed|beside the bed|by the bed|bedding/.test(q.label ?? "") ? "beds" : null; if (k) n[k] = (n[k] ?? 0) + 1; } return n; };
+function scaleCheck(placesByKey, P) { const out = [], SZ = ["small", "medium", "large"], MN = ["humble", "comfortable", "grand"];
+  for (const kind of P.kinds) for (const means of MN) for (const seed of [1]) { const rows = SZ.map(size => placesByKey.get(`${kind}/${size}/${means}/kept/${seed}`)).filter(Boolean); if (rows.length < 2) continue;
+    for (const what of P.what) for (let i = 1; i < rows.length; i++) { const a = rows[i - 1].n[what] ?? 0, b = rows[i].n[what] ?? 0;
+      if (b < a) out.push({ key: rows[i].key, value: b, said: `${what}: ${b} at ${rows[i].key.split("/")[1]}, fewer than ${a} one size down` }); } }
+  return out; }
+
+/* ---------- the sweep ---------- */
+const KINDS = Object.keys(BUILDINGS).filter(k => !BUILDINGS[k].crypt);
+const briefs = [];
+for (const kind of KINDS) for (const size of ["small", "medium", "large"]) for (const means of ["humble", "comfortable", "grand"])
+  for (const seed of FULL ? [1, 2, 3, 4] : [1, 2]) briefs.push({ kind, size, means, condition: "kept", seed, upper: 1 });
+for (const kind of KINDS) for (const condition of FULL ? ["worn", "abandoned", "crumbling", "fallen"] : ["abandoned", "crumbling", "fallen"])
+  for (const size of FULL ? ["small", "medium", "large"] : ["medium"]) briefs.push({ kind, size, means: "comfortable", condition, seed: 1, upper: 1 });
+const keyOf = b => `${b.kind}/${b.size}/${b.means}/${b.condition}/${b.seed}`;
+const ruleOf = id => RULES.find(r => r.check.id === id);
+const applies = (r, b) => { const a = r.applies ?? {}; return (!a.kinds || a.kinds.includes(b.kind)) && (!a.sizes || a.sizes.includes(b.size)) && (!a.means || a.means.includes(b.means)) && (!a.conditions || a.conditions.includes(b.condition)); };
+
+const t0 = Date.now(), hits = [], byKey = new Map();
+for (const b of briefs) { let place; try { place = placeFromBrief(b); } catch (e) { hits.push({ rule: "build", level: "fail", key: keyOf(b), value: 0, said: `no layout: ${e.message}` }); continue; }
+  byKey.set(keyOf(b), { key: keyOf(b), n: counted(place) });
+  for (const r of RULES) { const fn = CHECKS[r.check.id]; if (!fn || !applies(r, b)) continue;
+    for (const h of fn(place, r.params ?? {})) hits.push({ rule: r.id, check: r.check.id, level: r.level, key: keyOf(b), ...h, taught: r.taught?.[0] }); } }
+const sc = ruleOf("C23"); if (sc) for (const h of scaleCheck(byKey, sc.params)) hits.push({ rule: sc.id, check: "C23", level: sc.level, ...h, taught: sc.taught?.[0] });
+
+/* exceptions pass while no worse than the value accepted */
+const excused = h => EXCEPT.some(x => x.rule === h.rule && x.place === h.key && (x.match ? h.said.includes(x.match) : true) && (x.value === undefined || h.value <= x.value || x.value === 0));
+const fails = hits.filter(h => h.level === "fail" && !excused(h)), warns = hits.filter(h => h.level === "warn" && !excused(h));
+const counts = {}; for (const h of warns) counts[h.rule] = (counts[h.rule] ?? 0) + 1;
+const line = h => `${h.check ?? h.rule} ${h.level} ${h.key}: ${h.said}${h.taught ? `, see ${h.taught}` : ""}`;
+if (JSON_OUT) writeFileSync(JSON_OUT, JSON.stringify({ when: new Date().toISOString(), places: briefs.length, hits }, null, 1));
+if (BASE) { writeFileSync(ROOT + "tools/ledger/baseline.json", JSON.stringify({ note: "warn counts per rule on the gate's sweep; the critic fails if one rises", sweep: FULL ? "full" : "gate", counts }, null, 1) + "\n"); console.log("baseline written", counts); }
+const base = BASE ? counts : (() => { try { return read("tools/ledger/baseline.json").counts; } catch { return {}; } })();
+const rose = Object.entries(counts).filter(([k, v]) => v > (base[k] ?? 0) && !FULL);
+for (const h of fails) console.log(line(h));
+for (const [k, v] of rose) { console.log(`${k} warnings rose: ${v}, baseline ${base[k] ?? 0}`); for (const h of warns.filter(h => h.rule === k)) console.log("  " + line(h)); }
+console.log(`critic: ${briefs.length} places, ${RULES.length} rules, ${fails.length} failing, ${warns.length} warnings (${Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(", ") || "none"}) in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+process.exit(fails.length || rose.length ? 1 : 0);

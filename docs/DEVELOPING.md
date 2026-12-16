@@ -6,7 +6,7 @@
 - `scripts/place.mjs`: the place model and what is derived from it, pure logic with no Foundry globals (the unit tests run it in plain Node).
 - `scripts/render.mjs`: the 3D photograph (three.js; no Foundry globals, so the render test runs it in plain Chromium). `scripts/vendor/three.mjs`: the three.js bundle, built by `tools/build-three.sh` (licence in `NOTICE.md`).
 - `scripts/writer.mjs`: the scene, walls, lights and pictures. `scripts/paint.mjs`: the painter's door for the bridge.
-- `tools/test/unit.mjs`: the unit tests (`node tools/test/unit.mjs`). `tools/test/render.mjs`: the render test (Playwright from the global packages: run node tools/test/render.mjs with NODE_PATH set to the output of npm root -g), its picture in the git-ignored `tools/test/out/`. `tools/setup/`: page checks run through the bridge's `run_script`.
+- `tools/test/unit.mjs`: the unit tests (`node tools/test/unit.mjs`). `tools/test/render.mjs`: the render test (Playwright from the global packages: run node tools/test/render.mjs with NODE_PATH set to the output of npm root -g), its picture in the git-ignored `tools/test/out/`. `tools/setup/`: page checks run through the bridge's `run_script`. `tools/critic/critic.mjs` and `tools/ledger/`: the learning ledger and the critic, run in the gate before the unit tests (`tools/ledger/README.md`).
 
 ## Data
 - Scene flag `place`: `{ schema, model, rev, floors: { <floor id>: { photo, painted } } }`; the whole place model is kept so a rebuild can start from it.

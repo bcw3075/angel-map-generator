@@ -1,0 +1,429 @@
+{
+ "note": "One entry a rule. Findings point here by `rule` (findings.jsonl); `check` says what guards it: the critic (tools/critic/critic.mjs), a unit test (tools/test/unit.mjs) or the reviewer's eye. Thresholds live in `params`, never in code. A rule starts at stage seen-once; see tools/ledger/README.md for when it is promoted.",
+ "kinds": {
+  "K1": "Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front.",
+  "K2": "Light and warmth: every room people use has a window where it has outside wall, a light at night, and a fire where its rank expects one; windows never touch, sit along a flight, or all share one wall.",
+  "K3": "Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed.",
+  "K4": "Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts.",
+  "K5": "Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts).",
+  "K6": "Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them.",
+  "K7": "Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler.",
+  "K8": "Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase.",
+  "K9": "Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done."
+ },
+ "rules": [
+  {
+   "id": "R-privy-well",
+   "kind": "K5",
+   "says": "A privy stands at least 6 squares from any well or pump, middle to middle.",
+   "check": {
+    "by": "critic",
+    "id": "C01"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "params": {
+    "min": 6
+   },
+   "taught": [
+    "F2-1",
+    "F6",
+    "F9-3"
+   ]
+  },
+  {
+   "id": "R-privy-window",
+   "kind": "K5",
+   "says": "A privy keeps 3 squares from every window.",
+   "check": {
+    "by": "critic",
+    "id": "C02"
+   },
+   "level": "warn",
+   "stage": "automated",
+   "params": {
+    "min": 3
+   },
+   "taught": [
+    "F6-1",
+    "F6-2",
+    "F8-8"
+   ]
+  },
+  {
+   "id": "R-well-reach",
+   "kind": "K5",
+   "says": "The well is within 10 squares of the dwelling's back or side door.",
+   "check": {
+    "by": "critic",
+    "id": "C04"
+   },
+   "level": "warn",
+   "stage": "automated",
+   "params": {
+    "max": 10
+   },
+   "taught": [
+    "F2-15",
+    "F5-1",
+    "F6-7",
+    "F9-3"
+   ]
+  },
+  {
+   "id": "R-doors-clear",
+   "kind": "K5",
+   "says": "Nothing but the path stands within 3 squares before a barn's, stable's or coach house's doors.",
+   "check": {
+    "by": "critic",
+    "id": "C06"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "params": {
+    "buildings": [
+     "barn",
+     "stable",
+     "coachhouse"
+    ],
+    "depth": 3,
+    "allowed": []
+   },
+   "taught": [
+    "F9-12",
+    "F10-2"
+   ]
+  },
+  {
+   "id": "R-woodpile",
+   "kind": "K5",
+   "says": "A lived-in household with a fire has a woodpile along a wall, within 10 squares of an outside door.",
+   "check": {
+    "by": "critic",
+    "id": "C09"
+   },
+   "level": "warn",
+   "stage": "automated",
+   "applies": {
+    "kinds": [
+     "house",
+     "smithy",
+     "inn",
+     "manor",
+     "temple",
+     "farm",
+     "mill"
+    ]
+   },
+   "params": {
+    "max": 10,
+    "skip": [
+     "tower",
+     "shop"
+    ]
+   },
+   "taught": [
+    "F6",
+    "F8-7",
+    "F10-4",
+    "F11-2",
+    "F11-4"
+   ]
+  },
+  {
+   "id": "R-sleep-window",
+   "kind": "K2",
+   "says": "Every sleeping room with outside wall has a window.",
+   "check": {
+    "by": "critic",
+    "id": "C12"
+   },
+   "level": "warn",
+   "stage": "automated",
+   "params": {},
+   "taught": [
+    "F5-2",
+    "F9-1"
+   ],
+   "applies": {
+    "conditions": [
+     "kept",
+     "worn",
+     "abandoned"
+    ]
+   }
+  },
+  {
+   "id": "R-sleep-light",
+   "kind": "K2",
+   "says": "Every lived-in sleeping room has a light (a candle, lantern or fire).",
+   "check": {
+    "by": "critic",
+    "id": "C16"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "params": {},
+   "taught": [
+    "F7-9",
+    "F9-8",
+    "F10-1"
+   ]
+  },
+  {
+   "id": "R-scale",
+   "kind": "K3",
+   "says": "For one kind and means, beds, bunks, cots and stalls never fall as the size rises.",
+   "check": {
+    "by": "critic",
+    "id": "C23"
+   },
+   "level": "warn",
+   "stage": "automated",
+   "params": {
+    "kinds": [
+     "tower",
+     "inn",
+     "manor",
+     "farm",
+     "temple",
+     "house"
+    ],
+    "what": [
+     "beds",
+     "bunks",
+     "cots",
+     "stalls"
+    ]
+   },
+   "taught": [
+    "F3-5",
+    "F4-3",
+    "F4-5",
+    "F6-6",
+    "F6"
+   ]
+  },
+  {
+   "id": "R-whole-phrase",
+   "kind": "K8",
+   "says": "A label is a whole phrase: it doesn't end on an article or 'of', its 'a' and 'an' fit the next word, and no word stem comes twice running.",
+   "check": {
+    "by": "critic",
+    "id": "C28"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "params": {
+    "badEnds": [
+     "a",
+     "an",
+     "the",
+     "of",
+     "and",
+     "with"
+    ]
+   },
+   "taught": [
+    "F8-1",
+    "F11-8"
+   ]
+  },
+  {
+   "id": "R-condition-words",
+   "kind": "K8",
+   "says": "An abandoned or ruined place has no fresh, polished or lit words.",
+   "check": {
+    "by": "critic",
+    "id": "C29"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "params": {
+    "words": {
+     "abandoned": [
+      "polished",
+      "fresh",
+      "stew",
+      "of coals",
+      "freshly",
+      "steaming",
+      "lit"
+     ],
+     "crumbling": [
+      "polished",
+      "fresh",
+      "stew",
+      "of coals",
+      "freshly",
+      "steaming",
+      "lit"
+     ],
+     "fallen": [
+      "polished",
+      "fresh",
+      "stew",
+      "of coals",
+      "freshly",
+      "steaming",
+      "lit"
+     ]
+    }
+   },
+   "taught": [
+    "F2-17",
+    "F6",
+    "F7-13",
+    "F9-5"
+   ]
+  },
+  {
+   "id": "R-means-words",
+   "kind": "K8",
+   "says": "Words fit the means: a humble manor has nothing carved, polished, tapestried or four-posted; a comfortable or grand manor's family bedrooms have no cottage words.",
+   "check": {
+    "by": "critic",
+    "id": "C30"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "params": {
+    "lists": [
+     {
+      "id": "humble-manor",
+      "means": [
+       "humble"
+      ],
+      "kinds": [
+       "manor"
+      ],
+      "words": [
+       "carved",
+       "polished",
+       "tapestry",
+       "four-poster",
+       "suit of armour",
+       "china"
+      ],
+      "why": "a humble manor"
+     },
+     {
+      "id": "fine-bedroom",
+      "means": [
+       "comfortable",
+       "grand"
+      ],
+      "kinds": [
+       "manor"
+      ],
+      "rooms": "bedroom|bedchamber",
+      "notRooms": "servant",
+      "words": [
+       "rag rug",
+       "basket of laundry",
+       "wall pegs with cloaks"
+      ],
+      "why": "a comfortable or grand manor's family bedroom"
+     }
+    ]
+   },
+   "taught": [
+    "F9-6",
+    "F10-10",
+    "F11-5",
+    "F11-6"
+   ]
+  },
+  {
+   "id": "R-one-front-door",
+   "kind": "K1",
+   "says": "One front door, on the room a visitor enters; a tower has no other door out.",
+   "check": {
+    "by": "unit",
+    "id": "br-3"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "taught": [
+    "F1"
+   ]
+  },
+  {
+   "id": "R-windows-apart",
+   "kind": "K2",
+   "says": "No window touches another end to end, and none sits along a flight.",
+   "check": {
+    "by": "unit",
+    "id": "bk-7"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "taught": [
+    "F1",
+    "F2-18",
+    "F5-3"
+   ]
+  },
+  {
+   "id": "R-mill-drive",
+   "kind": "K6",
+   "says": "A mill's drive runs in one line (wheel, axle, gear, stones above); no flight on the wheel wall; the gear's row clear.",
+   "check": {
+    "by": "unit",
+    "id": "bk-3"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "taught": [
+    "F1",
+    "F2-3"
+   ]
+  },
+  {
+   "id": "R-once",
+   "kind": "K7",
+   "says": "A room holds each one-of piece once (a chamber pot, a luggage rack, a stool by the hearth), and filler at most twice.",
+   "check": {
+    "by": "eye"
+   },
+   "level": "warn",
+   "stage": "seen-once",
+   "taught": [
+    "F7-12",
+    "F7-14",
+    "F10-6",
+    "F11-7"
+   ]
+  },
+  {
+   "id": "R-household-needs",
+   "kind": "K4",
+   "says": "A site where anyone sleeps has a privy and water; stables have hay, tack, feed and a groom's cot; a farm has a garden, muck heap and coop.",
+   "check": {
+    "by": "unit",
+    "id": "bk-8"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "taught": [
+    "F2-1",
+    "F2-2",
+    "F2-5",
+    "F2-9"
+   ]
+  },
+  {
+   "id": "R-ground-floor-scale",
+   "kind": "K3",
+   "says": "A building's ground floor grows with the people its upper floors hold (an inn's common room with its guest rooms).",
+   "check": {
+    "by": "eye"
+   },
+   "level": "warn",
+   "stage": "seen-once",
+   "taught": [
+    "F11-1"
+   ]
+  }
+ ]
+}

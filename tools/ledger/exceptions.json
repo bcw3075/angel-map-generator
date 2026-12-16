@@ -1,0 +1,1 @@
+{ "note": "Accepted cases: the critic passes a listed place for a rule while it is no worse than `value` (0 means any value). Each names the finding that accepted it.", "exceptions": [] }
