@@ -31,6 +31,7 @@ The shell from a brief: the GM picks what kind of building, its size, the owner'
 - **Fable review 6 (0.8.0):** a medium temple's nave 90 squares or more; a bigger large tower guardroom; the abandoned tower's mail pegs, flagpole, emptied crates, wooden stair and roof hatch.
 - **Fable review 7 (0.8.0):** a small inn's yard door from the common room; a large temple's nave 128 to 160 squares; aged(): a lantern bracket with its lantern gone, an armoury's bare shield pegs, a stairwell's broken railing, and an abandoned place's front door weathered; floorProblems: a door into a closet reached only through a room is not a way through it.
 - **Fable review 8 (0.8.0):** `fire` on a room (a dining room's and a study's fire wall kept free of windows, without moving the room).
+- **Fable review 9 (0.8.0):** a garden room's fire (`fire`) keeps off its north wall, where the garden door goes.
 
 ## How it works
 - `shellFromBrief(brief)` returns a shell (rooms, walls, openings, no pieces) on a map with three squares of yard round the building (two before 0.5.1); `placeFromBrief(brief)` furnishes it (furnish.mjs), when abandoned takes the lights and the fires' glow away, and since 0.5.1 dresses the yard (yard.md). `normalBrief` fills and checks a brief; `briefProblems(place)` checks the brief's own rules (room shapes, dead ends, the back door, two doors into one square), on top of place.mjs `problems`.

@@ -155,12 +155,13 @@ function upperWindows(rooms, means, reserved, doors, avoid = new Set()) {   /* a
     const rate = ROOMS[r.purpose]?.windows || (r.purpose === "store" ? 1 : 0); if (!rate) continue;
     let want = Math.max(1, ROOMS[r.purpose]?.minWindows ?? 0, Math.round(rate * (MEANS[means]?.windows ?? 1) * r.w * r.h / 100));
     const want0 = want;
-    const sides = [
+    const walls = [
       { o: "h", l: r.y, t0: r.x, t1: r.x + r.w, out: t => !inAny(t, r.y - 1) },
       { o: "h", l: r.y + r.h, t0: r.x, t1: r.x + r.w, out: t => !inAny(t, r.y + r.h) },
       { o: "v", l: r.x, t0: r.y, t1: r.y + r.h, out: t => !inAny(r.x - 1, t) },
       { o: "v", l: r.x + r.w, t0: r.y, t1: r.y + r.h, out: t => !inAny(r.x + r.w, t) }
-    ].map(s => ({ ...s, free: [...Array(s.t1 - s.t0)].map((_, i) => s.t0 + i).filter(t => (t > s.t0 && t < s.t1 - 1 || (r.purpose === "corridor" && s.t1 - s.t0 === 2)) && s.out(t) && !res(s.o, s.l, t) && !doorSquares(unit(s.o, s.l, t)).some(k => avoid.has(k))) })).filter(s => s.free.length);   /* Fable review 5: a landing's light is its end window */
+    ].map(s => ({ ...s, free: [...Array(s.t1 - s.t0)].map((_, i) => s.t0 + i).filter(t => (t > s.t0 && t < s.t1 - 1 || (r.purpose === "corridor" && s.t1 - s.t0 === 2)) && s.out(t) && !res(s.o, s.l, t) && !doorSquares(unit(s.o, s.l, t)).some(k => avoid.has(k))) }));
+    const sides = walls.filter(s => s.free.length);   /* Fable review 5: a landing's light is its end window */
     sides.sort((a, b) => b.free.length - a.free.length);
     /* Fable review 6 (a long landing's one window went on its long wall, where the flight then stood, and was taken off): a landing's end walls
        first, where no flight runs */
@@ -178,6 +179,14 @@ function upperWindows(rooms, means, reserved, doors, avoid = new Set()) {   /* a
         if (doorEnds.has(k2(...u.a)) || doorEnds.has(k2(...u.b)) || out.some(w => [w.a, w.b].some(e => [u.a, u.b].some(f => k2(...e) === k2(...f))))) continue;
         out.push({ kind: "window", ...u }); want--; lit.add(s);
       }
+    }
+    /* Fable review 9 (a guest room over the dining room's fire wall left with no window): a room with none takes one at an end of a fire
+       wall's kept stretch, clear of the chimney in its middle, at the room's corner if need be */
+    if (want === want0) for (const s of walls) {
+      const ends = [...Array(s.t1 - s.t0)].map((_, i) => s.t0 + i).filter(t => s.out(t) && reserved.some(z => z.o === s.o && z.l === s.l && (t === z.t0 || t === z.t1 - 1))
+        && !doorSquares(unit(s.o, s.l, t)).some(k => avoid.has(k)));
+      const t = ends.find(t => { const u = unit(s.o, s.l, t); return !doorEnds.has(k2(...u.a)) && !doorEnds.has(k2(...u.b)) && !out.some(w => [w.a, w.b].some(e => [u.a, u.b].some(f => k2(...e) === k2(...f)))); });
+      if (t !== undefined) { out.push({ kind: "window", ...unit(s.o, s.l, t) }); break; }
     }
   }
   return out;

@@ -20,6 +20,7 @@ Ruins: any building from a brief, crumbling or fallen down, made by wrecking the
 - **Fable review 5 (0.8.0):** a ruin's windows are named as empty holes.
 - **Fable review 6 (0.8.0):** a breach and a stub carry their own words.
 - **Fable review 8 (0.8.0):** a ruin's trough stays a dry stone trough; the wreck words drop aged words first and fix the article; a doorway drops the aged door's words.
+- **Fable review 9 (0.8.0):** a yard trough always kept; a vase breaks to shards. A fallen ruin left with no breach by chance takes one walkable square of an outside stub to the footing.
 
 ## How it works
 `ruinPlace(place, level, seed)` runs after the building is furnished and its yard dressed (brief.mjs `placeFromBrief`). On each floor it turns doors into `gap` openings (`was: "door"`) and wrecks the pieces. On the ground floor it breaks the outer and inner walls square by square (`RUIN[level]`: how often a breach, a stub or a standing square), never where a standing piece (indoors or out) occupies the squares on either side, never behind masonry; a window beside broken squares falls with them; neighbouring broken squares merge into one opening (`broken: true`). Rubble heaps go near the breaches first, off every doorway's squares, the stairs and every kept piece's clear floor, and within the room's clear-floor share. The floor is then `sparse` (no dead-space check) and `ruin`.

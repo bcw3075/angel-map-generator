@@ -51,7 +51,8 @@ export const OUTBUILDINGS = {
 /** One outbuilding as a shell of its own, its rooms YARD-style at (m, m): `along` "v" runs its long side up the map (its gable doors top and
     bottom), "h" across. Returns { cols, rows, floors, stairs }. */
 export function outbuildingShell(type, size, means, along, seed, { m = 3, loft = true } = {}) {
-  const T = OUTBUILDINGS[type], [s, l] = T.sizes[size] ?? T.sizes.medium, w = along === "v" ? s : l, h = along === "v" ? l : s;
+  /* (and a grand house's coach house a square longer, for its coach and more horses) */
+  const T = OUTBUILDINGS[type], [s, l0] = T.sizes[size] ?? T.sizes.medium, l = l0 + (type === "coachhouse" && means === "grand" ? 1 : 0), w = along === "v" ? s : l, h = along === "v" ? l : s;
   const room = { id: type, purpose: T.purpose, ...(T.kit ? { kit: T.kit } : {}), zone: "public", label: T.label, x: m, y: m, w, h, floor: T.floor };
   const X0 = m, Y0 = m, X1 = m + w, Y1 = m + h, openings = [];
   const pair = (o, l0, t, id, label) => { const front = !/-back$/.test(id); for (const k of [0, 1]) openings.push(o === "h" ? { kind: "door", a: [t + k, l0], b: [t + k + 1, l0], front, pair: id, label } : { kind: "door", a: [l0, t + k], b: [l0, t + k + 1], front, pair: id, label }); };
@@ -72,6 +73,9 @@ export function outbuildingShell(type, size, means, along, seed, { m = 3, loft =
   const used = new Set(openings.map(o => `${o.a}|${o.b}`)), near = (a, b) => openings.some(o => [o.a, o.b].some(p => (p[0] === a[0] && p[1] === a[1]) || (p[0] === b[0] && p[1] === b[1])));
   const rand = rng(hashOf(`${type}|${size}|${means}|${seed}`));
   let wn = T.windows * (means === "humble" ? 1 : means === "grand" ? 2 : 1.5);
+  /* Fable review 9 (a grand coach house with fewer stalls than a humble one: twice the windows took the stalls' wall): a stable's windows
+     stop at a comfortable one's; its horses need the walls */
+  if (T.purpose === "stable") wn = Math.min(wn, T.windows * 1.5);
   for (const [o, l0, t0, t1] of longSides) {
     const n = Math.min(Math.round(wn / 2 + rand() * 0.4), Math.floor((t1 - t0 - 2) / 3));
     for (let i = 1; i <= n; i++) { const t = t0 + Math.round(i * (t1 - t0) / (n + 1)) - (rand() < 0.5 ? 1 : 0); if (t <= t0 || t + 1 >= t1) continue;
@@ -335,11 +339,13 @@ function wellAndPrivy(place, g, kept, boxes) {
   /* the strips just inside the building's frame, behind and at the sides (a well 1.4 squares fits there only at the frame's own edge) */
   const bands = []; for (let x = m.x - SITE_MARGIN; x + 1.4 <= m.x + m.w + SITE_MARGIN; x += 0.5) bands.push({ x, y: m.y - SITE_MARGIN });
   for (let y = m.y; y + 1.4 <= m.y + m.h; y += 0.5) bands.push({ x: m.x - SITE_MARGIN, y }, { x: m.x + m.w + SITE_MARGIN - 1.4, y });
+  /* Fable review 9 (a manor's well four squares from the coach house's muck heap): six squares from any muck heap */
+  const mucks = g.pieces.filter(q => q.kind === "muck"), offMuck = sp => mucks.every(m => Math.hypot(sp.x + 0.7 - m.x - m.w / 2, sp.y + 0.7 - m.y - m.h / 2) >= 6);
   const placeWell = (ok = () => true) => put({ id: "yard-well", kind: "well", label: worn("a stone well with a wooden winch and a bucket", "an old stone well, its winch rotted away"), w: 1.4, h: 1.4, z: 3, color: "#8a847a" },
     [...grid(1.4, 1.4, bx + (bx < m.x + m.w / 2 ? -2.5 : 2.5), by + (back && back.side === "n" ? -2.5 : 0), 3),
       /* Fable review 5 (a well thirty squares round the house from the kitchen door): anywhere within nine squares of that door next */
       ...[...grid(1.4, 1.4, bx, by, 9), ...bands].filter(sp => Math.hypot(sp.x + 0.7 - bx, sp.y + 0.7 - by) >= 2).sort((p, q) => Math.hypot(p.x + 0.7 - bx, p.y + 0.7 - by) - Math.hypot(q.x + 0.7 - bx, q.y + 0.7 - by)), ...grid(1.4, 1.4, m.x + m.w + 3, m.y + m.h / 2, 4), ...grid(1.4, 1.4, m.x - 3, m.y + m.h / 2, 4),
-      ...place.buildings.slice(1).flatMap(x => grid(1.4, 1.4, x.box.x + x.box.w / 2, x.box.y - 2, 4))].filter(ourSide).filter(offSails).filter(ok));
+      ...place.buildings.slice(1).flatMap(x => grid(1.4, 1.4, x.box.x + x.box.w / 2, x.box.y - 2, 4))].filter(ourSide).filter(offSails).filter(offMuck).filter(ok));
   /* Fable review 4: a mill with no miller's house has no well (no household to draw for; a watermill has its race) */
   const noWell = place.brief?.kind === "mill" && !place.buildings.some(b => b.id === "house");
   if (!well && !noWell) well = placeWell();
@@ -391,6 +397,13 @@ function wellAndPrivy(place, g, kept, boxes) {
   if (manor && well && (!pv || fromDoor(pv) > 12 || nearMill(pv))) {
     g.pieces = g.pieces.filter(q => q !== pv && q !== well); well = null;
     pv = put(privy, privySpots()); well = placeWell(sp => !pv || Math.hypot(sp.x + 0.7 - pv.x - pv.w / 2, sp.y + 0.7 - pv.y - 0.6) >= 6);
+  }
+  /* Fable review 9 (the only well across the whole site from the horses, 20 to 28 squares round the house): a stable or coach house far
+     from the well has its own pump over a well-head beside its trough */
+  for (const t of g.pieces.filter(q => /^yard-(stable|coach)-trough$/.test(q.id ?? ""))) {
+    if (well && Math.hypot(well.x + 0.7 - t.x - t.w / 2, well.y + 0.7 - t.y - t.h / 2) <= 10) continue;
+    const pump = { id: `${t.id.replace(/-trough$/, "")}-pump`, kind: "well", label: worn("a hand pump on a small stone well-head, its spout over the trough", "a seized, rusted hand pump on a cracked well-head"), w: 0.9, h: 0.9, z: 3, color: "#7d7f84" };
+    put(pump, [...grid(0.9, 0.9, t.x + t.w / 2, t.y - 0.6, 2), ...grid(0.9, 0.9, t.x + t.w / 2, t.y + t.h + 0.6, 2), ...grid(0.9, 0.9, t.x + t.w / 2, t.y + t.h / 2, 3)].filter(offMuck).filter(sp => !pv || Math.hypot(sp.x + 0.45 - pv.x - pv.w / 2, sp.y + 0.45 - pv.y - 0.6) >= 6));
   }
 }
 
@@ -557,9 +570,13 @@ function farmYard(place, g, kept, boxes) {
     /* the muck heap behind the barn, well away from the hay (Fable review 2: the two stood side by side) */
     const well = g.pieces.find(p => p.id === "yard-well"), nearWell = (sp, w, h) => well && Math.hypot(sp.x + w / 2 - well.x - 0.7, sp.y + h / 2 - well.y - 0.7) < 5;
     const hay = g.pieces.find(p => p.id === "yard-haystack"), offHay = sp => !hay || Math.hypot(sp.x + 0.8 - hay.x - 0.7, sp.y + 0.7 - hay.y - 0.7) >= 4;
+    /* Fable review 9 (the muck heap dead centre before the barn's cart-wide back doors): to one side of them, three squares of way kept clear */
+    const bdoors = g.openings.filter(o => o.kind === "door" && o.bld === "barn"), offDoors = sp => bdoors.every(o => {
+      const x0 = Math.min(o.a[0], o.b[0]) - 0.6, x1 = Math.max(o.a[0], o.b[0]) + 0.6, y0 = Math.min(o.a[1], o.b[1]) - 0.6, y1 = Math.max(o.a[1], o.b[1]) + 0.6, h = o.a[1] === o.b[1];
+      return !overlap({ x: sp.x, y: sp.y, w: 1.6, h: 1.4 }, h ? { x: x0, y: y0 - 3, w: x1 - x0, h: y1 - y0 + 6 } : { x: x0 - 3, y: y0, w: x1 - x0 + 6, h: y1 - y0 }, 0); });
     const muck = put({ id: "yard-muck", kind: "muck", label: worn("a steaming muck heap", "an old, grassed-over muck heap"), w: 1.6, h: 1.4, z: 1.5, color: "#5a4632" },
       [...grid(1.6, 1.4, barn.x + barn.w / 2, barn.y - 1.4), ...grid(1.6, 1.4, barn.x > house.x ? barn.x + barn.w + 1.4 : barn.x - 1.4, barn.y + barn.h - 2),
-        ...scan(1.6, 1.4, barn.x + barn.w / 2, barn.y + barn.h / 2).filter(sp => sp.d <= Math.max(barn.w, barn.h) / 2 + 5 && !nearWell(sp, 1.6, 1.4))].filter(offHay));
+        ...scan(1.6, 1.4, barn.x + barn.w / 2, barn.y + barn.h / 2).filter(sp => sp.d <= Math.max(barn.w, barn.h) / 2 + 5 && !nearWell(sp, 1.6, 1.4))].filter(offHay).filter(offDoors));
     /* Fable review 2 ("almost no livestock"): pigs in a sty by the muck heap, hens in a coop near the house */
     /* Fable review 4: pigs away from the hay; review 6: three squares clear edge to edge (four between middles still left them two apart) */
     const hayGap = sp => Math.hypot(Math.max(0, Math.max(sp.x, hay.x) - Math.min(sp.x + 2.4, hay.x + hay.w)), Math.max(0, Math.max(sp.y, hay.y) - Math.min(sp.y + 2, hay.y + hay.h)));

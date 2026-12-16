@@ -114,10 +114,21 @@ function breakWalls(f, R, level, rand) {
       const [ea, eb] = [us[i].a, us[j].b].sort((p, q) => p[0] - q[0] || p[1] - q[1]);
       /* Fable review 6: a breach and a stub say what they are, as a doorway and a window hole do */
       const said = fate[i] === "gap" ? "a breach in the wall, its stones fallen to the footing" : "a low broken stretch of wall, waist high, rubble at its foot";
-      add.push({ kind: fate[i], a: ea, b: eb, broken: true, label: said, ...(w.bld != null ? { bld: w.bld } : {}) });   /* 0.8.0: a site's building */
+      add.push({ kind: fate[i], a: ea, b: eb, broken: true, label: said, ...(w.bld != null ? { bld: w.bld } : {}), _units: us.slice(i, j + 1), _outer: w.kind === "outer" });   /* 0.8.0: a site's building */
       i = j;
     }
   });
+  /* a fallen ruin always has a breach somewhere: when chance left none, one walkable square of an outside stub goes to the footing
+     (Fable review 9 kept a ruin's yard trough, which moved the stream of numbers and left a small smithy with none) */
+  if (!add.some(o => o.kind === "gap")) for (const o of add.filter(o => o.kind === "stub" && o._outer)) {
+    const u = o._units.find(u => !blocked(u)); if (!u) continue;
+    const [ea, eb] = [u.a, u.b].sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+    add.push({ kind: "gap", a: ea, b: eb, broken: true, label: "a breach in the wall, its stones fallen to the footing", ...(o.bld != null ? { bld: o.bld } : {}) });
+    const k = o._units.indexOf(u), rest = [o._units.slice(0, k), o._units.slice(k + 1)].filter(x => x.length);
+    add.splice(add.indexOf(o), 1, ...rest.map(r => { const [a, b] = [r[0].a, r[r.length - 1].b].sort((p, q) => p[0] - q[0] || p[1] - q[1]); return { ...o, a, b }; }));
+    break;
+  }
+  for (const o of add) { delete o._units; delete o._outer; }
   f.openings.push(...add);
 }
 
@@ -129,6 +140,8 @@ function wreck(f, R, rand) {
        and dressSite already made every yard piece broken and overgrown), not vanished */
     if (p.stair || p.kind === "stairs" || p.kind === "stairwell" || MASONRY.has(p.kind) || p.fallen) { keep.add(p); continue; }
     if (kindOf(p).outside) { keep.add(p); continue; }
+    /* Fable review 9 (a ruined manor's yard lost its stone trough): a yard's trough outlasts the walls */
+    if (p.kind === "trough" && /^yard-/.test(p.id ?? "")) { keep.add(p); continue; }
     if (ROTTED.has(p.kind) || p.on || p.part) continue;
     if (rand() < R.keep) keep.add(p);
   }
@@ -139,6 +152,8 @@ function wreck(f, R, rand) {
     delete q.surface; delete q.glow;
     /* Fable review 8 (a ruined manor's trough read "the rotted, broken wreck of a dry"): a stone trough stays a trough, dry and choked */
     if (q.kind === "trough") q.label = "a dry, cracked stone trough, choked with leaves and rubble";
+    /* Fable review 9 ("the rotted, broken wreck of a tall vase of dried flowers"): a vase or an urn breaks, it doesn't rot */
+    else if (q.kind === "urn" && !/stone/.test(q.label ?? "")) q.label = "the shards of a broken vase among the rubble";
     else if (MASONRY.has(q.kind)) q.label = `${(q.label ?? q.kind).replace(/ with .*$/, "").replace(/, cold$/, "")}, cold, cracked and weathered`;
     else if (!q.stair && q.kind !== "stairs" && q.kind !== "stairwell" && !kindOf(q).outside && !q.fallen) q.label = `the rotted, broken wreck of ${(q.label ?? q.kind).replace(/\b(dry|cracked|broken|empty|rotted|old),? /g, "").replace(/, polished/, "").replace(/^the /, "a ").replace(/\b(spare|new|fresh|clean) /, "").replace(/ with .*$/, "").replace(/, .*$/, "").replace(/^an ([^aeiou])/, "a $1").replace(/^a ([aeiou])/, "an $1")}`;   /* Fable review 3: no "wreck of a spare chair"; review 4: nor its straw */
     else if (kindOf(q).outside && WOODEN_YARD.has(q.kind) && !/stone/.test(q.label ?? "")) { const base = (q.label ?? q.kind).replace(/^(an?|the) /, "").replace(/\b(rotted|rotting|leaning|broken|empty|old)[, ]+/g, "").replace(/, .*$/, ""); q.label = `the collapsed, rotted remains of ${/^[aeiou]/.test(base) ? "an" : "a"} ${base}`; }   /* review 4: no wooden privy left standing in a ruin */

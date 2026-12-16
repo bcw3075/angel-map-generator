@@ -498,6 +498,8 @@ export function shellFromBrief(input) {
     /* one number drawn per side before sorting, so the sort takes the same numbers from the layout's stream in every browser (review) */
     const need = Math.ceil(hw) + (front(r) ? 1 : 2), cand = outer(r).filter(s => s.t1 - s.t0 >= need + 1).map(s => ({ ...s, tie: rand() }))
       .sort((a, b) => (front(r) ? (b.side === "s") - (a.side === "s") : (a.side === "s") - (b.side === "s")) || (b.t1 - b.t0) - (a.t1 - a.t0) || a.tie - b.tie);
+    /* Fable review 9 (a small manor's study with its fire on the garden wall, and no garden door): a garden room's fire off its north wall */
+    if (!ROOMS[r.purpose].hearth && B0.garden?.includes(r.purpose)) cand.sort((a, b) => (a.side === "n") - (b.side === "n"));
     const s = cand[0]; if (!s) continue;
     const mid = (s.t0 + s.t1) / 2, t0 = Math.floor(mid - need / 2);
     ops.reserved.push({ o: s.o, l: s.l, t0, t1: t0 + need, room: r.id });

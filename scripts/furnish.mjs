@@ -304,10 +304,13 @@ export const PURPOSES = {
   barn: {
     /* the stalls in a row down one wall, away from the great doors, so the threshing floor between the doors stays open */
     anchor: [
-      { id: "stall-1", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { door: "away" } }
+      /* Fable review 9 (a poor smallholding with two horses and one cow): a humble farm keeps an ox for its plough and cows, no horses */
+      { id: "stall-1", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { door: "away" }, means: ["comfortable", "grand"] },
+      { id: "stall-1", kind: "stall", label: "an ox stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { door: "away" }, means: ["humble"] }
     ],
     groups: [
-      { id: "stall-2", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-1", 0.1] } },
+      { id: "stall-2", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-1", 0.1] }, means: ["comfortable", "grand"] },
+      { id: "stall-2", kind: "stall", label: "a cow stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-1", 0.1] }, means: ["humble"] },
       /* Fable review 6 (a small barn's cow stalls took every wall: no hay, no harness, no plough): those first, then the cows */
       { id: "barn-hay", kind: "hay", label: "a stack of hay bales piled high", at: "corner", w: 2, h: 1.6, z: 7, color: "#c8a85a", want: { far: ["stall-1", 1], window: "away" }, maxArea: 70 },
       { id: "tack", kind: "rack", label: "a rack of harness, halters and tack", at: "wall", w: 1.6, h: 0.4, z: 5.5, color: "#5b4129", want: { near: ["stall-2", 3], window: "away" }, optional: true, maxArea: 70 },
@@ -364,7 +367,7 @@ export const PURPOSES = {
     groups: [
       { id: "shed-rack", kind: "rack", label: "a rack of spades, hoes and a scythe", at: "wall", w: 1.6, h: 0.4, z: 5.5, color: "#5b4129", want: { window: "away" }, optional: true, sites: ["farm"] },
       /* Fable review 7 (an inn's and a mill's shed full of farm tools): an inn's holds the yard's and the coaches' spares, a mill's the millwright's */
-      { id: "shed-rack", kind: "rack", label: "a rack of an axe, a saw, a pitchfork and spare harness", at: "wall", w: 1.6, h: 0.4, z: 5.5, color: "#5b4129", want: { window: "away" }, optional: true, sites: ["inn"] },
+      { id: "shed-rack", kind: "rack", label: "a rack with an axe, a saw, a pitchfork and spare harness", at: "wall", w: 1.6, h: 0.4, z: 5.5, color: "#5b4129", want: { window: "away" }, optional: true, sites: ["inn"] },
       { id: "shed-rack", kind: "rack", label: "a rack of mill picks, spare wooden cogs and sack hooks", at: "wall", w: 1.6, h: 0.4, z: 5.5, color: "#5b4129", want: { window: "away" }, optional: true, sites: ["mill"] }
     ],
     storage: [
@@ -874,7 +877,7 @@ export const PURPOSES = {
       { id: "kid-bed-4", kind: "bed", label: "a small bed with a patched quilt", at: "wall", w: 1, h: 1.8, z: 2, color: "#a8865a", head: "wall", want: { far: ["kid-bed-3", 0.6] }, optional: true }
     ],
     storage: [
-      { id: "kid-toys", kind: "chest", label: "a toy chest, a wooden horse and a rag doll on its lid", at: "wall", w: 1, h: 0.6, z: 2, color: "#7a5636" },
+      { id: "kid-toys", kind: "chest", label: "a toy chest, a wooden horse and a rag doll on its lid", at: "wall", w: 1, h: 0.6, z: 2, color: "#7a5636", candle: true },   /* Fable review 9: a night candle */
       { id: "kid-wash", kind: "table", label: "a washstand with a jug and basin", at: "wall", w: 0.8, h: 0.5, z: 3, color: "#7a5636", optional: true },
       { id: "kid-pegs", kind: "pegs", label: "wall pegs with small coats and caps", at: "hung", w: 1.2, h: 0.2, z: 4, color: "#4f5a3a", optional: true }
     ],
@@ -902,7 +905,7 @@ export const PURPOSES = {
       { id: "sv-pegs", kind: "pegs", label: "pegs with aprons, caps and work dresses", at: "hung", w: 1.4, h: 0.2, z: 5, color: "#4f5a3a", means: ["comfortable", "grand"], kinds: ["inn"] },
       /* Fable review 7: no livery at a humble roadside inn */
       { id: "sv-pegs", kind: "pegs", label: "pegs with aprons and plain work dresses", at: "hung", w: 1.4, h: 0.2, z: 5, color: "#4f5a3a", means: ["humble"] },
-      { id: "sv-wash", kind: "washstand", label: "a plain washstand", at: "wall", w: 0.8, h: 0.6, z: 3, color: "#7a5a3a", want: { window: "under" }, surface: "a chipped basin and a jug" }
+      { id: "sv-wash", kind: "washstand", label: "a plain washstand", at: "wall", w: 0.8, h: 0.6, z: 3, color: "#7a5a3a", want: { window: "under" }, surface: "a chipped basin and a jug", candle: true }   /* Fable review 9: a candle for the staff's room too */
     ],
     fill: [
       /* Fable review 7 (three stools in a farmhands' room): one stool, a bench and a shelf */
@@ -1287,8 +1290,17 @@ export function furnish(shell, { seed = 1 } = {}) {
   /* 0.4.0: every floor, the ground floor first with the stream of numbers it always had (so a building's ground floor is furnished the same
      with or without floors); each other floor has its own */
   for (const floor of place.floors) furnishFloor(place, floor, rng(hashOf((floor.elev ?? 0) === 0 ? `${place.id}|${seed}` : `${place.id}|${seed}|${floor.id}`)), missed, skipped);
+  /* Fable review 9 (a humble manor's master bedchamber with a curtained four-poster, carved chairs and chests, a polished coach): a manor of
+     humble means is a squire's plain house; its carved and polished words go plain */
+  if (place.brief?.means === "humble" && (place.brief?.kind === "manor" || place.brief?.site === "manor"))
+    for (const f of place.floors) for (const p of f.pieces) if (p.label) p.label = plainWords(p.label);
   place.furnished = { seed, missed, skipped };
   return place;
+}
+/** A humble manor's words (Fable review 9): no carving, no polish, no four-poster. Pure. */
+export function plainWords(t) {
+  return String(t).replace("a great curtained four-poster bed", "a sturdy oak bed with wool hangings").replace(/\ba carved\b/g, "a plain").replace(/\ban? tall carved\b/g, "a tall plain")
+    .replace(/\bcarved /g, "").replace(/, polished/g, "");
 }
 function furnishFloor(place, floor, rand, missed, skipped) {
   Object.defineProperty(floor, "_place", { value: { cols: place.cols, rows: place.rows }, enumerable: false, configurable: true });
