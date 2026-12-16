@@ -306,6 +306,11 @@ export function buildScene(place, floor, doc = globalThis.document) {
       const m = Math.max(1, Math.round(len / 1.6));
       for (let i = 0; i < m; i++) { const hh = 1.2 + rs() * 2.2, L = len / m, c = -len / 2 + L * (i + 0.5);
         scene.add(box(horiz ? L : t, hh, horiz ? t : L, wallM, cx + (horiz ? c : 0), hh / 2, cz + (horiz ? 0 : c))); }
+    } else if (s.opening?.slit) {
+      /* 0.8.0 (Fable review 1): an arrow slit: the wall stands to its full height but for a narrow dark slot in the middle */
+      const side = (len - 0.6) / 2, ux = horiz ? 1 : 0, uz = horiz ? 0 : 1;
+      for (const sgn of [-1, 1]) scene.add(box(horiz ? side : t, h, horiz ? t : side, wallM, cx + sgn * ux * (0.3 + side / 2), h / 2, cz + sgn * uz * (0.3 + side / 2)));
+      along(0.6, t, 1.5, 3, wallM); along(0.6, t * 0.4, 3.5, 0.1, mat("#1c1a18"), { cast: false });
     } else {
       /* a window: low wall, a light frame across the wall's whole thickness, a wide pane, and daylight on the floor inside */
       along(len, t, 1.5, 3, wallM);

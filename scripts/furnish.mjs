@@ -131,7 +131,11 @@ export const PURPOSES = {
     fill: [
       { kind: "barrel", label: "a barrel of salt fish", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" },
       { kind: "sack", label: "sacks of grain", w: 1.0, h: 0.8, z: 2, color: "#b49a6a" },
-      { kind: "crate", label: "a crate of goods", w: 0.8, h: 0.8, z: 2, color: "#8a6a44" }
+      { kind: "crate", label: "a crate of goods", w: 0.8, h: 0.8, z: 2, color: "#8a6a44" },
+      /* 0.8.0: the fill cap (two of one thing a room) needs more kinds of thing to fill a shop's walls */
+      { kind: "bucket", label: "a basket of apples", w: 0.7, h: 0.7, z: 1.5, color: "#a07a48" },
+      { kind: "rack", label: "a rack of brooms, rakes and buckets for sale", w: 1.2, h: 0.4, z: 5, color: "#5b4129", at: "wall" },
+      { kind: "crate", label: "a coil of rope and a crate of lamp oil", w: 0.8, h: 0.8, z: 2, color: "#8a6a44" }
     ]
   },
   /* 0.3.0 (the shell from a brief): a comfortable or grand house's own kitchen and parlour */
@@ -359,11 +363,19 @@ export const PURPOSES = {
     ],
     groups: [
       { id: "stall-2", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-1", 0.1] } },
-      { id: "stall-3", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-2", 0.1] }, optional: true }
+      { id: "stall-3", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-2", 0.1] }, optional: true },
+      /* 0.8.0 (Fable review 1): an inn's stable holds about half as many horses as it has guest beds, at least four; as many stalls as
+         the walls take */
+      { id: "stall-4", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-3", 0.1] }, optional: true },
+      { id: "stall-5", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-4", 0.1] }, optional: true },
+      { id: "stall-6", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-5", 0.1] }, optional: true },
+      { id: "stall-7", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-6", 0.1] }, optional: true },
+      { id: "stall-8", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-7", 0.1] }, optional: true }
     ],
     storage: [
       { id: "stable-tack", kind: "rack", label: "a rack of saddles, bridles and harness", at: "wall", w: 1.6, h: 0.4, z: 5.5, color: "#5b4129", want: { window: "away" } },
-      { id: "stable-bin", kind: "bin", label: "a feed bin of oats", at: "wall", w: 1.4, h: 0.8, z: 3, color: "#7a5a3a", want: { near: ["stall-1", 2] } }
+      { id: "stable-bin", kind: "bin", label: "a feed bin of oats", at: "wall", w: 1.4, h: 0.8, z: 3, color: "#7a5a3a", want: { near: ["stall-1", 2] } },
+      { id: "stable-hay", kind: "hay", label: "a stack of hay for the horses", at: "corner", w: 1.2, h: 1.2, z: 5, color: "#c8a85a", optional: true }
     ],
     middle: [
       { id: "stable-cart", kind: "carriage", label: "a covered cart, its shafts down", at: "free", w: 1.4, h: 2.6, z: 4, color: "#7a5636", want: { far: ["stall-1", 1.5] }, minArea: 48 }
@@ -377,16 +389,47 @@ export const PURPOSES = {
       { kind: "barrel", label: "a water barrel", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" }
     ]
   },
+  /* 0.8.0 (Fable review 1): a manor's coach house holds the family's coach, not a farm cart */
+  coachhouse: {
+    anchor: [
+      { id: "coach-cart", kind: "carriage", label: "the family's coach, polished, its shafts down", at: "free", pointAt: "frontdoor", w: 1.8, h: 3.4, z: 4, color: "#7a5636", want: { near: ["frontdoor", 3] } },
+      { id: "stall-1", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { door: "away" } }
+    ],
+    groups: [
+      { id: "stall-2", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-1", 0.1] } },
+      { id: "stall-3", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-2", 0.1] }, optional: true },
+      /* 0.8.0 (Fable review 1): an inn's stable holds about half as many horses as it has guest beds, at least four; as many stalls as
+         the walls take */
+      { id: "stall-4", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-3", 0.1] }, optional: true },
+      { id: "stall-5", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-4", 0.1] }, optional: true },
+      { id: "stall-6", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-5", 0.1] }, optional: true },
+      { id: "stall-7", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-6", 0.1] }, optional: true },
+      { id: "stall-8", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-7", 0.1] }, optional: true }
+    ],
+    storage: [
+      { id: "coach-tack", kind: "rack", label: "a rack of saddles, bridles and harness", at: "wall", w: 1.6, h: 0.4, z: 5.5, color: "#5b4129", want: { window: "away" } },
+      { id: "coach-bin", kind: "bin", label: "a feed bin of oats", at: "wall", w: 1.4, h: 0.8, z: 3, color: "#7a5a3a", want: { near: ["stall-1", 2] } },
+      { id: "coach-hay", kind: "hay", label: "a stack of hay for the horses", at: "corner", w: 1.2, h: 1.2, z: 5, color: "#c8a85a", optional: true }
+    ],
+    fill: [
+      { kind: "crate", label: "a crate of horseshoes and nails", w: 0.8, h: 0.8, z: 2, color: "#8a6a44" },
+      { kind: "sack", label: "sacks of oats", w: 1.0, h: 0.8, z: 2, color: "#b09a70" },
+      { kind: "chest", label: "a chest of horse blankets", w: 1.0, h: 0.6, z: 2, color: "#5e3e22", at: "wall" },
+      { kind: "bales", label: "a few hay bales", w: 1.2, h: 0.8, z: 3, color: "#c8a85a" },
+      { kind: "bucket", label: "a water bucket", w: 0.6, h: 0.6, z: 2, color: "#7a6a50" },
+      { kind: "barrel", label: "a water barrel", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" }
+    ]
+  },
   commonroom: {
     anchor: [
-      { id: "hearth", kind: "hearth", label: "a big stone fireplace with a cooking fire", at: "wall", w: 2.4, h: 0.8, z: 4, color: C.stone, want: { outside: true, window: "away", door: "away", centred: true }, glow: "#ff8a20",
+      { id: "hearth", kind: "hearth", label: "a big stone fireplace, a log fire burning", at: "wall", w: 2.4, h: 0.8, z: 4, color: C.stone, want: { outside: true, window: "away", door: "away", centred: true }, glow: "#ff8a20",
         chimney: { label: "the inn's stone chimney", w: 1.6, h: 0.9, z: 20, color: "#6b5a50" }, light: { kind: "hearth", bright: 20, dim: 40, color: "#ff8a20", at: "mouth" } }
     ],
     groups: [
-      { id: "bar", kind: "bar", label: "the bar, a long wooden counter", at: "wall", w: 3.4, h: 0.9, z: 3.5, color: "#6e4a2c", want: { far: ["hearth", 2], door: "away" }, surface: "tankards, a jug and a wiped cloth" },
+      { id: "bar", kind: "bar", label: "the bar, a long wooden counter", at: "wall", w: 3.4, h: 0.9, z: 3.5, color: "#6e4a2c", want: { far: ["hearth", 2], near: ["servedoor", 3] }, surface: "tankards, a jug and a wiped cloth" },
       { id: "bar-casks", kind: "casks", label: "casks of ale on a rack behind the bar", at: "wall", w: 2.4, h: 0.8, z: 3.5, color: "#6b4a2b", want: { near: ["bar", 1.6] } },
       { id: "table-1", kind: "table", label: "a long trestle table with benches", at: "free", w: 2.4, h: 1.2, z: 2.5, color: "#8a5e38", want: { middle: true }, surface: "tankards, a platter of bread and cheese, a candle", candle: true },
-      { id: "table-2", kind: "table", label: "a round table with three stools", at: "free", w: 1.4, h: 1.4, z: 2.5, color: "#8a5e38", want: { far: ["table-1", 1.2] }, surface: "a game of dice and three mugs" },
+      { id: "table-2", kind: "table", label: "a round table with three stools", at: "free", w: 1.4, h: 1.4, z: 2.5, color: "#8a5e38", want: { far: ["table-1", 1.2] }, surface: "a game of dice and three mugs", optional: true },
       { id: "table-3", kind: "table", label: "a table with four chairs", at: "free", w: 1.6, h: 1.2, z: 2.5, color: "#8a5e38", want: { far: ["table-1", 1.2], near: ["hearth", 5] }, surface: "bowls of stew and a candle", candle: true, chairs: 4, optional: true }
     ],
     storage: [
@@ -395,7 +438,10 @@ export const PURPOSES = {
     ],
     middle: [
       { id: "table-4", kind: "table", label: "a long trestle table with benches", at: "free", w: 2.4, h: 1.2, z: 2.5, color: "#8a5e38", want: { far: ["table-1", 1.2] }, surface: "tankards and a candle", candle: true, minArea: 90 },
-      { id: "wall-bench", kind: "bench", label: "a bench along the wall", at: "wall", w: 2, h: 0.6, z: 2, color: C.wood, want: { window: "under" }, minArea: 80 }
+      { id: "wall-bench", kind: "bench", label: "a bench along the wall", at: "wall", w: 2, h: 0.6, z: 2, color: C.wood, want: { window: "under" }, minArea: 80 },
+      /* tables by the floor's size (Fable review 1): a big common room seats more */
+      { id: "table-5", kind: "table", label: "a round table with three stools", at: "free", w: 1.4, h: 1.4, z: 2.5, color: "#8a5e38", want: { far: ["table-2", 1.2] }, surface: "mugs and a candle", candle: true, minArea: 100 },
+      { id: "table-6", kind: "table", label: "a table with four chairs", at: "free", w: 1.6, h: 1.2, z: 2.5, color: "#8a5e38", want: { far: ["table-4", 1.2] }, surface: "a supper of bread and stew", chairs: 4, minArea: 115 }
     ],
     fill: [
       { kind: "barrel", label: "a barrel of ale", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" },
@@ -413,7 +459,7 @@ export const PURPOSES = {
     ],
     groups: [
       { id: "rug", kind: "rug", label: "a great woven rug before the fire", at: "front", of: "hearth", w: 3.2, h: 2, z: 0.05, color: C.cloth },
-      { id: "high-table", kind: "table", label: "a long oak table with carved chairs", at: "free", w: 3.6, h: 1.4, z: 2.5, color: "#7a5434", want: { middle: true, far: ["hearth", 2] }, surface: "silver candlesticks, a cloth and a bowl of fruit", chairs: 6, candle: true },
+      { id: "high-table", kind: "table", label: "a long oak feasting table with carved chairs", at: "free", w: 5, h: 1.6, z: 2.5, color: "#7a5434", want: { middle: true, far: ["hearth", 2] }, surface: "silver candlesticks, a cloth and a bowl of fruit", chairs: 10, candle: true },
       { id: "armchair", kind: "chair", label: "a high-backed chair by the fire", at: "free", w: 0.8, h: 0.8, z: 3.5, color: "#7a4a3a", want: { near: ["hearth", 1.4] } }
     ],
     storage: [
@@ -436,11 +482,13 @@ export const PURPOSES = {
     groups: [],
     storage: [
       { id: "sideboard", kind: "sideboard", label: "a sideboard", at: "wall", w: 2, h: 0.7, z: 3, color: "#74502f", want: { near: ["dining-table", 3] }, surface: "a decanter, a fruit bowl and silver" },
-      { id: "cabinet", kind: "shelves", label: "a glass-fronted china cabinet", at: "wall", w: 1.6, h: 0.5, z: 6.5, color: C.dark, want: { window: "away" }, surface: "fine plates and cups" }
+      { id: "cabinet", kind: "shelves", label: "a glass-fronted china cabinet", at: "wall", w: 1.6, h: 0.5, z: 6.5, color: C.dark, want: { window: "away" }, surface: "fine plates and cups", means: ["comfortable", "grand"] },
+      { id: "cabinet", kind: "shelves", label: "a plain dresser of pewter plates", at: "wall", w: 1.6, h: 0.5, z: 6.5, color: C.dark, want: { window: "away" }, surface: "pewter plates and mugs", means: ["humble"] }
     ],
     fill: [
       { kind: "chair", label: "a spare chair", w: 0.6, h: 0.6, z: 3, color: C.mid },
-      { kind: "pegs", label: "a painting in a gilt frame", w: 1.4, h: 0.2, z: 6, color: "#8a6a3a", at: "hung" }
+      { kind: "pegs", label: "a painting in a gilt frame", w: 1.4, h: 0.2, z: 6, color: "#8a6a3a", at: "hung", means: ["comfortable", "grand"] },
+      { kind: "pegs", label: "a plain woven hanging", w: 1.4, h: 0.2, z: 6, color: "#6a5a4a", at: "hung", means: ["humble"] }
     ]
   },
   study: {
@@ -463,7 +511,8 @@ export const PURPOSES = {
     ]
   },
   nave: {
-    /* rows of pews facing the sanctuary at the back, two blocks with an aisle between from the door */
+    /* rows of pews facing the sanctuary: two blocks either side of the middle aisle from the door to the altar, set by the shell (brief.mjs
+       `templePews`, Fable review 1), which stand for these steps */
     anchor: [
       { id: "pews-1", kind: "pew", label: "rows of wooden pews facing the sanctuary", at: "free", w: 2.4, h: 2.4, z: 2.5, color: C.wood, want: { middle: true } }
     ],
@@ -471,18 +520,18 @@ export const PURPOSES = {
       { id: "pews-2", kind: "pew", label: "rows of wooden pews facing the sanctuary", at: "free", w: 2.4, h: 2.4, z: 2.5, color: C.wood, want: { near: ["pews-1", 1.5], far: ["pews-1", 1] } }
     ],
     storage: [
-      { id: "font", kind: "font", label: "a stone basin of holy water", at: "free", w: 0.8, h: 0.8, z: 3, color: "#8a857c", want: { near: ["frontdoor", 2] } },
+      { id: "font", kind: "font", label: "a stone basin of holy water", at: "wall", w: 0.8, h: 0.8, z: 3, color: "#8a857c", want: { near: ["frontdoor", 3] } },
       { id: "nave-statue", kind: "statue", label: "a stone statue of the faith's saint", at: "corner", w: 0.9, h: 0.9, z: 7, color: "#8a857c", optional: true }
-    ],
-    middle: [
-      { id: "pews-3", kind: "pew", label: "rows of wooden pews", at: "free", w: 2.4, h: 2, z: 2.5, color: C.wood, want: { near: ["pews-1", 1.5] }, minArea: 90 }
     ],
     fill: [
       { kind: "brazier", label: "a standing iron candle stand", w: 0.6, h: 0.6, z: 5, color: "#2e3033" },
       { kind: "urn", label: "a stone urn", w: 0.6, h: 0.6, z: 3, color: "#7a6e60" },
       { kind: "statue", label: "a small statue on a plinth", w: 0.7, h: 0.6, z: 5, color: "#8a857c", at: "wall" },
       { kind: "bench", label: "a stone bench along the wall", w: 1.6, h: 0.5, z: 1.5, color: "#8a847a", at: "wall" },
-      { kind: "chest", label: "an iron-bound alms box", w: 0.5, h: 0.4, z: 2, color: "#5e3e22", at: "corner" }
+      { kind: "chest", label: "an iron-bound alms box", w: 0.5, h: 0.4, z: 2, color: "#5e3e22", at: "corner" },
+      /* hung on the side walls, so a side aisle stays clear to walk (0.8.0) */
+      { kind: "pegs", label: "a painted hanging of the faith's holy symbol", w: 1.4, h: 0.2, z: 7, color: "#6a4a5a", at: "hung" },
+      { kind: "pegs", label: "a row of votive lamps on an iron wall bracket", w: 1.2, h: 0.2, z: 5, color: "#2e3033", at: "hung" }
     ]
   },
   sanctuary: {
@@ -537,10 +586,12 @@ export const PURPOSES = {
   },
   priestroom: {
     anchor: [
+      { id: "hearth", kind: "hearth", label: "a small stone fireplace", at: "wall", w: 1.6, h: 0.7, z: 4, color: C.stone, want: { outside: true, window: "away", door: "away", centred: true }, glow: "#ff8a20",
+        chimney: { label: "the priest's room's chimney", w: 1.2, h: 0.8, z: 16, color: "#6b5a50" }, light: { kind: "hearth", bright: 10, dim: 20, color: "#ff8a20", at: "mouth" } },
       { id: "bed", kind: "bed", label: "a plain narrow bed", at: "wall", w: 1.1, h: 2, z: 2, color: "#bfb08a", head: "wall", group: "sleep", want: { window: "away", door: "away" } }
     ],
     groups: [
-      { id: "chest", kind: "chest", label: "a plain chest at the foot of the bed", at: "foot", of: "bed", w: 1.0, h: 0.65, z: 2, color: "#5e3e22", group: "sleep" }
+      { id: "chest", kind: "chest", label: "a plain chest at the foot of the bed", at: "foot", of: "bed", w: 1.0, h: 0.65, z: 2, color: "#5e3e22", group: "sleep", optional: true }
     ],
     storage: [
       { id: "priest-desk", kind: "desk", label: "a writing table with a chair", at: "wall", w: 1.2, h: 0.7, z: 2.5, color: "#8a5e38", chairs: 1, want: { window: "under", far: ["bed", 1] }, surface: "a holy book, a candle and letters", candle: true },
@@ -573,10 +624,16 @@ export const PURPOSES = {
     ],
     groups: [
       { id: "bunk-2", kind: "bunk", label: "a two-tier wooden bunk", at: "wall", w: 1.1, h: 2, z: 5, color: "#7b5634", head: "wall", want: { near: ["bunk-1", 0.4] } },
-      { id: "bunk-3", kind: "bunk", label: "a two-tier wooden bunk", at: "wall", w: 1.1, h: 2, z: 5, color: "#7b5634", head: "wall", want: { near: ["bunk-2", 0.4] }, optional: true }
+      { id: "bunk-3", kind: "bunk", label: "a two-tier wooden bunk", at: "wall", w: 1.1, h: 2, z: 5, color: "#7b5634", head: "wall", want: { near: ["bunk-2", 0.4] } },
+      /* a barracks sleeps a watch (Rhea, 2026-12-16, 12:07 AM: "a bunk room for a barracks would have quite a bit more"): bunks along every
+         wall the room has, as many as fit with the fighting floor kept */
+      ...[4, 5, 6, 7, 8, 9, 10].map(n => ({ id: `bunk-${n}`, kind: "bunk", label: "a two-tier wooden bunk", at: "wall", w: 1.1, h: 2, z: 5, color: "#7b5634", head: "wall", want: { near: [`bunk-${n - 1}`, 0.4] }, optional: true })),
+      { id: "bunk-table", kind: "table", label: "a plain table with benches", at: "free", optional: true, w: 1.8, h: 1.1, z: 2.5, color: "#8a5e38", want: { middle: true }, surface: "a lantern, dice and a jug", candle: true },
+      { id: "bunk-brazier", kind: "brazier", label: "an iron brazier of coals for warmth", at: "free", optional: true, w: 0.8, h: 0.8, z: 3, color: "#2e3033", want: { far: ["bunk-table", 1] }, glow: "#ff8a20", light: { kind: "hearth", bright: 5, dim: 15, color: "#ff8a20", at: "mouth" } }
     ],
     storage: [
       { id: "footlockers", kind: "chest", label: "a row of footlockers", at: "wall", w: 1.6, h: 0.6, z: 2, color: "#5e3e22", want: { near: ["bunk-1", 1.5] } },
+      { id: "footlockers-2", kind: "chest", label: "a row of footlockers", at: "wall", w: 1.6, h: 0.6, z: 2, color: "#5e3e22", want: { near: ["bunk-4", 1.5] }, optional: true },
       { id: "armour-pegs", kind: "pegs", label: "pegs hung with mail shirts and cloaks", at: "hung", w: 1.6, h: 0.2, z: 5, color: "#4f5a3a" }
     ],
     fill: [
@@ -590,11 +647,12 @@ export const PURPOSES = {
     ],
     groups: [],
     storage: [
-      { id: "roof-crate", kind: "crate", label: "a crate of crossbow bolts", at: "corner", w: 0.8, h: 0.8, z: 2, color: "#8a6a44" }
+      { id: "roof-crate", kind: "crate", label: "a crate of crossbow bolts", at: "corner", w: 0.8, h: 0.8, z: 2, color: "#8a6a44" },
+      { id: "roof-barrel", kind: "barrel", label: "a barrel of water against fire", at: "corner", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" },
+      { id: "roof-flag", kind: "pillar", label: "a flagpole flying the watch's banner", at: "corner", w: 0.35, h: 0.35, z: 14, color: "#5b4129", optional: true }
     ],
-    fill: [
-      { kind: "barrel", label: "a barrel of water against fire", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" }
-    ]
+    /* the roof is kept clear for the watch to fight from (Fable review 1: nine water barrels): nothing more */
+    fill: []
   },
   millroom: {
     /* the meal floor: the great spur gear turned by the wheel's shaft (or the sails' upright shaft), meal spouts into sacks */
@@ -625,7 +683,11 @@ export const PURPOSES = {
       { id: "stone-tools", kind: "rack", label: "a rack of mill bills and picks for dressing the stones", at: "wall", w: 1.4, h: 0.4, z: 5, color: "#5b4129", optional: true }
     ],
     fill: [
-      { kind: "sack", label: "sacks of grain", w: 1.0, h: 0.8, z: 2, color: "#b09a70" }
+      { kind: "sack", label: "sacks of grain", w: 1.0, h: 0.8, z: 2, color: "#b09a70" },
+      { kind: "sack", label: "a stack of empty flour sacks", w: 0.9, h: 0.7, z: 1.2, color: "#c8b48a" },
+      { kind: "barrel", label: "a meal tub catching the flour", w: 0.8, h: 0.8, z: 2.5, color: "#6b4a2b" },
+      { kind: "crate", label: "a sack barrow", w: 0.7, h: 1.1, z: 2, color: "#6b4a2b", at: "wall" },
+      { kind: "bucket", label: "a scoop and a bushel measure", w: 0.6, h: 0.6, z: 1.5, color: "#7a6a50" }
     ]
   },
   binfloor: {
@@ -640,6 +702,178 @@ export const PURPOSES = {
     ],
     fill: [
       { kind: "sack", label: "sacks of grain", w: 1.0, h: 0.8, z: 2, color: "#b09a70" }
+    ]
+  },
+  /* ---------- 0.8.0 (Fable review 1): rooms of one purpose furnished for what they are (`kit` on the room, brief.mjs and floors.mjs) ---------- */
+  armoury: {
+    anchor: [
+      { id: "arm-rack", kind: "rack", label: "a tall rack of spears and halberds", at: "wall", w: 2.4, h: 0.5, z: 7, color: "#5b4129", want: { window: "away", door: "away" } }
+    ],
+    groups: [
+      { id: "arm-stand", kind: "statue", label: "a stand with a mail shirt and a helm", at: "corner", w: 0.8, h: 0.8, z: 6, color: "#7d7f84" }
+    ],
+    storage: [
+      { id: "arm-bows", kind: "rack", label: "a rack of crossbows", at: "wall", w: 1.8, h: 0.5, z: 5, color: "#5b4129", want: { far: ["arm-rack", 0.5] } },
+      { id: "arm-chest", kind: "chest", label: "a chest of bolts and bowstrings", at: "wall", w: 1, h: 0.65, z: 2, color: "#5e3e22" }
+    ],
+    fill: [
+      { kind: "pegs", label: "a row of painted shields on pegs", w: 1.6, h: 0.2, z: 5, color: "#6a3a3a", at: "hung" },
+      { kind: "barrel", label: "a barrel of arrows", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" },
+      { kind: "statue", label: "a stand with a padded jack and a helm", w: 0.8, h: 0.8, z: 6, color: "#7d7f84" },
+      { kind: "grindstone", label: "a whetstone on a frame", w: 1, h: 0.7, z: 3, color: "#8a847a", at: "wall" }
+    ]
+  },
+  towerstore: {
+    anchor: [
+      { id: "ts-shelves", kind: "shelves", label: "shelves of salt meat, hard bread and cheese", at: "wall", w: 2.4, h: 0.5, z: 6.5, color: "#6a4a2e", want: { window: "away", door: "away" }, surface: "wrapped cheeses, salt meat and loaves" }
+    ],
+    groups: [],
+    storage: [
+      { id: "ts-water", kind: "barrel", label: "water barrels for a siege", at: "corner", w: 0.9, h: 0.9, z: 3, color: "#6b4a2b" },
+      { id: "ts-wood", kind: "woodbox", label: "a stack of firewood", at: "wall", w: 1.6, h: 0.7, z: 3, color: "#6e5034" },
+      { id: "ts-sacks", kind: "sack", label: "sacks of oats and dried peas", at: "wall", w: 1.6, h: 0.8, z: 2, color: "#b49a6a" }
+    ],
+    fill: [
+      { kind: "crate", label: "a crate of lamp oil and candles", w: 0.8, h: 0.8, z: 2, color: "#8a6a44" },
+      { kind: "barrel", label: "a barrel of water", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" },
+      { kind: "chest", label: "a chest of spare boots and blankets", w: 1.0, h: 0.6, z: 2, color: "#5e3e22", at: "wall" },
+      { kind: "bucket", label: "a bucket of sand against fire", w: 0.6, h: 0.6, z: 2, color: "#7a6a50" }
+    ]
+  },
+  mealstore: {
+    anchor: [
+      { id: "ms-bin", kind: "bin", label: "a big bin of ground meal", at: "wall", w: 2.4, h: 1, z: 3.5, color: "#7a5a3a", want: { door: "away" } }
+    ],
+    groups: [],
+    storage: [
+      { id: "ms-sacks", kind: "sack", label: "filled sacks of flour, tied and stacked", at: "wall", w: 1.8, h: 0.9, z: 2.5, color: "#d8cfb8" },
+      { id: "ms-scales", kind: "rack", label: "a beam scale with its weights", at: "wall", w: 1.2, h: 0.5, z: 5, color: "#5b4129" }
+    ],
+    fill: [
+      { kind: "sack", label: "sacks of flour", w: 1.0, h: 0.8, z: 2, color: "#d8cfb8" },
+      { kind: "sack", label: "a pile of empty folded sacks", w: 1.0, h: 0.8, z: 1, color: "#b49a6a" },
+      { kind: "barrel", label: "a barrel of bran", w: 0.8, h: 0.8, z: 3, color: "#7a5a3a" },
+      { kind: "crate", label: "a crate of sack ties and twine", w: 0.8, h: 0.8, z: 2, color: "#8a6a44" }
+    ]
+  },
+  sackstore: {
+    anchor: [
+      { id: "ss-sacks", kind: "sack", label: "sacks of grain waiting to be ground, stacked high", at: "wall", w: 2.4, h: 1, z: 3, color: "#b09a70", want: { door: "away" } }
+    ],
+    groups: [],
+    storage: [
+      { id: "ss-empty", kind: "sack", label: "bundles of empty sacks", at: "wall", w: 1.4, h: 0.8, z: 1.5, color: "#b49a6a" },
+      { id: "ss-barrow", kind: "barrow", label: "a sack barrow", at: "wall", w: 0.8, h: 1.4, z: 2.5, color: "#7a5a3a" }
+    ],
+    fill: [
+      { kind: "sack", label: "sacks of grain", w: 1.0, h: 0.8, z: 2, color: "#b09a70" },
+      { kind: "crate", label: "a crate of sack ties and twine", w: 0.8, h: 0.8, z: 2, color: "#8a6a44" }
+    ]
+  },
+  linenstore: {
+    anchor: [
+      { id: "ls-shelves", kind: "shelves", label: "shelves stacked with sheets and blankets", at: "wall", w: 2.2, h: 0.5, z: 6.5, color: "#6a4a2e", want: { window: "away", door: "away" }, surface: "folded sheets, blankets and pillows" }
+    ],
+    groups: [],
+    storage: [
+      { id: "ls-trunk", kind: "chest", label: "an old travelling trunk", at: "wall", w: 1.2, h: 0.7, z: 2.2, color: "#5e3e22" }
+    ],
+    fill: [
+      { kind: "chest", label: "a chest of linens", w: 1.0, h: 0.6, z: 2, color: "#5e3e22", at: "wall" },
+      { kind: "rug", label: "a rolled-up rug", w: 1.6, h: 0.5, z: 0.6, color: "#7a4a3a", at: "wall" },
+      { kind: "chair", label: "a broken chair put away", w: 0.6, h: 0.6, z: 2.5, color: C.mid },
+      { kind: "crate", label: "a crate of old things", w: 0.8, h: 0.8, z: 2, color: "#8a6a44" }
+    ]
+  },
+  servants: {
+    anchor: [
+      { id: "cot-1", kind: "bed", label: "a narrow servant's cot", at: "wall", w: 1, h: 2, z: 1.8, color: "#bfb08a", head: "wall", want: { window: "away", door: "away" } }
+    ],
+    groups: [
+      { id: "cot-2", kind: "bed", label: "a narrow servant's cot", at: "wall", w: 1, h: 2, z: 1.8, color: "#bfb08a", head: "wall", want: { far: ["cot-1", 0.6] } },
+      { id: "cot-3", kind: "bed", label: "a narrow servant's cot", at: "wall", w: 1, h: 2, z: 1.8, color: "#bfb08a", head: "wall", want: { far: ["cot-2", 0.6] }, optional: true }
+    ],
+    storage: [
+      { id: "sv-chest", kind: "chest", label: "a shared chest of plain clothes", at: "wall", w: 1, h: 0.6, z: 2, color: "#5e3e22" },
+      { id: "sv-pegs", kind: "pegs", label: "pegs with aprons and livery coats", at: "hung", w: 1.4, h: 0.2, z: 5, color: "#4f5a3a" },
+      { id: "sv-wash", kind: "washstand", label: "a plain washstand", at: "wall", w: 0.8, h: 0.6, z: 3, color: "#7a5a3a", want: { window: "under" }, surface: "a chipped basin and a jug" }
+    ],
+    fill: [
+      { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid },
+      { kind: "bucket", label: "a basket of mending", w: 0.7, h: 0.7, z: 2, color: "#a08a60" }
+    ]
+  },
+  captain: {
+    anchor: [
+      { id: "bed", kind: "bed", label: "a sturdy bed with a wool blanket", at: "wall", w: 1.3, h: 2, z: 2, color: "#a89a72", head: "wall", group: "sleep", want: { window: "away", door: "away" } }
+    ],
+    groups: [
+      { id: "chest", kind: "chest", label: "an iron-bound chest at the foot of the bed", at: "foot", of: "bed", w: 1.0, h: 0.65, z: 2, color: "#5e3e22", group: "sleep" }
+    ],
+    storage: [
+      { id: "cap-desk", kind: "desk", label: "a desk with a chair, maps of the roads pinned over it", at: "wall", w: 1.4, h: 0.8, z: 2.5, color: "#7a5434", chairs: 1, want: { window: "under", far: ["bed", 1] }, surface: "a map, the watch roster, an inkwell and a candle", candle: true },
+      { id: "cap-stand", kind: "statue", label: "a stand with the captain's armour", at: "corner", w: 0.8, h: 0.8, z: 6, color: "#7d7f84" },
+      { id: "cap-rack", kind: "rack", label: "a rack with a sword and a crossbow", at: "wall", w: 1.2, h: 0.4, z: 5, color: "#5b4129", optional: true }
+    ],
+    fill: [
+      { kind: "chest", label: "a strongbox for the watch's pay", w: 0.7, h: 0.5, z: 1.5, color: "#5e3e22", at: "wall" },
+      { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid }
+    ]
+  },
+  guestroom: {
+    anchor: [
+      { id: "bed", kind: "bed", label: "a guest bed with a straw mattress and a wool blanket", at: "wall", w: 1.3, h: 2, z: 2, color: "#c9b892", head: "wall", group: "sleep", want: { window: "away", door: "away" }, means: ["humble", "comfortable"] },
+      { id: "bed", kind: "bed", label: "a wide guest bed with a feather mattress and a quilt", at: "wall", w: 1.6, h: 2, z: 2, color: "#c9b892", head: "wall", group: "sleep", want: { window: "away", door: "away" }, means: ["grand"] }
+    ],
+    groups: [
+      { id: "nightstand", kind: "nightstand", label: "a small bedside table", at: "wall", w: 0.6, h: 0.6, z: 2.3, color: C.mid, group: "sleep", want: { beside: ["bed", "head"] }, candle: true }
+    ],
+    storage: [
+      { id: "g-bed-2", kind: "bed", label: "a second narrow bed for a travelling companion", at: "wall", w: 1, h: 2, z: 2, color: "#c9b892", head: "wall", want: { far: ["bed", 0.6] }, optional: true, means: ["humble"] },
+      { id: "washstand", kind: "washstand", label: "a washstand", at: "wall", w: 0.9, h: 0.6, z: 3, color: "#7a5a3a", want: { window: "under" }, surface: "a basin, a jug and a towel" },
+      { id: "luggage", kind: "chest", label: "a luggage rack with a traveller's pack", at: "wall", w: 1, h: 0.6, z: 2, color: "#5e3e22", want: { near: ["door", 2.5] } },
+      { id: "pegs", kind: "pegs", label: "wall pegs for cloaks", at: "hung", w: 1.2, h: 0.2, z: 5, color: "#4f5a3a", want: { near: ["door", 2] } }
+    ],
+    fill: [
+      { kind: "chair", label: "a chair", w: 0.6, h: 0.6, z: 2.5, color: C.mid },
+      { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid },
+      { kind: "pegs", label: "a row of wall pegs for a traveller's cloak", w: 1.2, h: 0.2, z: 5, color: C.mid, at: "hung" },
+      { kind: "bucket", label: "a chamber pot under a cloth", w: 0.5, h: 0.5, z: 1, color: "#7a6a50" },
+      { kind: "chest", label: "a luggage rack for a traveller's pack", w: 1.0, h: 0.5, z: 2, color: C.mid, at: "wall" }
+    ]
+  },
+  masterbed: {
+    anchor: [
+      { id: "bed", kind: "bed", label: "a great curtained four-poster bed", at: "wall", w: 2, h: 2.3, z: 6, color: "#8a3b30", head: "wall", group: "sleep", want: { window: "away", door: "away" } }
+    ],
+    groups: [
+      { id: "nightstand", kind: "nightstand", label: "a carved bedside table", at: "wall", w: 0.6, h: 0.6, z: 2.3, color: C.mid, group: "sleep", want: { beside: ["bed", "head"] }, candle: true },
+      { id: "chest", kind: "chest", label: "a carved chest at the foot of the bed", at: "foot", of: "bed", w: 1.3, h: 0.7, z: 2, color: "#5e3e22", group: "sleep" }
+    ],
+    storage: [
+      { id: "wardrobe", kind: "wardrobe", label: "a tall carved wardrobe", at: "wall", w: 1.8, h: 0.7, z: 7, color: C.dark, want: { window: "away", far: ["bed", 0.5] } },
+      { id: "dressing", kind: "desk", label: "a dressing table with a mirror and a stool", at: "wall", w: 1.4, h: 0.6, z: 2.5, color: "#7a5434", chairs: 1, want: { window: "under", far: ["bed", 1] }, surface: "a mirror, combs, scent bottles and a candle" }
+    ],
+    middle: [
+      { id: "master-rug", kind: "rug", label: "a thick woven rug beside the bed", at: "free", w: 2.2, h: 1.4, z: 0.05, color: C.cloth, want: { mouth: ["bed", 0.3, 1] }, minArea: 30 },
+      { id: "master-chair", kind: "chair", label: "an upholstered armchair", at: "free", w: 0.8, h: 0.8, z: 3.5, color: "#7a4a3a", minArea: 36 }
+    ],
+    fill: [
+      { kind: "chest", label: "a small jewel chest", w: 0.6, h: 0.5, z: 1.5, color: "#5e3e22", at: "wall" },
+      { kind: "pegs", label: "a hanging tapestry", w: 1.6, h: 0.2, z: 6, color: "#6a4a5a", at: "hung" }
+    ]
+  },
+  entrance: {
+    anchor: [
+      { id: "hall-table", kind: "sideboard", label: "a narrow hall table", at: "wall", w: 1.4, h: 0.5, z: 3, color: "#74502f", want: { door: "away" }, surface: "a bowl for calling cards and a candlestick", candle: true }
+    ],
+    groups: [],
+    storage: [
+      { id: "hall-pegs", kind: "pegs", label: "a coat rail with cloaks", at: "hung", w: 1.4, h: 0.2, z: 5, color: "#4f5a3a", want: { near: ["frontdoor", 2] } }
+    ],
+    fill: [
+      { kind: "chair", label: "a carved hall chair", w: 0.7, h: 0.7, z: 3, color: "#7a4a3a" },
+      { kind: "urn", label: "a tall vase of dried flowers", w: 0.6, h: 0.6, z: 3.5, color: "#8a6a3a" }
     ]
   },
   granary: {
@@ -659,6 +893,9 @@ export const PURPOSES = {
     ]
   }
 };
+
+/** A room's furnishing list: its own kit where it has one (0.8.0), else its purpose's. */
+export const kitOf = r => PURPOSES[r.kit] ?? PURPOSES[r.purpose];
 
 /* ---------- geometry ---------- */
 const EPS = 0.02;
@@ -780,7 +1017,12 @@ function candidates(floor, r, step, placed) {
       out.push({ ...onSide(r, s.side, a, w, h, inset), face: FACE[s.side], wall: s.side, outside: s.outside, along: a, len: s.len, room: r });
     }
   } else if (step.at === "free") {
-    for (const [ww, hh] of w === h ? [[w, h]] : [[w, h], [h, w]]) for (let x = r.x + 0.5; x <= r.x + r.w - ww - 0.5 + 1e-6; x += STEP) for (let y = r.y + 0.5; y <= r.y + r.h - hh - 0.5 + 1e-6; y += STEP) out.push({ x, y, w: ww, h: hh });
+    /* 0.8.0 (Fable review 2 prep): a piece that rolls out of a door (a coach) lies end-on to it, its long side square to that wall */
+    const onEdge = o => o.a[1] === o.b[1] ? (o.a[1] === r.y || o.a[1] === r.y + r.h) && Math.min(o.a[0], o.b[0]) >= r.x && Math.max(o.a[0], o.b[0]) <= r.x + r.w
+      : (o.a[0] === r.x || o.a[0] === r.x + r.w) && Math.min(o.a[1], o.b[1]) >= r.y && Math.max(o.a[1], o.b[1]) <= r.y + r.h;
+    const fd = step.pointAt && floor.openings.find(o => o.kind === "door" && o.front && onEdge(o)), across = fd && fd.a[1] === fd.b[1];
+    const turns = w === h ? [[w, h]] : fd ? [across ? [Math.min(w, h), Math.max(w, h)] : [Math.max(w, h), Math.min(w, h)]] : [[w, h], [h, w]];
+    for (const [ww, hh] of turns) for (let x = r.x + 0.5; x <= r.x + r.w - ww - 0.5 + 1e-6; x += STEP) for (let y = r.y + 0.5; y <= r.y + r.h - hh - 0.5 + 1e-6; y += STEP) out.push({ x, y, w: ww, h: hh });
   } else if (step.at === "front" || step.at === "foot" || step.at === "behind") {
     const host = byId(step.of); if (!host) return [];
     const f = host.face ?? "s", g = 0.1;
@@ -810,7 +1052,7 @@ function score(floor, r, step, c, placed, rand) {
   /* a shop counter looks at the way in: its working side turned towards the front door */
   if (want.faceDoor && c.face) { const fd = doors.find(d => d.o.front); if (fd) { const [cx, cy] = centre(c), [dx, dy] = centre(fd.sq), l = Math.hypot(dx - cx, dy - cy) || 1, v = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[c.face]; s += 8 * ((dx - cx) * v[0] + (dy - cy) * v[1]) / l; } }
   if (want.middle) s -= dist(c, { x: r.x + r.w / 2, y: r.y + r.h / 2, w: 0, h: 0 }) * 1.5;
-  if (want.near) { const [id, d] = want.near, q = id === "door" ? doors.map(d => d.sq).sort((a, b) => gap(c, a) - gap(c, b))[0] : id === "frontdoor" ? doors.find(x => x.o.front)?.sq : id === "backdoor" ? doors.find(x => !x.o.front)?.sq : byId(id);
+  if (want.near) { const [id, d] = want.near, q = id === "door" ? doors.map(d => d.sq).sort((a, b) => gap(c, a) - gap(c, b))[0] : id === "frontdoor" ? doors.find(x => x.o.front)?.sq : id === "backdoor" ? doors.find(x => !x.o.front)?.sq : id === "servedoor" ? doors.find(x => x.o.serve)?.sq ?? doors.find(x => !x.o.front)?.sq : byId(id);
     if (q) { const g = gap(c, q); s += g <= d ? 5 - g : -(g - d) * 2; } }
   if (want.far) { const [id, d] = want.far, q = byId(id); if (q) { const g = gap(c, q); s += g >= d ? 1 : -(d - g) * 3; } }
   if (want.mouth) { const [id, lo, hi] = want.mouth, q = byId(id); if (q) { const m = mouthPoint(q, (lo + hi) / 2), [cx, cy] = centre(c); s += 6 - Math.hypot(cx - m[0], cy - m[1]) * 3; } }
@@ -926,7 +1168,10 @@ function furnishFloor(place, floor, rand, missed, skipped) {
     /* past the anchor, a piece that would leave less than the room's fighting floor is left out (said in furnished.skipped) */
     if (step.pass !== "anchor" && !roomToFight(r, [...placed, ...got], 0)) { if (!extra) skipped.push(`${step.label} in ${r.label}`); return null; }
     placed.push(...got); return got[0]; };
-  const rooms = floor.rooms.filter(r => PURPOSES[r.purpose]), stepsOf = renamer(rooms);
+  /* 0.8.0 (Fable review 1): a room's own kit (`kit`: an armoury, a meal store, a servants' room) before its purpose's, and a step may be
+     for some means only (`means`: a humble dining room has no china cabinet) */
+  const means = place.brief?.means, rooms = floor.rooms.filter(r => kitOf(r)), stepsOf0 = renamer(rooms), forMeans = s => !s.means || !means || s.means.includes(means);
+  const stepsOf = (r, pass) => stepsOf0(r, pass).filter(forMeans);
   /* 1. the anchors, 2. the use groups, 3. storage along the walls left: room by room within each pass, so every room's anchor goes first */
   const passes = list => { for (const pass of list) for (const r of rooms) for (const step of stepsOf(r, pass)) {
     if (step.minArea && r.w * r.h < step.minArea) continue;   /* the open floor of a big room only */
@@ -936,13 +1181,17 @@ function furnishFloor(place, floor, rand, missed, skipped) {
   passes(["anchor", "groups", "storage"]);
   /* 4. dead space: bare corners first, then bare wall stretches, from the room's own filler list (Rhea, 10:09 AM: fill it as the painter did) */
   for (const r of rooms) {
-    const fills = PURPOSES[r.purpose].fill; let k = 0;
+    const fills = (kitOf(r).fill ?? []).filter(forMeans); let k = 0;
+    /* no more than two of one filler in a room, three in a room of 60 squares or more (Fable review 1: nine water barrels on a tower's roof, seven sacks in a store) */
+    const inR = q => { const [cx, cy] = centre(q); return cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h; };
+    const many = f => placed.filter(q => q.label === f.label && inR(q)).length >= (r.w * r.h >= 60 ? 3 : 2);   /* three in a big hall */
     for (let round = 0; round < 24; round++) {   /* 24 (0.3.0): a big shop floor from a brief has more holes than 0.2.0's rooms */
       const holes = bareSpots(floor, r, placed); if (!holes.length || !roomToFight(r, [...placed])) break;
       let done = false;
       for (const h of holes) {
         for (let i = 0; i < fills.length && !done; i++) {
-          const f = fills[(k + i) % fills.length], step = { ...f, id: `${r.id}-fill-${round + 1}`, at: f.at ?? (h.corner ? "corner" : "wall") };
+          const f = fills[(k + i) % fills.length]; if (many(f)) continue;
+          const step = { ...f, id: `${r.id}-fill-${round + 1}`, at: f.at ?? (h.corner ? "corner" : "wall") };
           const got = place1(floor, r, { ...step, pass: "fill" }, placed, rand, c => hits(c, h.box));
           if (got && roomToFight(r, [...placed, ...got])) { placed.push(...got); done = true; k++; }
         }
@@ -969,12 +1218,12 @@ function furnishFloor(place, floor, rand, missed, skipped) {
     brief: 0.3.0), each such room's piece ids, and the ids its wishes name, get the room's id in front, so "the bed" of one bedroom is never
     found in the other. A room whose ids clash with no other keeps its plain ids (the 0.2.0 fixed buildings). */
 function renamer(rooms) {
-  const idsOf = purpose => new Set(Object.values(PURPOSES[purpose]).flat().flatMap(s => [s.id, s.top?.id]).filter(Boolean));
+  const idsOf = r => new Set(Object.values(kitOf(r)).flat().flatMap(s => [s.id, s.top?.id]).filter(Boolean));
   /* a room's ids clash when another room on the floor uses one of them (two bedrooms; a kitchen's and a parlour's hearth) */
-  const clash = new Set(rooms.filter(r => rooms.some(q => q !== r && [...idsOf(r.purpose)].some(id => idsOf(q.purpose).has(id)))).map(r => r.id));
+  const clash = new Set(rooms.filter(r => rooms.some(q => q !== r && [...idsOf(r)].some(id => idsOf(q).has(id)))).map(r => r.id));
   return (r, pass) => {
-    const list = PURPOSES[r.purpose][pass] ?? []; if (!clash.has(r.id)) return list;
-    const ids = idsOf(r.purpose);
+    const list = kitOf(r)[pass] ?? []; if (!clash.has(r.id)) return list;
+    const ids = idsOf(r);
     const ren = id => (ids.has(id) ? `${r.id}-${id}` : id);
     return list.map(s => {
       const c = { ...s, id: s.id && ren(s.id) }; if (s.of) c.of = ren(s.of); if (s.top) c.top = { ...s.top, id: ren(s.top.id) };

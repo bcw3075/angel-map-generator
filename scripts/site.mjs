@@ -40,9 +40,10 @@ export const OUTBUILDINGS = {
   granary: { label: "the granary", short: "granary", purpose: "granary", floor: "planks", sizes: { small: [4, 5], medium: [5, 5], large: [5, 6] }, windows: 0,
     words: { humble: "small granary", comfortable: "granary", grand: "stone granary" } },
   /* 0.8.0, the inn's stable and the manor's coach house: one room of stalls, a pair of doors in a gable end for a horse and cart */
-  stable: { label: "the stable", short: "stable", purpose: "stable", floor: "earth", sizes: { small: [6, 8], medium: [7, 9], large: [8, 11] }, ends: "front", windows: 2,
+  stable: { label: "the stable", short: "stable", purpose: "stable", floor: "earth", sizes: { small: [7, 9], medium: [8, 10], large: [9, 12] }, ends: "front", windows: 2,
     words: { humble: "small timber stable", comfortable: "stable", grand: "long stone stable" } },
-  coachhouse: { label: "the coach house", short: "coach house", purpose: "stable", floor: "earth", sizes: { small: [6, 8], medium: [7, 9], large: [8, 11] }, ends: "front", windows: 2,
+  /* 0.8.0: a seven-wide coach house, so the coach lies end-on to its doors with two stalls past it (6 wide left no room for both) */
+  coachhouse: { label: "the coach house", short: "coach house", purpose: "stable", kit: "coachhouse", floor: "earth", sizes: { small: [7, 9], medium: [8, 10], large: [9, 11] }, ends: "front", windows: 2,
     words: { humble: "coach house and stable", comfortable: "coach house and stable", grand: "stone coach house and stable" } }
 };
 
@@ -50,7 +51,7 @@ export const OUTBUILDINGS = {
     bottom), "h" across. Returns { cols, rows, floors, stairs }. */
 export function outbuildingShell(type, size, means, along, seed, { m = 3, loft = true } = {}) {
   const T = OUTBUILDINGS[type], [s, l] = T.sizes[size] ?? T.sizes.medium, w = along === "v" ? s : l, h = along === "v" ? l : s;
-  const room = { id: type, purpose: T.purpose, zone: "public", label: T.label, x: m, y: m, w, h, floor: T.floor };
+  const room = { id: type, purpose: T.purpose, ...(T.kit ? { kit: T.kit } : {}), zone: "public", label: T.label, x: m, y: m, w, h, floor: T.floor };
   const X0 = m, Y0 = m, X1 = m + w, Y1 = m + h, openings = [];
   const pair = (o, l0, t, id, label) => { const front = !/-back$/.test(id); for (const k of [0, 1]) openings.push(o === "h" ? { kind: "door", a: [t + k, l0], b: [t + k + 1, l0], front, pair: id, label } : { kind: "door", a: [l0, t + k], b: [l0, t + k + 1], front, pair: id, label }); };
   if (T.ends) {
@@ -60,9 +61,10 @@ export function outbuildingShell(type, size, means, along, seed, { m = 3, loft =
     if (along === "v") { const t = X0 + Math.floor((w - 2) / 2); pair("h", Y1, t, `${type}-front`, `${T.label}'s great double doors`); if (both) pair("h", Y0, t, `${type}-back`, `${T.label}'s back double doors`); }
     else { const t = Y0 + Math.floor((h - 2) / 2); pair("v", X0, t, `${type}-front`, `${T.label}'s great double doors`); if (both) pair("v", X1, t, `${type}-back`, `${T.label}'s back double doors`); }
   } else {
-    /* the door in the middle of the side facing down the map (the approach), or the left side of a building lying across */
+    /* the door in the middle of the side facing down the map, toward the yard and the approach, whichever way the building lies (Fable
+       review 1: a shed's door on its left side faced the map's edge) */
     const one = (o, l0, t) => openings.push(o === "h" ? { kind: "door", a: [t, l0], b: [t + 1, l0], front: true, label: `the door of ${T.label}` } : { kind: "door", a: [l0, t], b: [l0, t + 1], front: true, label: `the door of ${T.label}` });
-    if (along === "v") one("v", X0, Y0 + Math.floor(h / 2)); else one("h", Y1, X0 + Math.floor(w / 2));
+    one("h", Y1, X0 + Math.floor(w / 2));
   }
   /* windows: on the long sides, away from the doors and the corners */
   const longSides = along === "v" ? [["v", X0, Y0, Y1], ["v", X1, Y0, Y1]] : [["h", Y0, X0, X1], ["h", Y1, X0, X1]];
@@ -171,8 +173,11 @@ export function siteShell(brief, { buildOne, words, ruin = false }) {
   const built = {};
   for (const [i, part] of parts.entries()) {
     if (part.kind) built[part.id] = buildOne({ kind: part.kind, size: part.size, means: brief.means, condition: brief.condition, seed: brief.seed + i * 101, upper: i === 0 ? brief.upper : 0, cellar: i === 0 ? brief.cellar : false, power: brief.power, alone: true });
-    else { const sh = outbuildingShell(part.out, part.size, brief.means, part.out === "barn" ? "v" : rand() < 0.5 ? "h" : "v", brief.seed + i * 101, { loft: !ruin });   /* a ruin's loft fell in, as its upper floors do */
-      built[part.id] = carryChimneys(furnish({ ...sh, id: `out-${part.out}-${part.size}-${brief.means}`, brief: { kind: part.out } }, { seed: brief.seed + i * 101 })); }
+    /* a stable's or coach house's great doors face the approach too (Fable review 1: lying across the map, its gable doors faced the map's
+       edge); a shed or granary may lie either way, its door facing down the map */
+    else { const along = part.out === "barn" || part.out === "stable" || part.out === "coachhouse" ? (rand(), "v") : rand() < 0.5 ? "h" : "v";
+      const sh = outbuildingShell(part.out, part.size, brief.means, along, brief.seed + i * 101, { loft: !ruin });   /* a ruin's loft fell in, as its upper floors do */
+      built[part.id] = carryChimneys(furnish({ ...sh, id: `out-${part.out}-${part.size}-${brief.means}`, brief: { kind: part.out, means: brief.means } }, { seed: brief.seed + i * 101 })); }
   }
   const boxes = Object.fromEntries(parts.map(p => [p.id, boxOf2(built[p.id].floors.find(f => f.id === "ground"))]));
   const water = brief.kind === "mill" && brief.power !== "wind";
@@ -295,7 +300,24 @@ export function dressSite(place, land = null) {
   else if (place.site === "inn") innYard(place, g, kept, boxes);
   else if (place.site === "manor") manorYard(place, g, kept, boxes);
   else if (place.site === "mill") millYard(place, g, kept, boxes);
+  wellAndPrivy(place, g, kept, boxes);
   return place;
+}
+
+/** Every site's water and its privy (0.8.0, Fable review 1: "no well or privy anywhere"): a well in the yard near the main building's
+    back door (a farm has its own in the farmyard), and a privy behind the main building, at least six squares from the well. */
+function wellAndPrivy(place, g, kept, boxes) {
+  const { put, grid, worn, cols } = kit(place, g, kept, boxes), m = place.buildings[0].box;
+  const back = outsideDoors(place).find(d => d.o.bld === place.buildings[0].id && !d.o.front);
+  const bx = back ? back.sq[0] + 0.5 : m.x + m.w / 2, by = back ? back.sq[1] + 0.5 : m.y - 2;
+  let well = g.pieces.find(p => p.kind === "well");
+  if (!well) well = put({ id: "yard-well", kind: "well", label: worn("a stone well with a wooden winch and a bucket", "an old stone well, its winch rotted away"), w: 1.4, h: 1.4, z: 3, color: "#8a847a" },
+    [...grid(1.4, 1.4, bx + (bx < m.x + m.w / 2 ? -2.5 : 2.5), by + (back && back.side === "n" ? -2.5 : 0), 3), ...grid(1.4, 1.4, m.x + m.w + 3, m.y + m.h / 2, 4), ...grid(1.4, 1.4, m.x - 3, m.y + m.h / 2, 4)]);
+  const far = s => !well || Math.hypot(s.x + 0.6 - (well.x + 0.7), s.y + 0.6 - (well.y + 0.7)) >= 6;
+  /* behind the main building, toward the corner away from the well */
+  const corner = well && well.x + 0.7 < m.x + m.w / 2 ? m.x + m.w + 1.5 : m.x - 1.5;
+  put({ id: "yard-privy", kind: "privy", label: worn("a little wooden privy with a crescent cut in its door", "a rotted, leaning wooden privy"), w: 1.2, h: 1.2, z: 7, color: "#7a5636" },
+    [...grid(1.2, 1.2, corner, m.y - 1.5, 3), ...grid(1.2, 1.2, corner, m.y + 1.5, 4), ...grid(1.2, 1.2, cols - 2, 2, 3), ...grid(1.2, 1.2, 2, 2, 3)].filter(far));
 }
 
 /** The working ground's shared tools: `put(piece, spots)` sets a piece at the first spot it fits (clear of the buildings and a square round
@@ -341,6 +363,14 @@ function manorYard(place, g, kept, boxes) {
   for (const [i, d] of [[1, -2.2], [2, 2.2]]) put({ id: `yard-garden-${i}`, kind: "garden", label: worn("a neat garden bed of herbs and flowers edged with box", "an overgrown, weed-choked garden bed"), w: 3, h: 2, z: 0.4, color: "#5e4630" }, grid(3, 2, gx + d * 1.4, gy, 2.5));
   put({ id: "yard-garden-bench", kind: "seat", label: worn("a stone garden bench", "an old, cracked stone bench gone green with moss"), w: 1.6, h: 0.5, z: 1.5, color: "#8a847a" }, grid(1.6, 0.5, gx, gy - 1.8, 2));
   for (const i of [1, 2, 3, 4]) put({ id: `yard-topiary-${i}`, kind: "shrub", label: worn("a clipped round shrub", "a wild, overgrown shrub"), w: 1, h: 1, z: 3, color: "#4e6b34" }, grid(1, 1, gx + (i - 2.5) * 3.2, gy - 3.3, 1.5));
+  /* Fable review 1: a low hedge round the garden, open where the walk comes in from the house (sides, then the back in lengths) */
+  /* (its sides: the clipped shrubs close its back, and the house its front) */
+  const hy0 = 0.4, hy1 = m.y - SITE_MARGIN - 0.1, hedge = worn("a low clipped box hedge along the side of the garden", "a wild, overgrown hedge along the side of the garden");
+  for (const [i, x] of [[1, gx - 6.4], [2, gx + 6]]) for (const dx of [0, 0.4, -0.4, 0.8, -0.8])
+    if (put({ id: `yard-hedge-${i}`, kind: "fence", label: hedge, w: 0.4, h: r3(hy1 - hy0), z: 2.5, color: "#3f5a2c" }, [{ x: r3(x + dx), y: hy0 }, { x: r3(x + dx), y: hy0 + 0.3 }])) break;
+  /* and a forecourt before the front door: the path widened to a gravel sweep where a coach draws up */
+  const fd = outsideDoors(place).find(d => d.o.bld === place.buildings[0].id && d.o.front);
+  if (fd && fd.side === "s") { const fx = Math.max(0, fd.sq[0] - 2), fy = fd.sq[1]; for (let y = fy; y < fy + 2 && y < place.rows; y++) place.yard.paths.push({ x: fx, y, w: 5, h: 1, forecourt: true }); }
   put({ id: "yard-manor-flowers", kind: "flowers", label: worn("a flower bed along the front", "a bed of weeds along the front"), w: 2.4, h: 0.7, z: 0.5, color: "#5e4630" }, [...grid(2.4, 0.7, m.x + m.w * 0.3, m.y + m.h + 0.9, 1.5), ...grid(2.4, 0.7, m.x + m.w * 0.7, m.y + m.h + 0.9, 1.5), ...grid(2.4, 0.7, m.x + m.w / 2, m.y + m.h + 1.2, m.w / 2)]);
   return g;
 }
@@ -354,10 +384,25 @@ function millYard(place, g, kept, boxes) {
     /* the outer side: the one nearer the map's edge */
     /* the race runs from the map's edge to the wall (raceBox, kept clear of paths); the wheel stands in it against the wall */
     const R = place.race ?? raceBox(place), west = R.west;
-    const race = { id: "yard-millrace", kind: "race", label: worn("a stone-lined millrace exactly two squares wide, brimming with fast blue water, running straight past the mill from the top edge of the map to the bottom", "a silted, weedy millrace two squares wide, stagnant water and mud, running past the mill from the top edge of the map to the bottom"), x: R.x, y: 0, w: R.w, h: rows, z: 0.3, color: "#3d6f86" };
-    g.pieces.push(race);
-    const wheel = { id: "yard-waterwheel", kind: "waterwheel", label: worn("the great wooden water wheel, turning in the race", "the mill's water wheel, broken paddles, still"), x: r3(west ? mill.x - 1 : mill.x + mill.w), y: r3(mill.y + mill.h / 2 - 1.5), w: 1, h: 3, z: 12, color: "#6e4a2c" };
+    /* the race, split where the approach crosses it on a plank footbridge at the bottom of the map (Fable review 1: no crossing) */
+    const bridgeY = rows - 2.5, raceWords = worn("a stone-lined millrace exactly two squares wide, brimming with fast blue water, running straight past the mill", "a silted, weedy millrace two squares wide, stagnant water and mud, running past the mill");
+    g.pieces.push({ id: "yard-millrace", kind: "race", label: `${raceWords} from the top edge of the map down to the footbridge`, x: R.x, y: 0, w: R.w, h: r3(bridgeY), z: 0.3, color: "#3d6f86" });
+    g.pieces.push({ id: "yard-millrace-2", kind: "race", label: `${raceWords} from the footbridge on to the bottom edge of the map`, x: R.x, y: r3(bridgeY + 1.5), w: R.w, h: r3(rows - bridgeY - 1.5), z: 0.3, color: "#3d6f86" });
+    g.pieces.push({ id: "yard-footbridge", kind: "footbridge", label: worn("a plank footbridge across the race, where the lane crosses it", "a rotting plank footbridge across the race, a plank missing"), x: r3(R.x - 0.3), y: r3(bridgeY), w: r3(R.w + 0.6), h: 1.5, z: 0.8, color: "#7a5636" });
+    /* the wheel in line with the drive inside: the gear's axle comes through the wall at the wheel's hub (floors.mjs `millLine`) */
+    const gear = g.pieces.find(p => p.bld === place.buildings[0].id && p.kind === "gear"), gy = gear ? gear.y + gear.h / 2 : mill.y + mill.h / 2;
+    const wy = Math.max(mill.y + 0.5, Math.min(mill.y + mill.h - 3.5, gy - 1.5));
+    const wheel = { id: "yard-waterwheel", kind: "waterwheel", label: worn("the great wooden water wheel, turning in the race, its axle running into the mill", "the mill's water wheel, broken paddles, still"), x: r3(west ? mill.x - 1 : mill.x + mill.w), y: r3(wy), w: 1, h: 3, z: 12, color: "#6e4a2c" };
     g.pieces.push(wheel);
+    /* no window where the wheel turns against the wall: the wheel would hide it (and a tall piece may not stand at a window) */
+    const wx = west ? mill.x : mill.x + mill.w;
+    g.openings = g.openings.filter(o => !(o.kind === "window" && o.bld === place.buildings[0].id && o.a[0] === wx && o.b[0] === wx && Math.max(o.a[1], o.b[1]) > wheel.y - 1 && Math.min(o.a[1], o.b[1]) < wheel.y + wheel.h + 1));
+    if (gear) {
+      const ax = west ? { x: mill.x + 0.05, w: gear.x - mill.x - 0.05 } : { x: gear.x + gear.w, w: mill.x + mill.w - 0.05 - gear.x - gear.w }, axle = { id: "mill-axle", kind: "axle", label: "the water wheel's great axle, through the wall to the pit wheel", ...ax, y: r3(gy - 0.2), h: 0.4, z: 3.5, color: "#5a3c22", bld: place.buildings[0].id };
+      if (axle.w > 0.3 && !g.pieces.some(p => p !== gear && p.bld === axle.bld && !kindOf(p).flat && overlap(p, axle, -0.02))) g.pieces.push({ ...axle, x: r3(axle.x), w: r3(axle.w) });
+    }
+    /* the sluice gate across the race upstream of the mill (it stands in the race, so it is set there, not fitted round it) */
+    g.pieces.push({ id: "yard-sluice", kind: "sluice", label: worn("a wooden sluice gate across the race above the mill, its paddle raised", "a broken sluice gate across the race, its paddle jammed"), x: r3(R.x - 0.2), y: r3(Math.max(1, mill.y - 2.5)), w: r3(R.w + 0.4), h: 0.4, z: 3, color: "#6e4a2c" });
     /* reeds on the race's outer bank, top, middle and bottom */
     for (const [i, y] of [[1, 0.6], [2, rows - 1.6], [3, rows / 2 + 3]]) put({ id: `yard-reeds-${i}`, kind: "shrub", label: worn("a clump of reeds on the millrace's bank", "a tangle of dead reeds on the millrace's bank"), w: 1, h: 1, z: 2, color: "#5d6e3a" }, grid(1, 1, west ? R.x - 0.6 : R.x + R.w + 0.6, y, 1));
     /* no path crosses the race: it lies between the mill and the map's edge, with nothing beyond it (`sitePaths` keeps out of it) */

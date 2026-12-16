@@ -108,7 +108,9 @@ function breakWalls(f, R, level, rand) {
     /* consecutive units of one fate are one opening */
     for (let i = 0; i < L; i++) if (fate[i]) {
       let j = i; while (j + 1 < L && fate[j + 1] === fate[i]) j++;
-      add.push({ kind: fate[i], a: us[i].a, b: us[j].b, broken: true, ...(w.bld != null ? { bld: w.bld } : {}) });   /* 0.8.0: a site's building */
+      /* the lower end first, whichever way the wall runs (Fable review 1: a breach in a wall drawn right to left read 36,24-35,24) */
+      const [ea, eb] = [us[i].a, us[j].b].sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+      add.push({ kind: fate[i], a: ea, b: eb, broken: true, ...(w.bld != null ? { bld: w.bld } : {}) });   /* 0.8.0: a site's building */
       i = j;
     }
   });
@@ -119,9 +121,11 @@ function breakWalls(f, R, level, rand) {
 function wreck(f, R, rand) {
   const keep = new Set(), out = [];
   for (const p of f.pieces) {
-    if (p.stair || p.kind === "stairs" || p.kind === "stairwell" || MASONRY.has(p.kind)) { keep.add(p); continue; }
+    /* 0.8.0 (Fable review 1): a fallen staircase's stump stays as it is (brief.mjs), and the yard's beds stay too, overgrown (dressYard
+       and dressSite already made every yard piece broken and overgrown), not vanished */
+    if (p.stair || p.kind === "stairs" || p.kind === "stairwell" || MASONRY.has(p.kind) || p.fallen) { keep.add(p); continue; }
+    if (kindOf(p).outside) { keep.add(p); continue; }
     if (ROTTED.has(p.kind) || p.on || p.part) continue;
-    if (kindOf(p).outside) { keep.add(p); continue; }   /* the yard's pieces: dressYard already made them broken and overgrown */
     if (rand() < R.keep) keep.add(p);
   }
   for (const p of f.pieces) {
@@ -129,7 +133,7 @@ function wreck(f, R, rand) {
     const q = { ...p };
     delete q.surface; delete q.glow;
     if (MASONRY.has(q.kind)) q.label = `${(q.label ?? q.kind).replace(/ with .*$/, "").replace(/, cold$/, "")}, cold, cracked and weathered`;
-    else if (!q.stair && q.kind !== "stairs" && q.kind !== "stairwell" && !kindOf(q).outside) q.label = `the rotted, broken wreck of ${(q.label ?? q.kind).replace(/^the /, "a ")}`;
+    else if (!q.stair && q.kind !== "stairs" && q.kind !== "stairwell" && !kindOf(q).outside && !q.fallen) q.label = `the rotted, broken wreck of ${(q.label ?? q.kind).replace(/^the /, "a ")}`;
     out.push(q);
   }
   f.pieces = out;

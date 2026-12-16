@@ -90,7 +90,16 @@ export const KINDS = {
   lectern:   { tall: false, use: "front", clear: 1, shape: "nightstand", surface: true, plural: "lecterns" },
   font:      { tall: false, shape: "urn", round: true, plural: "fonts" },
   rail:      { tall: false, shape: "fence", outside: true, plural: "hitching rails" },
-  carriage:  { tall: false, shape: "cart", plural: "carts" }
+  carriage:  { tall: false, shape: "cart", plural: "carts" },
+  /* 0.8.0 (Fable review 1): a mill's upright shaft and its sack traps */
+  shaft:     { tall: true,  shape: "pillar", round: true, plural: "shafts" },
+  trapdoor:  { tall: false, flat: true, walk: true, shape: "rug", plural: "trapdoors" },
+  axle:      { tall: false, shape: "barstock", plural: "axles" },
+  privy:     { tall: true,  shape: "privy",    outside: true, plural: "privies" },
+  grave:     { tall: false, shape: "grave",    outside: true, plural: "graves" },
+  bellpost:  { tall: true,  shape: "pillar",   round: true, outside: true, plural: "bell posts" },
+  sluice:    { tall: false, shape: "fence",    outside: true, plural: "sluice gates" },
+  footbridge:{ tall: false, flat: true, walk: true, shape: "rug", outside: true, plural: "footbridges" }
 };
 
 /** The catalogue entry of a piece (an unknown kind is a plain low box). */

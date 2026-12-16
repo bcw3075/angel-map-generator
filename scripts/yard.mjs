@@ -2,7 +2,7 @@
    means and condition (rule 10 of the community maps: a path to the door, something by the door, planting at the edges), and the season
    the painter is told. Pure logic, no Foundry globals. Yard pieces get no walls yet (0.6.0: tall blocks, low slows). */
 import { kindOf } from "./catalog.mjs";
-import { useZones } from "./place.mjs";
+import { useZones, openingSquares } from "./place.mjs";
 
 const r3 = v => Math.round(v * 1000) / 1000;
 const overlap = (a, b, m = 0) => a.x < b.x + b.w + m && b.x < a.x + a.w + m && a.y < b.y + b.h + m && b.y < a.y + a.h + m;
@@ -138,7 +138,8 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
   /* a double doorway is two leaves: things stand beside the pair, measured from its middle */
   const lead = doors.find(d => d.o.front) ?? doors[0], leaves = lead?.o.pair ? doors.filter(d => d.o.pair === lead.o.pair) : lead ? [lead] : [];
   const front = lead && { ...lead, sq: { x: leaves.reduce((a, d) => a + d.sq.x, 0) / leaves.length, y: leaves.reduce((a, d) => a + d.sq.y, 0) / leaves.length }, half: (leaves.length - 1) / 2 };
-  const backs = doors.filter(d => !leaves.includes(d) && !(lead?.o.pair && d.o.pair === lead.o.pair));
+  /* (never another front door: a manor's second front door once took the woodpile onto the front lawn, Fable review 1) */
+  const backs = doors.filter(d => !leaves.includes(d) && !(lead?.o.pair && d.o.pair === lead.o.pair) && !d.o.front);
   const worn = (k, a) => kept ? k : a;
   if (front) {
     if (brief.kind === "house") {
@@ -152,6 +153,15 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
     if (brief.kind === "temple") {
       const bench = { id: "yard-bench", kind: "seat", label: worn("a worn stone bench beside the temple door", "a cracked stone bench beside the temple door, overgrown with weeds"), ...lie(front.side, 1.6, 0.5), z: 1.5, color: "#8a8478", face: front.side };
       for (const off of [1.8, -1.8, 2.6, -2.6]) { const at = beside(front, bench.w, bench.h, off); if (put({ ...bench, ...at })) break; }
+      /* Fable review 1 ("the yard is sparse"): a bell on its post by the door, and the graves of the faithful in rows beside the temple */
+      const bell = { id: "yard-bell", kind: "bellpost", label: worn("a bronze bell hung from a timber post", "a cracked bell on a leaning, rotted post"), w: 0.6, h: 0.6, z: 9, color: "#5b4129" };
+      const winBox = floor.openings.filter(o => o.kind === "window").flatMap(openingSquares);
+      for (const off of [-2.2, 2.2, -3, 3, -3.8, 3.8, -4.6, 4.6]) { const at = beside(front, 0.6, 0.6, off, 0.9); if (winBox.some(w => overlap({ ...at, w: 0.6, h: 0.6 }, w, 0))) continue; if (put({ ...bell, ...at })) break; }
+      let n = 0;
+      for (const side of [b.x0 - 1.4, b.x1 + 0.6]) for (let y = b.y0 + 0.5; y + 1.6 < b.y1 && n < 8; y += 2.2) for (const dx of [0, side < b.x0 ? -1.2 : 1.2]) {
+        if (n >= 8) break;
+        if (put({ id: `yard-grave-${n + 1}`, kind: "grave", label: worn("a grave with a weathered headstone", "a sunken grave, its headstone tilted and lichened"), x: side + dx, y, w: 0.8, h: 1.6, z: 2.5, color: "#8a857c" })) n++;
+      }
     }
     if (brief.kind === "tower") {
       const barrel = { id: "yard-water-barrel", kind: "barrel", label: worn("a water barrel for the watch beside the tower door", "a rotted, empty water barrel beside the tower door"), w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" };
@@ -180,9 +190,13 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
   if (backs.length && brief.kind !== "shop") {
     const d = backs[0], pile = { id: "yard-woodpile", kind: "woodpile", label: worn("a stack of split firewood", "a rotted heap of old firewood"), w: 2, h: 0.9, z: 3, color: "#7a5a3a" };
     const along = d.side === "n" || d.side === "s", pw = along ? 2 : 0.9, ph = along ? 0.9 : 2;
-    for (const off of [1.8, -1.8, 2.8, -2.8]) if (put({ ...pile, w: pw, h: ph, ...beside(d, pw, ph, off) })) break;
+    /* never stacked up under a window (Fable review 1) */
+    const wins = floor.openings.filter(o => o.kind === "window").map(o => { const [x0, y0] = o.a, [x1, y1] = o.b; return { x: Math.min(x0, x1) - 0.5, y: Math.min(y0, y1) - 0.5, w: Math.abs(x1 - x0) + 1, h: Math.abs(y1 - y0) + 1 }; });
+    let got = null;
+    for (const off of [1.8, -1.8, 2.8, -2.8, 3.8, -3.8]) { const at = beside(d, pw, ph, off); if (wins.some(w => overlap({ ...at, w: pw, h: ph }, w, 0))) continue; got = put({ ...pile, w: pw, h: ph, ...at }); if (got) { got.off = off; break; } }
+    /* the stump goes with the woodpile, out from the wall beside it (never alone) */
     const stump = { id: "yard-stump", kind: "stump", label: worn("a chopping stump with an axe in it", "an old chopping stump, split and mossy"), w: 0.8, h: 0.8, z: 1.5, color: "#7a5a3a" };
-    for (const off of [-1.8, 1.8, -2.8, 2.8]) if (put({ ...stump, ...beside(d, 0.8, 0.8, off, 1.2) })) break;
+    if (got) { const o = got.off; delete got.off; for (const off of [o, o + Math.sign(o), o - Math.sign(o) * 0.6]) if (put({ ...stump, ...beside(d, 0.8, 0.8, off, along ? 1.3 : 1.3) })) break; }
   }
   /* a kitchen garden behind a house of humble or comfortable means: rows of greens in a dug plot, in the back yard */
   if (brief.kind === "house" && brief.means !== "grand") {

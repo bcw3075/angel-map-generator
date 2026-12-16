@@ -22,7 +22,9 @@ export const ROLES = {
   /* 0.8.0: a farm. A stall's sides and manger are chest high: climbed over, cover; hay piled high and a haystack block */
   stall: "slow", bales: "slow", plough: "slow", barrow: "slow", bin: "slow", well: "slow", cart: "slow", muck: "slow", hay: "block", haystack: "block",
   /* 0.8.0: the inn, manor, temple, guard tower and mill. A millrace is water: difficult terrain, no cover */
-  bar: "slow", bunk: "slow", millstones: "slow", gear: "block", hopper: "slow", waterwheel: "block", race: "slow", font: "slow", rail: "slow", carriage: "slow"
+  bar: "slow", bunk: "slow", millstones: "slow", gear: "block", hopper: "slow", waterwheel: "block", race: "slow", font: "slow", rail: "slow", carriage: "slow",
+  /* 0.8.0 (Fable review 1): a mill's drive, a site's privy, a temple's graves and bell post, a race's sluice */
+  shaft: "block", axle: "slow", privy: "block", grave: "slow", bellpost: "block", sluice: "slow"
 };
 /* low pieces whose cover is lesser whatever their size: a loose heap of rubble (design doc, "Any kind of place", Angel's rules calls) */
 const LESSER = new Set(["rubble"]);
