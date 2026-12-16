@@ -9,7 +9,8 @@
   "K6": "Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them.",
   "K7": "Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler.",
   "K8": "Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase.",
-  "K9": "Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done."
+  "K9": "Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done.",
+  "K10": "Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another."
  },
  "rules": [
   {
@@ -423,6 +424,20 @@
    "stage": "seen-once",
    "taught": [
     "F11-1"
+   ]
+  },
+  {
+   "id": "R-roof-not-ground",
+   "kind": "K10",
+   "says": "On an upper floor a lower roof is named as a shingled roof filling its outline, never grass, and its squares (and one round them) are never judged as bare ground.",
+   "check": {
+    "by": "unit",
+    "id": "si-3"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "taught": [
+    "L-roof-grass"
    ]
   }
  ]

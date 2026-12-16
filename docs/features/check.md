@@ -44,6 +44,7 @@ The look check only judges doors and windows; a ruin's gaps and stubs and a cryp
 - (ck-3) {live} A real build's painting is checked on Angel's page: the scene's flag `paint.check` holds the result and the GM sees it in words; when the painting is doubtful, one repaint is asked as an edit of that painting at the spots named, and after it the better painting is kept.
 
 ## Traps
+- An upper floor's lower roofs (`floor.roofs`) lie outside every room, so they were judged as bare grass: the shingles read darker than the lawn round them and the repaint asked for "plain grass" there, turning the inn's stable roof and the miller's house roof into lawn (0.8.0 live). `bareSquares` skips a roof and the square round it.
 - Below ground the painting's rock is not plain: a rough, lighter cut edge runs up to two squares out from the walls. A check square nearer than that reads as something added (0.7.1 live).
 
 ## Open items

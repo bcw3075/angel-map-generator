@@ -133,8 +133,10 @@ export function surroundPrompt(place, floor) {
     const roofs = (floor.roofs ?? []).map(r => `${r.label} exactly where the render shows it${(r.below ?? 1) > 1 ? ` (${r.below} storeys down)` : ""}`);
     return [
       "Repaint this top-down render as a finished, realistic painted fantasy battle map, seen straight from above with no perspective and no tilt.",
-      `It is the open air outside the upper floor of a farm, looking straight down a storey or two onto the farmyard: ${place.yard?.groundWords ?? "grass"} and dirt paths exactly where the render shows them, a little darker and softer than ground close by${roofs.length ? `, and ${roofs.join("; ")}, each a plain pitched roof of old shingles seen from above, no bigger than the render shows` : ""}.`,
-      "There is NO other building anywhere in this picture: no walls, no floor, no rooms and no furniture. Paint nothing where the render shows plain ground.",
+      `It is the open air outside an upper floor, looking straight down a storey or two onto the yard: ${place.yard?.groundWords ?? "grass"} and dirt paths exactly where the render shows them, a little darker and softer than ground close by${roofs.length ? `, and ${roofs.join("; ")}` : ""}.`,
+      /* 0.8.0 live: the inn's stable roof and the miller's house roof came out as lawn: the roof is named as the main thing, filling its outline */
+      ...(roofs.length ? [`${roofs.length > 1 ? "Each roof" : "The roof"} is a pitched roof of old wooden shingles seen from above, with its ridge and courses of shingles, and fills exactly the shape the render shows, edge to edge: it is never grass, ground, a garden or a floor, and no bigger or smaller than the render shows.`] : []),
+      `There is NO other building anywhere in this picture: no walls, no floor, no rooms and no furniture. Paint nothing${roofs.length ? " else" : ""} where the render shows plain ground.`,
       "Light: soft, even daylight from straight above.",
       "Style: rich painted textures; edges are made by colour and shadow, as in a gouache or oil painting, with no drawn lines and no black ink outlines. No grid lines, no text, no labels, no border, no frame."
     ].join("\n");

@@ -24,6 +24,10 @@ export function bareSquares(place, floor = place.floors[0]) {
        rock has a rough, lighter cut edge up to two squares out from the walls) */
     const m = floor.outside === "rock" || floor.outside === "earth" ? 2 : 1, sq = { x: x - m, y: y - m, w: 1 + 2 * m, h: 1 + 2 * m };
     if (floor.rooms.some(q => hit(q, sq)) || paths.some(p => hit(p, { x, y, w: 1, h: 1 })) || near(x, y, 0.5)) continue;
+    /* 0.8.0 live: an upper floor's lower roofs (a stable's, a miller's house's) are shingles, not grass: judged against the grass round
+       them they read as darker, and the repaint asked for "plain grass" there and turned the roof into lawn. So a roof and the square
+       round its edge are never a bare square */
+    if ((floor.roofs ?? []).some(r => hit(r, sq))) continue;
     out.push({ x, y, zone: "outside" });
   }
   return out;
