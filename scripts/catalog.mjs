@@ -78,11 +78,23 @@ export const KINDS = {
   well:      { tall: false, shape: "well",     round: true, outside: true, plural: "wells" },
   cart:      { tall: false, shape: "cart",     outside: true, plural: "carts" },
   haystack:  { tall: true,  shape: "haystack", round: true, outside: true, plural: "haystacks" },
-  muck:      { tall: false, shape: "muck",     outside: true }
+  muck:      { tall: false, shape: "muck",     outside: true },
+  /* 0.8.0, the inn, manor, temple, guard tower and mill (brief.mjs, furnish.mjs): new kinds drawn with the shapes above */
+  bar:       { tall: false, use: "front", clear: 1, shape: "counter", surface: true, plural: "bars" },
+  bunk:      { tall: false, use: "long", clear: 1, shape: "bed", plural: "bunks" },
+  millstones:{ tall: false, use: "all", clear: 1, shape: "grindstone", plural: "pairs of millstones" },
+  gear:      { tall: true,  shape: "stump", round: true, plural: "great gears" },
+  hopper:    { tall: false, use: "front", clear: 1, shape: "bin", plural: "hoppers" },
+  waterwheel:{ tall: true,  shape: "pew", outside: true, plural: "water wheels" },
+  race:      { tall: false, flat: true, shape: "trough", outside: true },
+  lectern:   { tall: false, use: "front", clear: 1, shape: "nightstand", surface: true, plural: "lecterns" },
+  font:      { tall: false, shape: "urn", round: true, plural: "fonts" },
+  rail:      { tall: false, shape: "fence", outside: true, plural: "hitching rails" },
+  carriage:  { tall: false, shape: "cart", plural: "carts" }
 };
 
 /** The catalogue entry of a piece (an unknown kind is a plain low box). */
 export const kindOf = p => KINDS[p.kind] ?? { tall: (p.z ?? 0) > 3, shape: "box" };
 
 /** The share of a room's squares kept fully clear for a fight: two fifths (Rhea, 2026-12-06, 4:19 PM, card "Two-fifths clear"), a third in store rooms. */
-export const clearShare = r => /store|pantry|cellar|shed|granary/.test(r.purpose) || r.purpose === "tomb" ? 1 / 3 : 2 / 5;   /* a cellar is a store (0.4.0); 0.8.0: a shed and a granary are too */
+export const clearShare = r => /store|pantry|cellar|shed|granary|stable|vestry|sidechapel/.test(r.purpose) || r.purpose === "tomb" ? 1 / 3 : 2 / 5;   /* a cellar is a store (0.4.0); 0.8.0: a shed and a granary are too */

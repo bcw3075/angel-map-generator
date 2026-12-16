@@ -56,7 +56,8 @@ export function framesOf(place, floor) {
      it whole (with half a square to spare), as long as it stays on the map and clear of the other frames; a few passes, as growing can
      reach the next piece */
   const hits = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-  for (let pass = 0; pass < 3; pass++) for (const p of floor.pieces.filter(q => isYard(floor, q))) {
+  /* (a watermill's race runs the map's height like a path: ground, painted across every frame, never grown round) */
+  for (let pass = 0; pass < 3; pass++) for (const p of floor.pieces.filter(q => isYard(floor, q) && q.kind !== "race")) {
     const i = Rs.findIndex(R => insideH(R, p.x + p.w / 2, p.y + p.h / 2)), j = i >= 0 ? i : Rs.findIndex(R => hits(R, p)), R = Rs[j];
     if (!R || (p.x >= R.x && p.y >= R.y && p.x + p.w <= R.x + R.w && p.y + p.h <= R.y + R.h)) continue;
     const x0 = Math.max(0, Math.min(R.x, Math.floor(p.x - 0.5))), y0 = Math.max(0, Math.min(R.y, Math.floor(p.y - 0.5)));

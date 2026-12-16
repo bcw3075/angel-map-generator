@@ -38,7 +38,12 @@ export const OUTBUILDINGS = {
   shed: { label: "the shed", short: "tool shed", purpose: "shed", floor: "earth", sizes: { small: [4, 4], medium: [4, 5], large: [4, 5] }, windows: 1,
     words: { humble: "tool shed", comfortable: "tool and cart shed", grand: "tool and cart shed" } },
   granary: { label: "the granary", short: "granary", purpose: "granary", floor: "planks", sizes: { small: [4, 5], medium: [5, 5], large: [5, 6] }, windows: 0,
-    words: { humble: "small granary", comfortable: "granary", grand: "stone granary" } }
+    words: { humble: "small granary", comfortable: "granary", grand: "stone granary" } },
+  /* 0.8.0, the inn's stable and the manor's coach house: one room of stalls, a pair of doors in a gable end for a horse and cart */
+  stable: { label: "the stable", short: "stable", purpose: "stable", floor: "earth", sizes: { small: [6, 8], medium: [7, 9], large: [8, 11] }, ends: "front", windows: 2,
+    words: { humble: "small timber stable", comfortable: "stable", grand: "long stone stable" } },
+  coachhouse: { label: "the coach house", short: "coach house", purpose: "stable", floor: "earth", sizes: { small: [6, 8], medium: [7, 9], large: [8, 11] }, ends: "front", windows: 2,
+    words: { humble: "coach house and stable", comfortable: "coach house and stable", grand: "stone coach house and stable" } }
 };
 
 /** One outbuilding as a shell of its own, its rooms YARD-style at (m, m): `along` "v" runs its long side up the map (its gable doors top and
@@ -50,8 +55,10 @@ export function outbuildingShell(type, size, means, along, seed, { m = 3, loft =
   const pair = (o, l0, t, id, label) => { const front = !/-back$/.test(id); for (const k of [0, 1]) openings.push(o === "h" ? { kind: "door", a: [t + k, l0], b: [t + k + 1, l0], front, pair: id, label } : { kind: "door", a: [l0, t + k], b: [l0, t + k + 1], front, pair: id, label }); };
   if (T.ends) {
     /* the gable ends: the short sides */
-    if (along === "v") { const t = X0 + Math.floor((w - 2) / 2); pair("h", Y1, t, `${type}-front`, `${T.label}'s great double doors`); pair("h", Y0, t, `${type}-back`, `${T.label}'s back double doors`); }
-    else { const t = Y0 + Math.floor((h - 2) / 2); pair("v", X0, t, `${type}-front`, `${T.label}'s great double doors`); pair("v", X1, t, `${type}-back`, `${T.label}'s back double doors`); }
+    /* a stable's or coach house's one pair (`ends: "front"`), a barn's two */
+    const both = T.ends !== "front";
+    if (along === "v") { const t = X0 + Math.floor((w - 2) / 2); pair("h", Y1, t, `${type}-front`, `${T.label}'s great double doors`); if (both) pair("h", Y0, t, `${type}-back`, `${T.label}'s back double doors`); }
+    else { const t = Y0 + Math.floor((h - 2) / 2); pair("v", X0, t, `${type}-front`, `${T.label}'s great double doors`); if (both) pair("v", X1, t, `${type}-back`, `${T.label}'s back double doors`); }
   } else {
     /* the door in the middle of the side facing down the map (the approach), or the left side of a building lying across */
     const one = (o, l0, t) => openings.push(o === "h" ? { kind: "door", a: [t, l0], b: [t + 1, l0], front: true, label: `the door of ${T.label}` } : { kind: "door", a: [l0, t], b: [l0, t + 1], front: true, label: `the door of ${T.label}` });
@@ -93,26 +100,45 @@ export const SITES = {
     small: [{ id: "house", kind: "house", size: "small" }, { id: "barn", out: "barn", size: "small" }],
     medium: [{ id: "house", kind: "house", size: "medium" }, { id: "barn", out: "barn", size: "medium" }, { id: "shed", out: "shed", size: "medium" }],
     large: [{ id: "house", kind: "house", size: "large" }, { id: "barn", out: "barn", size: "large" }, { id: "shed", out: "shed", size: "large" }, { id: "granary", out: "granary", size: "large" }]
+  },
+  /* 0.8.0, "More buildings": `name` is what the site's name calls a building (the farm's house is its farmhouse) */
+  inn: {
+    small: [{ id: "inn", kind: "inn", size: "small" }, { id: "stable", out: "stable", size: "small" }],
+    medium: [{ id: "inn", kind: "inn", size: "medium" }, { id: "stable", out: "stable", size: "medium" }],
+    large: [{ id: "inn", kind: "inn", size: "large" }, { id: "stable", out: "stable", size: "large" }, { id: "shed", out: "shed", size: "large" }]
+  },
+  manor: {
+    small: [{ id: "manor", kind: "manor", size: "small" }, { id: "coachhouse", out: "coachhouse", size: "small" }],
+    medium: [{ id: "manor", kind: "manor", size: "medium" }, { id: "coachhouse", out: "coachhouse", size: "medium" }],
+    large: [{ id: "manor", kind: "manor", size: "large" }, { id: "coachhouse", out: "coachhouse", size: "large" }, { id: "granary", out: "granary", size: "large" }]
+  },
+  mill: {
+    small: [{ id: "mill", kind: "mill", size: "small" }],
+    medium: [{ id: "mill", kind: "mill", size: "medium" }, { id: "house", kind: "house", size: "small", name: "miller's house" }],
+    large: [{ id: "mill", kind: "mill", size: "large" }, { id: "house", kind: "house", size: "medium", name: "miller's house" }, { id: "shed", out: "shed", size: "medium" }]
   }
 };
+/** What a site's name and roofs call one of its buildings. */
+export const partName = (site, part) => part.name ?? (part.out ? OUTBUILDINGS[part.out].short : site === "farm" && part.kind === "house" ? "farmhouse" : part.kind);
 /** The words a farmhouse goes by (the house's own are a village house's). */
 const FARMHOUSE = { humble: "humble farmhouse", comfortable: "comfortable farmhouse", grand: "grand farmhouse" };
 
 /** Where each building stands: the main building at the front (the bottom of the map, its front door to the approach), the barn beside it
     across the farmyard, the smaller ones behind. Returns { at: { id: { x, y } }, cols, rows } for boxes `B` ({ id: { w, h } }). The layout
     number mirrors it left to right. */
-function arrange(parts, B, rand) {
+function arrange(parts, B, rand, { top = EDGE, side: sideEdge = EDGE } = {}) {
   const main = parts[0].id, side = parts[1]?.id, back = parts.slice(2).map(p => p.id);
   const yardW = GAP + 2;   /* the farmyard between the house and the barn: room for a well and a cart */
   const frontH = Math.max(B[main].h, side ? B[side].h : 0);
   const backW = back.reduce((a, id) => a + B[id].w, 0) + Math.max(0, back.length - 1) * GAP, backH = Math.max(0, ...back.map(id => B[id].h));
-  const frontW = B[main].w + (side ? yardW + B[side].w : 0), W = Math.max(frontW, backW), y0 = EDGE + (back.length ? backH + GAP : 0);
+  /* 0.8.0: `top` more yard behind (a manor's garden), `side` more beside the main building (a watermill's race) */
+  const frontW = B[main].w + (side ? yardW + B[side].w : 0), W = Math.max(frontW, backW), y0 = top + (back.length ? backH + GAP : 0);
   const at = {};
-  at[main] = { x: EDGE, y: y0 + frontH - B[main].h };
-  if (side) at[side] = { x: EDGE + B[main].w + yardW, y: y0 + frontH - B[side].h };
+  at[main] = { x: sideEdge, y: y0 + frontH - B[main].h };
+  if (side) at[side] = { x: sideEdge + B[main].w + yardW, y: y0 + frontH - B[side].h };
   /* behind: spread over the width, the first behind the house */
-  let x = EDGE; for (const id of back) { at[id] = { x, y: EDGE + backH - B[id].h }; x += B[id].w + GAP; }
-  const cols = W + 2 * EDGE, rows = y0 + frontH + EDGE;
+  let x = sideEdge; for (const id of back) { at[id] = { x, y: top + backH - B[id].h }; x += B[id].w + GAP; }
+  const cols = W + sideEdge + EDGE, rows = y0 + frontH + EDGE;
   if (rand() < 0.5) for (const id of Object.keys(at)) at[id].x = cols - at[id].x - B[id].w;
   return { at, cols, rows };
 }
@@ -144,12 +170,13 @@ export function siteShell(brief, { buildOne, words, ruin = false }) {
   /* 1. each building alone. The barn runs up the map, its great doors facing the approach */
   const built = {};
   for (const [i, part] of parts.entries()) {
-    if (part.kind) built[part.id] = buildOne({ kind: part.kind, size: part.size, means: brief.means, condition: brief.condition, seed: brief.seed + i * 101, upper: i === 0 ? brief.upper : 0, cellar: i === 0 ? brief.cellar : false });
+    if (part.kind) built[part.id] = buildOne({ kind: part.kind, size: part.size, means: brief.means, condition: brief.condition, seed: brief.seed + i * 101, upper: i === 0 ? brief.upper : 0, cellar: i === 0 ? brief.cellar : false, power: brief.power, alone: true });
     else { const sh = outbuildingShell(part.out, part.size, brief.means, part.out === "barn" ? "v" : rand() < 0.5 ? "h" : "v", brief.seed + i * 101, { loft: !ruin });   /* a ruin's loft fell in, as its upper floors do */
       built[part.id] = carryChimneys(furnish({ ...sh, id: `out-${part.out}-${part.size}-${brief.means}`, brief: { kind: part.out } }, { seed: brief.seed + i * 101 })); }
   }
   const boxes = Object.fromEntries(parts.map(p => [p.id, boxOf2(built[p.id].floors.find(f => f.id === "ground"))]));
-  const { at, cols, rows } = arrange(parts, Object.fromEntries(Object.entries(boxes).map(([k, b]) => [k, { w: b.w, h: b.h }])), rand);
+  const water = brief.kind === "mill" && brief.power !== "wind";
+  const { at, cols, rows } = arrange(parts, Object.fromEntries(Object.entries(boxes).map(([k, b]) => [k, { w: b.w, h: b.h }])), rand, { top: brief.kind === "manor" ? EDGE + 6 : EDGE, side: water ? EDGE + 1 : EDGE });
   /* 2. set each down and join the floors level by level */
   const levels = {}, stairs = [], buildings = [], missed = [], skipped = [];
   for (const [i, part] of parts.entries()) {
@@ -160,7 +187,7 @@ export function siteShell(brief, { buildOne, words, ruin = false }) {
       const L = levels[f.id] ??= { id: f.id, name: f.name, elev: f.elev, height: f.height ?? 10, outside: f.outside, rooms: [], walls: [], openings: [], pieces: [], lights: [], roofs: [] };
       L.rooms.push(...f.rooms); L.walls.push(...f.walls); L.openings.push(...f.openings); L.pieces.push(...f.pieces); L.lights.push(...f.lights); L.roofs.push(...(f.roofs ?? []));
     }
-    const kindWords = part.kind ? (part.kind === "house" && brief.kind === "farm" ? FARMHOUSE[brief.means] : b.kind) : OUTBUILDINGS[part.out].words[brief.means];
+    const kindWords = part.kind ? (part.kind === "house" && brief.kind === "farm" ? FARMHOUSE[brief.means] : part.name ? `${b.kind.replace(/ ?village house| ?town house/, "")} ${part.name}`.trim() : b.kind) : OUTBUILDINGS[part.out].words[brief.means];
     buildings.push({ id: part.id, kind: kindWords, box: { x: at[part.id].x, y: at[part.id].y, w: bx.w, h: bx.h }, floors: b.floors.map(f => f.id), main: i === 0 });
   }
   /* 3. a building with no floor at a level shows there as its roof, a storey (or two) below */
@@ -168,15 +195,22 @@ export function siteShell(brief, { buildOne, words, ruin = false }) {
     if ((L.elev ?? 0) <= 0) { delete L.roofs; continue; }
     for (const bd of buildings) if (!bd.floors.includes(L.id)) {
       const top = Math.max(...bd.floors.map(id => levels[id]?.elev ?? 0).filter(e => e < L.elev));
-      L.roofs.push({ ...bd.box, label: `the roof of ${bd.id === "house" ? "the farmhouse" : OUTBUILDINGS[parts.find(p => p.id === bd.id)?.out]?.label ?? `the ${bd.id}`}`, below: Math.max(1, Math.round((L.elev - top) / 10)), bld: bd.id });
+      L.roofs.push({ ...bd.box, label: `the roof of the ${partName(brief.kind, parts.find(p => p.id === bd.id))}`, below: Math.max(1, Math.round((L.elev - top) / 10)), bld: bd.id });
     }
     if (!L.roofs.length) delete L.roofs;
   }
   const order = ["ground", "cellar", "upper", "top"].filter(id => levels[id]);
-  const place = { schema: 2, site: brief.kind, id: `brief-${brief.kind}-${brief.size}-${brief.means}-${brief.seed}`, name: words.name, kind: words.kind, condition: words.condition,
+  const place = { schema: 2, site: brief.kind, id: `brief-${brief.kind}-${brief.size}-${brief.means}-${brief.seed}${brief.power ? `-${brief.power}` : ""}`, name: words.name, kind: words.kind, condition: words.condition,
     cols, rows, brief, buildings, stairs, yard: { ground: "grass", paths: [] }, floors: order.map(id => levels[id]), furnished: { seed: brief.seed, missed, skipped } };
+  if (water) place.race = raceBox(place);
   place.yard.paths = sitePaths(place);
   return place;
+}
+/** A watermill's race (0.8.0): from the map's edge to the mill's outer wall (the side nearer the edge), the map's whole height. */
+export function raceBox(place) {
+  const mill = place.buildings[0].box, west = mill.x + mill.w / 2 < place.cols / 2;
+  const x0 = west ? 0.3 : mill.x + mill.w, x1 = west ? mill.x : Math.min(place.cols - 0.3, mill.x + mill.w + 3.7);
+  return { x: r3(x0), y: 0, w: r3(x1 - x0), h: place.rows, west };
 }
 
 /* ---------- the yard of a site ---------- */
@@ -199,7 +233,7 @@ export function sitePaths(place) {
   const cols = place.cols, rows = place.rows, k = (x, y) => `${x},${y}`;
   const nearBld = (x, y, except) => place.buildings.some(b => b.id !== except && x >= b.box.x - 1 && x < b.box.x + b.box.w + 1 && y >= b.box.y - 1 && y < b.box.y + b.box.h + 1);
   const inBld = (x, y) => place.buildings.some(b => x >= b.box.x && x < b.box.x + b.box.w && y >= b.box.y && y < b.box.y + b.box.h);
-  const path = new Set();
+  const path = new Set(), R = place.race, inRace = (x, y) => !!R && x + 1 > R.x && x < R.x + R.w;   /* never along a watermill's race */
   /* the main building's front door first, so the others join its path */
   const m0 = place.buildings[0].id, rank = d => (d.o.bld === m0 ? 1 : 0) + (d.o.front && d.o.bld === m0 ? 2 : 0);
   const doors = outsideDoors(place).sort((a, b) => rank(b) - rank(a));   /* the farmhouse's front door first, then its others (review 0.8.0 R-8) */
@@ -213,7 +247,7 @@ export function sitePaths(place) {
       if (y === rows - 1 || (path.size && path.has(k(x, y)))) { end = [x, y]; break; }
       for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
         const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= cols || ny >= rows || prev.has(k(nx, ny))) continue;
-        if (inBld(nx, ny) || nearBld(nx, ny, d.o.bld)) continue;
+        if (inBld(nx, ny) || nearBld(nx, ny, d.o.bld) || inRace(nx, ny)) continue;
         prev.set(k(nx, ny), [x, y]); q.push([nx, ny]);
       }
     }
@@ -238,7 +272,7 @@ export function dressSite(place, land = null) {
     if (!bd.main) continue;   /* the main building is a house of a kind brief.mjs knows */
     const own = { ...g, rooms: g.rooms.filter(r => r.bld === bd.id), openings: g.openings.filter(o => o.bld === bd.id) };
     const kind = place.brief.kind === "farm" ? "house" : place.brief.kind;
-    const { pieces, lights, ground, season } = yardPieces(place, own, { ...brief, kind }, land, { avoid: [...boxes.filter(b => b.bld !== bd.id), ...outsideDoors(place).filter(d => d.o.bld !== bd.id).map(d => ({ x: d.sq[0], y: d.sq[1], w: 1, h: 1 }))], corners: i === 0 });   /* and the squares before the other buildings' doors (review 0.8.0 R-14) */
+    const { pieces, lights, ground, season } = yardPieces(place, own, { ...brief, kind }, land, { avoid: [...boxes.filter(b => b.bld !== bd.id), ...(place.race ? [{ x: place.race.x, y: 0, w: place.race.w, h: place.rows }] : []), ...outsideDoors(place).filter(d => d.o.bld !== bd.id).map(d => ({ x: d.sq[0], y: d.sq[1], w: 1, h: 1 }))], corners: i === 0 });   /* and the squares before the other buildings' doors (review 0.8.0 R-14), and a watermill's race */
     /* review 0.8.0 R-4: the house's fence runs along its own front only (not across the barn's), and a yard piece that would lie across a
        building's frame edge (where the join cuts) is left out */
     const F = b => ({ x: b.x - SITE_MARGIN, y: b.y - SITE_MARGIN, w: b.w + 2 * SITE_MARGIN, h: b.h + 2 * SITE_MARGIN }), Fs = boxes.map(F), mine = F(bd.box);
@@ -247,14 +281,90 @@ export function dressSite(place, land = null) {
       if (p.kind !== "fence") return p;
       const h = p.w >= p.h, a0 = h ? Math.max(p.x, mine.x) : Math.max(p.y, mine.y), a1 = h ? Math.min(p.x + p.w, mine.x + mine.w) : Math.min(p.y + p.h, mine.y + mine.h);
       /* 0.8.0 live: told only "along the front", Google ran the farmhouse's fence across the whole farm's front; the words say whose it is */
-      const label = p.label.replace("along the front", "along the front of the farmhouse only (none before the other buildings)");
+      const label = p.label.replace("along the front", `along the front of the ${partName(place.site, SITES[place.site][brief.size][i])} only (none before the other buildings)`);
       return a1 - a0 < 1 ? null : h ? { ...p, label, x: r3(a0), w: r3(a1 - a0) } : { ...p, label, y: r3(a0), h: r3(a1 - a0) };
-    }).filter(p => p && !across(p));
+    }).filter(p => p && !across(p) && !g.pieces.some(q => useZones(q).some(z => overlap(p, z, 0.05))));   /* nor in a piece's clear floor reaching out through a wall (a manor's parlour table, 0.8.0) */
     g.pieces.push(...ours.map(p => ({ ...p, bld: bd.id }))); g.lights.push(...lights.filter(l => ours.some(p => p.id === l.fixture)).map(l => ({ ...l, bld: bd.id })));
     landSpot(place, land, ground, season);
   }
   if (place.site === "farm") farmYard(place, g, kept, boxes);
+  else if (place.site === "inn") innYard(place, g, kept, boxes);
+  else if (place.site === "manor") manorYard(place, g, kept, boxes);
+  else if (place.site === "mill") millYard(place, g, kept, boxes);
   return place;
+}
+
+/** The working ground's shared tools: `put(piece, spots)` sets a piece at the first spot it fits (clear of the buildings and a square round
+    them, the paths, the squares before every door, the pieces there and their clear floor, and never across a frame's edge unless
+    `crossing`), `grid` the spots round a point, nearest first. */
+function kit(place, g, kept, boxes) {
+  const cols = place.cols, rows = place.rows, worn = (a, b) => (kept ? a : b);
+  const doors = outsideDoors(place).map(d => ({ x: d.sq[0] - 0.5, y: d.sq[1] - 0.5, w: 2, h: 2 }));
+  const taken = () => [...place.yard.paths, ...doors, ...g.pieces.filter(p => kindOf(p).outside || !g.rooms.some(r => overlap(p, r, -0.05)))];
+  const across = r => boxes.some(b => { const F = { x: b.x - SITE_MARGIN, y: b.y - SITE_MARGIN, w: b.w + 2 * SITE_MARGIN, h: b.h + 2 * SITE_MARGIN };
+    return overlap(r, F, 0) && !(r.x >= F.x && r.y >= F.y && r.x + r.w <= F.x + F.w && r.y + r.h <= F.y + F.h); });
+  const winSq = g.openings.filter(o => o.kind === "window").flatMap(openingSquares);
+  const fits = r => !across(r) && !(kindOf(r).tall && winSq.some(q => overlap(r, q, 0))) && r.x >= 0.3 && r.y >= 0.3 && r.x + r.w <= cols - 0.3 && r.y + r.h <= rows - 0.3 && !boxes.some(b => overlap(r, b, 0.6)) && !taken().some(t => overlap(r, t, 0.1))
+    && g.pieces.every(p => useZones(p).every(z => !overlap(r, z, 0.05))) && useZones(r).every(z => !g.pieces.some(p => overlap(z, p, 0.05)));
+  const put = (p, spots) => { for (const s of spots) { const q = { ...p, x: r3(s.x), y: r3(s.y) }; if (fits(q)) { g.pieces.push(q); return q; } } return null; };
+  const grid = (w, h, cx, cy, R = 3) => { const out = []; for (let dy = -R; dy <= R; dy += 0.5) for (let dx = -R; dx <= R; dx += 0.5) out.push({ x: cx + dx - w / 2, y: cy + dy - h / 2, d: Math.hypot(dx, dy) }); return out.sort((a, b) => a.d - b.d); };
+  return { put, grid, worn, cols, rows };
+}
+
+/** An inn's yard (0.8.0): a hitching rail and a water trough before the inn, a mounting block, and a trough by the stable's doors. */
+function innYard(place, g, kept, boxes) {
+  const { put, grid, worn } = kit(place, g, kept, boxes), inn = place.buildings[0].box, st = place.buildings.find(b => b.id === "stable")?.box;
+  const front = inn.y + inn.h + 1.6;
+  put({ id: "yard-rail", kind: "rail", label: worn("a hitching rail for travellers' horses", "a broken, leaning hitching rail"), w: 2.6, h: 0.2, z: 3.5, color: "#7a5636" },
+    [...grid(2.6, 0.2, inn.x + inn.w * 0.25, front, 2), ...grid(2.6, 0.2, inn.x + inn.w * 0.75, front, 2)]);
+  put({ id: "yard-inn-trough", kind: "trough", label: worn("a stone water trough for horses", "a dry, cracked stone trough"), w: 1.6, h: 0.7, z: 2, color: "#6f6a62", face: "s" },
+    [...grid(1.6, 0.7, inn.x + inn.w * 0.25, front + 1.2, 2), ...grid(1.6, 0.7, inn.x + inn.w * 0.75, front + 1.2, 2)]);
+  if (st) put({ id: "yard-stable-trough", kind: "trough", label: worn("a long water trough by the stable", "a dry, cracked trough by the stable"), w: 0.8, h: 1.8, z: 2, color: "#6f6a62" },
+    [...grid(0.8, 1.8, st.x - 1.2, st.y + st.h / 2), ...grid(0.8, 1.8, st.x + st.w + 1.2, st.y + st.h / 2)]);
+  put({ id: "yard-lantern", kind: "lanternpost", label: worn("a lantern on a tall post by the inn's door, lit", "a rusted post with a broken, empty lantern"), w: 0.35, h: 0.35, z: 7, color: "#2e2e30", lit: kept },
+    grid(0.35, 0.35, inn.x + inn.w / 2 + 2, inn.y + inn.h + 0.8, 2));
+  const lamp = g.pieces.find(p => p.id === "yard-lantern");
+  if (lamp && kept) g.lights.push({ kind: "lantern", fixture: lamp.id, x: r3(lamp.x + lamp.w / 2), y: r3(lamp.y + lamp.h / 2), bright: 30, dim: 60, color: "#ffc070", bld: place.buildings[0].id });
+  return g;
+}
+
+/** A manor's grounds (0.8.0): a walled garden beside the house (beds, clipped shrubs, a bench and a low wall), and a mounting block. */
+function manorYard(place, g, kept, boxes) {
+  const { put, grid, worn } = kit(place, g, kept, boxes), m = place.buildings[0].box, ch = place.buildings.find(b => b.id === "coachhouse")?.box;
+  /* the garden on the side away from the coach house, else behind */
+  /* the garden behind the house (the site leaves six more rows of yard there, `arrange`'s top): two beds either side of a middle walk, a
+     bench at its end, clipped shrubs along the back */
+  void ch;
+  const gx = m.x + m.w / 2, gy = m.y - 4.5;
+  for (const [i, d] of [[1, -2.2], [2, 2.2]]) put({ id: `yard-garden-${i}`, kind: "garden", label: worn("a neat garden bed of herbs and flowers edged with box", "an overgrown, weed-choked garden bed"), w: 3, h: 2, z: 0.4, color: "#5e4630" }, grid(3, 2, gx + d * 1.4, gy, 2.5));
+  put({ id: "yard-garden-bench", kind: "seat", label: worn("a stone garden bench", "an old, cracked stone bench gone green with moss"), w: 1.6, h: 0.5, z: 1.5, color: "#8a847a" }, grid(1.6, 0.5, gx, gy - 1.8, 2));
+  for (const i of [1, 2, 3, 4]) put({ id: `yard-topiary-${i}`, kind: "shrub", label: worn("a clipped round shrub", "a wild, overgrown shrub"), w: 1, h: 1, z: 3, color: "#4e6b34" }, grid(1, 1, gx + (i - 2.5) * 3.2, gy - 3.3, 1.5));
+  put({ id: "yard-manor-flowers", kind: "flowers", label: worn("a flower bed along the front", "a bed of weeds along the front"), w: 2.4, h: 0.7, z: 0.5, color: "#5e4630" }, [...grid(2.4, 0.7, m.x + m.w * 0.3, m.y + m.h + 0.9, 1.5), ...grid(2.4, 0.7, m.x + m.w * 0.7, m.y + m.h + 0.9, 1.5), ...grid(2.4, 0.7, m.x + m.w / 2, m.y + m.h + 1.2, m.w / 2)]);
+  return g;
+}
+
+/** A mill's working ground (0.8.0): a watermill's wheel against its outer side wall in a stone-lined millrace that runs the length of the
+    map (water: difficult terrain, no cover), with a plank bridge where a path crosses it; sacks and a cart by the door. A windmill's
+    sails turn above the roof, out of the map's view. */
+function millYard(place, g, kept, boxes) {
+  const { put, grid, worn } = kit(place, g, kept, boxes), mill = place.buildings[0].box, cols = place.cols, rows = place.rows;
+  if (place.brief.power !== "wind") {
+    /* the outer side: the one nearer the map's edge */
+    /* the race runs from the map's edge to the wall (raceBox, kept clear of paths); the wheel stands in it against the wall */
+    const R = place.race ?? raceBox(place), west = R.west;
+    const race = { id: "yard-millrace", kind: "race", label: worn("a stone-lined millrace of fast water running past the mill", "a silted, weedy millrace, a trickle of water"), x: R.x, y: 0, w: R.w, h: rows, z: 0.3, color: "#3d6f86" };
+    g.pieces.push(race);
+    const wheel = { id: "yard-waterwheel", kind: "waterwheel", label: worn("the great wooden water wheel, turning in the race", "the mill's water wheel, broken paddles, still"), x: r3(west ? mill.x - 1 : mill.x + mill.w), y: r3(mill.y + mill.h / 2 - 1.5), w: 1, h: 3, z: 12, color: "#6e4a2c" };
+    g.pieces.push(wheel);
+    /* reeds on the race's bank, top and bottom (the yard's corner shrubs on that side would stand in the water) */
+    for (const [i, y] of [[1, 0.6], [2, rows - 1.6], [3, rows / 2 + 3]]) put({ id: `yard-reeds-${i}`, kind: "shrub", label: worn("a clump of reeds on the millrace's bank", "a tangle of dead reeds on the millrace's bank"), w: 1, h: 1, z: 2, color: "#5d6e3a" }, grid(1, 1, west ? R.x + R.w + 0.6 : R.x - 0.6, y, 1));
+    /* a plank bridge wherever a path crosses the race */
+    for (const [i, pth] of place.yard.paths.entries()) if (overlap(pth, race, -0.05)) g.pieces.push({ id: `yard-bridge-${i + 1}`, kind: "seat", label: "a plank bridge over the millrace", x: r3(Math.max(pth.x, race.x) - 0.1), y: r3(pth.y - 0.1), w: r3(Math.min(pth.x + pth.w, race.x + race.w) - Math.max(pth.x, race.x) + 0.2), h: r3(pth.h + 0.2), z: 0.6, color: "#7a5636", bridge: true });
+  }
+  const door = mill.y + mill.h + 1.4;
+  put({ id: "yard-mill-sacks", kind: "sack", label: worn("sacks of grain waiting by the door", "rotted, split sacks"), w: 1.2, h: 0.8, z: 2, color: "#b09a70" }, [...grid(1.2, 0.8, mill.x + mill.w * 0.7, door, 2), ...grid(1.2, 0.8, mill.x + mill.w * 0.3, door, 2), ...grid(1.2, 0.8, mill.x + mill.w / 2, door + 0.5, Math.max(3, mill.w / 2))]);
+  put({ id: "yard-mill-cart", kind: "cart", label: worn("a farmer's cart loaded with grain sacks", "a broken cart, one wheel off"), w: 1.2, h: 2.4, z: 3, color: "#7a5636" }, grid(1.2, 2.4, mill.x + mill.w * 0.3, door + 1.5, 2.5));
+  return g;
 }
 
 /** A farm's working ground: a well in the farmyard between the house and the barn, a water trough by the barn's great doors, a cart, a

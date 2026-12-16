@@ -9,7 +9,7 @@ export const SQ_FT = 5;
 /** Wall thickness in feet, by kind (render.mjs builds them so; stairs.mjs keeps its laid-on close-ups off them, 0.4.2). */
 export const WALL_T = { outer: 1.4, inner: 0.9 };
 /** Wall height in feet, by kind (render.mjs draws them so). */
-export const WALL_H = { outer: 9, inner: 8 };
+export const WALL_H = { outer: 9, inner: 8, parapet: 3.5 };   /* 0.8.0: a tower's parapet, chest high, seen over (as a low ruin wall, MG-24) */
 /** 0.8.0 (MG-24; Rhea, 2026-12-15, 9:47 AM, "See over the low ones"): a ruin's standing wall drawn lower than this (feet) stops movement
     but is seen over and gives cover; a taller one blocks sight. */
 export const LOW_WALL_FT = 5;
@@ -331,7 +331,7 @@ export function foundryWalls(floor, { px, ox, oy, S, scope, gen, visioner = "pf2
     if (s.type === "window") return { c, move: M.NORMAL, sight: E.NONE, light: E.NORMAL, sound: E.LIMITED, ...f };
     /* 0.8.0 (MG-24): a ruin's standing wall broken off below LOW_WALL_FT stops movement, is seen over and gives standard cover (Visioner's
        coverOverride with provideCover: a wall that blocks only movement gives no cover without it) */
-    if (s.type === "wall" && floor.ruin && wallHeight(floor, s) < LOW_WALL_FT) return { c, move: M.NORMAL, sight: E.NONE, light: E.NONE, sound: E.NONE,
+    if (s.type === "wall" && wallHeight(floor, s) < LOW_WALL_FT) return { c, move: M.NORMAL, sight: E.NONE, light: E.NONE, sound: E.NONE,
       flags: { [scope]: { gen, part: "low" }, [visioner]: { coverOverride: "standard", provideCover: true } } };
     return { c, move: M.NORMAL, sight: E.NORMAL, light: E.NORMAL, sound: E.NORMAL, ...f };
   });
@@ -492,7 +492,9 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     `Repaint this top-down render of ${which} (${place.condition ?? "lived in"}) as a finished, realistic painted fantasy battle map, seen straight from above with no perspective and no tilt.`,
     "Keep the exact layout: every wall, doorway, window and piece stays exactly where it is, at the same size and shape. Straight things stay straight. Stone stays stone and wood stays wood.",
     `WALL THICKNESS IS FIXED: every wall stays exactly as thin as the light grey band in the render. Do not thicken any wall and add no stone footing, ledge or skirting inside or outside it; the floor runs right up to the wall's band. ${rock ? "Walls are dressed grey stone blocks, old and cold, painted inside that band only." : ruin ? "Walls are weathered fieldstone, their timber long rotted away, painted inside that band only; the standing walls are broken off at the top, ragged, with moss and creepers." : "Walls are fieldstone with timber, painted inside that band only."}`,
-    ...(doorWords.length ? [`Doorways (${count(doorWords.length)}): ${doorWords.join("; ")}.`] : []),
+    /* 0.8.0: a big floor's long lists said by where the render shows them, in the short prompt (a great manor's top floor of nine bedrooms
+       went past the bridge's 8,000 characters) */
+    ...(doorWords.length ? [`Doorways (${count(doorWords.length)}): ${short && doorWords.length > 6 ? "each exactly where the render shows a pair of timber posts in a wall" : doorWords.join("; ")}.`] : []),
     ...(gapWords.length ? [`${ruin ? "Empty doorways, their doors rotted away" : "Open archways, with no door"} (${count(gapWords.length)}): ${short && gapWords.length > 3 ? "each exactly where the render shows a gap in a wall" : gapWords.join("; ")}. Each is an empty gap exactly as wide as the render shows, from post to post${rock ? " (the stone jambs in the render)" : ""}; the floor runs through it.`] : []),
     ...(breachWords.length ? [`Breaches, where the wall has fallen down to its broken footing (${breachWords.join("; ")}): a gap over a low line of broken stones exactly where the render shows it, with a few fallen stones beside it; the floor and the ground run through.`] : []),
     ...(stubWords.length ? [`Low broken walls (on ${stubWords.join("; ")}): where the render shows a wall only knee to waist high, it has fallen to a ragged stub of stones with its top broken and fallen stones and weeds along both sides. Paint it exactly as low as the render shows, along the same line.`] : []),
@@ -500,7 +502,7 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
        game draws every door itself, on the wall line, and the painting shows only the doorway (Rhea's card "Foundry draws the doors"). */
     doorWords.length ? `The game draws its own door leaf in every doorway, so paint NO door anywhere: each doorway is an empty gap exactly one floor square wide (a double doorway two), from post to post: the two timber posts in the render mark its ends and the wall runs right up to them. Never paint a doorway wider. A worn stone threshold crosses the wall's thickness and the floor runs through it. Nothing in or around a doorway: no door leaf, open or shut${up || under ? "." : ", and no porch, step or awning; the path outside runs right up to the threshold."}`
       : "There are no doors anywhere: paint no door leaf, open or shut, in any doorway, archway or breach.",
-    wins.length ? `Windows (${count(wins.length)}, each one square wide, ${ruin ? "an empty hole in the wall with no frame and no glass left" : "a wooden frame with glass"}, in the outside walls only): ${winWords.join("; ")}.` : "Windows: none on this floor; paint none.",
+    wins.length ? `Windows (${count(wins.length)}, each one square wide, ${ruin ? "an empty hole in the wall with no frame and no glass left" : "a wooden frame with glass"}, in the outside walls only): ${short && winWords.length > 6 ? "each exactly where the render shows a window frame in an outside wall, and nowhere else" : winWords.join("; ")}.` : "Windows: none on this floor; paint none.",
     `The rooms and everything standing in them, each with the centre of where the render already shows it (percent of the picture from the left edge and from the top edge${short ? ", written (across, down)" : ""}). ${short ? `Every floor is ${FLOOR_WORDS[mainFloor(floor)] ?? mainFloor(floor)} unless a room says otherwise. ` : ""}This is the whole list. Paint each piece once, over its shape in the render, and nowhere else:`,
     ...roomLines,
     ...tails,

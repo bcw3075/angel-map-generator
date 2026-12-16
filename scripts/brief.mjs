@@ -6,11 +6,11 @@
    Node over hundreds of layout numbers. The same brief always gives the same place; the layout number only breaks near-ties.
    Rhea's rule above all (2026-12-06, 11:43 AM): realism. A room is there because that kind of building, for those people, has it. */
 import { furnish } from "./furnish.mjs";
-import { addFloors, carryChimneys, FLOOR_NAMES } from "./floors.mjs";
+import { addFloors, openFloors, carryChimneys, FLOOR_NAMES } from "./floors.mjs";
 import { dressYard } from "./yard.mjs";
 import { ruinPlace, RUIN } from "./ruin.mjs";
 import { cryptFromBrief, cryptShell } from "./crypt.mjs";
-import { siteShell, dressSite, SITES, OUTBUILDINGS } from "./site.mjs";
+import { siteShell, dressSite, SITES, OUTBUILDINGS, partName } from "./site.mjs";
 /* a crypt's words by means, and its ways in (0.7.0; crypt.mjs re-exports them) */
 export const CRYPT_WORDS = { humble: "family tomb", comfortable: "village catacomb", grand: "noble family's crypt" };
 export const ENTRANCES = { house: "A tomb house above it (a chapel when grand)", none: "Just the crypt: steps up to the surface" };
@@ -46,7 +46,25 @@ export const ROOMS = {
   barn:     { zone: "public",   floor: "earth", windows: 0, label: "the barn" },
   loft:     { zone: "private",  floor: "planks", windows: 0, label: "the hayloft" },
   shed:     { zone: "public",   floor: "earth", windows: 0, label: "the shed" },
-  granary:  { zone: "public",   floor: "planks", windows: 0, label: "the granary" }
+  granary:  { zone: "public",   floor: "planks", windows: 0, label: "the granary" },
+  stable:   { zone: "public",   floor: "earth", windows: 0, label: "the stable" },
+  /* 0.8.0, "More buildings": the inn, manor, temple, guard tower and mill (strips as a house's; the tower's and mill's upper floors are one
+     open room each, floors.mjs `openFloors`) */
+  commonroom: { zone: "public", area: [70, 120], min: 7, long: 2.6, floor: "planks", windows: 6, hearth: 2, label: "the common room" },
+  greathall:  { zone: "public", area: [70, 110], min: 7, long: 2, floor: "stone",  windows: 6, hearth: 2.5, label: "the great hall" },
+  dining:     { zone: "public", area: [36, 56],  min: 5, floor: "planks", windows: 5, label: "the dining room" },
+  study:      { zone: "private", area: [20, 30], min: 4, floor: "planks", windows: 4, dead: true, label: "the study" },
+  nave:       { zone: "public", area: [60, 120], min: 6, long: 2.7, floor: "stone", windows: 4, label: "the nave" },
+  sanctuary:  { zone: "service", area: [20, 40], min: 4, long: 3, floor: "stone", windows: 3, label: "the sanctuary" },   /* not a dead end: the vestry opens off it, as off a chancel */
+  vestry:     { zone: "service", area: [12, 20], min: 3, floor: "stone", windows: 2, dead: true, label: "the vestry" },
+  sidechapel: { zone: "service", area: [20, 30], min: 4, floor: "stone", windows: 3, dead: true, label: "a side chapel" },
+  priestroom: { zone: "private", area: [20, 30], min: 4, floor: "planks", windows: 3, dead: true, label: "the priest's room" },
+  guardroom:  { zone: "public", area: [30, 45], min: 5, long: 2.8, floor: "stone", windows: 2, hearth: 2, label: "the guardroom" },
+  bunkroom:   { zone: "private", floor: "planks", windows: 2, label: "the bunk room" },
+  rooftop:    { zone: "public", floor: "stone", windows: 0, label: "the open roof" },
+  millroom:   { zone: "public", area: [42, 64], min: 6, floor: "planks", windows: 2, label: "the meal floor" },
+  stonefloor: { zone: "public", floor: "planks", windows: 2, label: "the stone floor" },
+  binfloor:   { zone: "public", floor: "planks", windows: 1, label: "the bin floor" }
 };
 
 /* ---------- the kinds of building, as data ----------
@@ -79,6 +97,61 @@ export const BUILDINGS = {
       small: { front: ["shop"], back: ["store", { purpose: "bedroom", label: "the shopkeeper's bedroom" }] },
       medium: { front: ["shop"], back: ["store", { purpose: "living", zone: "service", label: "the shopkeeper's main room (kitchen and hearth)" }, { purpose: "bedroom", label: "the shopkeeper's bedroom" }] },
       large: { front: ["shop"], hall: true, back: ["store", { purpose: "living", zone: "service", label: "the shopkeeper's main room (kitchen and hearth)" }, { purpose: "bedroom", label: "the shopkeeper's bedroom" }, "bedroom"] }
+    }
+  },
+  /* 0.8.0, "More buildings". `upper`: [fewest, most] upper floors (an inn's guest rooms are upstairs; a guard tower always stands three
+     storeys, its top an open roof behind a parapet); `cellar`: false where none is built; `open`: the purposes of the upper and top floors
+     when each is one open room (floors.mjs `openFloors`) and the ground rooms its stairs may leave from; `upWord`: what an upper floor's
+     bedrooms are called; `faith`: the dialog's Faith list dresses it (Rhea, 2026-12-15, 9:48 AM: from her faiths' own pages, never typed
+     into this repo) */
+  inn: {
+    label: "Inn (common room, guest rooms, stable)", site: true, upper: [1, 2], upWord: "guest room",
+    words: { humble: "roadside inn", comfortable: "busy coaching inn", grand: "grand town inn" },
+    rooms: { small: "a small inn (common room, kitchen, store, the keeper's room, guest rooms upstairs) and a stable", medium: "an inn with a hallway, a private dining room and guest rooms upstairs, and a stable", large: "a large inn with a hallway, a private dining room, two stores and guest rooms upstairs, and a big stable" },
+    sizes: {
+      small: { front: ["commonroom", "kitchen"], back: ["store", { purpose: "bedroom", label: "the innkeeper's bedroom" }] },
+      medium: { front: ["commonroom", "kitchen"], hall: true, back: ["store", { purpose: "dining", zone: "service", label: "the private dining room" }, { purpose: "bedroom", label: "the innkeeper's bedroom" }] },
+      large: { front: ["commonroom", "kitchen"], hall: true, back: ["store", "store", { purpose: "dining", zone: "service", label: "the private dining room" }, { purpose: "bedroom", label: "the innkeeper's bedroom" }] }
+    }
+  },
+  manor: {
+    label: "Manor (hall, parlour, kitchen wing, stable, garden)", site: true, upper: [1, 2],
+    words: { humble: "modest country manor", comfortable: "country manor", grand: "great manor house" },
+    rooms: { small: "a small manor (great hall, parlour, kitchen, study, store, bedrooms upstairs) and a coach house", medium: "a manor with a dining room and servants' room off a hallway, bedrooms upstairs, a coach house and a walled garden", large: "a great manor with a dining room, study, two servants' rooms off a hallway, bedrooms upstairs, a coach house and a walled garden" },
+    sizes: {
+      small: { front: ["parlour", "greathall"], back: ["kitchen", "store", "study"] },
+      medium: { front: ["parlour", "greathall", "dining"], hall: true, back: ["kitchen", "store", "study", { purpose: "bedroom", label: "the servants' room" }] },
+      large: { front: ["parlour", "greathall", "dining"], hall: true, back: ["kitchen", "store", "study", { purpose: "bedroom", label: "the servants' room" }, { purpose: "bedroom", label: "the servants' room" }] }
+    }
+  },
+  temple: {
+    label: "Temple or chapel", upper: [0, 0], cellar: false, faith: true,
+    words: { humble: "plain stone temple", comfortable: "village temple", grand: "richly built temple" },
+    rooms: { small: "a wayside chapel: a nave and a sanctuary", medium: "a temple: a nave, a sanctuary, a vestry and the priest's room", large: "a great temple: a nave with two side chapels, a sanctuary, a vestry and the priest's room" },
+    sizes: {
+      small: { front: ["nave"], back: ["sanctuary"] },
+      medium: { front: ["nave"], back: ["vestry", "sanctuary", "priestroom"] },
+      large: { front: ["sidechapel", "nave", "sidechapel"], back: ["vestry", "sanctuary", "priestroom"] }
+    }
+  },
+  tower: {
+    label: "Guard tower", upper: [2, 2], cellar: false, open: { upper: "bunkroom", top: "rooftop", from: ["guardroom"] },
+    words: { humble: "timber-floored stone watchtower", comfortable: "stone guard tower", grand: "strong stone guard tower" },
+    rooms: { small: "a guard tower: a guardroom and store below, a bunk room above, an open roof with a parapet", medium: "a guard tower with an armoury and a store behind the guardroom", large: "a big guard tower with an armoury, a store and the captain's room behind the guardroom" },
+    sizes: {
+      small: { front: ["guardroom"], back: [{ purpose: "store", label: "the tower's store" }] },
+      medium: { front: ["guardroom"], back: [{ purpose: "store", label: "the armoury" }, { purpose: "store", label: "the tower's store" }] },
+      large: { front: ["guardroom"], back: [{ purpose: "store", label: "the armoury" }, { purpose: "store", label: "the tower's store" }, { purpose: "bedroom", label: "the captain's room" }] }
+    }
+  },
+  mill: {
+    label: "Mill (water or wind)", site: true, upper: [1, 2], cellar: false, power: true, open: { upper: "stonefloor", top: "binfloor", from: ["millroom"] },
+    words: { humble: "humble village mill", comfortable: "village mill", grand: "great mill" },
+    rooms: { small: "a mill: the meal floor and its store, the stone floor above (a bin floor with two upper floors)", medium: "a mill and the miller's house", large: "a big mill and the miller's house" },
+    sizes: {
+      small: { front: ["millroom"], back: [{ purpose: "store", label: "the meal store" }] },
+      medium: { front: ["millroom"], back: [{ purpose: "store", label: "the meal store" }] },
+      large: { front: ["millroom"], back: [{ purpose: "store", label: "the meal store" }, { purpose: "store", label: "the sack store" }] }
     }
   },
   /* 0.8.0 (site.mjs): several buildings in one yard, each laid out as its own kind; `site` marks it; `rooms` says what each size holds, for
@@ -128,10 +201,20 @@ export function normalBrief(b = {}) {
     out.entrance = Object.hasOwn(ENTRANCES, b.entrance) ? b.entrance : "house"; out.upper = 0; out.cellar = false;
   } else {
     if (CONDITIONS[out.condition].for === "crypt") out.condition = out.condition === "tended" ? "kept" : "abandoned";
+    /* 0.8.0: each kind's own floors (an inn's guest rooms upstairs, a tower's three storeys, no cellar under a temple: its crypt is the
+       crypt kind's), then a ruin's upper floors fell in */
+    const K = BUILDINGS[out.kind];
+    if (K.upper) out.upper = Math.max(K.upper[0], Math.min(K.upper[1], out.upper));
+    if (K.cellar === false) out.cellar = false;
     if (CONDITIONS[out.condition].ruin) out.upper = 0;
+    if (K.power) out.power = b.power === "wind" ? "wind" : "water";
+    /* the temple's faith: an id and its look, read in the dialog from the world's Faith list (never stored in this repo) */
+    if (K.faith && b.faith) { out.faith = String(b.faith).slice(0, 80); out.faithName = String(b.faithName ?? "").slice(0, 80); out.faithLook = String(b.faithLook ?? "").slice(0, 600); }
   }
   return out;
 }
+/** A kind's words for a brief: a mill says water or wind. */
+export const kindWordsOf = brief => { const w = BUILDINGS[brief.kind].words[brief.means]; return brief.power ? w.replace(/mill$/, brief.power === "wind" ? "windmill" : "watermill") : w; };
 
 /* ---------- 1. the rooms' sizes and the strips ---------- */
 /** The room list of a brief, each with its purpose, zone, label, wanted area and strip. */
@@ -148,7 +231,8 @@ function roomList(brief, rand) {
   const grouped = Array.isArray(plan.back[0]);
   const front = plan.front.map(e => make(e, "front")), back = grouped ? plan.back.map(g => g.map(e => make(e, "back"))) : plan.back.map(e => make(e, "back"));
   /* the second bedroom and on are named so: "the second bedroom" */
-  for (const r of [...front, ...back.flat()]) if (r.nth > 1) r.label = r.label.replace(/^the /, `the ${ORD[r.nth] ?? `${r.nth}th `}`);
+  /* (only a room with its purpose's own label: "the armoury" beside "the tower's store" isn't "the second tower's store", 0.8.0) */
+  for (const r of [...front, ...back.flat()]) if (r.nth > 1 && r.label === ROOMS[r.purpose].label) r.label = r.label.replace(/^the /, `the ${ORD[r.nth] ?? `${r.nth}th `}`);
   /* the layout number may mirror the building left to right; a grand front is set symmetric with the main room in the middle */
   if (rand() < 0.5) { front.reverse(); back.reverse(); if (grouped) for (const g of back) g.reverse(); }
   /* a room with a fire sits at an end of its strip, so it has a side wall for the hearth and its chimney, not only the front or back */
@@ -295,7 +379,7 @@ export function shellFromBrief(input) {
   const brief = normalBrief(input);
   if (BUILDINGS[brief.kind].crypt) return Object.assign(cryptShell(brief), cryptNames(brief));
   /* 0.8.0: a site: each building laid out and furnished on its own (as a lone building is), then set down in one yard (site.mjs) */
-  if (BUILDINGS[brief.kind].site) return siteShell(brief, { words: siteNames(brief), ruin: !!CONDITIONS[brief.condition].ruin,
+  if (BUILDINGS[brief.kind].site && !input.alone) return siteShell(brief, { words: siteNames(brief), ruin: !!CONDITIONS[brief.condition].ruin,
     buildOne: b => { const one = carryChimneys(furnish(shellFromBrief(b), { seed: b.seed })); return one; } });
   const rand = rng(hashOf(`${brief.kind}|${brief.size}|${brief.means}|${brief.seed}`));
   const R = roomList(brief, rand), fp = footprint(R, rand);
@@ -363,7 +447,7 @@ export function shellFromBrief(input) {
   /* a second way in for three rooms or more (design rule 5): the back door from a store or kitchen to the yard, on the back or a side wall */
   const real = rooms.filter(r => r.purpose !== "corridor");
   if (real.length >= 3) {
-    const pref = ["store", "kitchen", "living", "corridor"], cands = rooms.filter(r => pref.includes(r.purpose) && r.zone !== "public").sort((a, b) => pref.indexOf(a.purpose) - pref.indexOf(b.purpose));
+    const pref = ["store", "kitchen", "living", "corridor", "priestroom", "vestry"], cands = rooms.filter(r => pref.includes(r.purpose) && r.zone !== "public").sort((a, b) => pref.indexOf(a.purpose) - pref.indexOf(b.purpose));
     let done = false;
     for (const r of cands) { for (const s of outer(r).filter(s => s.side !== "s").sort((a, b) => (b.side === "n") - (a.side === "n"))) {
       const t = spot(ops, s.o, s.l, s.t0, s.t1, 1, 0.5, "door", rand); if (t == null) continue;
@@ -419,27 +503,35 @@ export function shellFromBrief(input) {
   /* the size word only once: a grand shop's words already start "large town..." (test build 2 named one "large large town") */
   /* 0.4.2: a place left for years isn't "well-kept" (seen live: "Abandoned large well-kept general goods shop"), in its name or in the painter's words */
   /* 0.7.0: a ruin is named so ("crumbling ruin of a small village house") */
-  const C = CONDITIONS[brief.condition], size = SIZES[brief.size].toLowerCase(), kindWords = !C.lived ? B.words[brief.means].replace(/^well-kept /, "") : B.words[brief.means];
+  const C = CONDITIONS[brief.condition], size = SIZES[brief.size].toLowerCase(), kindWords = !C.lived ? kindWordsOf(brief).replace(/^well-kept /, "") : kindWordsOf(brief);
   const core = `${kindWords.startsWith(`${size} `) ? "" : `${size} `}${kindWords}`;
   const words = C.ruin ? `${C.ruin} ruin of a ${core}` : `${brief.condition === "abandoned" ? "abandoned " : ""}${core}`;
   /* 0.4.0: the floors are said in the name ("with a cellar and two upper floors") */
   const fl = [brief.cellar ? "a cellar" : "", brief.upper === 1 ? "an upper floor" : brief.upper === 2 ? "two upper floors" : ""].filter(Boolean).join(" and ");
-  const shell = { schema: 2, id: `brief-${brief.kind}-${brief.size}-${brief.means}-${brief.seed}`, name: `${words[0].toUpperCase()}${words.slice(1)}${fl ? ` with ${fl}` : ""} (layout ${brief.seed})`,
-    kind: kindWords, condition: CONDITIONS[brief.condition].words, cols, rows, brief,
+  /* 0.8.0: a temple says whose it is, and the painter gets that faith's look (from her own pages, through the world's Faith list) */
+  const of = brief.faithName ? ` of ${brief.faithName}` : "", look = brief.faithLook ? `, dressed for its faith: ${brief.faithLook}` : "";
+  /* a kind whose floors are its own (an inn's guest rooms, a tower's three storeys) doesn't say them in its name */
+  const flSay = B.upper && B.upper[0] === B.upper[1] ? "" : fl;
+  const shell = { schema: 2, id: `brief-${brief.kind}-${brief.size}-${brief.means}-${brief.seed}${brief.power ? `-${brief.power}` : ""}`, name: `${words[0].toUpperCase()}${words.slice(1)}${of}${flSay ? ` with ${flSay}` : ""} (layout ${brief.seed})`,
+    kind: `${kindWords}${of}${look}`, condition: CONDITIONS[brief.condition].words, cols, rows, brief,
     yard: { ground: "grass", paths }, floors: [{ id: "ground", name: FLOOR_NAMES.ground, elev: 0, height: 10, outside: "yard", rooms, walls, openings: ops.list, pieces: [], lights: [] }] };
   /* the floors' own stream of numbers, so a building's ground floor is laid out the same with or without them */
-  if (brief.upper || brief.cellar) addFloors(shell, brief, { reserved: ops.reserved, rand: rng(hashOf(`${brief.kind}|${brief.size}|${brief.means}|${brief.seed}|floors`)) });
+  const frand = rng(hashOf(`${brief.kind}|${brief.size}|${brief.means}|${brief.seed}|floors`));
+  if (B.open && brief.upper) openFloors(shell, brief, B.open, { reserved: ops.reserved, rand: frand });
+  else if (brief.upper || brief.cellar) addFloors(shell, brief, { reserved: ops.reserved, rand: frand, upWord: B.upWord });
   return shell;
 }
 
 /** A site's name and the painter's words (0.8.0): "Medium prosperous farm: farmhouse, barn and tool shed (layout 1)". */
 function siteNames(brief) {
   const B = BUILDINGS[brief.kind], C = CONDITIONS[brief.condition], size = SIZES[brief.size].toLowerCase();
-  const parts = SITES[brief.kind][brief.size].map(p => (p.kind === "house" ? "farmhouse" : p.out ? OUTBUILDINGS[p.out].short : p.kind));
+  const P = SITES[brief.kind][brief.size], parts = P.map(p => partName(brief.kind, p));
   const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
-  const core = `${size} ${B.words[brief.means]}`, words = C.ruin ? `${C.ruin} ruin of a ${core}` : `${brief.condition === "abandoned" ? "abandoned " : ""}${core}`;
+  const kw = kindWordsOf(brief), core = `${size} ${kw}`, words = C.ruin ? `${C.ruin} ruin of a ${core}` : `${brief.condition === "abandoned" ? "abandoned " : ""}${core}`;
   const fl = [brief.cellar ? "a cellar" : "", brief.upper === 1 ? "an upper floor" : brief.upper === 2 ? "two upper floors" : ""].filter(Boolean).join(" and ");
-  return { name: `${words[0].toUpperCase()}${words.slice(1)}: ${list}${fl ? ` (the farmhouse with ${fl})` : ""} (layout ${brief.seed})`, kind: `${B.words[brief.means]} (${list})`, condition: C.words };
+  /* the floors are the main building's: said in the name unless the kind always has them; a one-building site lists no parts */
+  const own = B.upper && B.upper[0] === B.upper[1], main = P[0].kind === "house" && brief.kind === "farm" ? "farmhouse" : parts[0];
+  return { name: `${words[0].toUpperCase()}${words.slice(1)}${P.length > 1 ? `: ${list}` : ""}${fl && !own ? ` (the ${main} with ${fl})` : ""} (layout ${brief.seed})`, kind: `${kw}${P.length > 1 ? ` (${list})` : ""}`, condition: C.words };
 }
 
 /** A crypt's name and the painter's words (0.7.0). */

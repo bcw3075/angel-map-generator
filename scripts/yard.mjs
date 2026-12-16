@@ -148,6 +148,15 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
       const corners = [[b.x0 - 0.92, b.y1 - 0.8], [b.x1 + 0.12, b.y1 - 0.8], [b.x0 - 0.92, b.y0], [b.x1 + 0.12, b.y0]].sort((p, q) => Math.hypot(p[0] - front.sq.x, p[1] - front.sq.y) - Math.hypot(q[0] - front.sq.x, q[1] - front.sq.y));
       put({ ...barrel, x: corners[0][0], y: corners[0][1] }, corners.slice(1).map(([x, y]) => ({ x, y })));
     }
+    /* 0.8.0: a temple has a stone bench by its door for those who wait; a tower a water barrel for the watch */
+    if (brief.kind === "temple") {
+      const bench = { id: "yard-bench", kind: "seat", label: worn("a worn stone bench beside the temple door", "a cracked stone bench beside the temple door, overgrown with weeds"), ...lie(front.side, 1.6, 0.5), z: 1.5, color: "#8a8478", face: front.side };
+      for (const off of [1.8, -1.8, 2.6, -2.6]) { const at = beside(front, bench.w, bench.h, off); if (put({ ...bench, ...at })) break; }
+    }
+    if (brief.kind === "tower") {
+      const barrel = { id: "yard-water-barrel", kind: "barrel", label: worn("a water barrel for the watch beside the tower door", "a rotted, empty water barrel beside the tower door"), w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" };
+      for (const off of [1.5, -1.5, 2.2, -2.2]) { const at = beside(front, 0.8, 0.8, off); if (put({ ...barrel, ...at })) break; }
+    }
     if (brief.kind === "shop") {
       for (const [i, sgn] of [[1, 1], [2, -1]]) {
         const post = { id: `yard-lantern-${i}`, kind: "lanternpost", label: worn("a lantern on an iron post beside the front door", "a rusted post with a broken, empty lantern beside the front door"), w: 0.35, h: 0.35, z: 7, color: "#2e2e30", lit: kept };   /* lit: drawn with a warm lamp (review 0.5.1 #5) */

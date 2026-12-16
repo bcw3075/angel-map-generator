@@ -19,7 +19,7 @@ const roomsOf = s => [...s.front, ...s.back.flat()].map(roomName).join(", ") + (
 /** The system prompt: the form's choices, each with what it makes, and the answer's shape. Built from the module's own tables. */
 export function describeSystem() {
   /* 0.7.0: a crypt says its rooms in words (it has no strips); 0.8.0: a site its buildings */
-  const kinds = Object.entries(BUILDINGS).map(([k, b]) => `- "${k}": ${b.label}${b.crypt ? " (underground; a family tomb when humble, a village catacomb when comfortable, a noble family's crypt when grand)" : ""}${b.site ? " (several buildings on one map, each one the party can walk into; upper floors and a cellar are the main house's)" : ""}. ${b.site ? "Buildings" : "Rooms"} by size: ${b.crypt || b.site ? Object.entries(b.rooms).map(([s, v]) => `${s}: ${v}`).join("; ") : Object.entries(b.sizes).map(([s, v]) => `${s}: ${roomsOf(v)}`).join("; ")}.`).join("\n");
+  const kinds = Object.entries(BUILDINGS).map(([k, b]) => `- "${k}": ${b.label}${b.crypt ? " (underground; a family tomb when humble, a village catacomb when comfortable, a noble family's crypt when grand)" : ""}${b.site ? " (several buildings on one map, each one the party can walk into; upper floors and a cellar are the main house's)" : ""}. ${b.site ? "Buildings" : "Rooms"} by size: ${b.rooms ? Object.entries(b.rooms).map(([s, v]) => `${s}: ${v}`).join("; ") : Object.entries(b.sizes).map(([s, v]) => `${s}: ${roomsOf(v)}`).join("; ")}.`).join("\n");
   return `You fill in a form that builds one building for a fantasy tabletop game map. A game master describes the building in plain words (speech to text, so words may be misheard). Pick the form's values that best match. You cannot add rooms or anything the form has no choice for.
 
 The form's choices:
@@ -33,7 +33,9 @@ upper: 0, 1 or 2 (upper floors above the ground floor, with bedrooms and storero
 cellar: true or false (a cellar under part of the building, reached by stone steps).
 
 Rules:
-- Pick the kind whose purpose fits best (a forge or blacksmith is "smithy"; a store, trader or general goods is "shop"; a home, cottage or a farmhouse on its own is "house"; a farm, farmstead, homestead or a farmhouse with its barn is "farm").
+- Pick the kind whose purpose fits best (a forge or blacksmith is "smithy"; a store, trader or general goods is "shop"; a home, cottage or a farmhouse on its own is "house"; a farm, farmstead, homestead or a farmhouse with its barn is "farm"; an inn, tavern, alehouse, coaching inn or roadhouse is "inn"; a manor, manor house, hall, mansion or a lord's country house is "manor"; a temple, chapel, church, shrine building or priory is "temple"; a guard tower, watchtower, lookout tower or keep's tower is "tower"; a mill, watermill, windmill or grist mill is "mill").
+- A mill's power: a watermill, a water wheel, a mill by a river or stream is "water"; a windmill or sails is "wind"; with no hint, "water". Leave power out for any other kind.
+- Kinds with their own floors: an inn and a manor have 1 or 2 upper floors (with no hint 1); a mill 1 or 2 (with no hint 1); a guard tower always 2 (its top is an open roof); a temple, a tower and a mill have no cellar. A temple's god or faith is picked on the form by the game master: say in "notes" which faith the words named, if any.
 - Pick the size from how big it sounds or how many rooms are asked for; with no hint, "medium". Means: with no hint, "humble". Condition: with no hint, "kept"; deserted or empty is "abandoned"; shabby, old or run-down but lived in is "worn"; a ruin, ruined, roofless or tumbledown building is "crumbling", and one mostly fallen down to low walls or foundations is "fallen".
 - A crypt, tomb, catacomb, mausoleum, burial vault or barrow is "crypt". Its condition: with no hint "abandoned"; cared for, visited or candle-lit is "tended"; cultists, necromancers, undead, desecrated or haunted is "defiled". Its entrance: under a chapel, a mausoleum or a tomb house, or with no hint, "house"; just the crypt, a hidden way in or steps from the surface is "none". A crypt has no upper floors and no cellar.
 - A ruin's upper floors fell in, so a ruin has upper 0.
@@ -42,7 +44,7 @@ Rules:
 - If the words describe no building at all, answer {"none": "why, in one sentence"}.
 
 Answer with one JSON object and nothing else:
-{"kind": "...", "size": "...", "means": "...", "condition": "...", "entrance": "house", "upper": 0, "cellar": false, "notes": "..."}`;
+{"kind": "...", "size": "...", "means": "...", "condition": "...", "entrance": "house", "upper": 0, "cellar": false, "power": "water", "notes": "..."}`;
 }
 
 /** An answer, checked against the form: `{ values: { kind, size, means, condition, upper, cellar }, notes, unread: [fields] }` or `{ error }`.
@@ -59,6 +61,8 @@ export function readAnswer(a) {
   if (!values.kind) return { error: "Claude's answer named no building the form has." };
   /* 0.7.0: a crypt's way in (only read for a crypt; a building's answer may leave it out) */
   if (BUILDINGS[values.kind].crypt) { const e = String(a.entrance ?? "").trim().toLowerCase(); if (Object.hasOwn(ENTRANCES, e)) values.entrance = e; else unread.push("entrance"); }
+  /* 0.8.0: a mill's power (only read for a mill) */
+  if (BUILDINGS[values.kind].power) { const w = String(a.power ?? "").trim().toLowerCase(); if (w === "water" || w === "wind") values.power = w; else unread.push("power"); }
   return { values, notes: typeof a.notes === "string" ? a.notes.trim().slice(0, 500) : "", unread };
 }
 
