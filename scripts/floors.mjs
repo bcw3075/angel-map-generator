@@ -145,7 +145,7 @@ function landingDoors(rooms, hall, o, blocked, rand) {
 
 /** Windows on an upper or top floor: one square each, outside walls only, by the room's class and the owner's means, never at an end square,
     never on a chimney's stretch (`reserved`). */
-function upperWindows(rooms, means, reserved, doors) {
+function upperWindows(rooms, means, reserved, doors, avoid = new Set()) {   /* avoid: squares a flight stands on (Fable review 7) */
   const out = [];
   const inAny = (x, y) => rooms.some(r => inRect(r, x, y));
   const doorEnds = new Set(doors.flatMap(d => [k2(...d.a), k2(...d.b)]));
@@ -160,7 +160,7 @@ function upperWindows(rooms, means, reserved, doors) {
       { o: "h", l: r.y + r.h, t0: r.x, t1: r.x + r.w, out: t => !inAny(t, r.y + r.h) },
       { o: "v", l: r.x, t0: r.y, t1: r.y + r.h, out: t => !inAny(r.x - 1, t) },
       { o: "v", l: r.x + r.w, t0: r.y, t1: r.y + r.h, out: t => !inAny(r.x + r.w, t) }
-    ].map(s => ({ ...s, free: [...Array(s.t1 - s.t0)].map((_, i) => s.t0 + i).filter(t => (t > s.t0 && t < s.t1 - 1 || (r.purpose === "corridor" && s.t1 - s.t0 === 2)) && s.out(t) && !res(s.o, s.l, t)) })).filter(s => s.free.length);   /* Fable review 5: a landing's light is its end window */
+    ].map(s => ({ ...s, free: [...Array(s.t1 - s.t0)].map((_, i) => s.t0 + i).filter(t => (t > s.t0 && t < s.t1 - 1 || (r.purpose === "corridor" && s.t1 - s.t0 === 2)) && s.out(t) && !res(s.o, s.l, t) && !doorSquares(unit(s.o, s.l, t)).some(k => avoid.has(k))) })).filter(s => s.free.length);   /* Fable review 5: a landing's light is its end window */
     sides.sort((a, b) => b.free.length - a.free.length);
     /* Fable review 6 (a long landing's one window went on its long wall, where the flight then stood, and was taken off): a landing's end walls
        first, where no flight runs */
@@ -205,7 +205,7 @@ export function upperFloor(id, U, o, c0, arrive, leave, { means, purposes, rand,
   if (sideRooms.length >= 4 && !storeAt.size) storeAt.add(order[0]);
   if (purposes === "shop" && !storeAt.size && sideRooms.length >= 2) storeAt.add(order[0]);   /* the shop's stock upstairs */
   let nb = from, ns = 0;   /* Fable review 4: a second floor of guest rooms numbers on from the first's (no two "first guest rooms") */
-  const nb0 = sideRooms.filter(r => !storeAt.has(r)).length, ns0 = storeAt.size;
+  const nb0 = sideRooms.filter(r => !storeAt.has(r)).length;
   const ORD = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth", "twentieth"];
   /* 0.8.0 (Fable review 1): a manor's biggest bedroom on its first upper floor is the master bedchamber */
   const masterAt = master && id === "upper" ? [...sideRooms].filter(r => !storeAt.has(r)).sort((p, q) => q.w * q.h - p.w * p.h)[0] : null;
@@ -219,7 +219,10 @@ export function upperFloor(id, U, o, c0, arrive, leave, { means, purposes, rand,
   /* Fable review 3: a farmhouse's second big upstairs room sleeps the farmhands */
   /* Fable review 4: and in a farmhouse of four bedrooms or more upstairs the biggest of the rest, whatever its size (a large farm's hands) */
   const handsAt = farm && kidsAt ? [...sideRooms].sort((p, q) => q.w * q.h - p.w * p.h).find(r => !storeAt.has(r) && r !== masterAt && r !== kidsAt && (r.w * r.h >= 60 || nb0 >= 4)) : null;
-  const nb1 = nb0 - (masterAt ? 1 : 0) - (kidsAt ? 1 : 0) - (handsAt ? 1 : 0);
+  /* Fable review 7 (a one-cow farm's upstairs of three furnished bedrooms and a children's room): a humble farmhouse sleeps its family in one
+     bedroom upstairs besides the children's; the other rooms are its lofts for apples, wool and seed (storerooms) */
+  if (farm && means === "humble") for (const r of sideRooms.filter(q => !storeAt.has(q) && q !== kidsAt && q !== handsAt && q !== masterAt).sort((p, q) => area(q) - area(p)).slice(1)) storeAt.add(r);
+  const ns0 = storeAt.size, nb1 = sideRooms.filter(r => !storeAt.has(r)).length - (masterAt ? 1 : 0) - (kidsAt ? 1 : 0) - (handsAt ? 1 : 0);
   for (const r of sideRooms) {
     if (r === handsAt) { rooms.push({ id: `${id}-hands`, purpose: "bedroom", kit: "farmhands", zone: "private", label: "the farmhands' room", ...r, floor: "planks" }); continue; }
     if (r === kidsAt) { rooms.push({ id: `${id}-children`, purpose: "bedroom", kit: "children", zone: "private", label: "the children's room", ...r, floor: "planks" }); continue; }
@@ -238,6 +241,17 @@ export function upperFloor(id, U, o, c0, arrive, leave, { means, purposes, rand,
   /* the stairs' squares: none may hold a door's square */
   const blocked = new Set([...arrive.squares, arrive.head, ...(leave ? [...leave.squares, leave.foot] : [])].map(p => k2(...p)));
   const doors = landingDoors(rooms, hall, o, blocked, rand); if (!doors) return null;
+  /* Fable review 7 (a farmhouse's 60-by-30-foot children's room off a landing at the wall): a bedroom ten squares deep or more keeps the
+     near part (about 45 squares) and its far end is a box room, reached through it */
+  for (const r of rooms.filter(q => q.purpose === "bedroom" && !["farmhands", "servants", "masterbed"].includes(q.kit))) {
+    const [t0, t1, s0, s1] = o === "h" ? [r.x, r.x + r.w, r.y, r.y + r.h] : [r.y, r.y + r.h, r.x, r.x + r.w], d = s1 - s0, w = t1 - t0;
+    if (d < 10 || d * w <= 50) continue;
+    const dn = Math.max(5, Math.min(d - 4, Math.floor(45 / w))), after = s0 === c0 + 2, l = after ? s0 + dn : s1 - dn;
+    const near = after ? rect(t0, t1, s0, l) : rect(t0, t1, l, s1), far = after ? rect(t0, t1, l, s1) : rect(t0, t1, s0, l);
+    Object.assign(r, near);
+    rooms.push({ id: `${r.id}-box`, purpose: "store", kit: "linenstore", zone: "service", label: `the box room off ${r.label}`, ...far, floor: "planks" });
+    doors.push({ kind: "door", ...unit(o, l, Math.floor((t0 + t1) / 2)), label: `the door between ${r.label} and its box room` });
+  }
   const windows = upperWindows(rooms, means, reserved, doors);
   return { id, name: FLOOR_NAMES[id], elev: ELEV[id], height: 10, outside: "below", rooms, walls: wallsOf(rooms), openings: [...doors, ...windows], pieces: [], lights: [], ...(roof ? { roofs: [roof] } : {}) };
 }
@@ -444,7 +458,9 @@ export function openFloors(shell, brief, open, { reserved = [], rand }) {
   /* windows on the enclosed upper floors: as an upper floor's, never behind a flight; a guard tower's are arrow slits (Fable review 1):
      one in each face, two in a face seven squares or longer */
   const outer = reserved.filter(z => z.room), slits = brief.kind === "tower";
-  for (const L of floors) if (L.rooms[0].purpose !== "rooftop") L.openings = slits ? slitsOf(U, outer) : upperWindows(L.rooms, brief.means, outer, []);
+  /* Fable review 7 (a windmill's stone floor left two windows when a flight took its third): windows are chosen clear of the flights */
+  const flightSq = new Set([...f1.squares, f1.head, ...(f2 ? [...f2.squares, f2.foot, f2.head] : [])].map(p => k2(...p)));
+  for (const L of floors) if (L.rooms[0].purpose !== "rooftop") L.openings = slits ? slitsOf(U, outer) : upperWindows(L.rooms, brief.means, outer, [], flightSq);
   /* 0.8.0 (Fable review 1): a large tower's captain sleeps upstairs, in a room walled off one end of the bunk room */
   if (capEnd) captainRoom(u1, U, [...f1.squares, f1.head, ...(f2 ? [...f2.squares, f2.foot, f2.head] : [])]);
   shell.stairs = [];

@@ -193,7 +193,9 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
     const away = { n: "s", s: "n", e: "w", w: "e" }[front.side], mid = away === "n" || away === "s" ? (b.x0 + b.x1) / 2 : (b.y0 + b.y1) / 2;
     const behind = (w, h, gap) => [0, 1.5, -1.5, 3, -3, 4.5, -4.5, 6, -6].map(off => away === "n" || away === "s"
       ? { x: mid + off - w / 2, y: away === "s" ? b.y1 + gap : b.y0 - gap - h } : { x: away === "e" ? b.x1 + gap : b.x0 - gap - w, y: mid + off - h / 2 });
-    const privy = { id: "yard-privy", kind: "privy", label: worn("a little wooden privy with a crescent cut in its door", "a rotted, leaning wooden privy"), w: 1.2, h: 1.2, z: 7, color: "#7a5636" };
+    /* Fable review 7: a watch of a medium or large tower shares a two-seat privy */
+    const two = brief.kind === "tower" && brief.size !== "small";
+    const privy = { id: "yard-privy", kind: "privy", label: worn(two ? "a two-seat wooden privy with a crescent cut in its door" : "a little wooden privy with a crescent cut in its door", "a rotted, leaning wooden privy"), w: 1.2, h: 1.2, z: 7, color: "#7a5636" };
     /* behind, then round either side toward the back */
     const side = (w, h, gap) => (away === "n" || away === "s" ? [b.x0 - gap - w, b.x1 + gap].flatMap(x => [0, 1.5, 3].map(k => ({ x, y: away === "n" ? b.y0 + k : b.y1 - h - k })))
       : [b.y0 - gap - h, b.y1 + gap].flatMap(y => [0, 1.5, 3].map(k => ({ y, x: away === "w" ? b.x0 + k : b.x1 - w - k }))));
@@ -229,16 +231,18 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
     /* never stacked up under a window (Fable review 1) */
     const wins = floor.openings.filter(o => o.kind === "window").map(o => { const [x0, y0] = o.a, [x1, y1] = o.b; return { x: Math.min(x0, x1) - 0.5, y: Math.min(y0, y1) - 0.5, w: Math.abs(x1 - x0) + 1, h: Math.abs(y1 - y0) + 1 }; });
     const stump = { id: "yard-stump", kind: "stump", label: worn("a chopping stump with an axe in it", "an old chopping stump, split and mossy"), w: 0.8, h: 0.8, z: 1.5, color: "#7a5a3a" };
+    /* Fable review 7 (a temple's firewood stacked against its privy): a square clear of it */
+    const pvq = pieces.find(q => q.id === "yard-privy"), putClear = (q, opts) => (pvq && overlap(q, pvq, 1) ? null : put(q, opts));
     for (const d of [...backs.filter(x => /kitchen/.test(x.o.label ?? "")), ...backs.filter(x => !/kitchen/.test(x.o.label ?? ""))]) {
       const along = d.side === "n" || d.side === "s", pw = along ? 2 : 0.9, ph = along ? 0.9 : 2;
       let got = null;
-      for (const off of [1.8, -1.8, 2.8, -2.8, 3.8, -3.8, 4.8, -4.8]) { const at = beside(d, pw, ph, off); if (wins.some(w => overlap({ ...at, w: pw, h: ph }, w, 0))) continue; got = put({ ...pile, w: pw, h: ph, ...at }); if (got) { got.off = off; break; } }
+      for (const off of [1.8, -1.8, 2.8, -2.8, 3.8, -3.8, 4.8, -4.8]) { const at = beside(d, pw, ph, off); if (wins.some(w => overlap({ ...at, w: pw, h: ph }, w, 0))) continue; got = putClear({ ...pile, w: pw, h: ph, ...at }); if (got) { got.off = off; break; } }
       /* (a kitchen wall all windows, or a path along it: stacked a step out in the yard beside the door, clear of the panes and beyond the
          path, a square deep, inside its frame on a site: SITE_MARGIN; Fable review 6, no manor had firewood) */
       const qw = along ? 2 : 0.8, qh = along ? 0.8 : 2;
-      if (!got && /kitchen/.test(d.o.label ?? "")) for (const gap of [1.0, 1.15]) { for (const off of [2, -2, 3, -3]) { got = put({ ...pile, w: qw, h: qh, ...beside(d, qw, qh, off, gap) }); if (got) { got.off = off; break; } } if (got) break; }
+      if (!got && /kitchen/.test(d.o.label ?? "")) for (const gap of [1.0, 1.15]) { for (const off of [2, -2, 3, -3]) { got = putClear({ ...pile, w: qw, h: qh, ...beside(d, qw, qh, off, gap) }); if (got) { got.off = off; break; } } if (got) break; }
       /* the stump goes with the woodpile, out from the wall beside it (never alone) */
-      if (got) { const o = got.off; delete got.off; for (const off of [o, o + Math.sign(o), o - Math.sign(o) * 0.6]) if (put({ ...stump, ...beside(d, 0.8, 0.8, off, 1.1) })) break; break; }   /* (1.1 out: inside its frame on a site) */
+      if (got) { const o = got.off; delete got.off; for (const off of [o, o + Math.sign(o), o - Math.sign(o) * 0.6]) if (putClear({ ...stump, ...beside(d, 0.8, 0.8, off, 1.1) })) break; break; }   /* (1.1 out: inside its frame on a site) */
     }
   }
   /* a kitchen garden behind a house of humble or comfortable means: rows of greens in a dug plot, in the back yard */

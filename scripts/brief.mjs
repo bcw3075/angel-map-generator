@@ -144,7 +144,7 @@ export const BUILDINGS = {
     sizes: {
       small: { front: ["nave"], back: ["sanctuary"] },
       medium: { front: [{ purpose: "nave", area: [90, 130] }], back: ["vestry", "sanctuary", "priestroom"] },   /* Fable review 6: never a smaller nave than a wayside chapel's */
-      large: { front: ["sidechapel", "nave", "sidechapel"], back: ["vestry", "sanctuary", "priestroom"] }
+      large: { front: ["sidechapel", { purpose: "nave", area: [128, 160] }, "sidechapel"], back: ["vestry", "sanctuary", "priestroom"] }   /* Fable review 7: the longest nave, not the shortest */
     }
   },
   tower: {
@@ -561,6 +561,9 @@ export function shellFromBrief(input) {
   const outDoor = (r, label, ends, aim = 0.5) => { for (const sd of outer(r).filter(x => (ends ? x.side === "w" || x.side === "e" : x.side !== "s"))) {
     const t = spot(ops, sd.o, sd.l, sd.t0, sd.t1, 1, aim, "door", rand); if (t == null) continue; ops.add(sd.o, sd.l, t, 1, { kind: "door", label }); return true; } return false; };
   if (B0.site && brief.kind === "inn" && hallway) outDoor(hallway, "the yard door at the end of the hallway", true);
+  /* Fable review 7 (a small inn has no hallway: its guests went out through the kitchen or round the back): a yard door in the common
+     room's side wall */
+  else if (B0.site && brief.kind === "inn") { const cr = rooms.find(q => q.purpose === "commonroom"); if (cr) outDoor(cr, "the yard door from the common room", true, 0.25); }
   const priest = rooms.find(q => q.purpose === "priestroom"); if (priest) outDoor(priest, "the priest's own door out", false, 0.15);
   /* a second way in for three rooms or more (design rule 5): the back door from a store or kitchen to the yard, on the back or a side wall */
   /* 0.8.0 (Fable review 1): from the kitchen first (the cook's door to the woodpile and the well), and none from a guard tower (one door) */
@@ -709,6 +712,8 @@ export function placeFromBrief(input, { land = null } = {}) {
     /* 0.4.2: no fresh food in a place left for years (the 0.3.0 abandoned shop's prompt still asked for "a barrel of apples" and "open sacks
        of grain and beans for sale"): the words the painter gets say it has rotted */
     for (const p of f.pieces) { p.label = aged(spoiled(p.label), p.kind); if (p.surface) p.surface = spoiled(p.surface); }
+    /* Fable review 7: the front door aged too, not left as new */
+    for (const o of f.openings ?? []) if (o.kind === "door" && o.front && o.label && !/weathered/.test(o.label)) o.label = `${o.label}, weathered grey, its iron rusted`;
   }
   /* 0.5.1: the yard round it (an abandoned one's pieces broken and overgrown, its lanterns dark); 0.5.2: tied to a spot, it matches
      Survey Sheet's read of the land there (`land`, the place's own size, centred on it) */
@@ -748,6 +753,7 @@ export function aged(label, kind) {
   /* Fable review 6: a looted post's bolts and oil were taken with its arms; its wooden stair and roof hatch rotted */
   if (kind === "crate" && /bolts|arrows|lamp oil/.test(t)) return `${t.replace(/^an? crate of /, "an empty crate that once held ")}, the wood split and mouldy`;
   if (/steep wooden stair/.test(t)) return `${t}, its treads grey and rotten`;
+  if (/lantern hung on an iron bracket/.test(t)) return "a rusted iron bracket on the wall, its lantern long gone";   /* Fable review 7: a hallway's lanterns */
   if (/roof hatch, its heavy trapdoor thrown open/.test(t)) return t.replace(/its heavy trapdoor thrown open/, "its trapdoor rotted and hanging open");
   if (kind === "rack" && /spears|halberds|crossbows|sword|weapons|bills/.test(t)) return `${t}, rusted and cobwebbed`;
   if (kind === "pegs" && /cloaks|coats|aprons/.test(t)) return `${t}, the cloth rotted`;
@@ -757,7 +763,10 @@ export function aged(label, kind) {
   /* Fable review 2: an abandoned tower's banner, its shields and stores; a coach no longer polished */
   if (/flagpole/.test(t)) return "a leaning flagpole, a grey rag of the old banner hanging from it";   /* Fable review 6: not "bare" and hung */
   if (kind === "carriage") return `${t.replace(/, polished/, "")}, its paint peeling and its leather cracked`;
-  if (/painted shields/.test(t)) return `${t.replace(/painted /, "")}, their paint flaked away`;
+  /* Fable review 7 (an abandoned armoury still hung with its shields): looted, a split one left */
+  if (/painted shields/.test(t)) return "a row of bare pegs where shields once hung, one split shield left on them";
+  /* Fable review 7: the stairwell's railing aged with the rest */
+  if (kind === "stairwell") return t.replace(/, with a railing$/, ", its railing broken and hanging");
   if (kind === "crate" && /bolts|arrows|candles|lamp oil/.test(t)) return `${t}, the wood split and mouldy`;
   if (kind === "table" && !/candle/.test(t)) return `${t}, thick with dust`;
   return t;
@@ -791,7 +800,9 @@ function floorProblems(f) {
   for (const r of rooms) {
     if (ROOMS[r.purpose]?.zone !== "corridor" && Math.min(r.w, r.h) < 3) bad.push(`${r.label} is narrower than 3 squares.`);
     if (!aspectOk(r, r.w, r.h)) bad.push(`${r.label} is more than twice as long as it is wide.`);
-    const inside = doors.filter(o => roomsAt(o).length === 2 && roomsAt(o).includes(r));
+    /* (a door into a closet reached only through this room, its box room since Fable review 7, is not a way through) */
+    const inside = doors.filter(o => roomsAt(o).length === 2 && roomsAt(o).includes(r)).filter(o => { const q = roomsAt(o).find(x => x !== r);
+      return doors.filter(d => d !== o && roomsAt(d).includes(q)).length > 0; });
     if (ROOMS[r.purpose]?.dead && inside.length > 1) bad.push(`${r.label} is walked through (${inside.length} inside doors); it should be a dead end.`);
   }
   /* 0.7.0: a ruin's doorways are empty gaps, so its back doorway is a gap */
