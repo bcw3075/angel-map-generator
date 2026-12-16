@@ -125,12 +125,12 @@ async function buildDialog() {
   const left = place.furnished ? [...place.furnished.missed, ...place.furnished.skipped] : [];
   if (left.length) ui.notifications.warn(`Left out of the layout: ${left.join("; ")}.`);
   /* a square painted at 1K gets about 50 pixels up to 22 squares across (design, "The photograph"): say so for a wide building */
-  if (data.paint && size === "1K" && Math.max(place.cols, place.rows) > 22) ui.notifications.info(`This building is ${place.cols} squares wide: the "Painting size" setting at 2K paints it sharper (about 5 cents).`);
-  ui.notifications.info(`Building ${what.toLowerCase()}...`);
+  if (data.paint && size === "1K" && !place.site && Math.max(place.cols, place.rows) > 22) ui.notifications.info(`This building is ${place.cols} squares wide: the "Painting size" setting at 2K paints it sharper (about 5 cents).`);
+  ui.notifications.info(`Building ${what[0].toLowerCase()}${what.slice(1)}...`);
   /* the panel shows the build until the paint ask takes over (progress.mjs) */
   const end = local(what, "Building the 3D model and its photograph, then uploading it");
   let r; try { r = await buildPlace(place, { paint: !!data.paint, size }); end(); } catch (e) { end(e); throw e; }
-  ui.notifications.info(`Built "${r.name}": ${r.floors.length > 1 ? `${r.floors.length} floors, ${r.regions} flights of stairs, ` : ""}${r.walls} walls (${r.furniture?.walls ?? 0} of them round furniture), ${r.lights} lights${r.furniture?.slowSquares ? `, ${r.furniture.slowSquares} squares of furniture to climb over` : ""}.${data.paint ? " The painting is on its way: the panel at the top shows each step until it is done." : ""}`);
+  ui.notifications.info(`Built "${r.name}": ${r.floors.length > 1 ? `${r.floors.length} floors, ${r.regions} ${r.regions === 1 ? "flight" : "flights"} of stairs, ` : ""}${r.walls} walls (${r.furniture?.walls ?? 0} of them round furniture), ${r.lights} lights${r.furniture?.slowSquares ? `, ${r.furniture.slowSquares} squares of furniture to climb over` : ""}.${data.paint ? " The painting is on its way: the panel at the top shows each step until it is done." : ""}`);
 }
 
 /* the dialog's "Fill the form from my words": the reading fills only the choices it read; what the words asked that the form can't do is said */

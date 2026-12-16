@@ -207,9 +207,13 @@ export function siteShell(brief, { buildOne, words, ruin = false }) {
   return place;
 }
 /** A watermill's race (0.8.0): from the map's edge to the mill's outer wall (the side nearer the edge), the map's whole height. */
+/** A watermill race's width in squares. */
+export const RACE_W = 2;
 export function raceBox(place) {
   const mill = place.buildings[0].box, west = mill.x + mill.w / 2 < place.cols / 2;
-  const x0 = west ? 0.3 : mill.x + mill.w, x1 = west ? mill.x : Math.min(place.cols - 0.3, mill.x + mill.w + 3.7);
+  /* two squares wide against the mill's outer wall (test build 3: a race 3.7 squares wide to the map's edge came back from Google as a thin
+     stream with grass where the model had water, so the slow ground and the picture disagreed) */
+  const x0 = west ? mill.x - RACE_W : mill.x + mill.w, x1 = x0 + RACE_W;
   return { x: r3(x0), y: 0, w: r3(x1 - x0), h: place.rows, west };
 }
 
@@ -350,12 +354,12 @@ function millYard(place, g, kept, boxes) {
     /* the outer side: the one nearer the map's edge */
     /* the race runs from the map's edge to the wall (raceBox, kept clear of paths); the wheel stands in it against the wall */
     const R = place.race ?? raceBox(place), west = R.west;
-    const race = { id: "yard-millrace", kind: "race", label: worn("a stone-lined millrace of fast water running past the mill", "a silted, weedy millrace, a trickle of water"), x: R.x, y: 0, w: R.w, h: rows, z: 0.3, color: "#3d6f86" };
+    const race = { id: "yard-millrace", kind: "race", label: worn("a stone-lined millrace exactly two squares wide, brimming with fast blue water, running straight past the mill from the top edge of the map to the bottom", "a silted, weedy millrace two squares wide, stagnant water and mud, running past the mill from the top edge of the map to the bottom"), x: R.x, y: 0, w: R.w, h: rows, z: 0.3, color: "#3d6f86" };
     g.pieces.push(race);
     const wheel = { id: "yard-waterwheel", kind: "waterwheel", label: worn("the great wooden water wheel, turning in the race", "the mill's water wheel, broken paddles, still"), x: r3(west ? mill.x - 1 : mill.x + mill.w), y: r3(mill.y + mill.h / 2 - 1.5), w: 1, h: 3, z: 12, color: "#6e4a2c" };
     g.pieces.push(wheel);
-    /* reeds on the race's bank, top and bottom (the yard's corner shrubs on that side would stand in the water) */
-    for (const [i, y] of [[1, 0.6], [2, rows - 1.6], [3, rows / 2 + 3]]) put({ id: `yard-reeds-${i}`, kind: "shrub", label: worn("a clump of reeds on the millrace's bank", "a tangle of dead reeds on the millrace's bank"), w: 1, h: 1, z: 2, color: "#5d6e3a" }, grid(1, 1, west ? R.x + R.w + 0.6 : R.x - 0.6, y, 1));
+    /* reeds on the race's outer bank, top, middle and bottom */
+    for (const [i, y] of [[1, 0.6], [2, rows - 1.6], [3, rows / 2 + 3]]) put({ id: `yard-reeds-${i}`, kind: "shrub", label: worn("a clump of reeds on the millrace's bank", "a tangle of dead reeds on the millrace's bank"), w: 1, h: 1, z: 2, color: "#5d6e3a" }, grid(1, 1, west ? R.x - 0.6 : R.x + R.w + 0.6, y, 1));
     /* no path crosses the race: it lies between the mill and the map's edge, with nothing beyond it (`sitePaths` keeps out of it) */
   }
   const door = mill.y + mill.h + 1.4;
