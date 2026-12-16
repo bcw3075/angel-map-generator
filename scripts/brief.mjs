@@ -556,10 +556,11 @@ export function shellFromBrief(input) {
   const hallway = rooms.find(q => q.purpose === "corridor");
   for (const [a, b] of [[rooms.find(q => q.purpose === "dining" && !shared(q, kitchen ?? {})), hallway], [kitchen, hallway]])
     if (a && b && shared(a, b) && !linked.has(`${a.id}|${b.id}`)) door(b, a);
-  const outDoor = (r, label, ends) => { for (const sd of outer(r).filter(x => (ends ? x.side === "w" || x.side === "e" : x.side !== "s"))) {
-    const t = spot(ops, sd.o, sd.l, sd.t0, sd.t1, 1, 0.5, "door", rand); if (t == null) continue; ops.add(sd.o, sd.l, t, 1, { kind: "door", label }); return true; } return false; };
+  /* Fable review 5 (the priest's door in the middle of his only free wall left no room for a window): toward one end of the wall */
+  const outDoor = (r, label, ends, aim = 0.5) => { for (const sd of outer(r).filter(x => (ends ? x.side === "w" || x.side === "e" : x.side !== "s"))) {
+    const t = spot(ops, sd.o, sd.l, sd.t0, sd.t1, 1, aim, "door", rand); if (t == null) continue; ops.add(sd.o, sd.l, t, 1, { kind: "door", label }); return true; } return false; };
   if (B0.site && brief.kind === "inn" && hallway) outDoor(hallway, "the yard door at the end of the hallway", true);
-  const priest = rooms.find(q => q.purpose === "priestroom"); if (priest) outDoor(priest, "the priest's own door out");
+  const priest = rooms.find(q => q.purpose === "priestroom"); if (priest) outDoor(priest, "the priest's own door out", false, 0.15);
   /* a second way in for three rooms or more (design rule 5): the back door from a store or kitchen to the yard, on the back or a side wall */
   /* 0.8.0 (Fable review 1): from the kitchen first (the cook's door to the woodpile and the well), and none from a guard tower (one door) */
   const real = rooms.filter(r => r.purpose !== "corridor" && r.purpose !== "entrance");
@@ -719,7 +720,7 @@ export function placeFromBrief(input, { land = null } = {}) {
 export function aged(label, kind) {
   const t = String(label ?? "");
   /* Fable review 3: "an iron brazier of coals for warmth, cold" read both ways; an empty brazier says only that it is cold */
-  if (kind === "brazier" && !/candle/.test(t)) return `${t.replace(/, cold$/, "").replace(/ (stacked with wood|of coals for warmth)/, "")}, cold and empty`.replace(/, cold and empty, cold and empty$/, ", cold and empty");
+  if (kind === "brazier" && !/candle/.test(t)) return `${t.replace(/, cold$/, "").replace(/ (stacked with wood|of coals for warmth|of coals)/, "")}, cold and empty`.replace(/, cold and empty, cold and empty$/, ", cold and empty");
   if (/mouldered|rusted|dried-out|cold and empty|rotted|broken|cracked|, cold$/.test(t)) return t;
   /* Fable review 3: an abandoned tower's stores and papers look left years ago, not kept */
   if (/strongbox/.test(t)) return `${t}, its lid forced and nothing inside`;
@@ -728,17 +729,24 @@ export function aged(label, kind) {
   if (/footlockers/.test(t)) return `${t}, their lids hanging open, empty`;
   if (/cistern/.test(t)) return "a stone cistern, its water gone green and stagnant, the bucket rotted to staves";
   if (/\bchest of (bolts|arrows|tools|nails)/.test(t)) return `${t.replace(/chest of /, "chest of rusted ")}, its lid hanging open`;
+  if (/\bchest of the\b/.test(t)) return `${t}, its lid hanging open, a few mouldered rags inside`;   /* Fable review 5: no "chest of mouldered the captain's things" */
   if (/\bchest of (?!drawers)/.test(t)) return `${t.replace(/chest of /, "chest of mouldered ")}, its lid hanging open`;
   if (/chest of drawers/.test(t)) return `${t}, its drawers hanging open`;
   if (/\bchest\b/.test(t)) return `${t}, its lid hanging open, nothing left inside`;
   /* Fable review 4: "a sturdy bed with a wool blanket, its bedding mouldered away" said both; an abandoned post was looted of its arms */
   if (kind === "bed" || kind === "bunk") return `${t.replace(/ with (a|an|the) [^,]*(blanket|quilt|mattress|cover)[^,]*/, "")}, its bedding mouldered away`;
-  if (kind === "rack" && /spears|halberds|crossbows|sword|weapons|bills/.test(t)) return "an empty weapon rack, one broken spear shaft left in it";
+  /* Fable review 5: each looted rack says what it held (four alike read as one piece copied) */
+  if (kind === "rack" && /spears|halberds|crossbows|sword|weapons|bills|shields/.test(t)) return `${/^an? (tall )?rack (of|with) /.test(t) ? t.replace(/^an? (tall )?rack (of|with) /, "an empty rack that once held ") : t.replace(/^an? /, "an empty ")}, cobwebbed`;
   if (kind === "statue" && /mail|armour|jack/.test(t)) return "an empty armour stand, cobwebbed";
   if ((kind === "stool" || kind === "chair") && !/,/.test(t)) return `${t}, grey with dust`;
+  /* Fable review 5: the guardroom's newer fillers left too */
+  if (kind === "bench" && !/,/.test(t)) return `${t}, grey with dust, one leg split`;
+  if (kind === "crate" && /torches|lantern oil/.test(t)) return `${t.replace(/torches and lantern oil/, "burnt-out torch stubs and dried lamp oil")}, the wood split`;
+  if (kind === "pegs" && /cloak|belt/.test(t)) return `${t.replace(/ with .*$/, "")}, bare but for a mouldered rag`;
   if (kind === "rack" && /spears|halberds|crossbows|sword|weapons|bills/.test(t)) return `${t}, rusted and cobwebbed`;
   if (kind === "pegs" && /mail/.test(t)) return "bare wall pegs, one rotted cloak still hanging";   /* Fable review 4: the mail was taken */
   if (kind === "pegs" && /cloaks|coats|aprons/.test(t)) return `${t}, the cloth rotted`;
+  if (kind === "barrel" && /water against fire/.test(t)) return "an empty, dried-out fire barrel";   /* Fable review 5: no "empty barrel of water" */
   if (kind === "barrel" && /water/.test(t)) return /^(an?|the) /.test(t) ? t.replace(/^an? /, "an empty, dried-out ").replace(/^the /, "the empty, dried-out ") : `empty, dried-out ${t}`;
   if (kind === "statue" && /mail|armour|jack/.test(t)) return `${t}, rusted and cobwebbed`;
   /* Fable review 2: an abandoned tower's banner, its shields and stores; a coach no longer polished */

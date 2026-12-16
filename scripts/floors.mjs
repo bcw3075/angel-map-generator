@@ -159,7 +159,7 @@ function upperWindows(rooms, means, reserved, doors) {
       { o: "h", l: r.y + r.h, t0: r.x, t1: r.x + r.w, out: t => !inAny(t, r.y + r.h) },
       { o: "v", l: r.x, t0: r.y, t1: r.y + r.h, out: t => !inAny(r.x - 1, t) },
       { o: "v", l: r.x + r.w, t0: r.y, t1: r.y + r.h, out: t => !inAny(r.x + r.w, t) }
-    ].map(s => ({ ...s, free: [...Array(s.t1 - s.t0)].map((_, i) => s.t0 + i).filter(t => t > s.t0 && t < s.t1 - 1 && s.out(t) && !res(s.o, s.l, t)) })).filter(s => s.free.length);
+    ].map(s => ({ ...s, free: [...Array(s.t1 - s.t0)].map((_, i) => s.t0 + i).filter(t => (t > s.t0 && t < s.t1 - 1 || (r.purpose === "corridor" && s.t1 - s.t0 === 2)) && s.out(t) && !res(s.o, s.l, t)) })).filter(s => s.free.length);   /* Fable review 5: a landing's light is its end window */
     sides.sort((a, b) => b.free.length - a.free.length);
     for (const s of sides) {
       if (want <= 0) break;

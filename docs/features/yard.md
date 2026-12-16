@@ -19,6 +19,7 @@ The yard: what stands round a building from a brief (by its kind, means and cond
 - **Fable review 2 (0.8.0):** a privy behind a guard tower and behind a temple with a priest's room, and that temple's well.
 - **Fable review 3 (0.8.0):** a temple's privy keeps off the altar's axis, toward the priest's room.
 - **Fable review 4 (0.8.0):** a temple's privy off the sanctuary's axis; the land's trees once per site.
+- **Fable review 5 (0.8.0):** a temple's privy not under the vestry's window.
 
 ## How it works
 - `yardPieces(place, floor, brief)` → `{ pieces, lights }`: each piece is tried at its place and a few others and kept only where it stays on the map, outside the building, off every path, clear of a square and a half before every outside door and of the chimneys and pieces already there; a piece that fits nowhere is left out. A double doorway is measured from its middle. Ids start `yard-`. `dressYard(place)` adds them to the ground floor of a place from a brief (brief.mjs `placeFromBrief`, after the abandoned pass, so an abandoned shop's lanterns get no light).

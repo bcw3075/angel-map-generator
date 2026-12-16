@@ -98,9 +98,9 @@ export const PURPOSES = {
       { id: "writing-table", kind: "desk", label: "a small table with a chair", at: "wall", w: 1.2, h: 0.7, z: 2.5, color: "#8a5e38", chairs: 1, want: { window: "under", far: ["bed", 1] }, surface: "a candle stub, a mending basket and a cup", minArea: 30 }
     ],
     fill: [
-      { kind: "chest", label: "a small chest", w: 0.8, h: 0.6, z: 2, color: "#5e3e22", at: "wall" },
+      { kind: "chest", label: "a small chest", w: 0.8, h: 0.6, z: 2, color: "#5e3e22", at: "wall", once: true },
       { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid },
-      { kind: "bucket", label: "a basket of laundry", w: 0.7, h: 0.7, z: 2, color: "#a08a60" },
+      { kind: "bucket", label: "a basket of laundry", w: 0.7, h: 0.7, z: 2, color: "#a08a60", once: true },
       { kind: "chair", label: "a chair", w: 0.6, h: 0.6, z: 2.5, color: C.mid }
     ]
   },
@@ -343,7 +343,9 @@ export const PURPOSES = {
     fill: [
       { kind: "bales", label: "a few hay bales", w: 1.2, h: 0.8, z: 3, color: "#c8a85a" },
       { kind: "sack", label: "sacks of seed grain", w: 1.0, h: 0.8, z: 2, color: "#b09a70" },
-      { kind: "crate", label: "a crate of old harness", w: 0.8, h: 0.8, z: 2, color: "#8a6a44" }
+      { kind: "crate", label: "a crate of old harness", w: 0.8, h: 0.8, z: 2, color: "#8a6a44", once: true },
+      { kind: "sack", label: "a heap of loose straw", w: 1.2, h: 1.0, z: 1.5, color: "#c8b070" },
+      { kind: "rack", label: "a rack of hay rakes and forks", w: 1.4, h: 0.4, z: 5, color: "#5b4129", at: "wall", once: true }
     ]
   },
   shed: {
@@ -500,8 +502,12 @@ export const PURPOSES = {
     ],
     fill: [
       { kind: "chair", label: "a spare chair", w: 0.6, h: 0.6, z: 3, color: C.mid },
-      { kind: "pegs", label: "a painting in a gilt frame", w: 1.4, h: 0.2, z: 6, color: "#8a6a3a", at: "hung", means: ["comfortable", "grand"] },
-      { kind: "pegs", label: "a plain woven hanging", w: 1.4, h: 0.2, z: 6, color: "#6a5a4a", at: "hung", means: ["humble"] }
+      { kind: "pegs", label: "a painting in a gilt frame", w: 1.4, h: 0.2, z: 6, color: "#8a6a3a", at: "hung", means: ["comfortable", "grand"], once: true },
+      { kind: "pegs", label: "a plain woven hanging", w: 1.4, h: 0.2, z: 6, color: "#6a5a4a", at: "hung", means: ["humble"] },
+      /* Fable review 5: one painting, and other things along the walls */
+      { kind: "pegs", label: "a pair of brass candle sconces", w: 1.2, h: 0.2, z: 6, color: "#8a6a3a", at: "hung", once: true },
+      { kind: "chest", label: "a low cupboard of table linen", w: 1.2, h: 0.5, z: 2.5, color: C.dark, at: "wall", once: true },
+      { kind: "barrel", label: "a small cask of wine on a stand", w: 0.7, h: 0.7, z: 2.5, color: "#5e3a26", once: true }
     ]
   },
   study: {
@@ -539,7 +545,7 @@ export const PURPOSES = {
     fill: [
       { kind: "brazier", label: "a standing iron candle stand", w: 0.6, h: 0.6, z: 5, color: "#2e3033" },
       { kind: "urn", label: "a stone urn", w: 0.6, h: 0.6, z: 3, color: "#7a6e60" },
-      { kind: "statue", label: "a small statue on a plinth", w: 0.7, h: 0.6, z: 5, color: "#8a857c", at: "wall" },
+      { kind: "statue", label: "a small statue on a plinth", w: 0.7, h: 0.6, z: 5, color: "#8a857c", at: "wall", once: true },
       { kind: "bench", label: "a stone bench along the wall", w: 1.6, h: 0.5, z: 1.5, color: "#8a847a", at: "wall" },
       { kind: "chest", label: "an iron-bound alms box", w: 0.5, h: 0.4, z: 2, color: "#5e3e22", at: "corner" },
       /* hung on the side walls, so a side aisle stays clear to walk (0.8.0) */
@@ -558,9 +564,9 @@ export const PURPOSES = {
       { id: "sanct-brazier", kind: "brazier", label: "a standing brazier", at: "corner", w: 0.7, h: 0.7, z: 4, color: "#2e3033", optional: true }
     ],
     fill: [
-      { kind: "urn", label: "a tall urn of incense", w: 0.6, h: 0.6, z: 3, color: "#7a6e60" },
+      { kind: "urn", label: "a tall urn of incense", w: 0.6, h: 0.6, z: 3, color: "#7a6e60", once: true },
       { kind: "brazier", label: "a standing candle stand", w: 0.6, h: 0.6, z: 5, color: "#2e3033" },
-      { kind: "statue", label: "a statue of the faith's saint", w: 0.8, h: 0.6, z: 6, color: "#8a857c", at: "wall" }
+      { kind: "statue", label: "a statue of the faith's saint", w: 0.8, h: 0.6, z: 6, color: "#8a857c", at: "wall", once: true }
     ]
   },
   vestry: {
@@ -864,7 +870,7 @@ export const PURPOSES = {
     ],
     fill: [
       { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid },
-      { kind: "bucket", label: "a basket of mending", w: 0.7, h: 0.7, z: 2, color: "#a08a60" }
+      { kind: "bucket", label: "a basket of mending", w: 0.7, h: 0.7, z: 2, color: "#a08a60", once: true }
     ]
   },
   captain: {
@@ -908,7 +914,6 @@ export const PURPOSES = {
     fill: [
       { kind: "chair", label: "a chair", w: 0.6, h: 0.6, z: 2.5, color: C.mid },
       { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid },
-      { kind: "pegs", label: "a row of wall pegs for a traveller's cloak", w: 1.2, h: 0.2, z: 5, color: C.mid, at: "hung" },
       { kind: "bucket", label: "a chamber pot under a cloth", w: 0.5, h: 0.5, z: 1, color: "#7a6a50" },
       { kind: "chest", label: "a luggage rack for a traveller's pack", w: 1.0, h: 0.5, z: 2, color: C.mid, at: "wall" }
     ]

@@ -17,6 +17,7 @@ Ruins: any building from a brief, crumbling or fallen down, made by wrecking the
 - **Fable review 2 (0.8.0):** a ruined coach is no longer "polished".
 - **Fable review 3 (0.8.0):** a ruin's wreck drops words like "spare" (no "wreck of a spare chair").
 - **Fable review 4 (0.8.0):** a ruin's doorways are named as doorways; a wreck drops its "with ..." words; a wooden yard piece has collapsed.
+- **Fable review 5 (0.8.0):** a ruin's windows are named as empty holes.
 
 ## How it works
 `ruinPlace(place, level, seed)` runs after the building is furnished and its yard dressed (brief.mjs `placeFromBrief`). On each floor it turns doors into `gap` openings (`was: "door"`) and wrecks the pieces. On the ground floor it breaks the outer and inner walls square by square (`RUIN[level]`: how often a breach, a stub or a standing square), never where a standing piece (indoors or out) occupies the squares on either side, never behind masonry; a window beside broken squares falls with them; neighbouring broken squares merge into one opening (`broken: true`). Rubble heaps go near the breaches first, off every doorway's squares, the stairs and every kept piece's clear floor, and within the room's clear-floor share. The floor is then `sparse` (no dead-space check) and `ruin`.

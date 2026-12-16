@@ -203,7 +203,9 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
     /* Fable review 4: the axis is the sanctuary's (its altar window), not the building's middle, and three squares either side of it */
     const sc = floor.rooms.find(r => r.purpose === "sanctuary"), ax = sc ? (away === "n" || away === "s" ? sc.x + sc.w / 2 : sc.y + sc.h / 2) : mid;
     if (pr) { const px = pr.x + pr.w / 2, py = pr.y + pr.h / 2, onAxis = at => (away === "n" || away === "s" ? Math.abs(at.x + 0.6 - ax) : Math.abs(at.y + 0.6 - ax)) < 3.2;
-      ps = ps.filter(at => !onAxis(at)).sort((p, q) => Math.hypot(p.x + 0.6 - px, p.y + 0.6 - py) - Math.hypot(q.x + 0.6 - px, q.y + 0.6 - py)); }
+      const wins = floor.openings.filter(o => o.kind === "window").map(o => [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2]);   /* Fable review 5: not under the vestry's window */
+      const near = (p, q) => Math.hypot(p.x + 0.6 - px, p.y + 0.6 - py) - Math.hypot(q.x + 0.6 - px, q.y + 0.6 - py), off = ps.filter(at => !onAxis(at)).sort(near);
+      ps = [...off.filter(at => wins.every(([wx, wy]) => Math.hypot(at.x + 0.6 - wx, at.y + 0.6 - wy) >= 3)), ...off]; }
     for (const at of ps) if ((pv = put({ ...privy, ...at }))) break;
     if (brief.kind === "temple") {
       const well = { id: "yard-well", kind: "well", label: worn("a stone well with a wooden winch and a bucket", "an old stone well, its winch rotted away"), w: 1.4, h: 1.4, z: 3, color: "#8a847a" };

@@ -49,6 +49,7 @@ export function ruinPlace(place, level, seed = 1) {
   for (const f of place.floors) {
     /* every door is gone: its doorway stands empty (a pair of leaves, two empty squares side by side) */
     /* Fable review 4: named as the empty doorway it is ("the front door" read as a door still standing) */
+    for (const o of f.openings) if (o.kind === "window" && !o.label) o.label = "an empty window hole, its frame and glass long gone";   /* Fable review 5 */
     for (const o of f.openings) if (o.kind === "door") { o.kind = "gap"; o.was = "door"; if (o.label) o.label = `${o.label.replace(/\b(double )?doors\b/, "doorway").replace(/\bdoor\b/, "doorway")}, its door long gone`; }
     wreck(f, R, rand);
     if ((f.elev ?? 0) === 0) breakWalls(f, R, level, rand);
