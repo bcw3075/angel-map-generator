@@ -27,6 +27,7 @@ The furnishing engine: fills a building's rooms with pieces by each room's purpo
 - **Fable review 8 (0.8.0):** `kinds` on a step (an inn's maids' pegs, a manor's livery); a humble hall's and dining room's plain fireplace, plain chairs and no armour; a coach house's hay against any wall.
 - **Fable review 9 (0.8.0):** `plainWords` for a humble manor; candles in staff and children's rooms; a humble barn's ox and cows.
 - **Fable review 10 (0.8.0):** a staff or children's room's candle is its own wall sconce, placed first in storage; a guest room's chamber pot is `once`; a comfortable or grand manor's family bedrooms take finer words (`fineWords`), the servants' room keeping its plain ones.
+- **Fable review 11 (0.8.0):** `fineWords` makes a laundry basket a linen hamper and `plainWords` a tapestry a plain hanging; an inn guest room's second luggage rack is a trunk; a sanctuary's candle stand is a tall iron candlestick.
 
 ## How it works
 - `furnish(shell, { seed })` returns a copy of the place with `pieces` and `lights` filled and `furnished: { seed, missed, skipped }`. Pieces the shell already holds with `keep: true` stay (the smithy's woodpile).

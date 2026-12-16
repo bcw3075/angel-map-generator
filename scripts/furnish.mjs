@@ -598,7 +598,7 @@ export const PURPOSES = {
     ],
     fill: [
       { kind: "urn", label: "a tall urn of incense", w: 0.6, h: 0.6, z: 3, color: "#7a6e60", once: true },
-      { kind: "brazier", label: "a standing candle stand", w: 0.6, h: 0.6, z: 5, color: "#2e3033" },
+      { kind: "brazier", label: "a tall iron candlestick", w: 0.6, h: 0.6, z: 5, color: "#2e3033" },
       { kind: "statue", label: "a statue of the faith's saint", w: 0.8, h: 0.6, z: 6, color: "#8a857c", at: "wall", once: true }
     ]
   },
@@ -961,7 +961,7 @@ export const PURPOSES = {
       { kind: "chair", label: "a chair", w: 0.6, h: 0.6, z: 2.5, color: C.mid, once: true },
       { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid, once: true },   /* Fable review 7: not a room of stools */
       { kind: "bucket", label: "a chamber pot under a cloth", w: 0.5, h: 0.5, z: 1, color: "#7a6a50", once: true },
-      { kind: "chest", label: "a luggage rack for a traveller's pack", w: 1.0, h: 0.5, z: 2, color: C.mid, at: "wall" }
+      { kind: "chest", label: "a small wooden trunk for a guest's things", w: 1.0, h: 0.5, z: 2, color: C.mid, at: "wall" }
     ]
   },
   masterbed: {
@@ -1309,11 +1309,11 @@ export function furnish(shell, { seed = 1 } = {}) {
 /** A humble manor's words (Fable review 9): no carving, no polish, no four-poster. Pure. */
 export function plainWords(t) {
   return String(t).replace("a great curtained four-poster bed", "a sturdy oak bed with wool hangings").replace(/\ba carved\b/g, "a plain").replace(/\ban? tall carved\b/g, "a tall plain")
-    .replace(/\bcarved /g, "").replace(/, polished/g, "");
+    .replace(/\bcarved /g, "").replace(/, polished/g, "").replace("a hanging tapestry", "a plain woven hanging");
 }
 export function fineWords(t) {
   return String(t).replace("a rag rug beside the bed", "a wool rug by the bed").replace("wall pegs with cloaks", "carved pegs with cloaks")
-    .replace(/^a bed$/, "a canopied bed").replace(/^a washstand$/, "a marble washstand");
+    .replace(/^a bed$/, "a canopied bed").replace("a basket of laundry", "a covered linen hamper").replace(/^a washstand$/, "a marble washstand");
 }
 function furnishFloor(place, floor, rand, missed, skipped) {
   Object.defineProperty(floor, "_place", { value: { cols: place.cols, rows: place.rows }, enumerable: false, configurable: true });
