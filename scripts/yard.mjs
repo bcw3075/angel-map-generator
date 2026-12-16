@@ -158,7 +158,9 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
       const winBox = floor.openings.filter(o => o.kind === "window").flatMap(openingSquares);
       for (const off of [-2.2, 2.2, -3, 3, -3.8, 3.8, -4.6, 4.6]) { const at = beside(front, 0.6, 0.6, off, 0.9); if (winBox.some(w => overlap({ ...at, w: 0.6, h: 0.6 }, w, 0))) continue; if (put({ ...bell, ...at })) break; }
       let n = 0;
-      for (const side of [b.x0 - 1.4, b.x1 + 0.6]) for (let y = b.y0 + 0.5; y + 1.6 < b.y1 && n < 8; y += 2.2) for (const dx of [0, side < b.x0 ? -1.2 : 1.2]) {
+      /* Fable review 8: the graves on the side away from the priest's room first, leaving his side for his privy */
+      const prr = floor.rooms.find(r => r.purpose === "priestroom"), sides = prr && prr.x + prr.w / 2 < (b.x0 + b.x1) / 2 ? [b.x1 + 0.6, b.x0 - 1.4] : [b.x0 - 1.4, b.x1 + 0.6];
+      for (const side of sides) for (let y = b.y0 + 0.5; y + 1.6 < b.y1 && n < 8; y += 2.2) for (const dx of [0, side < b.x0 ? -1.2 : 1.2]) {
         if (n >= 8) break;
         if (put({ id: `yard-grave-${n + 1}`, kind: "grave", label: worn("a grave with a weathered headstone", "a sunken grave, its headstone tilted and lichened"), x: side + dx, y, w: 0.8, h: 1.6, z: 2.5, color: "#8a857c" })) n++;
       }
@@ -218,6 +220,9 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
       const wins = floor.openings.filter(o => o.kind === "window").map(o => [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2]);   /* Fable review 5: not under the vestry's window */
       const near = (p, q) => Math.hypot(p.x + 0.6 - px, p.y + 0.6 - py) - Math.hypot(q.x + 0.6 - px, q.y + 0.6 - py), off = ps.filter(at => !onAxis(at)).sort(near);
       ps = [...off.filter(at => wins.every(([wx, wy]) => Math.hypot(at.x + 0.6 - wx, at.y + 0.6 - wy) >= 3)), ...off]; }
+    /* Fable review 8 (a temple's privy at the head of the grave rows): three squares clear of every grave first */
+    const graves = pieces.filter(q => q.kind === "grave"), byGraves = at => graves.every(g => !overlap({ x: at.x, y: at.y, w: 1.2, h: 1.2 }, g, 3));
+    ps = [...ps.filter(byGraves), ...ps.filter(at => !byGraves(at))];
     for (const at of ps) if ((pv = put({ ...privy, ...at }))) break;
     if (brief.kind === "temple") {
       const well = { id: "yard-well", kind: "well", label: worn("a stone well with a wooden winch and a bucket", "an old stone well, its winch rotted away"), w: 1.4, h: 1.4, z: 3, color: "#8a847a" };
@@ -241,6 +246,15 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
          path, a square deep, inside its frame on a site: SITE_MARGIN; Fable review 6, no manor had firewood) */
       const qw = along ? 2 : 0.8, qh = along ? 0.8 : 2;
       if (!got && /kitchen/.test(d.o.label ?? "")) for (const gap of [1.0, 1.15]) { for (const off of [2, -2, 3, -3]) { got = putClear({ ...pile, w: qw, h: qh, ...beside(d, qw, qh, off, gap) }); if (got) { got.off = off; break; } } if (got) break; }
+      /* Fable review 8 (a humble miller's house with no firewood: its short back wall a window and a path): against a side wall without a
+         window, nearest the back */
+      if (!got && d === backs[backs.length - 1] && !pieces.some(q => q.id === "yard-woodpile")) {
+        const back = d.side, spots = [];
+        for (const x of [b.x0 - 0.12 - 0.9, b.x1 + 0.12]) for (let k = 0.3; k + 2 <= b.y1 - b.y0 - 0.3; k += 0.5) spots.push({ x, y: back === "s" ? b.y1 - 2 - k : b.y0 + k, w: 0.9, h: 2 });
+        for (const y of [b.y0 - 0.12 - 0.9, b.y1 + 0.12]) for (let k = 0.3; k + 2 <= b.x1 - b.x0 - 0.3; k += 0.5) spots.push({ y, x: back === "e" ? b.x1 - 2 - k : b.x0 + k, w: 2, h: 0.9 });
+        for (const at of spots.filter(at => !wins.some(w => overlap(at, w, 0.3)))) { got = putClear({ ...pile, ...at }); if (got) break; }
+        if (got) { for (const [dx, dy] of [[0, -1.1], [0, 2.3], [-1.1, 0], [got.w + 0.3, 0], [1.2, -1.1], [0, got.h + 0.3]]) if (putClear({ ...stump, x: got.x + dx, y: got.y + dy })) break; break; }
+      }
       /* the stump goes with the woodpile, out from the wall beside it (never alone) */
       if (got) { const o = got.off; delete got.off; for (const off of [o, o + Math.sign(o), o - Math.sign(o) * 0.6]) if (putClear({ ...stump, ...beside(d, 0.8, 0.8, off, 1.1) })) break; break; }   /* (1.1 out: inside its frame on a site) */
     }

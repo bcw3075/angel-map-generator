@@ -372,7 +372,10 @@ function wellAndPrivy(place, g, kept, boxes) {
     return !boxes.some(b => overlap(r, b, 1)) && !g.pieces.some(q => (/^yard-hedge-|woodpile|stump/.test(q.id ?? "") || q.kind === "woodpile") && overlap(r, q, 1)); };
   /* (the miller's household's privy nearer his house than the mill first, then the band, then the square of ground round it) */
   const millSide = sp => home && Math.hypot(sp.x + 0.6 - home.box.x - home.box.w / 2, sp.y + 0.6 - home.box.y - home.box.h / 2) >= Math.hypot(sp.x + 0.6 - place.buildings[0].box.x - place.buildings[0].box.w / 2, sp.y + 0.6 - place.buildings[0].box.y - place.buildings[0].box.h / 2);
-  const key = sp => (millSide(sp) ? 10 : 0) + (manor ? 2 * band(sp) : 0) + (roomy(sp) ? 0 : 1);
+  /* Fable review 8 (a farm's privy in the map's far corner, fifteen squares from the house: round 7's square of ground had outranked the
+     nearness): anywhere's privy within twelve squares of its back door first, roomy or not (an inn's nearest the guests' yard door, three squares nearer outranking a square of ground) */
+  const key = sp => (millSide(sp) ? 100 : 0) + (manor ? 2 * band(sp) : (yd ? Math.hypot(sp.x + pw / 2 - yd.sq[0] - 0.5, sp.y + 0.6 - yd.sq[1] - 0.5) / 3 : Math.hypot(sp.x + pw / 2 - bx, sp.y + 0.6 - by) > 12 ? 2 : 0)) + (roomy(sp) ? 0 : 1) + (touching(sp) ? 1.5 : 0);
+  const touching = sp => g.pieces.some(q => (/^yard-hedge-|woodpile|stump/.test(q.id ?? "") || q.kind === "woodpile") && overlap({ x: sp.x, y: sp.y, w: pw, h: 1.2 }, q, 0.5));
   const privySpots = () =>
     [...byYard, ...near.filter(sp => sp.d >= 2.5).sort((p, q) => p.d - q.d), ...grid(1.2, 1.2, corner, m.y - 1.5, 3), ...grid(1.2, 1.2, corner, m.y + 1.5, 4), ...grid(1.2, 1.2, cols - 2, 2, 3), ...grid(1.2, 1.2, 2, 2, 3),
       /* Fable review 2: a tight map (a windmill and its house) still finds a corner for it, behind any of its buildings or at the map's edge */

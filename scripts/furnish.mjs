@@ -429,7 +429,8 @@ export const PURPOSES = {
       /* Fable review 7 (coach houses with no feed, hay or harness): those before the extra stalls take the walls, as a stable's */
       { id: "coach-tack", kind: "rack", label: "a rack of saddles, bridles and harness", at: "wall", w: 1.6, h: 0.4, z: 5.5, color: "#5b4129", want: { window: "away" } },
       { id: "coach-bin", kind: "bin", label: "a feed bin of oats", at: "wall", w: 1.4, h: 0.8, z: 3, color: "#7a5a3a", want: { near: ["stall-1", 2] } },
-      { id: "coach-hay", kind: "hay", label: "a stack of hay for the horses", at: "corner", w: 1.2, h: 1.2, z: 5, color: "#c8a85a", optional: true },
+      /* Fable review 8 (a small manor's coach house with no hay: the groom's cot and the coach took the corners): against any wall */
+      { id: "coach-hay", kind: "hay", label: "a stack of hay for the horses", at: "wall", w: 1.2, h: 1.2, z: 5, color: "#c8a85a", optional: true },
       { id: "stall-3", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-2", 0.1] }, optional: true },
       /* 0.8.0 (Fable review 1): an inn's stable holds about half as many horses as it has guest beds, at least four; as many stalls as
          the walls take */
@@ -484,12 +485,16 @@ export const PURPOSES = {
   },
   greathall: {
     anchor: [
-      { id: "hearth", kind: "hearth", label: "a great carved stone fireplace", at: "wall", w: 3, h: 0.9, z: 5, color: C.stone, want: { outside: true, window: "away", door: "away", centred: true }, glow: "#ff8a20",
+      { id: "hearth", kind: "hearth", label: "a great carved stone fireplace", at: "wall", w: 3, h: 0.9, z: 5, color: C.stone, want: { outside: true, window: "away", door: "away", centred: true }, means: ["comfortable", "grand"], glow: "#ff8a20",
+        chimney: { label: "the hall's great stone chimney", w: 1.8, h: 1, z: 22, color: "#6b5a50" }, light: { kind: "hearth", bright: 20, dim: 40, color: "#ff8a20", at: "mouth" } },
+      /* Fable review 8: a humble hall's fire is plain stone, uncarved */
+      { id: "hearth", kind: "hearth", label: "a great plain stone fireplace", at: "wall", w: 3, h: 0.9, z: 5, color: C.stone, want: { outside: true, window: "away", door: "away", centred: true }, means: ["humble"], glow: "#ff8a20",
         chimney: { label: "the hall's great stone chimney", w: 1.8, h: 1, z: 22, color: "#6b5a50" }, light: { kind: "hearth", bright: 20, dim: 40, color: "#ff8a20", at: "mouth" } }
     ],
     groups: [
       { id: "rug", kind: "rug", label: "a great woven rug before the fire", at: "front", of: "hearth", w: 3.2, h: 2, z: 0.05, color: C.cloth },
-      { id: "high-table", kind: "table", label: "a long oak feasting table with carved chairs", at: "free", w: 5, h: 1.6, z: 2.5, color: "#7a5434", want: { middle: true, far: ["hearth", 2] }, surface: "silver candlesticks, a cloth and a bowl of fruit", chairs: 10, candle: true },
+      { id: "high-table", kind: "table", label: "a long oak feasting table with carved chairs", at: "free", w: 5, h: 1.6, z: 2.5, color: "#7a5434", want: { middle: true, far: ["hearth", 2] }, surface: "silver candlesticks, a cloth and a bowl of fruit", chairs: 10, candle: true , means: ["comfortable", "grand"] },
+      { id: "high-table", kind: "table", label: "a long oak table with plain chairs", at: "free", w: 5, h: 1.6, z: 2.5, color: "#7a5434", want: { middle: true, far: ["hearth", 2] }, surface: "silver candlesticks, a cloth and a bowl of fruit", chairs: 10, candle: true , means: ["humble"] },
       { id: "armchair", kind: "chair", label: "a high-backed chair by the fire", at: "free", w: 0.8, h: 0.8, z: 3.5, color: "#7a4a3a", want: { near: ["hearth", 1.4] } }
     ],
     storage: [
@@ -497,11 +502,12 @@ export const PURPOSES = {
       { id: "banner", kind: "pegs", label: "a hanging banner of the family's arms", at: "hung", w: 1.8, h: 0.2, z: 7, color: "#6a3a3a", want: { far: ["dresser", 2] } }
     ],
     middle: [
-      { id: "suit", kind: "statue", label: "a suit of armour on a stand", at: "corner", w: 0.8, h: 0.8, z: 6, color: "#7d7f84", minArea: 80 },
+      { id: "suit", kind: "statue", label: "a suit of armour on a stand", at: "corner", w: 0.8, h: 0.8, z: 6, color: "#7d7f84", minArea: 80, means: ["comfortable", "grand"] },   /* Fable review 8: not in a humble hall */
       { id: "chest", kind: "chest", label: "a great iron-bound chest", at: "wall", w: 1.4, h: 0.8, z: 2.5, color: "#5e3e22", minArea: 70 }
     ],
     fill: [
-      { kind: "chair", label: "a carved chair", w: 0.7, h: 0.7, z: 3, color: "#7a4a3a" },
+      { kind: "chair", label: "a carved chair", w: 0.7, h: 0.7, z: 3, color: "#7a4a3a", means: ["comfortable", "grand"] },
+      { kind: "chair", label: "a plain oak chair", w: 0.7, h: 0.7, z: 3, color: "#7a4a3a", means: ["humble"] },
       { kind: "pegs", label: "a hanging tapestry", w: 1.6, h: 0.2, z: 6, color: "#6a4a5a", at: "hung" }
     ]
   },
@@ -511,7 +517,9 @@ export const PURPOSES = {
     ],
     groups: [
       /* Fable review 7 (no fire in a manor's dining room or study, nor an inn's private dining room): a fireplace on an outside wall where one is free */
-      { id: "hearth", kind: "hearth", label: "a carved stone fireplace", at: "wall", w: 1.6, h: 0.7, z: 4, color: C.stone, want: { outside: true, window: "away", door: "away", centred: true }, glow: "#ff8a20", optional: true,
+      { id: "hearth", kind: "hearth", label: "a carved stone fireplace", at: "wall", w: 1.6, h: 0.7, z: 4, color: C.stone, want: { outside: true, window: "away", door: "away", centred: true }, glow: "#ff8a20", optional: true, means: ["comfortable", "grand"],
+        chimney: { label: "the dining room's chimney", w: 1.2, h: 0.8, z: 16, color: "#6b5a50" }, light: { kind: "hearth", bright: 10, dim: 20, color: "#ff8a20", at: "mouth" } },
+      { id: "hearth", kind: "hearth", label: "a plain stone fireplace", at: "wall", w: 1.6, h: 0.7, z: 4, color: C.stone, want: { outside: true, window: "away", door: "away", centred: true }, glow: "#ff8a20", optional: true, means: ["humble"],
         chimney: { label: "the dining room's chimney", w: 1.2, h: 0.8, z: 16, color: "#6b5a50" }, light: { kind: "hearth", bright: 10, dim: 20, color: "#ff8a20", at: "mouth" } }
     ],
     storage: [
@@ -889,7 +897,9 @@ export const PURPOSES = {
     ],
     storage: [
       { id: "sv-chest", kind: "chest", label: "a shared chest of plain clothes", at: "wall", w: 1, h: 0.6, z: 2, color: "#5e3e22" },
-      { id: "sv-pegs", kind: "pegs", label: "pegs with aprons and livery coats", at: "hung", w: 1.4, h: 0.2, z: 5, color: "#4f5a3a", means: ["comfortable", "grand"] },
+      { id: "sv-pegs", kind: "pegs", label: "pegs with aprons and livery coats", at: "hung", w: 1.4, h: 0.2, z: 5, color: "#4f5a3a", means: ["comfortable", "grand"], kinds: ["manor", "house"] },
+      /* Fable review 8: an inn's maids wear aprons and caps, not a manor's livery */
+      { id: "sv-pegs", kind: "pegs", label: "pegs with aprons, caps and work dresses", at: "hung", w: 1.4, h: 0.2, z: 5, color: "#4f5a3a", means: ["comfortable", "grand"], kinds: ["inn"] },
       /* Fable review 7: no livery at a humble roadside inn */
       { id: "sv-pegs", kind: "pegs", label: "pegs with aprons and plain work dresses", at: "hung", w: 1.4, h: 0.2, z: 5, color: "#4f5a3a", means: ["humble"] },
       { id: "sv-wash", kind: "washstand", label: "a plain washstand", at: "wall", w: 0.8, h: 0.6, z: 3, color: "#7a5a3a", want: { window: "under" }, surface: "a chipped basin and a jug" }
@@ -1297,7 +1307,7 @@ function furnishFloor(place, floor, rand, missed, skipped) {
     placed.push(...got); return got[0]; };
   /* 0.8.0 (Fable review 1): a room's own kit (`kit`: an armoury, a meal store, a servants' room) before its purpose's, and a step may be
      for some means only (`means`: a humble dining room has no china cabinet) */
-  const means = place.brief?.means, rooms = floor.rooms.filter(r => kitOf(r)), stepsOf0 = renamer(rooms), forMeans = s => (!s.means || !means || s.means.includes(means)) && (!s.sites || s.sites.includes(place.brief?.site ?? "farm"));   /* Fable review 7: a shed by its site */
+  const means = place.brief?.means, rooms = floor.rooms.filter(r => kitOf(r)), stepsOf0 = renamer(rooms), forMeans = s => (!s.means || !means || s.means.includes(means)) && (!s.sites || s.sites.includes(place.brief?.site ?? "farm")) && (!s.kinds || s.kinds.includes(place.brief?.kind));   /* Fable review 7: a shed by its site */
   const stepsOf = (r, pass) => stepsOf0(r, pass).filter(forMeans);
   /* 1. the anchors, 2. the use groups, 3. storage along the walls left: room by room within each pass, so every room's anchor goes first */
   const passes = list => { for (const pass of list) for (const r of rooms) for (const step of stepsOf(r, pass)) {

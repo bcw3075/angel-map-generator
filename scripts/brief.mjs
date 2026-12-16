@@ -21,7 +21,7 @@ export const ENTRANCES = { house: "A tomb house above it (a chapel when grand)",
    area: squares, the low and high end of the range. Larger than the community maps' measured rooms (bedroom 3x3 to 4x4, kitchen about 5x5,
    shop floor about 8x6), because a battle map keeps two fifths of each room clear for a fight and the furnishing still needs its pieces'
    clear floor (0.2.0's three fixed buildings, which Rhea judged, have bedrooms of 30 squares and main rooms of 60 to 90).
-   min: the narrowest side. windows: per 100 squares (0 none). hearth: the width of the fire's wall kept free of windows and doors.
+   min: the narrowest side. windows: per 100 squares (0 none). hearth: the width of the fire's wall kept free of windows and doors. fire: the same for a room whose fireplace may be left out (it doesn't move the room).
    long: the most a room may be longer than wide (2 when not given; a shop floor runs along the street, as 0.2.0's 16 x 6 shop does).
    dead: a dead end (one inside door only; a store may also have the back door). */
 export const ROOMS = {
@@ -52,8 +52,8 @@ export const ROOMS = {
      open room each, floors.mjs `openFloors`) */
   commonroom: { zone: "public", area: [70, 120], min: 7, long: 2.6, floor: "planks", windows: 6, hearth: 2, label: "the common room" },
   greathall:  { zone: "public", area: [70, 110], min: 7, long: 2, floor: "stone",  windows: 6, hearth: 2.5, label: "the great hall" },
-  dining:     { zone: "public", area: [36, 56],  min: 5, floor: "planks", windows: 5, label: "the dining room" },
-  study:      { zone: "private", area: [20, 30], min: 4, floor: "planks", windows: 4, dead: true, label: "the study" },
+  dining:     { zone: "public", area: [36, 56],  min: 5, floor: "planks", windows: 5, fire: 1.6, label: "the dining room" },
+  study:      { zone: "private", area: [20, 30], min: 4, floor: "planks", windows: 4, fire: 1.6, dead: true, label: "the study" },
   nave:       { zone: "public", area: [60, 120], min: 6, long: 2.7, floor: "stone", windows: 6, label: "the nave" },   /* Fable review 2: tall windows down both side walls */
   sanctuary:  { zone: "service", area: [20, 40], min: 4, long: 3, floor: "stone", windows: 3, label: "the sanctuary" },   /* not a dead end: the vestry opens off it, as off a chancel */
   vestry:     { zone: "service", area: [12, 20], min: 3, floor: "stone", windows: 2, dead: true, label: "the vestry" },
@@ -492,7 +492,9 @@ export function shellFromBrief(input) {
      wall, leaving the side wall for its door out to the yard */
   const front = r => r.purpose === "kitchen" && B0.entry && !outer(r).some(x => x.side === "n") && outer(r).some(x => x.side === "s");
   for (const r of rooms) {
-    const hw = ROOMS[r.purpose].hearth; if (!hw) continue;
+    /* Fable review 8 (a grand inn's private dining room with every outside square a window, and no fireplace): `fire`, a fire's wall kept
+       free like `hearth`'s, without moving the room in its strip */
+    const hw = ROOMS[r.purpose].hearth ?? ROOMS[r.purpose].fire; if (!hw) continue;
     /* one number drawn per side before sorting, so the sort takes the same numbers from the layout's stream in every browser (review) */
     const need = Math.ceil(hw) + (front(r) ? 1 : 2), cand = outer(r).filter(s => s.t1 - s.t0 >= need + 1).map(s => ({ ...s, tie: rand() }))
       .sort((a, b) => (front(r) ? (b.side === "s") - (a.side === "s") : (a.side === "s") - (b.side === "s")) || (b.t1 - b.t0) - (a.t1 - a.t0) || a.tie - b.tie);

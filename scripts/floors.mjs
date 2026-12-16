@@ -184,7 +184,7 @@ function upperWindows(rooms, means, reserved, doors, avoid = new Set()) {   /* a
 }
 
 /** Lays out one upper floor on footprint U with its landing band (o, c0) and the stairs that arrive (`arrive`) and leave (`leave`). */
-export function upperFloor(id, U, o, c0, arrive, leave, { means, purposes, rand, reserved, roof, upWord, upKit, master, farm, staff, from = 0 }) {
+export function upperFloor(id, U, o, c0, arrive, leave, { means, purposes, rand, reserved, roof, upWord, upKit, master, farm, staff, from = 0, frontAt }) {
   const [a0, a1, u0, u1] = o === "h" ? [U.x, U.x + U.w, U.y, U.y + U.h] : [U.y, U.y + U.h, U.x, U.x + U.w];
   const rect = (t0, t1, s0, s1) => (o === "h" ? { x: t0, y: s0, w: t1 - t0, h: s1 - s0 } : { x: s0, y: t0, w: s1 - s0, h: t1 - t0 });
   const hall = { id: id === "top" ? "top-landing" : "landing", purpose: "corridor", zone: "corridor", label: id === "top" ? "the top landing" : "the landing", ...rect(a0, a1, c0, c0 + 2), floor: "planks" };
@@ -202,7 +202,10 @@ export function upperFloor(id, U, o, c0, arrive, leave, { means, purposes, rand,
   const small = r => r.w * r.h < 20 || Math.min(r.w, r.h) < 4;
   const order = [...sideRooms].sort((p, q) => p.w * p.h - q.w * q.h);
   const storeAt = new Set(sideRooms.filter(small));
-  if (sideRooms.length >= 4 && !storeAt.size) storeAt.add(order[0]);
+  /* Fable review 8 (a large manor's lumber room in the middle of the front, over the hall): of the smallest rooms, the one farthest from
+     the front door below, on the back row */
+  const away = r => (frontAt ? Math.hypot(r.x + r.w / 2 - frontAt[0], r.y + r.h / 2 - frontAt[1]) : 0);
+  if (sideRooms.length >= 4 && !storeAt.size) storeAt.add(order.filter(r => r.w * r.h <= order[0].w * order[0].h * 1.25).sort((p, q) => away(q) - away(p))[0]);
   if (purposes === "shop" && !storeAt.size && sideRooms.length >= 2) storeAt.add(order[0]);   /* the shop's stock upstairs */
   let nb = from, ns = 0;   /* Fable review 4: a second floor of guest rooms numbers on from the first's (no two "first guest rooms") */
   const nb0 = sideRooms.filter(r => !storeAt.has(r)).length;
@@ -308,7 +311,7 @@ export function addFloors(shell, brief, { reserved = [], rand, upWord, upFrom, u
           }
           f2 = opts.sort((a, b) => a.s - b.s)[0]?.g; if (!f2) continue;
         }
-        const ctx = { means: brief.means, purposes: brief.kind, rand, reserved: outer, roof, upWord, upKit, master, farm: brief.farm, staff: master && !ground.rooms.some(r => r.kit === "servants") };
+        const ctx = { means: brief.means, purposes: brief.kind, rand, reserved: outer, roof, upWord, upKit, master, farm: brief.farm, staff: master && !ground.rooms.some(r => r.kit === "servants"), frontAt: (fd0 => fd0 && [(fd0.a[0] + fd0.b[0]) / 2, (fd0.a[1] + fd0.b[1]) / 2])(ground.openings.find(op => op.kind === "door" && op.front)) };
         const u1 = upperFloor("upper", U, o, c0, f, f2, ctx); if (!u1) continue;
         floors.push(u1);
         /* the top floor looks down on the workshop's roof two storeys below, not one (review 6) */
