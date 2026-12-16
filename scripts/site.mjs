@@ -563,20 +563,21 @@ function farmYard(place, g, kept, boxes) {
     const front = { x: barn.x + barn.w / 2, y: barn.y + barn.h };
     put({ id: "yard-trough", kind: "trough", label: worn("a long stone water trough for the beasts", "a dry, cracked stone trough"), w: 0.8, h: 1.8, z: 2, color: "#6f6a62", face: barn.x > house.x ? "w" : "e" },
       grid(0.8, 1.8, barn.x > house.x ? barn.x - 1.2 : barn.x + barn.w + 1.2, barn.y + barn.h - 2.5));
+    /* Fable review 9 (the muck heap dead centre before the barn's cart-wide back doors): to one side of them, three squares of way kept
+       clear; review 10 (a pigsty and a hay stack there too): the cart, the hay and the sty as well */
+    const bdoors = g.openings.filter(o => o.kind === "door" && o.bld === "barn"), offDoors = (w, h) => sp => bdoors.every(o => {
+      const x0 = Math.min(o.a[0], o.b[0]) - 0.6, x1 = Math.max(o.a[0], o.b[0]) + 0.6, y0 = Math.min(o.a[1], o.b[1]) - 0.6, y1 = Math.max(o.a[1], o.b[1]) + 0.6, hz = o.a[1] === o.b[1];
+      return !overlap({ x: sp.x, y: sp.y, w, h }, hz ? { x: x0, y: y0 - 3, w: x1 - x0, h: y1 - y0 + 6 } : { x: x0 - 3, y: y0, w: x1 - x0 + 6, h: y1 - y0 }, 0); });
     put({ id: "yard-cart", kind: "cart", label: worn("a farm cart, its shafts down", "a broken farm cart, one wheel off"), w: 1.2, h: 2.4, z: 3, color: "#7a5636" }, [...grid(1.2, 2.4, (lo + hi) / 2, front.y - 4), ...grid(1.2, 2.4, barn.x > house.x ? barn.x + barn.w + 1.2 : barn.x - 1.2, barn.y + barn.h / 2),
-      ...scan(1.2, 2.4, barn.x + barn.w / 2, barn.y + barn.h / 2).filter(sp => sp.d <= Math.max(barn.w, barn.h) / 2 + 6)]);   /* Fable review 5: a large farm had no cart */
+      ...scan(1.2, 2.4, barn.x + barn.w / 2, barn.y + barn.h / 2).filter(sp => sp.d <= Math.max(barn.w, barn.h) / 2 + 6)].filter(offDoors(1.2, 2.4)));   /* Fable review 5: a large farm had no cart */
     put({ id: "yard-haystack", kind: "haystack", label: worn("a tall stack of hay", "a rotted, blackened heap of old hay"), w: 1.4, h: 1.4, z: 7, color: "#c8a85a" },
-      [...grid(1.4, 1.4, barn.x > house.x ? barn.x + barn.w + 1.3 : barn.x - 1.3, barn.y + 2), ...grid(1.4, 1.4, barn.x + barn.w / 2, barn.y - 1.3), ...grid(1.4, 1.4, barn.x > house.x ? barn.x - 1.3 : barn.x + barn.w + 1.3, barn.y + 2)]);
+      [...grid(1.4, 1.4, barn.x > house.x ? barn.x + barn.w + 1.3 : barn.x - 1.3, barn.y + 2), ...grid(1.4, 1.4, barn.x + barn.w / 2, barn.y - 1.3), ...grid(1.4, 1.4, barn.x > house.x ? barn.x - 1.3 : barn.x + barn.w + 1.3, barn.y + 2)].filter(offDoors(1.4, 1.4)));
     /* the muck heap behind the barn, well away from the hay (Fable review 2: the two stood side by side) */
     const well = g.pieces.find(p => p.id === "yard-well"), nearWell = (sp, w, h) => well && Math.hypot(sp.x + w / 2 - well.x - 0.7, sp.y + h / 2 - well.y - 0.7) < 5;
     const hay = g.pieces.find(p => p.id === "yard-haystack"), offHay = sp => !hay || Math.hypot(sp.x + 0.8 - hay.x - 0.7, sp.y + 0.7 - hay.y - 0.7) >= 4;
-    /* Fable review 9 (the muck heap dead centre before the barn's cart-wide back doors): to one side of them, three squares of way kept clear */
-    const bdoors = g.openings.filter(o => o.kind === "door" && o.bld === "barn"), offDoors = sp => bdoors.every(o => {
-      const x0 = Math.min(o.a[0], o.b[0]) - 0.6, x1 = Math.max(o.a[0], o.b[0]) + 0.6, y0 = Math.min(o.a[1], o.b[1]) - 0.6, y1 = Math.max(o.a[1], o.b[1]) + 0.6, h = o.a[1] === o.b[1];
-      return !overlap({ x: sp.x, y: sp.y, w: 1.6, h: 1.4 }, h ? { x: x0, y: y0 - 3, w: x1 - x0, h: y1 - y0 + 6 } : { x: x0 - 3, y: y0, w: x1 - x0 + 6, h: y1 - y0 }, 0); });
     const muck = put({ id: "yard-muck", kind: "muck", label: worn("a steaming muck heap", "an old, grassed-over muck heap"), w: 1.6, h: 1.4, z: 1.5, color: "#5a4632" },
       [...grid(1.6, 1.4, barn.x + barn.w / 2, barn.y - 1.4), ...grid(1.6, 1.4, barn.x > house.x ? barn.x + barn.w + 1.4 : barn.x - 1.4, barn.y + barn.h - 2),
-        ...scan(1.6, 1.4, barn.x + barn.w / 2, barn.y + barn.h / 2).filter(sp => sp.d <= Math.max(barn.w, barn.h) / 2 + 5 && !nearWell(sp, 1.6, 1.4))].filter(offHay).filter(offDoors));
+        ...scan(1.6, 1.4, barn.x + barn.w / 2, barn.y + barn.h / 2).filter(sp => sp.d <= Math.max(barn.w, barn.h) / 2 + 5 && !nearWell(sp, 1.6, 1.4))].filter(offHay).filter(offDoors(1.6, 1.4)));
     /* Fable review 2 ("almost no livestock"): pigs in a sty by the muck heap, hens in a coop near the house */
     /* Fable review 4: pigs away from the hay; review 6: three squares clear edge to edge (four between middles still left them two apart) */
     const hayGap = sp => Math.hypot(Math.max(0, Math.max(sp.x, hay.x) - Math.min(sp.x + 2.4, hay.x + hay.w)), Math.max(0, Math.max(sp.y, hay.y) - Math.min(sp.y + 2, hay.y + hay.h)));
@@ -585,7 +586,7 @@ function farmYard(place, g, kept, boxes) {
     /* (a tight small farm: two squares clear, as before) */
     const offHay2 = sp => !hay || hayGap(sp) >= 3, offHay2b = sp => !hay || hayGap(sp) >= 2;
     const sty = { id: "yard-sty", kind: "sty", label: worn("a pigsty, two pigs rooting in the mud behind a low rail fence", "an empty pigsty, its rails fallen, weeds in the dried mud"), w: 2.4, h: 2, z: 3, color: "#7a5a3a" };
-    put(sty, styAt.filter(offHay2)) || put(sty, styAt.filter(offHay2b));
+    put(sty, styAt.filter(offHay2).filter(offDoors(2.4, 2))) || put(sty, styAt.filter(offHay2b).filter(offDoors(2.4, 2)));
   }
   put({ id: "yard-coop", kind: "coop", label: worn("a hen coop on short legs, hens scratching round it", "an empty, rotted hen coop, its roof caved in"), w: 1.2, h: 1, z: 4, color: "#7a5636" },
     [...grid(1.2, 1, house.x > (barn?.x ?? 0) ? house.x - 1.5 : house.x + house.w + 1.5, house.y + 1.5), ...grid(1.2, 1, house.x + house.w / 2, house.y - 1.5)]);

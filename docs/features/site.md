@@ -24,6 +24,7 @@ A site: several buildings on one map in one yard (a farm's farmhouse, barn, shed
 - **Fable review 7 (0.8.0):** a miller's house is a household (well first, privy six to twelve squares from its door, nearer the house than the mill, `millSide`); a privy a square clear of walls, hedges and woodpiles first (`roomy`); a manor's trough and muck heap by the coach house; an inn's stable trough on the side toward the inn; a shed told its site.
 - **Fable review 8 (0.8.0):** a privy's order: within twelve squares of its back door (an inn's nearest the yard door), then a square of clear ground, never touching a hedge, woodpile or stump where there's another spot.
 - **Fable review 9 (0.8.0):** a stable or coach house over ten squares from the well gets a hand pump by its trough; wells six squares from muck heaps (`offMuck`); a farm's muck heap off the barn doors' way (`offDoors`); a stable's windows capped at a comfortable one's; a grand coach house a square longer.
+- **Fable review 10 (0.8.0):** a farm yard keeps the barn's doors clear (`offDoors`) for the cart, hay stack, muck heap and sty.
 
 ## How it works
 - `SITES[kind][size]` lists the buildings: `{ id, kind }` (a building kind of brief.mjs, laid out by its own strips) or `{ id, out }` (an `OUTBUILDINGS` entry: one room, laid out by `outbuildingShell`). The first is the main building.

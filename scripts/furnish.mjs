@@ -877,7 +877,9 @@ export const PURPOSES = {
       { id: "kid-bed-4", kind: "bed", label: "a small bed with a patched quilt", at: "wall", w: 1, h: 1.8, z: 2, color: "#a8865a", head: "wall", want: { far: ["kid-bed-3", 0.6] }, optional: true }
     ],
     storage: [
-      { id: "kid-toys", kind: "chest", label: "a toy chest, a wooden horse and a rag doll on its lid", at: "wall", w: 1, h: 0.6, z: 2, color: "#7a5636", candle: true },   /* Fable review 9: a night candle */
+      /* Fable review 9, review 10 (the candle went with a washstand or toy chest that didn't fit): a candle in a tin sconce on the wall, first */
+      { id: "kid-light", kind: "pegs", label: "a night candle in a tin sconce, high on the wall", at: "hung", w: 0.3, h: 0.2, z: 5, color: "#8a8a80", light: { kind: "candle", bright: 0, dim: 10, color: "#ffb95d", at: "mouth" } },
+      { id: "kid-toys", kind: "chest", label: "a toy chest, a wooden horse and a rag doll on its lid", at: "wall", w: 1, h: 0.6, z: 2, color: "#7a5636" },
       { id: "kid-wash", kind: "table", label: "a washstand with a jug and basin", at: "wall", w: 0.8, h: 0.5, z: 3, color: "#7a5636", optional: true },
       { id: "kid-pegs", kind: "pegs", label: "wall pegs with small coats and caps", at: "hung", w: 1.2, h: 0.2, z: 4, color: "#4f5a3a", optional: true }
     ],
@@ -899,13 +901,15 @@ export const PURPOSES = {
       { id: "cot-6", kind: "bed", label: "a narrow servant's cot", at: "wall", w: 1, h: 2, z: 1.8, color: "#bfb08a", head: "wall", want: { far: ["cot-5", 0.6] }, optional: true }
     ],
     storage: [
+      /* Fable review 9, review 10 (the candle went with a washstand or toy chest that didn't fit): a candle in a tin sconce on the wall, first */
+      { id: "sv-light", kind: "pegs", label: "a tallow candle in a tin sconce on the wall", at: "hung", w: 0.3, h: 0.2, z: 5, color: "#8a8a80", light: { kind: "candle", bright: 0, dim: 10, color: "#ffb95d", at: "mouth" } },
       { id: "sv-chest", kind: "chest", label: "a shared chest of plain clothes", at: "wall", w: 1, h: 0.6, z: 2, color: "#5e3e22" },
       { id: "sv-pegs", kind: "pegs", label: "pegs with aprons and livery coats", at: "hung", w: 1.4, h: 0.2, z: 5, color: "#4f5a3a", means: ["comfortable", "grand"], kinds: ["manor", "house"] },
       /* Fable review 8: an inn's maids wear aprons and caps, not a manor's livery */
       { id: "sv-pegs", kind: "pegs", label: "pegs with aprons, caps and work dresses", at: "hung", w: 1.4, h: 0.2, z: 5, color: "#4f5a3a", means: ["comfortable", "grand"], kinds: ["inn"] },
       /* Fable review 7: no livery at a humble roadside inn */
       { id: "sv-pegs", kind: "pegs", label: "pegs with aprons and plain work dresses", at: "hung", w: 1.4, h: 0.2, z: 5, color: "#4f5a3a", means: ["humble"] },
-      { id: "sv-wash", kind: "washstand", label: "a plain washstand", at: "wall", w: 0.8, h: 0.6, z: 3, color: "#7a5a3a", want: { window: "under" }, surface: "a chipped basin and a jug", candle: true }   /* Fable review 9: a candle for the staff's room too */
+      { id: "sv-wash", kind: "washstand", label: "a plain washstand", at: "wall", w: 0.8, h: 0.6, z: 3, color: "#7a5a3a", want: { window: "under" }, surface: "a chipped basin and a jug" }
     ],
     fill: [
       /* Fable review 7 (three stools in a farmhands' room): one stool, a bench and a shelf */
@@ -956,7 +960,7 @@ export const PURPOSES = {
     fill: [
       { kind: "chair", label: "a chair", w: 0.6, h: 0.6, z: 2.5, color: C.mid, once: true },
       { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid, once: true },   /* Fable review 7: not a room of stools */
-      { kind: "bucket", label: "a chamber pot under a cloth", w: 0.5, h: 0.5, z: 1, color: "#7a6a50" },
+      { kind: "bucket", label: "a chamber pot under a cloth", w: 0.5, h: 0.5, z: 1, color: "#7a6a50", once: true },
       { kind: "chest", label: "a luggage rack for a traveller's pack", w: 1.0, h: 0.5, z: 2, color: C.mid, at: "wall" }
     ]
   },
@@ -1293,7 +1297,12 @@ export function furnish(shell, { seed = 1 } = {}) {
   /* Fable review 9 (a humble manor's master bedchamber with a curtained four-poster, carved chairs and chests, a polished coach): a manor of
      humble means is a squire's plain house; its carved and polished words go plain */
   if (place.brief?.means === "humble" && (place.brief?.kind === "manor" || place.brief?.site === "manor"))
-    for (const f of place.floors) for (const p of f.pieces) if (p.label) p.label = plainWords(p.label);
+    { for (const f of place.floors) for (const p of f.pieces) if (p.label) p.label = plainWords(p.label); }
+  /* Fable review 10 (a comfortable or grand manor's family bedrooms in cottage words: a rag rug, wall pegs with cloaks): its family rooms
+     read as a gentleman's house; the servants' room keeps its plain words */
+  else if ((place.brief?.kind === "manor" || place.brief?.site === "manor") && place.brief?.means && place.brief.means !== "humble")
+    for (const f of place.floors) for (const r of f.rooms ?? []) if (r.purpose === "bedroom" && !/servant/.test(r.label ?? ""))
+      for (const p of f.pieces) if (p.label && (!p.bld || p.bld === r.bld) && p.x + p.w / 2 >= r.x && p.x + p.w / 2 <= r.x + r.w && p.y + p.h / 2 >= r.y && p.y + p.h / 2 <= r.y + r.h) p.label = fineWords(p.label);
   place.furnished = { seed, missed, skipped };
   return place;
 }
@@ -1301,6 +1310,10 @@ export function furnish(shell, { seed = 1 } = {}) {
 export function plainWords(t) {
   return String(t).replace("a great curtained four-poster bed", "a sturdy oak bed with wool hangings").replace(/\ba carved\b/g, "a plain").replace(/\ban? tall carved\b/g, "a tall plain")
     .replace(/\bcarved /g, "").replace(/, polished/g, "");
+}
+export function fineWords(t) {
+  return String(t).replace("a rag rug beside the bed", "a wool rug by the bed").replace("wall pegs with cloaks", "carved pegs with cloaks")
+    .replace(/^a bed$/, "a canopied bed").replace(/^a washstand$/, "a marble washstand");
 }
 function furnishFloor(place, floor, rand, missed, skipped) {
   Object.defineProperty(floor, "_place", { value: { cols: place.cols, rows: place.rows }, enumerable: false, configurable: true });

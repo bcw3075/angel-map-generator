@@ -131,7 +131,7 @@ export const BUILDINGS = {
     entry: { small: "greathall", medium: "entrance", large: "entrance" }, garden: ["parlour", "study", "greathall"], serve: { small: "greathall", medium: "dining", large: "dining" }, upFrom: ["entrance", "greathall"],
     sizes: {
       small: { front: ["greathall", "parlour"], back: ["kitchen", "store", "study"] },
-      medium: { front: ["dining", "entrance", "greathall"], hall: true, back: ["kitchen", "store", { purpose: "bedroom", kit: "servants", label: "the servants' room" }, "study", { purpose: "parlour", zone: "private" }] },
+      medium: { front: ["dining", "entrance", "greathall"], hall: true, back: ["kitchen", "store", { purpose: "bedroom", kit: "servants", label: "the servants' room", area: [32, 44] }, "study", { purpose: "parlour", zone: "private" }] },
       /* Fable review 4 (a great manor no bigger than a medium one, three servants' cots everywhere): bigger rooms throughout (a bigger
          house above), and a bigger servants' room */
       large: { front: [{ purpose: "dining", area: [52, 64] }, { purpose: "entrance", area: [24, 32] }, { purpose: "greathall", area: [100, 126] }], hall: true, back: [{ purpose: "kitchen", area: [38, 50] }, "store", { purpose: "bedroom", kit: "servants", label: "the servants' room", area: [36, 48] }, { purpose: "study", area: [30, 40] }, { purpose: "parlour", zone: "private", area: [52, 64] }] }

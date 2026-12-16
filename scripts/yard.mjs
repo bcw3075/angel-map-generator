@@ -226,7 +226,9 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
     for (const at of ps) if ((pv = put({ ...privy, ...at }))) break;
     if (brief.kind === "temple") {
       const well = { id: "yard-well", kind: "well", label: worn("a stone well with a wooden winch and a bucket", "an old stone well, its winch rotted away"), w: 1.4, h: 1.4, z: 3, color: "#8a847a" };
-      for (const at of [...behind(1.4, 1.4, 1.2), ...side(1.4, 1.4, 1.2)]) if ((!pv || Math.hypot(at.x + 0.7 - pv.x - 0.6, at.y + 0.7 - pv.y - 0.6) >= 6) && put({ ...well, ...at })) break;
+      /* Fable review 10 (a temple's well behind the sanctuary, ten squares round from the priest's door): nearest his door first */
+      const pdw = floor.openings.find(o => o.kind === "door" && /priest's own door/.test(o.label ?? "")), toPd = at => (pdw ? Math.hypot(at.x + 0.7 - (pdw.a[0] + pdw.b[0]) / 2, at.y + 0.7 - (pdw.a[1] + pdw.b[1]) / 2) : 0);
+      for (const at of [...behind(1.4, 1.4, 1.2), ...side(1.4, 1.4, 1.2)].sort((p, q) => toPd(p) - toPd(q))) if ((!pv || Math.hypot(at.x + 0.7 - pv.x - 0.6, at.y + 0.7 - pv.y - 0.6) >= 6) && put({ ...well, ...at })) break;
     }
   }
   /* by a back door of a house or smithy: the woodpile and the chopping stump (the fire's fuel, near the kitchen) */
@@ -237,22 +239,26 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
     const wins = floor.openings.filter(o => o.kind === "window").map(o => { const [x0, y0] = o.a, [x1, y1] = o.b; return { x: Math.min(x0, x1) - 0.5, y: Math.min(y0, y1) - 0.5, w: Math.abs(x1 - x0) + 1, h: Math.abs(y1 - y0) + 1 }; });
     const stump = { id: "yard-stump", kind: "stump", label: worn("a chopping stump with an axe in it", "an old chopping stump, split and mossy"), w: 0.8, h: 0.8, z: 1.5, color: "#7a5a3a" };
     /* Fable review 7 (a temple's firewood stacked against its privy): a square clear of it */
-    const pvq = pieces.find(q => q.id === "yard-privy"), putClear = (q, opts) => (pvq && overlap(q, pvq, 1) ? null : put(q, opts));
+    const pvq = pieces.find(q => q.id === "yard-privy"), wlq = pieces.find(q => q.id === "yard-well"), putClear = (q, opts) => (pvq && overlap(q, pvq, 1) || wlq && overlap(q, wlq, 0.6) ? null : put(q, opts));   /* review 10: and the well's (a temple's winch hemmed in) */
+    /* Fable review 10 (a temple's firewood past the priest's room's corner, in open grass): a stack against a wall runs along a room's wall its
+       whole length */
+    const inRoom = (x, y) => floor.rooms.some(r => x >= r.x - 1.2 && x <= r.x + r.w + 1.2 && y >= r.y - 1.2 && y <= r.y + r.h + 1.2 && (x >= r.x - 0.05 && x <= r.x + r.w + 0.05 || y >= r.y - 0.05 && y <= r.y + r.h + 0.05));
+    const alongWall = at => (at.w < at.h ? [[at.x + at.w / 2, at.y + 0.1], [at.x + at.w / 2, at.y + at.h - 0.1]] : [[at.x + 0.1, at.y + at.h / 2], [at.x + at.w - 0.1, at.y + at.h / 2]]).every(([x, y]) => inRoom(x, y));
     for (const d of [...backs.filter(x => /kitchen/.test(x.o.label ?? "")), ...backs.filter(x => !/kitchen/.test(x.o.label ?? ""))]) {
       const along = d.side === "n" || d.side === "s", pw = along ? 2 : 0.9, ph = along ? 0.9 : 2;
       let got = null;
-      for (const off of [1.8, -1.8, 2.8, -2.8, 3.8, -3.8, 4.8, -4.8]) { const at = beside(d, pw, ph, off); if (wins.some(w => overlap({ ...at, w: pw, h: ph }, w, 0))) continue; got = putClear({ ...pile, w: pw, h: ph, ...at }); if (got) { got.off = off; break; } }
+      for (const off of [1.8, -1.8, 2.8, -2.8, 3.8, -3.8, 4.8, -4.8]) { const at = beside(d, pw, ph, off); if (wins.some(w => overlap({ ...at, w: pw, h: ph }, w, 0)) || !alongWall({ ...at, w: pw, h: ph })) continue; got = putClear({ ...pile, w: pw, h: ph, ...at }); if (got) { got.off = off; break; } }
       /* (a kitchen wall all windows, or a path along it: stacked a step out in the yard beside the door, clear of the panes and beyond the
          path, a square deep, inside its frame on a site: SITE_MARGIN; Fable review 6, no manor had firewood) */
       const qw = along ? 2 : 0.8, qh = along ? 0.8 : 2;
-      if (!got && /kitchen/.test(d.o.label ?? "")) for (const gap of [1.0, 1.15]) { for (const off of [2, -2, 3, -3]) { got = putClear({ ...pile, w: qw, h: qh, ...beside(d, qw, qh, off, gap) }); if (got) { got.off = off; break; } } if (got) break; }
+      if (!got && /kitchen|priest/.test(d.o.label ?? "")) for (const gap of [1.0, 1.15]) { for (const off of [2, -2, 3, -3]) { got = putClear({ ...pile, w: qw, h: qh, ...beside(d, qw, qh, off, gap) }); if (got) { got.off = off; break; } } if (got) break; }
       /* Fable review 8 (a humble miller's house with no firewood: its short back wall a window and a path): against a side wall without a
          window, nearest the back */
       if (!got && d === backs[backs.length - 1] && !pieces.some(q => q.id === "yard-woodpile")) {
         const back = d.side, spots = [];
         for (const x of [b.x0 - 0.12 - 0.9, b.x1 + 0.12]) for (let k = 0.3; k + 2 <= b.y1 - b.y0 - 0.3; k += 0.5) spots.push({ x, y: back === "s" ? b.y1 - 2 - k : b.y0 + k, w: 0.9, h: 2 });
         for (const y of [b.y0 - 0.12 - 0.9, b.y1 + 0.12]) for (let k = 0.3; k + 2 <= b.x1 - b.x0 - 0.3; k += 0.5) spots.push({ y, x: back === "e" ? b.x1 - 2 - k : b.x0 + k, w: 2, h: 0.9 });
-        for (const at of spots.filter(at => !wins.some(w => overlap(at, w, 0.3)))) { got = putClear({ ...pile, ...at }); if (got) break; }
+        for (const at of spots.filter(at => !wins.some(w => overlap(at, w, 0.3)) && alongWall(at))) { got = putClear({ ...pile, ...at }); if (got) break; }
         if (got) { for (const [dx, dy] of [[0, -1.1], [0, 2.3], [-1.1, 0], [got.w + 0.3, 0], [1.2, -1.1], [0, got.h + 0.3]]) if (putClear({ ...stump, x: got.x + dx, y: got.y + dy })) break; break; }
       }
       /* the stump goes with the woodpile, out from the wall beside it (never alone) */
