@@ -327,3 +327,105 @@ export function lookSpots(place, floor, look, pad = padTo(place)) {
     return { zone: x.zone, squares: Math.max(1, Math.round(x.area)), box: x.box, look: true, ...(p ? { piece: x.piece, moved: !!x.moved } : {}), words };
   });
 }
+
+/* ---------- the count (0.8.3): the look room by room, every piece counted against the model ----------
+   Fable reviews 10 to 12 (0.8.2) found Google's added, doubled and moved pieces that the free look let through: a privy and a hen coop
+   painted twice, a plank partition reading as an inner wall, a bed and chest mid-room, a rack of tongs mid-floor, a grindstone a square and
+   a half off, a third sarcophagus for two. The free look was handed the model's list with each piece's place and asked what differed; it
+   mostly agreed. The count asks it only what it sees: for each room, by its outline and the kinds of piece the room may hold, every piece
+   standing in it with its box. The comparison is ours: each kind matched piece to piece by nearness, so a second copy, a piece that
+   wandered, a missing one and a thing of no listed kind are named exactly. */
+export const COUNT = { near: 1.5, small: ["bucket", "sack"] };
+const pctOf = (v, n, o) => Math.round(1000 * (o + v) / n) / 10;
+/** The zones the count asks about: each room, and outside (the yard; on an upper floor only its chimney stacks). Pure. */
+export function countZones(place, floor, pad = padTo(place)) {
+  const pieces = standing(floor).filter(p => !p.stair && !p.part && !p.fallen);
+  const zones = floor.rooms.map((r, i) => ({ n: String(i + 1), id: r.id, label: r.label, box: { x0: pctOf(r.x, pad.cols, pad.ox), y0: pctOf(r.y, pad.rows, pad.oy), x1: pctOf(r.x + r.w, pad.cols, pad.ox), y1: pctOf(r.y + r.h, pad.rows, pad.oy) },
+    pieces: pieces.filter(p => roomAt(floor, p.x + p.w / 2, p.y + p.h / 2) === r) }));
+  const out = pieces.filter(p => !roomAt(floor, p.x + p.w / 2, p.y + p.h / 2) && (floor.outside === "yard" || p.kind === "chimney"));
+  if (floor.outside !== "rock" && floor.outside !== "earth") zones.push({ n: "0", id: "outside", label: floor.outside === "yard" ? "outside on the ground round the building" : "outside the walls", box: null, pieces: out, upper: floor.outside !== "yard" });
+  return zones;
+}
+const short = l => String(l ?? "").replace(/^(a|an|the) /i, "").replace(/(,| with | against | beside | by the | on the | in the ).*$/, "").slice(0, 40);
+/** The words for the count. Pure. */
+export function countPrompt(place, floor = place.floors[0], pad = padTo(place)) {
+  const zones = countZones(place, floor, pad);
+  const zl = zones.map(z => { const kinds = new Map(); for (const p of z.pieces) { const e = kinds.get(p.kind) ?? new Set(); e.add(short(p.label)); kinds.set(p.kind, e); }
+    const vocab = [...kinds].map(([k, ls]) => `${k} (${[...ls].slice(0, 3).join("; ")})`).join(", ");
+    const k = v => Math.round(v * 10), where = z.box ? `inside the outline box_2d [${k(z.box.y0)}, ${k(z.box.x0)}, ${k(z.box.y1)}, ${k(z.box.x1)}]` : z.upper ? "outside the building's walls (the yard far below is not part of this floor: list only chimney stacks there)" : "outside the building's walls";
+    return `Zone ${z.n}, ${z.label}, ${where}: kinds here ${vocab || "none (it should be empty)"}.`; });
+  return [
+    `You are counting the furniture in a painted top-down battle map of a ${place.kind}. Picture 1 is a plain 3D render, for reference only; picture 2 is the painting. Count only what picture 2 shows.`,
+    "The map is cut into zones; each room's outline is a box_2d [ymin, xmin, ymax, xmax] on a 0 to 1000 scale of picture 2:",
+    ...zl,
+    "For each zone, list every piece of furniture or fitting standing on the floor or the ground inside it in picture 2, one entry a piece: give it the kind word from that zone's kinds that names it, or \"other: \" and a few words when none fits; and its box_2d. List two of a kind as two entries, even side by side. A piece standing on the line between two zones goes in the zone that holds its middle.",
+    "Do not list: chairs, stools or benches drawn round a table (they go with the table); rugs; things on top of a table, shelf or other piece; things hung on walls; stairs, steps and stairwells; doors, windows, walls; soot, stains, straw, wear.",
+    "Also list, under walls, any wall, partition, screen or fence painted inside a zone that picture 1 does not have.",
+    "Answer with JSON only, no other words, in this shape:",
+    '{"zones": [{"zone": "1", "pieces": [{"kind": "bed", "box_2d": [120, 80, 260, 150]}]}], "walls": [{"what": "a plank partition", "box_2d": [300, 400, 500, 420]}]}',
+    "Every box_2d is [ymin, xmin, ymax, xmax] on a 0 to 1000 scale of picture 2. List every zone, an empty one with no pieces."
+  ].join("\n");
+}
+/** The count's answer read against the model, in the look's own shape (`added`, `missing`, `major`), so the repaint and the GM's words work
+    as before: a second copy, a moved piece (`moved`, listed as added at its new place and missing from its own), a missing piece, a thing of
+    no listed kind, a painted partition. Pure. */
+/** The count's JSON, mended: the vision model (gemini-3.8-flash, 0.8.3's measuring) drops a box's closing bracket now and then
+    (`[601, 130, 626, 159}]`), which no parser takes; so a box missing it gets it back, and when the whole still won't parse, each zone's
+    pieces and each wall are read one by one from the words. Pure. */
+export function countJson(text) {
+  const s = String(text ?? "").replace(/("box_2d"\s*:\s*\[\s*-?[\d.]+\s*,\s*-?[\d.]+\s*,\s*-?[\d.]+\s*,\s*-?[\d.]+)\s*\}/g, "$1]}");
+  const j = lookJson(s); if (j && Array.isArray(j.zones)) return j;
+  const box = '"box_2d"\\s*:\\s*\\[\\s*(-?[\\d.]+)\\s*,\\s*(-?[\\d.]+)\\s*,\\s*(-?[\\d.]+)\\s*,\\s*(-?[\\d.]+)';
+  const parts = s.split(/"zone"\s*:\s*"?/).slice(1); if (!parts.length) return null;
+  const wallsAt = s.search(/"walls"\s*:\s*\[\s*\{/), zones = [], walls = [];
+  for (const part of parts) {
+    const n = part.match(/^(?:zone\s*)?(\w+)/i)?.[1], pieces = [];
+    for (const m of part.matchAll(new RegExp(`"kind"\\s*:\\s*"([^"]*)"\\s*,\\s*${box}`, "g"))) pieces.push({ kind: m[1], box_2d: m.slice(2, 6).map(Number) });
+    if (n) zones.push({ zone: n, pieces });
+  }
+  if (wallsAt >= 0) for (const m of s.slice(wallsAt).matchAll(new RegExp(`"what"\\s*:\\s*"([^"]*)"\\s*,\\s*${box}`, "g"))) walls.push({ what: m[1], box_2d: m.slice(2, 6).map(Number) });
+  return { zones, walls, mended: true };
+}
+export function judgeCount(place, floor, text, pad = padTo(place)) {
+  const j = countJson(text);
+  if (!j || typeof j !== "object" || !Array.isArray(j.zones)) return { added: [], missing: [], major: 0, error: "The count's answer wasn't JSON in the asked shape.", counted: true };
+  /* boxes as Gemini's vision models are trained to give them (box_2d: ymin, xmin, ymax, xmax on 0 to 1000): asked in percent (x, y, w, h)
+     on the first try the answer slid between scales and shapes within one reply */
+  const zones = countZones(place, floor, pad), byN = new Map(zones.map(z => [z.n, z])), small = new Set(COUNT.small);
+  const boxOf = t => { const b = Array.isArray(t?.box_2d) ? t.box_2d.map(Number) : null; if (!b || b.length !== 4 || !b.every(v => Number.isFinite(v) && v >= -5 && v <= 1005)) return null;
+    const [y0, x0, y1, x1] = b.map(v => v / 10), w = x1 - x0, h = y1 - y0; if (w <= 0 || h <= 0) return null;
+    return { x: x0 / 100 * pad.cols - pad.ox, y: y0 / 100 * pad.rows - pad.oy, w: w / 100 * pad.cols, h: h / 100 * pad.rows, pct: { x: Math.round(x0 + w / 2), y: Math.round(y0 + h / 2) } }; };
+  const mid = b => [b.x + b.w / 2, b.y + b.h / 2], d2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const gapOf = (a, b) => Math.hypot(Math.max(0, a.x - (b.x + b.w), b.x - (a.x + a.w)), Math.max(0, a.y - (b.y + b.h), b.y - (a.y + a.h)));
+  const overlap = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  const at = p => ({ x: Math.round(100 * (pad.ox + p.x + p.w / 2) / pad.cols), y: Math.round(100 * (pad.oy + p.y + p.h / 2) / pad.rows) });
+  const added = [], missing = [], seenZones = new Set();
+  for (const z of j.zones) {
+    const zone = byN.get(String(z?.zone ?? "").replace(/^zone\s*/i, "")); if (!zone || seenZones.has(zone.n)) continue; seenZones.add(zone.n);
+    const seen = (Array.isArray(z.pieces) ? z.pieces : []).map(t => ({ kind: String(t?.kind ?? "other").toLowerCase().trim(), box: boxOf(t), words: String(t?.kind ?? "").slice(0, 80) })).filter(s => s.box);
+    /* each kind matched piece to piece: a seen box over the piece's own is it, whatever their middles (a long fence seen in two
+       lengths, a bench seen at one end); else the nearest. 0.8.3 measuring: by middles alone the farm's one front fence, painted in two
+       lengths, read as a fence moved and a second fence */
+    const free = new Set(zone.pieces), pairs = [];
+    for (const s of seen) for (const p of zone.pieces) if (p.kind === s.kind) { const g = gapOf(s.box, p); pairs.push({ s, p, d: d2(mid(s.box), mid(p)), g, c: g === 0 ? d2(mid(s.box), mid(p)) / 10 : g + 1 }); }
+    pairs.sort((a, b) => a.c - b.c);
+    const used = new Set();
+    for (const { s, p, d, g } of pairs) { if (used.has(s) || !free.has(p)) continue; used.add(s); free.delete(p);
+      if (g > 0 && d > COUNT.near) { added.push({ what: short(p.label), beside: "none", box: s.box, area: Math.round(s.box.w * s.box.h * 100) / 100, zone: zone.id, furniture: true, same: false, piece: p.id ?? p.label, moved: true, major: true, pct: s.box.pct, off: Math.round(d * 10) / 10 });
+        missing.push({ what: p.label, pct: at(p), piece: p.id ?? p.label, major: true, moved: true }); } }
+    for (const s of seen) { if (used.has(s)) continue;
+      const area = s.box.w * s.box.h, over = p => overlap(s.box, p) / Math.max(area, 0.01);
+      /* more of a piece already seen (its other length), or a listed piece called by another word: not a new thing */
+      if (zone.pieces.some(p => over(p) >= LOOK.inside && (p.kind === s.kind || !zone.pieces.some(q => q.kind === s.kind)))) continue;
+      const twin = zone.pieces.filter(p => p.kind === s.kind).sort((a, b) => d2(mid(a), mid(s.box)) - d2(mid(b), mid(s.box)))[0];
+      const major = !small.has(s.kind) || area >= LOOK.major;
+      added.push({ what: twin ? short(twin.label) : s.words.replace(/^other:?\s*/i, "") || "something", beside: "none", box: s.box, area: Math.round(area * 100) / 100, zone: zone.id, furniture: !small.has(s.kind), same: false,
+        ...(twin ? { piece: twin.id ?? twin.label, second: true } : {}), major, pct: s.box.pct }); }
+    for (const p of free) missing.push({ what: p.label, pct: at(p), piece: p.id ?? p.label, major: !small.has(p.kind), moved: false });
+  }
+  /* a zone the answer left out was not looked at: nothing in it is judged */
+  for (const t of Array.isArray(j.walls) ? j.walls : []) { const b = boxOf(t); if (!b) continue;
+    const r = roomAt(floor, b.x + b.w / 2, b.y + b.h / 2);
+    added.push({ what: String(t.what ?? "a partition wall").slice(0, 60), beside: "none", box: b, area: Math.round(b.w * b.h * 100) / 100, zone: r?.id ?? "outside", furniture: true, same: false, wall: true, major: true, pct: b.pct }); }
+  return { added, missing, major: added.filter(x => x.major).length + missing.filter(x => x.major && !x.moved).length, counted: true, zones: seenZones.size, of: zones.length };
+}
