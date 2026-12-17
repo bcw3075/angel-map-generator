@@ -504,8 +504,11 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     : up ? `- Outside: open air. Far below, ${storeys > 1 ? `${count(storeys)} storeys` : "one storey"} down and a little darker, the yard's ${place.yard?.groundWords ? `ground (${place.yard.groundWords})` : "grass"} and dirt paths${roofs.length ? `; below this floor, ${roofs.join(" and ")}, shingled` : ""}${outside.length ? `; ${outside.join(", ")}` : ""}.`
     : `- Outside: ${place.yard?.groundWords ?? "grass"}, a dirt path to each outside doorway${outside.length ? `; in the yard, each once where the render shows it: ${outside.join(", ")}` : ""}.${season ? ` The season is ${season}.` : ""}`;
   /* 0.6.1: the chimneys counted, each with its place, and no others (a cellar's prompt names none) */
-  const chimneyLine = under ? null : chimneys.length ? `- Chimneys: exactly ${count(chimneys.length)}${up ? ", each rising from the ground past this floor" : ""}: ${chimneys.join("; ")}. No other chimney or stone stack anywhere.` : "- Chimneys: none; paint no chimney or stone stack.";
+  const chimneyLine = under ? null : chimneys.length ? `- Chimneys: exactly ${count(chimneys.length)}${up ? ", each rising from the ground past this floor" : ""}: ${chimneys.join("; ")}. No other chimney or stone stack anywhere.${up ? "" : " None stands against any other stretch of outside wall, whichever room it is."}` : "- Chimneys: none; paint no chimney or stone stack.";
   const stairs = floor.pieces.some(p => kindOf(p).shape === "stairs" || kindOf(p).shape === "stairwell");
+  /* 0.8.2 (0.8.0 live: a second anvil painted in a small smithy): the big single pieces Google is apt to paint twice are counted */
+  const ones = ONE_OF.filter(k => floor.pieces.filter(p => p.kind === k && !p.part).length === 1).map(k => `one ${ONE_WORD[k] ?? k}`);
+  const onesLine = ones.length ? `Exactly ${ones.length > 1 ? `${ones.slice(0, -1).join(", ")} and ${ones.at(-1)}` : ones[0]} on this floor: paint no second one anywhere, inside or outside.` : null;
   return [
     `Repaint this top-down render of ${which} (${place.condition ?? "lived in"}) as a finished, realistic painted fantasy battle map, seen straight from above with no perspective and no tilt.`,
     "Keep the exact layout: every wall, doorway, window and piece stays exactly where it is, at the same size and shape. Straight things stay straight. Stone stays stone and wood stays wood.",
@@ -530,6 +533,7 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     ...tails,
     outsideLine,
     ...(chimneyLine ? [chimneyLine] : []),
+    ...(onesLine ? [onesLine] : []),
     ...(stairs ? ["Stairs: a staircase is painted as steps rising from its foot, each tread higher than the last (the lighter treads in the render are the higher ones). An open stairwell is a hole in the floor showing the steps going down into shadow, with a wooden railing round it except on the side where you step off."] : []),
     `Bare floor in the render is bare floor, and bare ${under ? "earth is bare earth" : "grass is bare grass"}. Paint nothing standing on the floor or the ground that is not in this list: no extra furniture, cabinets, crates, barrels or sacks. The only shadows are the small soft ones right under the listed pieces.`,
     ...(bare.length ? [`Last time something was painted on bare floor. These spots are bare floor with nothing on them: ${bare.join("; ")}.`] : []),
@@ -541,6 +545,10 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     "Style: rich painted textures; edges are made by colour and shadow, as in a gouache or oil painting, with no drawn lines and no black ink outlines. No grid lines, no text, no labels, no border, no frame."
   ].join("\n");
 }
+
+/** 0.8.2: the big pieces a floor's prompt counts when there is only one (a second anvil was painted in a small smithy, 0.8.0 live). */
+export const ONE_OF = ["forge", "anvil", "hearth", "altar", "font", "well", "millstones", "waterwheel", "grindstone"];
+const ONE_WORD = { hearth: "fireplace", millstones: "pair of millstones", waterwheel: "water wheel" };
 
 /** The image model's ratio for a map and the padding that makes the photograph that shape: `{ aspect, cols, rows, ox, oy }`, all in squares,
     where (ox, oy) is the map's top-left inside the padded picture. The painting is cropped back to the map afterwards (check.mjs). */

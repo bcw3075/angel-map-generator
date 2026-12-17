@@ -13,6 +13,8 @@ The painter's door: the bridge paints a floor's photograph with Rhea's Google ke
 - **The hourly guard's override** (Rhea, 2026-12-06, 10:00 AM): see the module feature's decision.
 - **Made once and stored**: a map never repaints by itself; the photograph stays stored beside it (`showPhoto` puts it back).
 - **Price** (Google's page, read 2026-12-06): Nano Banana 2.1 about 3.4 cents at 1K, 5 cents at 2K; the setting `paintSize` picks.
+- **0.8.2 (u-22): the stairs' notice says where and how far**: a flight still outside its squares after every try says which floor's close-up strayed most, by how much against the limit, and which try is kept, and stays on screen until the GM closes it (`spillWords`).
+- **0.8.2:** the join keeps only the building and half a square round it on a lone building's upper floor too (`R.up`, its `box`), as on a site's (frame.md).
 
 ## How it works
 - The bridge's painter polls the API's `pending(skip)` on its own page: the oldest waiting ask that isn't stale and isn't in `skip` (the asks the painter has already answered), with `sceneId`, `seq`, `src`, `prompt`, `aspect`, `size` and the world's folder. An ask's time `at` is on the server's clock (`game.time.serverTime`, the same on every page) with the launch it was made in (`game.world.lastPlayed`); it is stale after 15 minutes or in a later launch (`stale`). It fetches the photograph from Foundry, sends it with the prompt to the image model, writes the picture into that folder on the server's disk and calls the API's `answer(sceneId, seq, { path, model, cost, seconds })`, or `{ failed }` with words.

@@ -463,7 +463,11 @@ export function openFloors(shell, brief, open, { reserved = [], rand }) {
     const taken = new Set([...blocked, ...[...f1.squares, f1.head].map(p => k2(...p))]);   /* and the fire walls kept below (review 0.8.0 R2-11) */
     if (capEnd) for (let x = capEnd.C.x - 1; x <= capEnd.C.x + capEnd.C.w; x++) for (let y = capEnd.C.y - 1; y <= capEnd.C.y + capEnd.C.h; y++) taken.add(k2(x, y));
     /* not on the first flight's wall stretch if another wall fits: a flight above the one below reads as one long stair */
-    f2 = along(U, taken, new Set()).sort((a, b) => (a.f.o === f1.o && a.f.c === f1.c) - (b.f.o === f1.o && b.f.c === f1.c) || a.s - b.s)[0]?.f;
+    /* 0.8.2 (u-20): never a second flight whose foot the first flight and the walls box in (large grand towers, seeds 3 and 7): the way
+       off the first flight and the way onto the second must join round both flights (a corner square the two shut off is only the stairs' own, as before) */
+    const C = capEnd?.C, cut = c => flightCut(U, C, [...f1.squares], f1.head, [...c.f.squares], c.f.foot);
+    f2 = along(U, taken, new Set()).map(c => ({ ...c, cut: cut(c) })).filter(c => c.cut >= 0)
+      .sort((a, b) => (a.f.o === f1.o && a.f.c === f1.c) - (b.f.o === f1.o && b.f.c === f1.c) || a.s - b.s)[0]?.f;
     if (!f2) throw new Error(`This ${brief.size} building has no room for its second flight of stairs; try another layout number.`);
     floors.push(level("top", open.top));
   }
@@ -486,6 +490,18 @@ export function openFloors(shell, brief, open, { reserved = [], rand }) {
   shell.floors.push(...floors);
   if (brief.kind === "mill") millLine(shell, ground, floors, brief, [f1, f2].filter(Boolean), blocked);
   return shell;
+}
+
+/** 0.8.2 (u-20): on an upper floor crossed by two flights, -1 when the way off the first (its head) and the way onto the second (its foot)
+    don't join round the flights, else how many squares of the floor (outside the captain's end C) the flights alone shut off. */
+export function flightCut(U, C, sq1, head, sq2, foot) {
+  const shut = new Set([...sq1, ...sq2].map(p => k2(...p))), open = (x, y) => inRect(U, x, y) && !(C && inRect(C, x, y)) && !shut.has(k2(x, y));
+  if (!open(...head) || !open(...foot)) return -1;
+  const seen = new Set([k2(...head)]), q = [head];
+  while (q.length) { const [x, y] = q.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = k2(nx, ny); if (!seen.has(k) && open(nx, ny)) { seen.add(k); q.push([nx, ny]); } } }
+  if (!seen.has(k2(...foot))) return -1;
+  let all = 0; for (let x = U.x; x < U.x + U.w; x++) for (let y = U.y; y < U.y + U.h; y++) if (open(x, y)) all++;
+  return all - seen.size;
 }
 
 /** Arrow slits round footprint U (0.8.0): one in the middle of each face, two in a face seven squares or longer, never on a chimney's

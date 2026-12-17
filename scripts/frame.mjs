@@ -34,11 +34,23 @@ export function frameOf(place, floor) {
   return R.w * R.h <= (under ? 0.98 : FRAME_SHARE) * place.cols * place.rows ? R : null;
 }
 
+/** 0.8.2 (Rhea, 2026-12-17, card "Keep the ground floor's yard on a lone building's upper floors?": "Yes, same yard on every floor"): a lone
+    building's upper floor is painted as a site's is, in a frame round the whole building (its ground floor's footprint, so a roof below
+    an upper floor is in it too) and SITE_MARGIN squares round, laid on the ground floor's own finished painting; `up` marks it, `box` is the
+    footprint the join keeps from the frame's painting (half a square round it). Null for any other floor. */
+export function upperFrameOf(place, floor) {
+  const g = place.floors[0];
+  if ((floor.outside ?? "yard") !== "below" || !floor.rooms?.length || !g?.rooms?.length) return null;
+  const m = SITE_MARGIN, bx0 = Math.min(...g.rooms.map(r => r.x)), by0 = Math.min(...g.rooms.map(r => r.y)), bx1 = Math.max(...g.rooms.map(r => r.x + r.w)), by1 = Math.max(...g.rooms.map(r => r.y + r.h));
+  const x0 = Math.floor(Math.max(0, bx0 - m)), y0 = Math.floor(Math.max(0, by0 - m)), x1 = Math.ceil(Math.min(place.cols, bx1 + m)), y1 = Math.ceil(Math.min(place.rows, by1 + m));
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0, m, up: true, box: { x: bx0, y: by0, w: bx1 - bx0, h: by1 - by0 } };
+}
+
 /** 0.8.0: the frames of a floor, one a building: on a site (site.mjs) every building with rooms on the floor, its rooms and SITE_MARGIN
     squares round them (half the gap between buildings, so two frames never overlap), each carrying `bld`; on a lone building the one frame
     `frameOf` gives, or none. Painted in this order, each laid on the last. */
 export function framesOf(place, floor) {
-  if (!place.site) { const R = frameOf(place, floor); return R ? [R] : []; }
+  if (!place.site) { const R = frameOf(place, floor) ?? upperFrameOf(place, floor); return R ? [R] : []; }
   const out = floor.outside ?? "yard", m = out === "rock" || out === "earth" ? ROCK_MARGIN : SITE_MARGIN;
   const Rs = [...new Set(floor.rooms.map(r => r.bld))].map(b => {
     const rs = floor.rooms.filter(r => r.bld === b);
@@ -96,6 +108,9 @@ export function framed(place, floor, R) {
     /* a yard piece goes with the frame its middle is in, whoever's it is (frames never overlap, so it is painted once) */
     f.pieces = f.pieces.filter(p => isYard(floor, p) ? insideH(R, p.x + p.w / 2, p.y + p.h / 2) : own(p));
     if (f.roofs) f.roofs = f.roofs.filter(own);
+    /* 0.8.2 (0.8.0 live: the miller's house's chimney didn't show on its roof from the mill's upper floor): a roof's frame keeps the stacks
+       of its building, rising through the roof as they do on the ground floor */
+    if (R.roof) f.pieces.push(...(place.floors[0]?.pieces ?? []).filter(p => p.kind === "chimney" && own(p)).map(p => ({ ...JSON.parse(JSON.stringify(p)), id: `${f.id}-${p.id}`, roofStack: true })));
   }
   for (const r of f.rooms) { r.x -= R.x; r.y -= R.y; }
   for (const w of f.walls ?? []) { w.a = pt(R, w.a); w.b = pt(R, w.b); }
@@ -131,12 +146,15 @@ export function surroundPrompt(place, floor) {
   /* 0.8.0: an upper floor of a site: the farmyard seen from a storey up, with the roofs of the buildings that have no floor this high */
   if (floor.outside === "below") {
     const roofs = (floor.roofs ?? []).map(r => `${r.label} exactly where the render shows it${(r.below ?? 1) > 1 ? ` (${r.below} storeys down)` : ""}`);
+    const stacks = floor.pieces.filter(p => p.kind === "chimney" && p.roofStack);
     return [
       "Repaint this top-down render as a finished, realistic painted fantasy battle map, seen straight from above with no perspective and no tilt.",
       `It is the open air outside an upper floor, looking straight down a storey or two onto the yard: ${place.yard?.groundWords ?? "grass"} and dirt paths exactly where the render shows them, a little darker and softer than ground close by${roofs.length ? `, and ${roofs.join("; ")}` : ""}.`,
       /* 0.8.0 live: the inn's stable roof and the miller's house roof came out as lawn: the roof is named as the main thing, filling its outline */
+      /* 0.8.2: a roof's chimney, counted, where the render shows its stack */
+      ...(stacks.length ? [`Chimneys: exactly ${["one", "two", "three", "four"][stacks.length - 1] ?? stacks.length}: ${stacks.map(p => `${p.label.replace(/^the /, "the top of the ")}, rising through the roof exactly where the render shows a stone stack, with its capped top and a little soot`).join("; ")}. No other chimney or stack anywhere.`] : []),
       ...(roofs.length ? [`${roofs.length > 1 ? "Each roof" : "The roof"} is a pitched roof of old wooden shingles seen from above, with its ridge and courses of shingles, and fills exactly the shape the render shows, edge to edge: it is never grass, ground, a garden or a floor, and no bigger or smaller than the render shows.`] : []),
-      `There is NO other building anywhere in this picture: no walls, no floor, no rooms and no furniture. Paint nothing${roofs.length ? " else" : ""} where the render shows plain ground.`,
+      `There is NO other building anywhere in this picture: no walls, no floor, no rooms and no furniture${stacks.length ? "" : " and no chimney"}. Paint nothing${roofs.length ? " else" : ""} where the render shows plain ground.`,
       "Light: soft, even daylight from straight above.",
       "Style: rich painted textures; edges are made by colour and shadow, as in a gouache or oil painting, with no drawn lines and no black ink outlines. No grid lines, no text, no labels, no border, no frame."
     ].join("\n");

@@ -332,9 +332,12 @@ export function landSpot(place, land, ground, season) {
 /** What the land puts in the GM's way, in plain words: a spot mostly under water is no place for a building; water in the yard isn't drawn yet. */
 export function landProblems(land, place) {
   const g = place.floors.find(f => f.id === "ground"); if (!g || !land) return { stop: null, warn: [] };
-  const b = bounds(g); let wet = 0, yard = 0, under = 0, inside = 0;
+  /* 0.8.2 (u-18): a building's own squares are its rooms', not the box round them: on a site (a farm) the open ground between the
+     buildings is yard */
+  let wet = 0, yard = 0, under = 0, inside = 0;
+  const inRoom = (i, j) => g.rooms.some(r => i >= r.x && i < r.x + r.w && j >= r.y && j < r.y + r.h);
   for (let j = 0; j < land.rows; j++) for (let i = 0; i < land.cols; i++) {
-    const w = (land.grids.water[j * land.cols + i] ?? 0) >= 0.5, inHouse = i >= b.x0 && i < b.x1 && j >= b.y0 && j < b.y1;
+    const w = (land.grids.water[j * land.cols + i] ?? 0) >= 0.5, inHouse = inRoom(i, j);
     if (inHouse) { inside++; if (w) under++; } else { yard++; if (w) wet++; }
   }
   const stop = under > inside * 0.25 ? "The building would stand in water there: pick dry ground a little away."

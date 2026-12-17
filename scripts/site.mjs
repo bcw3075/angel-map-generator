@@ -357,7 +357,7 @@ function wellAndPrivy(place, g, kept, boxes) {
   const veg = g.pieces.filter(p => p.kind === "garden");
   /* Fable review 5: never right under a window (a bedroom's, the vestry's), nor by the sluice or the wheel upstream of the mill */
   const wins = g.openings.filter(o => o.kind === "window").map(o => [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2]), water = g.pieces.filter(p => /sluice|waterwheel|millrace/.test(p.id ?? ""));
-  const clearOf = sp => wins.every(([wx, wy]) => Math.hypot(sp.x + 0.6 - wx, sp.y + 0.6 - wy) >= 3) && water.every(w => !overlap({ x: sp.x, y: sp.y, w: 1.2, h: 1.2 }, w, 2)) && otherDoors.every(d => Math.hypot(sp.x + 0.6 - d.sq[0] - 0.5, sp.y + 0.6 - d.sq[1] - 0.5) >= 3) && veg.every(v => !overlap({ x: sp.x, y: sp.y, w: 1.2, h: 1.2 }, v, 1));
+  const clearOf = sp => wins.every(([wx, wy]) => Math.hypot(sp.x + 0.6 - wx, sp.y + 0.6 - wy) >= 3) && water.every(w => !overlap({ x: sp.x, y: sp.y, w: 1.2, h: 1.2 }, w, 2)) && otherDoors.every(d => Math.hypot(sp.x + 0.6 - d.sq[0] - 0.5, sp.y + 0.6 - d.sq[1] - 0.5) >= 3) && veg.every(v => !overlap({ x: sp.x, y: sp.y, w: 1.2, h: 1.2 }, v, 3))   /* 0.8.2 (0.8.0 look: a farm privy a square off the kitchen garden): three squares */;
   const pw0 = place.brief?.size !== "small" && (place.brief?.kind === "inn" || place.brief?.kind === "manor") ? 1.8 : 1.2;   /* a two-seat privy is wider */
   const far = s => !well || Math.hypot(s.x + pw0 / 2 - (well.x + 0.7), s.y + 0.6 - (well.y + 0.7)) >= 6;
   /* behind the main building, toward the corner away from the well */

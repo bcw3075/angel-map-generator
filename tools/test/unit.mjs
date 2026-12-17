@@ -9,7 +9,9 @@ import { stageOf, doneWords, EXPECT } from "../../scripts/progress.mjs";
 import { KINDS, kindOf } from "../../scripts/catalog.mjs";
 import { furnish, furnishProblems, reachable, smithyShell, houseShell, shopShell, PURPOSES, kitOf } from "../../scripts/furnish.mjs";
 import { describeSystem, readAnswer } from "../../scripts/describe.mjs";
-import { FLIGHT, FLOOR_NAMES, floorsUp, doorSquares as edgeSquares } from "../../scripts/floors.mjs";
+import { FLIGHT, FLOOR_NAMES, floorsUp, doorSquares as edgeSquares, flightCut } from "../../scripts/floors.mjs";
+import { spillWords, worstSide } from "../../scripts/stairs.mjs";
+import { paintPrompt as paintPrompt2, ONE_OF } from "../../scripts/place.mjs";
 import { SQ_FT } from "../../scripts/place.mjs";
 import { closeUp, apply, invert, compose, toSheet, placeholder, stairsPrompt, materialOf, pasteBox, pasteArea, MARGIN, END, SHEET, STEPS, spillOf, SPILL, TRIES } from "../../scripts/stairs.mjs";
 import { sunTimes, darknessAt, warmthOf, lightNow, modelLightOf, roomHasWindow, EMBERS, DAY } from "../../scripts/clock.mjs";
@@ -839,6 +841,12 @@ t("yd-6 the season from the spot, water, and a read we don't know", () => {
   assert.ok(landProblems(fakeLand(shell.cols, shell.rows, { wet: (i, j) => i >= bx && j >= by }), shell).stop, "a building in water is refused");
   const side = landProblems(fakeLand(shell.cols, shell.rows, { wet: i => i === 0 }), shell);
   assert.equal(side.stop, null); assert.match(side.warn[0], /Water runs through \d+ squares of the yard/);
+  /* 0.8.2 (u-18): on a farm the open ground between the buildings is yard, not building: water there warns, it doesn't refuse */
+  const farm = shellFromBrief({ kind: "farm", size: "medium", means: "humble", seed: 1 }), fg = farm.floors[0], inR = (i, j) => fg.rooms.some(r => i >= r.x && i < r.x + r.w && j >= r.y && j < r.y + r.h);
+  const fx = fg.rooms.flatMap(r => [r.x, r.x + r.w]), fy = fg.rooms.flatMap(r => [r.y, r.y + r.h]), box = (i, j) => i >= Math.min(...fx) && i < Math.max(...fx) && j >= Math.min(...fy) && j < Math.max(...fy);
+  const between = landProblems(fakeLand(farm.cols, farm.rows, { wet: (i, j) => box(i, j) && !inR(i, j) }), farm);
+  assert.equal(between.stop, null, "water between a farm's buildings is not under them"); assert.ok(between.warn.length);
+  assert.ok(landProblems(fakeLand(farm.cols, farm.rows, { wet: (i, j) => inR(i, j) }), farm).stop, "a farm whose buildings stand in water is refused");
   const winter = placeFromBrief(brief, { land: fakeLand(shell.cols, shell.rows, { trees: 9, season: S({ leaf: 0.05, autumn: 1 }) }) });
   assert.equal(winter.yard.season, "winter"); assert.ok(winter.floors[0].pieces.filter(q => q.kind === "tree" && !q.dead).every(q => q.bare && /bare for the winter/.test(q.label)));
   assert.ok(paintPrompt(winter).includes(SEASON_WORDS.winter));
@@ -1543,6 +1551,44 @@ t("fv-6 Fable review 6's rules: a temple's privy clear of every window, every la
       for (const f of p.floors.filter(f => f.elev > 0)) { const w = f.openings.filter(o => o.kind === "window" && o.bld === mb.id); if (w.length >= 3) assert.ok(new Set(w.map(o => o.a[0] === o.b[0] ? `v${o.a[0]}` : `h${o.a[1]}`)).size >= 2, `${tag}: ${f.id} windows on two walls`); }
       if (sails) for (const q of [pv, well].filter(Boolean)) assert.ok(gapOf(q, sails) >= 1.4, `${tag}: ${q.id} clear of the sails`);
     }
+  }
+});
+/* 0.8.2 */
+t("st-9 no second flight whose way on the first flight and the walls box in (u-20); every tower's flights joined", () => {
+  const U = { x: 0, y: 0, w: 6, h: 6 }, f1 = [[2, 5], [3, 5], [4, 5]];
+  /* the second flight up the east wall: its foot at the north end is open; at the south end, the corner square the first flight's end and
+     two walls shut in */
+  assert.equal(flightCut(U, null, f1, [1, 5], [[5, 2], [5, 3], [5, 4]], [5, 1]), 1, "open, one corner square the stairs' own");
+  assert.equal(flightCut(U, null, f1, [1, 5], [[5, 2], [5, 3], [5, 4]], [5, 5]), -1, "a foot boxed by the first flight and the walls");
+  for (const size of Object.keys(BSIZES)) for (const means of Object.keys(BMEANS)) for (let seed = 1; seed <= 8; seed++) {
+    const p = placeFromBrief({ kind: "tower", size, means, seed, condition: "kept" }), up = p.floors.find(f => f.id === "upper");
+    for (const r of up.rooms) assert.ok(reachable(up, r, up.pieces.filter(q => q.stair)), `tower ${size} ${means} ${seed}: the flights alone split ${r.label}`);
+  }
+});
+t("pa-14 the stairs' notice says which floor and by how much (u-22); a second try asks harder for the walls", () => {
+  const w = spillWords({ worst: 17, limit: 12, tries: 3, kept: 2, side: 1 }, "the upper floor", "the top floor");
+  assert.match(w, /on the top floor after 3 tries \(17 against a limit of 12\); try 2/);
+  assert.equal(worstSide({ panels: [{ top: 3, bottom: 4, left: 2, right: 1 }, { top: 17, bottom: 2, left: 1, right: 1 }] }), 1);
+  assert.ok(!/second try/.test(stairsPrompt({})) && /second try/.test(stairsPrompt({ attempt: 2 })));
+});
+t("pl-14 the big single pieces counted (a second anvil, 0.8.0 live); a roof's frame keeps its chimney (the miller's house)", () => {
+  const sm = placeFromBrief({ kind: "smithy", size: "small", means: "humble", seed: 1, condition: "kept" });
+  assert.match(paintPrompt2(sm, forPainter(sm.floors[0])), /Exactly one forge, one anvil/);
+  const mill = placeFromBrief({ kind: "mill", size: "medium", means: "comfortable", seed: 1, condition: "kept" }), up = mill.floors.find(f => f.id === "upper");
+  const R = framesOf(mill, up).find(q => q.roof && q.bld === "house"), fr = framed(mill, forPainter(up), R);
+  assert.equal(fr.floor.pieces.filter(q => q.kind === "chimney").length, 1); assert.match(surroundPrompt(fr.place, fr.floor), /Chimneys: exactly one: the top of the house's stone chimney/);
+  assert.ok(ONE_OF.includes("anvil"));
+});
+t("si-8 a lone building's upper floors are framed on the ground floor's yard (Rhea's card, 2026-12-17); its ground floor is not", () => {
+  for (const kind of ["house", "shop", "smithy"]) for (let seed = 1; seed <= 3; seed++) {
+    const p = placeFromBrief({ kind, size: "medium", means: "comfortable", seed, cellar: true, upper: kind === "smithy" ? 1 : 2, condition: "kept" }), g = p.floors[0];
+    const bx0 = Math.min(...g.rooms.map(r => r.x)), bx1 = Math.max(...g.rooms.map(r => r.x + r.w)), by0 = Math.min(...g.rooms.map(r => r.y)), by1 = Math.max(...g.rooms.map(r => r.y + r.h));
+    for (const f of p.floors) { const Rs = framesOf(p, f);
+      if (f.outside !== "below") { assert.ok(Rs.every(R => !R.up), `${kind} ${seed} ${f.id}: no upper frame`); if (f.id === "ground") assert.equal(Rs.length, 0, `${kind} ${seed}: the ground floor not framed`); continue; }
+      assert.equal(Rs.length, 1); const R = Rs[0];
+      assert.ok(R.up && R.box.x === bx0 && R.box.w === bx1 - bx0 && R.box.y === by0 && R.box.h === by1 - by0, `${kind} ${seed} ${f.id}: the frame keeps the whole footprint`);
+      assert.ok(R.x <= bx0 - 2 && R.x + R.w >= bx1 + 2 && R.y <= by0 - 2 && R.y + R.h >= by1 + 2);
+      const fr = framed(p, forPainter(f), R); assert.equal(fr.floor.rooms.length, f.rooms.length, "every room in the frame"); assert.equal(fr.floor.walls.length, f.walls.length); }
   }
 });
 console.log(`unit: ${n} passed`);

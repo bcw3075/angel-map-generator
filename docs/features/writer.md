@@ -12,6 +12,7 @@ The Foundry writer: a place becomes a scene with its walls, doors, windows, ligh
 - **Stairs are Change Level regions** (0.4.0): a region over each flight, on both levels it joins, with Foundry's own `changeLevel` behaviour, so a token stepping on the stairs is asked which floor and moved there with no code of ours.
 - **Floors are painted one after another** (0.4.0): the ground floor first, then the rest from the lowest; the scene holds one paint ask at a time, so the next floor is asked once the last one's check has settled (paint.md).
 - **Pictures in the world's folder** `worlds/<world>/angel-map-generator/` (a module folder can't be uploaded into before it exists).
+- **0.8.2:** a lone building's upper floor framed by `upperFrameOf` (`R.up`) takes the ground floor's finished painting as its surround, as a site's upper floor does, so no yard is painted again (frame.md).
 
 ## How it works
 - `buildPlace` checks `problems`, photographs the floor (nothing is made if that fails), creates the scene (100 px squares, 5 ft, token vision, fog, global light up to half dark) in the "Angel's Map Generator" folder with the model on its flag `place`, uploads the photograph, creates the walls and lights (each flagged `gen` with the floor id and `part`), and sets the level's picture last of the documents so every client redraws once; if anything up to there fails, the scene is deleted again. Only then, with the scene whole, does it ask for a painting and view the scene (a failure there leaves the scene standing).

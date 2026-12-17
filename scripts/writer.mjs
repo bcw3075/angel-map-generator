@@ -160,7 +160,7 @@ export async function requestPaint(scene, floorId, { size = "1K", round = 1, fir
      floor's own finished painting, not a yard painted again; only the buildings are painted on it, each in its frame (a roof where a
      building has no floor this high) */
   const groundDone = st?.floors?.ground?.painted?.split("?")[0];
-  if (fr && model.site && whole.outside === "below" && fi === 0 && !fr.surround && groundDone) {
+  if (fr && (model.site || fr.R?.up) && whole.outside === "below" && fi === 0 && !fr.surround && groundDone) {   /* 0.8.2: a lone building's upper floor too */
     await scene.update({ [`flags.${ID}.${FLAG}.floors.${floorId}.frame.surround`]: groundDone });
     fr.surround = groundDone;
   }

@@ -7,7 +7,7 @@ import { requestPaint, upload, levelOf, frameAt } from "./writer.mjs";
 import { padTo, roomAt } from "./place.mjs";
 import { settle } from "./progress.mjs";
 import { paintedDoors } from "./doors.mjs";
-import { requestStairs, afterStairs, layBest, layPhoto, TRIES } from "./stairs.mjs";
+import { requestStairs, afterStairs, layBest, layPhoto, TRIES, spillWords } from "./stairs.mjs";
 import { framed, BLEND, matchTone } from "./frame.mjs";
 import { YARD } from "./brief.mjs";
 import { loadCropped, judgePixels, needsRepaint, fixSpots, LIMITS, judgeLook, lookSpots, lookPrompt, changedPieces, CHANGE } from "./check.mjs";
@@ -146,7 +146,9 @@ export function noticePaint(scene, changed) {
       /* test build 4: the painter strayed outside the stairs' squares, so that flight is being painted once more; nothing is laid on yet */
       if (r.again) { ui.notifications.info(`${scene.name}: the painter went outside the squares of the ${stairWords(scene, now.stairs)}; painting them once more (try ${r.attempt} of ${TRIES}).`); return; }
       settle(scene);
-      if (r.spill && r.spill.worst > r.spill.limit && r.spill.tries > 1) ui.notifications.warn(`${scene.name}: the ${stairWords(scene, now.stairs)} still run a little outside their squares after ${r.spill.tries} tries; the best one is kept.`);
+      /* 0.8.2 (u-22): which floor, by how much, and which try is kept; kept on screen until the GM closes it */
+      if (r.spill && r.spill.worst > r.spill.limit && r.spill.tries > 1) { const fl = id => String(scene.getFlag(ID, FLAG)?.model?.floors?.find(f => f.id === id)?.name ?? id ?? "floor").toLowerCase(), st = scene.getFlag(ID, FLAG)?.model?.stairs?.find(f => f.id === now.stairs);
+        ui.notifications.warn(`${scene.name}: the ${stairWords(scene, now.stairs)} ${spillWords(r.spill, `the ${fl(st?.lower)}`, `the ${fl(st?.upper)}`)}`, { permanent: true }); }
       ui.notifications.info(`${scene.name}: the ${stairWords(scene, now.stairs)} are painted on both floors.`);
       return paintNext(scene).catch(nextFailed);
     }, e => {
@@ -238,7 +240,7 @@ export async function afterPaint(scene) {
     /* 0.7.1: a framed building's painting is shown laid on the ground round it (joinFrame); `joined` keeps the last joined picture */
     let joined = null;
     const level = levelOf(scene, p.floor), show = async f => {
-      if (fr) { joined = await joinFrame(scene, model, fr, f, p.seq, { tight: !!model.site && whole.outside === "below" }); const src = `${joined.path}?v=${p.seq}`; await level.update({ background: { ...level.toObject().background, src } }); return; }
+      if (fr) { joined = await joinFrame(scene, model, fr, f, p.seq, { tight: (!!model.site || !!fr.R?.up) && whole.outside === "below" }); const src = `${joined.path}?v=${p.seq}`; await level.update({ background: { ...level.toObject().background, src } }); return; }
       const src = f === p.path ? `${f}?v=${p.seq}` : f; if (level.background?.src !== src) await level.update({ background: { ...level.toObject().background, src } }); };
     const doors = j.likeWall ? ` ${j.likeWall} door or window square(s) look like solid wall.` : "";
     /* this painting (cropped) goes on the level now, so the map is right whatever happens to a repaint */
@@ -325,7 +327,7 @@ export async function joinFrame(scene, model, fr, src, seq, { tight = false } = 
   let x0 = R.x * s + (edge.l ? -k : k), y0 = R.y * s + (edge.t ? -k : k), x1 = (R.x + R.w) * s - (edge.r ? -k : k), y1 = (R.y + R.h) * s - (edge.btm ? -k : k);
   /* 0.8.0: on a site's upper floor only the building (or its roof) and half a square round it come from the frame's painting; the yard
      stays the ground floor's own painting (Rhea, 2026-12-15, 4:06 PM) */
-  const B = tight ? model.buildings?.find(x => x.id === R.bld)?.box : null;
+  const B = tight ? R.box ?? model.buildings?.find(x => x.id === R.bld)?.box : null;   /* 0.8.2: a lone building's upper frame carries its footprint */
   if (B) { const h = 0.5 * s; x0 = Math.max(x0, B.x * s - h); y0 = Math.max(y0, B.y * s - h); x1 = Math.min(x1, (B.x + B.w) * s + h); y1 = Math.min(y1, (B.y + B.h) * s + h); }
   const mask = document.createElement("canvas"); mask.width = c.width; mask.height = c.height; const m = mask.getContext("2d");
   m.filter = `blur(${Math.max(1, b)}px)`; m.fillStyle = "#000"; m.fillRect(x0, y0, x1 - x0, y1 - y0);

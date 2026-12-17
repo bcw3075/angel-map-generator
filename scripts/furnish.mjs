@@ -698,12 +698,12 @@ export const PURPOSES = {
       /* after the rows (Fable review 3: laid before the later bunks they left holes in the rows); a room that then finds no table or brazier
          gives up its last bunk and tries again (Fable review 2: no table in 8 of 18 rooms); where the aisle is too narrow for it, a smaller
          one against a wall, in a bunk's slot */
-      { id: "bunk-table", need: true, kind: "table", label: "a plain table with benches", at: "free", optional: true, w: 1.8, h: 1.1, z: 2.5, color: "#8a5e38", want: { middle: true }, clearOf: [[["bunk", "stair", "stairs", "stairwell", "brazier"], 0.9], [["chimney"], 1.5]], surface: "a lantern, dice and a jug", candle: true },
+      { id: "bunk-table", need: true, kind: "table", label: "a plain table with benches", at: "free", optional: true, w: 1.8, h: 1.1, z: 2.5, color: "#8a5e38", want: { middle: true, byRow: true }, clearOf: [[["bunk", "stair", "stairs", "stairwell", "brazier"], 0.9], [["chimney"], 1.5]], surface: "a lantern, dice and a jug", candle: true },
       { id: "bunk-table-end", need: true, kind: "table", label: "a small table with two stools", at: "wall", optional: true, unless: "bunk-table", w: 1.2, h: 0.9, z: 2.5, color: "#8a5e38", want: { window: "away" }, clearOf: [[["bunk", "stair", "stairs", "stairwell", "brazier"], 0.9]], surface: "a lantern, dice and a jug", candle: true },
       /* (and where neither table finds room, a narrow trestle against a wall, half a square clear of the bunks) */
       { id: "bunk-table-trestle", need: true, kind: "table", label: "a narrow trestle table with a bench", at: "wall", optional: true, unless: ["bunk-table", "bunk-table-end"], w: 0.9, h: 0.5, z: 2.5, color: "#8a5e38", want: { window: "away" }, clearOf: [[["bunk", "stair", "stairs", "stairwell", "brazier"], 0.5]], surface: "a lantern, dice and a jug", candle: true },
       /* Fable review 4 (a bunk room with no brazier); 0.8.1 (Fable reviews 1 and 2 of the rows): after the rows and the table; a square clear of the bunks, the table and the stairs, so it never sits wedged in a gap */
-      { id: "bunk-brazier", need: true, kind: "brazier", label: "an iron brazier of coals for warmth", at: "free", optional: true, w: 0.8, h: 0.8, z: 3, color: "#2e3033", want: { middle: true }, clearOf: [[["bunk", "table", "stair", "stairs", "stairwell"], 1], [["chest"], 0.6]], glow: "#ff8a20", light: { kind: "hearth", bright: 5, dim: 15, color: "#ff8a20", at: "mouth" } },
+      { id: "bunk-brazier", need: true, kind: "brazier", label: "an iron brazier of coals for warmth", at: "free", optional: true, w: 0.8, h: 0.8, z: 3, color: "#2e3033", want: { middle: true, door: "away" }, clearOf: [[["bunk", "table", "stair", "stairs", "stairwell"], 1], [["chest"], 0.6]], glow: "#ff8a20", light: { kind: "hearth", bright: 5, dim: 15, color: "#ff8a20", at: "mouth" } },
       /* (after the tables: where no open floor is a square clear of every bunk, the brazier stands against the stone of a wall, still a square clear) */
       { id: "bunk-brazier-wall", need: true, kind: "brazier", label: "an iron brazier of coals for warmth, on the flagstones by the wall", at: "wall", optional: true, unless: "bunk-brazier", w: 0.8, h: 0.8, z: 3, color: "#2e3033", want: { window: "away" }, clearOf: [[["bunk", "table", "stair", "stairs", "stairwell"], 1], [["chest"], 0.6]], glow: "#ff8a20", light: { kind: "hearth", bright: 5, dim: 15, color: "#ff8a20", at: "mouth" } },
       /* (no middle row standing free: Fable review 2 of the rows found it read as loose bunks, split by the table and brazier; the middle line
@@ -944,7 +944,7 @@ export const PURPOSES = {
       /* 0.8.1 (Fable review 2 of the bunk rows: a large grand tower slept no more than a medium one, its bunk room's walls taken by the
          flights): a grand garrison's sergeants sleep by their captain, in a two-tier bunk of their own */
       { id: "cap-sergeants", kind: "bunk", label: "the sergeants' two-tier bunk", at: "wall", optional: true, means: ["grand"], w: 1.1, h: 2, z: 5, color: "#7b5634", head: "wall", inset: 0.05, footlocker: FOOTLOCKER, want: { window: "away", far: ["bed", 1.5] } },
-      { id: "cap-brazier", kind: "brazier", label: "a small iron brazier of coals", at: "free", optional: true, clearOf: [["bunk", "chest"], 1], w: 0.7, h: 0.7, z: 3, color: "#2e3033", want: { far: ["bed", 1] }, glow: "#ff8a20" }
+      { id: "cap-brazier", kind: "brazier", label: "a small iron brazier of coals", at: "free", optional: true, clearOf: [["bunk", "chest"], 1], w: 0.7, h: 0.7, z: 3, color: "#2e3033", want: { door: "away", far: ["bed", 1] }, glow: "#ff8a20" }
     ],
     storage: [
       { id: "cap-desk", kind: "desk", label: "a desk with a chair, maps of the roads pinned over it", at: "wall", w: 1.4, h: 0.8, z: 2.5, color: "#7a5434", chairs: 1, want: { window: "under", far: ["bed", 1] }, surface: "a map, the watch roster, an inkwell and a candle", candle: true },
@@ -1133,13 +1133,10 @@ export function reachable(floor, r, pieces) {
   const flood = (from, okf) => { const seen = new Set(from.map(([i, j]) => `${i},${j}`)), q = [...from];
     while (q.length) { const [i, j] = q.pop(); for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = `${i + di},${j + dj}`; if (!seen.has(k) && okf(i + di, j + dj)) { seen.add(k); q.push([i + di, j + dj]); } } }
     return seen; };
-  /* from one way in for each part of the room the flights alone leave joined, so every other door and flight's end must join it (0.8.1,
-     Fable review 4 of the bunk rows: a flight's end boxed in by a bunk counted as reached because the walk started there too); a part the
-     flights alone already cut off is the floor plan's, not the furniture's (u-20) */
-  const bareFree = (i, j) => { const c = { x: r.x + i / H + 0.05, y: r.y + j / H + 0.05, w: 1 / H - 0.1, h: 1 / H - 0.1 }; return !stairs.some(p => hits(p, c)); };
-  const okBare = (i, j) => i >= 0 && j >= 0 && i + 1 < W && j + 1 < Ht && bareFree(i, j) && bareFree(i + 1, j) && bareFree(i, j + 1) && bareFree(i + 1, j + 1);
-  const seeds = [], parts = [];
-  for (const st of start) if (!parts.some(pt => pt.has(`${st[0]},${st[1]}`))) { parts.push(flood([st], okBare)); seeds.push(st); }
+  /* from one way in, so every other door and flight's end must join it (0.8.1, Fable review 4 of the bunk rows: a flight's end boxed in
+     by a bunk counted as reached because the walk started there too); 0.8.2 (u-20): no part the flights alone cut off is excused any
+     more, since the stair placer no longer makes one (floors.mjs flightCut) */
+  const seeds = [start[0]];
   const seen = flood(seeds, ok);
   if (!start.every(([i, j]) => seen.has(`${i},${j}`))) return false;
   const at = b => { for (const k of seen) { const [i, j] = k.split(",").map(Number); if (hits({ x: r.x + i / H, y: r.y + j / H, w: 1, h: 1 }, b, 0.01)) return true; } return false; };
@@ -1268,7 +1265,11 @@ function score(floor, r, step, c, placed, rand) {
   if (want.door === "far-front") { const front = doors.filter(d => d.o.front); if (front.length) s += Math.min(...front.map(d => gap(c, d.sq))) * 1.5; }
   /* a shop counter looks at the way in: its working side turned towards the front door */
   if (want.faceDoor && c.face) { const fd = doors.find(d => d.o.front); if (fd) { const [cx, cy] = centre(c), [dx, dy] = centre(fd.sq), l = Math.hypot(dx - cx, dy - cy) || 1, v = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[c.face]; s += 8 * ((dx - cx) * v[0] + (dy - cy) * v[1]) / l; } }
-  if (want.middle) s -= dist(c, { x: r.x + r.w / 2, y: r.y + r.h / 2, w: 0, h: 0 }) * 1.5;
+  /* 0.8.2 (Fable reviews 8 and 9 of the bunk rows: a small tower's table stood free mid-floor beside one row of bunks): where every bunk
+     of the room lies on one wall, the table stands against the wall facing them, not in the middle */
+  const row1 = want.byRow ? [...new Set(placed.filter(p => p.kind === "bunk" && p._wall && inside(p, r)).map(p => p._wall))] : [];
+  if (row1.length === 1) { const w = FACE[row1[0]], d = w === "n" ? c.y - r.y : w === "s" ? r.y + r.h - (c.y + c.h) : w === "w" ? c.x - r.x : r.x + r.w - (c.x + c.w); s -= d * 4; s += Math.min(3, ...doors.map(x => gap(c, x.sq)), 3); }   /* (and off a door in that wall: code review) */
+  else if (want.middle) s -= dist(c, { x: r.x + r.w / 2, y: r.y + r.h / 2, w: 0, h: 0 }) * 1.5;
   if (want.near) { const [id, d] = want.near, q = id === "door" ? doors.map(d => d.sq).sort((a, b) => gap(c, a) - gap(c, b))[0] : id === "frontdoor" ? doors.find(x => x.o.front)?.sq : id === "backdoor" ? doors.find(x => !x.o.front)?.sq : id === "servedoor" ? doors.find(x => x.o.serve)?.sq ?? doors.find(x => !x.o.front)?.sq : byId(id);
     if (q) { const g = gap(c, q); s += g <= d ? 5 - g : -(g - d) * 2; } }
   /* 0.8.1: rows of like pieces (a barracks' bunks). `long`: against a long side of the room; `corner`: from a corner of its wall; `axis`:

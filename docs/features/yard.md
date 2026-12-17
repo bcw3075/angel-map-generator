@@ -24,6 +24,7 @@ The yard: what stands round a building from a brief (by its kind, means and cond
 - **Fable review 7 (0.8.0):** a medium or large tower's privy has two seats; a temple's firewood keeps a square from its privy (`putClear`).
 - **Fable review 8 (0.8.0):** a temple's graves on the side away from the priest's room first, its privy three squares clear of them; a woodpile may stand against a side wall without a window when the back wall has no room.
 - **Fable review 10 (0.8.0):** yard pieces keep clear of the well too (`putClear`); a woodpile lies along a wall with both ends by the building (`alongWall`), beside a kitchen's or priest's door first; a temple's well is the one nearest the priest's door.
+- **0.8.2 (u-18): the water check counts only the buildings' own squares**: on a site the open ground between the buildings is yard, so water there warns and doesn't refuse; a building is refused only when a quarter of its rooms' squares are wet.
 
 ## How it works
 - `yardPieces(place, floor, brief)` → `{ pieces, lights }`: each piece is tried at its place and a few others and kept only where it stays on the map, outside the building, off every path, clear of a square and a half before every outside door and of the chimneys and pieces already there; a piece that fits nowhere is left out. A double doorway is measured from its middle. Ids start `yard-`. `dressYard(place)` adds them to the ground floor of a place from a brief (brief.mjs `placeFromBrief`, after the abandoned pass, so an abandoned shop's lanterns get no light).

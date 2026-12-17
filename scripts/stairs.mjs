@@ -88,6 +88,14 @@ export function spillOf(sent, painted, w = SHEET.w / SPILL.k, h = SHEET.h / SPIL
   return { worst: Math.max(...panels.flatMap(o => Object.values(o))), panels };
 }
 
+/** Which close-up strayed most in a `spillOf` answer: 0 the floor below (the stairs), 1 the floor above (the stairwell). */
+export const worstSide = sp => { const m = sp.panels.map(o => Math.max(...Object.values(o))); return m[1] > m[0] ? 1 : 0; };
+/** 0.8.2 (u-22): the GM's words for a flight still outside its squares after every try: which floor, by how much, which try is kept. */
+export function spillWords(spill, lowerName, upperName) {
+  const where = spill.side === 1 ? `on ${upperName}` : spill.side === 0 ? `on ${lowerName}` : "";
+  return `still ${where ? `run outside their squares ${where}` : "run outside their squares"} after ${spill.tries} tries (${spill.worst} against a limit of ${spill.limit}); try ${spill.kept}, the closest, is kept. Look at the walls round them; rebuilding the floor paints them afresh.`;
+}
+
 /** Steps a flight is painted with (a 10 ft rise over 15 ft). */
 export const STEPS = 12;
 
@@ -129,13 +137,16 @@ export const placeholder = (i, sh = SHEET) => ({ x: sh.sq, y: i * (sh.panelH + s
 export const materialOf = piece => /stone/i.test(piece?.label ?? "") ? "stone" : "wood";
 
 /** The painter's prompt for one flight's sheet. */
-export function stairsPrompt({ material = "wood", lowerName = "the floor below", upperName = "the floor above" } = {}) {
+export function stairsPrompt({ material = "wood", lowerName = "the floor below", upperName = "the floor above", attempt = 1 } = {}) {
   const st = material === "stone" ? "stone" : "wooden", rail = material === "stone" ? "an iron railing with plain bars and a wooden handrail" : "a wooden railing with turned balusters and a handrail";
   return [
     "This picture is a sheet of two close-ups, one above the other, cut from one painted top-down fantasy battle map of a building (soft painted light, no ink outlines). The white strip between them stays plain white.",
     `In each close-up the flat brown striped rectangle is only a placeholder for a ${st} staircase. Repaint each placeholder as a properly painted ${st} staircase in exactly the same painted style, colours and light as the floor around it. The staircase fills exactly the placeholder's rectangle: its edges run straight and parallel to the rectangle's, no bigger and no smaller. Everything outside the two rectangles stays as it is, every plank, stone, wall and piece, except that any other steps, stair rail or hole outside the rectangles is a mistake and becomes plain floor matching the floor beside it.`,
     `Top close-up, ${lowerName}: the staircase seen from straight above, standing on this floor. It rises from left to right: the left end is its foot, the lowest step, at floor level; the right end is its top step, the highest, nearest the viewer. Exactly ${STEPS} steps of equal size, each step's front edge a clear dark shadow line with a lighter worn nosing, the steps getting lighter toward the right as they rise toward the light. Straight side stringers along the top and bottom edges. A soft shadow on the floor along the bottom side.`,
     `Bottom close-up, ${upperName}: the very same staircase seen from the floor above, looking down into its open stairwell. The right end is the top, where you step off onto this floor: it stays open, with no railing. From there the same ${STEPS} steps go down to the left into deepening shadow, darker toward the left. ${rail[0].toUpperCase() + rail.slice(1)} runs along the top edge, the bottom edge and the left end of the opening, standing just inside the rectangle. Same ${material} and same steps as the top close-up, so the two clearly read as one staircase.`,
+    /* 0.8.2 (u-22): a sheet asked again after a try strayed says the walls' line more firmly (0.8.1 live: the tower's outer stone painted a
+       square thick, and a made-up stair outside the wall) */
+    ...(attempt > 1 ? ["This is a second try: the last one changed the floor outside the rectangles. Every wall keeps exactly the thickness, line and colour it has in the picture: no wall grows thicker, no stone is added outside it, and no new steps, stair or ladder appear anywhere outside the two rectangles, inside or outside the building."] : []),
     "No text, no labels, no grid, no frame."
   ].join("\n\n");
 }
@@ -179,7 +190,7 @@ export async function requestStairs(scene, flightId, { size = "1K", queue = null
   }
   const sheet = await upload(await blobOf(c), `${scene.id}-${flight.id}-sheet-${Date.now()}.jpg`);
   const seq = Date.now();
-  const ask = { floor: flight.lower, stairs: flight.id, seq, state: "waiting", src: sheet, prompt: stairsPrompt({ material: materialOf(piece), lowerName: (lower.name ?? "the floor below").toLowerCase(), upperName: (upper.name ?? "the floor above").toLowerCase() }),
+  const ask = { floor: flight.lower, stairs: flight.id, seq, state: "waiting", src: sheet, prompt: stairsPrompt({ material: materialOf(piece), lowerName: (lower.name ?? "the floor below").toLowerCase(), upperName: (upper.name ?? "the floor above").toLowerCase(), attempt }),
     aspect: sh.aspect, size, at: game.time.serverTime, launch: game.world.lastPlayed ?? null, by: game.user.id, pics, ...(queue ? { queue } : {}),
     ...(attempt > 1 ? { attempt, ...(best ? { best } : {}) } : {}) };   /* test build 4: a sheet asked again after the painter strayed outside the placeholders */
   await scene.update({ [`flags.${ID}.paint`]: foundry.data.operators.ForcedReplacement.create(ask) });
@@ -206,7 +217,7 @@ export async function afterStairs(scene) {
     try { now = spillOf(await shrunk(await load(p.src), sh), await shrunk(painted, sh), sh.w / SPILL.k, sh.h / SPILL.k, sh); } catch (e) { console.warn(`${ID} | the stairs' check`, e); }
     const attempt = p.attempt ?? 1;
     /* a try that can't be measured counts as worse than an earlier one that was */
-    const best = p.best && (!now || p.best.worst <= now.worst) ? p.best : now ? { path: p.path, worst: now.worst, attempt } : null;
+    const best = p.best && (!now || p.best.worst <= now.worst) ? p.best : now ? { path: p.path, worst: now.worst, attempt, side: worstSide(now) } : null;
     if (best) {
       /* a sheet found long after (a page away) isn't paid for again; both clocks must say it is new (the answering page's and the server's) */
       const age = game.time.serverTime - (p.doneAt ?? 0), fresh = Date.now() - (p.done ?? 0) < 3600e3 && age >= 0 && age < 3600e3;
@@ -217,7 +228,7 @@ export async function afterStairs(scene) {
         catch (e) { if (!still()) return null; console.warn(`${ID} | the stairs asked again`, e); }
       }
       if (best.path !== p.path) { painted = await load(best.path); kept = best.path; }
-      spill = { worst: best.worst, limit: SPILL.limit, tries: attempt, kept: best.attempt ?? attempt, ...(now ? { this: now.worst } : {}) };
+      spill = { worst: best.worst, limit: SPILL.limit, tries: attempt, kept: best.attempt ?? attempt, ...(best.side != null ? { side: best.side } : {}), ...(now ? { this: now.worst } : {}) };
     }
     if (!still()) return null;
     return await lay(scene, p, flight, painted, kept, spill);
@@ -235,7 +246,7 @@ export async function layBest(scene) {
     if (!flight) return null;
     const painted = await load(p.best.path);
     if (scene.getFlag(ID, "paint")?.seq !== p.seq) return null;
-    return await lay(scene, p, flight, painted, p.best.path, { worst: p.best.worst, limit: SPILL.limit, tries: p.attempt ?? 1, kept: p.best.attempt ?? 1 });
+    return await lay(scene, p, flight, painted, p.best.path, { worst: p.best.worst, limit: SPILL.limit, tries: p.attempt ?? 1, kept: p.best.attempt ?? 1, ...(p.best.side != null ? { side: p.best.side } : {}) });
   } finally { placing.delete(k); }
 }
 
