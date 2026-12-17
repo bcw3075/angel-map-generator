@@ -1484,11 +1484,15 @@ function furnishFloor(place, floor, rand, missed, skipped) {
       /* (`strict`: the plain table with benches, not the small wall table or the trestle: a room of five or more gives up one bunk for it rather than keep a token one;
          Fable review 7) */
       const fits = (base = trial, strict = false) => { const t2 = [...base]; for (const s of needs) { if (strict && s.kind === "table" && s.id !== "bunk-table") continue; if (s.unless && t2.some(q => [s.unless].flat().includes(q.id))) continue;
-        const g = place1(floor, r, { ...s, pass: "groups" }, t2, tr); if (g) t2.push(...g); } return [...kinds].every(k => t2.some(q => q.kind === k && inside(q, r))); };
+        const g = place1(floor, r, { ...s, pass: "groups" }, t2, tr); if (g) t2.push(...g); } return [...kinds].every(k => t2.some(q => q.kind === k && inside(q, r))) ? t2 : null; };
       /* (the bunk given up is one whose slot lets them in, not merely the last laid: Fable review 7, a table set in the aisle beside one
          freed slot cost a second bunk) */
       const drop = g => { got.splice(got.indexOf(g), 1); for (const q of g) trial.splice(trial.indexOf(q), 1); n[g[0]._wall]--; };
-      if (got.length > 4 && !fits(trial, true)) { const one = [...got].reverse().find(g => fits(trial.filter(q => !g.includes(q)), true)); if (one) drop(one); }
+      /* (and only where the table then stands in the slot it cost, level with it: Fable review 9, a table left mid-aisle beside the freed
+         slot pinched the aisle and left a bare stretch of wall) */
+      const level = (g, t2) => { const b = g[0], tb = t2?.find(q => q.id === "bunk-table"); if (!tb) return false; const ew = b._wall === "w" || b._wall === "e";
+        return Math.abs((ew ? tb.y + tb.h / 2 : tb.x + tb.w / 2) - (ew ? b.y + b.h / 2 : b.x + b.w / 2)) < 1; };
+      if (got.length > 4 && !fits(trial, true)) { const one = [...got].reverse().find(g => level(g, fits(trial.filter(q => !g.includes(q)), true))); if (one) drop(one); }
       while (got.length && !fits()) { const one = [...got].reverse().find(g => fits(trial.filter(q => !g.includes(q)))); drop(one ?? got[got.length - 1]); }
       return { long, got: got.map(g => g[0]), n }; };
     const all = [];

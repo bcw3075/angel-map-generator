@@ -2,23 +2,23 @@
 
 Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow is in README.md.
 
-143 findings, 22 rules (12 checked by the critic, 8 by a unit test, 2 by eye), 0 exceptions.
+155 findings, 22 rules (12 checked by the critic, 8 by a unit test, 2 by eye), 0 exceptions.
 
 ## Kinds of mistake
 
 | Kind | Findings | Principle |
 |---|---|---|
-| K1 | 10 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
+| K1 | 11 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
 | K2 | 29 | Light and warmth: every room people use has a window where it has outside wall, a light at night, and a fire where its rank expects one; windows never touch, sit along a flight, or all share one wall. |
 | K3 | 23 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
 | K4 | 3 | Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts. |
 | K5 | 41 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
 | K6 | 2 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
-| K7 | 9 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
+| K7 | 15 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
 | K8 | 17 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
 | K9 | 1 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
 | K10 | 1 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
-| K11 | 7 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
+| K11 | 12 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
 
 ## Rules
 
@@ -67,3 +67,7 @@ Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow
 - R81-4-2 (K3, declined): Small comfortable rooms under-filled: three bunks where four would fit.
 - R81-5-2 (K11, deferred): Medium comfortable 1 leaves about four squares of wall bare between the stairs up and the first bunk.
 - R81-5-4 (K11, deferred): A fallback table against a wall between the corner and the stairwell (medium humble 2) while the middle holds only the brazier.
+- R81-7-1 (K11, dropped): Two medium towers still at 4: the table in the aisle beside the free slot.
+- R81-8-1 (K1, dropped): A bunk against the end of the stairs up (medium humble 3, medium comfortable 3).
+- R81-9-1 (K7, dropped): A bunk given up for the table while the table stays mid-aisle beside the empty slot (medium grand 1 and 3, medium comfortable 1).
+- R81-9-2 (K7, deferred): Small towers: one row with a free-standing table, a scattered room, braziers by a door or a stairwell.

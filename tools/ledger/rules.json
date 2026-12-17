@@ -512,6 +512,21 @@
     "R81-3-3",
     "R81-4-3"
    ]
+  },
+  {
+   "id": "R-rows-fill",
+   "kind": "K11",
+   "says": "A barracks' two rows share one set of slots along both facing walls, one pitch apart, so foot faces foot; they fill both walls, leaving a slot empty only for a flight, its way on, a door or the table; the medium comfortable tower sleeps six.",
+   "check": {
+    "by": "unit",
+    "id": "bk-11"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "taught": [
+    "O-bunk-count",
+    "R81-6-3"
+   ]
   }
  ]
 }
