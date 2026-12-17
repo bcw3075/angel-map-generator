@@ -2,21 +2,23 @@
 
 Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow is in README.md.
 
-119 findings, 17 rules (11 checked by the critic, 4 by a unit test, 2 by eye), 0 exceptions.
+143 findings, 22 rules (12 checked by the critic, 8 by a unit test, 2 by eye), 0 exceptions.
 
 ## Kinds of mistake
 
 | Kind | Findings | Principle |
 |---|---|---|
-| K1 | 4 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
-| K2 | 27 | Light and warmth: every room people use has a window where it has outside wall, a light at night, and a fire where its rank expects one; windows never touch, sit along a flight, or all share one wall. |
-| K3 | 20 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
+| K1 | 10 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
+| K2 | 29 | Light and warmth: every room people use has a window where it has outside wall, a light at night, and a fire where its rank expects one; windows never touch, sit along a flight, or all share one wall. |
+| K3 | 23 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
 | K4 | 3 | Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts. |
 | K5 | 41 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
 | K6 | 2 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
-| K7 | 4 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
+| K7 | 9 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
 | K8 | 17 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
 | K9 | 1 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
+| K10 | 1 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
+| K11 | 7 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
 
 ## Rules
 
@@ -39,6 +41,11 @@ Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow
 | R-once | K7 | eye  | warn | A room holds each one-of piece once (a chamber pot, a luggage rack, a stool by the hearth), and filler at most twice. |
 | R-household-needs | K4 | unit bk-8 | fail | A site where anyone sleeps has a privy and water; stables have hay, tack, feed and a groom's cot; a farm has a garden, muck heap and coop. |
 | R-ground-floor-scale | K3 | eye  | warn | A building's ground floor grows with the people its upper floors hold (an inn's common room with its guest rooms). |
+| R-roof-not-ground | K10 | unit si-3 | fail | On an upper floor a lower roof is named as a shingled roof filling its outline, never grass, and its squares (and one round them) are never judged as bare ground. |
+| R-rows | K11 | critic C31 | fail | Pieces laid in rows (a barracks' bunks) lie one way round, each against a wall or on the room's middle line, at least 1.2 squares apart along their wall. |
+| R-barracks-kit | K7 | unit bk-10 | fail | A barracks bunk room holds three to eight bunks, a footlocker at each bunk's foot, a table and a brazier; it gives up a bunk before its table or brazier. |
+| R-slits-clear | K11 | unit bk-10 | fail | No bunk's head stands across an arrow slit, unless keeping them all clear would cost more than one bunk (then at most two). |
+| R-flight-reach | K1 | unit br-1 | fail | A flight is walked onto only at its open end: nothing boxes that end in, and every way into a room (doors and flights' ends) joins one walk from the first. |
 
 ## Findings not fixed
 
@@ -56,3 +63,7 @@ Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow
 - F11-2 (K5, deferred): the large comfortable inn's woodpile is about 13 squares round the corner from the kitchen door. It exists and is reachable.
 - F11-3 (K5, deferred): well, woodpile and stump stand close together at the medium grand mill house and temple. The pieces don't overlap (the yard tests check that), and a well by the firewood is plausible.
 - F11-4 (K5, deferred): the large temple's firewood is about 9 squares from the priest's door. It stands on the building's own wall.
+- R81-4-1 (K11, declined): The weapon rack on a long wall takes the bunk wall (three samples).
+- R81-4-2 (K3, declined): Small comfortable rooms under-filled: three bunks where four would fit.
+- R81-5-2 (K11, deferred): Medium comfortable 1 leaves about four squares of wall bare between the stairs up and the first bunk.
+- R81-5-4 (K11, deferred): A fallback table against a wall between the corner and the stairwell (medium humble 2) while the middle holds only the brazier.

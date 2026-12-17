@@ -47,6 +47,9 @@ Two new kinds of opening: `gap` (an empty doorway, a crypt's stone archway `arch
 
 A **parapet** (a tower's roof, floors.md) is 3.5 ft in `WALL_H`, so `foundryWalls` writes it as a low wall too: the low-wall rule is by height now, not only in a ruin. `paintPrompt`'s short form, for a floor whose list of doorways or windows runs past six, says "each exactly where the render shows" instead of listing each (a large manor's floors went past 8,000 characters).
 
+## How it works, 0.8.1
+- **Clear floor across walls.** An indoor piece's clear floor ends at its room's walls, and an outside piece (a chimney stack) stands in a room's clear floor only where it reaches past the wall's thickness (0.25) into that room; a stack out in the yard counts whole. The furnishing's own `illegal` counts stacks the same way (furnish.md, 0.8.1), so a table may stand against the inside of a wall a stack climbs.
+
 ## Checks
 - (pl-10) {unit} The paint prompt counts each floor's chimneys, says where each stands and forbids any other; a floor with none says none; a cellar names none.
 - (pl-11) {live} A house with one hearth painted from the button in PF2 Test shows one chimney, where the model has it.

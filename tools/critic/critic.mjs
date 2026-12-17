@@ -83,6 +83,17 @@ const CHECKS = {
       const lit = (f.lights ?? []).some(l => { const x = l.x, y = l.y; return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h && (!l.bld || !r.bld || l.bld === r.bld); });
       if (!lit) out.push({ value: 0, said: `${r.label} (${f.id}) has no light` }); }
     return out; },
+  /* C31: pieces laid in rows (a barracks' bunks) lie one way round, each against a wall or on the room's middle line, a whole square
+     apart along their wall (0.8.1, Rhea: "Placement is just as important as number") */
+  C31: (place, P) => { const out = [];
+    for (const f of place.floors) for (const r of f.rooms) { const qs = f.pieces.filter(q => P.kinds.includes(q.kind) && inRoom(q, r)); if (qs.length < 3) continue;
+      const turns = new Set(qs.map(q => q.w > q.h)); if (turns.size > 1) out.push({ value: turns.size, said: `${r.label} (${f.id}): its ${qs[0].kind}s lie both ways round` });
+      const side = q => q.h > q.w ? (Math.abs(q.y - r.y) < 0.2 ? "n" : Math.abs(q.y + q.h - r.y - r.h) < 0.2 ? "s" : null) : (Math.abs(q.x - r.x) < 0.2 ? "w" : Math.abs(q.x + q.w - r.x - r.w) < 0.2 ? "e" : null);   /* by its head: a bunk long north-south stands against the north or south wall */
+      for (const q of qs.filter(q => !side(q))) { const [x, y] = mid(q); if (Math.abs(q.w > q.h ? x - (r.x + r.w / 2) : y - (r.y + r.h / 2)) > 0.3) out.push({ value: 0, said: `${r.label} (${f.id}): a ${q.kind} stands loose, off the room's middle line` }); }
+      for (const k of ["n", "s", "w", "e"]) { const row = qs.filter(q => side(q) === k).sort((a, b) => k === "n" || k === "s" ? a.x - b.x : a.y - b.y);
+        for (let i = 1; i < row.length; i++) { const a = row[i - 1], b = row[i], g = k === "n" || k === "s" ? b.x - (a.x + a.w) : b.y - (a.y + a.h);
+          if (g < P.minGap - 0.05) out.push({ value: +g.toFixed(2), said: `${r.label} (${f.id}): two ${a.kind}s ${g.toFixed(1)} apart along the ${k} wall` }); } } }
+    return out; },
   /* C28: a label is a whole phrase */
   C28: (place, P) => { const out = [], seen = new Set();
     for (const f of place.floors) for (const q of f.pieces) { const t = q.label; if (!t || seen.has(t)) continue; seen.add(t);

@@ -6,6 +6,11 @@
    Rhea's rule above all (2026-12-06, 11:43 AM): realism. Every room's list is what that kind of room in a village of that means would hold. */
 import { kindOf, clearShare } from "./catalog.mjs";
 import { problems, placementProblems, roomAt } from "./place.mjs";
+/** 0.8.1: the gap between two bunks side by side in a barracks row (a bunk's long side is its way in: 1.4 leaves a whole square on the half-square grid a token stands on between two bunks 1.1 wide) */
+const BUNK_GAP = 1.4;
+/** a barracks bunk in the row after bunk n-1, and the footlocker at its foot */
+const BUNK = (n, optional) => ({ id: `bunk-${n}`, yields: n > 3, kind: "bunk", label: "a two-tier wooden bunk", at: "wall", w: 1.1, h: 2, z: 5, color: "#7b5634", head: "wall", inset: 0.05, clearOf: [[["stair", "stairs", "stairwell"], 0.9, "flush"], [["brazier"], 1], [["table"], 0.9]], want: { row: [`bunk-${n - 1}`, BUNK_GAP], axis: "bunk-1", window: "away" }, footlocker: FOOTLOCKER, ...(optional ? { optional: true } : {}) });
+const FOOTLOCKER = { label: "a soldier's footlocker", w: 1.0, h: 0.5, z: 2, color: "#5e3e22" };
 
 /* ---------- what each kind of room holds, as data ----------
    A step: { kind, label, at: "wall" | "corner" | "free" | "near" | "on" | "hung", w, h (along the wall x into the room, squares), z (feet),
@@ -678,24 +683,33 @@ export const PURPOSES = {
   },
   bunkroom: {
     anchor: [
-      { id: "bunk-1", kind: "bunk", label: "a two-tier wooden bunk", at: "wall", w: 1.1, h: 2, z: 5, color: "#7b5634", head: "wall", want: { window: "away" } }
+      /* 0.8.1 (Rhea, 2026-12-16, 6:27 PM, on the 0.8.0 tower: "The beds in the guard tower are very oddly placed ... Placement is just as
+         important as number"): a barracks lays its bunks in rows, heads to a long wall, side by side at an even spacing, all one way round;
+         the first starts in a corner of a long wall */
+      { id: "bunk-1", kind: "bunk", label: "a two-tier wooden bunk", at: "wall", w: 1.1, h: 2, z: 5, color: "#7b5634", head: "wall", inset: 0.05, clearOf: [[["stair", "stairs", "stairwell"], 0.9, "flush"], [["brazier"], 1], [["table"], 0.9]], want: { window: "away", long: true, corner: true }, footlocker: FOOTLOCKER, bothWays: true }
     ],
     groups: [
-      { id: "bunk-2", kind: "bunk", label: "a two-tier wooden bunk", at: "wall", w: 1.1, h: 2, z: 5, color: "#7b5634", head: "wall", want: { near: ["bunk-1", 0.4] } },
-      { id: "bunk-3", kind: "bunk", label: "a two-tier wooden bunk", at: "wall", w: 1.1, h: 2, z: 5, color: "#7b5634", head: "wall", want: { near: ["bunk-2", 0.4] } },
-      /* a barracks sleeps a watch (Rhea, 2026-12-16, 12:07 AM: "a bunk room for a barracks would have quite a bit more"): bunks along every
-         wall the room has, as many as fit with the fighting floor kept */
-      ...[4, 5, 6].map(n => ({ id: `bunk-${n}`, kind: "bunk", label: "a two-tier wooden bunk", at: "wall", w: 1.1, h: 2, z: 5, color: "#7b5634", head: "wall", want: { near: [`bunk-${n - 1}`, 0.4] }, optional: true })),
-      /* Fable review 4 (a bunk room with no brazier): the brazier after six bunks, before the rest take the floor */
-      { id: "bunk-brazier", kind: "brazier", label: "an iron brazier of coals for warmth", at: "free", optional: true, w: 0.8, h: 0.8, z: 3, color: "#2e3033", want: { middle: true }, glow: "#ff8a20", light: { kind: "hearth", bright: 5, dim: 15, color: "#ff8a20", at: "mouth" } },
-      ...[7, 8, 9, 10].map(n => ({ id: `bunk-${n}`, kind: "bunk", label: "a two-tier wooden bunk", at: "wall", w: 1.1, h: 2, z: 5, color: "#7b5634", head: "wall", want: { near: [`bunk-${n - 1}`, 0.4] }, optional: true })),
-      /* Fable review 3 (a large tower slept fewer than a medium one): a big barracks room also has bunks standing free in a row down the middle */
-      ...[1, 2, 3].map(n => ({ id: `bunk-row-${n}`, kind: "bunk", label: "a two-tier wooden bunk standing free", at: "free", w: 1.1, h: 2, z: 5, color: "#7b5634", minArea: 88, optional: true, want: n === 1 ? { middle: true } : { near: [`bunk-row-${n - 1}`, 0.4] } })),
-      { id: "bunk-table", kind: "table", label: "a plain table with benches", at: "free", optional: true, w: 1.8, h: 1.1, z: 2.5, color: "#8a5e38", want: { middle: true }, surface: "a lantern, dice and a jug", candle: true },
+      /* each next bunk in the row beside the last (`row`: on the same wall, BUNK_GAP apart), turned as the first (`axis`: its wall or the
+         one facing it); when a wall is full the row goes on from a corner of the facing wall. A barracks sleeps a watch (Rhea, 2026-12-16,
+         12:07 AM: "a bunk room for a barracks would have quite a bit more"): as many as fit with the fighting floor kept, at most eight
+         (Fable review 2 of the rows: eleven bunks left no open floor). Each bunk's footlocker is laid with it, at its foot (Fable review 2:
+         lockers laid last lost their spots to the table and brazier) */
+      ...[2, 3, 4, 5, 6, 7, 8].map(n => BUNK(n, n > 2)),
+      /* after the rows (Fable review 3: laid before the later bunks they left holes in the rows); a room that then finds no table or brazier
+         gives up its last bunk and tries again (Fable review 2: no table in 8 of 18 rooms); where the aisle is too narrow for it, a smaller
+         one against a wall, in a bunk's slot */
+      { id: "bunk-table", need: true, kind: "table", label: "a plain table with benches", at: "free", optional: true, w: 1.8, h: 1.1, z: 2.5, color: "#8a5e38", want: { middle: true }, clearOf: [[["bunk", "stair", "stairs", "stairwell", "brazier"], 0.9], [["chimney"], 1.5]], surface: "a lantern, dice and a jug", candle: true },
+      { id: "bunk-table-end", need: true, kind: "table", label: "a small table with two stools", at: "wall", optional: true, unless: "bunk-table", w: 1.2, h: 0.9, z: 2.5, color: "#8a5e38", want: { window: "away" }, clearOf: [[["bunk", "stair", "stairs", "stairwell", "brazier"], 0.9]], surface: "a lantern, dice and a jug", candle: true },
+      /* (and where neither table finds room, a narrow trestle against a wall, half a square clear of the bunks) */
+      { id: "bunk-table-trestle", need: true, kind: "table", label: "a narrow trestle table with a bench", at: "wall", optional: true, unless: ["bunk-table", "bunk-table-end"], w: 0.9, h: 0.5, z: 2.5, color: "#8a5e38", want: { window: "away" }, clearOf: [[["bunk", "stair", "stairs", "stairwell", "brazier"], 0.5]], surface: "a lantern, dice and a jug", candle: true },
+      /* Fable review 4 (a bunk room with no brazier); 0.8.1 (Fable reviews 1 and 2 of the rows): after the rows and the table; a square clear of the bunks, the table and the stairs, so it never sits wedged in a gap */
+      { id: "bunk-brazier", need: true, kind: "brazier", label: "an iron brazier of coals for warmth", at: "free", optional: true, w: 0.8, h: 0.8, z: 3, color: "#2e3033", want: { middle: true }, clearOf: [[["bunk", "table", "stair", "stairs", "stairwell"], 1], [["chest"], 0.6]], glow: "#ff8a20", light: { kind: "hearth", bright: 5, dim: 15, color: "#ff8a20", at: "mouth" } },
+      /* (after the tables: where no open floor is a square clear of every bunk, the brazier stands against the stone of a wall, still a square clear) */
+      { id: "bunk-brazier-wall", need: true, kind: "brazier", label: "an iron brazier of coals for warmth, on the flagstones by the wall", at: "wall", optional: true, unless: "bunk-brazier", w: 0.8, h: 0.8, z: 3, color: "#2e3033", want: { window: "away" }, clearOf: [[["bunk", "table", "stair", "stairs", "stairwell"], 1], [["chest"], 0.6]], glow: "#ff8a20", light: { kind: "hearth", bright: 5, dim: 15, color: "#ff8a20", at: "mouth" } },
+      /* (no middle row standing free: Fable review 2 of the rows found it read as loose bunks, split by the table and brazier; the middle line
+         keeps the table, the brazier and the open floor) */
     ],
     storage: [
-      { id: "footlockers", kind: "chest", label: "a row of footlockers", at: "wall", w: 1.6, h: 0.6, z: 2, color: "#5e3e22", want: { near: ["bunk-1", 1.5] } },
-      { id: "footlockers-2", kind: "chest", label: "a row of footlockers", at: "wall", w: 1.6, h: 0.6, z: 2, color: "#5e3e22", want: { near: ["bunk-4", 1.5] }, optional: true },
       { id: "armour-pegs", kind: "pegs", label: "pegs hung with mail shirts and cloaks", at: "hung", w: 1.6, h: 0.2, z: 5, color: "#4f5a3a" }
     ],
     fill: [
@@ -926,7 +940,10 @@ export const PURPOSES = {
     groups: [
       { id: "chest", kind: "chest", label: "an iron-bound chest at the foot of the bed", at: "foot", of: "bed", w: 1.0, h: 0.65, z: 2, color: "#5e3e22", group: "sleep" },
       /* Fable review 4: the captain's room has its own warmth */
-      { id: "cap-brazier", kind: "brazier", label: "a small iron brazier of coals", at: "free", optional: true, w: 0.7, h: 0.7, z: 3, color: "#2e3033", want: { far: ["bed", 1] }, glow: "#ff8a20" }
+      /* 0.8.1 (Fable review 2 of the bunk rows: a large grand tower slept no more than a medium one, its bunk room's walls taken by the
+         flights): a grand garrison's sergeants sleep by their captain, in a two-tier bunk of their own */
+      { id: "cap-sergeants", kind: "bunk", label: "the sergeants' two-tier bunk", at: "wall", optional: true, means: ["grand"], w: 1.1, h: 2, z: 5, color: "#7b5634", head: "wall", inset: 0.05, footlocker: FOOTLOCKER, want: { window: "away", far: ["bed", 1.5] } },
+      { id: "cap-brazier", kind: "brazier", label: "a small iron brazier of coals", at: "free", optional: true, clearOf: [["bunk", "chest"], 1], w: 0.7, h: 0.7, z: 3, color: "#2e3033", want: { far: ["bed", 1] }, glow: "#ff8a20" }
     ],
     storage: [
       { id: "cap-desk", kind: "desk", label: "a desk with a chair, maps of the roads pinned over it", at: "wall", w: 1.4, h: 0.8, z: 2.5, color: "#7a5434", chairs: 1, want: { window: "under", far: ["bed", 1] }, surface: "a map, the watch roster, an inkwell and a candle", candle: true },
@@ -1099,25 +1116,45 @@ const stands = p => { const k = kindOf(p); return !k.flat && !k.hung && !p.on; }
 export function reachable(floor, r, pieces) {
   const H = 2, W = r.w * H, Ht = r.h * H, free = [];
   /* 0.4.0: stairs and a stairwell are walked on, not round: they block nothing, and a room on a cellar or an upper floor is entered by them */
-  const block = pieces.filter(p => stands(p) && !kindOf(p).walk && hits(p, r)), stairs = pieces.filter(p => p.stair && hits(p, r));
+  /* 0.8.1 (Fable review 2 of the bunk rows): a flight is walked onto only at the end it faces (the stairs' foot, the stairwell's head: a
+     railed hole or a climb along the rest), so it blocks like a piece and its way in is the square off that end */
+  const stairs = pieces.filter(p => p.stair && hits(p, r)), block = pieces.filter(p => ((stands(p) && !kindOf(p).walk) || p.stair) && hits(p, r));
+  const mouth = p => { const f = p.face, cx = Math.floor(p.x + p.w / 2), cy = Math.floor(p.y + p.h / 2);
+    return f === "e" ? { x: Math.round(p.x + p.w), y: cy, w: 1, h: 1 } : f === "w" ? { x: Math.round(p.x) - 1, y: cy, w: 1, h: 1 } : f === "s" ? { x: cx, y: Math.round(p.y + p.h), w: 1, h: 1 } : f === "n" ? { x: cx, y: Math.round(p.y) - 1, w: 1, h: 1 } : { x: Math.floor(p.x), y: Math.floor(p.y), w: 1, h: 1 }; };
   for (let i = 0; i < W; i++) { free[i] = []; for (let j = 0; j < Ht; j++) { const c = { x: r.x + i / H + 0.05, y: r.y + j / H + 0.05, w: 1 / H - 0.1, h: 1 / H - 0.1 }; free[i][j] = !block.some(p => hits(p, c)); } }
   const ok = (i, j) => i >= 0 && j >= 0 && i + 1 < W && j + 1 < Ht && free[i][j] && free[i + 1][j] && free[i][j + 1] && free[i + 1][j + 1];
-  const doors = [...doorsOf(floor, r).map(o => doorSquare(o, r)), ...stairs.map(p => ({ x: Math.floor(p.x), y: Math.floor(p.y), w: 1, h: 1 }))];
+  /* a stair with no `face` has no way in of its own (0.8.1 code review) */
+  const doors = [...doorsOf(floor, r).map(o => doorSquare(o, r)), ...stairs.filter(p => p.face).map(mouth).filter(m => m.x >= r.x && m.y >= r.y && m.x < r.x + r.w && m.y < r.y + r.h)];
+  /* a room with no way in at all (its flight opens outside it) has nothing to walk to */
+  if (!doors.length) return true;
   const start = doors.map(d => [Math.round((d.x - r.x) * H), Math.round((d.y - r.y) * H)]).filter(([i, j]) => ok(i, j));
   if (start.length < doors.length || !start.length) return false;
-  const seen = new Set(start.map(([i, j]) => `${i},${j}`)), q = [...start];
-  while (q.length) { const [i, j] = q.pop(); for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = `${i + di},${j + dj}`; if (!seen.has(k) && ok(i + di, j + dj)) { seen.add(k); q.push([i + di, j + dj]); } } }
+  const flood = (from, okf) => { const seen = new Set(from.map(([i, j]) => `${i},${j}`)), q = [...from];
+    while (q.length) { const [i, j] = q.pop(); for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = `${i + di},${j + dj}`; if (!seen.has(k) && okf(i + di, j + dj)) { seen.add(k); q.push([i + di, j + dj]); } } }
+    return seen; };
+  /* from one way in for each part of the room the flights alone leave joined, so every other door and flight's end must join it (0.8.1,
+     Fable review 4 of the bunk rows: a flight's end boxed in by a bunk counted as reached because the walk started there too); a part the
+     flights alone already cut off is the floor plan's, not the furniture's (u-20) */
+  const bareFree = (i, j) => { const c = { x: r.x + i / H + 0.05, y: r.y + j / H + 0.05, w: 1 / H - 0.1, h: 1 / H - 0.1 }; return !stairs.some(p => hits(p, c)); };
+  const okBare = (i, j) => i >= 0 && j >= 0 && i + 1 < W && j + 1 < Ht && bareFree(i, j) && bareFree(i + 1, j) && bareFree(i, j + 1) && bareFree(i + 1, j + 1);
+  const seeds = [], parts = [];
+  for (const st of start) if (!parts.some(pt => pt.has(`${st[0]},${st[1]}`))) { parts.push(flood([st], okBare)); seeds.push(st); }
+  const seen = flood(seeds, ok);
+  if (!start.every(([i, j]) => seen.has(`${i},${j}`))) return false;
   const at = b => { for (const k of seen) { const [i, j] = k.split(",").map(Number); if (hits({ x: r.x + i / H, y: r.y + j / H, w: 1, h: 1 }, b, 0.01)) return true; } return false; };
   if (!doors.every(at)) return false;
-  for (const p of [...block, ...stairs]) for (const z of useZone(p)) { const zr = clip(z, r); if (zr && !at(zr)) return false; }
+  for (const p of block) for (const z of useZone(p)) { const zr = clip(z, r); if (zr && !at(zr)) return false; }
   /* round 2 of Fable's review (unit check fl-*): no bare square shut in a pocket (a corner between a fireplace and a wardrobe) */
   /* (as the check walks it: square to square by their middles, a square shut when a piece covers its middle) */
-  const shut = (x, y) => block.some(p => hits(p, { x: x + 0.45, y: y + 0.45, w: 0.1, h: 0.1 }));
-  const sq0 = doors.map(d => [Math.floor(d.x + 0.5), Math.floor(d.y + 0.5)]).filter(([x, y]) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h && !shut(x, y));
-  const met = new Set(sq0.map(q => q.join(","))), sq = [...sq0];
-  while (sq.length) { const [x, y] = sq.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = `${nx},${ny}`;
-    if (!met.has(k) && nx >= r.x && ny >= r.y && nx < r.x + r.w && ny < r.y + r.h && !shut(nx, ny)) { met.add(k); sq.push([nx, ny]); } } }
-  for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) if (!shut(x, y) && !met.has(`${x},${y}`)) return false;
+  /* (0.8.1: a square only the flights shut in, as the corner between two flights, is the stair's own, not a pocket the furniture made) */
+  const walk = only => { const shut = (x, y) => only.some(p => hits(p, { x: x + 0.45, y: y + 0.45, w: 0.1, h: 0.1 }));
+    const sq0 = doors.map(d => [Math.floor(d.x + 0.5), Math.floor(d.y + 0.5)]).filter(([x, y]) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h && !shut(x, y));
+    const met = new Set(sq0.map(q => q.join(","))), sq = [...sq0];
+    while (sq.length) { const [x, y] = sq.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = `${nx},${ny}`;
+      if (!met.has(k) && nx >= r.x && ny >= r.y && nx < r.x + r.w && ny < r.y + r.h && !shut(nx, ny)) { met.add(k); sq.push([nx, ny]); } } }
+    return { shut, met }; };
+  const all = walk(block), bare = walk(stairs);
+  for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) if (!all.shut(x, y) && !all.met.has(`${x},${y}`) && bare.met.has(`${x},${y}`)) return false;
   return true;
 }
 const clip = (z, r) => { const x0 = Math.max(z.x, r.x), y0 = Math.max(z.y, r.y), x1 = Math.min(z.x + z.w, r.x + r.w), y1 = Math.min(z.y + z.h, r.y + r.h); return x1 - x0 > EPS && y1 - y0 > EPS ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null; };
@@ -1133,9 +1170,13 @@ export function illegal(floor, r, p, pieces) {
     if (hits(p, q)) return `overlaps ${q.id}`;
     if (!mine || !stands(q) || sameGroup(p, q)) continue;
     if (useZone(q).some(z => hits(p, z))) return `in ${q.id}'s clear floor`;
-    if (useZone(p).some(z => hits(q, z))) return `its clear floor holds ${q.id}`;
+    /* (an outside piece only where it reaches past the wall's thickness into the room, as the check counts it) */
+    const qf = !kindOf(q).outside ? q : (() => { const b = { x: Math.max(q.x, r.x + 0.25), y: Math.max(q.y, r.y + 0.25), x1: Math.min(q.x + q.w, r.x + r.w - 0.25), y1: Math.min(q.y + q.h, r.y + r.h - 0.25) }; return b.x1 - b.x > EPS && b.y1 - b.y > EPS ? { x: b.x, y: b.y, w: b.x1 - b.x, h: b.y1 - b.y } : null; })();
+    if (qf && useZone(p).some(z => hits(qf, z))) return `its clear floor holds ${q.id}`;
   }
   /* a hung piece (pegs) never hangs across a door or a window */
+  /* 0.8.1 (Fable review 5 of the bunk rows): nothing hung over a flight, where no one can reach it */
+  if (kindOf(p).hung && pieces.some(q => q.stair && hits({ x: p.x - 0.5, y: p.y - 0.5, w: p.w + 1, h: p.h + 1 }, q))) return "hung over a flight";
   if (kindOf(p).hung) { for (const o of floor.openings) { const [x0, y0] = o.a, [x1, y1] = o.b, ob = { x: Math.min(x0, x1) - 0.1, y: Math.min(y0, y1) - 0.1, w: Math.abs(x1 - x0) + 0.2, h: Math.abs(y1 - y0) + 0.2 }; if (hits(p, ob)) return "hung across an opening"; } return ""; }
   if (!mine && !kindOf(p).flat) return "";
   /* doors: nothing standing in the squares on either side; a rug lies flat and may */
@@ -1151,7 +1192,38 @@ export function illegal(floor, r, p, pieces) {
 }
 
 /* ---------- candidates and scores ---------- */
+/** 0.8.1: an upper floor's chimney stacks, carried up from the ground floor after furnishing (carryChimneys): a piece kept clear of
+    "chimney" keeps clear of them too, before they are laid */
+/** whether a piece's middle is in room r */
+const inside = (q, r) => { const cx = q.x + q.w / 2, cy = q.y + q.h / 2; return cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h; };
+const STACKS = new WeakMap();
+/** 0.8.1 (Fable review 3 of the bunk rows): rooms whose bunk rows keep every head off a window (bestWay sets it where the rows still hold
+    four bunks, or as many as they would without it) */
+const SLITS = new WeakMap();
 function candidates(floor, r, step, placed) {
+  /* 0.8.1: a row's turn is a rule, not a wish: a bunk lies as the row's first, or not at all; a middle row stands on the room's middle line */
+  const want = step.want ?? {}, ax = want.axis && placed.find(p => p.id === want.axis), mr = want.midRow && placed.find(p => p.id === want.midRow);
+  let out = candidates0(floor, r, step, placed);
+  if (ax?._wall || mr?._wall) out = out.filter(c => ax?._wall ? !c.wall || c.wall === ax._wall || c.wall === FACE[ax._wall]
+    : (mr._wall === "w" || mr._wall === "e" ? c.w > c.h && Math.abs(c.x + c.w / 2 - (r.x + r.w / 2)) < 0.3 : c.h > c.w && Math.abs(c.y + c.h / 2 - (r.y + r.h / 2)) < 0.3));
+  /* 0.8.1 (Fable review 1 of the bunk rows): `clearOf: [[kinds], d]` keeps a piece d squares clear of every placed piece of those kinds
+     (a brazier off the bunks and the stairs, a bunk a square off a flight); `slitsClear`: no bunk's head across a window, so the watch
+     can reach its slits */
+  /* (a list of such pairs gives each kind its own distance) */
+  /* ("flush" as a third item: hard against it is fine too, never a gap a token can't use; Fable review 2: a bunk 0.35 off a stair's end) */
+  if (step.clearOf) for (const [kinds, d, flush] of Array.isArray(step.clearOf[0][0]) ? step.clearOf : [step.clearOf]) {
+    const them = [...placed.filter(p => inside(p, r)), ...(kinds.includes("chimney") ? STACKS.get(floor) ?? [] : [])].filter(p => kinds.includes(p.kind) || (kinds.includes("stair") && p.stair));   /* (this room's own: not through a wall) */
+    out = out.filter(c => them.every(p => { const g = Math.hypot(Math.max(0, p.x - (c.x + c.w), c.x - (p.x + p.w)), Math.max(0, p.y - (c.y + c.h), c.y - (p.y + p.h))); return g >= d - 0.05 || (flush && g <= 0.15); })); }
+  if (step.slitsClear || (step.kind === "bunk" && step.at === "wall" && SLITS.get(r))) out = out.filter(c => !c.wall || !openingsOn(floor, r, c.wall, "window").some(([a, b]) => { const span = c.wall === "n" || c.wall === "s" ? c.w : c.h; return a < c.along + span - 0.15 && b > c.along + 0.15;   /* (a bunk's edge a tenth over a slit's jamb leaves the slit clear) */ }));
+  /* and never nearer than the row's gap to a like piece on the same wall (a row restarted from a corner ran up close to the first row's end) */
+  if (want.row && step.at === "wall") { const g = want.row[1], like = placed.filter(p => p.kind === step.kind && p._wall && inside(p, r));
+    out = out.filter(c => !like.some(p => { if (p._wall !== c.wall) return false; const ns = c.wall === "n" || c.wall === "s", d = ns ? Math.max(c.x - (p.x + p.w), p.x - (c.x + c.w)) : Math.max(c.y - (p.y + p.h), p.y - (c.y + c.h)); return d < g - 0.05; })); }
+  /* a middle row's bunks the same gap apart (Fable review 1's sheet: two stood touching) */
+  if (want.row && step.at === "free") { const g = want.row[1], like = placed.filter(p => p.kind === step.kind && !p._wall && inside(p, r));
+    out = out.filter(c => !like.some(p => Math.hypot(Math.max(0, p.x - (c.x + c.w), c.x - (p.x + p.w)), Math.max(0, p.y - (c.y + c.h), c.y - (p.y + p.h))) < g - 0.05)); }
+  return out;
+}
+function candidates0(floor, r, step, placed) {
   const out = [], STEP = 0.25, w = step.w, h = step.h, inset = step.inset ?? (kindOf(step).hung ? 0 : 0.1);
   const byId = id => placed.find(p => p.id === id);
   if (step.at === "wall" || step.at === "corner" || step.at === "hung") {
@@ -1198,6 +1270,30 @@ function score(floor, r, step, c, placed, rand) {
   if (want.middle) s -= dist(c, { x: r.x + r.w / 2, y: r.y + r.h / 2, w: 0, h: 0 }) * 1.5;
   if (want.near) { const [id, d] = want.near, q = id === "door" ? doors.map(d => d.sq).sort((a, b) => gap(c, a) - gap(c, b))[0] : id === "frontdoor" ? doors.find(x => x.o.front)?.sq : id === "backdoor" ? doors.find(x => !x.o.front)?.sq : id === "servedoor" ? doors.find(x => x.o.serve)?.sq ?? doors.find(x => !x.o.front)?.sq : byId(id);
     if (q) { const g = gap(c, q); s += g <= d ? 5 - g : -(g - d) * 2; } }
+  /* 0.8.1: rows of like pieces (a barracks' bunks). `long`: against a long side of the room; `corner`: from a corner of its wall; `axis`:
+     on the same wall as that piece or the one facing it, so every piece lies the same way round; `row`: side by side with that piece on
+     its wall, `g` squares apart; `midRow`: standing free, turned as that piece and on the room's middle line across its rows */
+  if (want.long != null && c.wall) s += (c.len >= Math.max(r.w, r.h) - 1e-6) === !!want.long ? 6 : -6;   /* false: the short walls (bothWays) */
+  if (want.corner && c.wall) { const along = c.wall === "n" || c.wall === "s" ? c.w : c.h; s -= Math.min(c.along, c.len - c.along - along) * 1.5; }
+  if (want.axis && c.wall) { const q = byId(want.axis); if (q?._wall) s += c.wall === q._wall || c.wall === FACE[q._wall] ? 4 : -12; }
+  if (want.row) { const [id, g] = want.row, onWall = c.wall ? placed.filter(p => p.kind === step.kind && p._wall === c.wall && inside(p, r)) : [];
+    /* the row goes on from the nearest like piece on this wall (Fable review 1: not only the step before, which may have been left out) */
+    const q = c.wall ? onWall.sort((a, b) => gap(c, a) - gap(c, b))[0] : byId(id);
+    if (!q && c.wall) { const opp = placed.filter(p => p.kind === step.kind && p._wall === FACE[c.wall] && inside(p, r)), ns = c.wall === "n" || c.wall === "s";
+      /* a fresh wall: in line across the aisle with a bunk on the facing wall */
+      if (opp.some(p => Math.abs((ns ? p.x : p.y) - (ns ? c.x : c.y)) < 0.05)) s += 3; }
+    if (q && (c.wall ? q._wall === c.wall : true)) { const ns = c.wall ? c.wall === "n" || c.wall === "s" : q.w > q.h === c.w > c.h ? q.w < q.h : true;
+      const d = ns ? Math.max(c.x - (q.x + q.w), q.x - (c.x + c.w)) : Math.max(c.y - (q.y + q.h), q.y - (c.y + c.h));
+      const lined = ns ? Math.abs(c.y - q.y) < 0.05 : Math.abs(c.x - q.x) < 0.05;
+      s += lined && d >= g - 0.05 ? 10 - Math.abs(d - g) * 4 : -4; }
+    else if (c.wall) { const along = c.wall === "n" || c.wall === "s" ? c.w : c.h; s -= Math.min(c.along, c.len - c.along - along) * 1.5; } }
+  /* 0.8.1 (Fable review 2 of the rows: rows half a square out across the aisle): every bunk of a barracks on one pitch, counted from the
+     first bunk (its width and the row's gap), so foot faces foot across the aisle and the middle row lines up with the wall rows */
+  if ((want.row || want.midRow) && step.kind === "bunk") { const o = byId(want.axis ?? want.midRow) ?? placed.find(p => p.kind === step.kind && p._wall && inside(p, r));
+    if (o) { const P = Math.min(o.w, o.h) + BUNK_GAP, across = o.w > o.h, d = (((across ? c.y - o.y : c.x - o.x) % P) + P) % P, off = Math.min(d, P - d);
+      s += off < 0.1 ? 5 : -off * 5; } }
+  if (want.midRow) { const q = byId(want.midRow); if (q?._wall) { const ew = q._wall === "w" || q._wall === "e";
+    s += (ew ? c.w > c.h : c.h > c.w) ? 0 : -20; s -= (ew ? Math.abs(c.x + c.w / 2 - (r.x + r.w / 2)) : Math.abs(c.y + c.h / 2 - (r.y + r.h / 2))) * 8; } }
   if (want.far) { const [id, d] = want.far, q = byId(id); if (q) { const g = gap(c, q); s += g >= d ? 1 : -(d - g) * 3; } }
   if (want.mouth) { const [id, lo, hi] = want.mouth, q = byId(id); if (q) { const m = mouthPoint(q, (lo + hi) / 2), [cx, cy] = centre(c); s += 6 - Math.hypot(cx - m[0], cy - m[1]) * 3; } }
   if (want.beside) { const [id] = want.beside, q = byId(id); if (q) { const hp = headPoint(q), [cx, cy] = centre(c); s += 6 - Math.hypot(cx - hp[0], cy - hp[1]) * 4; } }
@@ -1227,9 +1323,11 @@ function place1(floor, r, step, placed, rand, only = () => true) {
   const cands = candidates(floor, r, step, placed).filter(only).map(c => { const p = piece(step, c); return { c, s: score(floor, r, step, c, placed, rand) - 0.6 * spoiled([p, ...companions(step, p)].filter(stands)) }; }).sort((a, b) => b.s - a.s);
   for (const { c } of cands) {
     const p = piece(step, c);
-    if (illegal(floor, r, p, placed)) continue;
+    /* (an upper floor's chimney stacks count already: they are laid after the furnishing, where they stand below) */
+    const env = [...placed, ...(STACKS.get(floor) ?? [])];
+    if (illegal(floor, r, p, env)) continue;
     const extra = companions(step, p);
-    if (extra.some(e => illegal(floor, r, e, [...placed, p]))) continue;
+    if (extra.some(e => illegal(floor, r, e, [...env, p]))) continue;
     if (stands(p) && !reachable(floor, r, [...placed, p, ...extra])) continue;
     if (step.chimney && !chimneyFits(floor, r, p, step, placed)) continue;
     return [p, ...extra];
@@ -1252,6 +1350,10 @@ function longSide(p, head, r) {
 /** Pieces that come with a step: chairs round a table, the anvil on its stump. */
 function companions(step, p) {
   const out = [];
+  /* 0.8.1 (Fable review 2 of the bunk rows): a barracks bunk brings its footlocker at its foot, so a bunk stands only where its locker can */
+  if (step.footlocker) { const L = step.footlocker, g = 0.1, hd = p.headAt ?? (p.w > p.h ? "w" : "n"), along = hd === "n" || hd === "s";
+    const box = hd === "n" ? { x: p.x + p.w / 2 - L.w / 2, y: p.y + p.h + g } : hd === "s" ? { x: p.x + p.w / 2 - L.w / 2, y: p.y - g - L.h } : hd === "w" ? { x: p.x + p.w + g, y: p.y + p.h / 2 - L.w / 2 } : { x: p.x - g - L.h, y: p.y + p.h / 2 - L.w / 2 };
+    out.push({ id: /bunk-\d+$/.test(p.id) ? p.id.replace(/bunk-(\d+)$/, "locker-$1") : `${p.id}-locker`, kind: "chest", label: L.label, x: r3(box.x), y: r3(box.y), w: along ? L.w : L.h, h: along ? L.h : L.w, z: L.z, color: L.color, face: FACE[hd], part: p.id }); }
   if (step.top) out.push({ id: step.top.id, kind: step.top.kind, label: step.top.label, x: r3(p.x + (p.w - step.top.w) / 2), y: r3(p.y + (p.h - step.top.h) / 2 + 0.05), w: step.top.w, h: step.top.h, z: step.top.z, color: step.top.color, on: p.id, group: p.group });
   if (step.chairs === 1) {   /* one chair, on the side the table is used from */
     const cw = 0.55, f = p.face ?? "s", cx = p.x + p.w / 2 - cw / 2, cy = p.y + p.h / 2 - cw / 2;
@@ -1316,6 +1418,7 @@ export function fineWords(t) {
     .replace(/^a bed$/, "a canopied bed").replace("a basket of laundry", "a covered linen hamper").replace(/^a washstand$/, "a marble washstand");
 }
 function furnishFloor(place, floor, rand, missed, skipped) {
+  if ((floor.elev ?? 0) > 0) STACKS.set(floor, ((place.floors.find(f => (f.elev ?? 0) === 0) ?? place.floors[0]).pieces ?? []).filter(p => p.kind === "chimney"));
   Object.defineProperty(floor, "_place", { value: { cols: place.cols, rows: place.rows }, enumerable: false, configurable: true });
   const placed = [...(floor.pieces ?? []).filter(p => p.keep)], lights = [];
   const add = (r, step) => {
@@ -1326,7 +1429,9 @@ function furnishFloor(place, floor, rand, missed, skipped) {
        is not hand-sized for its list, as 0.2.0's three fixed shells were. */
     /* 0.7.1: a piece the shell placed by hand (keep) under a step's id stands for that step (a chapel's altar in front of its back steps) */
     const had = placed.find(q => q.id === step.id); if (had) return had;
-    const got = place1(floor, r, step, placed, rand); if (!got) { if (!extra) (step.pass === "storage" || step.optional ? skipped : missed).push(`${step.label} in ${r.label}${place.floors.length > 1 ? ` (${(floor.name ?? floor.id).toLowerCase()})` : ""}`); return null; }
+    /* a row laid out by bestWay keeps the trial's spots where they are still free */
+    const was = plan.get(`${r.id}|${step.id}`), same = c => Math.abs(c.x - was.x) < 0.02 && Math.abs(c.y - was.y) < 0.02;
+    const got = (was && place1(floor, r, step, placed, rand, c => same(piece(step, c)))) || place1(floor, r, step, placed, rand); if (!got) { if (!extra) (step.pass === "storage" || step.optional ? skipped : missed).push(`${step.label} in ${r.label}${place.floors.length > 1 ? ` (${(floor.name ?? floor.id).toLowerCase()})` : ""}`); return null; }
     /* past the anchor, a piece that would leave less than the room's fighting floor is left out (said in furnished.skipped) */
     if (step.pass !== "anchor" && !roomToFight(r, [...placed, ...got], 0)) { if (!extra) skipped.push(`${step.label} in ${r.label}`); return null; }
     placed.push(...got); return got[0]; };
@@ -1337,11 +1442,59 @@ function furnishFloor(place, floor, rand, missed, skipped) {
   /* 1. the anchors, 2. the use groups, 3. storage along the walls left: room by room within each pass, so every room's anchor goes first */
   const passes = list => { for (const pass of list) for (const r of rooms) for (const step of stepsOf(r, pass)) {
     if (step.minArea && r.w * r.h < step.minArea) continue;   /* the open floor of a big room only */
+    /* 0.8.1: a middle row only where the room is wide enough across the rows of `minAcross[0]` (`minAcross[1]` squares) */
+    if (step.minAcross) { const q = placed.find(p => p.id === step.minAcross[0]), across = q?._wall === "w" || q?._wall === "e" ? r.w : r.h; if (!q || across < step.minAcross[1]) continue; }
     if (step.maxArea && r.w * r.h > step.maxArea) continue;   /* Fable review 6: a small room's own order (a small barn's hay and plough before its cows) */
-    const p = add(r, { ...step, pass }); if (!p) continue;
+    /* 0.8.1: `unless`: only when that step found no spot */
+    if (step.unless && placed.some(p => [step.unless].flat().includes(p.id))) continue;
+    const p = add(r, { ...(step.bothWays ? bestWay(r, step) : step), pass }); if (!p) continue;
     if (step.chimney) { const ch = chimneyFor(p, step); placed.push({ id: `${p.id}-chimney`, kind: "chimney", label: step.chimney.label, ...Object.fromEntries(Object.entries(ch).map(([k, v]) => [k, r3(v)])), z: step.chimney.z, color: step.chimney.color }); }
   } };
+  /* 0.8.1: a row's first piece marked `bothWays` (a barracks' first bunk) is tried heads to the long walls and heads to the short walls, each
+     row laid out on a copy of the floor; the way that holds more of the row's pieces wins, the long walls on a tie (a 6 x 9 bunk room with
+     two flights held three bunks heads to its long walls, four to its short ones) */
+  const plan = new Map();
+  const bestWay = (r, step) => {
+    const row = ["anchor", "groups", "storage"].flatMap(pass => stepsOf(r, pass)).filter(s => s.id !== step.id && s.kind === step.kind && s.at === "wall");
+    const lay = (long, k) => { const trial = [...placed], tr = rng(hashOf(`${r.id}|${long}|${k}`)), first = { ...step, want: { ...step.want, long, corner: k % 2 === 0 } }, got = [];
+      const g1 = place1(floor, r, { ...first, pass: "anchor" }, trial, tr); if (!g1) return { long, got }; trial.push(...g1); got.push(g1[0]);
+      for (const s of row) { const g = place1(floor, r, { ...s, pass: "groups" }, trial, tr); if (g && roomToFight(r, [...trial, ...g], 0)) { trial.push(...g); got.push(g[0]); } }
+      return { long, got }; };
+    const onSlit = q => { if (!q._wall) return false; const ns = q._wall === "n" || q._wall === "s", a = ns ? q.x - r.x : q.y - r.y, span = ns ? q.w : q.h;
+      return openingsOn(floor, r, q._wall, "window").some(([lo, hi]) => lo < a + span - 0.15 && hi > a + 0.15); };
+    /* every layout, each way round, from eight starts, with every head kept off the windows and without: the one that holds most bunks,
+       a head across a slit counting as a bunk and a half lost, never fewer than four the rows would otherwise hold (a bunk's head
+       across a slit keeps the watch from it: Fable review 3; a large tower still sleeps more than a medium one) */
+    const all = [];
+    for (const slits of [false, true]) { SLITS.set(r, slits); for (const long of [true, false]) for (let k = 0; k < 8; k++) { const t = lay(long, k); t.slits = slits; t.on = t.got.filter(onSlit).length; all.push(t); } }
+    const n0 = Math.max(0, ...all.map(t => t.got.length)), floor4 = Math.min(n0, 4), worth = t => t.got.length - 1.5 * t.on;
+    const best = all.filter(t => t.got.length >= floor4).sort((x, y) => worth(y) - worth(x) || (y.slits ? 1 : 0) - (x.slits ? 1 : 0))[0];
+    SLITS.set(r, !!best?.slits);
+    for (const q of best?.got ?? []) plan.set(`${r.id}|${q.id}`, q);
+    return best && !best.long ? { ...step, want: { ...step.want, long: false } } : step; };
   passes(["anchor", "groups", "storage"]);
+  /* 0.8.1 (Fable review 2 of the rows: no table in 8 of 18 bunk rooms): a room whose `need` pieces (a barracks' table and brazier) found no
+     room gives up its last `yields` piece (a bunk past the third, with its footlocker) and tries them again, until they stand or nothing
+     more can yield */
+  for (const r of rooms) {
+    /* (a piece is the room's when its middle is in it: one flush with the far side of a shared wall is the next room's; code review) */
+    const all = ["anchor", "groups", "storage"].flatMap(pass => stepsOf(r, pass)), needs = all.filter(st => st.need), inR = q => inside(q, r);
+    const kinds = [...new Set(needs.map(st => st.kind))], yields = new Set(all.filter(st => st.yields).map(st => st.id));
+    const lackOf = () => kinds.filter(k => !placed.some(q => q.kind === k && inR(q)));
+    if (!lackOf().length) continue;
+    const before = [...placed], notes = skipped.length, gaveUp = [];
+    while (lackOf().length) {
+      const lack = lackOf(), last = placed.filter(q => yields.has(q.id) && inR(q)).at(-1); if (!last) break;
+      for (let i = placed.length - 1; i >= 0; i--) if (placed[i] === last || placed[i].part === last.id) placed.splice(i, 1);
+      gaveUp.push(last);
+      for (const st of needs.filter(st => lack.includes(st.kind))) { if (placed.some(q => q.kind === st.kind && inR(q))) continue; add(r, { ...st, pass: "groups" }); }
+    }
+    /* nothing gained: the room keeps its bunks; otherwise one note for each bunk given up, and none for what now stands */
+    if (lackOf().length === kinds.filter(k => !before.some(q => q.kind === k && inR(q))).length) { placed.splice(0, placed.length, ...before); skipped.splice(notes); continue; }
+    skipped.splice(notes);
+    for (const st of needs) if (placed.some(q => q.kind === st.kind && inR(q))) for (let i = skipped.length - 1; i >= 0; i--) if (skipped[i] === `${st.label} in ${r.label}` || skipped[i].startsWith(`${st.label} in ${r.label} (`)) skipped.splice(i, 1);
+    for (const q of gaveUp) skipped.push(`${q.label} in ${r.label}${place.floors.length > 1 ? ` (${(floor.name ?? floor.id).toLowerCase()})` : ""}, for its ${kinds.join(" and ")}`);
+  }
   /* 4. dead space: bare corners first, then bare wall stretches, from the room's own filler list (Rhea, 10:09 AM: fill it as the painter did) */
   for (const r of rooms) {
     const fills = (kitOf(r).fill ?? []).filter(forMeans); let k = 0;

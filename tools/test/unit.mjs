@@ -1377,9 +1377,11 @@ t("bk-7 Fable review 1's rules: a temple's chancel arch, a tower's slits and ful
       for (const f of p.floors.filter(x => x.id !== "top")) { const ws = f.openings.filter(o => o.kind === "window"); assert.ok(ws.length && ws.every(o => o.slit), `${tag} ${f.id}: arrow slits only`); }
       const bunk = p.floors.find(f => f.id === "upper").rooms.find(r => /bunk/.test(r.label)), up = p.floors.find(f => f.id === "upper");
       const beds = up.pieces.filter(q => q.kind === "bunk" || /two-tier/.test(q.label ?? "")).length;
-      /* Rhea, 2026-12-16 ("only three beds?"): as many two-tier bunks as the floor takes; four or more once the flights leave 44 squares */
-      const flights = up.pieces.filter(q => q.stair).reduce((t, q) => t + Math.ceil(q.w) * Math.ceil(q.h), 0), free = bunk.w * bunk.h - flights;
-      assert.ok(beds >= 3 && (free < 44 || beds >= 4), `${tag}: ${beds} bunks in a ${bunk.w} x ${bunk.h} bunk room (${free} squares past the flights)`);
+      /* Rhea, 2026-12-16 ("only three beds?"): as many two-tier bunks as the floor takes; four or more once the flights and the square off each
+         one's open end leave 56 squares (0.8.1: each bunk now brings its footlocker and keeps 0.9 off a flight, and a room gives up a bunk
+         before its table or brazier, Fable review 2; so a 7 x 9 room crossed by two flights holds three with its table and brazier) */
+      const flights = up.pieces.filter(q => q.stair).reduce((t, q) => t + Math.ceil(q.w) * Math.ceil(q.h) + 1, 0), free = bunk.w * bunk.h - flights;
+      assert.ok(beds >= 3 && (free < 56 || beds >= 4), `${tag}: ${beds} bunks in a ${bunk.w} x ${bunk.h} bunk room (${free} squares past the flights)`);
     }
     if (kind === "inn" || kind === "manor") {
       const kit = g.rooms.find(r => r.purpose === "kitchen" && (!p.buildings || r.bld === p.buildings[0].id));
@@ -1454,6 +1456,37 @@ t("fv-3 Fable review 3's rules: the service doors, a large tower's watch, a wind
   for (const k of Object.keys(bunks)) if (k.startsWith("large|")) assert.ok(bunks[k] > bunks[k.replace("large", "medium")], `tower ${k}: ${bunks[k]} sleepers against the medium's ${bunks[k.replace("large", "medium")]}`);
   const ab = placeFromBrief({ kind: "tower", size: "large", means: "comfortable", condition: "abandoned", seed: 1 }), al = ab.floors.flatMap(f => f.pieces.map(q => q.label ?? "")).join("\n");
   assert.ok(!/coals for warmth, cold|maps of the roads pinned|^a stack of firewood$|^a strongbox for the watch's pay$/m.test(al), "the abandoned tower's words are aged");
+});
+t("bk-10 a barracks' bunks lie in rows: one way round, heads to two facing walls, side by side at an even spacing, a gap past 1.6 only where a door, window, flight or other piece stands; a loose bunk only on the middle line of a room wide enough for aisles", () => {
+  /* 0.8.1 (Rhea, 2026-12-16, 6:27 PM: "The beds in the guard tower are very oddly placed ... Placement is just as important as number") */
+  for (const size of ["small", "medium", "large"]) for (const means of ["humble", "comfortable", "grand"]) for (const seed of [1, 2, 3]) {
+    const p = placeFromBrief({ kind: "tower", size, means, condition: "kept", seed }), tag = `${size}/${means}/${seed}`;
+    for (const f of p.floors) for (const r of f.rooms.filter(r => r.purpose === "bunkroom")) {
+      const qs = f.pieces.filter(q => q.kind === "bunk" && q.x >= r.x - 0.01 && q.x + q.w <= r.x + r.w + 0.01 && q.y >= r.y - 0.01 && q.y + q.h <= r.y + r.h + 0.01);
+      assert.ok(qs.length >= 3 && qs.length <= 8, `${tag}: ${qs.length} bunks (three to eight)`);
+      /* Fable review 2 of the rows: a footlocker at every bunk's foot, a table and a brazier in every bunk room */
+      const inR = q => q.x >= r.x - 0.01 && q.x + q.w <= r.x + r.w + 0.01 && q.y >= r.y - 0.01 && q.y + q.h <= r.y + r.h + 0.01;
+      for (const b of qs) assert.ok(f.pieces.some(q => q.kind === "chest" && /footlocker/.test(q.label) && Math.hypot(Math.max(0, q.x - (b.x + b.w), b.x - (q.x + q.w)), Math.max(0, q.y - (b.y + b.h), b.y - (q.y + q.h))) < 0.2), `${tag}: ${b.id} has its footlocker`);
+      assert.ok(f.pieces.some(q => q.kind === "table" && inR(q)), `${tag}: a table in the bunk room`);
+      assert.ok(f.pieces.some(q => q.kind === "brazier" && inR(q)), `${tag}: a brazier in the bunk room`);
+      /* Fable review 3 of the rows: heads kept off the arrow slits where the rows still hold four (at most two across a slit otherwise) */
+      const ws = f.openings.filter(o => o.kind === "window"), overSlit = b => ws.some(o => o.a[1] === o.b[1] ? b.h > b.w && (Math.abs(b.y - o.a[1]) < 0.2 || Math.abs(b.y + b.h - o.a[1]) < 0.2) && Math.min(o.a[0], o.b[0]) < b.x + b.w - 0.15 && Math.max(o.a[0], o.b[0]) > b.x + 0.15
+        : b.w > b.h && (Math.abs(b.x - o.a[0]) < 0.2 || Math.abs(b.x + b.w - o.a[0]) < 0.2) && Math.min(o.a[1], o.b[1]) < b.y + b.h - 0.15 && Math.max(o.a[1], o.b[1]) > b.y + 0.15);
+      assert.ok(qs.filter(overSlit).length <= 2, `${tag}: ${qs.filter(overSlit).length} bunk heads across arrow slits`);
+      assert.equal(new Set(qs.map(q => q.w > q.h)).size, 1, `${tag}: the bunks lie one way round`);
+      const side = q => q.h > q.w ? (Math.abs(q.y - r.y) < 0.2 ? "n" : Math.abs(q.y + q.h - r.y - r.h) < 0.2 ? "s" : null) : (Math.abs(q.x - r.x) < 0.2 ? "w" : Math.abs(q.x + q.w - r.x - r.w) < 0.2 ? "e" : null);   /* by its head: a bunk long north-south stands against the north or south wall */
+      const walls = new Set(qs.map(side).filter(Boolean)); assert.ok([...walls].every(k => ["n", "s"].includes(k)) || [...walls].every(k => ["w", "e"].includes(k)), `${tag}: heads to two facing walls (${[...walls]})`);
+      const across = walls.has("w") || walls.has("e") ? r.w : r.h;
+      for (const q of qs.filter(q => !side(q))) { assert.ok(across >= 10, `${tag}: a loose bunk in a room ${across} across`); const c = q.w > q.h ? q.x + q.w / 2 - (r.x + r.w / 2) : q.y + q.h / 2 - (r.y + r.h / 2); assert.ok(Math.abs(c) < 0.3, `${tag}: a loose bunk off the middle line`); }
+      for (const k of walls) { const ns = k === "n" || k === "s", row = qs.filter(q => side(q) === k).sort((a, b) => ns ? a.x - b.x : a.y - b.y);
+        for (let i = 1; i < row.length; i++) { const a = row[i - 1], b = row[i], lo = ns ? a.x + a.w : a.y + a.h, hi = ns ? b.x : b.y, g = hi - lo;
+          assert.ok(g >= 1.35, `${tag}: two bunks ${g.toFixed(2)} apart on the ${k} wall`);
+          if (g > 1.65) { const box = ns ? { x: lo, y: a.y, w: g, h: a.h } : { x: a.x, y: lo, w: a.w, h: g }, hit = (u, v) => u.x < v.x + v.w && v.x < u.x + u.w && u.y < v.y + v.h && v.y < u.y + u.h;
+            const wallAt = { n: r.y, s: r.y + r.h, w: r.x, e: r.x + r.w }[k], opening = f.openings.some(o => { const on = ns ? o.a[1] === wallAt && o.b[1] === wallAt : o.a[0] === wallAt && o.b[0] === wallAt; if (!on) return false; const [u0, u1] = ns ? [Math.min(o.a[0], o.b[0]), Math.max(o.a[0], o.b[0])] : [Math.min(o.a[1], o.b[1]), Math.max(o.a[1], o.b[1])]; return u0 < hi + 1 && u1 > lo - 1; });
+            const piece = f.pieces.some(q => q !== a && q !== b && !q.on && hit(q, { x: box.x - 0.5, y: box.y - 0.5, w: box.w + 1, h: box.h + 1 }));
+            assert.ok(opening || piece, `${tag}: a ${g.toFixed(1)} gap between bunks on the ${k} wall with nothing in it`); } } }
+    }
+  }
 });
 t("fv-4 Fable review 4's rules: a windmill's sails on a face with no door, a guest bed and a half for every guest room, no two rooms of one name, a manor's privy off its garden door, a farm's hands and beasts, a temple privy off the sanctuary's axis, no well at a lone mill, warmth in every bunk room, a ruin's doorways named as doorways", () => {
   const wood = { n: 0, got: 0 };

@@ -246,7 +246,16 @@ export function placementProblems(place, floor = place.floors[0]) {
       bad.push(`${name(p)} crosses a wall.`);
   }
   /* nothing standing in another piece's clear floor, in a door's squares, or (when tall) against a window */
-  for (const p of stand) for (const z of useZones(p)) for (const q of stand) if (q !== p && !sameGroup(p, q) && hits(q, z)) bad.push(`${name(q)} stands in the clear floor ${name(p)} needs.`);
+  /* (an outside piece, as a chimney stack, stands only where it reaches past the wall's thickness into a room: 0.8.1) */
+  const onFloor = q => { if (!kindOf(q).outside) return [q];
+    const inR = floor.rooms.filter(r => hits(q, r)); if (!inR.length) return [q];   /* out in the yard: the whole stack */
+    return inR.map(r => ({ x: Math.max(q.x, r.x + 0.25), y: Math.max(q.y, r.y + 0.25), x1: Math.min(q.x + q.w, r.x + r.w - 0.25), y1: Math.min(q.y + q.h, r.y + r.h - 0.25) })).filter(b => b.x1 - b.x > EPS && b.y1 - b.y > EPS).map(b => ({ x: b.x, y: b.y, w: b.x1 - b.x, h: b.y1 - b.y })); };
+  /* (an indoor piece's clear floor ends at its room's walls) */
+  const roomOf = p => floor.rooms.find(r => p.x >= r.x - EPS && p.y >= r.y - EPS && p.x + p.w <= r.x + r.w + EPS && p.y + p.h <= r.y + r.h + EPS);
+  const clipTo = (z, r) => { if (!r) return z; const x0 = Math.max(z.x, r.x), y0 = Math.max(z.y, r.y), x1 = Math.min(z.x + z.w, r.x + r.w), y1 = Math.min(z.y + z.h, r.y + r.h); return x1 - x0 > EPS && y1 - y0 > EPS ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null; };
+  for (const p of stand) { const pr = kindOf(p).outside ? null : roomOf(p);
+    for (const z0 of useZones(p)) { const z = clipTo(z0, pr); if (!z) continue;
+      for (const q of stand) if (q !== p && !sameGroup(p, q) && onFloor(q).some(qf => hits(qf, z))) bad.push(`${name(q)} stands in the clear floor ${name(p)} needs.`); } }
   for (const o of doors) for (const sq of openingSquares(o)) for (const q of stand) if (hits(q, sq)) bad.push(`${name(q)} stands in front of ${o.label ?? "a door"}.`);
   for (const o of windows) for (const sq of openingSquares(o)) for (const q of stand) if (kindOf(q).tall && hits(q, sq)) bad.push(`${name(q)} is tall and stands against a window at ${o.a}.`);
   /* room to fight: at least two fifths of a room's squares fully clear (a third in store rooms) */

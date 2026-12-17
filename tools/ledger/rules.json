@@ -10,7 +10,8 @@
   "K7": "Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler.",
   "K8": "Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase.",
   "K9": "Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done.",
-  "K10": "Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another."
+  "K10": "Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another.",
+  "K11": "Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout."
  },
  "rules": [
   {
@@ -438,6 +439,78 @@
    "stage": "automated",
    "taught": [
     "L-roof-grass"
+   ]
+  },
+  {
+   "id": "R-rows",
+   "kind": "K11",
+   "says": "Pieces laid in rows (a barracks' bunks) lie one way round, each against a wall or on the room's middle line, at least 1.2 squares apart along their wall.",
+   "check": {
+    "by": "critic",
+    "id": "C31"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "params": {
+    "kinds": [
+     "bunk"
+    ],
+    "minGap": 1.2
+   },
+   "taught": [
+    "O-bunk-rows"
+   ]
+  },
+  {
+   "id": "R-barracks-kit",
+   "kind": "K7",
+   "says": "A barracks bunk room holds three to eight bunks, a footlocker at each bunk's foot, a table and a brazier; it gives up a bunk before its table or brazier.",
+   "check": {
+    "by": "unit",
+    "id": "bk-10"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "taught": [
+    "R81-1-3",
+    "R81-2-3",
+    "R81-2-4",
+    "R81-2-5",
+    "R81-4-2"
+   ]
+  },
+  {
+   "id": "R-slits-clear",
+   "kind": "K11",
+   "says": "No bunk's head stands across an arrow slit, unless keeping them all clear would cost more than one bunk (then at most two).",
+   "check": {
+    "by": "unit",
+    "id": "bk-10"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "taught": [
+    "R81-1-5",
+    "R81-3-1"
+   ]
+  },
+  {
+   "id": "R-flight-reach",
+   "kind": "K1",
+   "says": "A flight is walked onto only at its open end: nothing boxes that end in, and every way into a room (doors and flights' ends) joins one walk from the first.",
+   "check": {
+    "by": "unit",
+    "id": "br-1"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "taught": [
+    "R81-1-2",
+    "R81-1-4",
+    "R81-2-1",
+    "R81-2-2",
+    "R81-3-3",
+    "R81-4-3"
    ]
   }
  ]
