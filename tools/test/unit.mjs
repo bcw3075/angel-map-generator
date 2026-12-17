@@ -1618,4 +1618,13 @@ t("pl-15 a flight's squares and its two ends stay bare in the floor's painting (
     const sk = f0.pieces.find(p => p.label === "sacks of grain" && p.x >= R.x - 0.1 && p.x < R.x + R.w && p.y >= R.y - 0.1 && p.y < R.y + R.h);
     assert.ok(sk && (sk.x - R.x < 0.5 || R.x + R.w - sk.x - sk.w < 0.5 || sk.y - R.y < 0.5 || R.y + R.h - sk.y - sk.h < 0.5), `seed ${seed}: sacks on a wall`); }
 });
+t("fu-12 a grand crypt's two pillars mirror each other across the axis running to the altar (Fable review 11)", () => {
+  for (const size of ["small", "medium", "large"]) for (let seed = 1; seed <= 3; seed++) {
+    const p = placeFromBrief({ kind: "crypt", size, means: "grand", seed, condition: "tended", entrance: "house" });
+    for (const f of p.floors) { const ps = f.pieces.filter(q => /thick stone pillar/.test(q.label)), al = f.pieces.find(q => q.id === "altar"); if (ps.length < 2 || !al) continue;
+      const ew = al.w < al.h, c = q => [q.x + q.w / 2, q.y + q.h / 2], [a, b] = ps.map(c), m = ew ? al.y + al.h / 2 : al.x + al.w / 2;
+      const on = v => Math.abs((ew ? v[1] : v[0]) - m) < 0.6;   /* a pair mirrored across the axis, or both standing on it */
+      assert.ok((Math.abs((ew ? a[1] + b[1] : a[0] + b[0]) / 2 - m) < 0.6 && Math.abs(ew ? a[0] - b[0] : a[1] - b[1]) < 0.6) || (on(a) && on(b)), `${size} ${seed}: pillars ${a} ${b}, axis ${m}`); }
+  }
+});
 console.log(`unit: ${n} passed`);

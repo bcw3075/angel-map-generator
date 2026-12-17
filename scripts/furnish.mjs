@@ -16,7 +16,7 @@ const FOOTLOCKER = { label: "a soldier's footlocker", w: 1.0, h: 0.5, z: 2, colo
    A step: { kind, label, at: "wall" | "corner" | "free" | "near" | "on" | "hung", w, h (along the wall x into the room, squares), z (feet),
    color, id, want: scoring wishes, count, group, glow, surface, light, part (chairs of a table), water, head (a bed's head: "wall") }.
    want: outside (an outside wall), window ("under" | "away"), near: [id, at most squares], far: [id, at least], door: "away" | "near",
-   middle (towards the room's middle), long (the room's longer walls), opposite: id (the wall across from that piece's). */
+   middle (towards the room's middle), long (the room's longer walls), opposite: id (the wall across from that piece's), mirror: [id, wall piece] (0.8.2: across the axis running to that wall piece). */
 const C = { wood: "#7b5634", dark: "#5a3c22", mid: "#6e4a2c", iron: "#2e3033", stone: "#7d776e", brick: "#7a3b2a", cloth: "#8a3b30" };
 export const PURPOSES = {
   smithy: {
@@ -276,7 +276,7 @@ export const PURPOSES = {
     ],
     middle: [
       { id: "pillar-1", kind: "pillar", label: "a thick stone pillar", at: "free", w: 1, h: 1, z: 10, color: "#7d786f", want: { far: ["altar", 2] }, minArea: 70 },
-      { id: "pillar-2", kind: "pillar", label: "a thick stone pillar", at: "free", w: 1, h: 1, z: 10, color: "#7d786f", want: { far: ["pillar-1", 3] }, minArea: 70 }
+      { id: "pillar-2", kind: "pillar", label: "a thick stone pillar", at: "free", w: 1, h: 1, z: 10, color: "#7d786f", want: { far: ["pillar-1", 3], mirror: ["pillar-1", "altar"] }, minArea: 70 }
     ],
     fill: []
   },
@@ -1299,6 +1299,11 @@ function score(floor, r, step, c, placed, rand) {
   if (want.midRow) { const q = byId(want.midRow); if (q?._wall) { const ew = q._wall === "w" || q._wall === "e";
     s += (ew ? c.w > c.h : c.h > c.w) ? 0 : -20; s -= (ew ? Math.abs(c.x + c.w / 2 - (r.x + r.w / 2)) : Math.abs(c.y + c.h / 2 - (r.y + r.h / 2))) * 8; } }
   if (want.far) { const [id, d] = want.far, q = byId(id); if (q) { const g = gap(c, q); s += g >= d ? 1 : -(d - g) * 3; } }
+  /* 0.8.2 (Fable review 11: a grand crypt's pillars at 19,6 and 20,14 while all else mirrors on the hall's axis): a pair mirrors its
+     partner across the axis that runs to a wall piece (the altar): the line through its middle, square to its wall */
+  if (want.mirror) { const [id, to] = want.mirror, q = byId(id), a = byId(to); if (q && a?._wall) { const ew = a._wall === "e" || a._wall === "w";
+    const ax = a.x + a.w / 2, ay = a.y + a.h / 2, tx = ew ? q.x : 2 * ax - q.x - c.w, ty = ew ? 2 * ay - q.y - c.h : q.y;
+    s += 8 - Math.hypot(c.x - tx, c.y - ty) * 3; } }
   if (want.mouth) { const [id, lo, hi] = want.mouth, q = byId(id); if (q) { const m = mouthPoint(q, (lo + hi) / 2), [cx, cy] = centre(c); s += 6 - Math.hypot(cx - m[0], cy - m[1]) * 3; } }
   if (want.beside) { const [id] = want.beside, q = byId(id); if (q) { const hp = headPoint(q), [cx, cy] = centre(c); s += 6 - Math.hypot(cx - hp[0], cy - hp[1]) * 4; } }
   if (want.centred && c.wall) { const along = c.wall === "n" || c.wall === "s" ? c.w : c.h; s -= Math.abs(c.along + along / 2 - c.len / 2) * 1.2; }
