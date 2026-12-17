@@ -335,8 +335,10 @@ export const PURPOSES = {
       { id: "feed-bin", kind: "bin", label: "a feed bin of oats", at: "wall", w: 1.4, h: 0.8, z: 3, color: "#7a5a3a", want: { near: ["stall-1", 2] } },
     ],
     middle: [
-      { id: "plough", kind: "plough", label: "a wooden plough with an iron share", at: "free", w: 2.2, h: 0.9, z: 2.5, color: "#6a4a2c", want: { far: ["stall-1", 2] }, minArea: 71 },
-      { id: "grain-sacks", kind: "sack", label: "sacks of grain", at: "free", w: 1.0, h: 0.8, z: 2, color: "#b09a70", want: { near: ["feed-bin", 2] }, minArea: 70 }
+      /* 0.8.2 (Fable review 10, finding 12): loose in the floor, the sacks sat a square inside the back double doors: they stand against a wall now, and
+         the plough (a wall has no room for it in a medium barn) keeps away from the doors */
+      { id: "plough", kind: "plough", label: "a wooden plough with an iron share", at: "free", w: 2.2, h: 0.9, z: 2.5, color: "#6a4a2c", want: { far: ["stall-1", 2], door: "away" }, minArea: 71 },
+      { id: "grain-sacks", kind: "sack", label: "sacks of grain", at: "wall", w: 1.0, h: 0.8, z: 2, color: "#b09a70", want: { near: ["feed-bin", 2], door: "away" }, minArea: 70 }
     ],
     fill: [
       { kind: "bales", label: "a few hay bales", w: 1.2, h: 0.8, z: 3, color: "#c8a85a" },

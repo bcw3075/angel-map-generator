@@ -426,7 +426,12 @@ export function roomInventory(floor, pad, { short = false } = {}) {
 const mainFloor = floor => { const n = {}; for (const r of floor.rooms) n[r.floor] = (n[r.floor] ?? 0) + r.w * r.h; return Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0]; };
 /** A floor as the painter sees it (0.4.1): without its stairs and stairwells, which are painted afterwards in close-ups (stairs.mjs), so the
     floor painting has no stairs of its own to stray off their squares (the 0.4.1 test house: a flight's ghost left a square beside its well). */
-export const forPainter = floor => floor.pieces.some(p => p.stair) ? { ...floor, pieces: floor.pieces.filter(p => !p.stair) } : floor;
+/* 0.8.2 (Fable review 10, findings 3, 4 and 6): with its flights taken out the painter saw bare floor there and filled it (a barrel on the
+   smithy's stair foot, a pan stand on the house's); `later` keeps where each flight goes, so the prompt keeps it and its ends clear */
+export const forPainter = floor => floor.pieces.some(p => p.stair) ? { ...floor, pieces: floor.pieces.filter(p => !p.stair),
+  later: floor.pieces.filter(p => p.stair).map(({ x, y, w, h }) => ({ x, y, w, h })) } : floor;
+/** A flight's rectangle with the square at each end of its long side: what the floor's painting keeps bare. */
+export const stairClear = ({ x, y, w, h }) => w >= h ? { x: x - 1, y, w: w + 2, h } : { x, y: y - 1, w, h: h + 2 };
 export const PROMPT_MAX = 8000;   /* the bridge cuts a prompt at 8,000 characters */
 export function paintPrompt(place, floor = place.floors[0], opts = {}) {
   const long = promptText(place, floor, opts);
@@ -482,6 +487,7 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     if (p.kind === "chimney") { const wall = cx <= bx0 + 0.3 || cx >= bx1 - 0.3 || cy <= by0 + 0.3 || cy >= by1 - 0.3; chimneys.push(`${p.label} (${at}${wall ? `, against the outside of the ${side} wall` : ""})`); continue; }
     if (!p.id?.startsWith("yard-")) { grouped.set(Symbol(), `${p.label} against the outside of the building's ${side} wall`); continue; }
     const g = grouped.get(p.label) ?? { kind: p, at: [] }; g.at.push(short ? `${x}%, ${y}%` : `${x}% across, ${y}% down`); grouped.set(p.label, g); }
+  const laterLine = (floor.later ?? []).length ? `${short ? "Stairs come later; plain bare floor, nothing on it" : "Where a staircase goes (it is added later), plain bare floor with nothing at all standing or lying on it: no barrel, crate, sack, pot, stand or furniture, and no steps"}: ${floor.later.map(stairClear).map(b => { const a = [Math.round(100 * (pad.ox + b.x) / pad.cols), Math.round(100 * (pad.oy + b.y) / pad.rows), Math.round(100 * (pad.ox + b.x + b.w) / pad.cols), Math.round(100 * (pad.oy + b.y + b.h) / pad.rows)]; return short ? `${a[0]}-${a[2]}%, ${a[1]}-${a[3]}%` : `${a[0]}% to ${a[2]}% across, ${a[1]}% to ${a[3]}% down`; }).join("; ")}.` : null;
   const outside = [...grouped.entries()].map(([k, v]) => typeof k === "symbol" ? v
     : v.at.length === 1 ? `${k} (${v.at[0]})` : `${k} (${v.kind.kind === "fence" ? `in ${count(v.at.length)} lengths` : `${count(v.at.length)} of them`}: ${v.at.join("; ")})`);   /* review 0.5.1 #1 */
   /* 0.5.2: on ground that isn't grass (a woodland floor, rock) the season's words speak of what grows there, not of grass (review 0.5.2 #4) */
@@ -534,6 +540,7 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     outsideLine,
     ...(chimneyLine ? [chimneyLine] : []),
     ...(onesLine ? [onesLine] : []),
+    ...(laterLine ? [laterLine] : []),
     ...(stairs ? ["Stairs: a staircase is painted as steps rising from its foot, each tread higher than the last (the lighter treads in the render are the higher ones). An open stairwell is a hole in the floor showing the steps going down into shadow, with a wooden railing round it except on the side where you step off."] : []),
     `Bare floor in the render is bare floor, and bare ${under ? "earth is bare earth" : "grass is bare grass"}. Paint nothing standing on the floor or the ground that is not in this list: no extra furniture, cabinets, crates, barrels or sacks. The only shadows are the small soft ones right under the listed pieces.`,
     ...(bare.length ? [`Last time something was painted on bare floor. These spots are bare floor with nothing on them: ${bare.join("; ")}.`] : []),

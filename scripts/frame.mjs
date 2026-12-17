@@ -117,6 +117,8 @@ export function framed(place, floor, R) {
   for (const o of f.openings ?? []) { o.a = pt(R, o.a); o.b = pt(R, o.b); }
   f.pieces = f.pieces.filter(p => inside(R, p.x + p.w / 2, p.y + p.h / 2)).map(p => ({ ...p, x: p.x - R.x, y: p.y - R.y }));
   f.lights = (f.lights ?? []).filter(l => inside(R, l.x, l.y)).map(l => ({ ...l, x: l.x - R.x, y: l.y - R.y }));
+  /* 0.8.2: a flight's place kept bare for its close-up (place.mjs `forPainter`), in the frame's own squares, only the frame's own flights */
+  if (f.later) f.later = f.later.filter(b => inside(R, b.x + b.w / 2, b.y + b.h / 2)).map(b => ({ ...b, x: b.x - R.x, y: b.y - R.y }));
   if (f.roofs) f.roofs = f.roofs.map(r => clip(R, r)).filter(Boolean);
   const yard = place.yard ? { ...place.yard, paths: (place.yard.paths ?? []).map(p => clip(R, p)).filter(Boolean) } : place.yard;
   const stairs = (place.stairs ?? []).filter(s => R.bld == null || s.bld === R.bld).map(s => ({ ...s, x: s.x - R.x, y: s.y - R.y }));

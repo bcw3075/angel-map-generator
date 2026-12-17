@@ -1591,4 +1591,26 @@ t("si-8 a lone building's upper floors are framed on the ground floor's yard (Rh
       const fr = framed(p, forPainter(f), R); assert.equal(fr.floor.rooms.length, f.rooms.length, "every room in the frame"); assert.equal(fr.floor.walls.length, f.walls.length); }
   }
 });
+t("pl-15 a flight's squares and its two ends stay bare in the floor's painting (Fable review 10: a barrel, a pan stand); the look counts chimneys; barn sacks on a wall", () => {
+  const sm = placeFromBrief({ kind: "smithy", size: "small", means: "humble", upper: 1, seed: 1, condition: "kept" });
+  for (const f of sm.floors) { const v = forPainter(f); assert.equal(v.later.length, 1, f.id); assert.match(paintPrompt2(sm, v), /Where a staircase goes \(it is added later\), plain bare floor[^\n]*: \d+% to \d+% across, \d+% to \d+% down\./); }
+  const st = sm.floors[0].pieces.find(p => p.stair), v = forPainter(sm.floors[0]).later[0];
+  assert.deepEqual([v.x, v.y, v.w, v.h], [st.x, st.y, st.w, st.h]);
+  /* a site: each frame names only its own building's flights, in its own squares */
+  const farm = placeFromBrief({ kind: "farm", size: "medium", means: "comfortable", upper: 1, seed: 1, condition: "kept" }), g = farm.floors[0];
+  const got = framesOf(farm, g).map(R => framed(farm, forPainter(g), R).floor.later?.length ?? 0).sort();
+  assert.deepEqual(got, [0, 1, 1]);
+  /* the look names the chimneys, and a stack painted far from the model's one counts */
+  const lp = lookPrompt(farm, g); assert.match(lp, /Chimneys: the render has exactly one stone chimney stack \(listed above\)\. Count the stone stacks/);
+  assert.match(lookPrompt(sm, sm.floors[0]), /exactly two stone chimney stacks/);
+  const house = framesOf(farm, g).map(R => framed(farm, forPainter(g), R)).find(fr => fr.floor.pieces.some(p => p.kind === "chimney"));
+  const pad = padTo(house.place), ch = house.floor.pieces.find(p => p.kind === "chimney");
+  const far = { x: 100 * (pad.ox + ch.x) / pad.cols, y: 100 * (pad.oy + Math.max(0, ch.y - 7)) / pad.rows, w: 100 / pad.cols, h: 200 / pad.rows };
+  const j = judgeLook(house.place, house.floor, JSON.stringify({ added: [{ what: "a stone chimney", ...far, furniture: true }], missing: [] }), pad);
+  assert.ok(j.major >= 1, "a second stack counts");
+  /* barn: the grain sacks stand against a wall */
+  for (const seed of [1, 2]) { const fm = placeFromBrief({ kind: "farm", size: "medium", means: "comfortable", seed, condition: "kept" }), f0 = fm.floors[0], R = f0.rooms.find(r => /barn/i.test(r.label));
+    const sk = f0.pieces.find(p => p.label === "sacks of grain" && p.x >= R.x - 0.1 && p.x < R.x + R.w && p.y >= R.y - 0.1 && p.y < R.y + R.h);
+    assert.ok(sk && (sk.x - R.x < 0.5 || R.x + R.w - sk.x - sk.w < 0.5 || sk.y - R.y < 0.5 || R.y + R.h - sk.y - sk.h < 0.5), `seed ${seed}: sacks on a wall`); }
+});
 console.log(`unit: ${n} passed`);

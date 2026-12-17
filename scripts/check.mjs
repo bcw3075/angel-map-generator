@@ -204,12 +204,21 @@ function lookInventory(place, floor, pad) {
   return [...lines, under ? `- Outside the walls: solid rock, with nothing in it: no passage, steps or room.` : `- Outside on the grass: ${out.length ? out.join("; ") : "nothing but the paths"}.`];
 }
 
+/** The look's chimney count: how many stone stacks the render has, and that any other is added furniture. */
+export function chimneyLookLine(floor) {
+  const n = floor.pieces.filter(p => p.kind === "chimney").length, words = ["no", "exactly one", "exactly two", "exactly three", "exactly four"][n] ?? `exactly ${n}`;
+  return `Chimneys: the render has ${words} stone chimney stack${n === 1 ? "" : "s"}${n ? " (listed above)" : ""}. Count the stone stacks in the painting, inside and outside the walls: every other chimney or stone stack is an added piece, with furniture true.`;
+}
+
 /** The words the bridge sends to the vision model with the photograph (picture 1) and the painting (picture 2). */
 export function lookPrompt(place, floor = place.floors[0], pad = padTo(place)) {
   return [
     `You are checking a painted top-down battle map of a ${place.kind} against the plain 3D render it was painted from. Picture 1 is the render: it shows exactly what should stand where. Picture 2 is the painting.`,
     "The render holds these rooms and pieces, each with the centre of where picture 1 shows it, in percent of the picture from the left edge and from the top edge:",
     ...lookInventory(place, floor, pad),
+    /* 0.8.2 (Fable review 10, finding 2): a second chimney stack painted against the farmhouse's wall passed the look, which never counted
+       them; each is named, and any other stack is an added piece (furniture, so a repaint is asked) */
+    chimneyLookLine(floor),
     "Look at picture 2 closely, room by room, against picture 1. List every piece of furniture or other object standing on the floor or the ground in the painting that the render does not have at that place: an extra piece, a second copy of a listed piece, or a listed piece painted somewhere else than where the render shows it. Count it even when it stands right beside a listed piece or against a wall.",
     "Do not count: small things lying on top of a table, bench, counter, shelf or other listed piece (tools, plates, mugs, candles, a jug); cloaks or tools hung on wall pegs; soot, scorch marks, stains, scuffs, straw, cracks or other wear; a listed piece drawn in another style or colour, a little bigger or a little off its place; walls, doors and windows.",
     "Also list each listed piece that the painting does not show at its own place (missing, or painted elsewhere).",
