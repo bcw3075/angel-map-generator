@@ -710,7 +710,8 @@ export const PURPOSES = {
          keeps the table, the brazier and the open floor) */
     ],
     storage: [
-      { id: "armour-pegs", kind: "pegs", label: "pegs hung with mail shirts and cloaks", at: "hung", w: 1.6, h: 0.2, z: 5, color: "#4f5a3a" }
+      /* (never hung over a bunk's head: Fable review 7 saw mail shirts drawn on a bunk in four rooms) */
+      { id: "armour-pegs", kind: "pegs", label: "pegs hung with mail shirts and cloaks", at: "hung", w: 1.6, h: 0.2, z: 5, color: "#4f5a3a", clearOf: [["bunk"], 0.3] }
     ],
     fill: [
       { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid },
@@ -1480,9 +1481,15 @@ function furnishFloor(place, floor, rand, missed, skipped) {
       /* and the room's table and brazier must still find room after them (Fable review 6: a trial counted bunks the room then gave up
          for its table, leaving a wall half empty): the trial gives up its last bunk until they do, as the room itself will */
       const needs = ["groups"].flatMap(pass => stepsOf(r, pass)).filter(s => s.need), kinds = new Set(needs.map(s => s.kind));
-      const fits = () => { const t2 = [...trial]; for (const s of needs) { if (s.unless && t2.some(q => [s.unless].flat().includes(q.id))) continue;
+      /* (`strict`: a real table, not the narrow trestle: a room gives up one bunk for a table with benches rather than keep a token one;
+         Fable review 7) */
+      const fits = (base = trial, strict = false) => { const t2 = [...base]; for (const s of needs) { if (strict && s.id === "bunk-table-trestle") continue; if (s.unless && t2.some(q => [s.unless].flat().includes(q.id))) continue;
         const g = place1(floor, r, { ...s, pass: "groups" }, t2, tr); if (g) t2.push(...g); } return [...kinds].every(k => t2.some(q => q.kind === k && inside(q, r))); };
-      while (got.length && !fits()) { const g = got.pop(); for (const q of g) trial.splice(trial.indexOf(q), 1); n[g[0]._wall]--; }
+      /* (the bunk given up is one whose slot lets them in, not merely the last laid: Fable review 7, a table set in the aisle beside one
+         freed slot cost a second bunk) */
+      const drop = g => { got.splice(got.indexOf(g), 1); for (const q of g) trial.splice(trial.indexOf(q), 1); n[g[0]._wall]--; };
+      if (got.length > 3 && !fits(trial, true)) { const one = [...got].reverse().find(g => fits(trial.filter(q => !g.includes(q)), true)); if (one) drop(one); }
+      while (got.length && !fits()) { const one = [...got].reverse().find(g => fits(trial.filter(q => !g.includes(q)))); drop(one ?? got[got.length - 1]); }
       return { long, got: got.map(g => g[0]), n }; };
     const all = [];
     SLITS.set(r, false);
