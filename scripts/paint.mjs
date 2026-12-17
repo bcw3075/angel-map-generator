@@ -10,7 +10,7 @@ import { paintedDoors } from "./doors.mjs";
 import { requestStairs, afterStairs, layBest, layPhoto, TRIES, spillWords } from "./stairs.mjs";
 import { framed, BLEND, matchTone } from "./frame.mjs";
 import { YARD } from "./brief.mjs";
-import { loadCropped, judgePixels, needsRepaint, fixSpots, LIMITS, judgeLook, lookSpots, lookPrompt, changedPieces, CHANGE } from "./check.mjs";
+import { loadCropped, judgePixels, needsRepaint, fixSpots, LIMITS, judgeLook, lookSpots, countPrompt, changedPieces, CHANGE } from "./check.mjs";
 
 const STALE_MS = 15 * 60 * 1000;   /* an ask nobody answered in 15 minutes is left alone */
 
@@ -41,7 +41,7 @@ export async function requestLook(scene, floorId = null, { painted = null } = {}
   const pic = painted ?? (p?.floor === floor ? p.path : null);
   if (!fl || !photo || !pic) throw new Error("That scene has no painted floor to look at.");
   const pad = st.floors[floor].pad ?? padTo(place), seq = Date.now();
-  await scene.update({ [`flags.${ID}.look`]: foundry.data.operators.ForcedReplacement.create({ floor, seq, state: "waiting", src: photo, painted: pic, prompt: lookPrompt(place, fl, pad),
+  await scene.update({ [`flags.${ID}.look`]: foundry.data.operators.ForcedReplacement.create({ floor, seq, state: "waiting", src: photo, painted: pic, prompt: countPrompt(place, fl, pad),
     at: game.time.serverTime, launch: game.world.lastPlayed ?? null, by: game.user.id }) });
   return seq;
 }

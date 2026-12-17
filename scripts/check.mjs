@@ -243,6 +243,8 @@ export function lookPrompt(place, floor = place.floors[0], pad = padTo(place)) {
     its room (zone) and whether it counts (`major`: furniture, or at least LOOK.major of a square); a box mostly inside a listed standing piece
     is the model's own piece seen twice and is dropped (`same`). Missing pieces count when they name a standing piece of the model. */
 export function judgeLook(place, floor, text, pad = padTo(place)) {
+  /* 0.8.3: the count's answer (zones) is judged piece by piece; the free look's (added, missing) as before */
+  if (/"zones"\s*:/.test(String(text ?? ""))) return judgeCount(place, floor, text, pad);
   const j = lookJson(text);
   if (!j || typeof j !== "object" || (!Array.isArray(j.added) && !Array.isArray(j.missing))) return { added: [], missing: [], major: 0, error: "The look's answer wasn't JSON in the asked shape." };
   /* 0.4.2 (u-10, code review MG-5): the look once answered x 204, y 543 for percent. Gemini's vision models are trained to give boxes in
@@ -322,7 +324,9 @@ export function lookSpots(place, floor, look, pad = padTo(place)) {
     const own = p ? `centred about ${Math.round(100 * (pad.ox + p.x + p.w / 2) / pad.cols)}% from the left and ${Math.round(100 * (pad.oy + p.y + p.h / 2) / pad.rows)}% from the top` : "";
     const where = `${x.what}${x.beside && !/^none$/i.test(x.beside) ? ` beside ${x.beside}` : ""} ${r ? `in ${r.label}` : floor.outside === "rock" || floor.outside === "earth" ? "in the solid rock outside the walls" : "on the grass outside"}, centred about ${x.pct.x}% from the left and ${x.pct.y}% from the top of the picture`;
     /* a listed piece's second copy, or the piece itself away from its place: never "not in the list", which wiped the real one live */
-    const words = p ? (x.moved ? `${where}, is ${p.label} away from its own place (${own}): move it back there` : `${where}, is a second ${p.label.replace(/^(a|an|the) /i, "")}: the list has one, ${own}; keep that one exactly where it is and remove only this copy`)
+    const words = x.wall ? `${where}, is a wall or partition the plan doesn't have: paint the room's own floor there, open as in the list`
+      : p && x.stray ? `${where}, is ${p.label} pulled out into the room: it stands against the wall at its own place (${own}); put it back there, against the wall`
+      : p ? (x.moved ? `${where}, is ${p.label} away from its own place (${own}): move it back there` : `${where}, is a second ${p.label.replace(/^(a|an|the) /i, "")}: the list has one, ${own}; keep that one exactly where it is and remove only this copy`)
       : `${where}, is not in the list`;
     return { zone: x.zone, squares: Math.max(1, Math.round(x.area)), box: x.box, look: true, ...(p ? { piece: x.piece, moved: !!x.moved } : {}), words };
   });
@@ -335,12 +339,18 @@ export function lookSpots(place, floor, look, pad = padTo(place)) {
    mostly agreed. The count asks it only what it sees: for each room, by its outline and the kinds of piece the room may hold, every piece
    standing in it with its box. The comparison is ours: each kind matched piece to piece by nearness, so a second copy, a piece that
    wandered, a missing one and a thing of no listed kind are named exactly. */
-export const COUNT = { near: 1.5, small: ["bucket", "sack"] };
+/* near: squares a seen piece may sit from its own and still be it; moved: how far off its own (box edge to box edge) a seen piece must be
+   to be called moved (0.8.3 measuring on the kept farm: flash's boxes stray one to one and a half squares from where the piece is
+   painted; a privy or coop really moved shows two and a half or more); small: kinds whose second or missing one is polish, not a repaint
+   (a third barrel in a store; a stool) unless painted bigger than two squares; wallOn, wallOff: a piece the model stands within half a
+   square of a wall, seen more than a square and a half from every wall of its room, has been pulled out into the room, however near
+   its own place (the kept smithy's tongs rack, painted two squares out on the floor) */
+export const COUNT = { near: 1.5, moved: 2.5, big: 2, wallOn: 0.5, wallOff: 1.5, small: ["bucket", "sack", "barrel", "stool", "chair", "crate", "basket", "pegs", "candle", "lantern", "urn", "bin", "stump"] };
 const pctOf = (v, n, o) => Math.round(1000 * (o + v) / n) / 10;
 /** The zones the count asks about: each room, and outside (the yard; on an upper floor only its chimney stacks). Pure. */
 export function countZones(place, floor, pad = padTo(place)) {
   const pieces = standing(floor).filter(p => !p.stair && !p.part && !p.fallen);
-  const zones = floor.rooms.map((r, i) => ({ n: String(i + 1), id: r.id, label: r.label, box: { x0: pctOf(r.x, pad.cols, pad.ox), y0: pctOf(r.y, pad.rows, pad.oy), x1: pctOf(r.x + r.w, pad.cols, pad.ox), y1: pctOf(r.y + r.h, pad.rows, pad.oy) },
+  const zones = floor.rooms.map((r, i) => ({ n: String(i + 1), id: r.id, label: r.label, room: r, box: { x0: pctOf(r.x, pad.cols, pad.ox), y0: pctOf(r.y, pad.rows, pad.oy), x1: pctOf(r.x + r.w, pad.cols, pad.ox), y1: pctOf(r.y + r.h, pad.rows, pad.oy) },
     pieces: pieces.filter(p => roomAt(floor, p.x + p.w / 2, p.y + p.h / 2) === r) }));
   const out = pieces.filter(p => !roomAt(floor, p.x + p.w / 2, p.y + p.h / 2) && (floor.outside === "yard" || p.kind === "chimney"));
   if (floor.outside !== "rock" && floor.outside !== "earth") zones.push({ n: "0", id: "outside", label: floor.outside === "yard" ? "outside on the ground round the building" : "outside the walls", box: null, pieces: out, upper: floor.outside !== "yard" });
@@ -398,8 +408,10 @@ export function judgeCount(place, floor, text, pad = padTo(place)) {
   const mid = b => [b.x + b.w / 2, b.y + b.h / 2], d2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   const gapOf = (a, b) => Math.hypot(Math.max(0, a.x - (b.x + b.w), b.x - (a.x + a.w)), Math.max(0, a.y - (b.y + b.h), b.y - (a.y + a.h)));
   const overlap = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  const edge = (b, r) => Math.min(b.x - r.x, b.y - r.y, r.x + r.w - (b.x + b.w), r.y + r.h - (b.y + b.h));
   const at = p => ({ x: Math.round(100 * (pad.ox + p.x + p.w / 2) / pad.cols), y: Math.round(100 * (pad.oy + p.y + p.h / 2) / pad.rows) });
-  const added = [], missing = [], seenZones = new Set();
+  const added = [], missing = [], seenZones = new Set(), listed = new Set(zones.flatMap(z => z.pieces));
+  const others = floor.pieces.filter(p => !p.on && !listed.has(p));
   for (const z of j.zones) {
     const zone = byN.get(String(z?.zone ?? "").replace(/^zone\s*/i, "")); if (!zone || seenZones.has(zone.n)) continue; seenZones.add(zone.n);
     const seen = (Array.isArray(z.pieces) ? z.pieces : []).map(t => ({ kind: String(t?.kind ?? "other").toLowerCase().trim(), box: boxOf(t), words: String(t?.kind ?? "").slice(0, 80) })).filter(s => s.box);
@@ -411,20 +423,28 @@ export function judgeCount(place, floor, text, pad = padTo(place)) {
     pairs.sort((a, b) => a.c - b.c);
     const used = new Set();
     for (const { s, p, d, g } of pairs) { if (used.has(s) || !free.has(p)) continue; used.add(s); free.delete(p);
-      if (g > 0 && d > COUNT.near) { added.push({ what: short(p.label), beside: "none", box: s.box, area: Math.round(s.box.w * s.box.h * 100) / 100, zone: zone.id, furniture: true, same: false, piece: p.id ?? p.label, moved: true, major: true, pct: s.box.pct, off: Math.round(d * 10) / 10 });
+      /* one seen box drawn round a row of like pieces (four stalls seen as one long stall) is all of them */
+      for (const q of free) if (q.kind === s.kind && overlap(s.box, q) >= LOOK.inside * q.w * q.h) free.delete(q);
+      const stray = zone.room && edge(p, zone.room) <= COUNT.wallOn && edge(s.box, zone.room) > COUNT.wallOff;
+      if ((g > COUNT.moved && d > COUNT.near) || stray) { added.push({ ...(stray ? { stray: true } : {}), what: short(p.label), beside: "none", box: s.box, area: Math.round(s.box.w * s.box.h * 100) / 100, zone: zone.id, furniture: true, same: false, piece: p.id ?? p.label, moved: true, major: !small.has(p.kind), pct: s.box.pct, off: Math.round(d * 10) / 10 });
         missing.push({ what: p.label, pct: at(p), piece: p.id ?? p.label, major: true, moved: true }); } }
     for (const s of seen) { if (used.has(s)) continue;
       const area = s.box.w * s.box.h, over = p => overlap(s.box, p) / Math.max(area, 0.01);
       /* more of a piece already seen (its other length), or a listed piece called by another word: not a new thing */
       if (zone.pieces.some(p => over(p) >= LOOK.inside && (p.kind === s.kind || !zone.pieces.some(q => q.kind === s.kind)))) continue;
+      /* a piece the count doesn't list but the model has (a stair flight seen as a ladder, a kitchen garden, a rug): not added.
+         0.8.3 measuring: the farm's barn stair read as shelves and a ladder, its kitchen garden as an added vegetable patch */
+      if (others.some(p => overlap(s.box, p) >= 0.5 * Math.min(area, p.w * p.h))) continue;
       const twin = zone.pieces.filter(p => p.kind === s.kind).sort((a, b) => d2(mid(a), mid(s.box)) - d2(mid(b), mid(s.box)))[0];
-      const major = !small.has(s.kind) || area >= LOOK.major;
+      const major = !small.has(s.kind) || area >= COUNT.big;
       added.push({ what: twin ? short(twin.label) : s.words.replace(/^other:?\s*/i, "") || "something", beside: "none", box: s.box, area: Math.round(area * 100) / 100, zone: zone.id, furniture: !small.has(s.kind), same: false,
         ...(twin ? { piece: twin.id ?? twin.label, second: true } : {}), major, pct: s.box.pct }); }
     for (const p of free) missing.push({ what: p.label, pct: at(p), piece: p.id ?? p.label, major: !small.has(p.kind), moved: false });
   }
   /* a zone the answer left out was not looked at: nothing in it is judged */
   for (const t of Array.isArray(j.walls) ? j.walls : []) { const b = boxOf(t); if (!b) continue;
+    /* a stair flight or another piece the model has, called a partition (the kept smithy's stair "and partition"): not a wall */
+    if (floor.pieces.some(p => !p.on && overlap(b, p) >= 0.5 * Math.min(b.w * b.h, p.w * p.h))) continue;
     const r = roomAt(floor, b.x + b.w / 2, b.y + b.h / 2);
     added.push({ what: String(t.what ?? "a partition wall").slice(0, 60), beside: "none", box: b, area: Math.round(b.w * b.h * 100) / 100, zone: r?.id ?? "outside", furniture: true, same: false, wall: true, major: true, pct: b.pct }); }
   return { added, missing, major: added.filter(x => x.major).length + missing.filter(x => x.major && !x.moved).length, counted: true, zones: seenZones.size, of: zones.length };

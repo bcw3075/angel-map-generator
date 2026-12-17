@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { doorColour, DOOR_FALLBACK } from "../../scripts/doors.mjs";
 import { wallHeight, LOW_WALL_FT, WALL_H, forPainter, standing, testSmithy, segments, problems, foundryWalls, foundryLights, paintPrompt, aspectOf, wallOf, placementProblems, deadSpace, whereIn, padTo, useZones, fixPrompt, roomInventory, DOOR_TEXTURE, roomAt, PROMPT_MAX, openingSquares } from "../../scripts/place.mjs";
-import { bareSquares, judgePixels, needsRepaint, bareWords, fixSpots, SAMPLE, LIMITS, lookPrompt, judgeLook, lookSpots, LOOK, pieceNamed, changedPieces, CHANGE } from "../../scripts/check.mjs";
+import { bareSquares, judgePixels, needsRepaint, bareWords, fixSpots, SAMPLE, LIMITS, lookPrompt, judgeLook, lookSpots, LOOK, pieceNamed, changedPieces, CHANGE, countPrompt, countZones, countJson, judgeCount, COUNT } from "../../scripts/check.mjs";
 import { stageOf, doneWords, EXPECT } from "../../scripts/progress.mjs";
 import { KINDS, kindOf } from "../../scripts/catalog.mjs";
 import { furnish, furnishProblems, reachable, smithyShell, houseShell, shopShell, PURPOSES, kitOf } from "../../scripts/furnish.mjs";
@@ -1134,6 +1134,65 @@ t("cr-3 the crypt's paint prompt says carved rock with no outside and no windows
     const t = paintPrompt(v.place, v.floor); assert.ok(t.length <= PROMPT_MAX, `${size} ${means} ${condition} ${entrance} ${seed}: ${t.length}`); assert.match(t, /\nStyle: rich painted textures/);
   }
   assert.equal(normalBrief({ kind: "house", condition: "fallen", upper: 2 }).upper, 0, "a ruin has no upper floors");
+});
+t("ck-10 the count: the prompt gives each room's outline and kinds, the answer is matched piece to piece", () => {
+  const pad = padTo(place), zones = countZones(place, floor, pad), p = countPrompt(place, floor, pad);
+  assert.equal(zones.length, floor.rooms.length + 1, "every room and outside");
+  for (const z of zones.filter(z => z.box)) assert.ok(p.includes(`Zone ${z.n}, ${z.label}, inside the outline box_2d [`), z.id);
+  assert.match(p, /box_2d/); assert.match(p, /Answer with JSON only/); assert.ok(p.length < 12000, String(p.length));
+  const box = q => [q.y, q.x, q.y + q.h, q.x + q.w].map((v, i) => Math.round(1000 * ((i % 2 ? pad.ox : pad.oy) + v) / (i % 2 ? pad.cols : pad.rows)));
+  const fair = zones.map(z => ({ zone: z.n, pieces: z.pieces.map(q => ({ kind: q.kind, box_2d: box(q) })) }));
+  const ok = judgeCount(place, floor, JSON.stringify({ zones: fair, walls: [] }), pad);
+  assert.equal(ok.major, 0, JSON.stringify(ok.added.concat(ok.missing))); assert.equal(ok.zones, zones.length);
+  assert.equal(judgeLook(place, floor, JSON.stringify({ zones: fair, walls: [] }), pad).counted, true, "judgeLook reads a count's answer as a count");
+  /* boxes a square off still pass (flash's boxes stray) */
+  const shift = q => { const b = box(q); return [b[0] + Math.round(1000 / pad.rows), b[1] + Math.round(1000 / pad.cols), b[2] + Math.round(1000 / pad.rows), b[3] + Math.round(1000 / pad.cols)]; };
+  assert.equal(judgeCount(place, floor, JSON.stringify({ zones: zones.map(z => ({ zone: z.n, pieces: z.pieces.map(q => ({ kind: q.kind, box_2d: shift(q) })) })) }), pad).major, 0);
+  /* a second of a big kind far from its own, a piece missing, a small kind's second is minor */
+  const room = zones.find(z => z.pieces.some(q => !COUNT.small.includes(q.kind)) && z.pieces.length > 1), big = room.pieces.find(q => !COUNT.small.includes(q.kind));
+  const far = { ...big, x: room.room.x + room.room.w - big.w - (big.x > room.room.x + room.room.w / 2 ? room.room.w - big.w : 0), y: room.room.y + room.room.h / 2 - big.h / 2 };
+  const two = fair.map(z => z.zone !== room.n ? z : { ...z, pieces: [...z.pieces, { kind: big.kind, box_2d: box(far) }] });
+  const j2 = judgeCount(place, floor, JSON.stringify({ zones: two }), pad);
+  assert.ok(j2.added.some(a => a.second && a.piece === (big.id ?? big.label) && a.major), JSON.stringify(j2.added));
+  const gone = fair.map(z => z.zone !== room.n ? z : { ...z, pieces: z.pieces.filter(q => q.box_2d.join() !== box(big).join()) });
+  const j3 = judgeCount(place, floor, JSON.stringify({ zones: gone }), pad);
+  assert.ok(j3.missing.some(m => m.piece === (big.id ?? big.label) && m.major && !m.moved), JSON.stringify(j3.missing));
+  /* a wall the plan lacks counts; one drawn over a listed piece (a stair flight called a partition) doesn't */
+  const r = room.room, open = { y: r.y + r.h / 2 - 0.1, x: r.x + 0.5, h: 0.2, w: 1 }, onPiece = { ...big };
+  const free = (q => !floor.pieces.some(p => !p.on && Math.max(0, Math.min(q.x + q.w, p.x + p.w) - Math.max(q.x, p.x)) * Math.max(0, Math.min(q.y + q.h, p.y + p.h) - Math.max(q.y, p.y)) > 0));
+  const j4 = judgeCount(place, floor, JSON.stringify({ zones: fair, walls: [{ what: "a plank partition", box_2d: box(onPiece) }, ...(free(open) ? [{ what: "a screen", box_2d: box(open) }] : [])] }), pad);
+  assert.ok(!j4.added.some(a => a.wall && a.what === "a plank partition"), "a wall over a listed piece is that piece");
+  if (free(open)) assert.ok(j4.added.some(a => a.wall && a.major), JSON.stringify(j4.added));
+});
+t("ck-10 the count: a wall piece pulled out into the room is moved, a row seen as one box is all of it, a broken answer is mended", () => {
+  const pad = padTo(place), zones = countZones(place, floor, pad);
+  const box = q => [q.y, q.x, q.y + q.h, q.x + q.w].map((v, i) => Math.round(1000 * ((i % 2 ? pad.ox : pad.oy) + v) / (i % 2 ? pad.cols : pad.rows)));
+  const edge = (b, r) => Math.min(b.x - r.x, b.y - r.y, r.x + r.w - (b.x + b.w), r.y + r.h - (b.y + b.h));
+  const z = zones.find(z => z.room && z.room.w >= 6 && z.room.h >= 6 && z.pieces.some(q => edge(q, z.room) <= COUNT.wallOn && !COUNT.small.includes(q.kind)));
+  const w = z.pieces.find(q => edge(q, z.room) <= COUNT.wallOn && !COUNT.small.includes(q.kind));
+  /* two squares off its wall, toward the room's middle: near enough not to be "moved" by distance */
+  const cx = z.room.x + z.room.w / 2, cy = z.room.y + z.room.h / 2, dx = Math.sign(cx - (w.x + w.w / 2)), dy = Math.sign(cy - (w.y + w.h / 2));
+  const side = Math.min(w.x - z.room.x, z.room.x + z.room.w - w.x - w.w) <= Math.min(w.y - z.room.y, z.room.y + z.room.h - w.y - w.h);
+  const out = { ...w, x: w.x + (side ? 2 * dx : 0), y: w.y + (side ? 0 : 2 * dy) };
+  const fair = zones.map(q => ({ zone: q.n, pieces: q.pieces.map(p => ({ kind: p.kind, box_2d: box(p === w ? out : p) })) }));
+  const j = judgeCount(place, floor, JSON.stringify({ zones: fair }), pad);
+  if (edge(out, z.room) > COUNT.wallOff) {
+    const a = j.added.find(a => a.moved && a.piece === (w.id ?? w.label)); assert.ok(a?.stray && a.major, JSON.stringify(j.added));
+    const sp = lookSpots(place, floor, j, pad).find(s => s.piece === (w.id ?? w.label)); assert.match(sp.words, /pulled out into the room/); assert.match(sp.words, /against the wall/);
+  }
+  /* two like pieces seen in one box are both there */
+  const pair = zones.flatMap(q => q.pieces.map(p => [q, p])).find(([q, p]) => q.pieces.filter(o => o.kind === p.kind).length >= 2);
+  if (pair) { const [q, p] = pair, like = q.pieces.filter(o => o.kind === p.kind), x0 = Math.min(...like.map(o => o.x)), y0 = Math.min(...like.map(o => o.y));
+    const one = { x: x0, y: y0, w: Math.max(...like.map(o => o.x + o.w)) - x0, h: Math.max(...like.map(o => o.y + o.h)) - y0 };
+    const rows = zones.map(r => ({ zone: r.n, pieces: r === q ? [...r.pieces.filter(o => o.kind !== p.kind).map(o => ({ kind: o.kind, box_2d: box(o) })), { kind: p.kind, box_2d: box(one) }] : r.pieces.map(o => ({ kind: o.kind, box_2d: box(o) })) }));
+    assert.ok(!judgeCount(place, floor, JSON.stringify({ zones: rows }), pad).missing.some(m => m.piece && like.some(o => (o.id ?? o.label) === m.piece)), "a row in one box"); }
+  /* flash dropped the closing bracket of a box: the answer is still read */
+  const broken = '{"zones": [{"zone": "1", "pieces": [{"kind": "bed", "box_2d": [100, 100, 200, 200}]}], "walls": []}';
+  const m = countJson(broken); assert.ok(m && m.zones[0].pieces[0].box_2d.length === 4, JSON.stringify(m));
+  assert.match(judgeCount(place, floor, "I see a bed.", pad).error, /wasn't JSON/);
+  /* a wall's spot words ask for the floor back */
+  const ws = lookSpots(place, floor, { added: [{ what: "a plank partition", zone: z.id, pct: { x: 50, y: 50 }, area: 1, major: true, wall: true }] }, pad);
+  assert.match(ws[0].words, /wall or partition the plan doesn't have/);
 });
 t("ck-9 below ground: a passage painted into the rock is flagged in rock words; the rough cut edge by the walls is not; the stairway ends at its walls", () => {
   const p = placeFromBrief({ kind: "crypt", size: "small", means: "grand", condition: "defiled", entrance: "house", seed: 1 }), f = p.floors.find(x => x.id === "crypt");

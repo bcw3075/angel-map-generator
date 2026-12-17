@@ -1,7 +1,7 @@
 /* The Foundry writer: one place model becomes one scene, with its walls, doors, windows and lights, and each floor's
    photograph as its level's background (0.4.0: one native level a floor, joined by Change Level regions on the stairs).
    Runs on a GM's page that can upload files (not the bridge's own page). */
-import { lookPrompt } from "./check.mjs";
+import { countPrompt } from "./check.mjs";
 import { ID, FOLDER_NAME, PX, FLAG } from "./ids.mjs";
 import { problems, foundryWalls, foundryLights, paintPrompt, fixPrompt, padTo, forPainter } from "./place.mjs";
 import { photograph } from "./render.mjs";
@@ -183,8 +183,9 @@ export async function requestPaint(scene, floorId, { size = "1K", round = 1, fir
   /* fix = { src, spots }: the repaint edits the first painting at those spots instead of painting the photograph again */
   const ask = { floor: floorId, seq, state: "waiting", src: fix?.src ?? photo, prompt: fix ? fixPrompt(place, shown, { spots: fix.spots, missing: fix.missing ?? [], pad }) : fr?.R?.roof ? surroundPrompt(place, shown) : paintPrompt(place, shown, { bare, pad }), aspect: pad.aspect, size, at,
     launch: game.world.lastPlayed ?? null, by: game.user.id, round, ...(fr ? { part: "frame", fi } : {}), ...(queue ? { queue } : {}), ...(first ? { first } : {}), ...(bare.length ? { bare } : {}), ...(fix ? { fix: fix.spots.map(s => s.words) } : {}),
-    /* 0.2.0: a bridge from 0.8.0 on also has a vision model compare the painting with the photograph (check.mjs `lookPrompt`); an older one ignores it */
-    ...(fr?.R?.roof ? {} : { look: lookPrompt(place, shown, pad), lookSrc: photo }) };   /* a roof's frame holds no rooms or pieces to look for */   /* the look compares with the photograph, also when a repaint edits the first painting (bridge 0.8.1) */
+    /* 0.2.0: a bridge from 0.8.0 on also has a vision model compare the painting with the photograph; an older one ignores it. 0.8.3: the
+       look is the count (check.mjs `countPrompt`), every piece in every room with its box, judged against the model by `judgeLook` */
+    ...(fr?.R?.roof ? {} : { look: countPrompt(place, shown, pad), lookSrc: photo }) };   /* a roof's frame holds no rooms or pieces to look for */   /* the look compares with the photograph, also when a repaint edits the first painting (bridge 0.8.1) */
   await scene.update({ [`flags.${ID}.paint`]: foundry.data.operators.ForcedReplacement.create(ask) });
   return seq;
 }
