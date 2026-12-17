@@ -1481,14 +1481,14 @@ function furnishFloor(place, floor, rand, missed, skipped) {
       /* and the room's table and brazier must still find room after them (Fable review 6: a trial counted bunks the room then gave up
          for its table, leaving a wall half empty): the trial gives up its last bunk until they do, as the room itself will */
       const needs = ["groups"].flatMap(pass => stepsOf(r, pass)).filter(s => s.need), kinds = new Set(needs.map(s => s.kind));
-      /* (`strict`: a real table, not the narrow trestle: a room gives up one bunk for a table with benches rather than keep a token one;
+      /* (`strict`: the plain table with benches, not the small wall table or the trestle: a room of five or more gives up one bunk for it rather than keep a token one;
          Fable review 7) */
-      const fits = (base = trial, strict = false) => { const t2 = [...base]; for (const s of needs) { if (strict && s.id === "bunk-table-trestle") continue; if (s.unless && t2.some(q => [s.unless].flat().includes(q.id))) continue;
+      const fits = (base = trial, strict = false) => { const t2 = [...base]; for (const s of needs) { if (strict && s.kind === "table" && s.id !== "bunk-table") continue; if (s.unless && t2.some(q => [s.unless].flat().includes(q.id))) continue;
         const g = place1(floor, r, { ...s, pass: "groups" }, t2, tr); if (g) t2.push(...g); } return [...kinds].every(k => t2.some(q => q.kind === k && inside(q, r))); };
       /* (the bunk given up is one whose slot lets them in, not merely the last laid: Fable review 7, a table set in the aisle beside one
          freed slot cost a second bunk) */
       const drop = g => { got.splice(got.indexOf(g), 1); for (const q of g) trial.splice(trial.indexOf(q), 1); n[g[0]._wall]--; };
-      if (got.length > 3 && !fits(trial, true)) { const one = [...got].reverse().find(g => fits(trial.filter(q => !g.includes(q)), true)); if (one) drop(one); }
+      if (got.length > 4 && !fits(trial, true)) { const one = [...got].reverse().find(g => fits(trial.filter(q => !g.includes(q)), true)); if (one) drop(one); }
       while (got.length && !fits()) { const one = [...got].reverse().find(g => fits(trial.filter(q => !g.includes(q)))); drop(one ?? got[got.length - 1]); }
       return { long, got: got.map(g => g[0]), n }; };
     const all = [];
