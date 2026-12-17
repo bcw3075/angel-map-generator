@@ -254,7 +254,9 @@ export function upperFloor(id, U, o, c0, arrive, leave, { means, purposes, rand,
     const d = s1 - s0; if (d <= 0) continue;
     /* a manor's rooms upstairs are fewer and larger (Fable review 1: "8 to 10 identical cells") */
     const area = master ? 42 : 30;
-    const x = d >= 10 && a1 - a0 >= 10 ? crossPassage(id, o, a0, a1, s0, s1, s0 === c0 + 2 ? s0 : s1, blocked, area, rect) : null;
+    /* not a farmhouse's: it sleeps its hands in one long room off the landing (Fable review 4), which a passage would cut into cells too
+       small for their cots (0.8.3 live test: a medium humble farm left three cots and a child's bed out) */
+    const x = d >= 10 && a1 - a0 >= 10 && !farm ? crossPassage(id, o, a0, a1, s0, s1, s0 === c0 + 2 ? s0 : s1, blocked, area, rect) : null;
     /* a second passage on the same floor (both sides deep) is its own room: its own id, words and archway pair (review of 0.8.3) */
     if (x && crosses.length) { const was = x.passage.id; x.passage.id = `${was}-2`; x.passage.label = x.passage.label.replace(/^the /, "the second ");
       for (const g of x.arches) { g.pair = `${x.passage.id}-arch`; g.label = g.label.replace(/ and the (top )?passage$/, ` and ${x.passage.label}`); } }

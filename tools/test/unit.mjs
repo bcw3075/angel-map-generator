@@ -506,6 +506,21 @@ function noWindowBehind(p, tag) {
     for (const fid of [st.lower, st.upper]) for (const op of p.floors.find(f => f.id === fid).openings.filter(o => o.kind === "window"))
       assert.ok(!edgeSquares(op).some(k => on.has(k)), `${tag}: a window on ${fid} behind ${st.id}`); }
 }
+t("fl-9 a farmhouse's upper floor is not crossed by a passage: no farm leaves more beds out than 0.8.2 did (0.8.3 live test)", () => {
+  /* a medium humble farm, layout 1, cut its farmhands' room into a 6-by-5 cell and left three cots and a child's bed out */
+  const bed = x => /^(a|an|the) [^,]*\b(bed|cot|bunk)\b/i.test(x.split(" in ")[0]);
+  const p = placeFromBrief({ kind: "farm", size: "medium", means: "humble", condition: "kept", seed: 1, upper: 1 });
+  const up = p.floors.find(f => f.id === "upper");
+  assert.ok(!up.rooms.some(r => /passage/.test(r.id)), up.rooms.map(r => r.id).join(" "));
+  const hands = up.rooms.find(r => r.kit === "farmhands");
+  assert.ok(hands && hands.w * hands.h >= 60, JSON.stringify(hands));
+  assert.deepEqual(p.furnished.skipped.filter(bed), []);
+  for (const size of ["small", "medium", "large"]) for (const means of ["humble", "comfortable", "grand"]) for (const seed of [1, 2, 3]) for (const upper of [1, 2]) {
+    const q = placeFromBrief({ kind: "farm", size, means, condition: "kept", seed, upper });
+    for (const f of q.floors) assert.ok(!f.rooms.some(r => /passage/.test(r.id) && r.bld === "house"), `${size} ${means} ${seed} ${upper} ${f.id}`);
+  }
+});
+
 t("fl-8 a four-floor house: its own garret on top, one children's room, the table sized to the household, a fire where the flue rises", () => {
   const words = n => ["four", "six", "eight", "ten", "twelve"].indexOf(n) * 2 + 4;
   let fires = 0;
