@@ -1506,7 +1506,8 @@ export function furnish(shell, { seed = 1 } = {}) {
      room's table for that many when it is more than four */
   let { place, missed, skipped } = all(4, 4);
   const n = sleepersOf(place);
-  const living = place.floors.some(f => f.rooms.some(r => kitOf(r) === PURPOSES.living)), parlour = place.floors.some(f => f.rooms.some(r => kitOf(r) === PURPOSES.parlour));
+  const living = place.floors.some(f => f.rooms.some(r => kitOf(r) === PURPOSES.living)), parlour = place.floors.some(f => f.rooms.some(r => kitOf(r) === PURPOSES.parlour))
+    && !place.floors.some(f => f.rooms.some(r => ["dining", "greathall", "taproom"].some(k => PURPOSES[k] && kitOf(r) === PURPOSES[k])));   /* a manor dines in its dining room or great hall */
   if (n > 4 && (living || parlour)) ({ place, missed, skipped } = all(living ? n : 4, living ? 4 : n));
   /* Fable review 9 (a humble manor's master bedchamber with a curtained four-poster, carved chairs and chests, a polished coach): a manor of
      humble means is a squire's plain house; its carved and polished words go plain */
