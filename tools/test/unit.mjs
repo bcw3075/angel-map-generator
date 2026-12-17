@@ -1593,7 +1593,7 @@ t("si-8 a lone building's upper floors are framed on the ground floor's yard (Rh
 });
 t("pl-15 a flight's squares and its two ends stay bare in the floor's painting (Fable review 10: a barrel, a pan stand); the look counts chimneys; barn sacks on a wall", () => {
   const sm = placeFromBrief({ kind: "smithy", size: "small", means: "humble", upper: 1, seed: 1, condition: "kept" });
-  for (const f of sm.floors) { const v = forPainter(f); assert.equal(v.later.length, 1, f.id); assert.match(paintPrompt2(sm, v), /Where a staircase goes \(it is added later\), plain bare floor[^\n]*: \d+% to \d+% across, \d+% to \d+% down\./); }
+  for (const f of sm.floors) { const v = forPainter(f); assert.equal(v.later.length, 1, f.id); assert.match(paintPrompt2(sm, v), /Kept clear \(something is laid there later\): plain bare floor[^\n]*: \d+% to \d+% across, \d+% to \d+% down\./); }
   const st = sm.floors[0].pieces.find(p => p.stair), v = forPainter(sm.floors[0]).later[0];
   assert.deepEqual([v.x, v.y, v.w, v.h], [st.x, st.y, st.w, st.h]);
   /* a site: each frame names only its own building's flights, in its own squares */
