@@ -32,6 +32,10 @@ const TABLES = [
   { id: "table", kind: "table", label: "a long table with six chairs", at: "free", w: 2.6, h: 1.3, z: 2.5, color: "#8a5e38", want: { middle: true, far: ["hearth", 1.5] }, surface: "a loaf, bowls, mugs and a jug", chairs: 6, candle: true, seats: [5, 99], optional: true, unless: "table" },
   { id: "table", kind: "table", label: "a wooden table with four chairs", at: "free", w: 1.9, h: 1.3, z: 2.5, color: "#8a5e38", want: { middle: true, far: ["hearth", 1.5] }, surface: "a loaf, bowls and mugs", chairs: 4, candle: true, seats: [0, 99], unless: "table" }
 ];
+/* 0.8.3: a house with no main room (a kitchen and a parlour) dines in its parlour: the same tables in polished words, sized to the household
+   only there (`dine`), so a house with both rooms keeps its parlour's table for four */
+const DINING = TABLES.map(t => ({ ...t, label: t.chairs === 4 ? "a polished table with four chairs" : t.label.replace(/^a (long trestle|long) table/, "a polished dining table"), surface: "a cloth, a jug, cups and a candle",
+  want: { middle: true, far: ["hearth", 2] }, dine: t.seats, seats: undefined, optional: true }));
 export const PURPOSES = {
   smithy: {
     anchor: [
@@ -193,7 +197,7 @@ export const PURPOSES = {
     groups: [
       { id: "rug", kind: "rug", label: "a woven rug before the fire", at: "front", of: "hearth", w: 2.6, h: 1.6, z: 0.05, color: C.cloth },
       { id: "settle", kind: "bench", label: "a high-backed settle facing the fire", at: "free", w: 1.8, h: 0.6, z: 3, color: C.wood, want: { mouth: ["hearth", 2, 2.8] } },
-      { id: "table", kind: "table", label: "a polished table with four chairs", at: "free", w: 1.9, h: 1.3, z: 2.5, color: "#8a5e38", want: { middle: true, far: ["hearth", 2] }, surface: "a cloth, a jug, cups and a candle", chairs: 4, candle: true, optional: true }
+      ...DINING
     ],
     storage: [
       { id: "cabinet", kind: "shelves", label: "a tall glass-fronted cabinet", at: "wall", w: 1.6, h: 0.5, z: 6.5, color: C.dark, want: { window: "away", far: ["hearth", 1] }, surface: "pewter plates, a candlestick and a few books" , means: ["comfortable", "grand"] },
@@ -911,7 +915,9 @@ export const PURPOSES = {
     fill: [
       { kind: "crate", label: "a crate of onions", w: 0.8, h: 0.8, z: 2, color: "#8a6a44", once: true },
       { kind: "barrel", label: "a barrel of salted beans", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", once: true },
-      { kind: "bucket", label: "a basket of walnuts", w: 0.7, h: 0.7, z: 1.5, color: "#a08a60", once: true }
+      { kind: "bucket", label: "a basket of walnuts", w: 0.7, h: 0.7, z: 1.5, color: "#a08a60", once: true },
+      /* 0.8.3 sweep: a big garret's walls stood bare; more of what a garret keeps along them */
+      { kind: "shelves", label: "a slatted rack of keeping apples", w: 1.6, h: 0.6, z: 3.5, color: "#7a5a36", at: "wall" }
     ]
   },
   dryloft: {
@@ -925,7 +931,8 @@ export const PURPOSES = {
     ],
     fill: [
       { kind: "chest", label: "a chest of carded wool", w: 1.0, h: 0.6, z: 2, color: "#5e3e22", at: "wall", once: true },
-      { kind: "bucket", label: "a basket of dried peas", w: 0.7, h: 0.7, z: 1.5, color: "#a08a60", once: true }
+      { kind: "bucket", label: "a basket of dried peas", w: 0.7, h: 0.7, z: 1.5, color: "#a08a60", once: true },
+      { kind: "rack", label: "a line of drying hops and herbs on a pole frame", w: 1.6, h: 0.5, z: 4.5, color: "#6a5a3a", at: "wall" }
     ]
   },
   lumber: {
@@ -940,7 +947,8 @@ export const PURPOSES = {
     fill: [
       { kind: "chair", label: "a broken chair put away", w: 0.6, h: 0.6, z: 2.5, color: C.mid, once: true },
       { kind: "crate", label: "a crate of old things", w: 0.8, h: 0.8, z: 2, color: "#8a6a44", once: true },
-      { kind: "rug", label: "a rolled-up rug", w: 1.6, h: 0.5, z: 0.6, color: "#7a4a3a", at: "wall", once: true }
+      { kind: "rug", label: "a rolled-up rug", w: 1.6, h: 0.5, z: 0.6, color: "#7a4a3a", at: "wall", once: true },
+      { kind: "chest", label: "old boxes and a trunk stacked against the wall", w: 1.2, h: 0.7, z: 2.5, color: "#5e3e22", at: "wall" }
     ]
   },
   /* 0.8.3: a comfortable house's maid sleeps in its garret, one cot (two in a grand house) */
@@ -960,7 +968,8 @@ export const PURPOSES = {
     ],
     fill: [
       { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid, once: true },
-      { kind: "crate", label: "a crate of apples put up for the winter", w: 0.8, h: 0.8, z: 2, color: "#8a6a44", once: true }
+      { kind: "crate", label: "a crate of apples put up for the winter", w: 0.8, h: 0.8, z: 2, color: "#8a6a44", once: true },
+      { kind: "sack", label: "a bundle of the house's spare linen", w: 0.9, h: 0.7, z: 1.5, color: "#d8cfb8", at: "wall" }
     ]
   },
   /* Fable review 2: a family's big upstairs room sleeps the children, three or four small beds */
@@ -1488,16 +1497,17 @@ function chimneyFor(p, step) {
 /** Furnishes every room of a shell's floor (rooms with a `purpose` in PURPOSES) and returns the place with pieces and lights.
     `seed` sways near-equal choices only. A piece that can't be placed is named in `furnished.missed` (furnishProblems reports it). */
 export function furnish(shell, { seed = 1 } = {}) {
-  const all = seats => { const place = JSON.parse(JSON.stringify(shell)), missed = [], skipped = [];
+  const all = (seats, dine = 4) => { const place = JSON.parse(JSON.stringify(shell)), missed = [], skipped = [];
     /* 0.4.0: every floor, the ground floor first with the stream of numbers it always had (so a building's ground floor is furnished the same
        with or without floors); each other floor has its own */
-    for (const floor of place.floors) furnishFloor(place, floor, rng(hashOf((floor.elev ?? 0) === 0 ? `${place.id}|${seed}` : `${place.id}|${seed}|${floor.id}`)), missed, skipped, seats);
+    for (const floor of place.floors) furnishFloor(place, floor, rng(hashOf((floor.elev ?? 0) === 0 ? `${place.id}|${seed}` : `${place.id}|${seed}|${floor.id}`)), missed, skipped, seats, dine);
     return { place, missed, skipped }; };
   /* 0.8.3 (Fable review 10: twelve beds and one table for four): furnished once to count the household's beds, then again with the main
      room's table for that many when it is more than four */
-  let { place, missed, skipped } = all(4);
+  let { place, missed, skipped } = all(4, 4);
   const n = sleepersOf(place);
-  if (n > 4 && place.floors.some(f => f.rooms.some(r => kitOf(r) === PURPOSES.living))) ({ place, missed, skipped } = all(n));
+  const living = place.floors.some(f => f.rooms.some(r => kitOf(r) === PURPOSES.living)), parlour = place.floors.some(f => f.rooms.some(r => kitOf(r) === PURPOSES.parlour));
+  if (n > 4 && (living || parlour)) ({ place, missed, skipped } = all(living ? n : 4, living ? 4 : n));
   /* Fable review 9 (a humble manor's master bedchamber with a curtained four-poster, carved chairs and chests, a polished coach): a manor of
      humble means is a squire's plain house; its carved and polished words go plain */
   if (place.brief?.means === "humble" && (place.brief?.kind === "manor" || place.brief?.site === "manor"))
@@ -1526,7 +1536,7 @@ export function sleepersOf(place) {
     for (const p of f.pieces) if ((p.kind === "bed" || p.kind === "bunk") && inside(p, r) && (!p.bld || !r.bld || p.bld === r.bld)) n += p.kind === "bunk" ? 2 : 1; }
   return n;
 }
-function furnishFloor(place, floor, rand, missed, skipped, seats = 4) {
+function furnishFloor(place, floor, rand, missed, skipped, seats = 4, dine = 4) {
   if ((floor.elev ?? 0) > 0) STACKS.set(floor, ((place.floors.find(f => (f.elev ?? 0) === 0) ?? place.floors[0]).pieces ?? []).filter(p => p.kind === "chimney"));
   Object.defineProperty(floor, "_place", { value: { cols: place.cols, rows: place.rows }, enumerable: false, configurable: true });
   const placed = [...(floor.pieces ?? []).filter(p => p.keep)], lights = [];
@@ -1548,7 +1558,7 @@ function furnishFloor(place, floor, rand, missed, skipped, seats = 4) {
     placed.push(...got); return got[0]; };
   /* 0.8.0 (Fable review 1): a room's own kit (`kit`: an armoury, a meal store, a servants' room) before its purpose's, and a step may be
      for some means only (`means`: a humble dining room has no china cabinet) */
-  const means = place.brief?.means, rooms = floor.rooms.filter(r => kitOf(r)), stepsOf0 = renamer(rooms), forMeans = s => (!s.means || !means || s.means.includes(means)) && (!s.sites || s.sites.includes(place.brief?.site ?? "farm")) && (!s.kinds || s.kinds.includes(place.brief?.kind)) && (!s.seats || (seats >= s.seats[0] && seats <= s.seats[1]));   /* Fable review 7: a shed by its site */
+  const means = place.brief?.means, rooms = floor.rooms.filter(r => kitOf(r)), stepsOf0 = renamer(rooms), forMeans = s => (!s.means || !means || s.means.includes(means)) && (!s.sites || s.sites.includes(place.brief?.site ?? "farm")) && (!s.kinds || s.kinds.includes(place.brief?.kind)) && (!s.seats || (seats >= s.seats[0] && seats <= s.seats[1])) && (!s.dine || (dine >= s.dine[0] && dine <= s.dine[1]));   /* Fable review 7: a shed by its site */
   const stepsOf = (r, pass) => stepsOf0(r, pass).filter(forMeans);
   /* 1. the anchors, 2. the use groups, 3. storage along the walls left: room by room within each pass, so every room's anchor goes first */
   const passes = list => { for (const pass of list) for (const r of rooms) for (const step of stepsOf(r, pass)) {

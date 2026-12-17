@@ -195,7 +195,7 @@ function upperWindows(rooms, means, reserved, doors, avoid = new Set()) {   /* a
 /** Lays out one upper floor on footprint U with its landing band (o, c0) and the stairs that arrive (`arrive`) and leave (`leave`). */
 /** The kinds of upstairs store, each once in a building (0.8.3, Fable review 10: a top floor that copied the upper one's box rooms, its shelves,
     rolled rugs and broken chairs again): the linen store first, then the garret's lofts. */
-const STORE_KITS = { upper: ["linenstore", "lumber", "garret", "dryloft"], top: ["garret", "dryloft", "lumber", "linenstore"] };
+const STORE_KITS = { below: ["linenstore", "lumber"], upper: ["linenstore", "lumber", "garret", "dryloft"], top: ["garret", "dryloft", "lumber", "linenstore"] };
 const STORE_WORDS = { garret: "the garret", dryloft: "the drying loft", lumber: "the lumber room" };
 
 /** Whether room r's outside wall carries a chimney's stretch from the ground floor (`reserved`: the hearth walls, brief.mjs): the stack
@@ -304,14 +304,18 @@ export function upperFloor(id, U, o, c0, arrive, leave, { means, purposes, rand,
   /* (0.8.3: the bedroom it keeps is the one the flue warms, where it can) */
   if (farm && means === "humble") for (const r of sideRooms.filter(q => !storeAt.has(q) && q !== kidsAt && q !== handsAt && q !== masterAt).sort((p, q) => (flue(q) ? 1 : 0) - (flue(p) ? 1 : 0) || area(q) - area(p)).slice(1)) storeAt.add(r);
   const ns0 = storeAt.size, nb1 = sideRooms.filter(r => !storeAt.has(r)).length - (masterAt ? 1 : 0) - (kidsAt ? 1 : 0) - (handsAt ? 1 : 0) - (maidAt ? 1 : 0);
-  const kitsUsed = new Set(had), storeKit = () => { const k = STORE_KITS[id === "top" ? "top" : "upper"].find(x => !kitsUsed.has(x)) ?? "lumber"; kitsUsed.add(k); return k; };
+  /* a floor with a garret above leaves the garret's lofts to it: its own stores are the linen store and the lumber room, then more linen
+     stores (0.8.3 sweep: a large humble farm's upper floor took all four kinds and its garret was seven bedrooms) */
+  const kitsUsed = new Set(had), below = id !== "top" && !!leave, storeKit = () => { const k = (below ? STORE_KITS.below : STORE_KITS[id === "top" ? "top" : "upper"]).find(x => !kitsUsed.has(x)) ?? (below ? "linenstore" : STORE_KITS.top[(again++) % STORE_KITS.top.length]); kitsUsed.add(k); return k; };
+  let again = 0;
   for (const r of sideRooms) {
     if (r === maidAt) { rooms.push({ id: `${id}-maid`, purpose: "bedroom", kit: "maid", zone: "private", label: "the maid's garret", ...r, floor: "planks" }); continue; }
     if (r === handsAt) { rooms.push({ id: `${id}-hands`, purpose: "bedroom", kit: "farmhands", zone: "private", label: "the farmhands' room", ...r, floor: "planks" }); continue; }
     if (r === kidsAt) { rooms.push({ id: `${id}-children`, purpose: "bedroom", kit: "children", zone: "private", label: "the children's room", ...r, floor: "planks" }); continue; }
     if (r === masterAt) { rooms.push({ id: `${id}-master`, purpose: "bedroom", kit: "masterbed", zone: "private", label: "the master bedchamber", ...r, floor: "planks" }); continue; }
     /* 0.8.3: a garret with more rooms than the house has kinds of loft sleeps someone in the rest (an older child, a grandparent) */
-    if (garret && storeAt.has(r) && !STORE_KITS.top.some(k => !kitsUsed.has(k)) && !small(r)) { rooms.push({ id: `${id}-garret-bedroom${rooms.some(q => q.id === `${id}-garret-bedroom`) ? `-${nb + 1}` : ""}`, purpose: "bedroom", zone: "private", label: rooms.some(q => q.id === `${id}-garret-bedroom`) ? "the second garret bedroom" : "the garret bedroom", ...r, floor: "planks" }); nb++; continue; }
+    /* one garret bedroom at most: more lofts after it, each kind again in turn (a large house's top floor of nine rooms) */
+    if (garret && storeAt.has(r) && !STORE_KITS.top.some(k => !kitsUsed.has(k)) && !small(r) && !rooms.some(q => q.id === `${id}-garret-bedroom`)) { rooms.push({ id: `${id}-garret-bedroom${rooms.some(q => q.id === `${id}-garret-bedroom`) ? `-${nb + 1}` : ""}`, purpose: "bedroom", zone: "private", label: rooms.some(q => q.id === `${id}-garret-bedroom`) ? "the second garret bedroom" : "the garret bedroom", ...r, floor: "planks" }); nb++; continue; }
     const store = storeAt.has(r), n = store ? ns++ : nb++, many = store ? ns0 > 1 : nb1 + from > 1;
     /* an inn's bedrooms upstairs are its guest rooms (0.8.0, `upWord`) */
     const what = store ? "storeroom" : upWord ?? "bedroom";

@@ -7,7 +7,7 @@ import { wallHeight, LOW_WALL_FT, WALL_H, forPainter, standing, testSmithy, segm
 import { bareSquares, judgePixels, needsRepaint, bareWords, fixSpots, SAMPLE, LIMITS, lookPrompt, judgeLook, lookSpots, LOOK, pieceNamed, changedPieces, CHANGE, countPrompt, countZones, countJson, judgeCount, COUNT } from "../../scripts/check.mjs";
 import { stageOf, doneWords, EXPECT } from "../../scripts/progress.mjs";
 import { KINDS, kindOf } from "../../scripts/catalog.mjs";
-import { furnish, furnishProblems, reachable, smithyShell, houseShell, shopShell, PURPOSES, kitOf } from "../../scripts/furnish.mjs";
+import { furnish, furnishProblems, reachable, smithyShell, houseShell, shopShell, PURPOSES, kitOf, sleepersOf } from "../../scripts/furnish.mjs";
 import { describeSystem, readAnswer } from "../../scripts/describe.mjs";
 import { FLIGHT, FLOOR_NAMES, floorsUp, doorSquares as edgeSquares, flightCut } from "../../scripts/floors.mjs";
 import { spillWords, worstSide } from "../../scripts/stairs.mjs";
@@ -506,6 +506,29 @@ function noWindowBehind(p, tag) {
     for (const fid of [st.lower, st.upper]) for (const op of p.floors.find(f => f.id === fid).openings.filter(o => o.kind === "window"))
       assert.ok(!edgeSquares(op).some(k => on.has(k)), `${tag}: a window on ${fid} behind ${st.id}`); }
 }
+t("fl-8 a four-floor house: its own garret on top, one children's room, the table sized to the household, a fire where the flue rises", () => {
+  const words = n => ["four", "six", "eight", "ten", "twelve"].indexOf(n) * 2 + 4;
+  let fires = 0;
+  for (const size of ["small", "medium", "large"]) for (const means of ["humble", "comfortable", "grand"]) for (const seed of [1, 2, 3]) for (const farm of [false, true]) {
+    const b = { kind: "house", size, means, seed, upper: 2, cellar: true, ...(farm ? { farm: true } : {}) }, tag = JSON.stringify(b), p = placeFromBrief(b);
+    const top = p.floors.find(f => f.id === "top"), up = p.floors.find(f => f.id === "upper"), kits = f => f.rooms.map(r => r.kit ?? r.purpose);
+    assert.ok(top && up, tag);
+    /* the top floor is the garret: lofts, at most one garret bedroom and the maid's; never a second children's or farmhands' room */
+    assert.ok(kits(top).some(k => ["garret", "dryloft", "lumber"].includes(k)), `${tag} ${kits(top)}`);
+    assert.ok(top.rooms.filter(r => /^the (second )?garret bedroom/.test(r.label)).length <= 1, `${tag} ${top.rooms.map(r => r.label)}`);
+    const all = p.floors.flatMap(f => f.rooms);
+    assert.ok(all.filter(r => r.kit === "children").length <= 1 && all.filter(r => r.kit === "farmhands").length <= 1, tag);
+    /* the floor below leaves the garret's lofts to it */
+    assert.ok(!kits(up).some(k => k === "garret" || k === "dryloft"), `${tag} ${kits(up)}`);
+    assert.equal(new Set(top.rooms.map(r => r.id)).size, top.rooms.length, tag);
+    /* where the household eats: the main room's table, or the parlour's in a house without one, seats everyone where it fits */
+    const n = sleepersOf(p), t = p.floors[0].pieces.filter(q => q.kind === "table" && /(chairs)$/.test(q.label ?? "")).map(q => words(q.label.match(/with (\w+) chairs/)?.[1]));
+    assert.ok(t.length, `${tag}: no table with chairs`);
+    if (size !== "large") assert.ok(Math.max(...t) >= Math.min(n, 12) || Math.max(...t) >= 8, `${tag}: ${n} sleep, the table seats ${t}`);
+    fires += p.floors.filter(f => f.id !== "ground").flatMap(f => f.pieces).filter(q => /^(.*-)?flue-fire$/.test(q.id ?? "")).length;
+  }
+  assert.ok(fires > 0, "some bedroom over the hearth has its own small fire");
+});
 t("fl-1 every brief with floors is sound on every floor, or says in plain words why it can't be built", () => {
   let n = 0, built = 0, refused = 0, dead = 0;
   const tooSmall = [];
