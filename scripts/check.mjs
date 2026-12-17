@@ -3,7 +3,7 @@
    or much busier means the painter put something there. Doors and windows that came back looking like solid wall are reported too.
    The geometry is never read from the painting: this only judges it against the model. The pixel part is pure (it takes RGBA pixels), so
    the tests run it on real paintings; `loadCropped` is its browser part. */
-import { roomAt, segments, whereIn, roomInventory, padTo, standing } from "./place.mjs";
+import { roomAt, segments, whereIn, roomInventory, padTo, standing, stairClear } from "./place.mjs";
 import { kindOf } from "./catalog.mjs";
 
 export const SAMPLE = 16;          /* pixels a square the painting is shrunk to */
@@ -15,7 +15,11 @@ const hit = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.02
     `[{ x, y, zone }]`, zone = the room's id or "outside". */
 export function bareSquares(place, floor = place.floors[0]) {
   const keep = floor.pieces.filter(p => !p.on), out = [];   /* pegs and other hung things show from above too */
-  const near = (x, y, m) => keep.some(q => hit(q, { x: x - m, y: y - m, w: 1 + 2 * m, h: 1 + 2 * m }));
+  /* 0.8.2: the square at either end of a flight is judged even though it touches the flight (a counter painted on the smithy's stair
+     foot went unseen); its sides are not (a railing's shadow) */
+  const endOf = (x, y) => floor.pieces.some(p => { if (!p.stair) return false; const c = stairClear(p), cx = x + 0.5, cy = y + 0.5;
+    return cx > c.x && cx < c.x + c.w && cy > c.y && cy < c.y + c.h && !(cx > p.x && cx < p.x + p.w && cy > p.y && cy < p.y + p.h); });
+  const near = (x, y, m) => keep.some(q => (!q.stair || !endOf(x, y)) && hit(q, { x: x - m, y: y - m, w: 1 + 2 * m, h: 1 + 2 * m }));
   const paths = place.yard?.paths ?? [];
   for (let x = 0; x < place.cols; x++) for (let y = 0; y < place.rows; y++) {
     const r = roomAt(floor, x + 0.5, y + 0.5);
@@ -83,6 +87,12 @@ export function judgePixels(place, floor, px, S = SAMPLE) {
   const at = new Set(flagged.map(q => `${q.zone}|${q.x},${q.y}`));
   const inRun = flagged.filter(q => [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([dx, dy]) => at.has(`${q.zone}|${q.x + dx},${q.y + dy}`)));
   for (const q of inRun) q.run = true;
+  /* 0.8.2 (Fable review 10 and its repaint: a counter with dishes painted on the smithy's stair foot, two squares, under the run limit): the
+     square at either end of a flight is where a token steps on and off, so one doubtful square there asks the repaint by itself */
+  const ends = floor.pieces.filter(p => p.stair).map(p => ({ p, c: stairClear(p), room: roomAt(floor, p.x + p.w / 2, p.y + p.h / 2)?.id }));
+  const onEnd = q => ends.some(({ p, c, room }) => q.zone === room && q.x + 0.5 > c.x && q.x + 0.5 < c.x + c.w && q.y + 0.5 > c.y && q.y + 0.5 < c.y + c.h && !(q.x + 0.5 > p.x && q.x + 0.5 < p.x + p.w && q.y + 0.5 > p.y && q.y + 0.5 < p.y + p.h));
+  let stairEnds = 0;
+  for (const q of flagged) if (onEnd(q)) { q.run = true; q.stairEnd = true; stairEnds++; }
   /* doors and windows: the opening's strip against the solid wall next to it on the same run */
   const segs = segments(floor), looks = [];
   for (const s of segs.filter(x => x.type === "door" || x.type === "window")) {   /* 0.7.0: not a ruin's breaches and stubs, nor a crypt's archways */
@@ -100,12 +110,12 @@ export function judgePixels(place, floor, px, S = SAMPLE) {
     const d = dist(strip(px, box, S), strip(px, wbox, S));
     looks.push({ type: s.type, a: s.a, b: s.b, diff: Math.round(d), likeWall: d < (s.type === "door" ? 18 : 12) });   /* set on 0.1.0's painting, where lost windows measured 8 to 15 */
   }
-  return { flagged, runs: inRun.length, doors: looks.filter(l => l.type === "door"), windows: looks.filter(l => l.type === "window"),
+  return { flagged, runs: flagged.filter(q => q.run).length, stairEnds, doors: looks.filter(l => l.type === "door"), windows: looks.filter(l => l.type === "window"),
     likeWall: looks.filter(l => l.likeWall).length, squares: bare.length };
 }
 
-/** Whether a painting should be painted again (the one repaint): more than `LIMITS.allowed` flagged squares in runs. */
-export const needsRepaint = j => j.runs > LIMITS.allowed;
+/** Whether a painting should be painted again (the one repaint): more than `LIMITS.allowed` flagged squares in runs, or any on a flight's end (0.8.2). */
+export const needsRepaint = j => j.runs > LIMITS.allowed || (j.stairEnds ?? 0) > 0;
 
 /* ---------- the repaint against the first painting (0.2.0 test build 3, live) ----------
    The repaint is an edit of the first painting, so everything it wasn't asked to touch should come back the same. Live it didn't: asked to

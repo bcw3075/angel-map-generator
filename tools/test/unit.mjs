@@ -1608,6 +1608,11 @@ t("pl-15 a flight's squares and its two ends stay bare in the floor's painting (
   const far = { x: 100 * (pad.ox + ch.x) / pad.cols, y: 100 * (pad.oy + Math.max(0, ch.y - 7)) / pad.rows, w: 100 / pad.cols, h: 200 / pad.rows };
   const j = judgeLook(house.place, house.floor, JSON.stringify({ added: [{ what: "a stone chimney", ...far, furniture: true }], missing: [] }), pad);
   assert.ok(j.major >= 1, "a second stack counts");
+  /* the check: a flight's end squares are judged (its sides are not), and one doubtful square there asks the repaint */
+  const b0 = bareSquares(sm, sm.floors[0]), at = (x, y) => b0.some(q => q.x === x && q.y === y);
+  assert.ok(at(st.x | 0, Math.round(st.y + st.h)) && at(st.x | 0, Math.round(st.y) - 1), "both ends judged");
+  assert.ok(!at((st.x | 0) + 1, Math.round(st.y) + 1), "a side square is not");
+  assert.ok(needsRepaint({ runs: 0, stairEnds: 1 }) && !needsRepaint({ runs: LIMITS.allowed, stairEnds: 0 }));
   /* barn: the grain sacks stand against a wall */
   for (const seed of [1, 2]) { const fm = placeFromBrief({ kind: "farm", size: "medium", means: "comfortable", seed, condition: "kept" }), f0 = fm.floors[0], R = f0.rooms.find(r => /barn/i.test(r.label));
     const sk = f0.pieces.find(p => p.label === "sacks of grain" && p.x >= R.x - 0.1 && p.x < R.x + R.w && p.y >= R.y - 0.1 && p.y < R.y + R.h);
