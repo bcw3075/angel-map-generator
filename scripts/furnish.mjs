@@ -1431,7 +1431,9 @@ function furnishFloor(place, floor, rand, missed, skipped) {
     /* 0.7.1: a piece the shell placed by hand (keep) under a step's id stands for that step (a chapel's altar in front of its back steps) */
     const had = placed.find(q => q.id === step.id); if (had) return had;
     /* a row laid out by bestWay keeps the trial's spots where they are still free */
-    const was = plan.get(`${r.id}|${step.id}`), same = c => Math.abs(c.x - was.x) < 0.02 && Math.abs(c.y - was.y) < 0.02;
+    const was = plan.get(`${r.id}|${step.id}`);
+    if (!was && planned.has(r.id) && step.kind === "bunk" && step.at === "wall") return null;
+    const same = c => Math.abs(c.x - was.x) < 0.02 && Math.abs(c.y - was.y) < 0.02;
     const got = (was && place1(floor, r, step, placed, rand, c => same(piece(step, c)))) || place1(floor, r, step, placed, rand); if (!got) { if (!extra) (step.pass === "storage" || step.optional ? skipped : missed).push(`${step.label} in ${r.label}${place.floors.length > 1 ? ` (${(floor.name ?? floor.id).toLowerCase()})` : ""}`); return null; }
     /* past the anchor, a piece that would leave less than the room's fighting floor is left out (said in furnished.skipped) */
     if (step.pass !== "anchor" && !roomToFight(r, [...placed, ...got], 0)) { if (!extra) skipped.push(`${step.label} in ${r.label}`); return null; }
@@ -1454,7 +1456,7 @@ function furnishFloor(place, floor, rand, missed, skipped) {
   /* 0.8.1: a row's first piece marked `bothWays` (a barracks' first bunk) is tried heads to the long walls and heads to the short walls, each
      row laid out on a copy of the floor; the way that holds more of the row's pieces wins, the long walls on a tie (a 6 x 9 bunk room with
      two flights held three bunks heads to its long walls, four to its short ones) */
-  const plan = new Map();
+  const plan = new Map(), planned = new Set();
   const bestWay = (r, step) => {
     const row = ["anchor", "groups", "storage"].flatMap(pass => stepsOf(r, pass)).filter(s => s.id !== step.id && s.kind === step.kind && s.at === "wall");
     const lay = (long, k) => { const trial = [...placed], tr = rng(hashOf(`${r.id}|${long}|${k}`)), first = { ...step, want: { ...step.want, long, corner: k % 2 === 0 } }, got = [];
@@ -1475,16 +1477,17 @@ function furnishFloor(place, floor, rand, missed, skipped) {
       if (walls.length !== 2 && !(walls.length === 4 && long)) return { long, got, n: {} };
       const pair = walls.length === 4 ? walls.filter(s => s.side === "w" || s.side === "e") : walls, n = {};
       let i = 0;
-      for (const s of pair) for (let a = 0.1 + 0.25 * j; a + Math.min(step.w, step.h) <= s.len - 0.1 + 1e-6 && i < steps.length; a += P) {
+      /* (slot by slot, each on both walls in turn, so a room with fewer bunks than slots still fills both rows evenly: code review) */
+      for (let a = 0.1 + 0.25 * j; a + Math.min(step.w, step.h) <= pair[0].len - 0.1 + 1e-6 && i < steps.length; a += P) for (const s of pair) { if (i >= steps.length) break;
         const g = place1(floor, r, steps[i], trial, tr, c => c.wall === s.side && Math.abs(c.along - a) < 0.01);
-        if (g && roomToFight(r, [...trial, ...g], 0)) { trial.push(...g); got.push(g); n[s.side] = (n[s.side] ?? 0) + 1; i++; } }
+        if (g && roomToFight(r, [...trial, ...g], 0)) { g.step = steps[i]; trial.push(...g); got.push(g); n[s.side] = (n[s.side] ?? 0) + 1; i++; } }
       /* and the room's table and brazier must still find room after them (Fable review 6: a trial counted bunks the room then gave up
          for its table, leaving a wall half empty): the trial gives up its last bunk until they do, as the room itself will */
       const needs = ["groups"].flatMap(pass => stepsOf(r, pass)).filter(s => s.need), kinds = new Set(needs.map(s => s.kind));
       /* (`strict`: the plain table with benches, not the small wall table or the trestle: a room of five or more gives up one bunk for it rather than keep a token one;
          Fable review 7) */
       const fits = (base = trial, strict = false) => { const t2 = [...base]; for (const s of needs) { if (strict && s.kind === "table" && s.id !== "bunk-table") continue; if (s.unless && t2.some(q => [s.unless].flat().includes(q.id))) continue;
-        const g = place1(floor, r, { ...s, pass: "groups" }, t2, tr); if (g) t2.push(...g); } return [...kinds].every(k => t2.some(q => q.kind === k && inside(q, r))) ? t2 : null; };
+        const g = place1(floor, r, { ...s, pass: "groups" }, t2, tr); if (g && roomToFight(r, [...t2, ...g], 0)) t2.push(...g); } return [...kinds].every(k => t2.some(q => q.kind === k && inside(q, r))) ? t2 : null; };
       /* (the bunk given up is one whose slot lets them in, not merely the last laid: Fable review 7, a table set in the aisle beside one
          freed slot cost a second bunk) */
       const drop = g => { got.splice(got.indexOf(g), 1); for (const q of g) trial.splice(trial.indexOf(q), 1); n[g[0]._wall]--; };
@@ -1492,9 +1495,13 @@ function furnishFloor(place, floor, rand, missed, skipped) {
          slot pinched the aisle and left a bare stretch of wall) */
       const level = (g, t2) => { const b = g[0], tb = t2?.find(q => q.id === "bunk-table"); if (!tb) return false; const ew = b._wall === "w" || b._wall === "e";
         return Math.abs((ew ? tb.y + tb.h / 2 : tb.x + tb.w / 2) - (ew ? b.y + b.h / 2 : b.x + b.w / 2)) < 1; };
-      if (got.length > 4 && !fits(trial, true)) { const one = [...got].reverse().find(g => level(g, fits(trial.filter(q => !g.includes(q)), true))); if (one) drop(one); }
-      while (got.length && !fits()) { const one = [...got].reverse().find(g => fits(trial.filter(q => !g.includes(q)))); drop(one ?? got[got.length - 1]); }
-      return { long, got: got.map(g => g[0]), n }; };
+      /* (only a bunk the room may give up: past the third, never the first, which the others turn by; code review) */
+      const may = () => [...got].reverse().filter(g => g.step.yields);
+      if (got.length > 4 && !fits(trial, true)) { const one = may().find(g => level(g, fits(trial.filter(q => !g.includes(q)), true))); if (one) drop(one); }
+      while (!fits() && may().length) { const one = may().find(g => fits(trial.filter(q => !g.includes(q)))); drop(one ?? may()[0]); }
+      /* the table and brazier the trial found go into the plan with the bunks, so the room lays them where the trial counted on them */
+      const kit = (fits() ?? []).filter(q => needs.some(s => s.id === q.id));
+      return { long, got: got.map(g => g[0]), n, kit }; };
     const all = [];
     SLITS.set(r, false);
     for (const long of [true, false]) for (let j = 0; j * 0.25 < P - 1e-6; j++) { const t = slotted(long, j); t.slots = true; t.on = t.got.filter(onSlit).length; const v = Object.values(t.n).filter(Boolean); t.lop = v.length === 2 ? Math.abs(v[0] - v[1]) : t.got.length; all.push(t); }
@@ -1502,7 +1509,9 @@ function furnishFloor(place, floor, rand, missed, skipped) {
     const n0 = Math.max(0, ...all.map(t => t.got.length)), floor4 = Math.min(n0, 4), worth = t => t.got.length - 1.5 * Math.max(0, t.on - 2) - 0.1 * t.on - 0.3 * t.lop + (t.long ? 0.2 : 0);
     const best = all.filter(t => t.got.length >= floor4).sort((x, y) => worth(y) - worth(x) || (y.slits ? 1 : 0) - (x.slits ? 1 : 0))[0];
     SLITS.set(r, !!best?.slits);
-    for (const q of best?.got ?? []) plan.set(`${r.id}|${q.id}`, q);
+    for (const q of [...(best?.got ?? []), ...(best?.kit ?? [])]) plan.set(`${r.id}|${q.id}`, q);
+    /* a slotted room lays only its planned bunks: a bunk step the trial gave up or never reached is not squeezed in off its slots (code review) */
+    if (best?.slots) planned.add(r.id);
     return best && !best.long ? { ...step, want: { ...step.want, long: false } } : step; };
   passes(["anchor", "groups", "storage"]);
   /* 0.8.1 (Fable review 2 of the rows: no table in 8 of 18 bunk rooms): a room whose `need` pieces (a barracks' table and brazier) found no
