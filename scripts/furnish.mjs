@@ -1465,9 +1465,30 @@ function furnishFloor(place, floor, rand, missed, skipped) {
     /* every layout, each way round, from eight starts, with every head kept off the windows and without: the one that holds most bunks,
        the first two heads across a slit free (Rhea, 2026-12-16, 11:28 PM: "Fill both walls, about 7"), each past two a bunk and a half lost, never fewer than four the rows would otherwise hold (a bunk's head
        across a slit keeps the watch from it: Fable review 3; a large tower still sleeps more than a medium one) */
+    /* 0.8.1 (Fable review 6 of the rows: each wall's row laid on its own came out of step with the facing one, unevenly spaced, a wall
+       left half empty): both rows laid together on one set of slots, the same distances along both facing walls, one pitch apart (a
+       bunk's width and the square beside it to climb in), so every bunk faces one across the aisle where both slots are free; a slot a
+       flight or a door takes is left empty and the row goes on past it */
+    const P = Math.min(step.w, step.h) + BUNK_GAP, steps = [{ ...step, pass: "anchor" }, ...row.map(s => ({ ...s, pass: "groups" }))];
+    const slotted = (long, j) => { const walls = sides(floor, r).filter(s => (s.len >= Math.max(r.w, r.h) - 1e-6) === long), got = [], trial = [...placed], tr = rng(hashOf(`${r.id}|slots|${long}|${j}`));
+      if (walls.length !== 2 && !(walls.length === 4 && long)) return { long, got, n: {} };
+      const pair = walls.length === 4 ? walls.filter(s => s.side === "w" || s.side === "e") : walls, n = {};
+      let i = 0;
+      for (const s of pair) for (let a = 0.1 + 0.25 * j; a + Math.min(step.w, step.h) <= s.len - 0.1 + 1e-6 && i < steps.length; a += P) {
+        const g = place1(floor, r, steps[i], trial, tr, c => c.wall === s.side && Math.abs(c.along - a) < 0.01);
+        if (g && roomToFight(r, [...trial, ...g], 0)) { trial.push(...g); got.push(g); n[s.side] = (n[s.side] ?? 0) + 1; i++; } }
+      /* and the room's table and brazier must still find room after them (Fable review 6: a trial counted bunks the room then gave up
+         for its table, leaving a wall half empty): the trial gives up its last bunk until they do, as the room itself will */
+      const needs = ["groups"].flatMap(pass => stepsOf(r, pass)).filter(s => s.need), kinds = new Set(needs.map(s => s.kind));
+      const fits = () => { const t2 = [...trial]; for (const s of needs) { if (s.unless && t2.some(q => [s.unless].flat().includes(q.id))) continue;
+        const g = place1(floor, r, { ...s, pass: "groups" }, t2, tr); if (g) t2.push(...g); } return [...kinds].every(k => t2.some(q => q.kind === k && inside(q, r))); };
+      while (got.length && !fits()) { const g = got.pop(); for (const q of g) trial.splice(trial.indexOf(q), 1); n[g[0]._wall]--; }
+      return { long, got: got.map(g => g[0]), n }; };
     const all = [];
-    for (const slits of [false, true]) { SLITS.set(r, slits); for (const long of [true, false]) for (let k = 0; k < 8; k++) { const t = lay(long, k); t.slits = slits; t.on = t.got.filter(onSlit).length; all.push(t); } }
-    const n0 = Math.max(0, ...all.map(t => t.got.length)), floor4 = Math.min(n0, 4), worth = t => t.got.length - 1.5 * Math.max(0, t.on - 2) - 0.1 * t.on;
+    SLITS.set(r, false);
+    for (const long of [true, false]) for (let j = 0; j * 0.25 < P - 1e-6; j++) { const t = slotted(long, j); t.slots = true; t.on = t.got.filter(onSlit).length; const v = Object.values(t.n).filter(Boolean); t.lop = v.length === 2 ? Math.abs(v[0] - v[1]) : t.got.length; all.push(t); }
+    if (!all.some(t => t.got.length >= 3)) for (const slits of [false, true]) { SLITS.set(r, slits); for (const long of [true, false]) for (let k = 0; k < 8; k++) { const t = lay(long, k); t.slits = slits; t.on = t.got.filter(onSlit).length; t.lop = 0; all.push(t); } }
+    const n0 = Math.max(0, ...all.map(t => t.got.length)), floor4 = Math.min(n0, 4), worth = t => t.got.length - 1.5 * Math.max(0, t.on - 2) - 0.1 * t.on - 0.3 * t.lop + (t.long ? 0.2 : 0);
     const best = all.filter(t => t.got.length >= floor4).sort((x, y) => worth(y) - worth(x) || (y.slits ? 1 : 0) - (x.slits ? 1 : 0))[0];
     SLITS.set(r, !!best?.slits);
     for (const q of best?.got ?? []) plan.set(`${r.id}|${q.id}`, q);
