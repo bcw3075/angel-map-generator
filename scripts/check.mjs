@@ -385,20 +385,21 @@ export function countPrompt(place, floor = place.floors[0], pad = padTo(place)) 
 export function countJson(text) {
   const s = String(text ?? "").replace(/("box_2d"\s*:\s*\[\s*-?[\d.]+\s*,\s*-?[\d.]+\s*,\s*-?[\d.]+\s*,\s*-?[\d.]+)\s*\}/g, "$1]}");
   const j = lookJson(s); if (j && Array.isArray(j.zones)) return j;
-  /* read piece by piece: each {...} with a box_2d, its words in any order (review of 0.8.3: a fixed "kind then box" order dropped a zone's
-     pieces whenever flash put them the other way round, and an emptied zone read as every piece missing) */
-  const boxIn = o => { const m = o.match(/"box_2d"\s*:\s*\[\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)/); return m ? m.slice(1, 5).map(Number) : null; };
-  const word = (o, k) => o.match(new RegExp(`"${k}"\\s*:\\s*"([^"]*)"`))?.[1];
-  const wallsAt = s.search(/"walls"\s*:/), body = wallsAt >= 0 ? s.slice(0, wallsAt) : s;
-  const parts = body.split(/"zone"\s*:\s*"?/).slice(1); if (!parts.length) return null;
+  /* read piece by piece, each box with the words just before it (review of 0.8.3: a fixed "kind then box" order dropped a zone's pieces;
+     0.8.3 live: flash put "walls": [] inside every zone, dropped a piece's opening `{"kind":` and once wrote "box" for "box_2d"; cutting
+     the answer at the first "walls" had left out four of seven rooms) */
+  const num = '\\s*(-?[\\d.]+)\\s*', BOX = `"box(?:_2d)?"\\s*:\\s*\\[${num},${num},${num},${num}`;
+  const parts = s.split(/"zone"\s*:\s*"?/).slice(1); if (!parts.length) return null;
   const zones = [], walls = [];
   for (const part of parts) {
-    const n = part.match(/^(?:zone\s*)?(\w+)/i)?.[1], objs = part.match(/\{[^{}]*\}/g) ?? [], pieces = [];
-    for (const o of objs) { const b = boxIn(o); if (b) pieces.push({ kind: word(o, "kind") ?? "other", box_2d: b }); }
-    /* a zone whose entries didn't read is left out (not looked at), never read as empty */
-    if (n && pieces.length >= objs.filter(o => /"box_2d"/.test(o)).length) zones.push({ zone: n, pieces });
+    const n = part.match(/^(?:zone\s*)?(\w+)/i)?.[1], pieces = []; let got = 0;
+    const take = (k, w, b) => { got++; if (k === "what") walls.push({ what: w, box_2d: b }); else pieces.push({ kind: w, box_2d: b }); };
+    /* the words before the box, or (the box first) after it */
+    for (const m of part.matchAll(new RegExp(`(?:"(kind|what)"\\s*:\\s*)?"([^"]*)"\\s*,\\s*${BOX}\\s*\\]`, "g"))) take(m[1], m[2], m.slice(3, 7).map(Number));
+    for (const m of part.matchAll(new RegExp(`\\{\\s*${BOX}\\s*\\]\\s*,\\s*"(kind|what)"\\s*:\\s*"([^"]*)"`, "g"))) take(m[5], m[6], m.slice(1, 5).map(Number));
+    /* a zone whose boxes didn't all read is left out (not looked at), never read as short */
+    if (n && got >= (part.match(/"box(?:_2d)?"\s*:/g) ?? []).length) zones.push({ zone: n, pieces });
   }
-  if (wallsAt >= 0) for (const o of s.slice(wallsAt).match(/\{[^{}]*\}/g) ?? []) { const b = boxIn(o); if (b) walls.push({ what: word(o, "what") ?? "a partition", box_2d: b }); }
   return { zones, walls, mended: true };
 }
 export function judgeCount(place, floor, text, pad = padTo(place)) {

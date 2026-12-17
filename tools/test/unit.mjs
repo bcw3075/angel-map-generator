@@ -1216,6 +1216,9 @@ t("ck-10 the count: a wall piece pulled out into the room is moved, a row seen a
   /* review of 0.8.3: keys in either order are read; a zone left out makes the count no count; a piece called by another word is seen;
      an answer in percent is off the scale; the model's own wall boxed a little off is no new wall */
   const flip = '{"zones": [{"zone": "1", "pieces": [{"box_2d": [100, 100, 200, 200], "kind": "bed"}, {"kind": "stool", "box_2d": [300, 300, 350, 350}]}], "walls": [{"box_2d": [1, 2, 3, 4], "what": "x"}]}';
+  /* 0.8.3 live: walls inside each zone, a piece's opening dropped, "box" for "box_2d": every zone still read */
+  const live = '{"zones": [{"zone": "1", "pieces": [], "walls": []}, {"zone": "2", "pieces": [{"kind": "chest", "box_2d": [1, 2, 3, 4]}, "nightstand", "box_2d": [5, 6, 7, 8]}], "walls": []}, {"zone": "3", "pieces": [{"kind": "bed", "box": [9, 9, 20, 20]}], "walls": []}]}';
+  assert.deepEqual(countJson(live).zones.map(q => `${q.zone}:${q.pieces.map(p => p.kind).join("+")}`), ["1:", "2:chest+nightstand", "3:bed"]);
   const mf = countJson(flip); assert.deepEqual(mf.zones[0].pieces.map(q => q.kind), ["bed", "stool"]); assert.equal(mf.walls[0].what, "x");
   const all = zones.map(q => ({ zone: q.n, pieces: q.pieces.map(p => ({ kind: p.kind, box_2d: box(p) })) }));
   const part = judgeCount(place, floor, JSON.stringify({ zones: all.slice(1) }), pad); assert.match(part.error, /left out 1 of/); assert.equal(part.major, 0);
