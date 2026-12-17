@@ -255,6 +255,9 @@ export function upperFloor(id, U, o, c0, arrive, leave, { means, purposes, rand,
     /* a manor's rooms upstairs are fewer and larger (Fable review 1: "8 to 10 identical cells") */
     const area = master ? 42 : 30;
     const x = d >= 10 && a1 - a0 >= 10 ? crossPassage(id, o, a0, a1, s0, s1, s0 === c0 + 2 ? s0 : s1, blocked, area, rect) : null;
+    /* a second passage on the same floor (both sides deep) is its own room: its own id, words and archway pair (review of 0.8.3) */
+    if (x && crosses.length) { const was = x.passage.id; x.passage.id = `${was}-2`; x.passage.label = x.passage.label.replace(/^the /, "the second ");
+      for (const g of x.arches) { g.pair = `${x.passage.id}-arch`; g.label = g.label.replace(/ and the (top )?passage$/, ` and ${x.passage.label}`); } }
     if (x) { crosses.push(x); rooms.push(x.passage); sideRooms.push(...x.rooms); continue; }
     const ws = splitSide(a1 - a0, d, area); if (!ws) return null;
     let t = a0; for (const w of ws) { sideRooms.push(rect(t, t + w, s0, s1)); t += w; }
@@ -315,7 +318,7 @@ export function upperFloor(id, U, o, c0, arrive, leave, { means, purposes, rand,
     if (r === masterAt) { rooms.push({ id: `${id}-master`, purpose: "bedroom", kit: "masterbed", zone: "private", label: "the master bedchamber", ...r, floor: "planks" }); continue; }
     /* 0.8.3: a garret with more rooms than the house has kinds of loft sleeps someone in the rest (an older child, a grandparent) */
     /* one garret bedroom at most: more lofts after it, each kind again in turn (a large house's top floor of nine rooms) */
-    if (garret && storeAt.has(r) && !STORE_KITS.top.some(k => !kitsUsed.has(k)) && !small(r) && !rooms.some(q => q.id === `${id}-garret-bedroom`)) { rooms.push({ id: `${id}-garret-bedroom${rooms.some(q => q.id === `${id}-garret-bedroom`) ? `-${nb + 1}` : ""}`, purpose: "bedroom", zone: "private", label: rooms.some(q => q.id === `${id}-garret-bedroom`) ? "the second garret bedroom" : "the garret bedroom", ...r, floor: "planks" }); nb++; continue; }
+    if (garret && storeAt.has(r) && !STORE_KITS.top.some(k => !kitsUsed.has(k)) && !small(r) && !rooms.some(q => q.id === `${id}-garret-bedroom`)) { rooms.push({ id: `${id}-garret-bedroom`, purpose: "bedroom", garret: true, zone: "private", label: "the garret bedroom", ...r, floor: "planks" }); nb++; continue; }
     const store = storeAt.has(r), n = store ? ns++ : nb++, many = store ? ns0 > 1 : nb1 + from > 1;
     /* an inn's bedrooms upstairs are its guest rooms (0.8.0, `upWord`) */
     const what = store ? "storeroom" : upWord ?? "bedroom";
@@ -345,7 +348,7 @@ export function upperFloor(id, U, o, c0, arrive, leave, { means, purposes, rand,
   /* Fable review 7 (a farmhouse's 60-by-30-foot children's room off a landing at the wall): a bedroom ten squares deep or more keeps the
      near part (about 45 squares) and its far end is a box room, reached through it */
   /* 0.8.3 (Fable review 10: box rooms as big as the children's room): the box room is the small part, three or four squares deep */
-  for (const r of rooms.filter(q => q.purpose === "bedroom" && !["farmhands", "servants", "masterbed", "maid"].includes(q.kit) && offHall.includes(q))) {
+  for (const r of rooms.filter(q => q.purpose === "bedroom" && !q.garret && !["farmhands", "servants", "masterbed", "maid"].includes(q.kit) && offHall.includes(q))) {
     const [t0, t1, s0, s1] = o === "h" ? [r.x, r.x + r.w, r.y, r.y + r.h] : [r.y, r.y + r.h, r.x, r.x + r.w], d = s1 - s0, w = t1 - t0;
     if (d < 10 || d * w <= 50) continue;
     const dn = d - Math.min(4, Math.max(3, Math.floor(d / 3))), after = s0 === c0 + 2, l = after ? s0 + dn : s1 - dn;

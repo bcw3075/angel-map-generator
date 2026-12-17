@@ -324,7 +324,7 @@ export function lookSpots(place, floor, look, pad = padTo(place)) {
     const own = p ? `centred about ${Math.round(100 * (pad.ox + p.x + p.w / 2) / pad.cols)}% from the left and ${Math.round(100 * (pad.oy + p.y + p.h / 2) / pad.rows)}% from the top` : "";
     const where = `${x.what}${x.beside && !/^none$/i.test(x.beside) ? ` beside ${x.beside}` : ""} ${r ? `in ${r.label}` : floor.outside === "rock" || floor.outside === "earth" ? "in the solid rock outside the walls" : "on the grass outside"}, centred about ${x.pct.x}% from the left and ${x.pct.y}% from the top of the picture`;
     /* a listed piece's second copy, or the piece itself away from its place: never "not in the list", which wiped the real one live */
-    const words = x.wall ? `${where}, is a wall or partition the plan doesn't have: paint the room's own floor there, open as in the list`
+    const words = x.wall ? `${where}, is a wall or partition the plan doesn't have: paint ${r ? "the room's own floor" : "the open ground"} there, open as in the list`
       : p && x.stray ? `${where}, is ${p.label} pulled out into the room: it stands against the wall at its own place (${own}); put it back there, against the wall`
       : p ? (x.moved ? `${where}, is ${p.label} away from its own place (${own}): move it back there` : `${where}, is a second ${p.label.replace(/^(a|an|the) /i, "")}: the list has one, ${own}; keep that one exactly where it is and remove only this copy`)
       : `${where}, is not in the list`;
@@ -342,10 +342,10 @@ export function lookSpots(place, floor, look, pad = padTo(place)) {
 /* near: squares a seen piece may sit from its own and still be it; moved: how far off its own (box edge to box edge) a seen piece must be
    to be called moved (0.8.3 measuring on the kept farm: flash's boxes stray one to one and a half squares from where the piece is
    painted; a privy or coop really moved shows two and a half or more); small: kinds whose second or missing one is polish, not a repaint
-   (a third barrel in a store; a stool) unless painted bigger than two squares; wallOn, wallOff: a piece the model stands within half a
-   square of a wall, seen more than a square and a half from every wall of its room, has been pulled out into the room, however near
+   (a third barrel in a store; a stool) unless painted bigger than three squares; wallOn, wallOff: a piece the model stands within half a
+   square of a wall, seen more than two squares from every wall of its room, has been pulled out into the room, however near
    its own place (the kept smithy's tongs rack, painted two squares out on the floor) */
-export const COUNT = { near: 1.5, moved: 2.5, big: 2, wallOn: 0.5, wallOff: 1.5, small: ["bucket", "sack", "barrel", "stool", "chair", "crate", "basket", "pegs", "candle", "lantern", "urn", "bin", "stump"] };
+export const COUNT = { near: 1.5, moved: 2.5, big: 3, wallOn: 0.5, wallOff: 2, small: ["bucket", "sack", "barrel", "stool", "chair", "crate", "basket", "pegs", "candle", "lantern", "urn", "bin", "stump"] };
 const pctOf = (v, n, o) => Math.round(1000 * (o + v) / n) / 10;
 /** The zones the count asks about: each room, and outside (the yard; on an upper floor only its chimney stacks). Pure. */
 export function countZones(place, floor, pad = padTo(place)) {
@@ -385,15 +385,20 @@ export function countPrompt(place, floor = place.floors[0], pad = padTo(place)) 
 export function countJson(text) {
   const s = String(text ?? "").replace(/("box_2d"\s*:\s*\[\s*-?[\d.]+\s*,\s*-?[\d.]+\s*,\s*-?[\d.]+\s*,\s*-?[\d.]+)\s*\}/g, "$1]}");
   const j = lookJson(s); if (j && Array.isArray(j.zones)) return j;
-  const box = '"box_2d"\\s*:\\s*\\[\\s*(-?[\\d.]+)\\s*,\\s*(-?[\\d.]+)\\s*,\\s*(-?[\\d.]+)\\s*,\\s*(-?[\\d.]+)';
-  const parts = s.split(/"zone"\s*:\s*"?/).slice(1); if (!parts.length) return null;
-  const wallsAt = s.search(/"walls"\s*:\s*\[\s*\{/), zones = [], walls = [];
+  /* read piece by piece: each {...} with a box_2d, its words in any order (review of 0.8.3: a fixed "kind then box" order dropped a zone's
+     pieces whenever flash put them the other way round, and an emptied zone read as every piece missing) */
+  const boxIn = o => { const m = o.match(/"box_2d"\s*:\s*\[\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)/); return m ? m.slice(1, 5).map(Number) : null; };
+  const word = (o, k) => o.match(new RegExp(`"${k}"\\s*:\\s*"([^"]*)"`))?.[1];
+  const wallsAt = s.search(/"walls"\s*:/), body = wallsAt >= 0 ? s.slice(0, wallsAt) : s;
+  const parts = body.split(/"zone"\s*:\s*"?/).slice(1); if (!parts.length) return null;
+  const zones = [], walls = [];
   for (const part of parts) {
-    const n = part.match(/^(?:zone\s*)?(\w+)/i)?.[1], pieces = [];
-    for (const m of part.matchAll(new RegExp(`"kind"\\s*:\\s*"([^"]*)"\\s*,\\s*${box}`, "g"))) pieces.push({ kind: m[1], box_2d: m.slice(2, 6).map(Number) });
-    if (n) zones.push({ zone: n, pieces });
+    const n = part.match(/^(?:zone\s*)?(\w+)/i)?.[1], objs = part.match(/\{[^{}]*\}/g) ?? [], pieces = [];
+    for (const o of objs) { const b = boxIn(o); if (b) pieces.push({ kind: word(o, "kind") ?? "other", box_2d: b }); }
+    /* a zone whose entries didn't read is left out (not looked at), never read as empty */
+    if (n && pieces.length >= objs.filter(o => /"box_2d"/.test(o)).length) zones.push({ zone: n, pieces });
   }
-  if (wallsAt >= 0) for (const m of s.slice(wallsAt).matchAll(new RegExp(`"what"\\s*:\\s*"([^"]*)"\\s*,\\s*${box}`, "g"))) walls.push({ what: m[1], box_2d: m.slice(2, 6).map(Number) });
+  if (wallsAt >= 0) for (const o of s.slice(wallsAt).match(/\{[^{}]*\}/g) ?? []) { const b = boxIn(o); if (b) walls.push({ what: word(o, "what") ?? "a partition", box_2d: b }); }
   return { zones, walls, mended: true };
 }
 export function judgeCount(place, floor, text, pad = padTo(place)) {
@@ -402,6 +407,11 @@ export function judgeCount(place, floor, text, pad = padTo(place)) {
   /* boxes as Gemini's vision models are trained to give them (box_2d: ymin, xmin, ymax, xmax on 0 to 1000): asked in percent (x, y, w, h)
      on the first try the answer slid between scales and shapes within one reply */
   const zones = countZones(place, floor, pad), byN = new Map(zones.map(z => [z.n, z])), small = new Set(COUNT.small);
+  /* an answer whose every number sits under 100 on a map whose rooms run past 150 (thousandths) was given in percent: unreadable, as a
+     failed look is (review: else everything reads missing in the top-left corner and a big repaint is bought) */
+  const nums = [...j.zones.flatMap(z => Array.isArray(z?.pieces) ? z.pieces : []), ...(Array.isArray(j.walls) ? j.walls : [])].flatMap(t => Array.isArray(t?.box_2d) ? t.box_2d.map(Number) : []).filter(Number.isFinite);
+  const far = Math.max(0, ...zones.filter(z => z.box).flatMap(z => [z.box.x1, z.box.y1])) * 10;
+  if (nums.length >= 8 && Math.max(...nums) <= 100 && far > 150) return { added: [], missing: [], major: 0, error: "The count's answer was off the scale (every box under 100).", counted: true };
   const boxOf = t => { const b = Array.isArray(t?.box_2d) ? t.box_2d.map(Number) : null; if (!b || b.length !== 4 || !b.every(v => Number.isFinite(v) && v >= -5 && v <= 1005)) return null;
     const [y0, x0, y1, x1] = b.map(v => v / 10), w = x1 - x0, h = y1 - y0; if (w <= 0 || h <= 0) return null;
     return { x: x0 / 100 * pad.cols - pad.ox, y: y0 / 100 * pad.rows - pad.oy, w: w / 100 * pad.cols, h: h / 100 * pad.rows, pct: { x: Math.round(x0 + w / 2), y: Math.round(y0 + h / 2) } }; };
@@ -410,42 +420,65 @@ export function judgeCount(place, floor, text, pad = padTo(place)) {
   const overlap = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
   const edge = (b, r) => Math.min(b.x - r.x, b.y - r.y, r.x + r.w - (b.x + b.w), r.y + r.h - (b.y + b.h));
   const at = p => ({ x: Math.round(100 * (pad.ox + p.x + p.w / 2) / pad.cols), y: Math.round(100 * (pad.oy + p.y + p.h / 2) / pad.rows) });
+  /* "other: a stool" is as small as a stool */
+  const isSmall = s => small.has(s.kind) || (/^other\b/.test(s.kind) && COUNT.small.some(k => new RegExp(`\\b${k}`).test(s.words.toLowerCase())));
   const added = [], missing = [], seenZones = new Set(), listed = new Set(zones.flatMap(z => z.pieces));
   const others = floor.pieces.filter(p => !p.on && !listed.has(p));
+  const free = new Set(), loose = [];   /* the model's pieces nobody saw, and seen boxes nothing took, over all the zones looked at */
   for (const z of j.zones) {
     const zone = byN.get(String(z?.zone ?? "").replace(/^zone\s*/i, "")); if (!zone || seenZones.has(zone.n)) continue; seenZones.add(zone.n);
-    const seen = (Array.isArray(z.pieces) ? z.pieces : []).map(t => ({ kind: String(t?.kind ?? "other").toLowerCase().trim(), box: boxOf(t), words: String(t?.kind ?? "").slice(0, 80) })).filter(s => s.box);
+    const seen = (Array.isArray(z.pieces) ? z.pieces : []).map(t => ({ kind: String(t?.kind ?? "other").toLowerCase().trim(), box: boxOf(t), words: String(t?.kind ?? "").slice(0, 80), zone })).filter(s => s.box);
     /* each kind matched piece to piece: a seen box over the piece's own is it, whatever their middles (a long fence seen in two
        lengths, a bench seen at one end); else the nearest. 0.8.3 measuring: by middles alone the farm's one front fence, painted in two
        lengths, read as a fence moved and a second fence */
-    const free = new Set(zone.pieces), pairs = [];
+    const mine = new Set(zone.pieces), pairs = [];
     for (const s of seen) for (const p of zone.pieces) if (p.kind === s.kind) { const g = gapOf(s.box, p); pairs.push({ s, p, d: d2(mid(s.box), mid(p)), g, c: g === 0 ? d2(mid(s.box), mid(p)) / 10 : g + 1 }); }
     pairs.sort((a, b) => a.c - b.c);
     const used = new Set();
-    for (const { s, p, d, g } of pairs) { if (used.has(s) || !free.has(p)) continue; used.add(s); free.delete(p);
-      /* one seen box drawn round a row of like pieces (four stalls seen as one long stall) is all of them */
-      for (const q of free) if (q.kind === s.kind && overlap(s.box, q) >= LOOK.inside * q.w * q.h) free.delete(q);
+    for (const { s, p, d, g } of pairs) { if (used.has(s) || !mine.has(p)) continue; used.add(s); mine.delete(p);
+      /* one seen box drawn round a row of like pieces (four stalls seen as one long stall) is all of them; only a box clearly longer
+         than the piece it took (review: a loose box over one bed swallowed the next) */
+      if (Math.max(s.box.w, s.box.h) >= 1.5 * Math.max(p.w, p.h)) for (const q of [...mine]) if (q.kind === s.kind && overlap(s.box, q) >= LOOK.inside * q.w * q.h) mine.delete(q);
       const stray = zone.room && edge(p, zone.room) <= COUNT.wallOn && edge(s.box, zone.room) > COUNT.wallOff;
       if ((g > COUNT.moved && d > COUNT.near) || stray) { added.push({ ...(stray ? { stray: true } : {}), what: short(p.label), beside: "none", box: s.box, area: Math.round(s.box.w * s.box.h * 100) / 100, zone: zone.id, furniture: true, same: false, piece: p.id ?? p.label, moved: true, major: !small.has(p.kind), pct: s.box.pct, off: Math.round(d * 10) / 10 });
         missing.push({ what: p.label, pct: at(p), piece: p.id ?? p.label, major: true, moved: true }); } }
     for (const s of seen) { if (used.has(s)) continue;
       const area = s.box.w * s.box.h, over = p => overlap(s.box, p) / Math.max(area, 0.01);
-      /* more of a piece already seen (its other length), or a listed piece called by another word: not a new thing */
-      if (zone.pieces.some(p => over(p) >= LOOK.inside && (p.kind === s.kind || !zone.pieces.some(q => q.kind === s.kind)))) continue;
+      /* more of a piece already seen (its other length), or a listed piece called by another word (a wardrobe called a cupboard): that
+         piece, seen; review of 0.8.3: it was dropped as added but left missing, a false repaint */
+      const covers = zone.pieces.filter(p => (over(p) >= LOOK.inside || overlap(s.box, p) >= LOOK.inside * p.w * p.h) && (p.kind === s.kind || !zone.pieces.some(q => q.kind === s.kind)));
+      if (covers.length) { for (const p of covers) mine.delete(p); continue; }
       /* a piece the count doesn't list but the model has (a stair flight seen as a ladder, a kitchen garden, a rug): not added.
          0.8.3 measuring: the farm's barn stair read as shelves and a ladder, its kitchen garden as an added vegetable patch */
       if (others.some(p => overlap(s.box, p) >= 0.5 * Math.min(area, p.w * p.h))) continue;
-      const twin = zone.pieces.filter(p => p.kind === s.kind).sort((a, b) => d2(mid(a), mid(s.box)) - d2(mid(b), mid(s.box)))[0];
-      const major = !small.has(s.kind) || area >= COUNT.big;
-      added.push({ what: twin ? short(twin.label) : s.words.replace(/^other:?\s*/i, "") || "something", beside: "none", box: s.box, area: Math.round(area * 100) / 100, zone: zone.id, furniture: !small.has(s.kind), same: false,
-        ...(twin ? { piece: twin.id ?? twin.label, second: true } : {}), major, pct: s.box.pct }); }
-    for (const p of free) missing.push({ what: p.label, pct: at(p), piece: p.id ?? p.label, major: !small.has(p.kind), moved: false });
+      loose.push(s); }
+    for (const p of mine) free.add(p);
   }
-  /* a zone the answer left out was not looked at: nothing in it is judged */
+  /* a box whose middle fell over the line into the next room is that room's piece, seen (review of 0.8.3: a piece by a shared wall read
+     missing in its room and added in the next) */
+  const zoneOf = new Map(zones.flatMap(z => z.pieces.map(p => [p, z])));
+  for (const s of [...loose]) { const p = [...free].filter(q => q.kind === s.kind && zoneOf.get(q) !== s.zone && gapOf(s.box, q) <= COUNT.near).sort((a, b) => gapOf(s.box, a) - gapOf(s.box, b))[0];
+    if (p) { free.delete(p); loose.splice(loose.indexOf(s), 1); } }
+  for (const s of loose) { const area = s.box.w * s.box.h, zone = s.zone;
+    const twin = zone.pieces.filter(p => p.kind === s.kind).sort((a, b) => d2(mid(a), mid(s.box)) - d2(mid(b), mid(s.box)))[0];
+    const major = !isSmall(s) || area >= COUNT.big;
+    added.push({ what: twin ? short(twin.label) : s.words.replace(/^other:?\s*/i, "") || "something", beside: "none", box: s.box, area: Math.round(area * 100) / 100, zone: zone.id, furniture: !isSmall(s), same: false,
+      ...(twin ? { piece: twin.id ?? twin.label, second: true } : {}), major, pct: s.box.pct }); }
+  for (const p of free) missing.push({ what: p.label, pct: at(p), piece: p.id ?? p.label, major: !small.has(p.kind), moved: false });
+  /* a wall or partition the render lacks */
+  const near = (b, w) => { const hz = Math.abs(w.a[1] - w.b[1]) < 0.01, vt = Math.abs(w.a[0] - w.b[0]) < 0.01;
+    if (hz && b.w >= b.h) { const lo = Math.min(w.a[0], w.b[0]), hi = Math.max(w.a[0], w.b[0]); return Math.abs(b.y + b.h / 2 - w.a[1]) <= 0.75 && Math.min(hi, b.x + b.w) - Math.max(lo, b.x) >= 0.5 * b.w; }
+    if (vt && b.h >= b.w) { const lo = Math.min(w.a[1], w.b[1]), hi = Math.max(w.a[1], w.b[1]); return Math.abs(b.x + b.w / 2 - w.a[0]) <= 0.75 && Math.min(hi, b.y + b.h) - Math.max(lo, b.y) >= 0.5 * b.h; }
+    return false; };
   for (const t of Array.isArray(j.walls) ? j.walls : []) { const b = boxOf(t); if (!b) continue;
     /* a stair flight or another piece the model has, called a partition (the kept smithy's stair "and partition"): not a wall */
     if (floor.pieces.some(p => !p.on && overlap(b, p) >= 0.5 * Math.min(b.w * b.h, p.w * p.h))) continue;
+    /* the model's own wall, boxed a little off (flash's boxes stray a square): not a new one (review of 0.8.3) */
+    if ((floor.walls ?? []).some(w => near(b, w))) continue;
     const r = roomAt(floor, b.x + b.w / 2, b.y + b.h / 2);
     added.push({ what: String(t.what ?? "a partition wall").slice(0, 60), beside: "none", box: b, area: Math.round(b.w * b.h * 100) / 100, zone: r?.id ?? "outside", furniture: true, same: false, wall: true, major: true, pct: b.pct }); }
+  /* a zone the answer left out was not looked at: the count is no count, as a failed look is (review of 0.8.3: a partial answer passed
+     every room it skipped) */
+  if (seenZones.size < zones.length) return { added, missing, major: 0, error: `The count's answer left out ${zones.length - seenZones.size} of ${zones.length} zones.`, counted: true, zones: seenZones.size, of: zones.length };
   return { added, missing, major: added.filter(x => x.major).length + missing.filter(x => x.major && !x.moved).length, counted: true, zones: seenZones.size, of: zones.length };
 }

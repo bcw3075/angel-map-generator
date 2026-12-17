@@ -1213,6 +1213,19 @@ t("ck-10 the count: a wall piece pulled out into the room is moved, a row seen a
   const broken = '{"zones": [{"zone": "1", "pieces": [{"kind": "bed", "box_2d": [100, 100, 200, 200}]}], "walls": []}';
   const m = countJson(broken); assert.ok(m && m.zones[0].pieces[0].box_2d.length === 4, JSON.stringify(m));
   assert.match(judgeCount(place, floor, "I see a bed.", pad).error, /wasn't JSON/);
+  /* review of 0.8.3: keys in either order are read; a zone left out makes the count no count; a piece called by another word is seen;
+     an answer in percent is off the scale; the model's own wall boxed a little off is no new wall */
+  const flip = '{"zones": [{"zone": "1", "pieces": [{"box_2d": [100, 100, 200, 200], "kind": "bed"}, {"kind": "stool", "box_2d": [300, 300, 350, 350}]}], "walls": [{"box_2d": [1, 2, 3, 4], "what": "x"}]}';
+  const mf = countJson(flip); assert.deepEqual(mf.zones[0].pieces.map(q => q.kind), ["bed", "stool"]); assert.equal(mf.walls[0].what, "x");
+  const all = zones.map(q => ({ zone: q.n, pieces: q.pieces.map(p => ({ kind: p.kind, box_2d: box(p) })) }));
+  const part = judgeCount(place, floor, JSON.stringify({ zones: all.slice(1) }), pad); assert.match(part.error, /left out 1 of/); assert.equal(part.major, 0);
+  const big = zones.flatMap(q => q.pieces.map(p => [q, p])).find(([q, p]) => !COUNT.small.includes(p.kind) && q.pieces.filter(o => o.kind === p.kind).length === 1);
+  const other = all.map(q => q.zone !== big[0].n ? q : { ...q, pieces: q.pieces.map(t => t.box_2d.join() === box(big[1]).join() ? { kind: "other: a cupboard", box_2d: t.box_2d } : t) });
+  const jo = judgeCount(place, floor, JSON.stringify({ zones: other }), pad); assert.equal(jo.major, 0, JSON.stringify([jo.added, jo.missing]));
+  assert.match(judgeCount(place, floor, JSON.stringify({ zones: all.map(q => ({ ...q, pieces: q.pieces.map(t => ({ ...t, box_2d: t.box_2d.map(v => Math.round(v / 10)) })) })) }), pad).error, /off the scale/);
+  const wl = floor.walls.find(w => Math.abs(w.a[1] - w.b[1]) < 0.01 && Math.abs(w.a[0] - w.b[0]) >= 3), wb = { x: Math.min(w0(wl), w1(wl)), y: wl.a[1] - 0.6, w: 3, h: 0.4 };
+  function w0(w) { return Math.min(w.a[0], w.b[0]); } function w1(w) { return Math.min(w.a[0], w.b[0]); }
+  assert.ok(!judgeCount(place, floor, JSON.stringify({ zones: all, walls: [{ what: "a wall", box_2d: box(wb) }] }), pad).added.some(a => a.wall), "the model's own wall, a little off");
   /* a wall's spot words ask for the floor back */
   const ws = lookSpots(place, floor, { added: [{ what: "a plank partition", zone: z.id, pct: { x: 50, y: 50 }, area: 1, major: true, wall: true }] }, pad);
   assert.match(ws[0].words, /wall or partition the plan doesn't have/);
