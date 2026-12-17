@@ -9,7 +9,7 @@ import { problems, placementProblems, roomAt } from "./place.mjs";
 /** 0.8.1: the gap between two bunks side by side in a barracks row (a bunk's long side is its way in: 1.4 leaves a whole square on the half-square grid a token stands on between two bunks 1.1 wide) */
 const BUNK_GAP = 1.4;
 /** a barracks bunk in the row after bunk n-1, and the footlocker at its foot */
-const BUNK = (n, optional) => ({ id: `bunk-${n}`, yields: n > 3, kind: "bunk", label: "a two-tier wooden bunk", at: "wall", w: 1.1, h: 2, z: 5, color: "#7b5634", head: "wall", inset: 0.05, clearOf: [[["stair", "stairs", "stairwell"], 0.9, "flush"], [["brazier"], 1], [["table"], 0.9]], want: { row: [`bunk-${n - 1}`, BUNK_GAP], axis: "bunk-1", window: "away" }, footlocker: FOOTLOCKER, ...(optional ? { optional: true } : {}) });
+const BUNK = (n, optional) => ({ id: `bunk-${n}`, yields: n > 3, kind: "bunk", label: "a two-tier wooden bunk", at: "wall", w: 1.1, h: 2, z: 5, color: "#7b5634", head: "wall", inset: 0.05, clearOf: [[["stair", "stairs", "stairwell"], 0.9, "flush"], [["brazier"], 1], [["table"], 0.9]], want: { row: [`bunk-${n - 1}`, BUNK_GAP], axis: "bunk-1" }, footlocker: FOOTLOCKER, ...(optional ? { optional: true } : {}) });
 const FOOTLOCKER = { label: "a soldier's footlocker", w: 1.0, h: 0.5, z: 2, color: "#5e3e22" };
 
 /* ---------- what each kind of room holds, as data ----------
@@ -1461,13 +1461,13 @@ function furnishFloor(place, floor, rand, missed, skipped) {
       for (const s of row) { const g = place1(floor, r, { ...s, pass: "groups" }, trial, tr); if (g && roomToFight(r, [...trial, ...g], 0)) { trial.push(...g); got.push(g[0]); } }
       return { long, got }; };
     const onSlit = q => { if (!q._wall) return false; const ns = q._wall === "n" || q._wall === "s", a = ns ? q.x - r.x : q.y - r.y, span = ns ? q.w : q.h;
-      return openingsOn(floor, r, q._wall, "window").some(([lo, hi]) => lo < a + span - 0.15 && hi > a + 0.15); };
+      return openingsOn(floor, r, q._wall, "window").some(([lo, hi]) => lo < a + span - 0.25 && hi > a + 0.25); };
     /* every layout, each way round, from eight starts, with every head kept off the windows and without: the one that holds most bunks,
-       a head across a slit counting as a bunk and a half lost, never fewer than four the rows would otherwise hold (a bunk's head
+       the first two heads across a slit free (Rhea, 2026-12-16, 11:28 PM: "Fill both walls, about 7"), each past two a bunk and a half lost, never fewer than four the rows would otherwise hold (a bunk's head
        across a slit keeps the watch from it: Fable review 3; a large tower still sleeps more than a medium one) */
     const all = [];
     for (const slits of [false, true]) { SLITS.set(r, slits); for (const long of [true, false]) for (let k = 0; k < 8; k++) { const t = lay(long, k); t.slits = slits; t.on = t.got.filter(onSlit).length; all.push(t); } }
-    const n0 = Math.max(0, ...all.map(t => t.got.length)), floor4 = Math.min(n0, 4), worth = t => t.got.length - 1.5 * t.on;
+    const n0 = Math.max(0, ...all.map(t => t.got.length)), floor4 = Math.min(n0, 4), worth = t => t.got.length - 1.5 * Math.max(0, t.on - 2) - 0.1 * t.on;
     const best = all.filter(t => t.got.length >= floor4).sort((x, y) => worth(y) - worth(x) || (y.slits ? 1 : 0) - (x.slits ? 1 : 0))[0];
     SLITS.set(r, !!best?.slits);
     for (const q of best?.got ?? []) plan.set(`${r.id}|${q.id}`, q);

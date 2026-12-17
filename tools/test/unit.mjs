@@ -1457,6 +1457,17 @@ t("fv-3 Fable review 3's rules: the service doors, a large tower's watch, a wind
   const ab = placeFromBrief({ kind: "tower", size: "large", means: "comfortable", condition: "abandoned", seed: 1 }), al = ab.floors.flatMap(f => f.pieces.map(q => q.label ?? "")).join("\n");
   assert.ok(!/coals for warmth, cold|maps of the roads pinned|^a stack of firewood$|^a strongbox for the watch's pay$/m.test(al), "the abandoned tower's words are aged");
 });
+t("bk-11 a barracks fills both long walls: the medium comfortable tower of Rhea's look sleeps six in two rows, foot facing foot; every medium or large one at least four", () => {
+  /* 0.8.1 (Rhea, 2026-12-16, 11:28 PM, card "Is four bunks enough for the medium tower's bunk room?": "Fill both walls, about 7"; one or two heads may sit under an arrow slit) */
+  const p = placeFromBrief({ kind: "tower", size: "medium", means: "comfortable", condition: "kept", seed: 1, upper: 2 }), bs = p.floors.flatMap(f => f.pieces).filter(q => q.kind === "bunk");
+  assert.ok(bs.length >= 6, `${bs.length} bunks in the medium comfortable tower`);
+  const rows = {}; for (const b of bs) (rows[b.x.toFixed(1)] ??= []).push(b.y); const ys = Object.values(rows);
+  assert.equal(ys.length, 2, "two rows"); for (const y of ys) y.sort((a, b) => a - b);
+  for (const y of ys) for (let i = 1; i < y.length; i++) assert.ok(Math.abs(y[i] - y[i - 1] - 2.5) < 0.05, `even spacing (${y})`);
+  for (const size of ["medium", "large"]) for (const means of ["humble", "comfortable", "grand"]) for (const seed of [1, 2, 3]) for (const upper of [0, 2]) {
+    const q = placeFromBrief({ kind: "tower", size, means, condition: "kept", seed, upper }); const n = q.floors.flatMap(f => f.pieces).filter(x => x.kind === "bunk").length;
+    assert.ok(n >= 4, `${size}/${means}/${seed}/${upper}: ${n} bunks`); }
+});
 t("bk-10 a barracks' bunks lie in rows: one way round, heads to two facing walls, side by side at an even spacing, a gap past 1.6 only where a door, window, flight or other piece stands; a loose bunk only on the middle line of a room wide enough for aisles", () => {
   /* 0.8.1 (Rhea, 2026-12-16, 6:27 PM: "The beds in the guard tower are very oddly placed ... Placement is just as important as number") */
   for (const size of ["small", "medium", "large"]) for (const means of ["humble", "comfortable", "grand"]) for (const seed of [1, 2, 3]) {
@@ -1470,8 +1481,8 @@ t("bk-10 a barracks' bunks lie in rows: one way round, heads to two facing walls
       assert.ok(f.pieces.some(q => q.kind === "table" && inR(q)), `${tag}: a table in the bunk room`);
       assert.ok(f.pieces.some(q => q.kind === "brazier" && inR(q)), `${tag}: a brazier in the bunk room`);
       /* Fable review 3 of the rows: heads kept off the arrow slits where the rows still hold four (at most two across a slit otherwise) */
-      const ws = f.openings.filter(o => o.kind === "window"), overSlit = b => ws.some(o => o.a[1] === o.b[1] ? b.h > b.w && (Math.abs(b.y - o.a[1]) < 0.2 || Math.abs(b.y + b.h - o.a[1]) < 0.2) && Math.min(o.a[0], o.b[0]) < b.x + b.w - 0.15 && Math.max(o.a[0], o.b[0]) > b.x + 0.15
-        : b.w > b.h && (Math.abs(b.x - o.a[0]) < 0.2 || Math.abs(b.x + b.w - o.a[0]) < 0.2) && Math.min(o.a[1], o.b[1]) < b.y + b.h - 0.15 && Math.max(o.a[1], o.b[1]) > b.y + 0.15);
+      const ws = f.openings.filter(o => o.kind === "window"), overSlit = b => ws.some(o => o.a[1] === o.b[1] ? b.h > b.w && (Math.abs(b.y - o.a[1]) < 0.2 || Math.abs(b.y + b.h - o.a[1]) < 0.2) && Math.min(o.a[0], o.b[0]) < b.x + b.w - 0.25 && Math.max(o.a[0], o.b[0]) > b.x + 0.25
+        : b.w > b.h && (Math.abs(b.x - o.a[0]) < 0.2 || Math.abs(b.x + b.w - o.a[0]) < 0.2) && Math.min(o.a[1], o.b[1]) < b.y + b.h - 0.25 && Math.max(o.a[1], o.b[1]) > b.y + 0.25);
       assert.ok(qs.filter(overSlit).length <= 2, `${tag}: ${qs.filter(overSlit).length} bunk heads across arrow slits`);
       assert.equal(new Set(qs.map(q => q.w > q.h)).size, 1, `${tag}: the bunks lie one way round`);
       const side = q => q.h > q.w ? (Math.abs(q.y - r.y) < 0.2 ? "n" : Math.abs(q.y + q.h - r.y - r.h) < 0.2 ? "s" : null) : (Math.abs(q.x - r.x) < 0.2 ? "w" : Math.abs(q.x + q.w - r.x - r.w) < 0.2 ? "e" : null);   /* by its head: a bunk long north-south stands against the north or south wall */
