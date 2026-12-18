@@ -11,7 +11,7 @@ import { furnish, furnishProblems, reachable, smithyShell, houseShell, shopShell
 import { describeSystem, readAnswer } from "../../scripts/describe.mjs";
 import { FLIGHT, FLOOR_NAMES, floorsUp, doorSquares as edgeSquares, flightCut } from "../../scripts/floors.mjs";
 import { spillWords, worstSide } from "../../scripts/stairs.mjs";
-import { paintPrompt as paintPrompt2, ONE_OF } from "../../scripts/place.mjs";
+import { paintPrompt as paintPrompt2, ONE_OF, stairClear, stairEnd } from "../../scripts/place.mjs";
 import { SQ_FT } from "../../scripts/place.mjs";
 import { closeUp, apply, invert, compose, toSheet, placeholder, stairsPrompt, materialOf, pasteBox, pasteArea, MARGIN, END, SHEET, STEPS, spillOf, SPILL, TRIES } from "../../scripts/stairs.mjs";
 import { sunTimes, darknessAt, warmthOf, lightNow, modelLightOf, roomHasWindow, EMBERS, DAY } from "../../scripts/clock.mjs";
@@ -1587,7 +1587,7 @@ t("bk-8 Fable review 2's rules: a privy for a tower and a priest's temple, the i
     if (kind === "manor") {
       const hall = main.find(r => r.purpose === "entrance");
       if (hall) assert.ok(g.openings.some(o => o.kind === "door" && /entrance hall and the great hall|great hall and the entrance hall/.test(o.label ?? "")), `${tag}: the entrance hall opens into the great hall`);
-      const up = p.floors.find(f => f.id === "upper"); if (up) assert.ok(up.pieces.some(q => /master-hearth$/.test(q.id)), `${tag}: a fire in the master bedchamber`);
+      const up = p.floors.find(f => f.id === "upper"); if (up) assert.ok(up.pieces.some(q => /master-(hearth|flue)$/.test(q.id)), `${tag}: a fire in the master bedchamber`);
     }
     if (kind === "farm") {
       assert.ok(g.pieces.filter(q => q.kind === "stall").length >= 3, `${tag}: stalls for the beasts`);
@@ -1777,7 +1777,9 @@ t("pl-15 a flight's squares and its two ends stay bare in the floor's painting (
   assert.ok(j.major >= 1, "a second stack counts");
   /* the check: a flight's end squares are judged (its sides are not), and one doubtful square there asks the repaint */
   const b0 = bareSquares(sm, sm.floors[0]), at = (x, y) => b0.some(q => q.x === x && q.y === y);
-  assert.ok(at(st.x | 0, Math.round(st.y + st.h)) && at(st.x | 0, Math.round(st.y) - 1), "both ends judged");
+  /* 0.8.4 (V82-1, V82-9): only the end a token steps on (the foot below) is judged, not the far end */
+  const e0 = stairEnd(st), far0 = stairEnd({ ...st, face: { n: "s", s: "n", e: "w", w: "e" }[st.face] });
+  assert.ok(at(Math.round(e0.x), Math.round(e0.y)), "the foot judged"); assert.ok(!at(Math.round(far0.x), Math.round(far0.y)), "the far end is not");
   assert.ok(!at((st.x | 0) + 1, Math.round(st.y) + 1), "a side square is not");
   assert.ok(needsRepaint({ runs: 0, stairEnds: 1 }) && !needsRepaint({ runs: LIMITS.allowed, stairEnds: 0 }));
   /* barn: the grain sacks stand against a wall */
@@ -1792,6 +1794,41 @@ t("fu-12 a grand crypt's two pillars mirror each other across the axis running t
       const ew = al.w < al.h, c = q => [q.x + q.w / 2, q.y + q.h / 2], [a, b] = ps.map(c), m = ew ? al.y + al.h / 2 : al.x + al.w / 2;
       const on = v => Math.abs((ew ? v[1] : v[0]) - m) < 0.6;   /* a pair mirrored across the axis, or both standing on it */
       assert.ok((Math.abs((ew ? a[1] + b[1] : a[0] + b[0]) / 2 - m) < 0.6 && Math.abs(ew ? a[0] - b[0] : a[1] - b[1]) < 0.6) || (on(a) && on(b)), `${size} ${seed}: pillars ${a} ${b}, axis ${m}`); }
+  }
+});
+t("rv-1 the kept-clear box round a flight is its own squares and only the end walked onto, in its own room, where nothing stands (V82-1)", () => {
+  let n1 = 0, gained = 0, kept = 0;
+  const ov = (q, c) => Math.max(0, Math.min(q.x + q.w, c.x + c.w) - Math.max(q.x, c.x)) * Math.max(0, Math.min(q.y + q.h, c.y + c.h) - Math.max(q.y, c.y));
+  for (const kind of ["house", "smithy", "shop", "inn", "manor", "farm", "mill"]) for (const size of ["small", "medium", "large"]) for (const seed of [1, 2]) for (const cellar of [false, true]) {
+    if (["inn", "manor", "farm", "mill"].includes(kind) && cellar) continue;
+    const p = placeFromBrief({ kind, size, means: "comfortable", upper: 1, cellar, seed, condition: "kept" });
+    for (const f of p.floors) for (const st of f.pieces.filter(q => q.stair)) { const c = stairClear(st, f), e = stairEnd(st); n1++;
+      assert.ok(e, `${st.id} has its face`);
+      /* the foot below is the side away from the stairwell's head above: the stairs piece and the stairwell face opposite ways */
+      const other = p.floors.flatMap(g => g.pieces).find(q => q.stair === st.stair && q !== st); if (other) assert.equal({ n: "s", s: "n", e: "w", w: "e" }[st.face], other.face, st.id);
+      const own = roomAt(f, st.x + st.w / 2, st.y + st.h / 2), there = roomAt(f, e.x + e.w / 2, e.y + e.h / 2);
+      const free = own && there === own && !f.pieces.some(q => !q.stair && !q.on && !kindOf(q).hung && ov(q, e) > 0.02);
+      const want = free ? { x: Math.min(st.x, e.x), y: Math.min(st.y, e.y), w: Math.max(st.x + st.w, e.x + e.w) - Math.min(st.x, e.x), h: Math.max(st.y + st.h, e.y + e.h) - Math.min(st.y, e.y) } : { x: st.x, y: st.y, w: st.w, h: st.h };
+      assert.deepEqual([c.x, c.y, c.w, c.h].map(v => +v.toFixed(3)), [want.x, want.y, want.w, want.h].map(v => +v.toFixed(3)), `${kind} ${size} ${seed} ${f.id} ${st.id}`);
+      if (free) gained++; else kept++;
+      for (const q of f.pieces.filter(q => !q.stair && !q.on && !kindOf(q).hung)) assert.ok(ov(q, c) - ov(q, st) <= 0.02, `${kind} ${size} ${seed} ${f.id}: ${q.label} on the kept-clear end of ${st.id}`); }
+  }
+  assert.ok(n1 > 50 && gained > n1 / 3, `${n1} flights, ${gained} with their end kept clear, ${kept} without`);
+});
+t("rv-3 a small shop's shopkeeper has a fire and a table (V82-3)", () => {
+  for (const means of Object.keys(BMEANS)) for (let seed = 1; seed <= 4; seed++) for (const upper of [0, 1, 2]) {
+    const p = placeFromBrief({ kind: "shop", size: "small", means, seed, upper, condition: "kept" }), g = p.floors.find(f => f.id === "ground"), m = g.rooms.find(r => /shopkeeper's main room/.test(r.label));
+    assert.ok(m, `${means} ${seed} ${upper}: the main room`); const inM = q => q.x + q.w / 2 >= m.x && q.x + q.w / 2 <= m.x + m.w && q.y + q.h / 2 >= m.y && q.y + q.h / 2 <= m.y + m.h;
+    assert.ok(g.pieces.some(q => q.kind === "hearth" && inM(q)), `${means} ${seed} ${upper}: its fire`); assert.ok(g.pieces.some(q => q.kind === "table" && inM(q)), `${means} ${seed} ${upper}: its table`); }
+});
+t("rv-4 every chimney on an upper floor has a stack under it on each floor below; a manor's master bedchamber has its one fire (V82-4)", () => {
+  const ov = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  for (const kind of ["manor", "house", "inn", "smithy", "shop"]) for (const size of Object.keys(BSIZES)) for (const means of Object.keys(BMEANS)) for (let seed = 1; seed <= 3; seed++) for (const upper of [1, 2]) {
+    let p; try { p = placeFromBrief({ kind, size, means, seed, upper, condition: "kept" }); } catch { continue; }
+    for (const f of p.floors.filter(f => (f.elev ?? 0) > 0)) for (const c of f.pieces.filter(q => q.kind === "chimney"))
+      for (const g of p.floors.filter(g => (g.elev ?? 0) >= 0 && (g.elev ?? 0) < f.elev)) assert.ok(g.pieces.some(q => q.kind === "chimney" && ov(q, c) > 0.05), `${kind} ${size} ${means} ${seed} ${upper}: ${c.id} on ${f.id} has no stack on ${g.id}`);
+    if (kind === "manor") { const up = p.floors.find(f => f.id === "upper"), m = up.rooms.find(r => r.kit === "masterbed");
+      assert.equal(up.pieces.filter(q => q.kind === "hearth" && q.x + q.w / 2 >= m.x && q.x + q.w / 2 <= m.x + m.w && q.y + q.h / 2 >= m.y && q.y + q.h / 2 <= m.y + m.h).length, 1, `${size} ${means} ${seed}: the master's one fire`); }
   }
 });
 console.log(`unit: ${n} passed`);

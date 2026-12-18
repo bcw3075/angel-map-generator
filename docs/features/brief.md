@@ -33,6 +33,7 @@ The shell from a brief: the GM picks what kind of building, its size, the owner'
 - **Fable review 8 (0.8.0):** `fire` on a room (a dining room's and a study's fire wall kept free of windows, without moving the room).
 - **Fable review 9 (0.8.0):** a garden room's fire (`fire`) keeps off its north wall, where the garden door goes.
 - **Fable review 10 (0.8.0):** a medium manor's servants' room is 32 to 44 square feet, room for three or four cots.
+- **0.8.4 (V82-3, the independent review of 0.8.x):** a small shop's back is the shopkeeper's main room (kitchen and hearth, its table) and the bedroom, no separate storeroom: someone lives there through a winter, and every small shop had a bed and no fire or table. Critic C32 guards it for every kind.
 
 ## How it works
 - `shellFromBrief(brief)` returns a shell (rooms, walls, openings, no pieces) on a map with three squares of yard round the building (two before 0.5.1); `placeFromBrief(brief)` furnishes it (furnish.mjs), when abandoned takes the lights and the fires' glow away, and since 0.5.1 dresses the yard (yard.md). `normalBrief` fills and checks a brief; `briefProblems(place)` checks the brief's own rules (room shapes, dead ends, the back door, two doors into one square), on top of place.mjs `problems`.

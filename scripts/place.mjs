@@ -431,9 +431,27 @@ const mainFloor = floor => { const n = {}; for (const r of floor.rooms) n[r.floo
 /* 0.8.2 (Fable review 10, findings 3, 4 and 6): with its flights taken out the painter saw bare floor there and filled it (a barrel on the
    smithy's stair foot, a pan stand on the house's); `later` keeps where each flight goes, so the prompt keeps it and its ends clear */
 export const forPainter = floor => floor.pieces.some(p => p.stair) ? { ...floor, pieces: floor.pieces.filter(p => !p.stair),
-  later: floor.pieces.filter(p => p.stair).map(({ x, y, w, h }) => ({ x, y, w, h })) } : floor;
-/** A flight's rectangle with the square at each end of its long side: what the floor's painting keeps bare. */
-export const stairClear = ({ x, y, w, h }) => w >= h ? { x: x - 1, y, w: w + 2, h } : { x, y: y - 1, w, h: h + 2 };
+  later: floor.pieces.filter(p => p.stair).map(({ x, y, w, h, face }) => ({ x, y, w, h, face })) } : floor;
+/** What the floor's painting keeps bare round a flight: its own squares, and the one square at the end a token steps on or off on this
+    floor (the stairs' foot below, the stairwell's head above: the piece's `face`), only where that square is in the flight's own room
+    and the model has nothing on it. 0.8.4 (V82-1): a square at both ends whatever was there ordered one spot bare and furnished at
+    once, through walls and onto listed pieces (80 of 216 buildings with stairs). Without `floor` only the end is added. */
+const STEP = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
+export function stairEnd({ x, y, w, h, face }) {
+  const d = STEP[face]; if (!d) return null;
+  return d[0] < 0 ? { x: x - 1, y, w: 1, h } : d[0] > 0 ? { x: x + w, y, w: 1, h } : d[1] < 0 ? { x, y: y - 1, w, h: 1 } : { x, y: y + h, w, h: 1 };
+}
+export function stairClear(p, floor) {
+  const { x, y, w, h } = p, end = stairEnd(p);
+  if (!end) return w >= h ? { x: x - 1, y, w: w + 2, h } : { x, y: y - 1, w, h: h + 2 };   /* no `face` (none made today): both ends, as before 0.8.4 */
+  if (floor) {
+    const own = roomAt(floor, x + w / 2, y + h / 2), there = roomAt(floor, end.x + end.w / 2, end.y + end.h / 2);
+    if (!own || there !== own) return { x, y, w, h };
+    const ov = q => Math.max(0, Math.min(q.x + q.w, end.x + end.w) - Math.max(q.x, end.x)) * Math.max(0, Math.min(q.y + q.h, end.y + end.h) - Math.max(q.y, end.y));
+    if (floor.pieces.some(q => !q.stair && !q.on && !kindOf(q).hung && ov(q) > 0.02)) return { x, y, w, h };
+  }
+  return { x: Math.min(x, end.x), y: Math.min(y, end.y), w: Math.max(x + w, end.x + end.w) - Math.min(x, end.x), h: Math.max(y + h, end.y + end.h) - Math.min(y, end.y) };
+}
 export const PROMPT_MAX = 8000;   /* the bridge cuts a prompt at 8,000 characters */
 export function paintPrompt(place, floor = place.floors[0], opts = {}) {
   const long = promptText(place, floor, opts);
@@ -491,7 +509,7 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     if (p.kind === "chimney") { const wall = cx <= bx0 + 0.3 || cx >= bx1 - 0.3 || cy <= by0 + 0.3 || cy >= by1 - 0.3; chimneys.push(`${p.label} (${at}${wall ? `, against the outside of the ${side} wall` : ""})`); continue; }
     if (!p.id?.startsWith("yard-")) { grouped.set(Symbol(), `${p.label} against the outside of the building's ${side} wall`); continue; }
     const g = grouped.get(p.label) ?? { kind: p, at: [] }; g.at.push(short ? `${x}%, ${y}%` : `${x}% across, ${y}% down`); grouped.set(p.label, g); }
-  const laterLine = (floor.later ?? []).length ? `${short ? "Kept clear: plain bare floor, nothing on it" : "Kept clear (something is laid there later): plain bare floor with nothing at all standing or lying on it, no barrel, crate, sack, pot, stand or furniture"}: ${floor.later.map(stairClear).map(b => { const a = [Math.round(100 * (pad.ox + b.x) / pad.cols), Math.round(100 * (pad.oy + b.y) / pad.rows), Math.round(100 * (pad.ox + b.x + b.w) / pad.cols), Math.round(100 * (pad.oy + b.y + b.h) / pad.rows)]; return short ? `${a[0]}-${a[2]}%, ${a[1]}-${a[3]}%` : `${a[0]}% to ${a[2]}% across, ${a[1]}% to ${a[3]}% down`; }).join("; ")}.` : null;
+  const laterLine = (floor.later ?? []).length ? `${short ? "Kept clear: plain bare floor, nothing on it" : "Kept clear (something is laid there later): plain bare floor with nothing at all standing or lying on it, no barrel, crate, sack, pot, stand or furniture"}: ${floor.later.map(b => stairClear(b, floor)).map(b => { const a = [Math.round(100 * (pad.ox + b.x) / pad.cols), Math.round(100 * (pad.oy + b.y) / pad.rows), Math.round(100 * (pad.ox + b.x + b.w) / pad.cols), Math.round(100 * (pad.oy + b.y + b.h) / pad.rows)]; return short ? `${a[0]}-${a[2]}%, ${a[1]}-${a[3]}%` : `${a[0]}% to ${a[2]}% across, ${a[1]}% to ${a[3]}% down`; }).join("; ")}.` : null;
   const outside = [...grouped.entries()].map(([k, v]) => typeof k === "symbol" ? v
     : v.at.length === 1 ? `${k} (${v.at[0]})` : `${k} (${v.kind.kind === "fence" ? `in ${count(v.at.length)} lengths` : `${count(v.at.length)} of them`}: ${v.at.join("; ")})`);   /* review 0.5.1 #1 */
   /* 0.5.2: on ground that isn't grass (a woodland floor, rock) the season's words speak of what grows there, not of grass (review 0.5.2 #4) */

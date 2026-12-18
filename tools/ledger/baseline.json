@@ -3,7 +3,7 @@
  "sweep": "gate",
  "counts": {
   "R-woodpile": 2,
-  "R-sleep-window": 2,
+  "R-sleep-window": 3,
   "R-privy-window": 15,
   "R-well-reach": 12,
   "R-scale": 3

@@ -112,6 +112,21 @@ const CHECKS = {
       const re = new RegExp(`\\b(${L.words.join("|")})`, "i");
       for (const f of place.floors) for (const r of f.rooms) { if (L.rooms && !(new RegExp(L.rooms).test(r.label ?? "") || L.rooms.includes(r.purpose))) continue; if (L.notRooms && new RegExp(L.notRooms).test(r.label ?? "")) continue;
         for (const q of f.pieces.filter(q => inRoom(q, r))) { const t = q.label; if (!t || seen.has(L.id + t)) continue; const m = t.match(re); if (m) { seen.add(L.id + t); out.push({ value: 0, said: `"${t}" in ${r.label} (${L.why})` }); } } } }
+    return out; },
+  /* C32: a building where anyone sleeps has a fire and a table to eat at (0.8.4, V82-3: every small shop had the shopkeeper's bed and
+     neither); its sleepers' building only, a stable's groom excepted */
+  C32: (place, P) => { if (!place.lived) return []; const out = [], blds = new Map();
+    for (const f of place.floors) for (const r of f.rooms.filter(sleeping)) if (f.pieces.some(q => inRoom(q, r) && /\b(bed|cot|bunk)s?\b/.test(`${q.kind} ${q.label ?? ""}`))) blds.set(r.bld ?? "", r.label);
+    for (const [bld, who] of blds) { const kind = place.buildings?.find(b => b.id === bld)?.kind ?? bld; if (P.skip.some(k => kind.includes(k) || bld.includes(k))) continue;
+      const mine = place.floors.flatMap(f => f.pieces.filter(q => !bld || q.bld === bld)), words = q => `${q.kind} ${q.label ?? ""}`;
+      if (!mine.some(q => new RegExp(P.fire, "i").test(words(q)))) out.push({ value: 0, said: `${bld || "the building"}: someone sleeps in ${who} and there is no fire` });
+      if (!mine.some(q => /\btable\b/i.test(words(q)) && !new RegExp(P.notTable, "i").test(words(q)))) out.push({ value: 0, said: `${bld || "the building"}: someone sleeps in ${who} and there is no table` }); }
+    return out; },
+  /* C33: a chimney on an upper floor has a stack under it on every floor below, down to the ground (0.8.4, V82-4: the manor's master
+     bedchamber stack started upstairs, over a door below) */
+  C33: (place) => { const out = [], up = place.floors.filter(f => (f.elev ?? 0) > 0);
+    for (const f of up) for (const c of f.pieces.filter(q => q.kind === "chimney")) for (const g of place.floors.filter(g => (g.elev ?? 0) >= 0 && (g.elev ?? 0) < (f.elev ?? 0))) {
+      if (!g.pieces.some(q => q.kind === "chimney" && overlapArea(q, c) > 0.05)) out.push({ value: 0, said: `${c.label ?? c.id} (${f.id}) has no stack under it on ${g.id}` }); }
     return out; }
 };
 const overlapArea = (p, q) => Math.max(0, Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x)) * Math.max(0, Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y));

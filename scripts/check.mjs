@@ -17,7 +17,7 @@ export function bareSquares(place, floor = place.floors[0]) {
   const keep = floor.pieces.filter(p => !p.on), out = [];   /* pegs and other hung things show from above too */
   /* 0.8.2: the square at either end of a flight is judged even though it touches the flight (a counter painted on the smithy's stair
      foot went unseen); its sides are not (a railing's shadow) */
-  const endOf = (x, y) => floor.pieces.some(p => { if (!p.stair) return false; const c = stairClear(p), cx = x + 0.5, cy = y + 0.5;
+  const endOf = (x, y) => floor.pieces.some(p => { if (!p.stair) return false; const c = stairClear(p, floor), cx = x + 0.5, cy = y + 0.5;
     return cx > c.x && cx < c.x + c.w && cy > c.y && cy < c.y + c.h && !(cx > p.x && cx < p.x + p.w && cy > p.y && cy < p.y + p.h); });
   const near = (x, y, m) => keep.some(q => (!q.stair || !endOf(x, y)) && hit(q, { x: x - m, y: y - m, w: 1 + 2 * m, h: 1 + 2 * m }));
   const paths = place.yard?.paths ?? [];
@@ -89,7 +89,7 @@ export function judgePixels(place, floor, px, S = SAMPLE) {
   for (const q of inRun) q.run = true;
   /* 0.8.2 (Fable review 10 and its repaint: a counter with dishes painted on the smithy's stair foot, two squares, under the run limit): the
      square at either end of a flight is where a token steps on and off, so one doubtful square there asks the repaint by itself */
-  const ends = floor.pieces.filter(p => p.stair).map(p => ({ p, c: stairClear(p), room: roomAt(floor, p.x + p.w / 2, p.y + p.h / 2)?.id }));
+  const ends = floor.pieces.filter(p => p.stair).map(p => ({ p, c: stairClear(p, floor), room: roomAt(floor, p.x + p.w / 2, p.y + p.h / 2)?.id }));
   const onEnd = q => ends.some(({ p, c, room }) => q.zone === room && q.x + 0.5 > c.x && q.x + 0.5 < c.x + c.w && q.y + 0.5 > c.y && q.y + 0.5 < c.y + c.h && !(q.x + 0.5 > p.x && q.x + 0.5 < p.x + p.w && q.y + 0.5 > p.y && q.y + 0.5 < p.y + p.h));
   let stairEnds = 0;
   for (const q of flagged) if (onEnd(q)) { q.run = true; q.stairEnd = true; stairEnds++; }

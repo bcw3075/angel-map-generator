@@ -256,7 +256,9 @@ export const PURPOSES = {
     ],
     groups: [],
     storage: [
-      { id: "wc-rack", kind: "rack", label: "a wine rack of dusty bottles", at: "wall", w: 1.4, h: 0.5, z: 5, color: "#5b4129" }
+      { id: "wc-rack", kind: "rack", label: "a wine rack of dusty bottles", at: "wall", w: 1.4, h: 0.5, z: 5, color: "#5b4129" },
+      /* 0.8.4: a second tall rack where the wall holds one (a small shop's wine cellar under its main room left four squares bare) */
+      { id: "wc-rack-2", kind: "rack", label: "a tall wine rack, its bottles laid in rows", at: "wall", w: 1.8, h: 0.5, z: 5, color: "#5b4129", optional: true, minArea: 16 }
     ],
     fill: [
       { kind: "barrel", label: "a small cask of wine", w: 0.7, h: 0.7, z: 2.5, color: "#5e3a26" },
@@ -1108,7 +1110,12 @@ export const PURPOSES = {
   masterbed: {
     anchor: [
       /* Fable review 2 (no fire on any manor's upper floor): the master bedchamber's own fireplace, its chimney through the roof */
-      { id: "master-hearth", kind: "hearth", label: "a carved stone fireplace, a fire laid in the grate", at: "wall", w: 1.8, h: 0.7, z: 4.5, color: C.stone, want: { outside: true, window: "away", door: "away", centred: true }, glow: "#ff8a20",
+      /* 0.8.4 (V82-4: its own stack started upstairs with nothing under it, in 53 of 108 manors right over a door or window below): on the
+         stack a ground-floor fire already sends up past the room (floors.mjs picks the master bedchamber over one where it can), sharing
+         that flue; its own stack only where no stack rises past the room */
+      { id: "master-flue", kind: "hearth", label: "a carved stone fireplace, a fire laid in the grate", at: "wall", w: 1.8, h: 0.7, z: 4.5, color: C.stone, want: { outside: true, window: "away", door: "away" }, glow: "#ff8a20", flue: true, optional: true,
+        light: { kind: "hearth", bright: 10, dim: 20, color: "#ff8a20", at: "mouth" } },
+      { id: "master-hearth", unless: "master-flue", kind: "hearth", label: "a carved stone fireplace, a fire laid in the grate", at: "wall", w: 1.8, h: 0.7, z: 4.5, color: C.stone, want: { outside: true, window: "away", door: "away", centred: true }, glow: "#ff8a20",
         chimney: { label: "the master bedchamber's chimney", w: 1.2, h: 0.8, z: 16, color: "#6b5a50" }, light: { kind: "hearth", bright: 10, dim: 20, color: "#ff8a20", at: "mouth" } },
       { id: "bed", kind: "bed", label: "a great curtained four-poster bed", at: "wall", w: 2, h: 2.3, z: 6, color: "#8a3b30", head: "wall", group: "sleep", want: { window: "away", door: "away" } }
     ],

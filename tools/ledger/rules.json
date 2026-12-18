@@ -527,6 +527,43 @@
     "O-bunk-count",
     "R81-6-3"
    ]
+  },
+  {
+   "id": "R-sleep-fire-table",
+   "kind": "K4",
+   "says": "A building where anyone sleeps has a fire and a table to eat at (stables and coach houses excepted).",
+   "check": {
+    "by": "critic",
+    "id": "C32"
+   },
+   "level": "warn",
+   "stage": "automated",
+   "params": {
+    "skip": [
+     "stable",
+     "coach"
+    ],
+    "fire": "hearth|fireplace|stove|range|brazier|forge",
+    "notTable": "bedside|night table|dressing table|washstand|work ?table|workbench"
+   },
+   "taught": [
+    "V82-3"
+   ]
+  },
+  {
+   "id": "R-stack-below",
+   "kind": "K2",
+   "says": "A chimney on an upper floor has a stack under it on every floor below, down to the ground; a flue runs in one line.",
+   "check": {
+    "by": "critic",
+    "id": "C33"
+   },
+   "level": "warn",
+   "stage": "automated",
+   "params": {},
+   "taught": [
+    "V82-4"
+   ]
   }
  ]
 }

@@ -96,7 +96,9 @@ export const BUILDINGS = {
     label: "Shop with the shopkeeper's rooms", words: { humble: "village general goods shop with the shopkeeper's rooms", comfortable: "well-kept general goods shop with the shopkeeper's rooms", grand: "large town general goods shop with the shopkeeper's rooms" },
     double: ["shop"],
     sizes: {
-      small: { front: ["shop"], back: ["store", { purpose: "bedroom", label: "the shopkeeper's bedroom" }] },
+      /* 0.8.4 (V82-3): the shopkeeper lives here through a winter, so a main room with a hearth and a table in place of the separate
+         storeroom (the stock is on the shop floor's shelves) */
+      small: { front: ["shop"], back: [{ purpose: "living", zone: "service", label: "the shopkeeper's main room (kitchen and hearth)" }, { purpose: "bedroom", label: "the shopkeeper's bedroom" }] },
       medium: { front: ["shop"], back: ["store", { purpose: "living", zone: "service", label: "the shopkeeper's main room (kitchen and hearth)" }, { purpose: "bedroom", label: "the shopkeeper's bedroom" }] },
       large: { front: ["shop"], hall: true, back: ["store", { purpose: "living", zone: "service", label: "the shopkeeper's main room (kitchen and hearth)" }, { purpose: "bedroom", label: "the shopkeeper's bedroom" }, "bedroom"] }
     }

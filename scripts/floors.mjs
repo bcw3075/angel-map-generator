@@ -292,7 +292,10 @@ export function upperFloor(id, U, o, c0, arrive, leave, { means, purposes, rand,
   const nb0 = sideRooms.filter(r => !storeAt.has(r)).length;
   const ORD = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth", "twentieth"];
   /* 0.8.0 (Fable review 1): a manor's biggest bedroom on its first upper floor is the master bedchamber */
-  const masterAt = master && id === "upper" ? [...sideRooms].filter(r => !storeAt.has(r)).sort((p, q) => q.w * q.h - p.w * p.h)[0] : null;
+  /* 0.8.4 (V82-4: the master's fireplace brought its own stack, starting upstairs with nothing under it): the biggest bedroom a ground-floor
+     stack rises past, where there is one, so its fireplace shares that flue (furnish.mjs masterbed); else the biggest */
+  const onStackHere = r => onFlue(r, reserved, [hall, ...sideRooms, ...crosses.map(x => x.passage)]);
+  const masterAt = master && id === "upper" ? [...sideRooms].filter(r => !storeAt.has(r) && r !== maidAt).sort((p, q) => (onStackHere(q) ? 1 : 0) - (onStackHere(p) ? 1 : 0) || q.w * q.h - p.w * p.h)[0] : null;
   /* Fable review 2 (a farmhouse's two 60-by-35-foot bedrooms, one bed each): a family's first big upstairs room is the children's room */
   /* a farm family has children, whatever the rooms' size; Fable review 4 (a 60-by-35-foot room for four small beds): a farmhouse's is the
      biggest bedroom of 45 squares or less, else its smallest */
