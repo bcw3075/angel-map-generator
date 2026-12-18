@@ -7,7 +7,7 @@
    Pure logic, no Foundry globals: the unit tests run it over every brief and many layout numbers. The same brief gives the same castle. */
 import { furnish } from "./furnish.mjs";
 import { carryChimneys, stairPieces, flight, boxOf, FLOOR_NAMES } from "./floors.mjs";
-import { outbuildingShell, OUTBUILDINGS, moveInto, boxOf2, GAP } from "./site.mjs";
+import { outbuildingShell, OUTBUILDINGS, moveInto, boxOf2, GAP, SITE_MARGIN } from "./site.mjs";
 import { kindOf } from "./catalog.mjs";
 import { useZones } from "./place.mjs";
 import { landFits, landSpot, landTrees, groundOfLand, seasonOfLand } from "./yard.mjs";
@@ -232,8 +232,13 @@ export function dressCastle(place, land = null) {
   put({ id: "yard-well", kind: "well", label: worn("the fort's stone well with a wooden winch and a bucket", "the fort's old stone well, its winch rotted away"), w: 1.4, h: 1.4, z: 3, color: "#8a847a" }, grid(1.4, 1.4, cx, cy, 6));
   const st = place.buildings.find(b => b.id === "stable")?.box;
   if (st) {
-    const side = st.x + st.w / 2 < cx ? 1 : -1, sx = side > 0 ? st.x + st.w + 1.2 : st.x - 1.2;
-    put({ id: "yard-stable-trough", kind: "trough", label: worn("a long stone water trough by the stable", "a dry, cracked trough by the stable"), w: 0.8, h: 1.8, z: 2, color: "#6f6a62" }, grid(0.8, 1.8, sx, st.y + st.h - 2.5, 2.5));
+    const side = st.x + st.w / 2 < cx ? 1 : -1, sx = side > 0 ? st.x + st.w + 1.1 : st.x - 1.1;
+    /* Fable review 22 (C3-4): whole inside the stable's own frame (SITE_MARGIN round it), or the join cut it and the painting lost it; beside
+       the stable first, else along its front clear of the doors */
+    const trough = { id: "yard-stable-trough", kind: "trough", label: worn("a long stone water trough by the stable", "a dry, cracked trough by the stable"), z: 2, color: "#6f6a62" };
+    const M = SITE_MARGIN - 0.02, inFrame = (sp, w, h) => sp.x >= st.x - M && sp.x + w <= st.x + st.w + M && sp.y >= st.y - M && sp.y + h <= st.y + st.h + M;
+    if (!put({ ...trough, w: 0.8, h: 1.8 }, grid(0.8, 1.8, sx, st.y + st.h - 2.5, 2.5).filter(sp => inFrame(sp, 0.8, 1.8))))
+      put({ ...trough, w: 1.8, h: 0.8 }, [st.x + 1.4, st.x + st.w - 1.4].flatMap(mx => grid(1.8, 0.8, mx, st.y + st.h + 1, 1)).filter(sp => inFrame(sp, 1.8, 0.8)));
     /* Fable review 21 (C2-4): the muck heap first in the open ground between the stable and the front wall, in its corner away from the doors,
        so that ground reads as the ward's (Google walled it into a stable yard when it was empty) */
     const stDoors = g.openings.filter(o => o.bld === "stable" && o.kind === "door").map(o => ({ x: Math.min(o.a[0], o.b[0]), y: Math.min(o.a[1], o.b[1]), w: Math.abs(o.a[0] - o.b[0]) || 0.01, h: (Math.abs(o.a[1] - o.b[1]) || 0) + 8 }));
@@ -241,7 +246,7 @@ export function dressCastle(place, land = null) {
   }
   if (!kept) { const gr = g.rooms.find(r => r.id === "gate"); if (gr) gr.label = "the gate passage through the curtain wall, its old drawbar lying rotted in the weeds by the leaves"; }   /* Fable review 21 (C2-16) */
   /* the torches: a post either side of the gate's inner arch, mirrored about the passage (Fable review 20, C1-13: one stood further out) */
-  const torch = i => ({ id: `yard-gate-torch-${i}`, kind: "lanternpost", label: worn("a tall iron torch post by the gate, its torch burning", "a rusted iron torch post by the gate, its torch long burnt out"), w: 0.35, h: 0.35, z: 7, color: "#2e2e30", lit: kept });
+  const torch = i => ({ id: `yard-gate-torch-${i}`, kind: "lanternpost", label: worn("a tall iron torch post just inside the gate, in the ward, its torch burning", "a rusted iron torch post just inside the gate, in the ward, its torch long burnt out"), w: 0.35, h: 0.35, z: 7, color: "#2e2e30", lit: kept });
   pair: for (const dy of [1.6, 1.2, 2, 2.5]) for (const dx of [0.85, 1.2, 1.6, 2]) {
     const a = { ...torch(1), x: r3(G.x - dx), y: r3(G.y - dy) }, b = { ...torch(2), x: r3(G.x + G.w + dx - 0.35), y: r3(G.y - dy) };
     if (!fits(a)) continue; g.pieces.push(a); if (!fits(b)) { g.pieces.pop(); continue; } g.pieces.push(b);

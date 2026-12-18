@@ -163,6 +163,8 @@ export function surroundPrompt(place, floor) {
       `It is the top of a stone curtain wall, seen from straight above: ${flat.map(r => r.label).join("; ")}. The wall top runs on unbroken from edge to edge of the render where it shows the wall's grey stone: level flagstones, the crenellated parapet along its outer edge exactly where the render shows it, and no steps, gap, hole, opening or passage anywhere on it.`,
       `Beside the wall, far below and a little darker, the ground: ${place.yard?.groundWords ?? "grass"} and dirt paths exactly where the render shows them.`,
       ...(() => { const on = floor.pieces.filter(p => !p.stair && p.kind !== "stairwell"); return on.length ? [`On the wall top, each once and exactly where the render shows it: ${on.map(p => p.label).join("; ")}.`] : []; })(),
+      /* 0.9.0 (Fable review 22, C3-5: the top over the gate came out a dark patch of cobbles and moss, its merlons smaller than the walk's) */
+      "The wall top over the gate is the very same walk as on either side of it: the same pale grey flagstones, the same size, colour and light, and the same merlons, with no cobbles, moss, darker patch or seam where it meets them.",
       "There is NO other building, roof, furniture or door anywhere in this picture.",
       "Light: soft, even daylight from straight above.",
       "Style: rich painted textures; edges are made by colour and shadow, as in a gouache or oil painting, with no drawn lines and no black ink outlines. No grid lines, no text, no labels, no border, no frame."
@@ -175,7 +177,8 @@ export function surroundPrompt(place, floor) {
       /* 0.8.0 live: the inn's stable roof and the miller's house roof came out as lawn: the roof is named as the main thing, filling its outline */
       /* 0.8.2: a roof's chimney, counted, where the render shows its stack */
       ...(stacks.length ? [`Chimneys: exactly ${["one", "two", "three", "four"][stacks.length - 1] ?? stacks.length}: ${stacks.map(p => `${p.label.replace(/^the /, "the top of the ")}, rising through the roof exactly where the render shows a stone stack, with its capped top and a little soot`).join("; ")}. No other chimney or stack anywhere.`] : []),
-      ...(roofs.length ? [`${roofs.length > 1 ? "Each roof" : "The roof"} is a pitched roof of old wooden shingles seen from above, with its ridge and courses of shingles, and fills exactly the shape the render shows, edge to edge: it is never grass, ground, a garden or a floor, and no bigger or smaller than the render shows.`] : []),
+      /* 0.9.0 (Fable review 22, C3-1: the stable's shaded slope came out as turf): both slopes said as shingles */
+      ...(roofs.length ? [`${roofs.length > 1 ? "Each roof" : "The roof"} is a pitched roof of old wooden shingles seen from above, with its ridge and courses of shingles, and fills exactly the shape the render shows, edge to edge: both slopes, the sunlit one and the shaded, darker one, are shingles from the ridge to the eaves, and it is never grass, ground, a garden or a floor, and no bigger or smaller than the render shows.`] : []),
       `There is NO other building anywhere in this picture: no walls, no floor, no rooms and no furniture${stacks.length ? "" : " and no chimney"}. Paint nothing${roofs.length ? " else" : ""} where the render shows plain ground.`,
       "Light: soft, even daylight from straight above.",
       "Style: rich painted textures; edges are made by colour and shadow, as in a gouache or oil painting, with no drawn lines and no black ink outlines. No grid lines, no text, no labels, no border, no frame."

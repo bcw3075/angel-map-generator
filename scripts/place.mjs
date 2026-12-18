@@ -412,7 +412,14 @@ export function roomInventory(floor, pad, { short = false } = {}) {
   /* short (0.4.0): the commonest floor is said once in the prompt (`mainFloor`), so an upper floor of eight bedrooms still fits */
   const main = short ? mainFloor(floor) : null;
   /* 0.8.3 (Fable review 15: an apron and a dress, and smocks with hats, painted lying loose on the floor): a thing hung on a wall is said so */
-  const lab = p => !short && kindOf(p).shape === "pegs" && !/\b(on|against) the wall\b|\bhung\b/.test(p.label) ? `${p.label}, hung flat against the wall` : p.label;
+  const lab0 = p => !short && kindOf(p).shape === "pegs" && !/\b(on|against) the wall\b|\bhung\b/.test(p.label) ? `${p.label}, hung flat against the wall` : p.label;
+  /* 0.9.0 (Fable review 22, C3-6: the armoury's spear rack painted free-standing and its armour stand a square and a half off its place):
+     a rack, a stand or a chest with its back to a wall says which wall */
+  const lab = p => { const l = lab0(p), r = !short && (p.kind === "rack" || p.kind === "statue" || p.kind === "chest") && !/\bagainst\b/.test(l) ? roomAt(floor, p.x + p.w / 2, p.y + p.h / 2) : null;
+    if (!r) return l;
+    const near = { left: Math.abs(p.x - r.x), right: Math.abs(r.x + r.w - p.x - p.w), top: Math.abs(p.y - r.y), bottom: Math.abs(r.y + r.h - p.y - p.h) };
+    const back = { w: "right", e: "left", n: "bottom", s: "top" }[p.face], side = back && near[back] < 0.35 ? back : Object.keys(near).find(k => near[k] < 0.35);
+    return side ? `${l}, against the ${side} wall` : l; };
   return floor.rooms.map(r => {
     const here = shown.filter(p => { const h = host(p); return h && roomAt(floor, h.x + h.w / 2, h.y + h.h / 2) === r; });
     let items = here.map(p => p.on ? `${p.label} on ${(byId.get(p.on)?.label ?? "a table").replace(/^an? /, "the ").replace(/ with .*/, "")}` : `${lab(p)}${at(p)}`);

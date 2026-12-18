@@ -1409,7 +1409,7 @@ t("si-3 a site's floor has one frame a building, none overlapping; each framed v
     if (f.id === "upper") { const rf = Rs.filter(R => R.roof); assert.ok(rf.length >= 1 && !y.roofs.length, tag); for (const R of rf) { const v = framed(p, f, R); assert.equal(v.floor.rooms.length, 0); assert.equal(v.floor.roofs.length, 1); assert.match(surroundPrompt(v.place, v.floor), /roof of/);
       /* 0.8.0 live: a roof frame's roof is never judged as bare grass (the repaint turned the stable's roof into lawn), and its words say it fills its outline, never as grass, and name no farm on another kind of site */
       const r0 = v.floor.roofs[0], sp = surroundPrompt(v.place, v.floor); assert.ok(!bareSquares(v.place, v.floor).some(q => q.x + 1 > r0.x - 1 && q.x < r0.x + r0.w + 1 && q.y + 1 > r0.y - 1 && q.y < r0.y + r0.h + 1), `${tag}: no bare square on the roof`);
-      assert.match(sp, /fills exactly the shape the render shows, edge to edge: it is never grass/); assert.doesNotMatch(sp, /farmyard|of a farm/); } }
+      assert.match(sp, /fills exactly the shape the render shows, edge to edge: both slopes, .*, and it is never grass/); assert.doesNotMatch(sp, /farmyard|of a farm/); } }
   }
 });
 t("si-4 frameAt: a 0.7.1 frame is frame 0 and the last; a site's list gives each frame over the last join", () => {
@@ -1747,6 +1747,8 @@ t("pa-14 the stairs' notice says which floor and by how much (u-22); a second tr
   assert.match(w, /on the top floor after 3 tries \(17 against a limit of 12\); try 2/);
   assert.equal(worstSide({ panels: [{ top: 3, bottom: 4, left: 2, right: 1 }, { top: 17, bottom: 2, left: 1, right: 1 }] }), 1);
   assert.ok(!/second try/.test(stairsPrompt({})) && /second try/.test(stairsPrompt({ attempt: 2 })));
+  /* 0.9.0 (C3-2, C3-3): a roof hatch's trapdoor shown open; every flight's steps are flat treads */
+  assert.ok(!/trapdoor/.test(stairsPrompt({})) && /trapdoor stands thrown open/.test(stairsPrompt({ hatch: true })) && /flat tread/.test(stairsPrompt({})));
 });
 t("pl-14 the big single pieces counted (a second anvil, 0.8.0 live); a roof's frame keeps its chimney (the miller's house)", () => {
   const sm = placeFromBrief({ kind: "smithy", size: "small", means: "humble", seed: 1, condition: "kept" });
@@ -1888,6 +1890,15 @@ t("cs-3 a castle is painted building by building unless asked one picture a floo
   for (const means of Object.keys(BMEANS)) { const sides = new Set([1, 2, 3, 4, 5, 6, 7, 8].map(seed => { const q = placeFromBrief({ kind: "castle", means, seed }); return q.buildings.find(b => b.id === "stable").box.x < q.cols / 2; })); assert.equal(sides.size, 2, means); }
   for (const f of one.floors) for (const R of framesOf(one, f)) { const v = framed(one, f, R); assert.ok(paintPrompt(v.place, forPainter(v.floor)).length <= 8000, `${f.id} ${R.bld}`); }
   assert.ok(paintPrompt(one, one.floors[0]).length <= 8000, "the whole ground floor's prompt");
+  /* Fable review 22 (C3-4): the stable's trough whole inside one ground frame (a piece cut by a frame's edge went unpainted) */
+  for (const means of Object.keys(BMEANS)) for (const seed of [1, 2, 3, 4]) { const q = placeFromBrief({ kind: "castle", means, seed }), tr = q.floors[0].pieces.find(p => p.kind === "trough");
+    assert.ok(tr && framesOf(q, q.floors[0]).some(R => tr.x >= R.x && tr.y >= R.y && tr.x + tr.w <= R.x + R.w && tr.y + tr.h <= R.y + R.h), `${means} ${seed}`); }
+  /* (C3-6) the armoury's racks, stand and chest say which wall they stand against; (C3-1, C3-5) both slopes of a roof; the gate's top is the walk */
+  const keepR = framesOf(both, both.floors[0]).find(R => R.bld === "keep"), kv = framed(both, both.floors[0], keepR), kp = paintPrompt(kv.place, forPainter(kv.floor));
+  assert.match(kp, /a tall rack of spears and halberds, against the (left|right|top|bottom) wall/);
+  const up = both.floors[1], roofR = framesOf(both, up).find(R => R.roof && !R.flat), gateR = framesOf(both, up).find(R => R.flat);
+  const rv = framed(both, up, roofR), gv = framed(both, up, gateR);
+  assert.match(surroundPrompt(rv.place, forPainter(rv.floor)), /both slopes/); assert.match(surroundPrompt(gv.place, forPainter(gv.floor)), /the very same walk/);
 });
 t("cs-4 (V82-2, MG-4) a painting refused by the hourly limit is asked again as it was: its building's frame and its edit kept", () => {
   const fixAsk = { src: "a.png", spots: [{ words: "x" }], missing: [] };
