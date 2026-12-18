@@ -83,7 +83,7 @@ async function buildDialog() {
       <label style="${row}">A crypt's way in <select name="entrance">${opt(ENTRANCES, L.entrance ?? "house")}</select></label>
       <label style="${row}">A mill's power <select name="power">${opt({ water: "A water wheel in a millrace", wind: "Wind (sails above the roof)" }, L.power ?? "water")}</select></label>
       <label style="${row}">A temple's faith <select name="faith"><option value="">None named</option>${faiths().map(f => `<option value="${foundry.utils.escapeHTML(f.id)}"${f.id === L.faith ? " selected" : ""}>${foundry.utils.escapeHTML(f.name)}</option>`).join("")}</select>${faiths().length ? "" : ` <span style="opacity:.7">(no faiths loaded yet)</span>`}</label>
-      <label style="${row}"><input type="checkbox" name="frames"${L.frames ? " checked" : ""}> A castle: paint its ground floor building by building (else one picture)</label>
+      <label style="${row}"><input type="checkbox" name="onepicture"${L.onepicture ? " checked" : ""}> A castle: paint each floor as one picture (else building by building)</label>
       <label style="${row}">Upper floors <select name="upper">${opt({ 0: "None", 1: "One upper floor", 2: "Two upper floors" }, String(L.upper ?? 0))}</select>
         <input type="checkbox" name="cellar"${L.cellar ? " checked" : ""}> A cellar</label>
       ${ss ? `<label style="${row}">Where it stands <select name="stand">${opt(STANDS, L.stand ?? "none")}</select></label>
@@ -95,13 +95,14 @@ async function buildDialog() {
   if (!data) return;
   const seed = Math.max(1, Math.round(Number(data.seed) || 1));
   const upper = Math.max(0, Math.min(2, Math.round(Number(data.upper) || 0))), cellar = !!data.cellar;
-  lastBrief = { kind: data.kind, size: data.size, means: data.means, condition: data.condition, entrance: data.entrance, seed, upper, cellar, paint: !!data.paint, frames: !!data.frames, words: String(data.words ?? ""), stand: ss && STANDS[data.stand] ? data.stand : (lastBrief.stand ?? "none"), power: data.power === "wind" ? "wind" : "water", faith: String(data.faith ?? "") };
+  lastBrief = { kind: data.kind, size: data.size, means: data.means, condition: data.condition, entrance: data.entrance, seed, upper, cellar, paint: !!data.paint, onepicture: !!data.onepicture, words: String(data.words ?? ""), stand: ss && STANDS[data.stand] ? data.stand : (lastBrief.stand ?? "none"), power: data.power === "wind" ? "wind" : "water", faith: String(data.faith ?? "") };
   const faith = faiths().find(f => f.id === data.faith);
   let place, what;
   if (String(data.kind).startsWith("fixed:")) { const b = BUILDINGS[data.kind.slice(6)] ?? BUILDINGS.smithy; place = b.make(seed); what = b.label.replace(/ \(.*\)$/, "");
     if (data.stand && data.stand !== "none") ui.notifications.info("The fixed test buildings stand nowhere in particular: the spot is only for a building from a brief."); }   /* review 0.5.2 #6 */
   else {
-    const brief = normalBrief({ kind: data.kind, size: data.size, means: data.means, condition: data.condition, entrance: data.entrance, seed, upper, cellar, power: data.power, frames: !!data.frames,
+    const brief = normalBrief({ kind: data.kind, size: data.size, means: data.means, condition: data.condition, entrance: data.entrance, seed, upper, cellar, power: data.power, frames: !data.onepicture,   /* Fable review 21: a castle is painted building by building unless the tick asks one picture a floor */
+     
       ...(faith ? { faith: faith.id, faithName: faith.name, faithLook: faith.look } : {}) });
     /* 0.7.0: say when the brief changed a choice that didn't fit (a crypt's state on a house, a ruin's upper floors) */
     if (brief.condition !== data.condition) ui.notifications.info(`"${CONDITIONS[data.condition]?.label}" doesn't fit a ${KINDS[brief.kind].label.toLowerCase()}: built as "${CONDITIONS[brief.condition].label}".`);

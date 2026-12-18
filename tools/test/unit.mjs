@@ -405,7 +405,8 @@ t("br-2 the same brief gives the same building; another layout number another", 
   assert.ok(others.some(o => o !== a), "another number changes something");
   assert.deepEqual(normalBrief({ kind: "fortress", size: "huge", seed: -3 }), { kind: "house", size: "medium", means: "humble", condition: "kept", seed: 1, upper: 0, cellar: false });
   /* 0.9.0: a castle is the small fort for now, two floors up, no cellar */
-  assert.deepEqual(normalBrief({ kind: "castle", size: "large", seed: 2 }), { kind: "castle", size: "small", means: "humble", condition: "kept", seed: 2, upper: 2, cellar: false });
+  assert.deepEqual(normalBrief({ kind: "castle", size: "large", seed: 2 }), { kind: "castle", size: "small", means: "humble", condition: "kept", seed: 2, upper: 2, cellar: false, frames: true });
+  assert.equal(normalBrief({ kind: "castle", seed: 2, onepicture: true }).frames, false, "one picture a floor when the tick asks (Fable review 21)");
 });
 t("br-3 rooms by purpose: zones, doors by privacy, the back door, windows on outside walls", () => {
   everyBrief(4, b => {
@@ -1872,8 +1873,8 @@ t("cs-2 the gate: a pair of leaves at the outer face, an open arch at the inner,
     const well = g.pieces.find(q => q.kind === "well"); assert.ok(well && well.x > I.x && well.y > I.y && well.x + well.w < I.x + I.w && well.y + well.h < I.y + I.h, `${seed}: the well`);
   }
 });
-t("cs-3 a castle's ground is one picture unless asked building by building; its upper levels are framed a building at a time and never frame the wall; every building has its culling floors", () => {
-  const one = placeFromBrief({ kind: "castle", means: "grand", seed: 2 }), both = placeFromBrief({ kind: "castle", means: "grand", seed: 2, frames: true });
+t("cs-3 a castle is painted building by building unless asked one picture a floor; its upper levels are framed a building at a time and never frame the wall; every building has its culling floors", () => {
+  const one = placeFromBrief({ kind: "castle", means: "grand", seed: 2, frames: false }), both = placeFromBrief({ kind: "castle", means: "grand", seed: 2 });   /* building by building is the default (Fable review 21) */
   assert.equal(framesOf(one, one.floors[0]).length, 0); assert.equal(framesOf(both, both.floors[0]).length, one.buildings.length);
   for (const f of one.floors.slice(1)) { const Rs = framesOf(one, f); assert.equal(Rs.length, one.buildings.length + 1, f.id); assert.ok(Rs.every(R => R.bld != null), f.id); assert.ok(Rs.some(R => R.bld === "gate" && R.flat && R.box), `${f.id}: the walk over the gate framed (C1-1)`); }
   assert.ok(paintCount(one).least < paintCount(both).least);

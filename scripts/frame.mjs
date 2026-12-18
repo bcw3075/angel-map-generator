@@ -112,7 +112,7 @@ export function framed(place, floor, R) {
     const own = x => x.bld === R.bld, wallToo = x => own(x) || (R.flat && (x.zone === "wall" || (x.bld == null && x.kind && x.a)));
     f.rooms = f.rooms.filter(wallToo); f.walls = f.walls.filter(wallToo); f.openings = f.openings.filter(own); f.lights = (f.lights ?? []).filter(own);
     /* a yard piece goes with the frame its middle is in, whoever's it is (frames never overlap, so it is painted once) */
-    f.pieces = f.pieces.filter(p => isYard(floor, p) ? insideH(R, p.x + p.w / 2, p.y + p.h / 2) : own(p));
+    f.pieces = f.pieces.filter(p => isYard(floor, p) || (R.flat && p.bld == null) ? insideH(R, p.x + p.w / 2, p.y + p.h / 2) : own(p));
     if (f.roofs) f.roofs = f.roofs.filter(own);
     /* 0.8.2 (0.8.0 live: the miller's house's chimney didn't show on its roof from the mill's upper floor): a roof's frame keeps the stacks
        of its building, rising through the roof as they do on the ground floor */
@@ -138,7 +138,10 @@ export function yardOnly(floor, R) {
   /* 0.8.0: `R` may be a list of frames (a site): the ground keeps what lies outside every one of them, and on an upper floor the roofs of
      the buildings with no floor at that height (none of them is in a frame) */
   const Rs = Array.isArray(R) ? R : [R], out = (x, y) => !Rs.some(q => (Array.isArray(R) ? insideH : inside)(q, x, y));
-  return { ...floor, rooms: [], walls: [], openings: [], lights: [], roofs: (floor.roofs ?? []).filter(r => Array.isArray(R) && out(r.x + r.w / 2, r.y + r.h / 2)),
+  /* 0.9.0 live (the fort painted building by building): a castle's curtain, gate passage and stair base belong to no building, so the
+     ground's own painting keeps them (they were left out, and the ward painted with no wall round it) */
+  const wall = floor.rooms.some(r => r.zone === "wall" && !r.bld);
+  return { ...floor, rooms: wall ? floor.rooms.filter(r => !r.bld) : [], walls: wall ? floor.walls.filter(w => !w.bld) : [], openings: wall ? floor.openings.filter(o => !o.bld) : [], lights: [], roofs: (floor.roofs ?? []).filter(r => Array.isArray(R) && out(r.x + r.w / 2, r.y + r.h / 2)),
     pieces: floor.pieces.filter(p => isYard(floor, p) && out(p.x + p.w / 2, p.y + p.h / 2)) };
 }
 
@@ -159,6 +162,7 @@ export function surroundPrompt(place, floor) {
       "Repaint this top-down render as a finished, realistic painted fantasy battle map, seen straight from above with no perspective and no tilt.",
       `It is the top of a stone curtain wall, seen from straight above: ${flat.map(r => r.label).join("; ")}. The wall top runs on unbroken from edge to edge of the render where it shows the wall's grey stone: level flagstones, the crenellated parapet along its outer edge exactly where the render shows it, and no steps, gap, hole, opening or passage anywhere on it.`,
       `Beside the wall, far below and a little darker, the ground: ${place.yard?.groundWords ?? "grass"} and dirt paths exactly where the render shows them.`,
+      ...(() => { const on = floor.pieces.filter(p => !p.stair && p.kind !== "stairwell"); return on.length ? [`On the wall top, each once and exactly where the render shows it: ${on.map(p => p.label).join("; ")}.`] : []; })(),
       "There is NO other building, roof, furniture or door anywhere in this picture.",
       "Light: soft, even daylight from straight above.",
       "Style: rich painted textures; edges are made by colour and shadow, as in a gouache or oil painting, with no drawn lines and no black ink outlines. No grid lines, no text, no labels, no border, no frame."
@@ -182,9 +186,12 @@ export function surroundPrompt(place, floor) {
   const sw = place.yard?.season ? (place.yard.groundWords && place.yard.ground !== "grass" ? SEASON_WORDS[place.yard.season].replace(/\bgrass\b/g, "growth") : SEASON_WORDS[place.yard.season]) : null;
   const season = sw ? ` The season is ${sw}.` : "";
   return [
-    "Repaint this top-down render of open ground as a finished, realistic painted fantasy battle map, seen straight from above with no perspective and no tilt.",
-    `It is only the ground: ${place.yard?.groundWords ?? "grass"}, with the dirt paths exactly where the render shows them${outside.length ? `, and ${outside.join(", ")}, each once where the render shows it` : ""}.${season}`,
-    "There is NO building anywhere in this picture: no walls, no floor, no roof, no ruins, no foundations, no fence and no stones in a line. Where the render shows plain grass, paint plain grass, with only small natural changes: a few wildflowers, a worn patch, a stone or two.",
+    `Repaint this top-down render of open ground${place.castle ? " round a walled fort" : ""} as a finished, realistic painted fantasy battle map, seen straight from above with no perspective and no tilt.`,
+    `It is only the ground: ${place.yard?.groundWords ?? "grass"}, with the dirt paths exactly where the render shows them${outside.length ? `, and ${outside.join(", ")}, each once where the render shows it${place.castle ? " and exactly the size it shows" : ""}` : ""}.${season}`,
+    ...(place.castle && floor.rooms.some(r => r.zone === "wall") ? [
+      `And the fort's curtain wall round the ward, ${place.castle.stone}, seen from straight above as its top: level flagstones with a crenellated parapet along its outer edge, filling exactly the grey band the render shows, never wider or narrower, with no steps on it; the gate passage through it where the render shows the gap, its floor worn flagstones (the game draws the gate's leaves: paint no gate or door); and the flight of stone steps against the wall's inner face, on its solid stone base, exactly where the render shows them.`,
+      `Inside the wall the ward is ${place.lived === false ? "rank grass and weeds over old trodden earth" : "trampled bare earth and worn, patchy grass"}, with no shrubs, bushes or trees. There is NO other building in this picture: where the render shows plain ground, inside or outside the wall, paint plain ground: no other walls, no roof, no floor, no shed, no fence and no foundations.`] : [
+    "There is NO building anywhere in this picture: no walls, no floor, no roof, no ruins, no foundations, no fence and no stones in a line. Where the render shows plain grass, paint plain grass, with only small natural changes: a few wildflowers, a worn patch, a stone or two."]),
     "Light: soft, even daylight from straight above.",
     "Style: rich painted textures; edges are made by colour and shadow, as in a gouache or oil painting, with no drawn lines and no black ink outlines. No grid lines, no text, no labels, no border, no frame."
   ].join("\n");

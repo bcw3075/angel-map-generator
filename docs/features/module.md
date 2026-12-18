@@ -13,7 +13,7 @@ The module itself: its setting, its hooks, the left-bar button and the API other
 - **Public repo** like the other mods (Rhea, 2026-12-06, 12:21 AM), so Foundry and the bridge's `module_swap` can download it without a login.
 - **0.1.0 builds one fixed test building** (the approved build cut): a smithy with the smith's home, not a tavern (Rhea: "I highly doubt I'll ever really need many taverns").
 
-- **0.9.0:** the dialog's tick "A castle: paint its ground floor building by building" (`frames`), kept with the last brief; before a build the notice says how many paintings it will take and roughly what they cost, and stays up when it is more than 15 (castle.md).
+- **0.9.0:** the dialog's tick "A castle: paint each floor as one picture (else building by building)" (`onepicture`; building by building, `frames`, is the default since Fable review 21), kept with the last brief; before a build the notice says how many paintings it will take and roughly what they cost, and stays up when it is more than 15 (castle.md).
 ## How it works
 - `init`: the world setting `paintSize` ("1K" or "2K"; shown), and `paintGrant` (hidden, an Object): the GM's override of the bridge's hourly painting limit, written only by a GM's press (paint.mjs); and `describeAsk` (hidden, an Object), the dialog's plain-words reading (describe.mjs).
 - `setup`: registers the `getSceneControlButtons` handler then, so it runs after every module's top-level handlers and finds Survey Sheet's `lythara` group when it is there (a top-level handler would run first: modules load in id order). Without that group it makes its own on the notes layer, with a plain Select tool active, so opening the group builds nothing.

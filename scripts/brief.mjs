@@ -243,7 +243,7 @@ export function normalBrief(b = {}) {
     if (K.upper) out.upper = Math.max(K.upper[0], Math.min(K.upper[1], out.upper));
     if (K.cellar === false) out.cellar = false;
     if (CONDITIONS[out.condition].ruin) out.upper = 0;
-    if (K.castle) { out.size = "small"; out.upper = 2; if (CONDITIONS[out.condition].ruin) out.condition = "abandoned"; if (b.frames === true || b.frames === "true" || b.frames === "on") out.frames = true; }
+    if (K.castle) { out.size = "small"; out.upper = 2; if (CONDITIONS[out.condition].ruin) out.condition = "abandoned"; out.frames = !(b.frames === false || b.frames === "false" || b.frames === "off" || b.onepicture === true || b.onepicture === "on"); }   /* Fable review 21: building by building unless one picture a floor is asked */
     if (K.power) out.power = b.power === "wind" ? "wind" : "water";
     /* the temple's faith: an id and its look, read in the dialog from the world's Faith list (never stored in this repo) */
     if (K.faith && b.faith) { out.faith = String(b.faith).slice(0, 80); out.faithName = String(b.faithName ?? "").slice(0, 80); out.faithLook = String(b.faithLook ?? "").slice(0, 600); }
@@ -716,7 +716,7 @@ function siteNames(brief) {
 function castleNames(brief) {
   const C = CONDITIONS[brief.condition], parts = (CASTLES[brief.size] ?? CASTLES.small).map(castlePartName);
   const list = `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`, kw = kindWordsOf(brief), words = `${brief.condition === "abandoned" ? "abandoned " : ""}${SIZES[brief.size].toLowerCase()} ${kw}`;
-  return { name: `${words[0].toUpperCase()}${words.slice(1)}: ${list} inside a curtain wall${brief.frames ? ", painted building by building" : ""} (layout ${brief.seed})`, kind: `${kw} (${list} in a walled ward with a gate and a wall walk)`, condition: C.words };
+  return { name: `${words[0].toUpperCase()}${words.slice(1)}: ${list} inside a curtain wall${brief.frames === false ? ", painted one picture a floor" : ""} (layout ${brief.seed})`, kind: `${kw} (${list} in a walled ward with a gate and a wall walk)`, condition: C.words };
 }
 
 /** A crypt's name and the painter's words (0.7.0). */

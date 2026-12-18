@@ -156,7 +156,9 @@ export function castleShell(brief, { buildOne, words }) {
     }
     /* Fable review 20 (C1-1): the wall's top over the gate passage, framed on its own on the levels above, so their pictures show the walk
        running across it and not the ground floor's open passage */
-    L.roofs.push({ x: gx, y: yi1, w: 2, h: T, label: `the wall's top over the gate passage, its ${ww} flags running straight across from one side of the wall to the other`, below: 1, bld: "gate", flat: true });
+    /* on the walk's own level the frame runs three squares either side, over the walk's braziers, bell and bolts by the gate, so they are painted */
+    const wide = L === t ? 3 : 0;
+    L.roofs.push({ x: gx - wide, y: yi1, w: 2 + 2 * wide, h: T, label: wide ? `the wall walk over and beside the gate passage, its ${ww} flags running straight along the wall` : `the wall's top over the gate passage, its ${ww} flags running straight across from one side of the wall to the other`, below: 1, bld: "gate", flat: true });
   }
   delete g.roofs;
   const place = { schema: 2, site: "castle", castle: { T, inner, outer, gate: { x: gx, y: yi1, w: 2, h: T }, stone: WALL_WORDS[brief.means] ?? WALL_WORDS.comfortable, leanTo: `the lean-tos' walls are ${{ humble: "timber", comfortable: "fieldstone", grand: "dressed stone" }[brief.means] ?? "fieldstone"}` }, id: `brief-castle-${brief.size}-${brief.means}-${brief.seed}`, name: words.name, kind: words.kind, condition: words.condition,
@@ -232,8 +234,12 @@ export function dressCastle(place, land = null) {
   if (st) {
     const side = st.x + st.w / 2 < cx ? 1 : -1, sx = side > 0 ? st.x + st.w + 1.2 : st.x - 1.2;
     put({ id: "yard-stable-trough", kind: "trough", label: worn("a long stone water trough by the stable", "a dry, cracked trough by the stable"), w: 0.8, h: 1.8, z: 2, color: "#6f6a62" }, grid(0.8, 1.8, sx, st.y + st.h - 2.5, 2.5));
-    put({ id: "yard-stable-muck", kind: "muck", label: worn("a muck heap beside the stable", "an old, grassed-over muck heap beside the stable"), w: 1.6, h: 1.4, z: 1.5, color: "#5a4632" }, grid(1.6, 1.4, sx + side * 0.6, st.y + 2, 2.5));
+    /* Fable review 21 (C2-4): the muck heap first in the open ground between the stable and the front wall, in its corner away from the doors,
+       so that ground reads as the ward's (Google walled it into a stable yard when it was empty) */
+    const stDoors = g.openings.filter(o => o.bld === "stable" && o.kind === "door").map(o => ({ x: Math.min(o.a[0], o.b[0]), y: Math.min(o.a[1], o.b[1]), w: Math.abs(o.a[0] - o.b[0]) || 0.01, h: (Math.abs(o.a[1] - o.b[1]) || 0) + 8 }));
+    put({ id: "yard-stable-muck", kind: "muck", label: worn("a muck heap beside the stable", "an old, grassed-over muck heap beside the stable"), w: 1.6, h: 1.4, z: 1.5, color: "#5a4632" }, [...(I.y + I.h - (st.y + st.h) >= 3 ? [st.x + 1, st.x + st.w - 1].flatMap(mx => grid(1.6, 1.4, mx, I.y + I.h - 1.2, 1.5)).filter(sp => !stDoors.some(z => overlap({ x: sp.x, y: sp.y, w: 1.6, h: 1.4 }, z, 0.3))) : []), ...grid(1.6, 1.4, sx + side * 0.6, st.y + 2, 2.5)]);
   }
+  if (!kept) { const gr = g.rooms.find(r => r.id === "gate"); if (gr) gr.label = "the gate passage through the curtain wall, its old drawbar lying rotted in the weeds by the leaves"; }   /* Fable review 21 (C2-16) */
   /* the torches: a post either side of the gate's inner arch, mirrored about the passage (Fable review 20, C1-13: one stood further out) */
   const torch = i => ({ id: `yard-gate-torch-${i}`, kind: "lanternpost", label: worn("a tall iron torch post by the gate, its torch burning", "a rusted iron torch post by the gate, its torch long burnt out"), w: 0.35, h: 0.35, z: 7, color: "#2e2e30", lit: kept });
   pair: for (const dy of [1.6, 1.2, 2, 2.5]) for (const dx of [0.85, 1.2, 1.6, 2]) {
@@ -246,7 +252,7 @@ export function dressCastle(place, land = null) {
      six squares or more from the well and three from any window or door */
   const well = g.pieces.find(p => p.kind === "well");
   const wins = g.openings.filter(o => o.kind === "window").map(o => [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2]);
-  const okPrivy = sp => (!well || Math.hypot(sp.x + 0.6 - well.x - 0.7, sp.y + 0.6 - well.y - 0.7) >= 6) && wins.every(([wx, wy]) => Math.hypot(sp.x + 0.6 - wx, sp.y + 0.6 - wy) >= 3)
+  const okPrivy = sp => (!well || Math.hypot(sp.x + 0.6 - well.x - 0.7, sp.y + 0.6 - well.y - 0.7) >= 6) && wins.every(([wx, wy]) => Math.hypot(sp.x + 0.6 - wx, sp.y + 0.6 - wy) >= 4)   /* Fable review 21 (C2-15): 3 or more from its nearest edge */
     && doors.every(d => Math.hypot(sp.x + 0.6 - d.x - 1, sp.y + 0.6 - d.y - 1) >= 3);
   const faceSpots = []; const m0 = 0.1;
   for (let x = I.x + m0; x + 1.2 <= I.x + I.w - m0; x += 0.5) faceSpots.push({ x, y: I.y + m0 });
@@ -254,18 +260,19 @@ export function dressCastle(place, land = null) {
   faceSpots.sort((a, b) => Math.min(a.x - I.x, I.x + I.w - a.x) + (a.y - I.y) - Math.min(b.x - I.x, I.x + I.w - b.x) - (b.y - I.y));
   const privy = { id: "yard-privy", kind: "privy", label: worn("the garrison's wooden privy hut against the curtain wall, a crescent cut in its door", "the garrison's rotted, leaning privy hut against the curtain wall"), w: 1.2, h: 1.2, z: 7, color: "#7a5636" };
   for (const sp of faceSpots.filter(okPrivy)) { const q = { ...privy, x: r3(sp.x), y: r3(sp.y) }; if (fits(q, 0)) { g.pieces.push(q); break; } }
-  /* Fable review 20 (C1-10): the walk is kept ready: iron braziers at its back corners and either side of the gate, a crate of crossbow
-     bolts by the stair's head, an alarm bell on its iron frame beside the walk over the gate */
+  /* Fable review 20 (C1-10): the walk is kept ready: iron braziers either side of the gate, a crate of crossbow
+     bolts, an alarm bell on its iron frame beside the walk over the gate */
   const t = place.floors.find(f => f.id === "top"), O = place.castle.outer, T = place.castle.T;
   if (t) {
     const bay = t.rooms.find(r => r.id === "walk-stair"), side = bay && bay.x > gcx ? 1 : -1;
     const add = (q, light) => { if (t.pieces.some(p => overlap(q, p, 0.2))) return; t.pieces.push(q); if (light && kept) t.lights.push({ kind: "brazier", fixture: q.id, x: r3(q.x + q.w / 2), y: r3(q.y + q.h / 2), bright: 20, dim: 40, color: "#ff9a40" }); };
     const braz = (id, x, y) => add({ id, kind: "brazier", label: worn("an iron brazier on the wall walk, burning", "a rusted iron brazier on the wall walk, cold and full of old ash"), x: r3(x), y: r3(y), w: 0.6, h: 0.6, z: 3, color: "#2e3033", lit: kept }, true);
-    const yIn = O.y + T - 0.75, yS = O.y + O.h - T + 0.15;
-    braz("walk-brazier-1", O.x + T + 0.3, yIn); braz("walk-brazier-2", O.x + O.w - T - 0.9, yIn);
-    braz("walk-brazier-3", G.x - 1.2, yS); braz("walk-brazier-4", G.x + G.w + 0.6, yS);
-    if (bay) add({ id: "walk-bolts", kind: "crate", label: worn("a lidded crate of crossbow bolts on the wall walk", "an empty, split crate on the wall walk"), x: r3(side > 0 ? bay.x + bay.w + 0.3 : bay.x - 1.1), y: r3(yS + 0.05), w: 0.8, h: 0.6, z: 1.5, color: "#6b4e30" });
-    add({ id: "walk-bell", kind: "alarmbell", label: worn("the fort's alarm bell, hung from a small iron frame on the wall walk beside the gate", "the fort's alarm bell, green with age, hung from a rusted iron frame on the wall walk beside the gate"), x: r3(side > 0 ? G.x - 2.2 : G.x + G.w + 1.6), y: r3(yS + 0.9), w: 0.6, h: 0.6, z: 6, color: "#5a5048" });
+    /* live 2026-12-18: the walk is painted only in the frame over the gate (castleShell), so everything on it stands there, by the gate */
+    /* Fable review 21 (C2-8): against the parapet (the walk's outer edge), so a square along its inner edge stays clear past the gate */
+    const yS = O.y + O.h - 0.75;
+    braz("walk-brazier-1", G.x - 1.2, yS); braz("walk-brazier-2", G.x + G.w + 0.6, yS);
+    add({ id: "walk-bolts", kind: "crate", label: worn("a lidded crate of crossbow bolts on the wall walk by the gate", "an empty, split crate on the wall walk"), x: r3(side > 0 ? G.x + G.w + 1.6 : G.x - 2.4), y: r3(yS + 0.05), w: 0.8, h: 0.6, z: 1.5, color: "#6b4e30" });
+    add({ id: "walk-bell", kind: "alarmbell", label: worn("the fort's alarm bell, hung from a small iron frame on the wall walk beside the gate", "the fort's alarm bell, green with age, hung from a rusted iron frame on the wall walk beside the gate"), x: r3(side > 0 ? G.x - 2.2 : G.x + G.w + 1.6), y: r3(yS), w: 0.6, h: 0.6, z: 6, color: "#5a5048" });
   }
   /* tied to a spot (0.5.2's rule): the land's ground and season, and its trees outside the wall only (the ground before the wall is kept
      clear, as a fort's is, a square past the curtain; none on the road) */
