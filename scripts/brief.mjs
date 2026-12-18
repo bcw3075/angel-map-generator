@@ -752,7 +752,7 @@ export function placeFromBrief(input, { land = null } = {}) {
   }
   /* 0.5.1: the yard round it (an abandoned one's pieces broken and overgrown, its lanterns dark); 0.5.2: tied to a spot, it matches
      Survey Sheet's read of the land there (`land`, the place's own size, centred on it) */
-  if (place.castle) dressCastle(place); else if (site) dressSite(place, land); else dressYard(place, land);
+  if (place.castle) dressCastle(place, land); else if (site) dressSite(place, land); else dressYard(place, land);
   return CONDITIONS[brief.condition].ruin ? ruinPlace(place, CONDITIONS[brief.condition].ruin, brief.seed) : place;
 }
 

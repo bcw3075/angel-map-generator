@@ -457,6 +457,11 @@ export function stairClear(p, floor) {
   return { x: Math.min(x, end.x), y: Math.min(y, end.y), w: Math.max(x + w, end.x + end.w) - Math.min(x, end.x), h: Math.max(y + h, end.y + end.h) - Math.min(y, end.y) };
 }
 export const PROMPT_MAX = 8000;   /* the bridge cuts a prompt at 8,000 characters */
+/** A list's identical lines said once, with how many (0.9.0: a castle's five stretches of wall top were five equal lines). */
+function sameOnce(lines) {
+  const n = new Map(); for (const l of lines) n.set(l, (n.get(l) ?? 0) + 1);
+  return [...n.entries()].map(([l, k]) => (k > 1 && l.startsWith("- ") ? `- ${count(k)} alike: ${l.slice(2)}` : l));
+}
 export function paintPrompt(place, floor = place.floors[0], opts = {}) {
   const long = promptText(place, floor, opts);
   return long.length <= PROMPT_MAX - 200 ? long : promptText(place, floor, { ...opts, short: true });
@@ -491,10 +496,13 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
   }
   const breachWords = Object.entries(breachBy).map(([k, n]) => { const [room, side] = k.split("|"); return `${count(n)} in the ${side} wall of ${room}`; });
   const stubWords = [...new Set(floor.openings.filter(o => o.kind === "stub").map(o => { const r = roomsOf(floor, o)[0]; return r ? `the ${sideOf(o, r)} wall of ${r.label}` : null; }).filter(Boolean))];
-  const wins = floor.openings.filter(o => o.kind === "window"), winWords = floor.rooms.map(r => {
-    const by = {}; for (const o of wins) if (roomsOf(floor, o)[0] === r) by[sideOf(o, r)] = (by[sideOf(o, r)] ?? 0) + 1;
+  /* 0.9.0: a castle's ground floor has both: the keep's arrow slits and the lean-tos' windows, each said as what it is */
+  const wordsOf = list => floor.rooms.map(r => {
+    const by = {}; for (const o of list) if (roomsOf(floor, o)[0] === r) by[sideOf(o, r)] = (by[sideOf(o, r)] ?? 0) + 1;
     const parts = Object.entries(by).map(([side, n]) => `${count(n)} in the ${side} wall`); return parts.length ? `${r.label}: ${parts.join(", ")}` : "";
   }).filter(Boolean);
+  const allWins = floor.openings.filter(o => o.kind === "window"), mixed = allWins.some(o => o.slit) && allWins.some(o => !o.slit);
+  const slitsOnly = mixed ? allWins.filter(o => o.slit) : [], wins = mixed ? allWins.filter(o => !o.slit) : allWins, winWords = wordsOf(wins);
   /* outside: the pieces outside every room, by the building's side they stand at */
   const bx0 = Math.min(...floor.rooms.map(r => r.x)), by0 = Math.min(...floor.rooms.map(r => r.y)), bx1 = Math.max(...floor.rooms.map(r => r.x + r.w)), by1 = Math.max(...floor.rooms.map(r => r.y + r.h));
   /* 0.5.1: the yard's pieces (yard.mjs) are said with where the render shows them, like the rooms' (several of one label as one entry);
@@ -511,7 +519,7 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
        that 2nd chimney"): each is said once, with its place, in the prompt's own Chimneys line (not in the yard's list, which on an upper floor
        is "far below"; review 0.6.1 #1), and by its wall only when it stands against one of this floor's walls (#2) */
     if (p.kind === "chimney") { const wall = cx <= bx0 + 0.3 || cx >= bx1 - 0.3 || cy <= by0 + 0.3 || cy >= by1 - 0.3; chimneys.push(`${p.label} (${at}${wall ? `, against the outside of the ${side} wall` : ""})`); continue; }
-    if (!p.id?.startsWith("yard-")) { grouped.set(Symbol(), `${p.label} against the outside of the building's ${side} wall`); continue; }
+    if (!p.id?.startsWith("yard-") && !place.castle) { grouped.set(Symbol(), `${p.label} against the outside of the building's ${side} wall`); continue; }   /* (a castle's ward pieces, its wall stair, by where they stand) */
     const g = grouped.get(p.label) ?? { kind: p, at: [] }; g.at.push(short ? `${x}%, ${y}%` : `${x}% across, ${y}% down`); grouped.set(p.label, g); }
   const laterLine = (floor.later ?? []).length ? `${short ? "Kept clear: plain bare floor, nothing on it" : "Kept clear (something is laid there later): plain bare floor with nothing at all standing or lying on it, no barrel, crate, sack, pot, stand or furniture"}: ${floor.later.map(b => stairClear(b, floor)).map(b => { const a = [Math.round(100 * (pad.ox + b.x) / pad.cols), Math.round(100 * (pad.oy + b.y) / pad.rows), Math.round(100 * (pad.ox + b.x + b.w) / pad.cols), Math.round(100 * (pad.oy + b.y + b.h) / pad.rows)]; return short ? `${a[0]}-${a[2]}%, ${a[1]}-${a[3]}%` : `${a[0]}% to ${a[2]}% across, ${a[1]}% to ${a[3]}% down`; }).join("; ")}.` : null;
   const outside = [...grouped.entries()].map(([k, v]) => typeof k === "symbol" ? v
@@ -526,7 +534,9 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
   const out = floor.outside ?? "yard", up = out === "below", rock = out === "rock", under = out === "earth" || rock, ruin = floor.ruin, storeys = Math.max(1, Math.round((floor.elev ?? 10) / 10));
   /* 0.8.0 (Fable review 1): a guard tower's top is its open roof, walled by a crenellated parapet, not a floor with the roof taken off */
   const roofTop = floor.rooms.some(r => r.purpose === "rooftop");
-  const which = roofTop ? `the open flat roof of a ${place.kind}, seen from above: stone flags walled all round by a crenellated stone parapet, chest high, its merlons and gaps along every edge`
+  /* 0.9.0: a castle's floors above the ground are the curtain wall's top with the keep's storey or roof, not one building's */
+  const which = place.castle && up ? (roofTop ? `the wall walk of ${/^[aeiou]/i.test(place.kind) ? "an" : "a"} ${place.kind}, ${storeys * 10} feet up, seen from above: the walk's stone flags along the top of the curtain wall, a crenellated parapet on its outer edge and an open drop into the ward on its inner edge, and the keep's open roof walled by its own crenellated parapet` : `${/^[aeiou]/i.test(place.kind) ? "an" : "a"} ${place.kind} ${storeys * 10} feet up, seen from above: the keep's ${(floor.name ?? "upper floor").toLowerCase()} with its roof taken off, and the top of the solid curtain wall`)
+    : roofTop ? `the open flat roof of a ${place.kind}, seen from above: stone flags walled all round by a crenellated stone parapet, chest high, its merlons and gaps along every edge`
     : up ? `the ${(floor.name ?? "upper floor").toLowerCase()} of a ${place.kind}, seen from above with the roof taken off`
     : rock ? `a ${place.kind}: the crypt itself, underground, cut into solid rock and seen from above with the rock and earth above it taken off`
     : under ? `the cellar of a ${place.kind}, seen from above with the floor above taken off` : ruin ? `the ruin of a ${place.kind}, seen from above` : `a ${place.kind}`;
@@ -544,7 +554,7 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
   return [
     `Repaint this top-down render of ${which} (${place.condition ?? "lived in"}) as a finished, realistic painted fantasy battle map, seen straight from above with no perspective and no tilt.`,
     "Keep the exact layout: every wall, doorway, window and piece stays exactly where it is, at the same size and shape. Straight things stay straight. Stone stays stone and wood stays wood.",
-    `WALL THICKNESS IS FIXED: every wall stays exactly as thin as the light grey band in the render. Do not thicken any wall and add no stone footing, ledge or skirting inside or outside it; the floor runs right up to the wall's band. ${rock ? "Walls are dressed grey stone blocks, old and cold, painted inside that band only." : ruin ? "Walls are weathered fieldstone, their timber long rotted away, painted inside that band only; the standing walls are broken off at the top, ragged, with moss and creepers." : roofTop ? "The parapet is dressed grey stone, crenellated, painted inside that band only." : "Walls are fieldstone with timber, painted inside that band only."}`,
+    `WALL THICKNESS IS FIXED: every wall stays exactly as thin as the light grey band in the render. Do not thicken any wall and add no stone footing, ledge or skirting inside or outside it; the floor runs right up to the wall's band. ${rock ? "Walls are dressed grey stone blocks, old and cold, painted inside that band only." : ruin ? "Walls are weathered fieldstone, their timber long rotted away, painted inside that band only; the standing walls are broken off at the top, ragged, with moss and creepers." : roofTop ? "The parapet is dressed grey stone, crenellated, painted inside that band only." : place.castle ? "The curtain wall and the keep's walls are grey cut stone; the lean-tos' walls are fieldstone; each painted inside its band only." : "Walls are fieldstone with timber, painted inside that band only."}`,
     /* 0.8.0: a big floor's long lists said by where the render shows them, in the short prompt (a great manor's top floor of nine bedrooms
        went past the bridge's 8,000 characters) */
     ...(doorWords.length ? [`Doorways (${count(doorWords.length)}): ${short && doorWords.length > 6 ? "each exactly where the render shows a pair of timber posts in a wall" : doorWords.join("; ")}.`] : []),
@@ -556,12 +566,13 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     doorWords.length ? `The game draws its own door leaf in every doorway, so paint NO door anywhere: each doorway is an empty gap exactly one floor square wide (a double doorway two), from post to post: the two timber posts in the render mark its ends and the wall runs right up to them. Never paint a doorway wider. A worn stone threshold crosses the wall's thickness and the floor runs through it. Nothing in or around a doorway: no door leaf, open or shut${up || under ? "." : ", and no porch, step or awning; the path outside runs right up to the threshold."}`
       : "There are no doors anywhere: paint no door leaf, open or shut, in any doorway, archway or breach.",
     /* 0.8.0 (Fable review 1): a guard tower's are arrow slits, not windows */
+    ...(slitsOnly.length ? [`Arrow slits (${count(slitsOnly.length)}, each a narrow vertical slit through the thick stone wall, splayed wider on the inside, no frame and no glass): ${wordsOf(slitsOnly).join("; ")}.`] : []),
     wins.length && wins.every(o => o.slit) ? `Arrow slits (${count(wins.length)}, each a narrow vertical slit through the thick stone wall, splayed wider on the inside, no frame and no glass; no windows anywhere): ${short && winWords.length > 6 ? "each exactly where the render shows one in an outside wall" : winWords.join("; ")}.`
     : wins.length ? `Windows (${count(wins.length)}, each one square wide, ${ruin ? "an empty hole in the wall with no frame and no glass left" : "a wooden frame with glass"}, in the outside walls only): ${short && winWords.length > 6 ? "each exactly where the render shows a window frame in an outside wall, and nowhere else" : winWords.join("; ")}.` : roofTop ? "Windows: none; the parapet has only its crenels (the gaps between merlons)." : "Windows: none on this floor; paint none.",
     /* 0.8.0 (Fable review 1): an upper floor laid on the ground floor's painting kept the ground floor's door gaps in its walls */
     ...(up && !roofTop ? ["The walls on this floor are solid and unbroken everywhere except at the doorways and windows listed here: the floor below's outside doorways are not on this floor, so paint no gap, door or threshold in an outside wall where none is listed."] : []),
     `The rooms and everything standing in them, each with the centre of where the render already shows it (percent of the picture from the left edge and from the top edge${short ? ", written (across, down)" : ""}). ${short ? `Every floor is ${FLOOR_WORDS[mainFloor(floor)] ?? mainFloor(floor)} unless a room says otherwise. ` : ""}This is the whole list. Paint each piece once, over its shape in the render, and nowhere else:`,
-    ...roomLines,
+    ...sameOnce(roomLines),
     ...tails,
     outsideLine,
     ...(chimneyLine ? [chimneyLine] : []),

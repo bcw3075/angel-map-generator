@@ -10,6 +10,7 @@ import { carryChimneys, stairPieces, flight, boxOf, FLOOR_NAMES } from "./floors
 import { outbuildingShell, OUTBUILDINGS, moveInto, boxOf2, GAP } from "./site.mjs";
 import { kindOf } from "./catalog.mjs";
 import { useZones } from "./place.mjs";
+import { landFits, landSpot, landTrees, groundOfLand, seasonOfLand } from "./yard.mjs";
 
 /** The curtain wall's thickness in squares (10 ft: the design's stone castle). */
 export const CURTAIN_T = 2;
@@ -69,6 +70,8 @@ export function castleShell(brief, { buildOne, words }) {
     if (part.kind) built[part.id] = buildOne({ kind: part.kind, size: part.size, means: brief.means, condition: brief.condition, seed: brief.seed + i * 101, upper: 2, cellar: false, alone: true, blind: blindOf(part) });
     else { const sh = outbuildingShell(part.out, part.size, brief.means, part.along, brief.seed + i * 101, { loft: false, blind: blindOf(part) });
       built[part.id] = carryChimneys(furnish({ ...sh, id: `out-${part.out}-${part.size}-${brief.means}`, brief: { kind: part.out, means: brief.means, site: "castle" } }, { seed: brief.seed + i * 101 })); }
+    /* a tower built as the keep is called the keep in its rooms' and pieces' words ("the keep's store", "the keep's stone chimney") */
+    if (part.at === "keep") for (const f of built[part.id].floors) for (const x of [...f.rooms, ...f.pieces, ...(f.openings ?? [])]) if (typeof x.label === "string") x.label = x.label.replace(/\btower's\b/g, "keep's").replace(/\bthe tower\b/g, "the keep");
   }
   const box = Object.fromEntries(parts.map(p => [p.id, boxOf2(built[p.id].floors.find(f => f.id === "ground"))]));
   /* 2. the ward: the corner building and the gate-side lean-to in a column against one side wall (GAP between them), the keep against the
@@ -115,7 +118,7 @@ export function castleShell(brief, { buildOne, words }) {
   g.walls.push(...gWalls);
   /* the gate's two leaves at the outer face, opening inward (place.mjs `foundryWalls`); an empty arch at the inner face */
   const leaf = brief.means === "humble" ? "a heavy timber gate leaf" : "an iron-bound oak gate leaf";
-  for (const k of [0, 1]) g.openings.push({ kind: "door", a: [gx + k, Y1], b: [gx + k + 1, Y1], front: true, pair: "gate", label: `${leaf}, one of the pair of the fort's gate` });
+  for (const k of [0, 1]) g.openings.push({ kind: "door", a: [gx + k, Y1], b: [gx + k + 1, Y1], front: true, pair: "gate", label: "the fort's gateway through the curtain wall", leaf });
   g.openings.push({ kind: "gap", a: [gx, yi1], b: [gx + 2, yi1], label: "the inner arch of the gate passage, open to the ward" });
   /* the stair to the walk: two flights of stone steps against the front wall's inner face on the side away from the gate-side lean-to,
      GATE_CLEAR squares from the gate passage, the first to a landing a storey up, the second on to the walk */
@@ -200,7 +203,8 @@ export function castlePaths(place) {
 /** Dresses the ward (the ground floor only): a well in the open ward, a trough and a muck heap by the stable, a pair of torches on posts
     inside the gate (lit when lived in). Each piece is kept clear of the buildings and a square round them, the wall and the square along
     its inner face, the paths, the stair and the squares before every door; a piece that fits nowhere is left out. */
-export function dressCastle(place) {
+export function dressCastle(place, land = null) {
+  landFits(place, land);
   const g = place.floors[0], kept = place.lived ?? true, worn = (a, b) => (kept ? a : b), I = place.castle.inner, G = place.castle.gate;
   const boxes = place.buildings.map(b => b.box), doors = doorSquares(place).map(d => ({ x: d.sq[0] - 0.5, y: d.sq[1] - 0.5, w: 2, h: 2 }));
   const fits = r => r.x >= I.x + 1 && r.y >= I.y + 1 && r.x + r.w <= I.x + I.w - 1 && r.y + r.h <= I.y + I.h - 1 && !boxes.some(b => overlap(r, b, 0.6))
@@ -221,6 +225,16 @@ export function dressCastle(place) {
   for (const [i, x] of [[1, G.x - 1.2], [2, G.x + G.w + 0.85]]) {
     const q = put({ id: `yard-gate-torch-${i}`, kind: "lanternpost", label: worn("a tall iron torch post by the gate, its torch burning", "a rusted iron torch post by the gate, its torch long burnt out"), w: 0.35, h: 0.35, z: 7, color: "#2e2e30", lit: kept }, grid(0.35, 0.35, x + 0.17, G.y - 1.6, 1));
     if (q && kept) g.lights.push({ kind: "lantern", fixture: q.id, x: r3(q.x + q.w / 2), y: r3(q.y + q.h / 2), bright: 20, dim: 40, color: "#ffb060" });
+  }
+  /* tied to a spot (0.5.2's rule): the land's ground and season, and its trees outside the wall only (the ground before the wall is kept
+     clear, as a fort's is, a square past the curtain; none on the road) */
+  if (land) {
+    const ground = groundOfLand(land, g), season = seasonOfLand(land.season, ground.main), O = place.castle.outer;
+    const clear = { x: O.x - 1, y: O.y - 1, w: O.w + 2, h: O.h + 2 };
+    const fitsTree = q => q.x >= 0.2 && q.y >= 0.2 && q.x + q.w <= place.cols - 0.2 && q.y + q.h <= place.rows - 0.2 && !overlap(q, clear, 0.05)
+      && !place.yard.paths.some(p => overlap(q, p, 0.05)) && !g.pieces.some(p => overlap(q, p, 0.05));
+    g.pieces.push(...landTrees(land, season, fitsTree));
+    landSpot(place, land, ground, season);
   }
   return place;
 }

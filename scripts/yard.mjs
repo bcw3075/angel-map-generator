@@ -82,7 +82,7 @@ const TREE_COLOR = { oak: "#56642f", beech: "#6e7a36", birch: "#8a9a45", willow:
     before every door and the yard's other pieces, and inside the map. A crown wider than the yard is drawn smaller (three squares across at
     most: the yard is three squares deep), and the painter is told its true size. Biggest first; at most MAX_TREES. */
 export const MAX_TREES = 8;
-function landTrees(land, season, fitsTree) {
+export function landTrees(land, season, fitsTree) {
   const out = [];
   for (const t of [...land.trees].sort((a, c) => c.crown - a.crown)) {
     if (out.length >= MAX_TREES) break;

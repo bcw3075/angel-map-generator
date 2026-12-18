@@ -386,6 +386,9 @@ t("br-1 every brief makes a sound, furnished building (8 layout numbers each)", 
       const Rs = framesOf(p, f);
       assert.ok(surroundPrompt(p, yardOnly(f, Rs)).length <= 8000, `${tag}: the ground's prompt fits`);
       for (const R of Rs) { const v = framed(p, f, R); assert.ok(R.w <= 30 && R.h <= 30, `${tag}: frame ${R.w} x ${R.h}`); assert.ok(paintPrompt(v.place, forPainter(v.floor)).length <= 8000, `${tag}: ${R.bld}'s prompt fits the bridge's 8,000 characters`); }
+    } else if (BKINDS[b.kind].castle) {   /* 0.9.0: a castle is painted a picture a floor (frames: cs-3); a small fort about 36 by 32 (the design), up to 44 */
+      assert.ok(p.floors.every(g => paintPrompt(p, forPainter(g)).length <= 8000), `${tag}: every floor's prompt fits the bridge's 8,000 characters`);
+      assert.ok(p.cols <= 44 && p.rows <= 44, `${tag}: ${p.cols} x ${p.rows}`);
     } else {
       assert.ok(paintPrompt(p).length <= 8000, `${tag}: the prompt fits the bridge's 8,000 characters`);
       assert.ok(p.cols <= 30 && p.rows <= 30, `${tag}: ${p.cols} x ${p.rows}`);
@@ -400,7 +403,9 @@ t("br-2 the same brief gives the same building; another layout number another", 
   assert.equal(JSON.stringify(placeFromBrief(b)), JSON.stringify(placeFromBrief({ ...b })));
   const a = JSON.stringify(placeFromBrief(b).floors[0]), others = [5, 6, 7].map(seed => JSON.stringify(placeFromBrief({ ...b, seed }).floors[0]));
   assert.ok(others.some(o => o !== a), "another number changes something");
-  assert.deepEqual(normalBrief({ kind: "castle", size: "huge", seed: -3 }), { kind: "house", size: "medium", means: "humble", condition: "kept", seed: 1, upper: 0, cellar: false });
+  assert.deepEqual(normalBrief({ kind: "fortress", size: "huge", seed: -3 }), { kind: "house", size: "medium", means: "humble", condition: "kept", seed: 1, upper: 0, cellar: false });
+  /* 0.9.0: a castle is the small fort for now, two floors up, no cellar */
+  assert.deepEqual(normalBrief({ kind: "castle", size: "large", seed: 2 }), { kind: "castle", size: "small", means: "humble", condition: "kept", seed: 2, upper: 2, cellar: false });
 });
 t("br-3 rooms by purpose: zones, doors by privacy, the back door, windows on outside walls", () => {
   everyBrief(4, b => {
@@ -415,7 +420,7 @@ t("br-3 rooms by purpose: zones, doors by privacy, the back door, windows on out
       if (entryId && (!p.buildings || r.bld === p.buildings[0].id)) assert.equal(out.filter(o => o.front).length > 0, r.purpose === entryId, `${tag}: only the ${entryId} has a front door (${r.label})`);
       if (r.purpose === "bedroom") { assert.equal(inside.length, 1, `${tag}: ${r.label} is a dead end`); assert.equal(out.length, 0, `${tag}: no outside door into ${r.label}`);
         assert.ok(roomsOf(inside[0]).every(q => q === r || q.zone !== "private"), `${tag}: ${r.label} isn't reached through another bedroom`); }
-      if (r.purpose === "store") assert.equal(inside.length, 1, `${tag}: ${r.label} is a dead end`);
+      if (r.purpose === "store" && !(p.buildings && f.rooms.filter(q => q.bld === r.bld).length === 1)) assert.equal(inside.length, 1, `${tag}: ${r.label} is a dead end`);   /* (0.9.0: a castle's storehouse is a building of one room, its door outside) */
     }
     /* a shop's or smithy's front door is a pair of leaves */
     for (const r of f.rooms.filter(r => r.purpose === "shop" || r.purpose === "smithy")) assert.equal(doors.filter(o => o.front && roomsOf(o)[0] === r).length, 2, `${tag}: ${r.label}'s double door`);
@@ -837,7 +842,7 @@ t("yd-5 a yard on a spot: the land's ground, trees, edge planting and season; no
     const b = { x: Math.min(...g.rooms.map(r => r.x)), y: Math.min(...g.rooms.map(r => r.y)) }; b.w = Math.max(...g.rooms.map(r => r.x + r.w)) - b.x; b.h = Math.max(...g.rooms.map(r => r.y + r.h)) - b.y;
     /* 0.8.0: a site's yard is its main building's; no crown over any of its buildings, the square before each building's doors kept */
     const boxes = p.site ? p.buildings.map(x => x.box) : [b], mk = p.site ? p.buildings.find(x => x.main).kind.split(" ").pop().replace("farmhouse", "house") : kind;
-    assert.ok(rest.some(q => [BY_DOOR[mk]].flat().includes(q.kind)), `${tag}: something by the front door (${mk})`);
+    if (!p.castle) assert.ok(rest.some(q => [BY_DOOR[mk]].flat().includes(q.kind)), `${tag}: something by the front door (${mk})`);   /* a castle's ward pieces: cs-2 */
     assert.ok(trees.length <= MAX_TREES, `${tag}: at most ${MAX_TREES} trees`);
     if (!o.trees) assert.equal(trees.length, 0, `${tag}: no trees where the land has none`);
     treesSeen += trees.length;
@@ -852,7 +857,8 @@ t("yd-5 a yard on a spot: the land's ground, trees, edge planting and season; no
       if (src.dead) assert.ok(/dead/.test(q.label), `${tag}: a dead tree said so`);
     }
     for (const d of g.openings.filter(x => x.kind === "door")) { /* the squares before an outside door stay open */
-      const b = p.site ? p.buildings.find(x => x.id === d.bld).box : boxes[0];
+      const b = p.site ? p.buildings.find(x => x.id === d.bld)?.box : boxes[0];
+      if (!b) continue;   /* a castle's gate leaves: the road (cs-2) */
       const [x0, y0] = d.a, [x1, y1] = d.b, sq = y0 === y1 ? { x: Math.min(x0, x1), y: y0 === b.y ? y0 - 1 : y0 } : { x: x0 === b.x ? x0 - 1 : x0, y: Math.min(y0, y1) };
       if (sq.x >= b.x && sq.x < b.x + b.w && sq.y >= b.y && sq.y < b.y + b.h) continue;
       for (const q of trees) assert.ok(!ov(q, { x: sq.x, y: sq.y, w: 1, h: 1 }), `${tag}: ${q.id} off the square before a door`);

@@ -15,6 +15,7 @@ The Foundry writer: a place becomes a scene with its walls, doors, windows, ligh
 - **0.8.2:** a lone building's upper floor framed by `upperFrameOf` (`R.up`) takes the ground floor's finished painting as its surround, as a site's upper floor does, so no yard is painted again (frame.md).
 
 - **0.8.3:** the paint ask's `look` is the count's words (`countPrompt`, check.md) instead of the free look's; the bridge passes it on unchanged.
+- **0.9.0, castles** (the levels test, 2026-12-18): each level of a castle lists the levels below it in `visibility.levels`, and each of castle.mjs `cullingFloors` becomes a Region with a `defineSurface` behaviour that culls but doesn't block sight (castle.md); the ask keeps its fix words (`fixAsk`) so a refused painting can be asked again.
 ## How it works
 - `buildPlace` checks `problems`, photographs the floor (nothing is made if that fails), creates the scene (100 px squares, 5 ft, token vision, fog, global light up to half dark) in the "Angel's Map Generator" folder with the model on its flag `place`, uploads the photograph, creates the walls and lights (each flagged `gen` with the floor id and `part`), and sets the level's picture last of the documents so every client redraws once; if anything up to there fails, the scene is deleted again. Only then, with the scene whole, does it ask for a painting and view the scene (a failure there leaves the scene standing).
 - The photograph is padded to the image model's ratio; `pad` is kept on the floor's flag (`floors.<id>.pad`) for the crop after painting.
