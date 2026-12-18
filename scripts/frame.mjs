@@ -207,3 +207,16 @@ export function frameAt(fl, fi = 0) {
   if (!e) return null;
   return { ...f, ...e, fi, count: L.length, last: fi === L.length - 1, surround: fi === 0 ? f.surround : f.base };
 }
+
+/** 0.9.0 (the castles design: "the Build dialog says before it starts how many paintings the place needs"): the paintings a build asks
+    for, { least, most }: each floor's one picture, or its ground (on a framed ground floor) and one a frame; each flight's close-ups; at
+    most one repaint of each floor or frame and three tries of a flight. */
+export function paintCount(place) {
+  let least = 0, most = 0;
+  for (const f of place.floors) {
+    const Rs = framesOf(place, f), ground = Rs.length && (f.outside ?? "yard") !== "below" ? 1 : 0;
+    const n = Rs.length || 1; least += n + ground; most += 2 * n + ground;
+  }
+  const st = (place.stairs ?? []).length; least += st; most += 3 * st;
+  return { least, most };
+}

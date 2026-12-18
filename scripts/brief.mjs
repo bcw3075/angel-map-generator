@@ -826,7 +826,7 @@ export function spoiled(text) {
 /** What a shell from a brief breaks beyond place.mjs `problems`, in plain words: the brief's own rules (design, "The shell from a brief"). */
 export function briefProblems(place) {
   /* 0.8.0: a site's buildings each keep their own rules (a back door for three rooms or more is the farmhouse's, not the farm's) */
-  const split = f => (place.site ? (place.buildings ?? []).map(b => ({ ...f, noBack: BUILDINGS[b.kind]?.backDoor === false, rooms: f.rooms.filter(r => r.bld === b.id), openings: f.openings.filter(o => o.bld === b.id), _b: b.id })).filter(x => x.rooms.length) : [{ ...f, noBack: BUILDINGS[place.brief?.kind]?.backDoor === false }]);
+  const split = f => (place.site ? (place.buildings ?? []).map(b => ({ ...f, noBack: BUILDINGS[b.type ?? b.kind]?.backDoor === false, rooms: f.rooms.filter(r => r.bld === b.id), openings: f.openings.filter(o => o.bld === b.id), _b: b.id })).filter(x => x.rooms.length) : [{ ...f, noBack: BUILDINGS[place.brief?.kind]?.backDoor === false }]);
   return place.floors.flatMap(f => split(f).flatMap(x => floorProblems(x).map(b => `${place.floors.length > 1 ? `${f.name}: ` : ""}${x._b ? `${x._b}: ` : ""}${b}`)));
 }
 function floorProblems(f) {

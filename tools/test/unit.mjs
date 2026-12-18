@@ -21,6 +21,9 @@ import { RUIN, ruinSummary } from "../../scripts/ruin.mjs";
 import { ENTRANCES, COLD_LIGHT, wayDown } from "../../scripts/crypt.mjs";
 import { frameOf, framesOf, frameAt, framed, yardOnly, isYard, surroundPrompt, FRAME_SHARE, ROCK_MARGIN, matchTone } from "../../scripts/frame.mjs";
 import { GAP, SITE_MARGIN, SITES, sitePaths } from "../../scripts/site.mjs";
+import { CASTLES, CURTAIN_T, GATE_CLEAR, cullingFloors } from "../../scripts/castle.mjs";
+import { retryArgs } from "../../scripts/paint.mjs";
+import { paintCount } from "../../scripts/frame.mjs";
 import { SHEET2, sheetOf } from "../../scripts/stairs.mjs";
 import { stubSquares } from "../../scripts/fight.mjs";
 import { CONDITIONS as BCONDS } from "../../scripts/brief.mjs";
@@ -781,7 +784,7 @@ t("cl-4 a Foundry light finds its model light", () => {
 const BY_DOOR = { house: "seat", shop: "lanternpost", smithy: "trough", inn: "rail", manor: "flowers", watermill: "sack", windmill: "sack", temple: ["seat", "bellpost"], tower: "barrel" };
 t("yd-1 every brief's yard: something by the front door, planting, nothing on a path, before a door, in the building or off the map", () => {
   const ov = (a, b) => a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01;
-  for (const kind of BUILD_KINDS) for (const size of Object.keys(BSIZES)) for (const means of Object.keys(BMEANS)) for (const condition of ["kept", "abandoned"]) for (let seed = 1; seed <= 4; seed++) {
+  for (const kind of BUILD_KINDS.filter(k => !BKINDS[k].castle)) for (const size of Object.keys(BSIZES)) for (const means of Object.keys(BMEANS)) for (const condition of ["kept", "abandoned"]) for (let seed = 1; seed <= 4; seed++) {   /* (a castle's ward: cs-2) */
     const p = placeFromBrief({ kind, size, means, condition, seed }), g = p.floors[0], tag = `${kind} ${size} ${means} ${condition} ${seed}`;
     const yard = g.pieces.filter(q => q.id?.startsWith("yard-")), b = { x: Math.min(...g.rooms.map(r => r.x)), y: Math.min(...g.rooms.map(r => r.y)) };
     b.w = Math.max(...g.rooms.map(r => r.x + r.w)) - b.x; b.h = Math.max(...g.rooms.map(r => r.y + r.h)) - b.y;
@@ -978,7 +981,7 @@ t("fi-5 every brief, with floors: no door (or archway or breach, 0.7.0)'s square
       const seen = new Set(start.map(q => q.join(","))), queue = [...start];
       while (queue.length) { const [x, y] = queue.shift(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = `${nx},${ny}`;
         if (seen.has(k) || !inRoom(nx, ny) || blockedAt(f, nx + 0.5, ny + 0.5) || crosses(x + 0.5, y + 0.5, nx + 0.5, ny + 0.5)) continue; seen.add(k); queue.push([nx, ny]); } }
-      for (const r of f.rooms) for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) if (!blockedAt(f, x + 0.5, y + 0.5)) assert.ok(seen.has(`${x},${y}`), `${tag}: square ${x},${y} (${r.purpose}) can't be reached`);
+      for (const r of f.rooms.filter(r => !r.solid)) for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) if (!blockedAt(f, x + 0.5, y + 0.5)) assert.ok(seen.has(`${x},${y}`), `${tag}: square ${x},${y} (${r.purpose}) can't be reached`);
       n++;
     } } });
   assert.ok(n > 300, `${n} floors`);
@@ -1831,4 +1834,55 @@ t("rv-4 every chimney on an upper floor has a stack under it on each floor below
       assert.equal(up.pieces.filter(q => q.kind === "hearth" && q.x + q.w / 2 >= m.x && q.x + q.w / 2 <= m.x + m.w && q.y + q.h / 2 >= m.y && q.y + q.h / 2 <= m.y + m.h).length, 1, `${size} ${means} ${seed}: the master's one fire`); }
   }
 });
+/* ---------- 0.9.0: castles (castle.mjs) ---------- */
+t("cs-1 every small fort is sound: every floor passes the checks, every room but the wall's stone is reached, the walk is one ring with the stair's bay", () => {
+  for (const means of Object.keys(BMEANS)) for (const condition of ["kept", "worn", "abandoned"]) for (let seed = 1; seed <= 8; seed++) {
+    const p = placeFromBrief({ kind: "castle", means, condition, seed }), tag = `${means} ${condition} ${seed}`;
+    assert.equal(p.site, "castle", tag); assert.deepEqual(p.floors.map(f => f.id), ["ground", "upper", "top"], tag);
+    for (const f of p.floors) assert.deepEqual(problems(p, f), [], `${tag} ${f.id}`);
+    const top = p.floors[2], walk = top.rooms.filter(r => r.purpose === "walk");
+    assert.equal(walk.length, 5, `${tag}: four stretches and the stair's bay`);
+    /* the walk's outer edge is a parapet all round; its inner edge drops (an edge wall), except where the keep's own parapet stands */
+    const O = p.castle.outer; for (const w of top.walls.filter(w => !w.bld && [w.a, w.b].every(q => q[0] === O.x || q[0] === O.x + O.w || q[1] === O.y || q[1] === O.y + O.h))) assert.equal(w.kind, "parapet", tag);
+    assert.ok(top.walls.some(w => w.kind === "edge"), tag);
+    /* the curtain's stone: solid on the ground and the storey above, over the gate too above */
+    assert.ok(p.floors[0].rooms.filter(r => r.solid).length >= 5 && p.floors[1].rooms.filter(r => r.solid).length === 4, tag);
+  }
+});
+t("cs-2 the gate: a pair of leaves at the outer face, an open arch at the inner, the road out to the map's edge; no building's door onto the wall; the stair's foot clear of the passage", () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const p = placeFromBrief({ kind: "castle", means: "comfortable", seed }), g = p.floors[0], G = p.castle.gate, O = p.castle.outer, I = p.castle.inner;
+    const leaves = g.openings.filter(o => o.pair === "gate");
+    assert.equal(leaves.length, 2, `${seed}`); for (const o of leaves) assert.ok(o.a[1] === O.y + O.h && o.b[1] === O.y + O.h && o.front, `${seed}`);
+    assert.ok(g.openings.some(o => o.kind === "gap" && o.a[1] === I.y + I.h), `${seed}: the inner arch`);
+    assert.ok(p.yard.paths.some(r => r.y === p.rows - 1 && r.x <= G.x && r.x + r.w >= G.x + 2), `${seed}: the road at the map's edge`);
+    /* every building door opens into the ward, not into the curtain */
+    for (const o of g.openings.filter(o => o.kind === "door" && o.bld)) for (const k of edgeSquares(o)) { const [x, y] = k.split(",").map(Number); assert.ok(!g.rooms.some(r => r.solid && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h), `${seed}: ${o.label}`); }
+    const foot = g.pieces.find(q => q.stair === "wall-stair-1"), fx = foot.face === "w" ? foot.x - 1 : foot.x + foot.w;
+    assert.ok(Math.min(Math.abs(fx - G.x), Math.abs(fx - (G.x + G.w - 1))) >= GATE_CLEAR, `${seed}: the stair's foot ${fx} by the gate ${G.x}`);
+    /* no window or arrow slit looks into the wall's stone, on any floor */
+    for (const f of p.floors) for (const o of f.openings.filter(o => o.kind === "window")) assert.ok(!(o.a[0] === o.b[0] ? [I.x, I.x + I.w].includes(o.a[0]) : [I.y, I.y + I.h].includes(o.a[1])), `${seed} ${f.id}: a window on the wall's face`);
+    /* the well in the open ward */
+    const well = g.pieces.find(q => q.kind === "well"); assert.ok(well && well.x > I.x && well.y > I.y && well.x + well.w < I.x + I.w && well.y + well.h < I.y + I.h, `${seed}: the well`);
+  }
+});
+t("cs-3 a castle's ground is one picture unless asked building by building; its upper levels are framed a building at a time and never frame the wall; every building has its culling floors", () => {
+  const one = placeFromBrief({ kind: "castle", means: "grand", seed: 2 }), both = placeFromBrief({ kind: "castle", means: "grand", seed: 2, frames: true });
+  assert.equal(framesOf(one, one.floors[0]).length, 0); assert.equal(framesOf(both, both.floors[0]).length, one.buildings.length);
+  for (const f of one.floors.slice(1)) { const Rs = framesOf(one, f); assert.equal(Rs.length, one.buildings.length, f.id); assert.ok(Rs.every(R => R.bld != null), f.id); }
+  assert.ok(paintCount(one).least < paintCount(both).least);
+  const c = cullingFloors(one);
+  for (const b of one.buildings) assert.ok(c.some(q => q.bld === b.id && q.elev === 10), b.id);
+  assert.ok(c.some(q => q.bld === "keep" && q.elev === 20) && !c.some(q => q.elev > 20));
+  for (const f of one.floors) for (const R of framesOf(one, f)) { const v = framed(one, f, R); assert.ok(paintPrompt(v.place, forPainter(v.floor)).length <= 8000, `${f.id} ${R.bld}`); }
+  assert.ok(paintPrompt(one, one.floors[0]).length <= 8000, "the whole ground floor's prompt");
+});
+t("cs-4 (V82-2, MG-4) a painting refused by the hourly limit is asked again as it was: its building's frame and its edit kept", () => {
+  const fixAsk = { src: "a.png", spots: [{ words: "x" }], missing: [] };
+  const a = retryArgs({ floor: "upper", fi: 2, round: 2, first: { path: "p" }, fixAsk, size: "1K", queue: "q", seq: 1 });
+  assert.equal(a.floor, "upper"); assert.equal(a.opts.fi, 2); assert.equal(a.opts.round, 2); assert.deepEqual(a.opts.fix, fixAsk); assert.equal(a.opts.queue, "q"); assert.deepEqual(a.opts.first, { path: "p" });
+  const s = retryArgs({ stairs: "st", attempt: 2, size: "2K" }); assert.equal(s.stairs, "st"); assert.equal(s.opts.attempt, 2);
+  assert.equal(retryArgs({ floor: "ground", size: "1K" }).opts.fi, 0);
+});
+
 console.log(`unit: ${n} passed`);

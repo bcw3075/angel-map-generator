@@ -78,17 +78,44 @@ export async function grantMore() {
   await game.settings.set(ID, "paintGrant", { id: `${Date.now()}`, at: game.time.serverTime, launch: game.world.lastPlayed ?? null, extra, by: game.user.id });
   return extra;
 }
-/** On the asking GM's page, when the bridge refused for its hourly limit: offers the override and asks again. */
+/** The refused ask sent again exactly as it was (a new `seq` and `at`): the same floor, the same building's frame (`fi`), the same round,
+    the same edit (`fixAsk`). 0.9.0 (V82-2, MG-4): the retry had dropped `fi` and the edit, so a site's floor started again at its first
+    building and a refused repaint became a fresh painting. Exported for the unit test of its arguments (`retryArgs`). */
+export function retryArgs(p) {
+  return p.stairs ? { stairs: p.stairs, opts: { size: p.size, queue: p.queue ?? null, attempt: p.attempt ?? 1, best: p.best ?? null } }
+    : { floor: p.floor, opts: { size: p.size, round: p.round ?? 1, first: p.first ?? null, bare: p.bare ?? [], queue: p.queue ?? null, fi: p.fi ?? 0, fix: p.fixAsk ?? null } };
+}
+/** Minutes between tries while a build waits out the hourly limit. */
+export const LIMIT_WAIT_MIN = 5;
+const resent = new Set(), asking = new Set();
+async function resend(scene, p) {
+  const k = `${scene.id}|${p.seq}`; if (resent.has(k)) return false;
+  const now = scene.getFlag(ID, "paint"); if (now?.seq !== p.seq || now.state !== "failed") return false;   /* asked again already, by hand or by the API */
+  resent.add(k);
+  const a = retryArgs(p);
+  if (a.stairs) await requestStairs(scene, a.stairs, a.opts); else await requestPaint(scene, a.floor, a.opts);
+  return true;
+}
+/** On the asking GM's page, when the bridge refused for its hourly limit (0.9.0, the castles design: "a build that meets the guard waits
+    and goes on by itself"): the build waits, asking the same painting again every LIMIT_WAIT_MIN minutes until the hour allows it; the GM
+    may also allow more now (Rhea, 2026-12-06), one dialog a scene at a time. */
 async function offerMore(scene, p) {
-  const ok = await foundry.applications.api.DialogV2.confirm({ window: { title: "Angel's Map Generator: hourly limit" },
-    content: `<p>The bridge's limit of paintings an hour is reached. It guards against a fault painting over and over.</p><p>If you are working hard on maps, allow ${GRANT_STEP} more this hour and paint <b>${foundry.utils.escapeHTML(scene.name)}</b> again?</p>`,
-    yes: { label: `Allow ${GRANT_STEP} more this hour`, default: true }, no: { label: "Not now" }, rejectClose: false });
+  ui.notifications.info(`${scene.name}: the bridge's painting limit for this hour is reached. Waiting: the same painting is asked again in ${LIMIT_WAIT_MIN} minutes, until the hour allows it.`);
+  setTimeout(() => resend(scene, p).catch(e => ui.notifications.warn(`${scene.name}: the painting couldn't be asked again (${e.message}).`)), LIMIT_WAIT_MIN * 60e3);
+  if (asking.has(scene.id)) return false;
+  asking.add(scene.id);
+  let ok;
+  try {
+    ok = await foundry.applications.api.DialogV2.confirm({ window: { title: "Angel's Map Generator: hourly limit" },
+      content: `<p>The bridge's limit of paintings an hour is reached. It guards against a fault painting over and over.</p><p>The build waits and asks again every ${LIMIT_WAIT_MIN} minutes. If you are working hard on maps, allow ${GRANT_STEP} more this hour and paint <b>${foundry.utils.escapeHTML(scene.name)}</b> now?</p>`,
+      yes: { label: `Allow ${GRANT_STEP} more this hour`, default: true }, no: { label: "Wait" }, rejectClose: false });
+  } finally { asking.delete(scene.id); }
   if (!ok) return false;
   const extra = await grantMore();
   ui.notifications.info(`Allowed ${extra} more paintings this hour. Painting ${scene.name} again.`);
-  if (p.stairs) await requestStairs(scene, p.stairs, { size: p.size, queue: p.queue ?? null, attempt: p.attempt ?? 1, best: p.best ?? null });   /* 0.4.1: a flight's close-ups, asked again as they were */
-  else await requestPaint(scene, p.floor, { size: p.size, round: p.round ?? 1, first: p.first ?? null, bare: p.bare ?? [], queue: p.queue ?? null });
-  return true;
+  /* the newest refusal on this scene, which may be a later one than the dialog was opened for */
+  const now = scene.getFlag(ID, "paint");
+  return resend(scene, now?.state === "failed" && now.limit === "hour" ? now : p);
 }
 
 /** The bridge's answer: `{ path, model, cost, seconds }` when painted, `{ failed: "<words>" }` when not. */

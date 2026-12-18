@@ -94,7 +94,7 @@ export function castleShell(brief, { buildOne, words }) {
       L.rooms.push(...f.rooms); L.walls.push(...f.walls); L.openings.push(...f.openings); L.pieces.push(...f.pieces); L.lights.push(...f.lights); L.roofs.push(...(f.roofs ?? []));
     }
     const kindWords = part.kind ? `${b.kind.replace(/guard tower|watchtower/, "keep")}` : OUTBUILDINGS[part.out].words[brief.means];
-    buildings.push({ id: part.id, kind: kindWords, box: { ...at[part.id], w: bx.w, h: bx.h }, floors: b.floors.map(f => f.id), main: part === keepP });
+    buildings.push({ id: part.id, type: part.kind ?? part.out, kind: kindWords, box: { ...at[part.id], w: bx.w, h: bx.h }, floors: b.floors.map(f => f.id), main: part === keepP });
   }
   for (const id of ["upper", "top"]) levels[id] ??= { id, name: FLOOR_NAMES[id], elev: ELEV[id], height: 10, outside: "below", rooms: [], walls: [], openings: [], pieces: [], lights: [], roofs: [] };
   levels.ground.outside = "yard";
@@ -223,4 +223,19 @@ export function dressCastle(place) {
     if (q && kept) g.lights.push({ kind: "lantern", fixture: q.id, x: r3(q.x + q.w / 2), y: r3(q.y + q.h / 2), bright: 20, dim: 40, color: "#ffb060" });
   }
   return place;
+}
+
+/** The floors that hide what is under a roof from a view above (0.9.0; the levels sight test of 2026-12-18, design doc "Levels"): one for
+    each building at each ten feet above the ground up to its roof (a storey's floor, or its roof when it has none higher), never over an
+    open roof (the keep's top, where defenders stand). The writer makes each a Region with a `defineSurface` behaviour that culls but
+    doesn't block sight. Returns [{ bld, x, y, w, h, elev }] in squares, below the castle's highest level only. */
+export function cullingFloors(place) {
+  const top = Math.max(...place.floors.map(f => f.elev ?? 0)), out = [];
+  for (const b of place.buildings ?? []) {
+    const own = place.floors.filter(f => b.floors.includes(f.id)), hi = Math.max(...own.map(f => f.elev ?? 0));
+    const open = own.find(f => (f.elev ?? 0) === hi)?.rooms.some(r => r.bld === b.id && r.purpose === "rooftop");
+    const roof = open ? hi : hi + 10;
+    for (let e = 10; e <= Math.min(roof, top); e += 10) out.push({ bld: b.id, ...b.box, elev: e });
+  }
+  return out;
 }

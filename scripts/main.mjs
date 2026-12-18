@@ -2,7 +2,7 @@
 import { fightOf, fightSummary } from "./fight.mjs";
 import { ID, FLAG } from "./ids.mjs";
 import { testSmithy, problems, paintPrompt, PROMPT_MAX, forPainter } from "./place.mjs";
-import { framesOf, framed } from "./frame.mjs";
+import { framesOf, framed, paintCount } from "./frame.mjs";
 import { furnish, furnishProblems, smithyShell, houseShell, shopShell } from "./furnish.mjs";
 import { buildPlace, requestPaint } from "./writer.mjs";
 import { placeFromBrief, shellFromBrief, briefProblems, normalBrief, BUILDINGS as KINDS, SIZES, MEANS, CONDITIONS } from "./brief.mjs";
@@ -83,6 +83,7 @@ async function buildDialog() {
       <label style="${row}">A crypt's way in <select name="entrance">${opt(ENTRANCES, L.entrance ?? "house")}</select></label>
       <label style="${row}">A mill's power <select name="power">${opt({ water: "A water wheel in a millrace", wind: "Wind (sails above the roof)" }, L.power ?? "water")}</select></label>
       <label style="${row}">A temple's faith <select name="faith"><option value="">None named</option>${faiths().map(f => `<option value="${foundry.utils.escapeHTML(f.id)}"${f.id === L.faith ? " selected" : ""}>${foundry.utils.escapeHTML(f.name)}</option>`).join("")}</select>${faiths().length ? "" : ` <span style="opacity:.7">(no faiths loaded yet)</span>`}</label>
+      <label style="${row}"><input type="checkbox" name="frames"${L.frames ? " checked" : ""}> A castle: paint its ground floor building by building (else one picture)</label>
       <label style="${row}">Upper floors <select name="upper">${opt({ 0: "None", 1: "One upper floor", 2: "Two upper floors" }, String(L.upper ?? 0))}</select>
         <input type="checkbox" name="cellar"${L.cellar ? " checked" : ""}> A cellar</label>
       ${ss ? `<label style="${row}">Where it stands <select name="stand">${opt(STANDS, L.stand ?? "none")}</select></label>
@@ -94,13 +95,13 @@ async function buildDialog() {
   if (!data) return;
   const seed = Math.max(1, Math.round(Number(data.seed) || 1));
   const upper = Math.max(0, Math.min(2, Math.round(Number(data.upper) || 0))), cellar = !!data.cellar;
-  lastBrief = { kind: data.kind, size: data.size, means: data.means, condition: data.condition, entrance: data.entrance, seed, upper, cellar, paint: !!data.paint, words: String(data.words ?? ""), stand: ss && STANDS[data.stand] ? data.stand : (lastBrief.stand ?? "none"), power: data.power === "wind" ? "wind" : "water", faith: String(data.faith ?? "") };
+  lastBrief = { kind: data.kind, size: data.size, means: data.means, condition: data.condition, entrance: data.entrance, seed, upper, cellar, paint: !!data.paint, frames: !!data.frames, words: String(data.words ?? ""), stand: ss && STANDS[data.stand] ? data.stand : (lastBrief.stand ?? "none"), power: data.power === "wind" ? "wind" : "water", faith: String(data.faith ?? "") };
   const faith = faiths().find(f => f.id === data.faith);
   let place, what;
   if (String(data.kind).startsWith("fixed:")) { const b = BUILDINGS[data.kind.slice(6)] ?? BUILDINGS.smithy; place = b.make(seed); what = b.label.replace(/ \(.*\)$/, "");
     if (data.stand && data.stand !== "none") ui.notifications.info("The fixed test buildings stand nowhere in particular: the spot is only for a building from a brief."); }   /* review 0.5.2 #6 */
   else {
-    const brief = normalBrief({ kind: data.kind, size: data.size, means: data.means, condition: data.condition, entrance: data.entrance, seed, upper, cellar, power: data.power,
+    const brief = normalBrief({ kind: data.kind, size: data.size, means: data.means, condition: data.condition, entrance: data.entrance, seed, upper, cellar, power: data.power, frames: !!data.frames,
       ...(faith ? { faith: faith.id, faithName: faith.name, faithLook: faith.look } : {}) });
     /* 0.7.0: say when the brief changed a choice that didn't fit (a crypt's state on a house, a ruin's upper floors) */
     if (brief.condition !== data.condition) ui.notifications.info(`"${CONDITIONS[data.condition]?.label}" doesn't fit a ${KINDS[brief.kind].label.toLowerCase()}: built as "${CONDITIONS[brief.condition].label}".`);
@@ -120,12 +121,15 @@ async function buildDialog() {
   }
   /* the bridge cuts a prompt at 8,000 characters: say so rather than let a list be cut unseen (review, 2026-12-08) */
   /* 0.8.0: a site is painted a building at a time, so each frame's own prompt is what the bridge gets */
-  const prompts = f => place.site ? framesOf(place, f).map(R => { const v = framed(place, f, R); return paintPrompt(v.place, forPainter(v.floor)); }) : [paintPrompt(place, f)];
+  const prompts = f => place.site && framesOf(place, f).length ? framesOf(place, f).map(R => { const v = framed(place, f, R); return paintPrompt(v.place, forPainter(v.floor)); }) : [paintPrompt(place, f)];
   if (data.paint && place.floors.some(f => prompts(f).some(t => t.length > PROMPT_MAX))) ui.notifications.warn("This building's piece list is longer than the bridge takes: the painter will not hear the end of it.");
   const left = place.furnished ? [...place.furnished.missed, ...place.furnished.skipped] : [];
   if (left.length) ui.notifications.warn(`Left out of the layout: ${left.join("; ")}.`);
   /* a square painted at 1K gets about 50 pixels up to 22 squares across (design, "The photograph"): say so for a wide building */
   if (data.paint && size === "1K" && !place.site && Math.max(place.cols, place.rows) > 22) ui.notifications.info(`This building is ${place.cols} squares wide: the "Painting size" setting at 2K paints it sharper (about 5 cents).`);
+  /* 0.9.0: how many paintings, about what they cost and how long, before it starts (the castles design) */
+  if (data.paint) { const n = paintCount(place), each = size === "2K" ? 0.07 : 0.037;
+    ui.notifications.info(`This place needs ${n.least} to ${n.most} paintings (about $${(n.least * each).toFixed(2)} to $${(n.most * each).toFixed(2)}, about ${Math.ceil(n.least * 0.75)} to ${Math.ceil(n.most * 0.75)} minutes).${n.least > 30 ? " That is more than the bridge's 30 an hour: the build waits for the limit and goes on by itself." : ""}`, { permanent: n.least > 15 }); }
   ui.notifications.info(`Building ${what[0].toLowerCase()}${what.slice(1)}...`);
   /* the panel shows the build until the paint ask takes over (progress.mjs) */
   const end = local(what, "Building the 3D model and its photograph, then uploading it");

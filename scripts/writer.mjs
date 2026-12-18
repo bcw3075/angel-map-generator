@@ -10,6 +10,7 @@ import { seasonOf } from "./yard.mjs";
 import { warmthOf } from "./clock.mjs";
 import { furnitureWalls, slowRegion } from "./fight.mjs";
 import { framesOf, framed, yardOnly, surroundPrompt, frameAt } from "./frame.mjs";
+import { cullingFloors } from "./castle.mjs";
 export { frameAt };
 
 const FP = () => foundry.applications.apps.FilePicker.implementation;
@@ -68,7 +69,10 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
   const ms = Math.round(performance.now() - t0);
   /* a level a floor, each its height in feet from its floor (Foundry's elevation is in the grid's units); one floor keeps Foundry's default level */
   const ids = Object.fromEntries(floors.map(f => [f.id, foundry.utils.randomID(16)]));
-  const levels = many ? floors.map((f, i) => ({ _id: ids[f.id], name: f.name ?? f.id, elevation: { bottom: f.elev ?? 0, top: (f.elev ?? 0) + (f.height ?? 10) }, sort: i * 1000 })) : null;
+  /* 0.9.0 (the levels sight test, design doc "Levels"): on a castle each level sees every level below it, so the walk sees the ward; what is
+     under a roof is hidden from it by the culling floors below */
+  const levels = many ? floors.map((f, i) => ({ _id: ids[f.id], name: f.name ?? f.id, elevation: { bottom: f.elev ?? 0, top: (f.elev ?? 0) + (f.height ?? 10) }, sort: i * 1000,
+    ...(place.castle && i > 0 ? { visibility: { levels: floors.slice(0, i).map(g => ids[g.id]) } } : {}) })) : null;
   const ground = place.floors[0];
   const scene = await Scene.create({ name: place.name, folder: (await sceneFolder()).id, navigation: false,
     width: place.cols * PX, height: place.rows * PX, padding: 0.1,
@@ -112,7 +116,14 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
       ...(many ? { levels: [ids[f.id]], elevation: { bottom: f.elev ?? 0, top: (f.elev ?? 0) + (f.height ?? 10), topInclusive: false } } : {}),
       shapes: [{ type: "rectangle", x: d.sceneX, y: d.sceneY, width: place.cols * PX, height: place.rows * PX, rotation: 0, hole: false }],
       behaviors: [{ name: "Always dark", type: "adjustDarknessLevel", system: { mode: OVERRIDE, modifier: 1 } }], flags: { [ID]: { gen: f.id, part: "underground" } } }));
-    const allRegions = [...(many ? regions : []), ...slowRegions, ...dark];
+    /* 0.9.0: a castle's culling floors (castle.mjs `cullingFloors`): a token under a building's floor or roof is hidden from a view above it;
+       sight isn't blocked (with sight on, the floor under a viewer's own feet blocked every view down, 2026-12-18) */
+    const culls = place.castle ? cullingFloors(place).map(c => ({ name: `Floor over the ${c.bld} at ${c.elev} ft`, color: "#5a5048", visibility: 0,
+      elevation: { bottom: c.elev, top: c.elev + 10 },
+      shapes: [{ type: "rectangle", x: d.sceneX + c.x * PX, y: d.sceneY + c.y * PX, width: c.w * PX, height: c.h * PX, rotation: 0, hole: false }],
+      behaviors: [{ name: "Hides what is beneath", type: "defineSurface", system: { placement: "bottom", culling: true, sight: false, light: false, sound: false, move: true, occlusion: true, exposure: false } }],
+      flags: { [ID]: { gen: c.bld, part: "cull" } } })) : [];
+    const allRegions = [...(many ? regions : []), ...slowRegions, ...dark, ...culls];
     if (allRegions.length) await scene.createEmbeddedDocuments("Region", allRegions);
     totals.regions = many ? regions.length : 0; totals.furniture = { walls: furnWalls, slowSquares: slowRegions.reduce((m, r) => m + r.shapes.reduce((k, q) => k + q.width * q.height / (PX * PX), 0), 0) };
     const forPaint = {};
@@ -182,7 +193,7 @@ export async function requestPaint(scene, floorId, { size = "1K", round = 1, fir
   const pad = fr ? fr.pad : st.floors[floorId].pad ?? padTo(place);
   /* fix = { src, spots }: the repaint edits the first painting at those spots instead of painting the photograph again */
   const ask = { floor: floorId, seq, state: "waiting", src: fix?.src ?? photo, prompt: fix ? fixPrompt(place, shown, { spots: fix.spots, missing: fix.missing ?? [], pad }) : fr?.R?.roof ? surroundPrompt(place, shown) : paintPrompt(place, shown, { bare, pad }), aspect: pad.aspect, size, at,
-    launch: game.world.lastPlayed ?? null, by: game.user.id, round, ...(fr ? { part: "frame", fi } : {}), ...(queue ? { queue } : {}), ...(first ? { first } : {}), ...(bare.length ? { bare } : {}), ...(fix ? { fix: fix.spots.map(s => s.words) } : {}),
+    launch: game.world.lastPlayed ?? null, by: game.user.id, round, ...(fr ? { part: "frame", fi } : {}), ...(queue ? { queue } : {}), ...(first ? { first } : {}), ...(bare.length ? { bare } : {}), ...(fix ? { fix: fix.spots.map(s => s.words), fixAsk: fix } : {}),   /* 0.9.0 (MG-4): the whole edit, so a retry after the hourly limit asks the same */
     /* 0.2.0: a bridge from 0.8.0 on also has a vision model compare the painting with the photograph; an older one ignores it. 0.8.3: the
        look is the count (check.mjs `countPrompt`), every piece in every room with its box, judged against the model by `judgeLook` */
     ...(fr?.R?.roof ? {} : { look: countPrompt(place, shown, pad), lookSrc: photo }) };   /* a roof's frame holds no rooms or pieces to look for */   /* the look compares with the photograph, also when a repaint edits the first painting (bridge 0.8.1) */
