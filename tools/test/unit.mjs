@@ -1205,6 +1205,24 @@ t("pl-13 an open archway is said to be an open gap seen from above, with nothing
   assert.match(t, /open archway[^.;]*the floor runs straight through it, with no stone, sill or beam drawn across it/);
 });
 
+t("fu-5 clothes pegs hang on a bare stretch of wall, and the drying loft's spinning wheel keeps away from its door (Fable review 17)", () => {
+  const hits = (a, b) => a.x < b.x + b.w - 1e-6 && b.x < a.x + a.w - 1e-6 && a.y < b.y + b.h - 1e-6 && b.y < a.y + a.h - 1e-6;
+  for (const seed of [1, 2, 3]) {
+    const hp = placeFromBrief({ kind: "house", size: "medium", means: "comfortable", condition: "kept", seed, upper: 2, cellar: true });
+    for (const f of hp.floors) for (const q of f.pieces.filter(q => q.label && /\bpegs\b/.test(q.label) && q.w + q.h > 1)) {
+      const near = f.pieces.filter(z => z !== q && !z.on && !z.stair && !/-fill-\d+$/.test(z.id) && !/\b(rug|mat|pegs|sconce|lantern|candle)\b/.test(z.label ?? "") && hits(z, { x: q.x - 0.4, y: q.y - 0.4, w: q.w + 0.8, h: q.h + 0.8 }));
+      assert.deepEqual(near.map(z => z.label), [], `seed ${seed} ${f.id}: ${q.label}`);
+    }
+  }
+  const top = placeFromBrief({ kind: "house", size: "medium", means: "comfortable", condition: "kept", seed: 1, upper: 2, cellar: true }).floors.find(f => f.id === "top");
+  const w = top.pieces.find(q => q.id === "dl-wheel"); assert.ok(w && !hits(w, { x: 11, y: 6, w: 3, h: 3 }), JSON.stringify(w));
+});
+
+t("pl-14 the paint prompt says each flight is one hole or staircase with its end squares bare (Fable review 17: crates at the cellar stair's head, a second hole beside the top flight)", () => {
+  const hp = placeFromBrief({ kind: "house", size: "medium", means: "comfortable", condition: "kept", seed: 1, upper: 2, cellar: true });
+  for (const id of ["ground", "top"]) assert.match(paintPrompt(hp, hp.floors.find(f => f.id === id)), /Each flight is one hole or staircase, no second one beside it; the square at each end stays bare floor/);
+});
+
 t("fu-4 a second cellar holds what its name says: the wine cellar wine, a smithy's coal cellar coal (Fable review 15)", () => {
   for (const [kind, means, word, want] of [["house", "comfortable", "the wine cellar", /wine|bottles/], ["house", "grand", "the wine cellar", /wine|bottles/], ["smithy", "comfortable", "the coal cellar", /coal|charcoal/]]) {
     const cp = placeFromBrief({ kind, size: "large", means, condition: "kept", seed: 1, upper: 1, cellar: true }), c = cp.floors.find(f => f.id === "cellar");

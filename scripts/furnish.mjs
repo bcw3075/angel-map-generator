@@ -958,7 +958,7 @@ export const PURPOSES = {
     groups: [],
     storage: [
       { id: "dl-wool", kind: "bales", label: "bundles of fleece waiting to be carded", at: "wall", w: 1.4, h: 0.9, z: 2.5, color: "#d8cfb8" },
-      { id: "dl-wheel", kind: "wheel", label: "a spare spinning wheel put up for the summer", at: "wall", w: 1.0, h: 0.8, z: 3, color: "#6a4a2c", optional: true }
+      { id: "dl-wheel", kind: "wheel", label: "a spare spinning wheel put up for the summer", at: "wall", w: 1.0, h: 0.8, z: 3, color: "#6a4a2c", optional: true, want: { door: "away" } }   /* 0.8.3 (Fable review 17: put by the door, it was painted across the door square) */
     ],
     fill: [
       { kind: "chest", label: "a chest of carded wool", w: 1.0, h: 0.6, z: 2, color: "#5e3e22", at: "wall", once: true },
@@ -1233,6 +1233,7 @@ function useZone(p) {
   return [f === "n" ? { x: p.x, y: p.y - c, w: p.w, h: c } : f === "s" ? { x: p.x, y: p.y + p.h, w: p.w, h: c } : f === "w" ? { x: p.x - c, y: p.y, w: c, h: p.h } : { x: p.x + p.w, y: p.y, w: c, h: p.h }];
 }
 const sameGroup = (a, b) => (a.group && a.group === b.group) || a.part === b.id || b.part === a.id || (a.part && a.part === b.part);
+const pegs = p => kindOf(p).hung && /\bpegs\b/.test(p.label ?? "");
 const stands = p => { const k = kindOf(p); return !k.flat && !k.hung && !p.on; };   /* as place.mjs standing: an outside piece counts where it reaches in */
 
 /** Whether a token one square wide can still reach every door of the room, and every standing piece's use side.
@@ -1287,6 +1288,11 @@ export function illegal(floor, r, p, pieces) {
   for (const q of pieces) {
     if (kindOf(q).flat || kindOf(p).flat) { if (kindOf(q).flat && kindOf(p).flat && hits(p, q)) return "rug on rug"; continue; }
     if (q.on || p.on) continue;
+    /* 0.8.3 (Fable review 17): clothes pegs hang on a bare stretch of wall: hung over a cot, a table, a washstand or a wardrobe, the painter
+       moved them, or laid the clothes on the floor. Sconces, hangings and pictures may hang over furniture */
+    if (pegs(p) && stands(q) && hits(q, { x: p.x - 0.4, y: p.y - 0.4, w: p.w + 0.8, h: p.h + 0.8 })) return `pegs over ${q.id}`;
+    /* (a piece of the room's own placed after them, in a later pass, keeps off them too; a filler on a bare stretch may stand there) */
+    if (pegs(q) && mine && !/-fill-\d+$/.test(p.id ?? "") && hits(p, { x: q.x - 0.4, y: q.y - 0.4, w: q.w + 0.8, h: q.h + 0.8 })) return `in front of ${q.id}`;
     if (kindOf(q).hung !== kindOf(p).hung) continue;
     if (hits(p, q)) return `overlaps ${q.id}`;
     if (!mine || !stands(q) || sameGroup(p, q)) continue;
@@ -1593,7 +1599,9 @@ function furnishFloor(place, floor, rand, missed, skipped, seats = 4, dine = 4) 
   const means = place.brief?.means, rooms = floor.rooms.filter(r => kitOf(r)), stepsOf0 = renamer(rooms), forMeans = s => (!s.means || !means || s.means.includes(means)) && (!s.sites || s.sites.includes(place.brief?.site ?? "farm")) && (!s.kinds || s.kinds.includes(place.brief?.kind)) && (!s.seats || (seats >= s.seats[0] && seats <= s.seats[1])) && (!s.dine || (dine >= s.dine[0] && dine <= s.dine[1]));   /* Fable review 7: a shed by its site */
   const stepsOf = (r, pass) => stepsOf0(r, pass).filter(forMeans);
   /* 1. the anchors, 2. the use groups, 3. storage along the walls left: room by room within each pass, so every room's anchor goes first */
-  const passes = list => { for (const pass of list) for (const r of rooms) for (const step of stepsOf(r, pass)) {
+  /* 0.8.3 (Fable review 17): clothes pegs are hung after the room's own pieces stand (`late`), on a stretch they left bare */
+  const late = st => st.at === "hung" && /\bpegs\b/.test(st.label ?? "");
+  const passes = (list, which = st => !late(st)) => { for (const pass of list) for (const r of rooms) for (const step of stepsOf(r, pass).filter(which)) {
     if (step.minArea && r.w * r.h < step.minArea) continue;   /* the open floor of a big room only */
     /* 0.8.1: a middle row only where the room is wide enough across the rows of `minAcross[0]` (`minAcross[1]` squares) */
     if (step.minAcross) { const q = placed.find(p => p.id === step.minAcross[0]), across = q?._wall === "w" || q?._wall === "e" ? r.w : r.h; if (!q || across < step.minAcross[1]) continue; }
@@ -1665,6 +1673,7 @@ function furnishFloor(place, floor, rand, missed, skipped, seats = 4, dine = 4) 
     if (best?.slots) planned.add(r.id);
     return best && !best.long ? { ...step, want: { ...step.want, long: false } } : step; };
   passes(["anchor", "groups", "storage"]);
+  passes(["anchor", "groups", "storage"], late);
   /* 0.8.1 (Fable review 2 of the rows: no table in 8 of 18 bunk rooms): a room whose `need` pieces (a barracks' table and brazier) found no
      room gives up its last `yields` piece (a bunk past the third, with its footlocker) and tries them again, until they stand or nothing
      more can yield */
