@@ -10,6 +10,7 @@ import { paintedDoors } from "./doors.mjs";
 import { requestStairs, afterStairs, layBest, layPhoto, TRIES, spillWords } from "./stairs.mjs";
 import { framed, BLEND, matchTone } from "./frame.mjs";
 import { YARD } from "./brief.mjs";
+import { modeOf, forBridge, recordDone, tallyOf, tallyWords, answerLeftover } from "./store.mjs";
 import { loadCropped, judgePixels, needsRepaint, fixSpots, LIMITS, judgeLook, lookSpots, countPrompt, changedPieces, CHANGE } from "./check.mjs";
 
 const STALE_MS = 15 * 60 * 1000;   /* an ask nobody answered in 15 minutes is left alone */
@@ -25,7 +26,7 @@ export function stale(p) {
 export function pending(skip = [], { kinds = ["paint"] } = {}) {
   const skipped = new Set(skip), flags = kinds.includes("look") ? ["paint", "look"] : ["paint"];
   const asks = game.scenes.contents.flatMap(s => flags.map(f => ({ s, f, p: s.getFlag(ID, f) })))
-    .filter(({ s, p }) => p?.state === "waiting" && !stale(p) && !skipped.has(`${s.id}|${p.seq}`)).sort((a, b) => a.p.at - b.p.at);
+    .filter(({ s, f, p }) => p?.state === "waiting" && !stale(p) && !skipped.has(`${s.id}|${p.seq}`) && (f !== "paint" || forBridge(p))).sort((a, b) => a.p.at - b.p.at);   /* 0.9.0 (cheaper painting): a stored or practice ask is answered on the asking page, never painted */
   const first = asks[0]; if (!first) return null;
   const { s, f, p } = first, dir = `worlds/${game.world.id}/${ID}`;
   if (f === "look") return { kind: "look", sceneId: s.id, seq: p.seq, floor: p.floor, src: p.src, painted: p.painted, prompt: p.prompt, world: game.world.id, dir };
@@ -82,8 +83,9 @@ export async function grantMore() {
     the same edit (`fixAsk`). 0.9.0 (V82-2, MG-4): the retry had dropped `fi` and the edit, so a site's floor started again at its first
     building and a refused repaint became a fresh painting. Exported for the unit test of its arguments (`retryArgs`). */
 export function retryArgs(p) {
-  return p.stairs ? { stairs: p.stairs, opts: { size: p.size, queue: p.queue ?? null, attempt: p.attempt ?? 1, best: p.best ?? null } }
-    : { floor: p.floor, opts: { size: p.size, round: p.round ?? 1, first: p.first ?? null, bare: p.bare ?? [], queue: p.queue ?? null, fi: p.fi ?? 0, fix: p.fixAsk ?? null } };
+  /* 0.9.0 (cheaper painting): and its mode (fresh, sample, practice), so a resend is asked the way its build was */
+  return p.stairs ? { stairs: p.stairs, opts: { size: p.size, queue: p.queue ?? null, attempt: p.attempt ?? 1, best: p.best ?? null, ...modeOf(p) } }
+    : { floor: p.floor, opts: { size: p.size, round: p.round ?? 1, first: p.first ?? null, bare: p.bare ?? [], queue: p.queue ?? null, fi: p.fi ?? 0, fix: p.fixAsk ?? null, ...modeOf(p) } };
 }
 /** Minutes between tries while a build waits out the hourly limit. */
 export const LIMIT_WAIT_MIN = 5;
@@ -125,7 +127,8 @@ async function offerMore(scene, p) {
   return resend(scene, now?.state === "failed" && now.limit === "hour" ? now : p);
 }
 
-/** The bridge's answer: `{ path, model, cost, seconds }` when painted, `{ failed: "<words>" }` when not. */
+/** The bridge's answer: `{ path, model, cost, seconds }` when painted, `{ failed: "<words>" }` when not. 0.9.0 (cheaper painting): the
+    store's answer (store.mjs `sendAsk`) also carries `reused: { cost, at }`, what the painting cost when it was first painted. */
 export async function answer(sceneId, seq, result = {}) {
   if (!game.user.isGM) throw new Error("Only a GM page can take a painting.");
   const scene = game.scenes.get(sceneId), p = scene?.getFlag(ID, "paint");
@@ -133,6 +136,7 @@ export async function answer(sceneId, seq, result = {}) {
   if (p.state !== "waiting") return { state: "ignored", why: `the ask is ${p.state}` };
   const meta = { model: String(result.model ?? ""), cost: +result.cost || 0, seconds: +result.seconds || 0,
     /* 0.2.0: the vision model's words about the painting (bridge 0.8.0 on), read by the check (afterPaint) */
+    ...(result.reused ? { reused: { cost: +result.reused.cost || 0, at: +result.reused.at || 0 } } : {}),
     ...(result.look ? { look: result.look.failed ? { failed: String(result.look.failed).slice(0, 300), model: String(result.look.model ?? "") } : { text: String(result.look.text ?? "").slice(0, 20000), model: String(result.look.model ?? ""), cost: +result.look.cost || 0 } } : {}) };
   if (result.failed || !result.path) {
     await scene.update({ [`flags.${ID}.paint`]: { ...p, state: "failed", reason: String(result.failed ?? "no picture came back").slice(0, 300), ...(result.limit === "hour" ? { limit: "hour" } : {}), ...meta, done: Date.now() } });
@@ -172,6 +176,9 @@ export function noticePaint(scene, changed) {
   const p = changed?.flags?.[ID]?.paint; if (!p || !game.user.isGM) return;
   const now = scene.getFlag(ID, "paint"); if (!now) return;
   if (p.state === "done") waits.delete(scene.id);   /* a painting came through: the next refusal starts a new wait (review R4) */
+  /* 0.9.0 (cheaper painting): the asking page counts it (the scene's tally, the world's paid counts) and keeps it in the store; never in the
+     check's way */
+  if (p.state === "done" && now.state === "done" && now.by === game.user.id) { try { recordDone(scene, now); } catch (e) { console.warn(`${ID} | counting the painting`, e); } }
   if (p.state === "done" && now.stairs) {
     /* 0.4.1: a flight's close-ups came back: the asking GM's page lays them on both floors, then sends the next flight */
     if (now.by !== game.user.id) return;
@@ -202,7 +209,10 @@ export function noticePaint(scene, changed) {
       /* review: the floors still waiting go on all the same */
       paintNext(scene).catch(err => ui.notifications.warn(`${scene.name}: the next floor couldn't be sent to the painter (${err.message}).`)); });
   } else if (p.state === "done") {
-    ui.notifications.info(`${scene.name}: painted (${now.model || "image model"}, about $${(now.cost || 0).toFixed(3)}, ${Math.round(now.seconds || 0)} s).${now.by === game.user.id ? " Checking it against the model..." : ""}`);
+    /* 0.9.0 (cheaper painting): a painting from the store or a practice one says so, and what it didn't cost */
+    const how = now.reused ? `painting taken from the store (no cost; first painted for $${(now.reused.cost || 0).toFixed(3)})` : now.practice ? "practice painting (the photograph itself, no cost)"
+      : `painted (${now.model || "image model"}, about $${(now.cost || 0).toFixed(3)}, ${Math.round(now.seconds || 0)} s)`;
+    ui.notifications.info(`${scene.name}: ${how}.${now.by === game.user.id ? " Checking it against the model..." : ""}`);
     /* the panel's check step ends with the check's own flag write; a check this page didn't run (not its ask, or already running) leaves it to that one */
     afterPaint(scene).then(r => { if (r === null && now.by === game.user.id && !checking.has(`${scene.id}|${now.seq}`)) settle(scene); }, e => { console.error(`${ID} | the check after painting`, e); ui.notifications.warn(`${scene.name}: the check after painting failed (${e.message}); the painting is kept.`); settle(scene, e);
       /* every GM page's panel learns it from the flag */
@@ -292,7 +302,7 @@ export async function afterPaint(scene) {
       try {
         /* the new ask replaces the paint flag whole; round 1's check travels in `first`. The repaint edits this painting (as it came back,
            uncropped, so its shape matches the ask) at the flagged spots: a fresh painting of the photograph made new mistakes (0.1.1 live) */
-        await requestPaint(scene, p.floor, { size: p.size, round: 2, queue: p.queue ?? null, fi: p.fi ?? 0, first: { path, runs: j.runs, score, looked, asked, check: { ...check, kept: "repainting" } }, fix: { src: p.path, spots, missing } });
+        await requestPaint(scene, p.floor, { size: p.size, round: 2, queue: p.queue ?? null, fi: p.fi ?? 0, ...modeOf(p), first: { path, runs: j.runs, score, looked, asked, check: { ...check, kept: "repainting" } }, fix: { src: p.path, spots, missing } });
         const what = [needsRepaint(j) ? `${j.runs} squares of bare floor came back with something painted on them` : "", major ? `the look found ${major} piece(s) added or moved (${[...(lk.added.filter(x => x.major).map(x => x.what)), ...(lk.missing.filter(x => x.major && !x.moved).map(x => `${x.what} moved`))].join(", ")})` : ""].filter(Boolean).join(", and ") || "the painting needs fixing";
         ui.notifications.warn(`${scene.name}: ${what}. Asking the painter to fix those spots (about ${(p.cost || 0.034).toFixed(3)} dollars).${doors}`);
         await scene.update({ [`flags.${ID}.${FLAG}.floors.${p.floor}.painted`]: joined?.path ?? path, ...(fr ? { [`flags.${ID}.${FLAG}.floors.${p.floor}.frame.painted`]: path } : {}) });
@@ -304,7 +314,7 @@ export async function afterPaint(scene) {
     /* 0.8.0: a site's next building on this floor is painted now, laid on this join; the doors and the next floor wait for the last one */
     if (fr && !fr.last) {
       try {
-        await requestPaint(scene, p.floor, { size: p.size, queue: p.queue ?? null, fi: fr.fi + 1 });
+        await requestPaint(scene, p.floor, { size: p.size, queue: p.queue ?? null, fi: fr.fi + 1, ...modeOf(p) });
         ui.notifications.info(`${scene.name}: building ${fr.fi + 1} of ${fr.count} on this floor is painted and laid on the ground (${j.runs} doubtful squares); now building ${fr.fi + 2}.`);
       } catch (e) { ui.notifications.warn(`${scene.name}: the next building on this floor couldn't be sent to the painter (${e.message}).`); }
       return check;
@@ -340,7 +350,7 @@ export async function afterSurround(scene) {
     const path = await upload(blob, `${scene.id}-${p.floor}-around-${p.seq}.jpg`);
     await scene.update({ [`flags.${ID}.${FLAG}.floors.${p.floor}.frame.surround`]: path });
     ui.notifications.info(`${scene.name}: the ground round the building is painted; now the building itself.`);
-    await requestPaint(scene, p.floor, { size: p.size, queue: p.queue ?? null });
+    await requestPaint(scene, p.floor, { size: p.size, queue: p.queue ?? null, ...modeOf(p) });
     return { path };
   } finally { surrounding.delete(k); }
 }
@@ -397,7 +407,7 @@ async function stairsFailed(scene, now, { again = true } = {}) {
     /* another run on this page laid it, or a newer ask took the scene (review): nothing more to do here */
     const cur = scene.getFlag(ID, "paint"); if (cur?.seq !== now.seq || cur.placed) return;
     if (again && !now.best && (now.attempt ?? 1) < 2 && !now.expired && scene.getFlag(ID, "paint")?.seq === now.seq) {
-      try { await requestStairs(scene, now.stairs, { size: now.size, queue: now.queue ?? null, attempt: 2 }); return ui.notifications.info(`${scene.name}: asking for the ${words} once more.`); }
+      try { await requestStairs(scene, now.stairs, { size: now.size, queue: now.queue ?? null, attempt: 2, ...modeOf(now) }); return ui.notifications.info(`${scene.name}: asking for the ${words} once more.`); }
       catch (e) { console.warn(`${ID} | the stairs asked again`, e); }
     }
     if (await layPhoto(scene, now.stairs)) return ui.notifications.warn(`${scene.name}: the ${words} couldn't be painted; the plain picture's stairs mark their squares on both floors (api.paint.stairs paints them again).`);
@@ -409,6 +419,8 @@ async function stairsFailed(scene, now, { again = true } = {}) {
     builds with painting on). Only the asking GM's page does it, once a floor's check has settled. Returns the floor sent, or null. */
 export async function paintNext(scene, { force = false } = {}) {
   const q = scene?.getFlag(ID, "queue"), p = scene?.getFlag(ID, "paint");
+  /* 0.9.0 (cheaper painting): nothing left to send after this page's own ask: the painting is over, and the GM hears what it really took */
+  if (!(q?.floors?.length || q?.stairs?.length) && scene && p?.by === game.user.id && p.state !== "waiting") ended(scene);
   if (!(q?.floors?.length || q?.stairs?.length) || q.by !== game.user.id) return null;
   /* only the build's own asks move the queue on (review 3); `force` (the API's `next`) sends it by hand */
   if (!force && (!q.rev || p?.queue !== q.rev)) return null;
@@ -416,7 +428,7 @@ export async function paintNext(scene, { force = false } = {}) {
   /* 0.4.1: once every floor is painted and checked, each flight's close-ups (stairs.mjs), one after another */
   if (!q.floors?.length) {
     const [flight, ...more] = q.stairs;
-    try { await requestStairs(scene, flight, { size: q.size ?? "1K", queue: q.rev ?? null }); }
+    try { await requestStairs(scene, flight, { size: q.size ?? "1K", queue: q.rev ?? null, ...modeOf(q) }); }
     catch (e) {
       /* a flight that can't be asked is taken off, so it can't hold up the rest (review 1); the floors are painted without their stairs, so
          the plain photograph's stairs mark its squares (0.4.2, MG-3) */
@@ -431,11 +443,18 @@ export async function paintNext(scene, { force = false } = {}) {
   }
   const [next, ...rest] = q.floors;
   /* sent first, then taken off the queue, so a failed send leaves the floor waiting (review 4) */
-  await requestPaint(scene, next, { size: q.size ?? "1K", queue: q.rev ?? null });
+  await requestPaint(scene, next, { size: q.size ?? "1K", queue: q.rev ?? null, ...modeOf(q) });
   await scene.update(rest.length || q.stairs?.length ? { [`flags.${ID}.queue.floors`]: rest } : done);
   const fl = scene.getFlag(ID, FLAG)?.model?.floors.find(f => f.id === next);
   ui.notifications.info(`${scene.name}: now painting the ${(fl?.name ?? next).toLowerCase()}.`);
   return next;
+}
+
+/** 0.9.0 (cheaper painting): once a scene's painting is over, one notice of what it took ("paid 3, reused 9, about $0.14"), once a tally. */
+const told = new Map();
+function ended(scene) {
+  tallyOf(scene).then(t => { if (!t) return; const w = tallyWords(t); if (told.get(scene.id) === w) return; told.set(scene.id, w);
+    ui.notifications.info(`${scene.name}: the painting is finished: ${w}.`); }).catch(e => console.warn(`${ID} | the painting's tally`, e));
 }
 
 /** "stairs up to the upper floor", from a flight's id, for notices. */
@@ -447,6 +466,8 @@ function stairWords(scene, id) {
 /** A painting that finished while its GM's page was away is checked when that page next loads. */
 export async function checkLeftovers() {
   for (const s of game.scenes.contents) {
+    /* 0.9.0 (cheaper painting, review A1): a stored or practice ask this page wrote and never answered is answered now */
+    await answerLeftover(s).catch(e => console.warn(`${ID} | a stored or practice ask left waiting`, e));
     const p = s.getFlag(ID, "paint");
     /* 0.7.1 (review): the ground round a framed building that came back while away: kept, and the building asked for */
     if (p?.state === "done" && p.part === "surround" && p.by === game.user.id && !s.getFlag(ID, FLAG)?.floors?.[p.floor]?.frame?.surround) await afterSurround(s).catch(e => console.warn(`${ID} | the ground round the building`, e));

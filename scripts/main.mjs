@@ -11,6 +11,7 @@ import { track, trackAll, forget, local } from "./progress.mjs";
 import { requestStairs, afterStairs } from "./stairs.mjs";
 import { pending, answer, noticePaint, showPhoto, expireAsks, afterPaint, checkLeftovers, grantMore, liveGrant, requestLook, lookAnswer, paintNext } from "./paint.mjs";
 import { judgePixels, bareSquares, judgeLook } from "./check.mjs";
+import { askKey, storeGet, estimate, STATS0 } from "./store.mjs";
 import { registerClock, syncClock, syncAll, calendarNow, momentFor } from "./lighting.mjs";
 import { lightNow } from "./clock.mjs";
 import { STANDS, surveySheet, pickSpot, landAt, standWords } from "./stand.mjs";
@@ -22,6 +23,11 @@ const OWN_GROUP = "angelMapGenerator";
 Hooks.once("init", () => {
   game.settings.register(ID, "paintSize", { name: "Painting size", hint: "How big the image model paints each floor. 2K is sharper and costs more (about 3 cents a floor at 1K, 5 cents at 2K, on Google's prices of 2026-12).",
     scope: "world", config: true, type: String, choices: { "1K": "1K (cheaper)", "2K": "2K (sharper)" }, default: "1K" });
+  /* 0.9.0 (cheaper painting): paid paintings, or practice ones (the photograph stands in, nothing is paid); the build dialog sets it too */
+  game.settings.register(ID, "paintMode", { name: "Painter", hint: "Paid: the bridge's painter paints each picture (paintings already in the store are reused at no cost). Practice: nothing is painted or paid for; each floor's photograph stands in for its painting, so a whole build, its checks and its stairs can be tried for free.",
+    scope: "world", config: true, type: String, choices: { paid: "Paid: the bridge's painter", practice: "Practice: no cost, the photograph stands in for the painting" }, default: "paid" });
+  /* 0.9.0: running counts of the paid paintings only, written by the asking GM's page (store.mjs `statsAdd`), for the build's estimate */
+  game.settings.register(ID, "paintStats", { scope: "world", config: false, type: Object, default: { ...STATS0 } });
   /* the GM's override of the bridge's hourly painting limit (paint.mjs `grantMore`); written only by a GM's press */
   game.settings.register(ID, "paintGrant", { scope: "world", config: false, type: Object, default: {} });
   /* 0.8.0: the world's faiths for a temple (Rhea, 2026-12-15, 9:48 AM: "each faith should already have this detail in notion"): a list of
@@ -68,7 +74,7 @@ const faiths = () => (game.settings.get(ID, "faiths") ?? []).filter(f => f && f.
 const conditionOptions = at => [["building", "For a building"], ["crypt", "For a crypt"]].map(([k, l]) => `<optgroup label="${l}">${opt(Object.fromEntries(Object.entries(CONDITIONS).filter(([, v]) => v.for === k || (v.for === "both" && k === "building"))), at)}</optgroup>`).join("");
 const opt = (table, at, lab = v => v.label ?? v) => Object.entries(table).map(([k, v]) => `<option value="${k}"${k === at ? " selected" : ""}>${lab(v)}</option>`).join("");
 async function buildDialog() {
-  const ss = surveySheet(), size = game.settings.get(ID, "paintSize"), cents = size === "2K" ? 5 : 3.4, L = lastBrief, row = "display:flex;gap:.5em;align-items:center;margin:.3em 0";
+  const ss = surveySheet(), size = game.settings.get(ID, "paintSize"), mode = game.settings.get(ID, "paintMode") === "practice" ? "practice" : "paid", cents = size === "2K" ? 5 : 3.4, L = lastBrief, row = "display:flex;gap:.5em;align-items:center;margin:.3em 0";
   const data = await foundry.applications.api.DialogV2.input({
     window: { title: "Angel's Map Generator" }, position: { width: 520 },
     content: `<p>Build a building as a new scene in the "Angel's Map Generator" folder: the rooms, doors and windows, the furniture, the 3D photograph, walls and lights.</p>
@@ -90,9 +96,14 @@ async function buildDialog() {
       <p style="opacity:.7;margin:.3em 0">On a spot, the yard takes the land's ground, trees, plants and season from the overland sheet, and the clock its latitude. With "a spot I click", press Build and then click the spot.</p>` : ""}
       <label style="${row}">Layout number <input type="number" name="seed" value="${L.seed}" min="1" step="1" style="width:5em"> <span style="opacity:.7">(the same choices and number always give the same building; another number gives another sensible layout)</span></label>
       <label style="${row}"><input type="checkbox" name="paint"${L.paint ? " checked" : ""}> Paint it in the finished style (about ${cents} cents a floor, through the bridge, ${size}; each floor in turn; the painting is checked against the model, and painted once more if something was added)</label>
+      <label style="${row}">Painter <select name="painter">${opt({ paid: "Paid", practice: "Practice (no cost)" }, mode)}</select> <span style="opacity:.7">(practice: the photograph stands in for each painting)</span></label>
+      <label style="${row}"><input type="checkbox" name="fresh"> Paint fresh (don't reuse stored paintings)</label>
       <p style="opacity:.7;margin:.3em 0">Size, means, condition and floors don't change the fixed test buildings. A ruin has no upper floors (they fell in); a crypt has none and no cellar. An inn and a manor have at least one upper floor, a mill at least one, a guard tower always two (its top an open roof); a temple, tower and mill have no cellar.</p>`,
     ok: { label: "Build" }, rejectClose: false, render: (event, dialog) => wireDescribe(dialog.element) });
   if (!data) return;
+  /* 0.9.0 (cheaper painting): the painter picked here is the world's setting from now on; "fresh" is never remembered (a paid surprise otherwise) */
+  const practice = data.painter === "practice", fresh = !!data.fresh;
+  if ((practice ? "practice" : "paid") !== mode) await game.settings.set(ID, "paintMode", practice ? "practice" : "paid");
   const seed = Math.max(1, Math.round(Number(data.seed) || 1));
   const upper = Math.max(0, Math.min(2, Math.round(Number(data.upper) || 0))), cellar = !!data.cellar;
   lastBrief = { kind: data.kind, size: data.size, means: data.means, condition: data.condition, entrance: data.entrance, seed, upper, cellar, paint: !!data.paint, onepicture: !!data.onepicture, words: String(data.words ?? ""), stand: ss && STANDS[data.stand] ? data.stand : (lastBrief.stand ?? "none"), power: data.power === "wind" ? "wind" : "water", faith: String(data.faith ?? "") };
@@ -130,12 +141,14 @@ async function buildDialog() {
   /* a square painted at 1K gets about 50 pixels up to 22 squares across (design, "The photograph"): say so for a wide building */
   if (data.paint && size === "1K" && !place.site && Math.max(place.cols, place.rows) > 22) ui.notifications.info(`This building is ${place.cols} squares wide: the "Painting size" setting at 2K paints it sharper (about 5 cents).`);
   /* 0.9.0: how many paintings, about what they cost and how long, before it starts (the castles design) */
-  if (data.paint) { const n = paintCount(place), each = size === "2K" ? 0.07 : 0.037;
-    ui.notifications.info(`This place needs ${n.least} to ${n.most} paintings (about $${(n.least * each).toFixed(2)} to $${(n.most * each).toFixed(2)}, about ${Math.ceil(n.least * 0.75)} to ${Math.ceil(n.most * 0.75)} minutes).${n.least > 30 ? " That is more than the bridge's 30 an hour: the build waits for the limit and goes on by itself." : ""}`, { permanent: n.least > 15 }); }
+  /* 0.9.0 (cheaper painting): about how many, from this world's own paid paintings once there are enough (store.mjs `estimate`) */
+  if (data.paint && practice) ui.notifications.info("Practice run: no paintings are paid for.");
+  else if (data.paint) { const e = estimate(paintCount(place), game.settings.get(ID, "paintStats"), size);
+    ui.notifications.info(`This place needs about ${e.pictures} paintings (about $${e.dollars.toFixed(2)}; at most ${e.most}, about $${e.mostDollars.toFixed(2)}). ${e.measured ? `From the ${e.paid} paintings paid for in this world so far.` : "From earlier builds' averages."} Pictures already in the store are reused and cost nothing. About ${Math.ceil(e.pictures * 0.75)} minutes.${e.pictures > 30 ? " That is more than the bridge's 30 an hour: the build waits for the limit and goes on by itself." : ""}`, { permanent: e.pictures > 15 }); }
   ui.notifications.info(`Building ${what[0].toLowerCase()}${what.slice(1)}...`);
   /* the panel shows the build until the paint ask takes over (progress.mjs) */
   const end = local(what, "Building the 3D model and its photograph, then uploading it");
-  let r; try { r = await buildPlace(place, { paint: !!data.paint, size }); end(); } catch (e) { end(e); throw e; }
+  let r; try { r = await buildPlace(place, { paint: !!data.paint, size, fresh, practice }); end(); } catch (e) { end(e); throw e; }
   ui.notifications.info(`Built "${r.name}": ${r.floors.length > 1 ? `${r.floors.length} floors, ${r.regions} ${r.regions === 1 ? "flight" : "flights"} of stairs, ` : ""}${r.walls} walls (${r.furniture?.walls ?? 0} of them round furniture), ${r.lights} lights${r.furniture?.slowSquares ? `, ${r.furniture.slowSquares} squares of furniture to climb over` : ""}.${data.paint ? " The painting is on its way: the panel at the top shows each step until it is done." : ""}`);
 }
 
@@ -194,7 +207,10 @@ Hooks.once("ready", () => {
       state: id => game.scenes.get(id)?.getFlag(ID, "paint") ?? null,
       /* 0.4.1: one flight's close-ups painted again by hand (stairs.mjs); `place` lays a sheet that came back while away */
       stairs: (s, flight, opts = {}) => requestStairs(typeof s === "string" ? game.scenes.get(s) : s, flight, { size: game.settings.get(ID, "paintSize"), ...opts }),
-      placeStairs: s => afterStairs(typeof s === "string" ? game.scenes.get(s) : s)
+      placeStairs: s => afterStairs(typeof s === "string" ? game.scenes.get(s) : s),
+      /* 0.9.0 (cheaper painting), for the live tests: the key of a scene's current ask, a stored painting, the world's paid counts, a scene's tally */
+      store: { key: s => { const p = (typeof s === "string" ? game.scenes.get(s) : s)?.getFlag(ID, "paint"); return p ? askKey(p, { sample: p.sample ?? 1, practice: !!p.practice }) : Promise.resolve(null); },
+        get: storeGet, stats: () => game.settings.get(ID, "paintStats"), tally: s => (typeof s === "string" ? game.scenes.get(s) : s)?.getFlag(ID, FLAG)?.tally ?? null }
     },
     place: id => game.scenes.get(id)?.getFlag(ID, FLAG) ?? null,
     /* 0.6.0: what a built place's furniture does in a fight, floor by floor (fight.mjs): which pieces block, which slow, the cover each gives */

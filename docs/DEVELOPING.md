@@ -46,6 +46,7 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | site | `docs/features/site.md` | scripts/site.mjs | 8 |
 | spot | `docs/features/spot.md` | scripts/stand.mjs | 4 |
 | stairs | `docs/features/stairs.md` | scripts/stairs.mjs | 8 |
+| store | `docs/features/store.md` | scripts/store.mjs | 7 |
 | writer | `docs/features/writer.md` | scripts/writer.mjs | 3 |
 | yard | `docs/features/yard.md` | scripts/yard.mjs | 6 |
 <!-- feature-index:end -->

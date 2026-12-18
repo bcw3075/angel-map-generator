@@ -234,11 +234,14 @@ export function frameAt(fl, fi = 0) {
     for, { least, most }: each floor's one picture, or its ground (on a framed ground floor) and one a frame; each flight's close-ups; at
     most one repaint of each floor or frame and three tries of a flight. */
 export function paintCount(place) {
-  let least = 0, most = 0;
+  /* 0.9.0 (cheaper painting): split as the estimate needs it (store.mjs `estimate`): `checked` the asks that carry the look and may be
+     repainted, `plain` the ground round the frames and a roof's frame (no look), `flights` the stairs; `least` and `most` as before */
+  let least = 0, most = 0, checked = 0, plain = 0;
   for (const f of place.floors) {
     const Rs = framesOf(place, f), ground = Rs.length && (f.outside ?? "yard") !== "below" ? 1 : 0;
-    const n = Rs.length || 1; least += n + ground; most += 2 * n + ground;
+    const n = Rs.length || 1, roofs = Rs.filter(R => R.roof).length; least += n + ground; most += 2 * n + ground;
+    checked += n - roofs; plain += roofs + ground;
   }
   const st = (place.stairs ?? []).length; least += st; most += 3 * st;
-  return { least, most };
+  return { checked, plain, flights: st, least, most };
 }

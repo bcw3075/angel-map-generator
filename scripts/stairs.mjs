@@ -13,6 +13,7 @@
 import { ID, FLAG } from "./ids.mjs";
 import { upload, levelOf } from "./writer.mjs";
 import { SQ_FT, WALL_T } from "./place.mjs";
+import { sendAsk, modeOf } from "./store.mjs";
 
 /** The sheet sent to the painter, in pixels: two panels of 5 by 3 squares, PANEL px a square, a gap between; 900 by 1125 is 4:5. */
 export const SHEET = { sq: 180, w: 900, panelH: 540, gap: 45, h: 1125, aspect: "4:5", wide: 1 };
@@ -166,7 +167,7 @@ async function shrunk(img, sh = SHEET) {
 }
 
 /** Cuts the flight's sheet from its two floors' pictures, uploads it and asks the bridge to paint it. Returns the ask's seq. */
-export async function requestStairs(scene, flightId, { size = "1K", queue = null, attempt = 1, best = null } = {}) {
+export async function requestStairs(scene, flightId, { size = "1K", queue = null, attempt = 1, best = null, fresh = false, sample = 1, practice = null } = {}) {
   const st = scene.getFlag(ID, FLAG), place = st?.model, flight = place?.stairs?.find(f => f.id === flightId);
   if (!flight) throw new Error(`That scene has no flight of stairs "${flightId}".`);
   /* one ask at a time on a scene: a hand-made ask must not replace a floor or flight still being painted (review) */
@@ -193,8 +194,8 @@ export async function requestStairs(scene, flightId, { size = "1K", queue = null
   const ask = { floor: flight.lower, stairs: flight.id, seq, state: "waiting", src: sheet, prompt: stairsPrompt({ material: materialOf(piece), hatch: /\bhatch\b/.test(upper?.pieces.find(p => p.stair === flight.id && p.kind === "stairwell")?.label ?? ""), lowerName: (lower.name ?? "the floor below").toLowerCase(), upperName: (upper.name ?? "the floor above").toLowerCase(), attempt }),
     aspect: sh.aspect, size, at: game.time.serverTime, launch: game.world.lastPlayed ?? null, by: game.user.id, pics, ...(queue ? { queue } : {}),
     ...(attempt > 1 ? { attempt, ...(best ? { best } : {}) } : {}) };   /* test build 4: a sheet asked again after the painter strayed outside the placeholders */
-  await scene.update({ [`flags.${ID}.paint`]: foundry.data.operators.ForcedReplacement.create(ask) });
-  return seq;
+  /* 0.9.0 (cheaper painting): the floors' asks' own way (store.mjs `sendAsk`): from the store, in practice, or by the bridge */
+  return sendAsk(scene, ask, { fresh, sample, practice });
 }
 
 /** On the asking GM's page, when a flight's sheet came back painted: each close-up goes back on its floor's picture, exactly where it was
@@ -224,7 +225,7 @@ export async function afterStairs(scene) {
       if (best.worst > SPILL.limit && attempt < TRIES && fresh) {
         if (!still()) return null;
         /* an ask that can't be sent doesn't lose the flight: the best sheet so far is laid on */
-        try { await requestStairs(scene, flight.id, { size: p.size, queue: p.queue ?? null, attempt: attempt + 1, best }); return { again: true, attempt: attempt + 1, worst: best.worst }; }
+        try { await requestStairs(scene, flight.id, { size: p.size, queue: p.queue ?? null, attempt: attempt + 1, best, ...modeOf(p) }); return { again: true, attempt: attempt + 1, worst: best.worst }; }
         catch (e) { if (!still()) return null; console.warn(`${ID} | the stairs asked again`, e); }
       }
       if (best.path !== p.path) { painted = await load(best.path); kept = best.path; }

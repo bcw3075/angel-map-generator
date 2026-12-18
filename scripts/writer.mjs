@@ -11,6 +11,7 @@ import { warmthOf } from "./clock.mjs";
 import { furnitureWalls, slowRegion } from "./fight.mjs";
 import { framesOf, framed, yardOnly, surroundPrompt, frameAt } from "./frame.mjs";
 import { cullingFloors } from "./castle.mjs";
+import { sendAsk, modeFields } from "./store.mjs";
 export { frameAt };
 
 const FP = () => foundry.applications.apps.FilePicker.implementation;
@@ -45,7 +46,7 @@ const lowestFirst = place => [...place.floors].sort((a, b) => (a.elev ?? 0) - (b
 /** Builds a place as a new scene: one Foundry level for each floor (0.4.0: a cellar, the ground floor, upper floors), its walls and lights on
     that level only, and a Change Level region on every flight of stairs. `paint`: ask the bridge to paint the floors afterwards, one after
     another, the ground floor first. Returns what was made. */
-export async function buildPlace(place, { paint = false, size = "1K", view = true } = {}) {
+export async function buildPlace(place, { paint = false, size = "1K", view = true, fresh = false, sample = 1, practice = null } = {}) {
   if (!game.user.isGM) throw new Error("Only a GM can build a map.");
   for (const f of place.floors) { const bad = problems(place, f); if (bad.length) throw new Error(`The place has problems${place.floors.length > 1 ? ` on the ${f.name ?? f.id}` : ""}: ${bad.join(" ")}`); }
   /* 0.5.1: the yard's season, read from the game clock once, at the build (a change of season is a rebuild; design "The yard") */
@@ -146,12 +147,14 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
   /* the scene is whole now: a failure past here leaves it standing. The ground floor is painted first, then the rest in turn (paint.mjs
      `paintNext`, after each floor's check) */
   if (paint) {
+    /* 0.9.0 (cheaper painting): the mode is read once, at the build's first ask, and carried by the queue to every later ask (store.mjs `modeOf`) */
+    const mode = { fresh: !!fresh, sample: +sample || 1, practice: practice ?? game.settings.get(ID, "paintMode") === "practice" };
     const order = [ground.id, ...floors.map(f => f.id).filter(id => id !== ground.id)];
     /* the queue names this build (`rev`) and only an ask made for it moves it on, so a left-over queue never sends paid paintings on a
        later hand-made ask (review 3) */
     /* 0.4.1: then each flight's close-ups, so the stairs line up and match on both floors (stairs.mjs) */
-    if (order.length > 1) await scene.update({ [`flags.${ID}.queue`]: { floors: order.slice(1), stairs: (place.stairs ?? []).map(s => s.id), size, by: game.user.id, rev } });
-    try { await requestPaint(scene, ground.id, { size, queue: order.length > 1 ? rev : null }); }
+    if (order.length > 1) await scene.update({ [`flags.${ID}.queue`]: { floors: order.slice(1), stairs: (place.stairs ?? []).map(s => s.id), size, by: game.user.id, rev, ...modeFields(mode) } });
+    try { await requestPaint(scene, ground.id, { size, queue: order.length > 1 ? rev : null, ...mode }); }
     catch (e) { await scene.update({ [`flags.${ID}.queue`]: foundry.data.operators.ForcedDeletion.create() }).catch(() => {}); throw e; }
   }
   made.paint = paint ? "asked" : "no";
@@ -161,7 +164,7 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
 
 /** Asks the bridge to paint a floor's photograph. The bridge's worker picks it up within seconds (see paint.mjs). `round` 2 is the one repaint
     after the check, with `first` (the first painting's path and its doubtful squares) and `bare` (spots to name as bare floor). */
-export async function requestPaint(scene, floorId, { size = "1K", round = 1, first = null, bare = [], fix = null, queue = null, fi = 0 } = {}) {
+export async function requestPaint(scene, floorId, { size = "1K", round = 1, first = null, bare = [], fix = null, queue = null, fi = 0, fresh = false, sample = 1, practice = null } = {}) {
   /* fix = { src, spots, missing }: see below. `fi` (0.8.0): which of the floor's frames (a site's buildings, frameAt) */
   const st = scene.getFlag(ID, FLAG), model = st?.model, whole = model?.floors.find(f => f.id === floorId), fr = frameAt(st?.floors?.[floorId], fi);
   if (!whole) throw new Error("That scene has no photographed floor to paint.");
@@ -178,8 +181,7 @@ export async function requestPaint(scene, floorId, { size = "1K", round = 1, fir
   if (fr && !fix && round === 1 && fi === 0 && !fr.surround) {
     const seq = Date.now(), ask = { floor: floorId, part: "surround", seq, state: "waiting", src: fr.around, prompt: surroundPrompt(model, yardOnly(whole, model.site ? fr.list.map(e => e.R) : fr.R)), aspect: fr.aroundPad.aspect, size,
       at: game.time.serverTime, launch: game.world.lastPlayed ?? null, by: game.user.id, ...(queue ? { queue } : {}) };
-    await scene.update({ [`flags.${ID}.paint`]: foundry.data.operators.ForcedReplacement.create(ask) });
-    return seq;
+    return sendAsk(scene, ask, { fresh, sample, practice });   /* 0.9.0 (cheaper painting): the store, or practice, may answer it at once */
   }
   if (fr && fi > 0 && !fr.surround) throw new Error("The buildings before this one on that floor aren't painted and joined yet.");   /* review 0.8.0 R-5 */
   const view = fr ? framed(model, whole, fr.R) : null, place = view?.place ?? model, floor = view?.floor ?? whole;
@@ -197,7 +199,8 @@ export async function requestPaint(scene, floorId, { size = "1K", round = 1, fir
     /* 0.2.0: a bridge from 0.8.0 on also has a vision model compare the painting with the photograph; an older one ignores it. 0.8.3: the
        look is the count (check.mjs `countPrompt`), every piece in every room with its box, judged against the model by `judgeLook` */
     ...(fr?.R?.roof ? {} : { look: countPrompt(place, shown, pad), lookSrc: photo }) };   /* a roof's frame holds no rooms or pieces to look for */   /* the look compares with the photograph, also when a repaint edits the first painting (bridge 0.8.1) */
-  await scene.update({ [`flags.${ID}.paint`]: foundry.data.operators.ForcedReplacement.create(ask) });
-  return seq;
+  /* 0.9.0 (cheaper painting): written the one way stairs.mjs writes its asks too (store.mjs `sendAsk`): reused from the store, or answered
+     with the photograph in practice mode, or left for the bridge */
+  return sendAsk(scene, ask, { fresh, sample, practice });
 }
 

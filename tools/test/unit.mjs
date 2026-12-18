@@ -22,7 +22,8 @@ import { ENTRANCES, COLD_LIGHT, wayDown } from "../../scripts/crypt.mjs";
 import { frameOf, framesOf, frameAt, framed, yardOnly, isYard, surroundPrompt, FRAME_SHARE, ROCK_MARGIN, matchTone } from "../../scripts/frame.mjs";
 import { GAP, SITE_MARGIN, SITES, sitePaths } from "../../scripts/site.mjs";
 import { CASTLES, CURTAIN_T, GATE_CLEAR, cullingFloors } from "../../scripts/castle.mjs";
-import { retryArgs } from "../../scripts/paint.mjs";
+import { retryArgs, pending } from "../../scripts/paint.mjs";
+import { STORE_REV, keyOf, storeName, validEntry, storePut, estimate, START, STATS0, modeOf, modeFields, forBridge, tallyAdd, statsAdd, entryOf, tallyWords } from "../../scripts/store.mjs";
 import { paintCount } from "../../scripts/frame.mjs";
 import { SHEET2, sheetOf } from "../../scripts/stairs.mjs";
 import { stubSquares } from "../../scripts/fight.mjs";
@@ -1906,6 +1907,98 @@ t("cs-4 (V82-2, MG-4) a painting refused by the hourly limit is asked again as i
   assert.equal(a.floor, "upper"); assert.equal(a.opts.fi, 2); assert.equal(a.opts.round, 2); assert.deepEqual(a.opts.fix, fixAsk); assert.equal(a.opts.queue, "q"); assert.deepEqual(a.opts.first, { path: "p" });
   const s = retryArgs({ stairs: "st", attempt: 2, size: "2K" }); assert.equal(s.stairs, "st"); assert.equal(s.opts.attempt, 2);
   assert.equal(retryArgs({ floor: "ground", size: "1K" }).opts.fi, 0);
+});
+
+/* ---------- 0.9.0 (cheaper painting): the store (store.mjs) ---------- */
+const ta = async (name, f) => { if (ONLY && !ONLY.test(name)) return; try { await f(); n++; } catch (e) { console.error(`FAIL: ${name}`); throw e; } };
+await ta("rs-1 a store key is stable for equal inputs and changes with any one field; the sidecar's name", async () => {
+  const base = { bytes: new Uint8Array([1, 2, 3, 4]), prompt: "paint it", look: "count it", aspect: "4:3", size: "1K", attempt: 1, sample: 1, practice: false };
+  const k = await keyOf(base);
+  assert.match(k, /^[0-9a-f]{64}$/);
+  assert.equal(await keyOf({ ...base, bytes: new Uint8Array([1, 2, 3, 4]).buffer }), k, "an ArrayBuffer and a Uint8Array of the same bytes");
+  assert.equal(await keyOf({ ...base }), k);
+  const other = { bytes: new Uint8Array([1, 2, 3, 5]), prompt: "paint it again", look: "", aspect: "1:1", size: "2K", attempt: 2, sample: 2, practice: true };
+  const keys = new Set([k]);
+  for (const [f, v] of Object.entries(other)) { const k2 = await keyOf({ ...base, [f]: v }); assert.notEqual(k2, k, f); keys.add(k2); }
+  assert.equal(keys.size, 1 + Object.keys(other).length, "each field gives its own key");
+  assert.equal(storeName(k, false), `store-${k}.json`); assert.equal(storeName(k, true), `store-practice-${k}.json`);
+  assert.match(storeName(k, true), /^[\w.-]+$/);
+  assert.equal(STORE_REV, 1);
+  const dir = "worlds/w/angel-map-generator/";
+  assert.ok(validEntry({ v: 1, key: k, path: `${dir}a.png` }, k, "w"));
+  assert.ok(!validEntry({ v: 1, key: k, path: `${dir}../x.png` }, k, "w"), "no climbing out of the folder");
+  assert.ok(!validEntry({ v: 1, key: k, path: "worlds/other/angel-map-generator/a.png" }, k, "w"));
+  assert.ok(!validEntry({ v: 2, key: k, path: `${dir}a.png` }, k, "w")); assert.ok(!validEntry({ v: 1, key: "x", path: `${dir}a.png` }, k, "w"));
+  /* storePut uploads the sidecar under its name through the uploader it is given */
+  let got = null; await storePut(entryOf({ key: k, practice: true, path: `${dir}a.png`, src: `${dir}p.jpg?v=1`, cost: 0.034, look: { text: "t", model: "m", cost: 0.01 } }, 5), async (blob, name) => { got = { name, body: JSON.parse(await blob.text()) }; return name; });
+  assert.equal(got.name, `store-practice-${k}.json`); assert.equal(got.body.v, 1); assert.equal(got.body.src, `${dir}p.jpg`); assert.deepEqual(got.body.look, { text: "t", model: "m", cost: 0.01 }); assert.equal(got.body.at, 5);
+  assert.equal(entryOf({ key: k, path: "p", look: { failed: "no" } }).look, null, "a failed look is stored as none");
+});
+t("rs-2 one fix, one frame: changing one building's indoor piece changes only that building's frame, never the ground or another frame", () => {
+  /* as writer.mjs composes them: each frame's photograph is of `framed(place, forPainter(floor), R)`, its prompt `paintPrompt` (a roof's
+     `surroundPrompt`) and look `countPrompt`; the ground's photograph is of `yardOnly(floor, Rs)` and its prompt `surroundPrompt` */
+  const comp = q => { const f = q.floors[0], Rs = framesOf(q, f), G = yardOnly(f, q.site ? Rs : Rs[0]);
+    return { Rs, ground: surroundPrompt(q, G) + JSON.stringify(G), frames: Rs.map(R => { const v = framed(q, forPainter(f), R), shown = forPainter(v.floor), pad = padTo(v.place);
+      return JSON.stringify([v.place, v.floor, R.roof ? surroundPrompt(v.place, shown) : paintPrompt(v.place, shown, { pad }), R.roof ? "" : countPrompt(v.place, shown, pad)]); }) }; };
+  for (const b of [{ kind: "farm", size: "medium", means: "humble", seed: 1 }, { kind: "inn", size: "medium", means: "comfortable", seed: 1 }, normalBrief({ kind: "castle", size: "small", seed: 1 })]) {
+    const q0 = placeFromBrief(b), g = q0.floors[0], was = comp(q0);
+    assert.ok(was.Rs.length >= 2, `${b.kind}: framed building by building`);
+    for (const [i, R] of was.Rs.entries()) {
+      const piece = g.pieces.find(p => p.bld === R.bld && !p.stair && g.rooms.some(r => r.bld === R.bld && p.x >= r.x && p.y >= r.y && p.x + p.w <= r.x + r.w && p.y + p.h <= r.y + r.h));
+      assert.ok(piece, `${b.kind} ${R.bld}: an indoor piece`);
+      for (const change of [p => { p.label += " (moved)"; }, p => { p.x += 0.25; }]) {
+        const q = JSON.parse(JSON.stringify(q0)); change(q.floors[0].pieces.find(p => p.id === piece.id));
+        const now = comp(q);
+        assert.equal(now.ground, was.ground, `${b.kind} ${R.bld}: the ground`);
+        now.frames.forEach((fr, j) => (j === i ? assert.notEqual : assert.equal)(fr, was.frames[j], `${b.kind}: ${R.bld}'s piece changed, frame ${was.Rs[j].bld}`));
+      }
+    }
+  }
+});
+t("rs-3 the estimate starts from the starting rates and takes the world's own once there are enough; paintCount keeps least and most", () => {
+  const count = { checked: 4, plain: 2, flights: 2, least: 8, most: 16 };
+  const e0 = estimate(count, {}, "1K");
+  assert.equal(e0.pictures, Math.round(4 * (1 + START.repaint) + 2 + 2 * START.tries)); assert.equal(e0.measured, false);
+  assert.equal(e0.dollars, Math.round(e0.pictures * 0.045 * 100) / 100); assert.equal(estimate(count, null, "2K").price, 0.062);
+  assert.equal(estimate(count, { ...STATS0, first: 19, repaints: 0, flights: 9, sheets: 9, pictures: 19, dollars: 0 }).pictures, e0.pictures, "too few: still the starting rates");
+  const s = { first: 20, repaints: 2, flights: 10, sheets: 10, pictures: 40, dollars: 1.6 }, e = estimate(count, s, "1K");
+  assert.equal(e.pictures, Math.round(4 * 1.1 + 2 + 2 * 1)); assert.equal(e.price, 0.04); assert.equal(e.measured, true); assert.equal(e.most, 16); assert.equal(e.mostDollars, 0.64);
+  /* least and most as before 0.9.0: each floor's picture or its frames and ground, the flights; at most a repaint each and three tries a flight */
+  const old = q => { let least = 0, most = 0; for (const f of q.floors) { const Rs = framesOf(q, f), ground = Rs.length && (f.outside ?? "yard") !== "below" ? 1 : 0, k = Rs.length || 1; least += k + ground; most += 2 * k + ground; }
+    const st = (q.stairs ?? []).length; return { least: least + st, most: most + 3 * st }; };
+  const house = placeFromBrief({ kind: "house", size: "medium", means: "humble", seed: 1, upper: 1 }), farm = placeFromBrief({ kind: "farm", size: "medium", means: "humble", seed: 1, upper: 1 }), fort = placeFromBrief(normalBrief({ kind: "castle", size: "small", seed: 1 }));
+  assert.ok(house.stairs?.length, "the house has stairs");
+  for (const q of [house, farm, fort]) { const c = paintCount(q), o = old(q);
+    assert.equal(c.least, o.least, q.name); assert.equal(c.most, o.most, q.name);
+    assert.equal(c.checked + c.plain + c.flights, c.least, `${q.name}: every first ask counted once`); assert.equal(c.flights, (q.stairs ?? []).length); }
+  assert.ok(paintCount(farm).plain >= 1, "a farm's ground is plain");
+});
+t("rs-4 a resend keeps the mode; the bridge is never handed a stored or practice ask; the tallies", () => {
+  const a = retryArgs({ floor: "ground", size: "1K", fresh: true, sample: 2, practice: true, seq: 1 });
+  assert.equal(a.opts.fresh, true); assert.equal(a.opts.sample, 2); assert.equal(a.opts.practice, true);
+  const s = retryArgs({ stairs: "st", attempt: 2, size: "1K", practice: true }); assert.deepEqual([s.opts.fresh, s.opts.sample, s.opts.practice], [false, 1, true]);
+  assert.deepEqual(modeOf({}), { fresh: false, sample: 1, practice: false }); assert.deepEqual(modeFields(modeOf({})), {}, "a plain paid ask carries no mode fields");
+  assert.deepEqual(modeFields({ fresh: true, sample: 3, practice: true }), { fresh: true, sample: 3, practice: true });
+  assert.ok(forBridge({}) && !forBridge({ from: "store" }) && !forBridge({ practice: true }));
+  /* pending() on a fake page: the oldest waiting paint ask the bridge may take */
+  const ask = (seq, x = {}) => ({ state: "waiting", seq, at: 1000 + seq, launch: "L", src: `s${seq}`, prompt: "p", ...x });
+  const scene = (id, p) => ({ id, getFlag: (_, f) => (f === "paint" ? p : null) });
+  const was = globalThis.game;
+  globalThis.game = { world: { id: "w", lastPlayed: "L" }, time: { serverTime: 5000 }, settings: { get: () => ({}) },
+    scenes: { contents: [scene("a", ask(1, { from: "store" })), scene("b", ask(2, { practice: true })), scene("c", ask(3)), scene("d", ask(0, { state: "done" }))] } };
+  try { assert.equal(pending()?.sceneId, "c"); globalThis.game.scenes.contents.pop(); globalThis.game.scenes.contents.pop(); assert.equal(pending(), null); }
+  finally { globalThis.game = was; }
+  /* the scene's tally and the world's paid counts: one step an ask, reused and practice asks cost nothing and count in no rate */
+  let tl = tallyAdd(null, { cost: 0.034, look: { text: "x", cost: 0.01 }, round: 1 });
+  tl = tallyAdd(tl, { cost: 0, reused: { cost: 0.034 }, look: { text: "x", cost: 0 } }); tl = tallyAdd(tl, { cost: 0, practice: true });
+  assert.deepEqual(tl, { paid: 1, reused: 1, practice: 1, looks: 1, dollars: 0.044 }); assert.equal(tallyWords(tl), "paid 1, reused 1, practice 1, about $0.04");
+  let st = statsAdd(null, { look: "count", round: 1, cost: 0.034 });
+  st = statsAdd(st, { look: "count", round: 2, cost: 0.034 }); st = statsAdd(st, { part: "surround", cost: 0.034 }); st = statsAdd(st, { stairs: "s1", cost: 0.034 }); st = statsAdd(st, { stairs: "s1", attempt: 2, cost: 0.034 });
+  st = statsAdd(st, { look: "count", round: 1, reused: { cost: 1 } }); st = statsAdd(st, { look: "count", round: 1, practice: true });
+  assert.deepEqual(st, { first: 1, repaints: 1, flights: 1, sheets: 2, pictures: 5, dollars: 0.17, sizes: { "1K": { pictures: 5, dollars: 0.17 } } });
+  /* review A7: each size keeps its own price once it has 20 pictures; a size with too few starts from its starting price, not the other's */
+  let big = null; for (let i = 0; i < 20; i++) big = statsAdd(big, { look: "count", round: 1, cost: 0.07, size: "2K" });
+  assert.ok(Math.abs(estimate({ checked: 0, plain: 1, flights: 0, least: 1, most: 1 }, big, "2K").price - 0.07) < 1e-9); assert.equal(estimate({ checked: 0, plain: 1, flights: 0, least: 1, most: 1 }, big, "1K").price, START.price["1K"]);
 });
 
 console.log(`unit: ${n} passed`);
