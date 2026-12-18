@@ -52,7 +52,11 @@ export function upperFrameOf(place, floor) {
 export function framesOf(place, floor) {
   if (!place.site) { const R = frameOf(place, floor) ?? upperFrameOf(place, floor); return R ? [R] : []; }
   const out = floor.outside ?? "yard", m = out === "rock" || out === "earth" ? ROCK_MARGIN : SITE_MARGIN;
-  const Rs = [...new Set(floor.rooms.map(r => r.bld))].map(b => {
+  /* 0.9.0 (Rhea, 2026-12-17, 11:46 AM, "Woun't the castle be done by floor?"): a castle's ground floor is one picture unless the brief asks
+     for building by building (`frames`, for the comparison on the sample fort); its upper levels are framed on it, as a site's */
+  if (place.castle && (floor.elev ?? 0) === 0 && !place.brief?.frames) return [];
+  /* (the curtain wall's rooms belong to no building: painted with the ground, never framed) */
+  const Rs = [...new Set(floor.rooms.map(r => r.bld))].filter(b => b != null).map(b => {
     const rs = floor.rooms.filter(r => r.bld === b);
     const x0 = Math.max(0, Math.min(...rs.map(r => r.x)) - m), y0 = Math.max(0, Math.min(...rs.map(r => r.y)) - m);
     const x1 = Math.min(place.cols, Math.max(...rs.map(r => r.x + r.w)) + m), y1 = Math.min(place.rows, Math.max(...rs.map(r => r.y + r.h)) + m);

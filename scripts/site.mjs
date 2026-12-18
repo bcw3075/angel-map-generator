@@ -45,12 +45,15 @@ export const OUTBUILDINGS = {
     words: { humble: "small timber stable", comfortable: "stable", grand: "long stone stable" } },
   /* 0.8.0: a seven-wide coach house, so the coach lies end-on to its doors with two stalls past it (6 wide left no room for both) */
   coachhouse: { label: "the coach house", short: "coach house", purpose: "stable", kit: "coachhouse", floor: "earth", sizes: { small: [7, 9], medium: [8, 10], large: [9, 11] }, ends: "front", windows: 2,
-    words: { humble: "coach house and stable", comfortable: "coach house and stable", grand: "stone coach house and stable" } }
+    words: { humble: "coach house and stable", comfortable: "coach house and stable", grand: "stone coach house and stable" } },
+  /* 0.9.0 (castle.mjs): a fort's storehouse against the curtain's inner face, its door to the ward; no windows (stores are kept dark and dry) */
+  storehouse: { label: "the storehouse", short: "storehouse", purpose: "store", kit: "towerstore", floor: "stone", sizes: { small: [5, 6], medium: [6, 8], large: [7, 10] }, windows: 0,
+    words: { humble: "timber storehouse", comfortable: "stone storehouse", grand: "stone storehouse" } }
 };
 
 /** One outbuilding as a shell of its own, its rooms YARD-style at (m, m): `along` "v" runs its long side up the map (its gable doors top and
     bottom), "h" across. Returns { cols, rows, floors, stairs }. */
-export function outbuildingShell(type, size, means, along, seed, { m = 3, loft = true } = {}) {
+export function outbuildingShell(type, size, means, along, seed, { m = 3, loft = true, blind = [] } = {}) {
   /* (and a grand house's coach house a square longer, for its coach and more horses) */
   const T = OUTBUILDINGS[type], [s, l0] = T.sizes[size] ?? T.sizes.medium, l = l0 + (type === "coachhouse" && means === "grand" ? 1 : 0), w = along === "v" ? s : l, h = along === "v" ? l : s;
   const room = { id: type, purpose: T.purpose, ...(T.kit ? { kit: T.kit } : {}), zone: "public", label: T.label, x: m, y: m, w, h, floor: T.floor };
@@ -76,7 +79,9 @@ export function outbuildingShell(type, size, means, along, seed, { m = 3, loft =
   /* Fable review 9 (a grand coach house with fewer stalls than a humble one: twice the windows took the stalls' wall): a stable's windows
      stop at a comfortable one's; its horses need the walls */
   if (T.purpose === "stable") wn = Math.min(wn, T.windows * 1.5);
-  for (const [o, l0, t0, t1] of longSides) {
+  /* 0.9.0 (castle.mjs): no windows in a side standing against a curtain wall (`blind`: "n", "s", "w", "e") */
+  const isBlind = (o, l0) => blind.some(b => (b === "w" && o === "v" && l0 === X0) || (b === "e" && o === "v" && l0 === X1) || (b === "n" && o === "h" && l0 === Y0) || (b === "s" && o === "h" && l0 === Y1));
+  for (const [o, l0, t0, t1] of longSides.filter(([o, l0]) => !isBlind(o, l0))) {
     const n = Math.min(Math.round(wn / 2 + rand() * 0.4), Math.floor((t1 - t0 - 2) / 3));
     for (let i = 1; i <= n; i++) { const t = t0 + Math.round(i * (t1 - t0) / (n + 1)) - (rand() < 0.5 ? 1 : 0); if (t <= t0 || t + 1 >= t1) continue;
       const u = o === "h" ? { a: [t, l0], b: [t + 1, l0] } : { a: [l0, t], b: [l0, t + 1] };
@@ -156,7 +161,7 @@ function arrange(parts, B, rand, { top = EDGE, side: sideEdge = EDGE, backBySide
 
 /** Everything of a building moved by (dx, dy) and named as its own: ids get the building's id in front (so two buildings' "bed" or
     "stair-upper" never meet), and every element carries `bld`. */
-function moveInto(shell, bid, dx, dy) {
+export function moveInto(shell, bid, dx, dy) {
   const P = id => (id == null ? id : `${bid}-${id}`), pt = p => [r3(p[0] + dx), r3(p[1] + dy)];
   const floors = shell.floors.map(f => ({ ...f,
     rooms: f.rooms.map(r => ({ ...r, id: P(r.id), x: r.x + dx, y: r.y + dy, bld: bid })),
@@ -170,7 +175,7 @@ function moveInto(shell, bid, dx, dy) {
 }
 
 /** The box a building's ground floor covers. */
-const boxOf2 = floor => { const xs = floor.rooms.flatMap(r => [r.x, r.x + r.w]), ys = floor.rooms.flatMap(r => [r.y, r.y + r.h]);
+export const boxOf2 = floor => { const xs = floor.rooms.flatMap(r => [r.x, r.x + r.w]), ys = floor.rooms.flatMap(r => [r.y, r.y + r.h]);
   return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }; };
 
 /** A site from a brief: each building built and furnished on its own (`buildOne(part)` gives a furnished place for a `kind` part, from

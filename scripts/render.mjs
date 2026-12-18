@@ -9,7 +9,7 @@ import { segments, SQ_FT, WALL_T, WALL_H, wallHeight, roomAt, padTo, same } from
 import { kindOf } from "./catalog.mjs";
 
 const COLORS = { grass: "#7f9d55", path: "#9b8462", earth: "#8a7558", deepEarth: "#4a3c2e", roof: "#6d5a4a", planks: "#9a6b3f", stone: "#8c8a85",
-  wallTop: "#c9c1b4",
+  wallTop: "#c9c1b4", walltop: "#a8a39a",   /* 0.9.0: a curtain wall's top seen from above (castle.mjs) */
   /* 0.5.2: the yard's ground by the land (yard.mjs GROUND) */
   rough: "#8a9157", litter: "#7a6a46", wet: "#5f7d4c", stony: "#8f9670", rock: "#8e897c", bedrock: "#3d3a36", wall: "#9e968a", threshold: "#57524b", frame: "#7a5a3a", glass: "#6fb0d4", daylight: "#fff4c8" };
 
@@ -24,7 +24,7 @@ function floorTexture(kind, seed, doc) {
   if (kind === "planks") {
     for (let y = 0; y < 256; y += 32) { g.fillStyle = `rgba(0,0,0,${0.04 + r() * 0.06})`; g.fillRect(0, y, 256, 32);
       g.fillStyle = "rgba(40,20,5,.4)"; g.fillRect(0, y, 256, 2); const cut = r() * 256; g.fillRect(cut, y, 2, 32); }
-  } else if (kind === "stone") {
+  } else if (kind === "stone" || kind === "walltop") {
     /* 0.8.2 (0.8.0 live: a chapel's painted floor kept the photograph's pink, green and blue flags): each flag a little lighter or darker,
        grey only, so the painter reads one stone */
     for (let y = 0; y < 256; y += 64) for (let x = 0; x < 256; x += 64) { const v = r() > .5 ? 255 : 0; r(); r(); g.fillStyle = `rgba(${v},${v},${v},.06)`; g.fillRect(x + 2, y + 2, 60, 60); }

@@ -7,9 +7,9 @@ import { kindOf, clearShare } from "./catalog.mjs";
 export const SCHEMA = 2;   /* 2 (0.1.1): pieces carry kind, id and face; doors are leaves; lights name their fixture */
 export const SQ_FT = 5;
 /** Wall thickness in feet, by kind (render.mjs builds them so; stairs.mjs keeps its laid-on close-ups off them, 0.4.2). */
-export const WALL_T = { outer: 1.4, inner: 0.9, parapet: 1.2 };   /* 0.8.0: a parapet is stone, a little thinner than the tower wall (review 0.8.0 R2-2) */
+export const WALL_T = { outer: 1.4, inner: 0.9, parapet: 1.2, curtain: 1.4, edge: 0.25 };   /* 0.9.0: a curtain wall's two faces (castle.mjs); a wall walk's open inner edge, a lip */   /* 0.8.0: a parapet is stone, a little thinner than the tower wall (review 0.8.0 R2-2) */
 /** Wall height in feet, by kind (render.mjs draws them so). */
-export const WALL_H = { outer: 9, inner: 8, parapet: 3.5 };   /* 0.8.0: a tower's parapet, chest high, seen over (as a low ruin wall, MG-24) */
+export const WALL_H = { outer: 9, inner: 8, parapet: 3.5, curtain: 18, edge: 0.4 };   /* 0.9.0: a curtain wall two storeys high (its photograph's shadow); the walk's inner edge a lip */   /* 0.8.0: a tower's parapet, chest high, seen over (as a low ruin wall, MG-24) */
 /** 0.8.0 (MG-24; Rhea, 2026-12-15, 9:47 AM, "See over the low ones"): a ruin's standing wall drawn lower than this (feet) stops movement
     but is seen over and gives cover; a taller one blocks sight. */
 export const LOW_WALL_FT = 5;
@@ -191,13 +191,13 @@ export function problems(place, floor = place.floors[0]) {
       seen.add(key(nx, ny)); queue.push([nx, ny]);
     }
   }
-  for (const r of floor.rooms) if (!seen.has(key(r.x, r.y))) bad.push(`${r.label} can't be reached from ${ground ? "outside" : "the stairs"}.`);
+  for (const r of floor.rooms) if (!r.solid && !seen.has(key(r.x, r.y))) bad.push(`${r.label} can't be reached from ${ground ? "outside" : "the stairs"}.`);
   /* a flight's two pieces stand on the same squares, its foot and head clear and inside a room (0.4.0) */
   for (const st of place.stairs ?? []) if (st.lower === floor.id || st.upper === floor.id) {
     const mine = floor.pieces.find(p => p.stair === st.id);
     if (!mine) { bad.push(`The ${st.id} stairs are missing on ${floor.name}.`); continue; }
     if (Math.abs(mine.x - st.x) > 0.1 || Math.abs(mine.y - st.y) > 0.1 || Math.abs(mine.w - st.w) > 0.2 || Math.abs(mine.h - st.h) > 0.2) bad.push(`The ${st.id} stairs don't line up on ${floor.name}.`);
-    for (const z of useZones(mine)) if (!roomAt(z.x + z.w / 2, z.y + z.h / 2)) bad.push(`The ${st.id} stairs open onto no room on ${floor.name}.`);
+    for (const z of useZones(mine)) if (!roomAt(z.x + z.w / 2, z.y + z.h / 2) && !(mine.outdoor && ground)) bad.push(`The ${st.id} stairs open onto no room on ${floor.name}.`);
   }
   for (const o of floor.openings) if (o.kind === "door" && Math.abs(Math.hypot(o.b[0] - o.a[0], o.b[1] - o.a[1]) - 1) > 1e-6) bad.push(`A door at ${o.a}-${o.b} isn't one square wide (a wide door is two leaves).`);
   for (const l of floor.lights ?? []) if (!floor.pieces.some(p => p.id && p.id === l.fixture)) bad.push(`A ${l.kind} light at ${l.x},${l.y} has no fixture piece.`);
@@ -277,6 +277,7 @@ export function deadSpace(floor) {
   for (const r of floor.rooms) {
     if (r.purpose === "corridor") continue;   /* a hallway is for walking (0.3.0): its bare walls are not dead space */
     if (r.purpose === "rooftop") continue;   /* an open fighting roof: the parapet is where the defenders stand (0.8.0) */
+    if (r.zone === "wall" || r.purpose === "gate") continue;   /* 0.9.0: a castle's wall (its stone, its walk, the stair's landing) and gate passage are kept clear to move and fight on */
     /* a room already as full as its fighting floor allows (a stable of stalls): what is bare is the floor kept to fight on (0.8.0) */
     let clear = 0;
     for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) if (!any.some(q => !kindOf(q).walk && hits(q, { x, y, w: 1, h: 1 }))) clear++;
@@ -344,6 +345,9 @@ export function foundryWalls(floor, { px, ox, oy, S, scope, gen, visioner = "pf2
     /* a window blocks movement and sound but not sight. It stops light too (0.5.0): a hearth's 40 ft of dim light shone out of the windows
        as long pale beams across the yard at night (0.4.2's night sample); Foundry's global light, the daylight, ignores walls anyway */
     if (s.type === "window") return { c, move: M.NORMAL, sight: E.NONE, light: E.NORMAL, sound: E.LIMITED, ...f };
+    /* 0.9.0 (castle.mjs): a wall walk's or a landing's open edge over the drop: a drag stops there, sight and light cross it, no cover (a
+       jump or a Shove off the wall is the GM's move) */
+    if (s.kind === "edge") return { c, move: M.NORMAL, sight: E.NONE, light: E.NONE, sound: E.NONE, flags: { [scope]: { gen, part: "edge" } } };
     /* 0.8.0 (MG-24): a ruin's standing wall broken off below LOW_WALL_FT stops movement, is seen over and gives standard cover (Visioner's
        coverOverride with provideCover: a wall that blocks only movement gives no cover without it) */
     if (s.type === "wall" && wallHeight(floor, s) < LOW_WALL_FT) return { c, move: M.NORMAL, sight: E.NONE, light: E.NONE, sound: E.NONE,

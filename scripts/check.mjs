@@ -23,7 +23,7 @@ export function bareSquares(place, floor = place.floors[0]) {
   const paths = place.yard?.paths ?? [];
   for (let x = 0; x < place.cols; x++) for (let y = 0; y < place.rows; y++) {
     const r = roomAt(floor, x + 0.5, y + 0.5);
-    if (r) { if (!near(x, y, 0.1)) out.push({ x, y, zone: r.id }); continue; }
+    if (r) { if (!r.solid && !near(x, y, 0.1)) out.push({ x, y, zone: r.id }); continue; }   /* 0.9.0: a curtain wall's stone is no floor */
     /* outside: a square clear of every room by one square, of the paths and of every piece; below ground by two (0.7.1 live: the painted
        rock has a rough, lighter cut edge up to two squares out from the walls) */
     const m = floor.outside === "rock" || floor.outside === "earth" ? 2 : 1, sq = { x: x - m, y: y - m, w: 1 + 2 * m, h: 1 + 2 * m };
