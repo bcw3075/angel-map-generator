@@ -235,7 +235,7 @@ export function dressCastle(place, land = null) {
     const side = st.x + st.w / 2 < cx ? 1 : -1, sx = side > 0 ? st.x + st.w + 1.1 : st.x - 1.1;
     /* Fable review 22 (C3-4): whole inside the stable's own frame (SITE_MARGIN round it), or the join cut it and the painting lost it; beside
        the stable first, else along its front clear of the doors */
-    const trough = { id: "yard-stable-trough", kind: "trough", label: worn("a long stone water trough by the stable", "a dry, cracked trough by the stable"), z: 2, color: "#6f6a62" };
+    const trough = { id: "yard-stable-trough", kind: "trough", label: worn("a long stone water trough brimming with water, standing on the ground in front of the stable", "a dry, cracked stone trough standing on the ground in front of the stable"), z: 2, color: "#6f6a62" };
     const M = SITE_MARGIN - 0.02, inFrame = (sp, w, h) => sp.x >= st.x - M && sp.x + w <= st.x + st.w + M && sp.y >= st.y - M && sp.y + h <= st.y + st.h + M;
     if (!put({ ...trough, w: 0.8, h: 1.8 }, grid(0.8, 1.8, sx, st.y + st.h - 2.5, 2.5).filter(sp => inFrame(sp, 0.8, 1.8))))
       put({ ...trough, w: 1.8, h: 0.8 }, [st.x + 1.4, st.x + st.w - 1.4].flatMap(mx => grid(1.8, 0.8, mx, st.y + st.h + 1, 1)).filter(sp => inFrame(sp, 1.8, 0.8)));
