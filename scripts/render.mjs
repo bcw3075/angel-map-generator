@@ -306,7 +306,9 @@ export function buildScene(place, floor, doc = globalThis.document) {
          left along the line. A crypt's archway has stone jambs (no timber) so the painter sees where it stops */
       const o = s.opening;
       if (o?.broken) along(len, t, 0.3, 0.6, wallM, { cast: false });
-      else along(len, t, 0.15, 0.3, thM, { cast: false });
+      /* 0.8.3 (Fable review 15, R83-15-4, and live R83-16-3): an archway has no threshold: from above, a grey stone strip the length of the gap
+         was painted as a low wall across the landing's arch, even when the words said it was open. Its jambs show where it stops */
+      else if (!o?.arch) along(len, t, 0.15, 0.3, thM, { cast: false });
       if (o?.arch) { const jx = horiz ? len / 2 - 0.2 : 0, jz = horiz ? 0 : len / 2 - 0.2, mate = o.pair ? floor.openings.find(d => d !== o && d.pair === o.pair) : null;
         for (const sgn of [-1, 1]) { const end = (horiz ? s.a[0] < s.b[0] : s.a[1] < s.b[1]) === (sgn < 0) ? s.a : s.b; if (mate && [mate.a, mate.b].some(m => same(m, end))) continue;
           scene.add(box(horiz ? 0.4 : t + 0.3, WALL_H.inner, horiz ? t + 0.3 : 0.4, wallM, cx + sgn * jx, WALL_H.inner / 2, cz + sgn * jz)); } }
