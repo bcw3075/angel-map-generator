@@ -68,15 +68,6 @@ export function framesOf(place, floor) {
     const x0 = Math.max(0, r.x - m), y0 = Math.max(0, r.y - m), x1 = Math.min(place.cols, r.x + r.w + m), y1 = Math.min(place.rows, r.y + r.h + m);
     Rs.push({ x: Math.floor(x0), y: Math.floor(y0), w: Math.ceil(x1) - Math.floor(x0), h: Math.ceil(y1) - Math.floor(y0), m, bld: r.bld, roof: true, ...(r.flat ? { flat: true, box: { x: r.x, y: r.y, w: r.w, h: r.h } } : {}) });
   }
-  /* 0.9.0 (Fable review 23: grass painted over the wall walk wherever a building's frame reached across the curtain): a castle's building
-     frames stop at the curtain's inner face (or the building's own side, where it stands in the wall), so the curtain is painted with the
-     ground only; the walk's flat frame over the gate is left as it is */
-  const I = place.castle?.inner;
-  if (I) for (let k = 0; k < Rs.length; k++) { const R = Rs[k]; if (R.flat) continue;
-    const own = [...floor.rooms.filter(r => r.bld === R.bld), ...(floor.roofs ?? []).filter(r => r.bld === R.bld)];
-    const bx0 = Math.min(I.x, ...own.map(r => r.x)), by0 = Math.min(I.y, ...own.map(r => r.y)), bx1 = Math.max(I.x + I.w, ...own.map(r => r.x + r.w)), by1 = Math.max(I.y + I.h, ...own.map(r => r.y + r.h));
-    const x0 = Math.max(R.x, Math.floor(bx0)), y0 = Math.max(R.y, Math.floor(by0)), x1 = Math.min(R.x + R.w, Math.ceil(bx1)), y1 = Math.min(R.y + R.h, Math.ceil(by1));
-    Rs[k] = { ...R, x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; }
   /* review 0.8.0 R-4: a yard piece reaching over a frame's edge would be cut there by the join, so the frame it reaches into grows to hold
      it whole (with half a square to spare), as long as it stays on the map and clear of the other frames; a few passes, as growing can
      reach the next piece */

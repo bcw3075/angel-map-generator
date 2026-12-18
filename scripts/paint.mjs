@@ -369,6 +369,16 @@ export async function joinFrame(scene, model, fr, src, seq, { tight = false } = 
      stays the ground floor's own painting (Rhea, 2026-12-15, 4:06 PM) */
   const B = tight ? R.box ?? model.buildings?.find(x => x.id === R.bld)?.box : null;   /* 0.8.2: a lone building's upper frame carries its footprint */
   if (B) { const h = 0.5 * s; x0 = Math.max(x0, B.x * s - h); y0 = Math.max(y0, B.y * s - h); x1 = Math.min(x1, (B.x + B.w) * s + h); y1 = Math.min(y1, (B.y + B.h) * s + h); }
+  /* 0.9.0 (Fable review 23, C4-3: a building's frame reached across the curtain and its painting laid grass over the walk): in a castle a
+     building's painting is laid only inside the curtain's inner face (or the building's own side where it stands in the wall), so the
+     curtain keeps the ground painting's own wall top. The frame itself is not cut (test build 5: a frame cut at a building's wall lost
+     that wall in the painting) */
+  const I = model.castle?.inner, CB = I && !R.flat ? model.buildings?.find(x => x.id === R.bld)?.box : null;
+  /* (the line sits a blur's half-width inside the face, so the fade ends on it and none of the frame's grass reaches the walk; where the
+     building's own wall stands on the face, the line is its outer side, so that wall is kept whole) */
+  if (CB) { const L = CB.x <= I.x + 0.01 ? CB.x * s : I.x * s + b, T = CB.y <= I.y + 0.01 ? CB.y * s : I.y * s + b;
+    const Rt = CB.x + CB.w >= I.x + I.w - 0.01 ? (CB.x + CB.w) * s : (I.x + I.w) * s - b, Bm = CB.y + CB.h >= I.y + I.h - 0.01 ? (CB.y + CB.h) * s : (I.y + I.h) * s - b;
+    x0 = Math.max(x0, L); y0 = Math.max(y0, T); x1 = Math.min(x1, Rt); y1 = Math.min(y1, Bm); }
   const mask = document.createElement("canvas"); mask.width = c.width; mask.height = c.height; const m = mask.getContext("2d");
   m.filter = `blur(${Math.max(1, b)}px)`; m.fillStyle = "#000"; m.fillRect(x0, y0, x1 - x0, y1 - y0);
   l.globalCompositeOperation = "destination-in"; l.drawImage(mask, 0, 0);
