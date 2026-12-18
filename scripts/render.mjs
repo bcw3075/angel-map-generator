@@ -252,7 +252,7 @@ export function buildScene(place, floor, doc = globalThis.document) {
   /* the roof of the rooms below that no upper floor covers (a smithy's workshop): a shingled slab just under this floor's level */
   for (const r of floor.roofs ?? []) {
     const rp = { id: `roof-${r.x}-${r.y}`, kind: "roof-slab", w: r.w, h: r.h, color: COLORS.roof };
-    const m = new T.Mesh(new T.BoxGeometry(r.w * F, 1, r.h * F), [mat(shade(COLORS.roof, 0.7)), mat(shade(COLORS.roof, 0.7)), roofTop(rp, doc), mat(shade(COLORS.roof, 0.7)), mat(shade(COLORS.roof, 0.7)), mat(shade(COLORS.roof, 0.7))]);
+    const m = new T.Mesh(new T.BoxGeometry(r.w * F, 1, r.h * F), r.flat ? mat(COLORS.walltop) : [mat(shade(COLORS.roof, 0.7)), mat(shade(COLORS.roof, 0.7)), roofTop(rp, doc), mat(shade(COLORS.roof, 0.7)), mat(shade(COLORS.roof, 0.7)), mat(shade(COLORS.roof, 0.7))]);   /* (a castle's walk over its gate: C1-1) */
     m.position.set((r.x + r.w / 2) * F, -1.5 - 10 * ((r.below ?? 1) - 1), (r.y + r.h / 2) * F); m.receiveShadow = true; scene.add(m);   /* `below`: storeys down (review 6) */
   }
   /* floors of the rooms */

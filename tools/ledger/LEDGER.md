@@ -2,7 +2,7 @@
 
 Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow is in README.md.
 
-242 findings, 25 rules (14 checked by the critic, 9 by a unit test, 2 by eye), 0 exceptions.
+256 findings, 25 rules (14 checked by the critic, 9 by a unit test, 2 by eye), 0 exceptions.
 
 ## Kinds of mistake
 
@@ -10,14 +10,14 @@ Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow
 |---|---|---|
 | K1 | 12 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
 | K2 | 33 | Light and warmth: every room people use has a window where it has outside wall, a light at night, and a fire where its rank expects one; windows never touch, sit along a flight, or all share one wall. |
-| K3 | 31 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
-| K4 | 5 | Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts. |
-| K5 | 43 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
-| K6 | 3 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
-| K7 | 21 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
-| K8 | 20 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
-| K9 | 6 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
-| K10 | 43 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
+| K3 | 32 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
+| K4 | 7 | Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts. |
+| K5 | 44 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
+| K6 | 4 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
+| K7 | 22 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
+| K8 | 21 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
+| K9 | 7 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
+| K10 | 49 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
 | K11 | 25 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
 
 ## Rules
@@ -134,3 +134,7 @@ Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow
 - V82-8 (K10, deferred): Independent review: the 0.8.2 pictures page shows the house's ground floor with no flight up and no cellar stairwell, furniture on those squares; taken before the stairs pass or the flights are missing.
 - V82-9 (K10, deferred): Independent review: one doubtful square at either end of any flight, the far end included, asks the paid repaint; both floors of a live smithy went to a repaint.
 - V82-10 (K9, deferred): Independent review: a small smithy with two upper floors fails for every layout, yet the message says to try another layout number.
+- C1-3 (K6, deferred): Castle: the keep's open roof is at the walk's height and shares the back wall's line, so the keep doesn't overtop its own curtain (the parapet between does stop movement: verified, the bypass isn't possible).
+- C1-11 (K3, deferred): Castle: bunks, stalls and the captain's room don't rise with means (a humble fort has seven bunks and no captain's room; a grand captain shares with a sergeants' bunk; the flagpole on some forts only).
+- C1-12 (K10, accepted): Castle: painting additions on the sample: a second chimney block, a spear rack outside the keep, an extra armour stand, a long trough, an L-shaped guardroom stair, a flagpole lying down.
+- C1-14 (K9, deferred): Castle: five of six sample forts share one arrangement; a humble worn fort has no worn words; the ground's curtain squares are labelled the wall top.

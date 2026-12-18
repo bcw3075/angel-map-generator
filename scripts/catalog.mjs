@@ -103,6 +103,7 @@ export const KINDS = {
   sty:       { tall: false, shape: "pen",      outside: true, plural: "pigsties" },
   grave:     { tall: false, shape: "grave",    outside: true, plural: "graves" },
   bellpost:  { tall: true,  shape: "pillar",   round: true, outside: true, plural: "bell posts" },
+  alarmbell: { tall: true,  shape: "pillar",   round: true, plural: "alarm bells" },
   sluice:    { tall: false, shape: "fence",    outside: true, plural: "sluice gates" },
   footbridge:{ tall: false, flat: true, walk: true, shape: "rug", outside: true, plural: "footbridges" }
 };

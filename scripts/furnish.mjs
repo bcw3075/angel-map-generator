@@ -874,6 +874,24 @@ export const PURPOSES = {
       { kind: "bucket", label: "a bucket of sand against fire", w: 0.6, h: 0.6, z: 2, color: "#7a6a50" }
     ]
   },
+  /* 0.9.0 (Fable review 20, C1-7): a fort's storehouse in the ward holds the garrison's bulk stores and the stable's fodder; the water is the
+     keep's cistern and the well, not a second cistern in a lean-to */
+  fortstore: {
+    anchor: [
+      { id: "fs-casks", kind: "casks", label: "a rack of ale casks lying on their sides", at: "wall", w: 3, h: 1.1, z: 3.5, color: "#6b4a2b", want: { door: "away" } }
+    ],
+    groups: [],
+    storage: [
+      { id: "fs-sacks", kind: "sack", label: "a stack of sacks of flour and oats", at: "wall", w: 1.8, h: 0.9, z: 2.5, color: "#b49a6a" },
+      { id: "fs-pitch", kind: "barrel", label: "barrels of pitch and lamp oil", at: "corner", w: 1.2, h: 1.2, z: 3.5, color: "#3e3428" },
+      { id: "fs-timber", kind: "woodbox", label: "spare timber, planks and a ladder against the wall", at: "wall", w: 2.4, h: 0.6, z: 2.5, color: "#7a5a38" }
+    ],
+    fill: [
+      { kind: "crate", label: "a crate of spare arrows and crossbow bolts", w: 0.9, h: 0.8, z: 2.5, color: "#8a6a44" },
+      { kind: "chest", label: "a chest of tools: mallets, saws and spare horseshoes", w: 1.0, h: 0.6, z: 2, color: "#5e3e22", at: "wall" },
+      { kind: "barrel", label: "a barrel of salted pork", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" }
+    ]
+  },
   /* Fable review 3: an inn's second store keeps its drink (casks of ale, a rack of wine) */
   alestore: {
     anchor: [

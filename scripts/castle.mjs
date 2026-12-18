@@ -114,7 +114,7 @@ export function castleShell(brief, { buildOne, words }) {
   /* the ground: the ring, the front wall split by the gate passage */
   for (const s of ring) g.rooms.push(solid(`curtain-${s.id}`, s.R, topWords));
   g.rooms.push(solid("curtain-sw", { x: X0, y: yi1, w: gx - X0, h: T }, topWords), solid("curtain-se", { x: gx + 2, y: yi1, w: X1 - gx - 2, h: T }, topWords));
-  g.rooms.push({ id: "gate", purpose: "gate", zone: "public", label: `the gate passage through the ${ww} curtain wall, ten feet long, its floor worn flagstones`, x: gx, y: yi1, w: 2, h: T, floor: "stone" });
+  g.rooms.push({ id: "gate", purpose: "gate", zone: "public", label: "the gate passage through the curtain wall, its oak drawbar upright in iron brackets by the leaves", x: gx, y: yi1, w: 2, h: T, floor: "stone" });
   const inner = { x: xi0, y: yi0, w: Wi, h: Hi }, outer = { x: X0, y: Y0, w: X1 - X0, h: Y1 - Y0 };
   const gWalls = [...sides(outer, "curtain"), ...sides(inner, "curtain", others(g)),
     { a: [gx, yi1], b: [gx, Y1], kind: "curtain" }, { a: [gx + 2, yi1], b: [gx + 2, Y1], kind: "curtain" }];
@@ -133,6 +133,10 @@ export function castleShell(brief, { buildOne, words }) {
   bDown.label = "the head of the stone steps down from the wall walk, against the wall";
   g.pieces.push(aUp); u.pieces.push(aDown, bUp); t.pieces.push(bDown);
   stairs.push({ id: "wall-stair-1", lower: "ground", upper: "upper", ...boxOf(fA) }, { id: "wall-stair-2", lower: "upper", upper: "top", ...boxOf(fB) });
+  /* Fable review 20 (C1-4): the landing and the upper flight stand on a solid stone base against the wall, so nobody walks under them on the
+     ground and the ground floor's picture shows the steps' stone there, as every level above does */
+  const baseX = s > 0 ? footX + 4 : footX - 7, base = solid("stair-base", { x: baseX, y: c, w: 4, h: 1 }, "the solid stone base of the steps against the wall, ten feet high: from above, its top is the stone landing and the upper flight of steps");
+  g.rooms.push(base); g.walls.push(...sides(base, "outer", [], [{ o: "h", l: yi1, t0: baseX, t1: baseX + 4 }]));
   /* the upper storey: the wall solid all round (over the gate too); the landing a strip of stone against its face, edged where it drops */
   const lx0 = s > 0 ? footX + 1 : footX - 7, landing = { id: "landing", purpose: "landing", zone: "wall", label: `the stone landing of the steps against the wall, ten feet up, with no rail`, x: lx0, y: c, w: 7, h: 1, floor: "stone" };
   for (const s2 of ring) u.rooms.push(solid(`curtain-${s2.id}-up`, s2.R, topWords));
@@ -150,6 +154,9 @@ export function castleShell(brief, { buildOne, words }) {
       const top = Math.max(...bd.floors.map(id => levels[id]?.elev ?? 0).filter(e => e < L.elev));
       L.roofs.push({ ...bd.box, label: `the roof of the ${castlePartName(parts.find(p => p.id === bd.id))}`, below: Math.max(1, Math.round((L.elev - top) / 10)), bld: bd.id });
     }
+    /* Fable review 20 (C1-1): the wall's top over the gate passage, framed on its own on the levels above, so their pictures show the walk
+       running across it and not the ground floor's open passage */
+    L.roofs.push({ x: gx, y: yi1, w: 2, h: T, label: `the wall's top over the gate passage, its ${ww} flags running straight across from one side of the wall to the other`, below: 1, bld: "gate", flat: true });
   }
   delete g.roofs;
   const place = { schema: 2, site: "castle", castle: { T, inner, outer, gate: { x: gx, y: yi1, w: 2, h: T }, stone: WALL_WORDS[brief.means] ?? WALL_WORDS.comfortable, leanTo: `the lean-tos' walls are ${{ humble: "timber", comfortable: "fieldstone", grand: "dressed stone" }[brief.means] ?? "fieldstone"}` }, id: `brief-castle-${brief.size}-${brief.means}-${brief.seed}`, name: words.name, kind: words.kind, condition: words.condition,
@@ -177,7 +184,8 @@ export function castlePaths(place) {
   const inB = (x, y) => place.buildings.some(b => x >= b.box.x && x < b.box.x + b.box.w && y >= b.box.y && y < b.box.y + b.box.h);
   const nearB = (x, y, except) => place.buildings.some(b => b.id !== except && x >= b.box.x - 1 && x < b.box.x + b.box.w + 1 && y >= b.box.y - 1 && y < b.box.y + b.box.h + 1);
   const I = place.castle.inner, inWard = (x, y) => x >= I.x && x < I.x + I.w && y >= I.y && y < I.y + I.h;
-  const stairSq = new Set(); for (const p of g.pieces.filter(q => q.stair)) for (let x = Math.floor(p.x); x < p.x + p.w - 0.02; x++) stairSq.add(k(x, Math.floor(p.y)));
+  const stairSq = new Set(); for (const r of g.rooms.filter(q => q.id === "stair-base")) for (let x = r.x; x < r.x + r.w; x++) stairSq.add(k(x, r.y));
+  for (const p of g.pieces.filter(q => q.stair)) for (let x = Math.floor(p.x); x < p.x + p.w - 0.02; x++) stairSq.add(k(x, Math.floor(p.y)));
   const path = new Set();
   /* the road and the passage */
   for (let y = G.y; y < rows; y++) for (let x = G.x; x < G.x + G.w; x++) path.add(k(x, y));
@@ -210,13 +218,15 @@ export function dressCastle(place, land = null) {
   landFits(place, land);
   const g = place.floors[0], kept = place.lived ?? true, worn = (a, b) => (kept ? a : b), I = place.castle.inner, G = place.castle.gate;
   const boxes = place.buildings.map(b => b.box), doors = doorSquares(place).map(d => ({ x: d.sq[0] - 0.5, y: d.sq[1] - 0.5, w: 2, h: 2 }));
-  const fits = r => r.x >= I.x + 1 && r.y >= I.y + 1 && r.x + r.w <= I.x + I.w - 1 && r.y + r.h <= I.y + I.h - 1 && !boxes.some(b => overlap(r, b, 0.6))
+  const fits = (r, m = 1) => r.x >= I.x + m && r.y >= I.y + m && r.x + r.w <= I.x + I.w - m && r.y + r.h <= I.y + I.h - m && !boxes.some(b => overlap(r, b, 0.6))
     && !place.yard.paths.some(p => overlap(r, p, 0.1)) && !doors.some(d => overlap(r, d, 0)) && !g.pieces.some(p => overlap(r, p, 0.3))
     && g.pieces.every(p => useZones(p).every(z => !overlap(r, z, 0.05))) && useZones(r).every(z => !g.pieces.some(p => overlap(z, p, 0.05)));
   const put = (p, spots) => { for (const sp of spots) { const q = { ...p, x: r3(sp.x), y: r3(sp.y) }; if (fits(q)) { g.pieces.push(q); return q; } } return null; };
   const grid = (w, h, cx, cy, R = 3) => { const out = []; for (let dy = -R; dy <= R; dy += 0.5) for (let dx = -R; dx <= R; dx += 0.5) out.push({ x: cx + dx - w / 2, y: cy + dy - h / 2, d: Math.hypot(dx, dy) }); return out.sort((a, b) => a.d - b.d); };
   /* the well: in the open ward, nearest its middle (between the buildings and the gate) */
-  const cx = I.x + I.w / 2, cy = I.y + I.h * 0.62;
+  /* Fable review 20 (C1-13): off the line from the gate to the keep, a few squares to the side away from the wall stair */
+  const sx0 = place.stairs.find(q => q.id === "wall-stair-1")?.x ?? 0, gcx = G.x + G.w / 2, away = sx0 > gcx ? -1 : 1;
+  const cx = gcx + away * Math.min(3, I.w / 4), cy = I.y + I.h * 0.62;
   put({ id: "yard-well", kind: "well", label: worn("the fort's stone well with a wooden winch and a bucket", "the fort's old stone well, its winch rotted away"), w: 1.4, h: 1.4, z: 3, color: "#8a847a" }, grid(1.4, 1.4, cx, cy, 6));
   const st = place.buildings.find(b => b.id === "stable")?.box;
   if (st) {
@@ -224,10 +234,38 @@ export function dressCastle(place, land = null) {
     put({ id: "yard-stable-trough", kind: "trough", label: worn("a long stone water trough by the stable", "a dry, cracked trough by the stable"), w: 0.8, h: 1.8, z: 2, color: "#6f6a62" }, grid(0.8, 1.8, sx, st.y + st.h - 2.5, 2.5));
     put({ id: "yard-stable-muck", kind: "muck", label: worn("a muck heap beside the stable", "an old, grassed-over muck heap beside the stable"), w: 1.6, h: 1.4, z: 1.5, color: "#5a4632" }, grid(1.6, 1.4, sx + side * 0.6, st.y + 2, 2.5));
   }
-  /* the torches: a post either side of the gate's inner arch */
-  for (const [i, x] of [[1, G.x - 1.2], [2, G.x + G.w + 0.85]]) {
-    const q = put({ id: `yard-gate-torch-${i}`, kind: "lanternpost", label: worn("a tall iron torch post by the gate, its torch burning", "a rusted iron torch post by the gate, its torch long burnt out"), w: 0.35, h: 0.35, z: 7, color: "#2e2e30", lit: kept }, grid(0.35, 0.35, x + 0.17, G.y - 1.6, 1));
-    if (q && kept) g.lights.push({ kind: "lantern", fixture: q.id, x: r3(q.x + q.w / 2), y: r3(q.y + q.h / 2), bright: 20, dim: 40, color: "#ffb060" });
+  /* the torches: a post either side of the gate's inner arch, mirrored about the passage (Fable review 20, C1-13: one stood further out) */
+  const torch = i => ({ id: `yard-gate-torch-${i}`, kind: "lanternpost", label: worn("a tall iron torch post by the gate, its torch burning", "a rusted iron torch post by the gate, its torch long burnt out"), w: 0.35, h: 0.35, z: 7, color: "#2e2e30", lit: kept });
+  pair: for (const dy of [1.6, 1.2, 2, 2.5]) for (const dx of [0.85, 1.2, 1.6, 2]) {
+    const a = { ...torch(1), x: r3(G.x - dx), y: r3(G.y - dy) }, b = { ...torch(2), x: r3(G.x + G.w + dx - 0.35), y: r3(G.y - dy) };
+    if (!fits(a)) continue; g.pieces.push(a); if (!fits(b)) { g.pieces.pop(); continue; } g.pieces.push(b);
+    if (kept) for (const q of [a, b]) g.lights.push({ kind: "lantern", fixture: q.id, x: r3(q.x + q.w / 2), y: r3(q.y + q.h / 2), bright: 20, dim: 40, color: "#ffb060" });
+    break pair;
+  }
+  /* Fable review 20 (C1-2): the garrison's privy, a wooden garderobe hut against the curtain's inner face, in a back corner of the ward,
+     six squares or more from the well and three from any window or door */
+  const well = g.pieces.find(p => p.kind === "well");
+  const wins = g.openings.filter(o => o.kind === "window").map(o => [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2]);
+  const okPrivy = sp => (!well || Math.hypot(sp.x + 0.6 - well.x - 0.7, sp.y + 0.6 - well.y - 0.7) >= 6) && wins.every(([wx, wy]) => Math.hypot(sp.x + 0.6 - wx, sp.y + 0.6 - wy) >= 3)
+    && doors.every(d => Math.hypot(sp.x + 0.6 - d.x - 1, sp.y + 0.6 - d.y - 1) >= 3);
+  const faceSpots = []; const m0 = 0.1;
+  for (let x = I.x + m0; x + 1.2 <= I.x + I.w - m0; x += 0.5) faceSpots.push({ x, y: I.y + m0 });
+  for (let y = I.y + m0; y + 1.2 <= I.y + I.h * 0.6; y += 0.5) faceSpots.push({ x: I.x + m0, y }, { x: I.x + I.w - 1.2 - m0, y });
+  faceSpots.sort((a, b) => Math.min(a.x - I.x, I.x + I.w - a.x) + (a.y - I.y) - Math.min(b.x - I.x, I.x + I.w - b.x) - (b.y - I.y));
+  const privy = { id: "yard-privy", kind: "privy", label: worn("the garrison's wooden privy hut against the curtain wall, a crescent cut in its door", "the garrison's rotted, leaning privy hut against the curtain wall"), w: 1.2, h: 1.2, z: 7, color: "#7a5636" };
+  for (const sp of faceSpots.filter(okPrivy)) { const q = { ...privy, x: r3(sp.x), y: r3(sp.y) }; if (fits(q, 0)) { g.pieces.push(q); break; } }
+  /* Fable review 20 (C1-10): the walk is kept ready: iron braziers at its back corners and either side of the gate, a crate of crossbow
+     bolts by the stair's head, an alarm bell on its iron frame beside the walk over the gate */
+  const t = place.floors.find(f => f.id === "top"), O = place.castle.outer, T = place.castle.T;
+  if (t) {
+    const bay = t.rooms.find(r => r.id === "walk-stair"), side = bay && bay.x > gcx ? 1 : -1;
+    const add = (q, light) => { if (t.pieces.some(p => overlap(q, p, 0.2))) return; t.pieces.push(q); if (light && kept) t.lights.push({ kind: "brazier", fixture: q.id, x: r3(q.x + q.w / 2), y: r3(q.y + q.h / 2), bright: 20, dim: 40, color: "#ff9a40" }); };
+    const braz = (id, x, y) => add({ id, kind: "brazier", label: worn("an iron brazier on the wall walk, burning", "a rusted iron brazier on the wall walk, cold and full of old ash"), x: r3(x), y: r3(y), w: 0.6, h: 0.6, z: 3, color: "#2e3033", lit: kept }, true);
+    const yIn = O.y + T - 0.75, yS = O.y + O.h - T + 0.15;
+    braz("walk-brazier-1", O.x + T + 0.3, yIn); braz("walk-brazier-2", O.x + O.w - T - 0.9, yIn);
+    braz("walk-brazier-3", G.x - 1.2, yS); braz("walk-brazier-4", G.x + G.w + 0.6, yS);
+    if (bay) add({ id: "walk-bolts", kind: "crate", label: worn("a lidded crate of crossbow bolts on the wall walk", "an empty, split crate on the wall walk"), x: r3(side > 0 ? bay.x + bay.w + 0.3 : bay.x - 1.1), y: r3(yS + 0.05), w: 0.8, h: 0.6, z: 1.5, color: "#6b4e30" });
+    add({ id: "walk-bell", kind: "alarmbell", label: worn("the fort's alarm bell, hung from a small iron frame on the wall walk beside the gate", "the fort's alarm bell, green with age, hung from a rusted iron frame on the wall walk beside the gate"), x: r3(side > 0 ? G.x - 2.2 : G.x + G.w + 1.6), y: r3(yS + 0.9), w: 0.6, h: 0.6, z: 6, color: "#5a5048" });
   }
   /* tied to a spot (0.5.2's rule): the land's ground and season, and its trees outside the wall only (the ground before the wall is kept
      clear, as a fort's is, a square past the curtain; none on the road) */

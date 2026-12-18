@@ -541,7 +541,7 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     : up ? `the ${(floor.name ?? "upper floor").toLowerCase()} of a ${place.kind}, seen from above with the roof taken off`
     : rock ? `a ${place.kind}: the crypt itself, underground, cut into solid rock and seen from above with the rock and earth above it taken off`
     : under ? `the cellar of a ${place.kind}, seen from above with the floor above taken off` : ruin ? `the ruin of a ${place.kind}, seen from above` : `a ${place.kind}`;
-  const roofs = (floor.roofs ?? []).map(r => `${r.label}${(r.below ?? 1) > 1 ? ` (${count(r.below)} storeys down)` : ""}`);
+  const roofs = (floor.roofs ?? []).filter(r => !r.flat).map(r => `${r.label}${(r.below ?? 1) > 1 ? ` (${count(r.below)} storeys down)` : ""}`);
   const outsideLine = rock ? "- Outside the walls: solid, dark rock (this floor is underground): no grass, no paths, no light, nothing else."
     : under ? "- Outside the walls: solid, dark packed earth (this floor is underground): no grass, no paths, no light, nothing else."
     : up ? `- Outside: open air. Far below, ${storeys > 1 ? `${count(storeys)} storeys` : "one storey"} down and a little darker, the yard's ${place.yard?.groundWords ? `ground (${place.yard.groundWords})` : "grass"} and dirt paths${roofs.length ? `; below this floor, ${roofs.join(" and ")}, shingled` : ""}${outside.length ? `; ${outside.join(", ")}` : ""}.`
@@ -576,6 +576,10 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     ...sameOnce(roomLines),
     ...tails,
     outsideLine,
+    /* 0.9.0 (Fable review 20, C1-5, C1-6, C1-9): a castle's ward is a garrison's trodden ground; the wall's top is level; nothing is built
+       on in the ward */
+    ...(place.castle && whole && !up ? [`- The ward inside the curtain wall: ${place.lived === false ? "rank grass and weeds grown over old trodden earth" : "trampled bare earth and worn, patchy grass, packed hard where the garrison walks"}, with no shrubs, bushes, flowers or trees anywhere inside the wall. Every building stands exactly inside its own walls as the render shows them: no lean-to, shed, fence, low wall, dirt floor or tack added in the ward.`] : []),
+    ...(place.castle && whole ? ["- The curtain wall's top is level stone flags all round, with no steps, stairs or ramp painted on it anywhere: the only steps are the flight the render shows against the wall's inner face."] : []),
     ...(chimneyLine ? [chimneyLine] : []),
     ...(onesLine ? [onesLine] : []),
     ...(laterLine ? [laterLine] : []),

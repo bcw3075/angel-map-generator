@@ -66,7 +66,7 @@ export function framesOf(place, floor) {
      ground floor's own painted yard, so a building with no floor this high gets a frame of its own in which only its roof is painted */
   if (out === "below") for (const r of (floor.roofs ?? []).filter(r => r.bld != null && !Rs.some(R => R.bld === r.bld))) {
     const x0 = Math.max(0, r.x - m), y0 = Math.max(0, r.y - m), x1 = Math.min(place.cols, r.x + r.w + m), y1 = Math.min(place.rows, r.y + r.h + m);
-    Rs.push({ x: Math.floor(x0), y: Math.floor(y0), w: Math.ceil(x1) - Math.floor(x0), h: Math.ceil(y1) - Math.floor(y0), m, bld: r.bld, roof: true });
+    Rs.push({ x: Math.floor(x0), y: Math.floor(y0), w: Math.ceil(x1) - Math.floor(x0), h: Math.ceil(y1) - Math.floor(y0), m, bld: r.bld, roof: true, ...(r.flat ? { flat: true, box: { x: r.x, y: r.y, w: r.w, h: r.h } } : {}) });
   }
   /* review 0.8.0 R-4: a yard piece reaching over a frame's edge would be cut there by the join, so the frame it reaches into grows to hold
      it whole (with half a square to spare), as long as it stays on the map and clear of the other frames; a few passes, as growing can
@@ -107,8 +107,10 @@ export function framed(place, floor, R) {
      stairs, and the yard's pieces whose middle is in the frame; the painter's words are that building's (a farmhouse, a barn) */
   const B = R.bld != null ? place.buildings?.find(b => b.id === R.bld) : null;
   if (R.bld != null) {
-    const own = x => x.bld === R.bld;
-    f.rooms = f.rooms.filter(own); f.walls = f.walls.filter(own); f.openings = f.openings.filter(own); f.lights = (f.lights ?? []).filter(own);
+    /* 0.9.0 (Fable review 20, C1-1): a castle's walk over the gate is a flat stone top framed on its own; its frame keeps the wall's own
+       rooms and walls round it, so the photograph shows the wall top there and not open ground */
+    const own = x => x.bld === R.bld, wallToo = x => own(x) || (R.flat && (x.zone === "wall" || (x.bld == null && x.kind && x.a)));
+    f.rooms = f.rooms.filter(wallToo); f.walls = f.walls.filter(wallToo); f.openings = f.openings.filter(own); f.lights = (f.lights ?? []).filter(own);
     /* a yard piece goes with the frame its middle is in, whoever's it is (frames never overlap, so it is painted once) */
     f.pieces = f.pieces.filter(p => isYard(floor, p) ? insideH(R, p.x + p.w / 2, p.y + p.h / 2) : own(p));
     if (f.roofs) f.roofs = f.roofs.filter(own);
@@ -151,6 +153,16 @@ export function surroundPrompt(place, floor) {
   ].join("\n");
   /* 0.8.0: an upper floor of a site: the farmyard seen from a storey up, with the roofs of the buildings that have no floor this high */
   if (floor.outside === "below") {
+    /* 0.9.0 (C1-1): a castle's walk over its gate, painted as the wall's top, not as a roof */
+    const flat = (floor.roofs ?? []).filter(r => r.flat);
+    if (flat.length && flat.length === (floor.roofs ?? []).length) return [
+      "Repaint this top-down render as a finished, realistic painted fantasy battle map, seen straight from above with no perspective and no tilt.",
+      `It is the top of a stone curtain wall, seen from straight above: ${flat.map(r => r.label).join("; ")}. The wall top runs on unbroken from edge to edge of the render where it shows the wall's grey stone: level flagstones, the crenellated parapet along its outer edge exactly where the render shows it, and no steps, gap, hole, opening or passage anywhere on it.`,
+      `Beside the wall, far below and a little darker, the ground: ${place.yard?.groundWords ?? "grass"} and dirt paths exactly where the render shows them.`,
+      "There is NO other building, roof, furniture or door anywhere in this picture.",
+      "Light: soft, even daylight from straight above.",
+      "Style: rich painted textures; edges are made by colour and shadow, as in a gouache or oil painting, with no drawn lines and no black ink outlines. No grid lines, no text, no labels, no border, no frame."
+    ].join("\n");
     const roofs = (floor.roofs ?? []).map(r => `${r.label} exactly where the render shows it${(r.below ?? 1) > 1 ? ` (${r.below} storeys down)` : ""}`);
     const stacks = floor.pieces.filter(p => p.kind === "chimney" && p.roofStack);
     return [

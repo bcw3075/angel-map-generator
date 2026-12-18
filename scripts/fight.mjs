@@ -24,7 +24,7 @@ export const ROLES = {
   /* 0.8.0: the inn, manor, temple, guard tower and mill. A millrace is water: difficult terrain, no cover */
   bar: "slow", bunk: "slow", millstones: "slow", gear: "block", hopper: "slow", waterwheel: "block", race: "slow", font: "slow", rail: "slow", carriage: "slow",
   /* 0.8.0 (Fable review 1): a mill's drive, a site's privy, a temple's graves and bell post, a race's sluice */
-  shaft: "block", axle: "slow", privy: "block", grave: "slow", bellpost: "block", sluice: "slow",
+  shaft: "block", axle: "slow", privy: "block", grave: "slow", bellpost: "block", alarmbell: "block", sluice: "slow",
   /* Fable review 2: a hen coop is a hut to climb round; a sty's low fence and mud are climbed through */
   coop: "block", sty: "slow"
 };

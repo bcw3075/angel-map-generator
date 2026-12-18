@@ -748,7 +748,7 @@ export function placeFromBrief(input, { land = null } = {}) {
        of grain and beans for sale"): the words the painter gets say it has rotted */
     for (const p of f.pieces) { p.label = aged(spoiled(p.label), p.kind); if (p.surface) p.surface = spoiled(p.surface); }
     /* Fable review 7: the front door aged too, not left as new */
-    for (const o of f.openings ?? []) if (o.kind === "door" && o.front && o.label && !/weathered/.test(o.label)) o.label = `${o.label}, weathered grey, its iron rusted`;
+    for (const o of f.openings ?? []) if (o.kind === "door" && o.front && o.label && !/weathered/.test(o.label)) o.label = `${o.label}, weathered grey, ${/doors\b|leaves\b|gateway/.test(o.label) ? "their" : "its"} iron rusted`;
   }
   /* 0.5.1: the yard round it (an abandoned one's pieces broken and overgrown, its lanterns dark); 0.5.2: tied to a spot, it matches
      Survey Sheet's read of the land there (`land`, the place's own size, centred on it) */
@@ -765,6 +765,13 @@ export function aged(label, kind) {
   if (/mouldered|rusted|dried-out|cold and empty|rotted|broken|cracked|, cold$/.test(t)) return t;
   /* Fable review 3: an abandoned tower's stores and papers look left years ago, not kept */
   if (/strongbox/.test(t)) return `${t}, its lid forced and nothing inside`;
+  /* 0.9.0 (Fable review 20, C1-8): an abandoned stable's straw, oats, tack and hay left years ago */
+  if (/horse stall/.test(t)) return "an empty horse stall, its straw rotted black, the manger split";
+  if (/feed bin/.test(t)) return `${t.replace(/ of oats/, "")}, empty but for mouse droppings, its lid split`;
+  if (/saddles|harness/.test(t)) return "an empty tack rack, a few cracked, mouldered straps still hanging";
+  if (/stack of hay|hay for/.test(t)) return "a heap of old hay, rotted grey and black";
+  if (/groom's cot/.test(t)) return "a groom's cot, its blanket mouldered away";
+  if (/casks/.test(t)) return `${t.replace(/, one tapped/, "")}, dry, their hoops rusted`;
   if (/maps? of the roads pinned/.test(t)) return t.replace(/maps? of the roads pinned over it/, "rotted scraps of old road maps still pinned over it");
   if (/stack of firewood/.test(t)) return t.replace(/a stack of firewood/, "a stack of old firewood, grey and rotten");
   if (/footlockers/.test(t)) return `${t}, their lids hanging open, empty`;

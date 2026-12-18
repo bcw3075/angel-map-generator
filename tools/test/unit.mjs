@@ -1875,7 +1875,7 @@ t("cs-2 the gate: a pair of leaves at the outer face, an open arch at the inner,
 t("cs-3 a castle's ground is one picture unless asked building by building; its upper levels are framed a building at a time and never frame the wall; every building has its culling floors", () => {
   const one = placeFromBrief({ kind: "castle", means: "grand", seed: 2 }), both = placeFromBrief({ kind: "castle", means: "grand", seed: 2, frames: true });
   assert.equal(framesOf(one, one.floors[0]).length, 0); assert.equal(framesOf(both, both.floors[0]).length, one.buildings.length);
-  for (const f of one.floors.slice(1)) { const Rs = framesOf(one, f); assert.equal(Rs.length, one.buildings.length, f.id); assert.ok(Rs.every(R => R.bld != null), f.id); }
+  for (const f of one.floors.slice(1)) { const Rs = framesOf(one, f); assert.equal(Rs.length, one.buildings.length + 1, f.id); assert.ok(Rs.every(R => R.bld != null), f.id); assert.ok(Rs.some(R => R.bld === "gate" && R.flat && R.box), `${f.id}: the walk over the gate framed (C1-1)`); }
   assert.ok(paintCount(one).least < paintCount(both).least);
   const c = cullingFloors(one);
   for (const b of one.buildings) assert.ok(c.some(q => q.bld === b.id && q.elev === 10), b.id);

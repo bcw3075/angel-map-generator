@@ -47,7 +47,7 @@ export const OUTBUILDINGS = {
   coachhouse: { label: "the coach house", short: "coach house", purpose: "stable", kit: "coachhouse", floor: "earth", sizes: { small: [7, 9], medium: [8, 10], large: [9, 11] }, ends: "front", windows: 2,
     words: { humble: "coach house and stable", comfortable: "coach house and stable", grand: "stone coach house and stable" } },
   /* 0.9.0 (castle.mjs): a fort's storehouse against the curtain's inner face, its door to the ward; no windows (stores are kept dark and dry) */
-  storehouse: { label: "the storehouse", short: "storehouse", purpose: "store", kit: "towerstore", floor: "stone", sizes: { small: [5, 6], medium: [6, 8], large: [7, 10] }, windows: 0,
+  storehouse: { label: "the storehouse", short: "storehouse", purpose: "store", kit: "fortstore", floor: "stone", sizes: { small: [5, 6], medium: [6, 8], large: [7, 10] }, windows: 0,
     words: { humble: "timber storehouse", comfortable: "stone storehouse", grand: "stone storehouse" } }
 };
 
