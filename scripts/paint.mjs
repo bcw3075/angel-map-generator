@@ -230,7 +230,11 @@ export async function afterPaint(scene) {
         compared = changedPieces(place, floor, was, px); lost = compared.pieces.filter(x => x.changed && !asked.has(x.id) && !seen.has(x.id));
       } catch (e) { compared = { error: String(e.message).slice(0, 200) }; }
     }
-    const worse = CHANGE.lost * lost.length;
+    /* 0.8.3 live (the four-floor house and the smithy): a repaint the count scored better (58 to 46, 25 to 12) was thrown out for a small
+       chest and a chair, a bedside table twice, whose pixels changed: the count looks at every room piece by piece and names what is gone,
+       so when both paintings were counted it decides alone, and the pixel comparison weighs only when it didn't */
+    const counted = both && !!lk?.counted;   /* one build asks both rounds the same way: a counted repaint had a counted first */
+    const worse = counted ? 0 : CHANGE.lost * lost.length;
     const keepFirst = round >= 2 && p.first?.path && (both ? p.first.score < score + worse : p.first.runs < j.runs + worse), keep = keepFirst ? p.first.path : path;
     const check = { round, flagged: j.flagged.length, runs: j.runs, allowed: LIMITS.allowed, likeWall: j.likeWall, squares: j.squares, path, kept: keepFirst ? "first" : "this", at: Date.now(),
       spots: j.flagged.slice(0, 40).map(q => [q.x, q.y]), score,
