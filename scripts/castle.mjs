@@ -21,7 +21,10 @@ export const GATE_CLEAR = 3;
 const ELEV = { ground: 0, upper: 10, top: 20 };
 
 function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
-const hashOf = str => [...String(str)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+/* review R1: seeds 1 and 2 hashed one apart, and the generator's first draw barely moved, so every layout mirrored the same way: the
+   hash is mixed (murmur3's finaliser) before it seeds the generator */
+const fmix = h => { h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return h >>> 0; };
+const hashOf = str => fmix([...String(str)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7));
 const r3 = v => Math.round(v * 1000) / 1000;
 const overlap = (a, b, m = 0) => a.x < b.x + b.w + m && b.x < a.x + a.w + m && a.y < b.y + b.h + m && b.y < a.y + a.h + m;
 
@@ -149,7 +152,7 @@ export function castleShell(brief, { buildOne, words }) {
     }
   }
   delete g.roofs;
-  const place = { schema: 2, site: "castle", castle: { T, inner, outer, gate: { x: gx, y: yi1, w: 2, h: T } }, id: `brief-castle-${brief.size}-${brief.means}-${brief.seed}`, name: words.name, kind: words.kind, condition: words.condition,
+  const place = { schema: 2, site: "castle", castle: { T, inner, outer, gate: { x: gx, y: yi1, w: 2, h: T }, stone: WALL_WORDS[brief.means] ?? WALL_WORDS.comfortable, leanTo: `the lean-tos' walls are ${{ humble: "timber", comfortable: "fieldstone", grand: "dressed stone" }[brief.means] ?? "fieldstone"}` }, id: `brief-castle-${brief.size}-${brief.means}-${brief.seed}`, name: words.name, kind: words.kind, condition: words.condition,
     cols, rows, brief, buildings, stairs, yard: { ground: "grass", paths: [] }, floors: ["ground", "upper", "top"].map(id => levels[id]), furnished: { seed: brief.seed, missed, skipped } };
   place.yard.paths = castlePaths(place);
   return place;
@@ -241,8 +244,8 @@ export function dressCastle(place, land = null) {
 
 /** The floors that hide what is under a roof from a view above (0.9.0; the levels sight test of 2026-12-18, design doc "Levels"): one for
     each building at each ten feet above the ground up to its roof (a storey's floor, or its roof when it has none higher), never over an
-    open roof (the keep's top, where defenders stand). The writer makes each a Region with a `defineSurface` behaviour that culls but
-    doesn't block sight. Returns [{ bld, x, y, w, h, elev }] in squares, below the castle's highest level only. */
+    open roof (the keep's top, where defenders stand), and one over the gate passage. The writer makes each a Region with a `defineSurface` behaviour that culls but
+    doesn't block sight. Returns [{ bld, x, y, w, h, elev }] in squares, up to the castle's highest level (a floor at the top level's own height hides a storey under the walk's feet). */
 export function cullingFloors(place) {
   const top = Math.max(...place.floors.map(f => f.elev ?? 0)), out = [];
   for (const b of place.buildings ?? []) {
@@ -251,5 +254,7 @@ export function cullingFloors(place) {
     const roof = open ? hi : hi + 10;
     for (let e = 10; e <= Math.min(roof, top); e += 10) out.push({ bld: b.id, ...b.box, elev: e });
   }
+  /* review R9: the gate passage runs under the curtain's stone, so a token in it is hidden from the walk too */
+  const G = place.castle?.gate; if (G) out.push({ bld: "gate", x: G.x, y: G.y, w: G.w, h: G.h, elev: 10 });
   return out;
 }

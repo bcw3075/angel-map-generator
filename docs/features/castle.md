@@ -22,13 +22,13 @@ A castle: buildings in a ward inside a curtain wall with a gate, a stair up to t
 - `castleShell(brief, { buildOne, words })` builds each part on its own (the keep by `buildOne`, the brief's furnish and chimneys; the lean-tos by site.mjs `outbuildingShell`), sets them in the ward (`moveInto`), then adds the curtain: solid rooms (`purpose: "curtain"`, `solid: true`, zone `wall`) on the ground and upper levels, the gate room, the wall stair (`flight`), the landing, the walk rooms and their walls (`curtain`, `parapet`, `edge`). Buildings with no floor at a level show there as roofs. `place.castle` holds `{ T, inner, outer, gate }`.
 - `castlePaths(place)`: the road from the map's bottom edge through the gate, then a path from each building's door to it, inside the ward, round buildings and stairs.
 - `dressCastle(place, land)`: a well in the open ward, a trough and a muck heap by the stable, a torch post either side of the gate's inner arch (lit when kept); with a land, its ground, season and trees outside the wall.
-- `cullingFloors(place)`: one floor per building per ten feet up to its roof (an open rooftop counts as its own level), below the top level. writer.mjs makes each a Region with a `defineSurface` behaviour and sets each level's `visibility.levels`.
+- `cullingFloors(place)`: one floor per building per ten feet up to its roof (an open rooftop counts as its own level), up to the top level, and one over the gate passage. writer.mjs makes each a Region with a `defineSurface` behaviour and sets each level's `visibility.levels`.
 - place.mjs: wall kinds `curtain` (thick, tall) and `edge` (stops movement only); `problems` skips solid rooms for reach and dead space; check.mjs skips them for bare squares. frame.mjs: a castle's ground is framed only when `brief.frames`; `paintCount(place)` gives the least and most paintings.
 
 ## Checks
 - (cs-1) {unit} 72 small forts (3 means, kept, worn, abandoned, layouts 1 to 8): no place, furnish or brief problems; three levels; the walk of five rooms with a parapet on the outer edge and an edge on the inner; the curtain's ground and upper squares solid.
 - (cs-2) {unit} The gate's two leaves on the outer face, the open inner arch, the road through it; no building door opens into the curtain; the stair's foot three squares or more from the gate; no window or slit on a face against the curtain; the well in the open ward.
-- (cs-3) {unit} With frames: a frame a building on the ground, none overlapping, every prompt within 8,000 characters; the culling floors: the keep at 10 and 20 feet, each lean-to at 10, none at the top level.
+- (cs-3) {unit} With frames: a frame a building on the ground, none overlapping, every prompt within 8,000 characters; the culling floors: the keep at 10 and 20 feet (the floor at the top level's own height hides the storey under the walk's feet), each lean-to at 10, the gate passage at 10, none higher; a framed keep on an upper level is told it is the keep; both mirror sides occur for each means.
 - (cs-4) {unit} `retryArgs` keeps a floor's frame, round, first painting, bare squares, queue and fix words, and a flight's attempt and best.
 - (cs-5) {live} As Angel, the dialog builds the small stone fort with Paint ticked, once a picture a floor and once with the frames tick; the notice says how many paintings and the cost before it builds; every level's painting with the model's walls drawn over it sits on the painted walls.
 - (cs-6) {live} {player} As Test Player with real drags: in by the gate (the leaves open with a click), across the ward into each building, up the wall stair (Change Level twice) and round the walk; the parapet stops the token and is seen over; from the walk the ward's token is seen and targeted and a token inside the keep's ground floor is not.
@@ -36,6 +36,7 @@ A castle: buildings in a ward inside a curtain wall with a gate, a stair up to t
 
 ## Traps
 - Removing windows that face the curtain after the furnishing left bare walls in three layouts: the faces are given to the shell (`blind`) before it is furnished.
+- Every layout mirrored the same way (the review's R1): the layout number's hash moved the generator's first draw by almost nothing; the hash is mixed first, and cs-3 checks both sides occur.
 - An opening on the inner gate line needed its wall there: the inner face is kept over the gate and the arch cut in it.
 
 ## Open items

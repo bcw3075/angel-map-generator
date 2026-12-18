@@ -108,6 +108,7 @@ async function buildDialog() {
     if (brief.upper !== upper || brief.cellar !== cellar) ui.notifications.info(KINDS[brief.kind].crypt ? "A crypt has no upper floors or cellar: built without them."
       : CONDITIONS[brief.condition].ruin ? `A ruin's upper floors fell in: built without them${cellar && !brief.cellar ? ", and with no cellar" : ""}.`
       : `${/^[aeiou]/i.test(KINDS[brief.kind].label) ? "An" : "A"} ${KINDS[brief.kind].label.replace(/ \(.*\)$/, "").toLowerCase()} is built with ${["no upper floor", "one upper floor", "two upper floors"][brief.upper]}${brief.cellar ? " and a cellar" : cellar ? " and no cellar" : ""}.`);
+    if (brief.size !== data.size) ui.notifications.info(`Only the small fort is built yet: built as a small fort.`);   /* 0.9.0 (review R15) */
     if (data.faith && !faith) ui.notifications.warn("That faith is no longer in the world's list: built with none named.");
     /* 0.5.2: where it stands. The shell's size is known before the yard, so the land is read at the place's own size, centred on the spot */
     const spot = ss && data.stand && data.stand !== "none" ? await pickSpot(data.stand) : null;

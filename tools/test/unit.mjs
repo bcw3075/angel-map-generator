@@ -1880,6 +1880,11 @@ t("cs-3 a castle's ground is one picture unless asked building by building; its 
   const c = cullingFloors(one);
   for (const b of one.buildings) assert.ok(c.some(q => q.bld === b.id && q.elev === 10), b.id);
   assert.ok(c.some(q => q.bld === "keep" && q.elev === 20) && !c.some(q => q.elev > 20));
+  assert.ok(c.some(q => q.bld === "gate" && q.elev === 10 && q.x === one.castle.gate.x), "the gate passage hidden from the walk (review R9)");
+  /* review R6: a framed keep on an upper level is told it is the keep, not the whole wall walk */
+  for (const f of one.floors.slice(1)) for (const R of framesOf(one, f).filter(R => R.bld === "keep")) { const v = framed(one, f, R); assert.ok(!/wall walk of|top of the solid curtain/.test(paintPrompt(v.place, forPainter(v.floor)).split("\n")[0]), f.id); }
+  /* review R1: both mirror sides occur for each means */
+  for (const means of Object.keys(BMEANS)) { const sides = new Set([1, 2, 3, 4, 5, 6, 7, 8].map(seed => { const q = placeFromBrief({ kind: "castle", means, seed }); return q.buildings.find(b => b.id === "stable").box.x < q.cols / 2; })); assert.equal(sides.size, 2, means); }
   for (const f of one.floors) for (const R of framesOf(one, f)) { const v = framed(one, f, R); assert.ok(paintPrompt(v.place, forPainter(v.floor)).length <= 8000, `${f.id} ${R.bld}`); }
   assert.ok(paintPrompt(one, one.floors[0]).length <= 8000, "the whole ground floor's prompt");
 });

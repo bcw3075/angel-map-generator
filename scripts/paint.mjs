@@ -99,10 +99,17 @@ async function resend(scene, p) {
 /** On the asking GM's page, when the bridge refused for its hourly limit (0.9.0, the castles design: "a build that meets the guard waits
     and goes on by itself"): the build waits, asking the same painting again every LIMIT_WAIT_MIN minutes until the hour allows it; the GM
     may also allow more now (Rhea, 2026-12-06), one dialog a scene at a time. */
+/* review R4: the wait stops after LIMIT_TRIES asks (a little over the hour the guard counts), never outlives its scene, and the dialog is
+   offered once a wait, not at every refusal */
+export const LIMIT_TRIES = 14;
+const waits = new Map();
 async function offerMore(scene, p) {
-  ui.notifications.info(`${scene.name}: the bridge's painting limit for this hour is reached. Waiting: the same painting is asked again in ${LIMIT_WAIT_MIN} minutes, until the hour allows it.`);
-  setTimeout(() => resend(scene, p).catch(e => ui.notifications.warn(`${scene.name}: the painting couldn't be asked again (${e.message}).`)), LIMIT_WAIT_MIN * 60e3);
-  if (asking.has(scene.id)) return false;
+  const was = waits.get(scene.id), w = was && Date.now() - was.since < 2 * 3600e3 ? was : { n: 0, since: Date.now() };
+  w.n++; waits.set(scene.id, w);
+  if (w.n > LIMIT_TRIES) { waits.delete(scene.id); ui.notifications.warn(`${scene.name}: the bridge's painting limit still refuses after ${LIMIT_TRIES} tries; stopped waiting. Build it again later, or allow more paintings this hour.`, { permanent: true }); return false; }
+  ui.notifications.info(`${scene.name}: the bridge's painting limit for this hour is reached. Waiting: the same painting is asked again in ${LIMIT_WAIT_MIN} minutes, until the hour allows it (try ${w.n} of ${LIMIT_TRIES}).`);
+  setTimeout(() => { if (!game.scenes.has(scene.id)) return; resend(scene, p).catch(e => ui.notifications.warn(`${scene.name}: the painting couldn't be asked again (${e.message}).`)); }, LIMIT_WAIT_MIN * 60e3);
+  if (w.n > 1 || asking.has(scene.id)) return false;
   asking.add(scene.id);
   let ok;
   try {
@@ -164,6 +171,7 @@ export async function expireAsks() {
 export function noticePaint(scene, changed) {
   const p = changed?.flags?.[ID]?.paint; if (!p || !game.user.isGM) return;
   const now = scene.getFlag(ID, "paint"); if (!now) return;
+  if (p.state === "done") waits.delete(scene.id);   /* a painting came through: the next refusal starts a new wait (review R4) */
   if (p.state === "done" && now.stairs) {
     /* 0.4.1: a flight's close-ups came back: the asking GM's page lays them on both floors, then sends the next flight */
     if (now.by !== game.user.id) return;
