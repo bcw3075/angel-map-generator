@@ -12,7 +12,8 @@ import { requestStairs, afterStairs } from "./stairs.mjs";
 import { pending, answer, noticePaint, showPhoto, expireAsks, afterPaint, checkLeftovers, grantMore, liveGrant, requestLook, lookAnswer, paintNext } from "./paint.mjs";
 import { judgePixels, bareSquares, judgeLook } from "./check.mjs";
 import { askKey, storeGet, estimate, STATS0 } from "./store.mjs";
-import { CASE_IDS, setup as benchSetup, run as benchRun, status as benchStatus, sheet as benchSheet, scoreRun, summary as benchSummary, lines as benchLines } from "./bench.mjs";
+import { checkWay, worldWay } from "./mask.mjs";
+import { CASE_IDS, setup as benchSetup, run as benchRun, fixes as benchFixes, status as benchStatus, sheet as benchSheet, scoreRun, summary as benchSummary, lines as benchLines } from "./bench.mjs";
 import { registerClock, syncClock, syncAll, calendarNow, momentFor } from "./lighting.mjs";
 import { lightNow } from "./clock.mjs";
 import { STANDS, surveySheet, pickSpot, landAt, standWords } from "./stand.mjs";
@@ -20,6 +21,8 @@ import { landProblems } from "./yard.mjs";
 import { registerDescribe, describe, describeSystem, readAnswer, pending as describePending, answer as describeAnswer, TEXT_MAX } from "./describe.mjs";
 
 const OWN_GROUP = "angelMapGenerator";
+/** The world's way of holding a fix to its area (`paintFix`), read at a chain's start (mask.mjs `worldWay`). */
+const fixWay = worldWay;
 
 Hooks.once("init", () => {
   game.settings.register(ID, "paintSize", { name: "Painting size", hint: "How big the image model paints each floor. 2K is sharper and costs more (about 3 cents a floor at 1K, 5 cents at 2K, on Google's prices of 2026-12).",
@@ -28,6 +31,10 @@ Hooks.once("init", () => {
   game.settings.register(ID, "paintMode", { name: "Painter", hint: "Paid: the bridge's painter paints each picture (paintings already in the store are reused at no cost). Practice: nothing is painted or paid for; each floor's photograph stands in for its painting, so a whole build, its checks and its stairs can be tried for free.",
     scope: "world", config: true, type: String, choices: { paid: "Paid: the bridge's painter", practice: "Practice: no cost, the photograph stands in for the painting" }, default: "paid" });
   /* 0.9.0: running counts of the paid paintings only, written by the asking GM's page (store.mjs `statsAdd`), for the build's estimate */
+  /* 0.9.0 (cheaper painting, slice C): how a repaint and a flight's sheet are held to their asked area: "plain" (today's), "contain" (the
+     answer laid over the sent picture inside the fix's rectangles only) or "mask" (the same, painted with a mask, bridge 0.15.0); read once at
+     a build's first ask and carried by its chain. No dialog control yet: the painter benchmark (api.bench.fixes) decides first */
+  game.settings.register(ID, "paintFix", { scope: "world", config: false, type: String, default: "plain" });
   game.settings.register(ID, "paintStats", { scope: "world", config: false, type: Object, default: { ...STATS0 } });
   /* the GM's override of the bridge's hourly painting limit (paint.mjs `grantMore`); written only by a GM's press */
   game.settings.register(ID, "paintGrant", { scope: "world", config: false, type: Object, default: {} });
@@ -202,19 +209,21 @@ Hooks.once("ready", () => {
     paint: {
       /* 0.4.0: `floor` names any floor ("cellar", "ground", "upper", "top"); `next` sends the next floor waiting in a build's queue */
       next: s => paintNext(typeof s === "string" ? game.scenes.get(s) : s, { force: true }),
-      request: (sceneOrId, floor = "ground", opts = {}) => { const s = typeof sceneOrId === "string" ? game.scenes.get(sceneOrId) : sceneOrId; return requestPaint(s, floor, { size: game.settings.get(ID, "paintSize"), ...opts }); },
+      request: (sceneOrId, floor = "ground", opts = {}) => { const s = typeof sceneOrId === "string" ? game.scenes.get(sceneOrId) : sceneOrId; return requestPaint(s, floor, { size: game.settings.get(ID, "paintSize"), way: fixWay(), ...opts }); },
       pending, answer, expireAsks, lookAnswer, look: (s, floor = null, opts = {}) => requestLook(typeof s === "string" ? game.scenes.get(s) : s, floor, opts), judgeLook, showPhoto: s => showPhoto(typeof s === "string" ? game.scenes.get(s) : s),
       check: s => afterPaint(typeof s === "string" ? game.scenes.get(s) : s), grantMore, grant: liveGrant, judgePixels, bareSquares,
       state: id => game.scenes.get(id)?.getFlag(ID, "paint") ?? null,
       /* 0.4.1: one flight's close-ups painted again by hand (stairs.mjs); `place` lays a sheet that came back while away */
-      stairs: (s, flight, opts = {}) => requestStairs(typeof s === "string" ? game.scenes.get(s) : s, flight, { size: game.settings.get(ID, "paintSize"), ...opts }),
+      stairs: (s, flight, opts = {}) => requestStairs(typeof s === "string" ? game.scenes.get(s) : s, flight, { size: game.settings.get(ID, "paintSize"), way: fixWay(), ...opts }),
+      /* 0.9.0 (cheaper painting, slice C): how a fix is held to its area (the world's `paintFix`): get(), set("plain" | "contain" | "mask") */
+      fix: { get: fixWay, set: async w => { await game.settings.set(ID, "paintFix", checkWay(w)); return w; } },
       placeStairs: s => afterStairs(typeof s === "string" ? game.scenes.get(s) : s),
       /* 0.9.0 (cheaper painting), for the live tests: the key of a scene's current ask, a stored painting, the world's paid counts, a scene's tally */
       store: { key: s => { const p = (typeof s === "string" ? game.scenes.get(s) : s)?.getFlag(ID, "paint"); return p ? askKey(p, { sample: p.sample ?? 1, practice: !!p.practice }) : Promise.resolve(null); },
         get: storeGet, stats: () => game.settings.get(ID, "paintStats"), tally: s => (typeof s === "string" ? game.scenes.get(s) : s)?.getFlag(ID, FLAG)?.tally ?? null }
     },
     /* 0.9.0 (cheaper painting): the painter benchmark (bench.mjs): fixed cases painted n times each, the checks' verdicts per sample */
-    bench: { cases: CASE_IDS, setup: benchSetup, run: benchRun, status: benchStatus, sheet: benchSheet, score: (labels, run = null) => scoreRun(labels, run), summary: (run = null) => benchSummary(run), lines: benchLines },
+    bench: { cases: CASE_IDS, setup: benchSetup, run: benchRun, fixes: benchFixes, status: benchStatus, sheet: benchSheet, score: (labels, run = null) => scoreRun(labels, run), summary: (run = null) => benchSummary(run), lines: benchLines },
     place: id => game.scenes.get(id)?.getFlag(ID, FLAG) ?? null,
     /* 0.6.0: what a built place's furniture does in a fight, floor by floor (fight.mjs): which pieces block, which slow, the cover each gives */
     fight: { of: fightOf, read: id => { const m = game.scenes.get(id)?.getFlag(ID, FLAG)?.model; return m ? Object.fromEntries(m.floors.map(f => [f.id, fightSummary(f, { cols: m.cols, rows: m.rows })])) : null; } },

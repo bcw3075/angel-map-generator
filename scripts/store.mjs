@@ -7,6 +7,7 @@
    with its checks, joins, queue and stairs can be tried for free.
    No Foundry globals at import time: the unit tests run the pure parts (`keyOf`, `storeName`, `estimate`, the tallies) in plain Node. */
 import { ID, FLAG } from "./ids.mjs";
+import { MASK_MODEL, maskCanvas, uploadMask, checkWay } from "./mask.mjs";
 
 /** The sidecar's layout; a change of it changes every key, so old sidecars are never misread. */
 export const STORE_REV = 1;
@@ -17,10 +18,14 @@ export const sha = async data => hex(await crypto.subtle.digest("SHA-256", typeo
 
 /** The store's key for a picture: the SHA-256 (lowercase hex) of the photograph's bytes' own hash and every other field that decides it,
     as one JSON array, so a change in any field gives another key. */
-export async function keyOf({ bytes, prompt, look = "", aspect = "", size = "1K", attempt = 1, sample = 1, practice = false }) {
+export async function keyOf({ bytes, prompt, look = "", aspect = "", size = "1K", attempt = 1, sample = 1, practice = false, model = null, way = null, rects = null }) {
   if (!(bytes instanceof ArrayBuffer || ArrayBuffer.isView(bytes))) throw new Error("A store key needs the photograph's bytes.");
   const bytesHash = await sha(bytes);
-  return sha(JSON.stringify([STORE_REV, bytesHash, String(prompt ?? ""), String(look ?? ""), String(aspect ?? ""), String(size ?? "1K"), +attempt || 1, +sample || 1, practice ? "practice" : "paid"]));
+  /* 0.9.0 (cheaper painting, slice C; review C6): only a masked fix is another ask (another model, a mask sent with it): its key adds the
+     model, the way and its rectangles' hash, and only then, so every key made before stays the same. A contained ask sends Google exactly
+     what a plain one sends, so its key IS the plain key (the store keeps the raw answer; containing is a step after) */
+  const held = way === "mask" ? [{ model: String(model ?? ""), way: "mask", rects: rects ? (await sha(JSON.stringify(rects))).slice(0, 16) : "" }] : [];
+  return sha(JSON.stringify([STORE_REV, bytesHash, String(prompt ?? ""), String(look ?? ""), String(aspect ?? ""), String(size ?? "1K"), +attempt || 1, +sample || 1, practice ? "practice" : "paid", ...held]));
 }
 
 /** The sidecar's file name (flat, in the module's world folder); practice paintings are kept apart from paid ones. */
@@ -57,26 +62,34 @@ export async function storePut(entry, up = null) {
   return upload(blob, storeName(entry.key, !!entry.practice));
 }
 
-/** The key of an ask on the paint flag: its photograph's bytes (fetched without the `?v=` query), its prompt, look, aspect, size and try. */
+/** The key of an ask on the paint flag: its photograph's bytes (fetched without the `?v=` query), its prompt, look, aspect, size and try;
+    a masked fix's also its model, way and rectangles (`maskFields`). */
 export async function askKey(ask, { sample = 1, practice = false } = {}) {
   const r = await fetch(String(ask.src).split("?")[0], lim());
   if (!r.ok) throw new Error(`The photograph couldn't be read for the store (${r.status}).`);
-  return keyOf({ bytes: await r.arrayBuffer(), prompt: ask.prompt, look: ask.look ?? "", aspect: ask.aspect ?? "", size: ask.size ?? "1K", attempt: ask.attempt ?? 1, sample, practice });
+  return keyOf({ bytes: await r.arrayBuffer(), prompt: ask.prompt, look: ask.look ?? "", aspect: ask.aspect ?? "", size: ask.size ?? "1K", attempt: ask.attempt ?? 1, sample, practice,
+    ...maskFields(ask) });
 }
+/** Review C4: what a masked ask adds to its key, read only from fields set when it was sent (`way`, `contain`, `maskModel`), never from
+    `model`, which the answer overwrites with the painter's: a done flag keys as its waiting ask did. Nothing for any other ask. Pure. */
+export const maskFields = ask => (ask?.way === "mask" && ask.contain ? { model: ask.maskModel ?? MASK_MODEL, way: "mask", rects: ask.contain.rects ?? null } : {});
 
 /** The mode an ask's chain carries, from an ask or the build's queue: every later ask of the same build (the repaint, the next frame, the
     next floor, the stairs, a resend after the hourly limit) is asked the same way, so flipping the setting mid-build can't mix modes. */
 /* 0.9.0 (cheaper painting, the painter benchmark): `batch` (Google's Batch, half the price, about 4 minutes; not in the store's key: the
    picture is the same kind of picture) and `bench` ({ case, run }: a benchmark's measurement, never part of a build) ride the same way */
-export const modeOf = p => ({ fresh: !!p?.fresh, sample: +p?.sample || 1, practice: !!p?.practice, batch: !!p?.batch, bench: p?.bench ?? null });
+/* 0.9.0 (cheaper painting, slice C): and `way` (the world's `paintFix` at the chain's start: "contain" or "mask"; "plain", today's, is left
+   out, so a plain chain's fields are as before); a benchmark's fix case carries `bench.fix` ({ of, way }) */
+export const modeOf = p => ({ fresh: !!p?.fresh, sample: +p?.sample || 1, practice: !!p?.practice, batch: !!p?.batch, bench: p?.bench ?? null, ...(p?.way && p.way !== "plain" ? { way: p.way } : {}) });
 /** The mode's fields as they sit on an ask or a queue: only what differs from a plain paid ask. */
-export const modeFields = ({ fresh = false, sample = 1, practice = false, batch = false, bench = null } = {}) => ({ ...(fresh ? { fresh: true } : {}), ...(sample !== 1 ? { sample } : {}), ...(practice ? { practice: true } : {}),
-  ...(batch ? { batch: true } : {}), ...(bench ? { bench: { case: String(bench.case), run: String(bench.run) } } : {}) });
+export const modeFields = ({ fresh = false, sample = 1, practice = false, batch = false, bench = null, way = "plain" } = {}) => ({ ...(fresh ? { fresh: true } : {}), ...(sample !== 1 ? { sample } : {}), ...(practice ? { practice: true } : {}),
+  ...(batch ? { batch: true } : {}), ...(bench ? { bench: { case: String(bench.case), run: String(bench.run), ...(bench.fix ? { fix: { of: bench.fix.of ?? null, way: String(bench.fix.way ?? "plain") } } : {}) } } : {}),
+  ...(way && way !== "plain" ? { way: String(way) } : {}) });
 
 /** How long an ask may wait for its painting before it is past answering (paint.mjs `stale`, `expireAsks`): 15 minutes, and 45 for a
     batch ask (0.9.0, cheaper painting: Google's Batch usually answers in minutes but may queue). */
 export const STALE_MS = 15 * 60e3, BATCH_STALE_MS = 45 * 60e3;
-export const staleAfter = p => (p?.batch ? BATCH_STALE_MS : STALE_MS);
+export const staleAfter = p => (p?.batch && !p?.mask ? BATCH_STALE_MS : STALE_MS);   /* 0.9.0 (slice C): the bridge never batches a masked ask */
 
 /** Whether the bridge may be handed an ask: one answered from the store, or a practice one, is never the bridge's (both are answered on
     the asking page at once). */
@@ -85,10 +98,15 @@ export const forBridge = p => !!p && p.from !== "store" && !p.practice;
 /** Writes an ask on the scene's paint flag the one way both kinds of ask use (writer.mjs `requestPaint`, stairs.mjs `requestStairs`):
     adds its mode and its store key, then answers it at once from the store, or in practice mode with its own photograph; otherwise the
     bridge takes it. A store that fails never holds a painting up: the ask goes to the bridge as before. Returns the ask's seq. */
-export async function sendAsk(scene, ask, { fresh = false, sample = 1, practice = null, batch = false, bench = null } = {}) {
+export async function sendAsk(scene, ask, { fresh = false, sample = 1, practice = null, batch = false, bench = null, way = "plain" } = {}) {
+  checkWay(way ?? "plain");   /* review C11 */
   /* the mode is read from the setting only for the first ask of a chain; every later one is handed it (modeOf) */
   const prac = practice ?? game.settings.get(ID, "paintMode") === "practice";
-  Object.assign(ask, modeFields({ fresh, sample, practice: prac, batch, bench }));
+  Object.assign(ask, modeFields({ fresh, sample, practice: prac, batch, bench, way }));
+  /* 0.9.0 (cheaper painting, slice C): a masked fix is painted by the model that reads a mask (part of its key; `maskModel`, set here once,
+     so the answer's own `model` never changes the key, review C4) */
+  const masked = way === "mask" && !!ask.contain;
+  if (masked) ask.maskModel = MASK_MODEL;
   let key = null, hit = null;
   try { key = await askKey(ask, { sample, practice: prac }); } catch (e) { console.warn(`${ID} | the store's key`, e); }
   if (key) ask.key = key;
@@ -98,6 +116,9 @@ export async function sendAsk(scene, ask, { fresh = false, sample = 1, practice 
   /* a stored painting with no look is no answer to an ask that wants one (paid mode), or the check would judge it "no look" for the store's sake */
   if (key && !fresh) { hit = await storeGet(key, prac); if (hit && !hit.look && ask.look && !prac) hit = null; }
   if (hit) ask.from = "store";
+  /* the mask the bridge sends with the picture: made only when the bridge will paint it (no store hit, not practice); exactly the sent
+     picture's size (the rectangles were measured on it) */
+  else if (masked && !prac) ask.mask = await uploadMask(scene, `${scene.id}-mask-${ask.seq}.png`, maskCanvas(ask.contain.w, ask.contain.h, ask.contain.rects));
   await scene.update({ [`flags.${ID}.paint`]: foundry.data.operators.ForcedReplacement.create(ask) });
   /* answered on the next turn, after the caller's own next write (paintNext takes the floor off the queue, the repaint writes the floor's
      picture), so the answer's notice can't run ahead of them; two separate updates, so noticePaint sees "waiting" and then "done" */
@@ -133,7 +154,8 @@ export async function answerLeftover(scene) {
 /* ---------- what really happened, and an honest estimate ---------- */
 /** The stored entry for a painting that came back paid (or in practice): what the store keeps of the paint flag `p`. Pure. */
 export function entryOf(p, at = Date.now()) {
-  return { v: STORE_REV, key: p.key, practice: !!p.practice, kind: p.stairs ? "stairs" : "paint", path: p.path, model: p.model ?? "", size: p.size ?? "1K", aspect: p.aspect ?? "",
+  /* 0.9.0 (slice C): the raw answer, never the contained picture, so a key still means "what Google returned" */
+  return { v: STORE_REV, key: p.key, practice: !!p.practice, kind: p.stairs ? "stairs" : "paint", path: p.raw ?? p.path, model: p.model ?? "", size: p.size ?? "1K", aspect: p.aspect ?? "",
     cost: +p.cost || 0, seconds: +p.seconds || 0, look: p.look?.text && !p.look.failed ? { text: p.look.text, model: p.look.model ?? "", cost: +p.look.cost || 0 } : null, src: String(p.src ?? "").split("?")[0], at };
 }
 
@@ -173,7 +195,7 @@ export function estimate(count, stats, size = "1K") {
 }
 
 /* ---------- on the asking GM's page, when an ask is done ---------- */
-const counted = new Set();
+const counted = new Set(), puts = new Set();
 let statsChain = Promise.resolve();
 const tallies = new Map();
 /** Counts a finished ask once (its scene's tally, the world's paid counts) and keeps a paid or practice painting in the store. Never throws
@@ -185,8 +207,10 @@ export function recordDone(scene, p) {
   const next = was.then(() => scene.update({ [`flags.${ID}.${FLAG}.tally`]: tallyAdd(scene.getFlag(ID, FLAG)?.tally, p) })).catch(e => console.warn(`${ID} | the scene's tally`, e));
   tallies.set(scene.id, next);
   if (!p.reused && !p.practice) statsChain = statsChain.then(() => game.settings.set(ID, "paintStats", statsAdd(game.settings.get(ID, "paintStats"), p))).catch(e => console.warn(`${ID} | the painting counts`, e));
-  if (p.key && p.path && !p.reused) storePut(entryOf(p)).catch(e => console.warn(`${ID} | keeping the painting in the store`, e));
+  if (p.key && p.path && !p.reused) { const put = storePut(entryOf(p)).catch(e => console.warn(`${ID} | keeping the painting in the store`, e)); puts.add(put); put.finally(() => puts.delete(put)); }
 }
+/** Once every painting this page is keeping has reached the store (the benchmark's contain way reuses its plain way's answer, review C6). */
+export const storeIdle = () => Promise.all([...puts]);
 /** The scene's tally once its last write has landed. */
 export async function tallyOf(scene) { await (tallies.get(scene.id) ?? Promise.resolve()); return scene.getFlag(ID, FLAG)?.tally ?? null; }
 /** "paid 3, reused 9, about $0.14" */

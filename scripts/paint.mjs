@@ -11,6 +11,7 @@ import { requestStairs, afterStairs, layBest, layPhoto, TRIES, spillWords } from
 import { framed, BLEND, matchTone } from "./frame.mjs";
 import { YARD } from "./brief.mjs";
 import { modeOf, forBridge, recordDone, tallyOf, tallyWords, answerLeftover, staleAfter } from "./store.mjs";
+import { containAnswer, lookOfHeld, MASK_MODEL } from "./mask.mjs";
 import { loadCropped, judgePixels, needsRepaint, fixSpots, LIMITS, judgeLook, lookSpots, countPrompt, changedPieces, CHANGE } from "./check.mjs";
 
 /** Whether an ask is past answering: older than its wait (store.mjs `staleAfter`: 15 minutes, 45 for a batch ask) on the server's clock,
@@ -30,7 +31,9 @@ export function pending(skip = [], { kinds = ["paint"] } = {}) {
   if (f === "look") return { kind: "look", sceneId: s.id, seq: p.seq, floor: p.floor, src: p.src, painted: p.painted, prompt: p.prompt, world: game.world.id, dir };
   /* 0.9.0 (cheaper painting): bridge 0.14.0 sends a `batch` ask through Google's Batch (half the price, about 4 minutes) */
   return { kind: "paint", sceneId: s.id, seq: p.seq, floor: p.floor, src: p.src, prompt: p.prompt, aspect: p.aspect, size: p.size, world: game.world.id, dir,
-    grant: liveGrant(), ...(p.look ? { look: p.look, lookSrc: p.lookSrc ?? p.src } : {}), ...(p.batch ? { batch: true } : {}) };
+    grant: liveGrant(), ...(p.look ? { look: p.look, lookSrc: p.lookSrc ?? p.src } : {}), ...(p.batch && !p.mask ? { batch: true } : {}),
+    /* 0.9.0 (slice C): bridge 0.15.0 paints a masked fix on the model named, with the mask (white = may change); never batched */
+    ...(p.mask ? { model: p.maskModel ?? MASK_MODEL, mask: p.mask } : {}) };
 }
 
 /* ---------- a look on its own (0.2.0): the vision model judges a painting already made, without painting (tests, a GM's second opinion) ---------- */
@@ -152,7 +155,8 @@ export async function answer(sceneId, seq, result = {}) {
   const pad = scene.getFlag(ID, FLAG)?.floors?.[p.floor]?.pad, padded = !!(pad && (pad.ox || pad.oy));
   const level = levelOf(scene, p.floor);   /* 0.4.0: the floor's own level */
   /* 0.7.1: a framed floor's two parts are laid together by the asking GM's page (afterSurround, afterPaint) */
-  if (!padded && !p.part) await level.update({ background: { ...level.toObject().background, src: `${path}?v=${p.seq}` } });
+  /* 0.9.0 (slice C): nor is a contained fix's raw answer: the asking page contains it first (mask.mjs `containAnswer`), afterPaint shows it */
+  if (!padded && !p.part && !p.contain) await level.update({ background: { ...level.toObject().background, src: `${path}?v=${p.seq}` } });
   /* 0.7.1 (review): a framed floor's part isn't the floor's picture; `painted` is set once the parts are joined */
   await scene.update({ [`flags.${ID}.paint`]: { ...p, state: "done", path, ...meta, done: Date.now(), doneAt: game.time.serverTime }, ...(p.part ? {} : { [`flags.${ID}.${FLAG}.floors.${p.floor}.painted`]: path }) });
   return { state: "painted" };
@@ -180,6 +184,13 @@ export function noticePaint(scene, changed) {
   /* 0.9.0 (cheaper painting): the asking page counts it (the scene's tally, the world's paid counts) and keeps it in the store; never in the
      check's way */
   if (p.state === "done" && now.state === "done" && now.by === game.user.id) { try { recordDone(scene, now); } catch (e) { console.warn(`${ID} | counting the painting`, e); } }
+  /* 0.9.0 (cheaper painting, slice C): a contained fix (a floor's repaint, a flight's sheet, a benchmark's fix case) is held to its asked
+     area before anything judges or lays it: the one place every kind passes through; then the same notice runs on the contained picture */
+  if (p.state === "done" && now.state === "done" && now.contain && !now.contained && now.by === game.user.id) {
+    containAnswer(scene).catch(e => console.warn(`${ID} | containing the painting`, e)).then(() => { const again = scene.getFlag(ID, "paint");
+      if (again?.seq === now.seq && again.contained) noticePaint(scene, { flags: { [ID]: { paint: { state: "done" } } } }); });
+    return;
+  }
   /* 0.9.0 (cheaper painting): a benchmark's ask is a measurement, never part of a build: its own page judges it (bench.mjs `afterBench`) and
      nothing else runs (no check, repaint, join, stairs laid, next floor or notice); a refusal for the hourly limit still waits and asks again */
   if (now.bench) {
@@ -264,12 +275,50 @@ export function judgeBoth(place, floor, px, p, pad) {
   return { j, lk, looked, major, none };
 }
 
+/** 0.9.0 (cheaper painting, slice C, R7): the kinds of finding that earn the one repaint: doubtful squares in runs (`squares`, the pixel
+    check's needsRepaint), and the look's major findings by sort: an added piece or a second copy (`added`), a listed piece away from its
+    place (`moved`), a listed piece missing (`missing`). All true is the rule before slice C; the painter benchmark's numbers will set it. */
+export const REPAINT_FOR = { squares: true, added: true, moved: true, missing: true };
+/** The look's major findings by kind of repaint: `{ added, moved, missing }` (a moved piece counted once, as moved). Pure. */
+export function repaintKinds(lk, looked = true) {
+  if (!looked || !lk) return { added: 0, moved: 0, missing: 0 };
+  return { added: lk.added.filter(x => x.major && !x.moved).length, moved: lk.added.filter(x => x.major && x.moved).length, missing: lk.missing.filter(x => x.major && !x.moved).length };
+}
+/** Whether a judged painting earns the repaint under REPAINT_FOR (`R`). With every kind on it is literally the rule before slice C,
+    `needsRepaint(j) || major > 0` (review C10: judgeLook's `major` is the sum of the three kinds, mk-9 checks it on real answers). Pure. */
+export function wantsRepaint(j, lk, looked, R = REPAINT_FOR) {
+  if (R.squares && R.added && R.moved && R.missing) return needsRepaint(j) || (looked && lk ? lk.major : 0) > 0;
+  const k = repaintKinds(lk, looked);
+  return (R.squares && needsRepaint(j)) || (R.added && k.added > 0) || (R.moved && k.moved > 0) || (R.missing && k.missing > 0);
+}
+/** The round-2 fix a judged painting asks for, from the model only: the spots to edit (the pixel check's runs, `fixSpots`, and the look's
+    findings, `lookSpots`), the major missing pieces with their room, and `asked`, the pieces the repaint may move or paint back (every other
+    listed piece's pixels may not change). `pad` the photograph's (padTo when none). Shared by `afterPaint` and the painter benchmark's fix
+    cases (bench.mjs `fixes`), so both send the very same ask. Pure. */
+export function fixOf(place, floor, j, lk, looked, pad = null) {
+  const pd = pad ?? padTo(place), spots = [...fixSpots(place, floor, j.flagged, pd), ...(looked ? lookSpots(place, floor, lk, pd) : [])];
+  const missing = (looked ? lk.missing : []).filter(m => m.major).map(m => ({ ...m, zone: roomAt(floor, m.pct.x / 100 * pd.cols - pd.ox, m.pct.y / 100 * pd.rows - pd.oy)?.id }));
+  /* the pieces the repaint is asked to move or paint back: their pixels may change, every other listed piece's may not */
+  const asked = [...new Set([...missing.map(m => m.piece), ...spots.filter(x => x.moved).map(x => x.piece), ...spots.flatMap(x => x.near ?? [])].filter(Boolean))];
+  return { spots, missing, asked };
+}
+/** After the repaint, whether the build keeps the first painting: `first` round 1's `{ runs, score, looked }`, `now` the repaint's `{ runs,
+    score, looked, counted, lost }` (`lost` the listed pieces it changed unasked). When both were looked at, by the score (a counted repaint
+    decides alone, 0.8.3); else by the doubtful squares; each lost piece weighs CHANGE.lost unless counted. Shared with the benchmark. Pure. */
+export function keepsFirst(first, now) {
+  const both = !!now.looked && !!first?.looked, counted = both && !!now.counted;   /* one build asks both rounds the same way: a counted repaint had a counted first */
+  const worse = counted ? 0 : CHANGE.lost * (now.lost || 0);
+  return both ? first.score < now.score + worse : first.runs < now.runs + worse;
+}
+
 const checking = new Set();
 /** On the asking GM's page: crops a padded painting back to the map, judges it against the model, keeps it or asks for the one repaint,
     and after a repaint keeps the better of the two. Returns what it did, or null when it isn't this page's to do. */
 export async function afterPaint(scene) {
   const p = scene.getFlag(ID, "paint"), k = `${scene.id}|${p?.seq}`;
   if (p?.state !== "done" || p.round == null || p.check || p.bench || p.by !== game.user.id || checking.has(k)) return null;   /* asks from before 0.1.1 carry no round and aren't checked; a benchmark's are judged by bench.mjs */
+  /* 0.9.0 (slice C, review C1): a contained ask's raw answer is never judged or laid: noticePaint's run again on the contained picture does it */
+  if (p.contain && !p.contained) return null;
   checking.add(k);
   try {
     /* 0.8.0: a site's floor has a frame a building (frameAt): `p.fi` names which one this painting is */
@@ -284,10 +333,14 @@ export async function afterPaint(scene) {
     }
     /* a painting checked long after it came back (its GM's page was away) is judged and kept, never repainted unasked */
     const fresh = Date.now() - (p.done ?? 0) < 3600e3;
-    const { j, lk, looked, major, none } = judgeBoth(place, floor, px, p, pad), round = p.round ?? 1;
-    const again = (needsRepaint(j) || major > 0) && round < 2 && fresh;
+    const { j, lk: raw, looked, major: rawMajor, none } = judgeBoth(place, floor, px, p, pad), round = p.round ?? 1;
+    /* 0.9.0 (slice C, review C2): a contained repaint's look was made on the raw answer; inside its rectangles that is the picture, outside
+       them the picture is the first painting, whose own look speaks there (mask.mjs `heldLook`) */
+    const lk = lookOfHeld(p, raw, looked), major = lk === raw ? rawMajor : lk.major;
+    /* 0.9.0 (cheaper painting, slice C): the kinds of finding that earn a repaint (REPAINT_FOR); all of them, today's rule */
+    const again = wantsRepaint(j, lk, looked) && round < 2 && fresh;
     /* after the repaint, the better of the two is kept: a counted piece weighs as much as four doubtful squares */
-    const score = j.runs + 4 * major, both = looked && p.first?.looked;   /* compare by the look only when both paintings had one */
+    const score = j.runs + 4 * major;   /* compared by the look only when both paintings had one (keepsFirst) */
     /* 0.2.0 live: the repaint wiped four listed pieces it wasn't asked to touch, and the look on it saw only one. So the repaint is also
        compared with the first painting pixel by pixel (`changedPieces`; round 1's `path` is already cropped to the map): each listed
        piece that changed and wasn't asked to move, come back or stay beside a cleared spot weighs CHANGE.lost in the repaint's score,
@@ -302,12 +355,10 @@ export async function afterPaint(scene) {
     /* 0.8.3 live (the four-floor house and the smithy): a repaint the count scored better (58 to 46, 25 to 12) was thrown out for a small
        chest and a chair, a bedside table twice, whose pixels changed: the count looks at every room piece by piece and names what is gone,
        so when both paintings were counted it decides alone, and the pixel comparison weighs only when it didn't */
-    const counted = both && !!lk?.counted;   /* one build asks both rounds the same way: a counted repaint had a counted first */
-    const worse = counted ? 0 : CHANGE.lost * lost.length;
-    const keepFirst = round >= 2 && p.first?.path && (both ? p.first.score < score + worse : p.first.runs < j.runs + worse), keep = keepFirst ? p.first.path : path;
+    const keepFirst = round >= 2 && p.first?.path && keepsFirst(p.first, { runs: j.runs, score, looked, counted: !!lk?.counted, lost: lost.length }), keep = keepFirst ? p.first.path : path;
     const check = { round, flagged: j.flagged.length, runs: j.runs, allowed: LIMITS.allowed, likeWall: j.likeWall, squares: j.squares, path, kept: keepFirst ? "first" : "this", at: Date.now(),
       spots: j.flagged.slice(0, 40).map(q => [q.x, q.y]), score,
-      look: looked ? { major, added: lk.added.map(x => ({ what: x.what, zone: x.zone, area: x.area, furniture: x.furniture, major: x.major, same: x.same, pct: x.pct, ...(x.drift ? { drift: x.drift } : {}), ...(x.piece ? { piece: x.piece, moved: !!x.moved } : {}) })), missing: lk.missing, cost: p.look.cost ?? 0 }
+      look: looked ? { major, added: lk.added.map(x => ({ what: x.what, zone: x.zone, area: x.area, furniture: x.furniture, major: x.major, same: x.same, pct: x.pct, ...(x.drift ? { drift: x.drift } : {}), ...(x.piece ? { piece: x.piece, moved: !!x.moved } : {}) })), missing: lk.missing, cost: p.look.cost ?? 0, ...(lk.held ? { held: lk.held } : {}) }
         : { none },
       ...(round >= 2 && p.first ? { first: p.first, compared: compared?.error ? compared : { median: compared?.median, limit: compared?.limit, changed: (compared?.pieces ?? []).filter(x => x.changed).map(x => ({ id: x.id, diff: x.diff })) }, lost: lost.map(x => x.label) } : {}) };
     /* 0.7.1: a framed building's painting is shown laid on the ground round it (joinFrame); `joined` keeps the last joined picture */
@@ -319,10 +370,7 @@ export async function afterPaint(scene) {
     /* this painting (cropped) goes on the level now, so the map is right whatever happens to a repaint */
     await show(keep);
     if (again) {
-      const pd = pad ?? padTo(place), spots = [...fixSpots(place, floor, j.flagged, pd), ...(looked ? lookSpots(place, floor, lk, pd) : [])];
-      const missing = (looked ? lk.missing : []).filter(m => m.major).map(m => ({ ...m, zone: roomAt(floor, m.pct.x / 100 * pd.cols - pd.ox, m.pct.y / 100 * pd.rows - pd.oy)?.id }));
-      /* the pieces the repaint is asked to move or paint back: their pixels may change, every other listed piece's may not */
-      const asked = [...new Set([...missing.map(m => m.piece), ...spots.filter(x => x.moved).map(x => x.piece), ...spots.flatMap(x => x.near ?? [])].filter(Boolean))];
+      const { spots, missing, asked } = fixOf(place, floor, j, lk, looked, pad);
       try {
         /* the new ask replaces the paint flag whole; round 1's check travels in `first`. The repaint edits this painting (as it came back,
            uncropped, so its shape matches the ask) at the flagged spots: a fresh painting of the photograph made new mistakes (0.1.1 live) */
@@ -495,6 +543,12 @@ export async function checkLeftovers() {
     const p = s.getFlag(ID, "paint");
     /* 0.9.0 (cheaper painting): a benchmark's ask is no build's: its run ended with the page that made it (bench.md), and nothing is laid or asked */
     if (p?.bench) continue;
+    /* 0.9.0 (slice C): a contained fix that came back while away is held to its area first, once (`contained` marks it) */
+    if (p?.state === "done" && p.contain && !p.contained && p.by === game.user.id) {
+      await containAnswer(s).catch(e => console.warn(`${ID} | containing the painting`, e));
+      /* review C1: still not contained (noticePaint's own containing holds it): that run goes on with the scene when it is done */
+      const now = s.getFlag(ID, "paint"); if (now?.seq === p.seq && !now.contained) continue;
+    }
     /* 0.7.1 (review): the ground round a framed building that came back while away: kept, and the building asked for */
     if (p?.state === "done" && p.part === "surround" && p.by === game.user.id && !s.getFlag(ID, FLAG)?.floors?.[p.floor]?.frame?.surround) await afterSurround(s).catch(e => console.warn(`${ID} | the ground round the building`, e));
     if (p?.state === "done" && p.round != null && !p.check && p.by === game.user.id) await afterPaint(s).catch(e => console.warn(`${ID} | check after painting`, e));

@@ -2,23 +2,23 @@
 
 Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow is in README.md.
 
-256 findings, 25 rules (14 checked by the critic, 9 by a unit test, 2 by eye), 0 exceptions.
+304 findings, 25 rules (14 checked by the critic, 9 by a unit test, 2 by eye), 0 exceptions.
 
 ## Kinds of mistake
 
 | Kind | Findings | Principle |
 |---|---|---|
-| K1 | 12 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
-| K2 | 33 | Light and warmth: every room people use has a window where it has outside wall, a light at night, and a fire where its rank expects one; windows never touch, sit along a flight, or all share one wall. |
-| K3 | 32 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
+| K1 | 13 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
+| K2 | 35 | Light and warmth: every room people use has a window where it has outside wall, a light at night, and a fire where its rank expects one; windows never touch, sit along a flight, or all share one wall. |
+| K3 | 33 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
 | K4 | 7 | Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts. |
-| K5 | 44 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
-| K6 | 4 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
-| K7 | 22 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
-| K8 | 21 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
+| K5 | 47 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
+| K6 | 5 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
+| K7 | 27 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
+| K8 | 23 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
 | K9 | 7 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
-| K10 | 49 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
-| K11 | 25 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
+| K10 | 78 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
+| K11 | 29 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
 
 ## Rules
 
@@ -49,6 +49,22 @@ Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow
 | R-rows-fill | K11 | unit bk-11 | fail | A barracks' two rows share one set of slots along both facing walls, one pitch apart, so foot faces foot; they fill both walls, leaving a slot empty only for a flight, its way on, a door or the table; the medium comfortable tower sleeps six. |
 | R-sleep-fire-table | K4 | critic C32 | warn | A building where anyone sleeps has a fire and a table to eat at (stables and coach houses excepted). |
 | R-stack-below | K2 | critic C33 | warn | A chimney on an upper floor has a stack under it on every floor below, down to the ground; a flue runs in one line. |
+
+## The painter benchmark
+
+Per case its latest line and the one before it, so a change shows (tools/ledger/painter.jsonl; README.md says how a line is added).
+
+| Case | Date | Run | Prompt | Batch | n | Failed | Repaint | Runs | Major | Added | Doubled | Moved | Missing | Spill over | $ | Labelled | Pixel tp/fp/tn/fn | Look tp/fp/tn/fn |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| smithy-ground | 2026-12-18 | first-2026-12-18 | 746bc13f0d51946a | yes | 5 | 0 | 5 | 17 | 11.2 | 3 | 38 | 12 | 3 |  | 0.1892 | 5 | 5/0/0/0 | 5/0/0/0 |
+| house-upper | 2026-12-18 | first-2026-12-18 | d9395e947407efec | yes | 5 | 0 | 3 | 3 | 2 | 7 | 1 | 1 | 1 |  | 0.1289 | 5 | 2/1/1/1 | 3/2/0/0 |
+| house-stairs | 2026-12-18 | first-2026-12-18 | 7f44d86cc2ded42e | yes | 5 | 0 |  |  |  |  |  |  |  | 3 | 0.1055 | 5 | 0/3/2/0 |  |
+| farm-ground | 2026-12-18 | first-2026-12-18 | 07f86c1768607e7e | yes | 5 | 0 |  |  |  |  |  |  |  |  | 0.1312 | 5 |  |  |
+| fort-keep | 2026-12-18 | first-2026-12-18 | f258c957301e30ad | yes | 5 | 0 | 4 | 6.2 | 4.2 | 0 | 18 | 2 | 1 |  | 0.1619 | 5 | 4/0/0/1 | 5/0/0/0 |
+| fort-stable | 2026-12-18 | first-2026-12-18 | bb4d9bca9d4659c3 | yes | 5 | 0 | 2 | 2.6 | 1 | 0 | 4 | 0 | 0 |  | 0.15 | 5 | 2/0/0/3 | 4/0/0/0 |
+| fort-guardroom | 2026-12-18 | first-2026-12-18 | 9644c96ec7554192 | yes | 5 | 0 | 5 | 9.8 | 7.33 | 11 | 9 | 1 | 1 |  | 0.1604 | 5 | 5/0/0/0 | 3/0/0/0 |
+| crypt | 2026-12-18 | first-2026-12-18 | 97f0e9237822ce8c | yes | 5 | 0 | 5 | 8.4 | 6.25 | 14 | 7 | 0 | 4 |  | 0.1663 | 5 | 4/1/0/0 | 3/1/0/0 |
+| inn-roof | 2026-12-18 | first-2026-12-18 | ff0386e7834d92fc | yes | 5 | 0 |  |  |  |  |  |  |  |  | 0.1312 | 5 |  |  |
 
 ## Findings not fixed
 
@@ -138,3 +154,35 @@ Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow
 - C1-11 (K3, deferred): Castle: bunks, stalls and the captain's room don't rise with means (a humble fort has seven bunks and no captain's room; a grand captain shares with a sergeants' bunk; the flagpole on some forts only).
 - C1-12 (K10, accepted): Castle: painting additions on the sample: a second chimney block, a spear rack outside the keep, an extra armour stand, a long trough, an L-shaped guardroom stair, a flagpole lying down.
 - C1-14 (K9, deferred): Castle: five of six sample forts share one arrangement; a humble worn fort has no worn words; the ground's curtain squares are labelled the wall top.
+- C2-1 (K10, deferred): Castle, one picture a floor (live): the keep's flight up from the guardroom is not painted; a barrel, stool and bench stand on its squares.
+- C2-2 (K10, deferred): Castle, one picture a floor (live): neither flight is painted on the keep's upper floor (the stairwell down and the roof stair are bare planks).
+- C2-3 (K10, deferred): Castle, one picture a floor (live): the wall stair's lower flight is painted as grass and an L of steps is invented along the west curtain.
+- C2-5 (K10, deferred): Castle, one picture a floor (live): the privy is painted as a flat lid at its spot and a full hut is painted again beside the gate.
+- C2-9 (K11, deferred): Castle, building by building (live): a double weapon rack painted free-standing mid-floor in the guardroom; the model's rack against the wall is empty.
+- C2-10 (K10, deferred): Castle, one picture a floor (live): the keep roof's signal brazier painted three times its size, the bolt crate beside its ring, a third chimney-like block on the parapet.
+- C2-11 (K10, deferred): Castle, one picture a floor (live): sacks piled outdoors between keep and storehouse, two extra torch posts in the ward.
+- C2-12 (K10, deferred): Castle, one picture a floor (live): the captain's armour stand painted three squares from its blocking box.
+- C3-1 (K10, deferred): Castle, building by building (live, upper): the stable roof is painted over only its east 4.3 squares; the west 2.7 are turf and dirt.
+- C3-2 (K10, deferred): Castle (live, top): the keep roof's hatch is not painted; bare flags, no way down shown.
+- C3-3 (K10, deferred): Castle (live, ground): the guardroom's flight up is painted as upright planks like a bench, not steps (it reads as steps on the upper level).
+- C3-4 (K10, deferred): Castle (live, ground): the stable trough is still not painted; its ring lies on bare grass.
+- C3-5 (K10, deferred): Castle (live, upper and top): the wall top over the gate is a dark cobbled or mossy patch unlike the walk's flags, with smaller merlons.
+- C3-6 (K11, deferred): Castle (live, ground armoury): a spear rack painted free-standing, the armour stand 1.5 squares off its box, the bolt chest on the opposite wall to its ring.
+- C3-7 (K7, deferred): Castle (live, ground keep): the store's firewood and oil crate swapped; an added barrel and chest in the guardroom; the stool moved.
+- C3-8 (K7, deferred): Castle (live, upper keep): the captain's strongbox off its ring; an added barrel, cupboard, maps and crate; the bunk room's mail pegs painted twice.
+- C3-9 (K10, deferred): Castle (live): the wall stair's upper flight is a flat slab; only the lower flight has treads.
+- C3-10 (K10, deferred): Castle (live): the privy and the signal brazier painted about twice their size; two torches outside the gate; a flowered strip at the stable; the stable's west windows unpainted.
+- C3-11 (K8, deferred): Castle, abandoned: the storehouse's pitch and oil barrels, timber and ladder, and the footlockers have no worn word.
+- C3-12 (K2, deferred): Castle: the stable's groom's cot has no lantern or candle.
+- C3-13 (K1, deferred): Castle, humble worn 5: the guardroom flight starts at the front door's east jamb.
+- C4-4 (K7, deferred): Castle (live, ground): the guardroom's spear and crossbow rack painted twice on the west wall; the second has no box.
+- C4-5 (K10, deferred): Castle (live, top): the walk over and beside the gate a darker mottled patch; merlons now match.
+- C4-6 (K7, deferred): Castle (live, top): an extra crossbow rack painted beside the keep roof's bolt crate.
+- C4-7 (K3, deferred): Castle (live, top): the keep roof's water barrel painted as an open tub twice its box.
+- C4-8 (K11, deferred): Castle (live, upper): the captain's bed painted north-south and too long; its chest beside the head.
+- C4-9 (K7, deferred): Castle (live, ground): the armoury's shield pegs painted about 3 squares long for 1.6; the bolt chest reads as a rack.
+- C4-10 (K5, deferred): Castle: the muck heap 1.7 squares south of the trough on the same line; no rule keeps muck from water.
+- C4-11 (K5, deferred): Castle: the guardroom flight's foot 1.2 squares from the hearth's end.
+- C4-12 (K2, deferred): Castle: the storehouse has no window or light; the armoury and keep's store one slit each and no lantern.
+- C4-13 (K10, deferred): Castle (live, upper and top): the stable roof's ridge runs across its short span.
+- C4-2 (K10, not-a-fault): Castle (live, ground): the fort gate has no leaves painted; the passage is open cobbles.

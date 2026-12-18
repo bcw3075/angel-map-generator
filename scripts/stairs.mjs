@@ -14,6 +14,7 @@ import { ID, FLAG } from "./ids.mjs";
 import { upload, levelOf } from "./writer.mjs";
 import { SQ_FT, WALL_T } from "./place.mjs";
 import { sendAsk, modeOf, staleAfter } from "./store.mjs";
+import { rectsOfSheet, SHEET_FEATHER } from "./mask.mjs";
 
 /** The sheet sent to the painter, in pixels: two panels of 5 by 3 squares, PANEL px a square, a gap between; 900 by 1125 is 4:5. */
 export const SHEET = { sq: 180, w: 900, panelH: 540, gap: 45, h: 1125, aspect: "4:5", wide: 1 };
@@ -176,7 +177,7 @@ async function shrunk(img, sh = SHEET) {
 }
 
 /** Cuts the flight's sheet from its two floors' pictures, uploads it and asks the bridge to paint it. Returns the ask's seq. */
-export async function requestStairs(scene, flightId, { size = "1K", queue = null, attempt = 1, best = null, fresh = false, sample = 1, practice = null, batch = false, bench = null } = {}) {
+export async function requestStairs(scene, flightId, { size = "1K", queue = null, attempt = 1, best = null, fresh = false, sample = 1, practice = null, batch = false, bench = null, way = "plain" } = {}) {
   const st = scene.getFlag(ID, FLAG), place = st?.model, flight = place?.stairs?.find(f => f.id === flightId);
   if (!flight) throw new Error(`That scene has no flight of stairs "${flightId}".`);
   /* one ask at a time on a scene: a hand-made ask must not replace a floor or flight still being painted (review) */
@@ -202,11 +203,18 @@ export async function requestStairs(scene, flightId, { size = "1K", queue = null
   }
   const sheet = await upload(await blobOf(c), `${scene.id}-${flight.id}-sheet-${Date.now()}.jpg`);
   const seq = Date.now();
+  /* review C3: no rectangles, no containing: the sheet goes plain (never happens with two placeholders; the same rule as a floor's fix) */
+  const rects = way && way !== "plain" ? rectsOfSheet(flight, sh) : [];
+  if (way && way !== "plain" && !rects.length) console.info(`${ID} | the ${flight.id} stairs' sheet has no rectangles to hold it to; asked plain`);
   const ask = { floor: flight.lower, stairs: flight.id, seq, state: "waiting", src: sheet, prompt: stairsWords(place, flight, attempt),
     aspect: sh.aspect, size, at: game.time.serverTime, launch: game.world.lastPlayed ?? null, by: game.user.id, pics, ...(queue ? { queue } : {}),
-    ...(attempt > 1 ? { attempt, ...(best ? { best } : {}) } : {}) };   /* test build 4: a sheet asked again after the painter strayed outside the placeholders */
+    ...(attempt > 1 ? { attempt, ...(best ? { best } : {}) } : {}),   /* test build 4: a sheet asked again after the painter strayed outside the placeholders */
+    /* 0.9.0 (cheaper painting, slice C): contained or masked, the sheet's answer is held to its two placeholders and a railing's margin
+       (mask.mjs `rectsOfSheet`); the spill check still runs on it, and should read next to nothing */
+    /* (`w`, `h`: the sheet's canvas is made at exactly sh.w by sh.h above and uploaded as it is, review C8) */
+    ...(rects.length ? { contain: { rects, feather: SHEET_FEATHER, w: sh.w, h: sh.h } } : {}) };
   /* 0.9.0 (cheaper painting): the floors' asks' own way (store.mjs `sendAsk`): from the store, in practice, or by the bridge */
-  return sendAsk(scene, ask, { fresh, sample, practice, batch, bench });
+  return sendAsk(scene, ask, { fresh, sample, practice, batch, bench, way });
 }
 
 /** How far a painted sheet (`p.path`, or the picture `painted` already loaded) strays outside its placeholders against the sheet as sent
@@ -222,6 +230,8 @@ const placing = new Set();
 export async function afterStairs(scene) {
   const p = scene.getFlag(ID, "paint"), k = `${scene.id}|${p?.seq}`;
   if (p?.state !== "done" || !p.stairs || p.placed || p.bench || p.by !== game.user.id || placing.has(k)) return null;   /* a benchmark's sheet is never laid (bench.mjs) */
+  /* 0.9.0 (slice C, review C1): a contained sheet's raw answer is never measured or laid: noticePaint's run again on the contained one does it */
+  if (p.contain && !p.contained) return null;
   placing.add(k);
   try {
     const st = scene.getFlag(ID, FLAG), place = st?.model, flight = place?.stairs?.find(f => f.id === p.stairs);

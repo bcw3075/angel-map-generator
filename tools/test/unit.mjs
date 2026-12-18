@@ -32,6 +32,11 @@ import { SHEET2, sheetOf } from "../../scripts/stairs.mjs";
 import { stubSquares } from "../../scripts/fight.mjs";
 import { CONDITIONS as BCONDS } from "../../scripts/brief.mjs";
 import { placeFromBrief, spoiled, shellFromBrief, briefProblems, wallsOf, normalBrief, BUILDINGS as BKINDS, SIZES as BSIZES, MEANS as BMEANS, ROOMS as BROOMS } from "../../scripts/brief.mjs";
+import { WAYS, MASK_MODEL, GROW, SHEET_MARGIN, clampRects, rectsOfSpots, rectsOfSheet, maskWeights, containPixels, checkWay, heldLook, lookOfHeld } from "../../scripts/mask.mjs";
+import { REPAINT_FOR, wantsRepaint, repaintKinds, fixOf, keepsFirst, afterPaint } from "../../scripts/paint.mjs";
+import { afterStairs } from "../../scripts/stairs.mjs";
+import { askKey, maskFields } from "../../scripts/store.mjs";
+import { fixJobs, recordWantsFix, fixNumbers, fixSummary, fixWords } from "../../scripts/bench.mjs";
 
 let n = 0; const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null; const t = (name, f) => { if (ONLY && !ONLY.test(name)) return; try { f(); n++; } catch (e) { console.error(`FAIL: ${name}`); throw e; } };
 const dir = new URL("../../scripts/", import.meta.url);
@@ -2130,7 +2135,7 @@ await ta("pb-gate a benchmark case's words are the ones its latest benchmark lin
   const waivers = JSON.parse(readFileSync(new URL("../bench/waivers.json", import.meta.url), "utf8"));
   if (!lines.length) { console.log("pb-gate: no benchmark lines yet, nothing to hold"); return; }
   for (const id of CASE_IDS) {
-    const mine = lines.filter(l => l.case === id); if (!mine.length) continue;
+    const mine = lines.filter(l => l.case === id && !l.way); if (!mine.length) continue;   /* 0.9.0 (slice C): a fix run's lines measure fix words, not the case's */
     const now = await promptHash(askText(benchAsks(id).a)), last = mine[mine.length - 1];
     if (now === last.prompt) continue;
     const w = waivers.find(x => x.case === id && x.prompt === now && String(x.reason ?? "").trim());
@@ -2138,4 +2143,259 @@ await ta("pb-gate a benchmark case's words are the ones its latest benchmark lin
   }
 });
 
+/* ---------- 0.9.0 (cheaper painting, slice C): contained fixes (mask.mjs) ---------- */
+t("mk-1 contain: outside the rectangles every pixel is the sent picture's, exactly; the feather lies inside the rectangles only", () => {
+  const w = 40, h = 30, sent = new Uint8ClampedArray(w * h * 4), ans = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) { sent.set([(i * 7) % 256, (i * 13) % 256, (i * 31) % 256, 255], i * 4); ans.set([255 - (i % 256), (i * 3) % 256, 17, 255], i * 4); }
+  const rects = [{ x: 5, y: 4, w: 12, h: 10 }, { x: 25, y: 15, w: 10, h: 12 }], inside = (x, y) => rects.some(r => x + 0.5 > r.x && x + 0.5 < r.x + r.w && y + 0.5 > r.y && y + 0.5 < r.y + r.h);
+  for (const feather of [0, 1, 4]) {
+    const out = containPixels(sent, ans, w, h, rects, feather);
+    assert.equal(out.length, sent.length);
+    let outsideSame = 0, insideChanged = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = (y * w + x) * 4;
+      if (!inside(x, y)) { for (let c = 0; c < 4; c++) assert.equal(out[k + c], sent[k + c], `feather ${feather}: (${x}, ${y}) outside changed`); outsideSame++; }
+      else if (out[k] !== sent[k] || out[k + 1] !== sent[k + 1] || out[k + 2] !== sent[k + 2]) insideChanged++; }
+    assert.ok(outsideSame > 0 && insideChanged > 0, `feather ${feather}`);
+    /* well inside: the answer itself; at the border with a feather: between the two */
+    const k = (9 * w + 11) * 4; assert.deepEqual([...out.slice(k, k + 3)], [...ans.slice(k, k + 3)], `feather ${feather}: the middle is the answer`);
+    if (feather >= 4) { const b = (4 * w + 11) * 4, wt = maskWeights(w, h, rects, feather)[4 * w + 11]; assert.ok(wt > 0 && wt < 1, "the border pixel is blended");
+      assert.equal(out[b], Math.round(sent[b] * (1 - wt) + ans[b] * wt)); }
+  }
+  /* no rectangles: the sent picture, untouched */
+  assert.deepEqual([...containPixels(sent, ans, w, h, [], 4)], [...sent]);
+  /* the weights: 0 outside, rising inside over the feather, 1 past it */
+  const wt = maskWeights(20, 20, [{ x: 4, y: 4, w: 12, h: 12 }], 4);
+  assert.equal(wt[3 * 20 + 10], 0); assert.ok(wt[4 * 20 + 10] > 0 && wt[4 * 20 + 10] < 0.2); assert.equal(wt[10 * 20 + 10], 1);
+  /* review C13: a side on the picture's own border is not feathered (the answer shows whole up to it); the inner sides still are */
+  const edge = maskWeights(20, 20, [{ x: 0, y: 0, w: 12, h: 20 }], 4);
+  assert.equal(edge[10 * 20 + 0], 1, "left side on the border: whole"); assert.equal(edge[0 * 20 + 5], 1, "top on the border: whole"); assert.equal(edge[19 * 20 + 5], 1, "bottom on the border: whole");
+  assert.ok(edge[10 * 20 + 11] > 0 && edge[10 * 20 + 11] < 0.2, "the inner right side still feathered"); assert.equal(edge[10 * 20 + 12], 0);
+  /* review C12: two overlapping rectangles are their union, not their bounding box; where they overlap the larger weight, no seam */
+  const two = [{ x: 2, y: 2, w: 8, h: 4 }, { x: 6, y: 2, w: 4, h: 14 }], u = maskWeights(20, 20, two, 0);
+  assert.equal(u[12 * 20 + 3], 0, "the bounding box's empty corner stays the sent picture"); assert.equal(u[3 * 20 + 3], 1); assert.equal(u[12 * 20 + 7], 1);
+  const uf = maskWeights(20, 20, two, 1); assert.equal(uf[5 * 20 + 8], 1, "the first one's feathered border, inside the second: whole (no seam)");
+});
+t("mk-2 a fix's rectangles: each spot and asked piece grown by half a square, in the sent picture's pixels, clamped to it and merged where they meet", () => {
+  /* review C12: kept apart (their union is the area), never merged into a bounding box */
+  assert.deepEqual(clampRects([{ x: 8, y: 8, w: 10, h: 10 }, { x: 0, y: 0, w: 10, h: 10 }, { x: 40, y: 40, w: 5, h: 5 }]), [{ x: 0, y: 0, w: 10, h: 10 }, { x: 8, y: 8, w: 10, h: 10 }, { x: 40, y: 40, w: 5, h: 5 }], "overlapping kept apart, in order");
+  assert.deepEqual(clampRects([{ x: -5, y: -3, w: 10, h: 10 }, { x: 95, y: 45, w: 20, h: 20 }, { x: 120, y: 0, w: 5, h: 5 }], 100, 50), [{ x: 0, y: 0, w: 5, h: 7 }, { x: 95, y: 45, w: 5, h: 5 }], "clamped to the picture, one wholly outside dropped");
+  assert.deepEqual(clampRects([{ x: 0.4, y: 0.6, w: 2.2, h: 1 }]), [{ x: 0, y: 0, w: 3, h: 2 }], "whole pixels, never smaller");
+  const pad = padTo(place), W = pad.cols * 64, H = pad.rows * 64, s = 64;
+  const p0 = standing(floor)[0], p1 = standing(floor)[1];
+  const spot = { zone: "x", box: { x: 2, y: 2, w: 1, h: 1 }, near: [], words: "w" };
+  const r1 = rectsOfSpots(place, floor, { spots: [spot], missing: [] }, pad, W, H);
+  assert.deepEqual(r1, [{ x: Math.floor((pad.ox + 2 - GROW) * s), y: Math.floor((pad.oy + 2 - GROW) * s), w: (1 + 2 * GROW) * s, h: (1 + 2 * GROW) * s }]);
+  /* a moved piece's own place, a spot's near piece and a missing piece are each the fix's to change too */
+  const r2 = rectsOfSpots(place, floor, { spots: [{ ...spot, piece: p0.id ?? p0.label, moved: true }], missing: [{ piece: p1.id ?? p1.label, pct: { x: 50, y: 50 } }] }, pad, W, H);
+  const covers = (rs, p) => rs.some(r => r.x <= (pad.ox + p.x) * s && r.y <= (pad.oy + p.y) * s && r.x + r.w >= (pad.ox + p.x + p.w) * s && r.y + r.h >= (pad.oy + p.y + p.h) * s);
+  assert.ok(covers(r2, p0) && covers(r2, p1) && covers(r2, spot.box), "the spot, the moved piece's place and the missing piece's");
+  for (const r of r2) assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.w <= W && r.y + r.h <= H && Number.isInteger(r.x) && Number.isInteger(r.w));
+  /* a missing piece the model doesn't have: its centre's square; a spot at the map's corner is clamped */
+  const r3 = rectsOfSpots(place, floor, { spots: [{ box: { x: -pad.ox - 1, y: -pad.oy - 1, w: 1, h: 1 } }], missing: [{ piece: "nothing", pct: { x: 50, y: 50 } }] }, pad, W, H);
+  assert.equal(r3.length, 2); assert.deepEqual(r3[0], { x: 0, y: 0, w: s / 2, h: s / 2 }); assert.ok(r3[1].x <= W / 2 && r3[1].x + r3[1].w >= W / 2);
+  /* review C3: the spots the build makes carry their box in the map's squares (fixSpots from the pixel check's runs, lookSpots from a real
+     look's answer), and the rectangles cover them in the sent picture's pixels */
+  const jr = { flagged: [{ x: 3, y: 3, zone: floor.rooms[0].id, run: true }, { x: 4, y: 3, zone: floor.rooms[0].id, run: true }], runs: 2 };
+  const look = judgeLook(place, floor, JSON.stringify({ added: [{ what: "a pile of sacks", x: 30, y: 30, w: 5, h: 5, furniture: false }], missing: [] }), pad);
+  const fx = fixOf(place, floor, jr, look, true, pad);
+  assert.equal(fx.spots.length, 2); for (const sp of fx.spots) assert.ok([sp.box.x, sp.box.y, sp.box.w, sp.box.h].every(Number.isFinite), JSON.stringify(sp));
+  const rr = rectsOfSpots(place, floor, fx, pad, W, H);
+  for (const sp of fx.spots) assert.ok(rr.some(r => r.x <= (pad.ox + sp.box.x) * s + 1 && r.x + r.w >= (pad.ox + sp.box.x + sp.box.w) * s - 1 && r.y <= (pad.oy + sp.box.y) * s + 1 && r.y + r.h >= (pad.oy + sp.box.y + sp.box.h) * s - 1), JSON.stringify(sp.box));
+  const lsq = fx.spots[1].box; assert.ok(Math.abs((pad.ox + lsq.x) / pad.cols - 0.30) < 0.01, "a look spot's box: its left edge at 30% of the picture, in squares");
+  assert.deepEqual(rectsOfSpots(place, floor, { spots: [], missing: [] }, pad, W, H), [], "no spots, no rectangles: nothing of the answer is laid");
+});
+t("mk-3 a sheet's rectangles: its two placeholders grown by a small margin, inside the sheet", () => {
+  for (const sh of [SHEET, SHEET2]) {
+    const r = rectsOfSheet({}, sh); assert.equal(r.length, 2, `${sh.aspect}: two apart`);
+    for (const i of [0, 1]) { const q = placeholder(i, sh), m = SHEET_MARGIN * Math.min(q.w, q.h), R = r[i];
+      assert.ok(R.x <= q.x - m + 1 && R.y <= q.y - m + 1 && R.x + R.w >= q.x + q.w + m - 1 && R.y + R.h >= q.y + q.h + m - 1, `${sh.aspect} ${i}: holds the placeholder and its margin`);
+      assert.ok(R.x >= q.x - m - 1 && R.x + R.w <= q.x + q.w + m + 1, `${sh.aspect} ${i}: no more`);
+      assert.ok(R.x >= 0 && R.y >= 0 && R.x + R.w <= sh.w && R.y + R.h <= sh.h); }
+    /* the spill bands (0.25 to 0.6 of a square out) lie wholly outside: a contained sheet measures nothing there */
+    const q = placeholder(0, sh); assert.ok(r[0].y + r[0].h <= q.y + q.h + SPILL.from * sh.sq, "the spill band is outside the rectangle");
+  }
+});
+await ta("mk-4 the store's key: unchanged when no way is set (pinned before slice C), different per way, model and rectangles", async () => {
+  const base = { bytes: new Uint8Array([1, 2, 3, 4]), prompt: "paint it", look: "count it", aspect: "4:3", size: "1K", attempt: 1, sample: 1, practice: false };
+  /* keyOf of the code before slice C, on these inputs (rs-1's own) */
+  assert.equal(await keyOf(base), "5c78ffdd9731c220a78522d52b7d26d9ed9365701c786174500b1f0344e8961e");
+  assert.equal(await keyOf({ ...base, attempt: 2, sample: 3, practice: true, size: "2K" }), "0d281c3841135463dd5284c0cf8fcaecebb9d925dab5ae3e5ea582cf8f295d28");
+  assert.equal(await keyOf({ ...base, model: null, way: null, rects: null }), await keyOf(base), "nothing set: the old key");
+  /* review C6: contain sends Google what plain sends, so its key IS the plain key; only the mask way is another ask (model and rectangles) */
+  const rects = [{ x: 1, y: 2, w: 3, h: 4 }], plainKey = await keyOf(base);
+  for (const x of [{ way: "plain", rects }, { way: "contain", rects }, { way: "contain", rects: [{ x: 1, y: 2, w: 3, h: 5 }] }, { model: "another-model" }, { way: "contain" }]) assert.equal(await keyOf({ ...base, ...x }), plainKey, JSON.stringify(x));
+  const keys = new Set([plainKey]);
+  for (const x of [{ way: "mask", rects, model: MASK_MODEL }, { way: "mask", rects: [{ x: 1, y: 2, w: 3, h: 5 }], model: MASK_MODEL }, { way: "mask", rects, model: "another-model" }]) keys.add(await keyOf({ ...base, ...x }));
+  assert.equal(keys.size, 4, "each mask's model and rectangles its own key");
+  assert.equal(await keyOf({ ...base, way: "mask", rects, model: MASK_MODEL }), await keyOf({ ...base, way: "mask", rects: [{ x: 1, y: 2, w: 3, h: 4 }], model: MASK_MODEL }), "the same rectangles, the same key");
+  /* review C4: askKey reads a masked ask's model from `maskModel` (set at send time), never `model` (the answer's): a done plain flag
+     keys as its waiting ask did, and so does a done masked one */
+  const was = globalThis.fetch; globalThis.fetch = async () => ({ ok: true, arrayBuffer: async () => new Uint8Array([1, 2, 3, 4]).buffer });
+  try {
+    const waiting = { src: "s.jpg?v=1", prompt: "paint it", look: "count it", aspect: "4:3", size: "1K" }, k0 = await askKey(waiting);
+    assert.equal(k0, await keyOf(base));
+    assert.equal(await askKey({ ...waiting, state: "done", model: "gemini-image-x", path: "p.jpg", look: "count it" }), k0, "a done plain flag keys as its waiting ask");
+    assert.equal(await askKey({ ...waiting, way: "contain", contain: { rects, w: 9, h: 9 } }), k0, "a contained ask: the plain key");
+    const mw = { ...waiting, way: "mask", contain: { rects, w: 9, h: 9 }, maskModel: MASK_MODEL }, km = await askKey(mw);
+    assert.notEqual(km, k0); assert.equal(km, await keyOf({ ...base, way: "mask", rects, model: MASK_MODEL }));
+    assert.equal(await askKey({ ...mw, state: "done", model: "what the painter said" }), km, "a done masked flag keys as its waiting ask");
+    assert.deepEqual(maskFields({ way: "mask" }), {}, "a mask way with no rectangles (asked plain) adds nothing");
+  } finally { globalThis.fetch = was; }
+});
+await ta("mk-5 pending hands the bridge a masked ask's model and mask and never batches it; a contained ask goes as a plain one", async () => {
+  const ask = (seq, x = {}) => ({ state: "waiting", seq, at: 1000 + seq, launch: "L", src: `s${seq}`, prompt: "p", ...x });
+  const scene = (id, p) => ({ id, getFlag: (_, f) => (f === "paint" ? p : null) });
+  const was = globalThis.game;
+  globalThis.game = { world: { id: "w", lastPlayed: "L" }, time: { serverTime: 5000 }, settings: { get: () => ({}) },
+    scenes: { contents: [scene("a", ask(1, { batch: true, way: "mask", maskModel: MASK_MODEL, mask: "worlds/w/angel-map-generator/m.png", contain: { rects: [], w: 1, h: 1 } })), scene("b", ask(2, { batch: true, way: "contain", contain: { rects: [], w: 1, h: 1 } })), scene("c", ask(3))] } };
+  try {
+    const p = pending(); assert.equal(p.sceneId, "a"); assert.equal(p.model, MASK_MODEL); assert.equal(p.mask, "worlds/w/angel-map-generator/m.png"); assert.equal("batch" in p, false, "a masked ask is never batched");
+    const q = pending(["a|1"]); assert.equal(q.sceneId, "b"); assert.equal(q.batch, true); assert.equal("mask" in q || "model" in q || "contain" in q, false, "a contained ask goes as today's");
+    const r = pending(["a|1", "b|2"]); assert.deepEqual(Object.keys(r).filter(k => ["model", "mask", "batch"].includes(k)), [], "a plain ask as before");
+    assert.ok(!stale({ at: 5000 - 20 * 60e3, launch: "L", batch: true }) && stale({ at: 5000 - 20 * 60e3, launch: "L", batch: true, mask: "m.png" }), "a masked ask waits as an unbatched one");
+  } finally { globalThis.game = was; }
+});
+t("mk-6 the repaint switch: with every kind on, the same decisions as before slice C; each kind can be turned off alone", () => {
+  const j = runs => ({ runs, stairEnds: 0, flagged: [] }), lk = (added = [], missing = []) => ({ added, missing, major: added.filter(x => x.major).length + missing.filter(x => x.major && !x.moved).length });
+  const cases = [[j(0), lk(), true], [j(3), lk(), true], [{ runs: 0, stairEnds: 1 }, lk(), true], [j(0), lk([{ major: true }]), true], [j(0), lk([{ major: true, moved: true }], [{ major: true, moved: true }]), true],
+    [j(0), lk([], [{ major: true }]), true], [j(0), lk([{ major: false }], [{ major: false }]), true], [j(1), lk([{ major: true, second: true }]), false], [j(5), { added: [], missing: [], major: 0, error: "x" }, false], [j(2), null, false]];
+  assert.deepEqual(REPAINT_FOR, { squares: true, added: true, moved: true, missing: true });
+  for (const [jj, l, looked] of cases) { const major = looked ? l.major : 0;
+    assert.equal(wantsRepaint(jj, l, looked), needsRepaint(jj) || major > 0, JSON.stringify([jj.runs, l?.major, looked])); }
+  const k = repaintKinds(lk([{ major: true }, { major: true, second: true }, { major: true, moved: true }, { major: false }], [{ major: true, moved: true }, { major: true }]));
+  assert.deepEqual(k, { added: 2, moved: 1, missing: 1 });
+  assert.equal(wantsRepaint(j(3), lk(), true, { ...REPAINT_FOR, squares: false }), false); assert.equal(wantsRepaint(j(0), lk([], [{ major: true }]), true, { ...REPAINT_FOR, missing: false }), false);
+  assert.equal(wantsRepaint(j(0), lk([{ major: true, moved: true }]), true, { ...REPAINT_FOR, moved: false }), false); assert.equal(wantsRepaint(j(0), lk([{ major: true }]), true, { ...REPAINT_FOR, added: false }), false);
+  /* the keep rule, taken out of afterPaint: the same answers as its inline form */
+  const old = (first, now) => { const both = now.looked && first.looked, counted = both && now.counted, worse = counted ? 0 : CHANGE.lost * now.lost; return both ? first.score < now.score + worse : first.runs < now.runs + worse; };
+  for (const first of [{ runs: 2, score: 6, looked: true }, { runs: 2, score: 6, looked: false }, { runs: 9, score: 30, looked: true }])
+    for (const now of [{ runs: 1, score: 5, looked: true, counted: true, lost: 2 }, { runs: 1, score: 5, looked: true, counted: false, lost: 1 }, { runs: 3, score: 3, looked: false, counted: false, lost: 0 }, { runs: 0, score: 0, looked: true, counted: false, lost: 0 }])
+      assert.equal(keepsFirst(first, now), old(first, now), JSON.stringify([first, now]));
+  /* the fix's composition: pixel runs and look findings as spots, the asked pieces */
+  const pad = padTo(place), fx = fixOf(place, floor, { flagged: [{ x: 3, y: 3, zone: floor.rooms[0].id, run: true }, { x: 4, y: 3, zone: floor.rooms[0].id, run: true }], runs: 2 }, lk(), true, pad);
+  assert.equal(fx.spots.length, 1); assert.deepEqual(fx.missing, []); assert.deepEqual(fx.asked, [...new Set(fx.spots.flatMap(x => x.near ?? []))]);
+});
+await ta("mk-7 the way rides the chain: modeOf, modeFields, retryArgs and the queue keep it; a plain chain's fields are as before; a fix asked contained carries its rectangles", async () => {
+  assert.deepEqual(modeOf({ way: "contain" }), { fresh: false, sample: 1, practice: false, batch: false, bench: null, way: "contain" });
+  assert.deepEqual(modeOf({ way: "plain" }), modeOf({}), "plain is left out");
+  assert.deepEqual(modeFields({ way: "mask" }), { way: "mask" }); assert.deepEqual(modeFields({ way: "plain" }), {}); assert.deepEqual(modeFields(modeOf({ way: "mask", batch: true })), { batch: true, way: "mask" });
+  const fixBench = { case: "smithy-ground", run: "f1", fix: { of: 3, way: "mask" } };
+  assert.deepEqual(modeFields({ bench: fixBench }).bench, fixBench, "a fix case's bench keeps which painting and which way");
+  assert.equal(retryArgs({ floor: "ground", round: 2, way: "contain", seq: 1 }).opts.way, "contain"); assert.equal(retryArgs({ stairs: "s", way: "mask" }).opts.way, "mask");
+  assert.equal(retryArgs({ floor: "ground" }).opts.way, undefined, "a plain resend as before");
+  /* requestPaint on a fake smithy: a round-2 fix asked contained carries its rectangles in the first painting's pixels; plain carries none */
+  const sm = benchAsks("smithy-ground").place, pad = padTo(sm), st = { model: sm, floors: { ground: { photo: "p.jpg", pad } } };
+  let ask = null; const scene = { id: "S", getFlag: (_, k) => (k === "place" ? st : null), update: async u => { ask = u["flags.angel-map-generator.paint"]; } };
+  const was = globalThis.game, wf = globalThis.fetch, wfo = globalThis.foundry, wi = globalThis.Image, ww = console.warn;
+  globalThis.game = { settings: { get: () => "paid" }, time: { serverTime: 1 }, world: { lastPlayed: "L", id: "w" }, user: { id: "u" } };
+  globalThis.fetch = async () => { throw new Error("offline"); }; globalThis.foundry = { data: { operators: { ForcedReplacement: { create: v => v } } } }; console.warn = () => {};
+  globalThis.Image = class { set src(v) { this.naturalWidth = pad.cols * 50; this.naturalHeight = pad.rows * 50; setTimeout(() => this.onload(), 0); } };
+  try {
+    const spots = [{ zone: "x", box: { x: 3, y: 3, w: 2, h: 1 }, near: [], words: "the floor" }], fix = { src: "first.jpg", spots, missing: [] };
+    await requestPaint(scene, "ground", { round: 2, fix, way: "contain" });
+    assert.equal(ask.way, "contain"); assert.equal(ask.src, "first.jpg"); assert.deepEqual(ask.contain.rects, rectsOfSpots(sm, sm.floors[0], fix, pad, pad.cols * 50, pad.rows * 50));
+    assert.equal(ask.contain.w, pad.cols * 50); assert.equal(ask.contain.feather, Math.round(0.25 * 50)); assert.equal(ask.model, undefined, "contain asks any model");
+    const plainAsk = (await requestPaint(scene, "ground", { round: 2, fix }), ask); assert.equal(plainAsk.contain, undefined); assert.equal(plainAsk.way, undefined, "plain: the ask as before");
+    await requestPaint(scene, "ground", { way: "contain" }); assert.equal(ask.contain, undefined, "a round-1 ask carries the way, not rectangles"); assert.equal(ask.way, "contain");
+  } finally { globalThis.game = was; globalThis.fetch = wf; globalThis.foundry = wfo; globalThis.Image = wi; console.warn = ww; }
+});
+t("mk-8 the benchmark's fix cases: one ask a flagged sample a way, the flight's sheet once a way; the numbers by way; a line a way", () => {
+  const rec = (sample, x = {}) => ({ case: "smithy-ground", run: "r1", sample, runs: 0, repaint: false, look: { major: 0, added: [], missing: [] }, ...x });
+  const results = { "smithy-ground": [rec(1, { repaint: true, runs: 4 }), rec(2), rec(3, { look: { major: 1, added: [{ major: true, moved: true }], missing: [] } }), rec(4, { failed: "x" }), rec(5, { look: { none: "no look" } })],
+    "farm-ground": [{ case: "farm-ground", sample: 1, plain: true }], "house-stairs": [{ case: "house-stairs", sample: 1, spill: { worst: 3, limit: 12, over: false } }], "inn-roof": [{ case: "inn-roof", sample: 1, plain: true }] };
+  const jobs = fixJobs(results, WAYS);
+  assert.deepEqual(jobs.filter(x => x.case === "smithy-ground").map(x => `${x.of}:${x.way}`), ["1:plain", "1:contain", "1:mask", "3:plain", "3:contain", "3:mask"], "the samples the build would repaint, each way");
+  assert.deepEqual(jobs.filter(x => x.case === "house-stairs").map(x => `${x.of}:${x.way}`), ["1:plain", "1:contain", "1:mask"]);
+  assert.equal(jobs.filter(x => x.case === "farm-ground" || x.case === "inn-roof").length, 0, "nothing judged, nothing fixed");
+  assert.deepEqual(fixJobs(results, ["contain"]).map(x => x.way), ["contain", "contain", "contain"]);
+  assert.ok(!recordWantsFix(rec(1, { repaint: true, way: "plain" })), "a fix record is never fixed again");
+  assert.ok(!recordWantsFix(rec(3, { look: { major: 1, added: [{ major: true, moved: true }], missing: [] } }), { ...REPAINT_FOR, moved: false }), "REPAINT_FOR decides");
+  const fx = (way, x) => ({ case: "smithy-ground", run: "f1", sample: 1, of: 1, way, runs: 1, cost: 0.034, lookCost: 0.01, before: { runs: 4, major: 2 }, look: { major: 1, added: [], missing: [] }, lost: 1, kept: "second", ...x });
+  const recs = [fx("plain", { lost: 3, kept: "first" }), fx("plain", { of: 3, lost: 1 }), fx("contain", { lost: 0, look: { major: 0, added: [], missing: [] } }), fx("mask", { failed: "no", before: undefined })];
+  const sum = fixSummary(recs);
+  assert.deepEqual(Object.keys(sum), ["plain", "contain", "mask"]);
+  assert.deepEqual(sum.plain, { n: 2, failed: 0, majorBefore: 2, majorAfter: 1, runsBefore: 4, runsAfter: 1, lost: 2, keptSecond: 0.5, spillMean: null, spillOver: null, spillRawMean: null, spillRawOver: null, dollars: 0.088 });
+  /* review C14: a first painting with no look (major null) is left out of "major before", not counted as 0 */
+  assert.equal(fixNumbers([fx("plain", { before: { runs: 4, major: null } }), fx("plain", { before: { runs: 2, major: 3 } })]).majorBefore, 3);
+  assert.equal(fixNumbers([fx("plain", { before: { runs: 4, major: null } })]).majorBefore, null);
+  /* review C7: a sheet's spill as it came back beside the contained one's */
+  const sn = fixNumbers([{ way: "contain", spill: { worst: 0, over: false }, spillRaw: { worst: 20, over: true } }, { way: "contain", spill: { worst: 1, over: false }, spillRaw: { worst: 4, over: false } }]);
+  assert.equal(sn.spillMean, 0.5); assert.equal(sn.spillRawMean, 12); assert.equal(sn.spillRawOver, 1);
+  assert.equal(sum.contain.lost, 0); assert.equal(sum.contain.majorAfter, 0); assert.equal(sum.mask.failed, 1); assert.equal(sum.mask.keptSecond, null);
+  assert.equal(fixNumbers([{ way: "mask", spill: { worst: 2, over: false }, cost: 0.03 }]).spillMean, 2);
+  const L = ledgerLine("smithy-ground", recs.filter(r => r.way === "plain").map(r => ({ ...r, promptHash: "0123456789abcdef", model: "m" })), { date: "2026-12-18", build: "0.9.0", run: "f1", way: "plain" });
+  assert.equal(L.way, "plain"); assert.equal(L.majorBefore, 2); assert.equal(L.lost, 2); assert.equal(L.keptSecond, 0.5);
+  assert.equal("way" in ledgerLine("smithy-ground", [rec(1)], { date: "d", build: "b", run: "r" }), false, "a plain run's line as before");
+  assert.equal(fixWords(fx("contain", { sample: 1 })), "runs 1 · look 1 major REPAINT · lost 1 · keeps second");
+  /* the ledger takes a fix line and refuses a half one */
+  const line = { ...L, model: "m", prompt: "0123456789abcdef" }, chk = o => execFileSync("python3", ["-c", `import sys, json; sys.path.insert(0, ${JSON.stringify(new URL("../ledger/", import.meta.url).pathname)}); import ledger; print(json.dumps(ledger.bench_problems([(1, json.loads(sys.argv[1]))])))`, JSON.stringify(o)], { encoding: "utf8" });
+  assert.deepEqual(JSON.parse(chk(line)), []); assert.match(chk({ ...line, lost: undefined }), /missing/); assert.match(chk({ ...line, way: "sideways" }), /way/);
+});
+t("mk-9 the repaint switch on real looks: judgeLook's major is the sum of the kinds (free look and count), so every kind on decides as before", () => {
+  const pad = padTo(place), ans = a => JSON.stringify(a);
+  const box = q => [q.y, q.x, q.y + q.h, q.x + q.w].map((v, i) => Math.round(1000 * ((i % 2 ? pad.ox : pad.oy) + v) / (i % 2 ? pad.cols : pad.rows)));
+  const zones = countZones(place, floor, pad), fair = zones.map(z => ({ zone: z.n, pieces: z.pieces.map(q => ({ kind: q.kind, box_2d: box(q) })) }));
+  const room = zones.find(z => z.pieces.some(q => !COUNT.small.includes(q.kind)) && z.pieces.length > 1), big = room.pieces.find(q => !COUNT.small.includes(q.kind));
+  const far = { ...big, x: room.room.x + room.room.w - big.w - (big.x > room.room.x + room.room.w / 2 ? room.room.w - big.w : 0), y: room.room.y + room.room.h / 2 - big.h / 2 };
+  const looks = [
+    judgeLook(place, floor, ans({ added: [{ what: "a washstand", x: 56, y: 62, w: 5, h: 5, furniture: true }, { what: "a bucket", x: 40, y: 50, w: 2, h: 2, furniture: false }, { what: "a pile of sacks", x: 30, y: 30, w: 5, h: 5 }], missing: [{ what: "a washstand", x: 85, y: 53 }] })),
+    judgeLook(place, floor, ans({ added: [{ what: "a coal bin", x: 60, y: 60, w: 5, h: 7, furniture: true }], missing: [{ what: "a bin of coal", x: 14, y: 28 }] })),
+    judgeLook(place, floor, ans({ added: [{ what: "a coal bin", x: 17, y: 28, w: 4, h: 6, furniture: true }], missing: [] })),
+    judgeLook(place, floor, ans({ added: [], missing: [] })),
+    judgeLook(place, floor, ans({ zones: fair, walls: [] }), pad),
+    judgeLook(place, floor, ans({ zones: fair.map(z => z.zone !== room.n ? z : { ...z, pieces: [...z.pieces, { kind: big.kind, box_2d: box(far) }] }) }), pad),
+    judgeLook(place, floor, ans({ zones: fair.map(z => z.zone !== room.n ? z : { ...z, pieces: z.pieces.filter(q => q.box_2d.join() !== box(big).join()) }) }), pad),
+    judgeLook(place, floor, ans({ zones: fair.map(z => z.zone !== room.n ? z : { ...z, pieces: [...z.pieces.filter(q => q.box_2d.join() !== box(big).join()), { kind: big.kind, box_2d: box(far) }] }) }), pad),
+    judgeLook(place, floor, "nothing to say")];
+  assert.ok(looks.some(l => l.major > 0) && looks.some(l => !l.error && l.major === 0) && looks.some(l => l.error), "majors, a clean look and an unreadable one");
+  for (const [i, l] of looks.entries()) {
+    const looked = !l.error, k = repaintKinds(l, looked);
+    if (looked) assert.equal(k.added + k.moved + k.missing, l.major, `look ${i}: the kinds sum to major`);
+    for (const runs of [0, 5]) { const j = { runs, stairEnds: 0, flagged: [] };
+      assert.equal(wantsRepaint(j, l, looked), needsRepaint(j) || (looked ? l.major : 0) > 0, `look ${i}, ${runs} runs`);
+      /* with one kind off the rule still runs through the kinds, which agree with major when every kind is on */
+      const anyKind = (k.added > 0 || k.moved > 0 || k.missing > 0); assert.equal(anyKind, looked && l.major > 0, `look ${i}`); }
+  }
+});
+t("mk-10 a contained fix's look: this answer's findings inside the rectangles, the first painting's outside them, unplaced ones counted", () => {
+  const W = 1000, H = 800, rects = [{ x: 100, y: 100, w: 200, h: 200 }];
+  const now = { added: [{ what: "in", major: true, pct: { x: 20, y: 20 } }, { what: "out (raw only)", major: true, pct: { x: 80, y: 80 } }, { what: "no place", major: true }],
+    missing: [{ what: "gone inside", major: true, moved: false, pct: { x: 15, y: 15 } }, { what: "gone outside (raw only)", major: true, moved: false, pct: { x: 70, y: 10 } }], counted: true, major: 5 };
+  const first = { added: [{ what: "first, in (fixed away)", major: true, pct: { x: 25, y: 25 } }, { what: "first, out (kept)", major: true, pct: { x: 60, y: 60 } }, { what: "first, out, minor", major: false, pct: { x: 90, y: 5 } }],
+    missing: [{ what: "first gone outside", major: true, moved: false, pct: { x: 50, y: 90 } }, { what: "first moved outside", major: true, moved: true, pct: { x: 52, y: 90 } }] };
+  const h = heldLook(now, first, rects, W, H);
+  assert.deepEqual(h.added.map(x => x.what), ["in", "no place", "first, out (kept)", "first, out, minor"]);
+  assert.deepEqual(h.missing.map(x => x.what), ["gone inside", "first gone outside", "first moved outside"]);
+  assert.equal(h.major, 5, "in, no place, first out, gone inside, first gone outside (a moved one counts once, with its addition)");
+  assert.equal(h.counted, true); assert.deepEqual(h.held, { inside: 2, outside: 4, unplaced: 1, first: true });
+  /* the first painting had no look: only this answer's inside (and unplaced) findings */
+  assert.equal(heldLook(now, null, rects, W, H).major, 3);
+  /* the flag decides: only a contained answer (not failed) is held; any other look is taken as it is */
+  const p = { contain: { rects, w: W, h: H }, contained: { at: 1 }, raw: "r.jpg", first: { check: { look: first } } };
+  assert.equal(lookOfHeld(p, now, true).major, 5); assert.equal(lookOfHeld({ ...p, contained: { error: "x" } }, now, true), now); assert.equal(lookOfHeld({ ...p, contain: undefined }, now, true), now);
+  assert.equal(lookOfHeld(p, now, false), now); assert.equal(lookOfHeld({ ...p, first: { check: { look: { none: "no look" } } } }, now, true).major, 3);
+});
+await ta("mk-11 a contained ask's raw answer is never judged or laid before it is contained (afterPaint, afterStairs), and a fix with no rectangles goes plain", async () => {
+  const was = globalThis.game, wf = globalThis.fetch, wfo = globalThis.foundry, wi = globalThis.Image, wl = console.info, ww = console.warn;
+  const raw = { state: "done", seq: 7, by: "u", round: 2, floor: "ground", path: "raw.jpg", contain: { rects: [{ x: 0, y: 0, w: 5, h: 5 }], w: 9, h: 9 } };
+  const flagged = (p, st = null) => ({ id: "S", getFlag: (_, k) => (k === "paint" ? p : k === "place" ? st : null) });
+  globalThis.game = { user: { id: "u" }, settings: { get: () => "paid" }, time: { serverTime: 1 }, world: { lastPlayed: "L", id: "w" } };
+  try {
+    assert.equal(await afterPaint(flagged(raw)), null, "afterPaint leaves a raw contained answer alone");
+    assert.equal(await afterStairs(flagged({ ...raw, stairs: "s1" })), null, "afterStairs leaves a raw contained sheet alone");
+    /* review C3: a fix whose spots give no rectangles is asked plain: no contain, no mask, no model */
+    const sm = benchAsks("smithy-ground").place, pad = padTo(sm), st = { model: sm, floors: { ground: { photo: "p.jpg", pad } } };
+    let ask = null, notes = []; const scene = { id: "S", getFlag: (_, k) => (k === "place" ? st : null), update: async u => { ask = u["flags.angel-map-generator.paint"]; } };
+    globalThis.fetch = async () => { throw new Error("offline"); }; globalThis.foundry = { data: { operators: { ForcedReplacement: { create: v => v } } } }; console.warn = () => {}; console.info = m => notes.push(m);
+    globalThis.Image = class { set src(v) { this.naturalWidth = pad.cols * 50; this.naturalHeight = pad.rows * 50; setTimeout(() => this.onload(), 0); } };
+    for (const way of ["contain", "mask"]) {
+      await requestPaint(scene, "ground", { round: 2, fix: { src: "first.jpg", spots: [], missing: [] }, way });
+      assert.equal(ask.contain, undefined, way); assert.equal(ask.mask, undefined, way); assert.equal(ask.maskModel, undefined, way); assert.equal(ask.model, undefined, way);
+    }
+    assert.equal(notes.length, 2); assert.match(notes[0], /no rectangles/);
+    /* review C11: the way is checked (the API, a build, any ask) */
+    assert.throws(() => checkWay("sideways"), /plain, contain, mask/); assert.equal(checkWay("mask"), "mask");
+    await assert.rejects(requestPaint(scene, "ground", { way: "sideways" }), /plain, contain, mask/);
+  } finally { globalThis.game = was; globalThis.fetch = wf; globalThis.foundry = wfo; globalThis.Image = wi; console.info = wl; console.warn = ww; }
+});
 console.log(`unit: ${n} passed`);

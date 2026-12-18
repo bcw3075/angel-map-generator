@@ -10,7 +10,7 @@
 
 ## Data
 - Scene flag `place`: `{ schema, model, rev, floors: { <floor id>: { photo, painted } } }`; the whole place model is kept so a rebuild can start from it.
-- Scene flag `paint`: the latest painting ask and its outcome (`floor`, `seq`, `state` waiting, done or failed, `src`, `prompt`, `aspect`, `size`, `path`, `model`, `cost`, `seconds`, `reason`).
+- Scene flag `paint`: the latest painting ask and its outcome (`floor`, `seq`, `state` waiting, done or failed, `src`, `prompt`, `aspect`, `size`, `path`, `model`, `cost`, `seconds`, `reason`). 0.9.0 (slice C, `scripts/mask.mjs`): a fix held to its area also has `way`, `contain` (its rectangles in the sent picture's pixels), a masked one `mask`, and once contained `raw` (the answer as it came back) and `contained`.
 - Walls and lights the module made carry the flag `gen` (the floor id) and `part`, so a rebuild removes only its own.
 - Pictures: `worlds/<world>/angel-map-generator/<scene id>-<floor>-model-<rev>.jpg` (photographs, uploaded by the GM's page) and the paintings, written there by the bridge.
 
@@ -38,6 +38,7 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | floors | `docs/features/floors.md` | scripts/floors.mjs | 9 |
 | frame | `docs/features/frame.md` | scripts/frame.mjs | 3 |
 | furnish | `docs/features/furnish.md` | scripts/furnish.mjs | 5 |
+| mask | `docs/features/mask.md` | scripts/mask.mjs | 14 |
 | module | `docs/features/module.md` | scripts/main.mjs, scripts/ids.mjs, module.json, tools/test/unit.mjs, tools/setup/calendar-off.js | 4 |
 | paint | `docs/features/paint.md` | scripts/paint.mjs | 6 |
 | place | `docs/features/place.md` | scripts/place.mjs, scripts/catalog.mjs | 13 |

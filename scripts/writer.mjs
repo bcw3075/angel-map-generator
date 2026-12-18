@@ -12,6 +12,7 @@ import { furnitureWalls, slowRegion } from "./fight.mjs";
 import { framesOf, framed, yardOnly, surroundPrompt, frameAt } from "./frame.mjs";
 import { cullingFloors } from "./castle.mjs";
 import { sendAsk, modeFields } from "./store.mjs";
+import { rectsOfSpots, imageSize, FLOOR_FEATHER, checkWay, worldWay } from "./mask.mjs";
 export { frameAt };
 
 const FP = () => foundry.applications.apps.FilePicker.implementation;
@@ -46,8 +47,9 @@ const lowestFirst = place => [...place.floors].sort((a, b) => (a.elev ?? 0) - (b
 /** Builds a place as a new scene: one Foundry level for each floor (0.4.0: a cellar, the ground floor, upper floors), its walls and lights on
     that level only, and a Change Level region on every flight of stairs. `paint`: ask the bridge to paint the floors afterwards, one after
     another, the ground floor first. Returns what was made. */
-export async function buildPlace(place, { paint = false, size = "1K", view = true, fresh = false, sample = 1, practice = null, batch = false } = {}) {
+export async function buildPlace(place, { paint = false, size = "1K", view = true, fresh = false, sample = 1, practice = null, batch = false, way = null } = {}) {
   if (!game.user.isGM) throw new Error("Only a GM can build a map.");
+  if (way != null) checkWay(way);   /* 0.9.0 (slice C, review C11): before anything is built */
   for (const f of place.floors) { const bad = problems(place, f); if (bad.length) throw new Error(`The place has problems${place.floors.length > 1 ? ` on the ${f.name ?? f.id}` : ""}: ${bad.join(" ")}`); }
   /* 0.5.1: the yard's season, read from the game clock once, at the build (a change of season is a rebuild; design "The yard") */
   if (place.yard && !place.yard.season) { try { const c = calendarNow(); place.yard.season = seasonOf({ yearFrac: c.yearFrac, warmth: warmthOf(c.yearFrac), y: place.spot?.y ?? 0 }); } catch (e) { console.warn(`${ID} | season`, e); } }
@@ -148,7 +150,8 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
      `paintNext`, after each floor's check) */
   if (paint) {
     /* 0.9.0 (cheaper painting): the mode is read once, at the build's first ask, and carried by the queue to every later ask (store.mjs `modeOf`) */
-    const mode = { fresh: !!fresh, sample: +sample || 1, practice: practice ?? game.settings.get(ID, "paintMode") === "practice", batch: !!batch };
+    /* 0.9.0 (cheaper painting, slice C): and how a fix is held to its area (the world's `paintFix`), read here once for the whole build */
+    const mode = { fresh: !!fresh, sample: +sample || 1, practice: practice ?? game.settings.get(ID, "paintMode") === "practice", batch: !!batch, way: way ?? worldWay() };
     const order = [ground.id, ...floors.map(f => f.id).filter(id => id !== ground.id)];
     /* the queue names this build (`rev`) and only an ask made for it moves it on, so a left-over queue never sends paid paintings on a
        later hand-made ask (review 3) */
@@ -185,7 +188,9 @@ export function askWords(model, floorId, { R = null, Rs = null, part = null, pad
     after the check, with `first` (the first painting's path and its doubtful squares) and `bare` (spots to name as bare floor).
     0.9.0 (cheaper painting, the painter benchmark): `batch` asks through Google's Batch; `bench` ({ case, run }) marks a benchmark's
     measurement, which may ask one part of a framed floor alone (`only`: "surround" the ground, "frame" frame `fi` with no ground painted). */
-export async function requestPaint(scene, floorId, { size = "1K", round = 1, first = null, bare = [], fix = null, queue = null, fi = 0, fresh = false, sample = 1, practice = null, batch = false, bench = null, only = null } = {}) {
+/* 0.9.0 (cheaper painting, slice C): `way` ("plain", "contain" or "mask", carried by the chain): a round-2 fix asked another way than plain
+   carries `contain` (the rectangles of the sent picture its spots may change, mask.mjs `rectsOfSpots`), and the answer is held to them */
+export async function requestPaint(scene, floorId, { size = "1K", round = 1, first = null, bare = [], fix = null, queue = null, fi = 0, fresh = false, sample = 1, practice = null, batch = false, bench = null, only = null, way = "plain" } = {}) {
   /* fix = { src, spots, missing }: see below. `fi` (0.8.0): which of the floor's frames (a site's buildings, frameAt) */
   const st = scene.getFlag(ID, FLAG), model = st?.model, whole = model?.floors.find(f => f.id === floorId), fr = frameAt(st?.floors?.[floorId], fi);
   if (!whole) throw new Error("That scene has no photographed floor to paint.");
@@ -205,7 +210,7 @@ export async function requestPaint(scene, floorId, { size = "1K", round = 1, fir
   if (fr && (bench ? part === "surround" : !fix && round === 1 && fi === 0 && !fr.surround)) {
     const seq = Date.now(), ask = { floor: floorId, part: "surround", seq, state: "waiting", src: fr.around, prompt: askWords(model, floorId, { part: "surround", R: fr.R, Rs: fr.list?.map(e => e.R) }).prompt, aspect: fr.aroundPad.aspect, size,
       at: game.time.serverTime, launch: game.world.lastPlayed ?? null, by: game.user.id, ...(queue ? { queue } : {}) };
-    return sendAsk(scene, ask, { fresh, sample, practice, batch, bench });   /* 0.9.0 (cheaper painting): the store, or practice, may answer it at once */
+    return sendAsk(scene, ask, { fresh, sample, practice, batch, bench, way });   /* 0.9.0 (cheaper painting): the store, or practice, may answer it at once */
   }
   if (fr && fi > 0 && !fr.surround && !bench) throw new Error("The buildings before this one on that floor aren't painted and joined yet.");   /* review 0.8.0 R-5 */
   const photo = fr ? fr.photo : st?.floors?.[floorId]?.paintPhoto ?? st?.floors?.[floorId]?.photo;
@@ -220,7 +225,15 @@ export async function requestPaint(scene, floorId, { size = "1K", round = 1, fir
   const ask = { floor: floorId, seq, state: "waiting", src: fix?.src ?? photo, prompt: words.prompt, aspect: pad.aspect, size, at,
     launch: game.world.lastPlayed ?? null, by: game.user.id, round, ...(fr ? { part: "frame", fi } : {}), ...(queue ? { queue } : {}), ...(first ? { first } : {}), ...(bare.length ? { bare } : {}), ...(fix ? { fix: fix.spots.map(s => s.words), fixAsk: fix } : {}),   /* 0.9.0 (MG-4): the whole edit, so a retry after the hourly limit asks the same */
     ...(words.look ? { look: words.look, lookSrc: photo } : {}) };   /* the look compares with the photograph, also when a repaint edits the first painting (bridge 0.8.1) */
+  /* 0.9.0 (slice C): the rectangles in the sent picture's own pixels (the first painting as it came back, padded like the photograph), from
+     the fix's spots in the frame's or floor's own squares; the feather a quarter square */
+  if (fix && way && way !== "plain") {
+    const v = fr ? framed(model, whole, fr.R) : { place: model, floor: whole }, { w, h } = await imageSize(fix.src), rects = rectsOfSpots(v.place, v.floor, fix, pad, w, h);
+    /* review C3: a fix whose spots give no rectangle is asked plain (no contain, no mask, no model): containing it would throw the answer away */
+    if (rects.length) ask.contain = { rects, feather: Math.max(1, Math.round(FLOOR_FEATHER * w / pad.cols)), w, h };
+    else console.info(`${ID} | the ${floorId} floor's fix has no rectangles to hold it to; asked plain`);
+  }
   /* 0.9.0 (cheaper painting): written the one way stairs.mjs writes its asks too (store.mjs `sendAsk`): reused from the store, or answered
      with the photograph in practice mode, or left for the bridge */
-  return sendAsk(scene, ask, { fresh, sample, practice, batch, bench });
+  return sendAsk(scene, ask, { fresh, sample, practice, batch, bench, way });
 }

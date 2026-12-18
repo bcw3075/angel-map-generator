@@ -10,9 +10,10 @@ import { framesOf, framed, frameAt } from "./frame.mjs";
 import { padTo, forPainter, segments } from "./place.mjs";
 import { askWords, buildPlace, requestPaint, upload } from "./writer.mjs";
 import { stairsWords, requestStairs, sheetOf, sheetSpill, placeholder, SPILL } from "./stairs.mjs";
-import { sha } from "./store.mjs";
-import { paintView, judgeBoth, stale } from "./paint.mjs";
-import { loadCropped, needsRepaint } from "./check.mjs";
+import { sha, storeGet, storeIdle } from "./store.mjs";
+import { paintView, judgeBoth, stale, fixOf, keepsFirst, REPAINT_FOR } from "./paint.mjs";
+import { loadCropped, needsRepaint, changedPieces } from "./check.mjs";
+import { WAYS, checkWay, lookOfHeld } from "./mask.mjs";
 
 /** The season every benchmark place is built in: a build reads it from the game clock, which would change the painter's words with the date. */
 export const BENCH_SEASON = "summer";
@@ -143,13 +144,56 @@ export function score(samples = [], labels = {}) {
 }
 /** A run's line for one case in tools/ledger/painter.jsonl (ledger.py `add-bench` checks it). `samples` that case's records of the run.
     Pure. */
-export function ledgerLine(caseId, samples, { date, build, run, batch = false, labels = null, note = "", thinking = null } = {}) {
+/* 0.9.0 (cheaper painting, slice C): a fix run's line is one a case a way, with `way` and the fix's own numbers (`majorBefore`, `lost`,
+   `keptSecond`); a plain run's line is as before */
+export function ledgerLine(caseId, samples, { date, build, run, batch = false, labels = null, note = "", thinking = null, way = null } = {}) {
   const s = summarise(samples), sc = labels ? score(samples, labels) : null, ok = samples.filter(x => !x.failed);
   const common = k => { const c = new Map(); for (const x of ok) if (x[k]) c.set(x[k], (c.get(x[k]) ?? 0) + 1); return [...c].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ""; };
   return { date, build, run: String(run), case: caseId, prompt: common("promptHash") || (samples.find(x => x.promptHash)?.promptHash ?? ""), model: common("model"), thinking, batch: !!batch, n: s.n, failed: s.failed,
     repaint: s.repaint, runsMean: s.runsMean, majorMean: s.majorMean, added: s.added, doubled: s.doubled, moved: s.moved, missing: s.missing, spillOver: s.spillOver, dollars: s.dollars,
     labelled: sc?.labelled ?? 0, truth: sc?.labelled ? { bad: sc.truth.bad, ...Object.fromEntries(FAULTS.map(k => [k, sc.truth[k]])), spill: sc.truth.spill } : null,
-    pixel: sc?.labelled ? sc.pixel : null, look: sc?.labelled ? sc.look : null, note: String(note ?? "") };
+    pixel: sc?.labelled ? sc.pixel : null, look: sc?.labelled ? sc.look : null, note: String(note ?? ""),
+    ...(way ? (({ majorBefore, lost, keptSecond }) => ({ way: String(way), majorBefore, lost, keptSecond }))(fixSummary(samples)[way] ?? fixNumbers([])) : {}) };
+}
+
+/* ---------- 0.9.0 (cheaper painting, slice C): the fix cases ---------- */
+/** Whether a judged sample's record earns the build's repaint (paint.mjs `wantsRepaint` on what the record keeps: the pixel check's
+    `repaint` and the look's findings by sort, under REPAINT_FOR). Pure. */
+export function recordWantsFix(rec, R = REPAINT_FOR) {
+  if (!rec || rec.failed || rec.way || !Number.isFinite(rec.runs)) return false;
+  const k = rec.look && !rec.look.none ? lookKinds(rec.look) : { added: 0, doubled: 0, moved: 0, missing: 0 };
+  return !!((R.squares && rec.repaint) || (R.added && k.added + k.doubled > 0) || (R.moved && k.moved > 0) || (R.missing && k.missing > 0));
+}
+/** The fix asks a finished run's results (`{ <case>: [records] }`) give, one a flagged floor sample a way: `[{ case, of, way }]` (`of` the
+    first painting's sample); a flight's case gives its sheet once a way (`of` 1), held by the way; the ground and a roof (nothing judged)
+    give none. Pure. */
+export function fixJobs(results = {}, ways = WAYS) {
+  const out = [];
+  for (const [id, recs] of Object.entries(results ?? {})) {
+    const c = CASES.find(x => x.id === id); if (!c || !Array.isArray(recs)) continue;
+    if (c.flight) { if (recs.some(r => !r.failed && !r.way)) for (const way of ways) out.push({ case: id, of: 1, way, flight: true }); continue; }
+    for (const r of recs) if (recordWantsFix(r)) for (const way of ways) out.push({ case: id, of: r.sample ?? 1, way });
+  }
+  return out;
+}
+/** A way's fix records in numbers: `n`, `failed`, the look's major findings before (the first painting) and after (the fix), the doubtful
+    squares before and after, `lost` (listed pieces the fix changed unasked), `keptSecond` (the share the build's own rule would keep the
+    fix over the first painting), a sheet's spill, and what was paid. Means; null where nothing applies. Pure. */
+/* review C14: a first painting with no look has no major count (null), left out rather than counted as 0; review C7: a sheet's spill on
+   the raw answer (`spillRaw`) beside the contained one's (`spill`, next to nothing by construction) */
+export function fixNumbers(recs = []) {
+  const ok = recs.filter(r => !r.failed), fl = ok.filter(r => r.before), sheets = ok.filter(r => r.spill), raws = sheets.filter(s => s.spillRaw), kept = fl.filter(r => r.kept);
+  const m = f => mean(fl.map(f).filter(Number.isFinite));
+  return { n: recs.length, failed: recs.length - ok.length, majorBefore: m(r => (r.before.major == null ? NaN : +r.before.major)), majorAfter: m(r => (r.look && !r.look.none ? +r.look.major || 0 : NaN)),
+    runsBefore: m(r => +r.before.runs), runsAfter: m(r => +r.runs), lost: m(r => +r.lost), keptSecond: kept.length ? round(kept.filter(r => r.kept === "second").length / kept.length) : null,
+    spillMean: mean(sheets.map(s => +s.spill.worst || 0)), spillOver: sheets.length ? sheets.filter(s => s.spill.over).length : null,
+    spillRawMean: mean(raws.map(s => +s.spillRaw.worst || 0)), spillRawOver: raws.length ? raws.filter(s => s.spillRaw.over).length : null,
+    dollars: round(recs.reduce((t, r) => t + (+r.cost || 0) + (+r.lookCost || 0), 0), 1e4) };
+}
+/** A fix run's records by way: `{ <way>: fixNumbers }`. Pure. */
+export function fixSummary(recs = []) {
+  const by = {}; for (const r of recs) if (r.way) (by[r.way] ??= []).push(r);
+  return Object.fromEntries(WAYS.filter(w => by[w]).map(w => [w, fixNumbers(by[w])]));
 }
 
 /** A JSON text with every object's keys in order, so two equal values give one text whatever order their keys were written in. Pure. */
@@ -244,7 +288,7 @@ export async function setup() {
 /* the run on this page: lost if the page reloads (the samples already painted are in the store, so running again reuses them) */
 let RUN = null;
 const records = new Map();
-const recKey = (sceneId, p) => `${sceneId}|${p?.bench?.run}|${p?.bench?.case}|${p?.sample ?? 1}`;
+const recKey = (sceneId, p) => `${sceneId}|${p?.bench?.run}|${p?.bench?.case}|${p?.sample ?? 1}${p?.bench?.fix ? `|${p.bench.fix.of}:${p.bench.fix.way}` : ""}`;
 const runId = () => new Date().toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-");
 
 /** Paints each case `n` times (samples 1 to n, each a store key of its own, so a sample already painted is reused at no cost) and records
@@ -300,9 +344,83 @@ async function sample(R, { c, scene, a }, i) {
   } finally { R.waiting.delete(scene.id); }
 }
 
+/** 0.9.0 (cheaper painting, slice C): the fix cases. For every floor sample of the finished run `from` that the build would repaint
+    (`fixJobs`), the very round-2 ask the build would send for that first painting (paint.mjs `fixOf`, the spots and words `afterPaint`
+    composes; the first painting judged again with its stored look) is sent once a way in `ways` ("plain", "contain", "mask"); a flight's
+    case sends its sheet once a way. Each is judged by `afterBench` as a floor sample is, plus the listed pieces it changed unasked against
+    the first painting (`lost`) and which of the two the build's rule would keep (`kept`). One ask at a time on a scene, scenes side by
+    side; a masked ask is never batched. Starts the work and returns `{ run, from, ways, asks }` at once; `status()` follows it, and the
+    results go up as `bench-run-<run>.json` (each record with `way` and `of`). */
+export async function fixes({ run: id = runId(), from, ways = WAYS, batch = false } = {}) {
+  gm();
+  if (RUN && !RUN.finished) throw new Error(`The benchmark run ${RUN.run} is still going (api.bench.status()).`);
+  if (!from) throw new Error("Name the finished benchmark run whose first paintings are fixed (from).");
+  /* review C11: the shared check; review C6: in WAYS' order, so a sample's plain way is painted (and stored) before its contain way reuses it */
+  for (const w of ways) checkWay(w);
+  const wl = WAYS.filter(w => ways.includes(w)); if (!wl.length) throw new Error(`A fix is asked these ways: ${WAYS.join(", ")}.`);
+  if (!/^[\w-]{1,40}$/.test(String(id))) throw new Error("A run's name is letters, digits, - and _ only.");
+  const src = await resultsOf(from), list = fixJobs(src.results, wl);
+  if (!list.length) throw new Error(`The run ${src.run} has no sample the build would repaint, and no flight's sheet.`);
+  const jobs = list.map(x => {
+    const c = caseOf(x.case), scene = currentOf(c.brief, c.painted);
+    if (!scene) throw new Error(`The benchmark case ${c.id} has no current scene: run api.bench.setup() first.`);
+    const busy = scene.getFlag(ID, "paint");
+    if (busy?.state === "waiting" && !stale(busy)) throw new Error(`${scene.name} is still being painted; wait for it to finish.`);
+    /* the first painting's record (a flight's: its sample 1), whose size and mode the fix is asked in (review C9) */
+    const base = src.results[x.case].find(r => (r.sample ?? 1) === x.of && !r.way) ?? null;
+    return { ...x, c, scene, a: caseAsk(benchPlace(c.brief), c), base, rec: x.flight ? null : base };
+  });
+  const cases = [...new Set(jobs.map(j => j.case))];
+  RUN = { run: String(id), from: src.run, ways: wl, cases, n: null, batch: !!batch, total: jobs.length, done: 0, finished: false, waiting: new Map(), started: Date.now(),
+    results: Object.fromEntries(cases.map(k => [k, []])) };
+  const R = RUN, byScene = new Map();
+  for (const j of jobs) byScene.set(j.scene.id, [...(byScene.get(j.scene.id) ?? []), j]);
+  Promise.all([...byScene.values()].map(async group => {
+    for (const j of group) {
+      let rec;
+      try { rec = await fixSample(R, j); } catch (e) { rec = { case: j.case, run: R.run, sample: j.of, of: j.of, way: j.way, failed: String(e.message).slice(0, 300) }; }
+      R.results[j.case].push(rec); R.done++;
+    }
+  })).then(() => finish(R), e => { console.error(`${ID} | the benchmark's fix run`, e); return finish(R, e); });
+  return { run: R.run, from: R.from, ways: wl, asks: R.total };
+}
+
+/** One fix ask: composed as the build would compose it, sent the way named, waited for until judged or failed. */
+/* review C9: asked at the first painting's own size and in its own mode (paid or practice), from its record; a record from before they were
+   kept falls back to the setting's size and paid. Review C6: a contain way sends what its plain way sent (the same key), so it waits for
+   that answer to reach the store and is answered from it at no cost: plain and contain are judged on the very same draw */
+async function fixSample(R, { c, scene, a, rec, base, of, way }) {
+  const bench = { case: c.id, run: R.run, fix: { of, way } }, size = base?.size ?? game.settings.get(ID, "paintSize"), practice = !!base?.practice, batch = R.batch && way !== "mask";
+  if (way === "contain") await storeIdle();
+  R.waiting.set(scene.id, { case: c.id, of, way, sceneId: scene.id, since: Date.now() });
+  try {
+    if (a.flight) await requestStairs(scene, a.flight, { size, sample: 1, bench, batch, way, practice });
+    else {
+      if (!rec?.path) throw new Error(`the run has no painting of sample ${of}`);
+      const st = scene.getFlag(ID, FLAG), v = paintView(st, { floor: a.floor, part: a.only === "frame" ? "frame" : null, fi: a.fi ?? 0 }); if (!v) throw new Error("the scene has no such floor");
+      /* the first painting judged again as afterPaint judged it, with the look it came back with (the store keeps it) */
+      const entry = rec.key ? await storeGet(rec.key, !!rec.practice) : null;
+      /* review C9: a first painting that was looked at, whose look can't be read back, would be fixed on other spots than the build's: skipped */
+      if (rec.look && !rec.look.none && !entry?.look?.text) throw new Error(`the first painting's look (sample ${of}) couldn't be read back from the store`);
+      const { px } = await loadCropped(rec.path, v.place, v.pad), { j, lk, looked, major } = judgeBoth(v.place, v.floor, px, { look: entry?.look?.text ? { text: entry.look.text } : null }, v.pad);
+      const fx = fixOf(v.place, v.floor, j, lk, looked, v.pad);
+      /* `check.look`: round 1's findings, as afterPaint hands them on, for the contained fix's look outside its rectangles (mask.mjs `heldLook`) */
+      const look = looked ? { major, added: lk.added.map(x => ({ what: x.what, major: !!x.major, pct: x.pct, ...(x.piece ? { piece: x.piece, moved: !!x.moved } : {}) })), missing: lk.missing } : { none: true };
+      await requestPaint(scene, a.floor, { size, round: 2, fi: a.fi ?? 0, ...(a.only ? { only: a.only } : {}), sample: 1, bench, batch, way, practice,
+        first: { path: rec.path, runs: j.runs, score: j.runs + 4 * major, looked, asked: fx.asked, major: looked ? major : null, sample: of, check: { look } }, fix: { src: rec.path, spots: fx.spots, missing: fx.missing } });
+    }
+    const mine = p => p?.bench?.run === R.run && p.bench.case === c.id && p.bench.fix?.of === of && p.bench.fix?.way === way;
+    const s = await waitFor(scene.id, x => { const p = x.getFlag(ID, "paint"); return mine(p) && ((p.state === "failed" && p.limit !== "hour") || (p.state === "done" && !!p.check)); },
+      SAMPLE_WAIT_MS, `No painting came back in ${SAMPLE_WAIT_MS / 3600e3} hours.`);
+    const p = s.getFlag(ID, "paint");
+    if (p.state === "failed") return { case: c.id, run: R.run, sample: of, of, way, seq: p.seq, failed: String(p.reason ?? "failed").slice(0, 300) };
+    return records.get(recKey(scene.id, p)) ?? { case: c.id, run: R.run, sample: of, of, way, seq: p.seq, failed: "judged on another page" };
+  } finally { R.waiting.delete(scene.id); }
+}
+
 async function finish(R, err = null) {
   R.finished = true; R.ended = Date.now(); if (err) R.error = String(err.message ?? err);
-  const out = { run: R.run, build: game.modules.get(ID)?.version ?? "", cases: R.cases, n: R.n, batch: R.batch, started: R.started, ended: R.ended, ...(R.error ? { error: R.error } : {}),
+  const out = { run: R.run, build: game.modules.get(ID)?.version ?? "", cases: R.cases, n: R.n, batch: R.batch, ...(R.from ? { from: R.from, ways: R.ways } : {}), started: R.started, ended: R.ended, ...(R.error ? { error: R.error } : {}),
     summary: Object.fromEntries(Object.entries(R.results).map(([k, v]) => [k, summarise(v)])), results: R.results };
   try { R.file = await upload(new Blob([JSON.stringify(out, null, 1)], { type: "application/json" }), `bench-run-${R.run}.json`); }
   catch (e) { console.warn(`${ID} | the benchmark's results`, e); ui.notifications.warn(`Painter benchmark ${R.run}: the results couldn't be uploaded (${e.message}); api.bench.status() still has them on this page.`); }
@@ -313,7 +431,7 @@ async function finish(R, err = null) {
 /** The run on this page: `{ run, done, total, finished, waiting, results }`. */
 export function status() {
   if (!RUN) return { run: null, done: 0, total: 0, finished: true, waiting: [], results: {} };
-  return { run: RUN.run, done: RUN.done, total: RUN.total, finished: RUN.finished, batch: RUN.batch, waiting: [...RUN.waiting.values()], results: RUN.results, ...(RUN.file ? { file: RUN.file } : {}), ...(RUN.error ? { error: RUN.error } : {}) };
+  return { run: RUN.run, done: RUN.done, total: RUN.total, finished: RUN.finished, batch: RUN.batch, ...(RUN.from ? { from: RUN.from, ways: RUN.ways } : {}), waiting: [...RUN.waiting.values()], results: RUN.results, ...(RUN.file ? { file: RUN.file } : {}), ...(RUN.error ? { error: RUN.error } : {}) };
 }
 /** A run's results by case: this page's run, or one uploaded earlier (`bench-run-<run>.json` in the module's world folder). */
 async function resultsOf(id = null) {
@@ -324,13 +442,16 @@ async function resultsOf(id = null) {
   const o = await r.json(); return { run: o.run, batch: !!o.batch, results: o.results ?? {} };
 }
 /** `summarise` of each case of a run. */
-export async function summary(id = null) { const r = await resultsOf(id); return { run: r.run, cases: Object.fromEntries(Object.entries(r.results).map(([k, v]) => [k, summarise(v)])) }; }
+/* 0.9.0 (slice C): a fix run's case also by way (`ways`: n, major before and after, lost, kept-second rate, cost) */
+export async function summary(id = null) { const r = await resultsOf(id); return { run: r.run, cases: Object.fromEntries(Object.entries(r.results).map(([k, v]) => [k, v.some(x => x.way) ? { ...summarise(v), ways: fixSummary(v) } : summarise(v)])) }; }
 /** `score` of each case of a run against a judge's labels. */
 export async function scoreRun(labels = {}, id = null) { const r = await resultsOf(id); return { run: r.run, cases: Object.fromEntries(Object.entries(r.results).map(([k, v]) => [k, score(v, labels)])) }; }
 /** The run's lines for tools/ledger/painter.jsonl, one a case (`ledger.py add-bench '<line>'` appends each), with the judge's labels when given. */
 export async function lines({ run: id = null, labels = null, note = "", thinking = null } = {}) {
   const r = await resultsOf(id), date = new Date().toISOString().slice(0, 10), build = game.modules.get(ID)?.version ?? "";
-  return Object.entries(r.results).map(([k, v]) => ledgerLine(k, v, { date, build, run: r.run, batch: r.batch, labels, note, thinking }));
+  /* 0.9.0 (slice C): a fix run's case gives a line a way */
+  return Object.entries(r.results).flatMap(([k, v]) => (v.some(x => x.way) ? WAYS.filter(w => v.some(x => x.way === w)).map(w => ledgerLine(k, v.filter(x => x.way === w), { date, build, run: r.run, batch: r.batch && w !== "mask", labels, note, thinking, way: w }))
+    : [ledgerLine(k, v, { date, build, run: r.run, batch: r.batch, labels, note, thinking })]));
 }
 
 /* ---------- judging a benchmark's painting, on the asking page ---------- */
@@ -343,21 +464,39 @@ const judging = new Set();
 export async function afterBench(scene) {
   const p = scene.getFlag(ID, "paint"), k = `${scene.id}|${p?.seq}`;
   if (p?.state !== "done" || !p.bench || p.check || p.by !== game.user.id || judging.has(k)) return null;
+  if (p.contain && !p.contained) return null;   /* 0.9.0 (slice C): held to its area first (paint.mjs noticePaint, mask.mjs containAnswer) */
   judging.add(k);
   try {
     let rec = { case: p.bench.case, run: p.bench.run, sample: p.sample ?? 1, seq: p.seq, key: p.key ?? null, path: p.path, src: plain(p.src), promptHash: p.words ?? null, ...(p.practice ? { practice: true } : {}),
-      model: p.model ?? "", cost: +p.cost || 0, lookCost: +p.look?.cost || 0, reused: !!p.reused, seconds: +p.seconds || 0, batch: !!p.batch, ...(p.reused ? { firstCost: +p.reused.cost || 0 } : {}) };
+      model: p.model ?? "", size: p.size ?? "1K", cost: +p.cost || 0, lookCost: +p.look?.cost || 0, reused: !!p.reused, seconds: +p.seconds || 0, batch: !!p.batch && !p.mask, ...(p.reused ? { firstCost: +p.reused.cost || 0 } : {}),
+      /* 0.9.0 (slice C): a fix case's way, the first painting it fixes, its rectangles and its raw answer */
+      ...(p.bench.fix ? { way: p.bench.fix.way, of: p.bench.fix.of, ...(p.contain ? { rects: p.contain.rects } : {}), ...(p.mask ? { mask: true } : {}), ...(p.raw ? { raw: p.raw } : {}), ...(p.contained?.error ? { containError: p.contained.error } : {}),
+        /* review C6: the mask way is painted on another model than plain and contain, so its numbers differ by model as well as by mask */
+        ...(p.bench.fix.way === "mask" ? { differs: ["model", "mask"] } : {}) } : {}) };
     try {
       const st = scene.getFlag(ID, FLAG);
       if (p.stairs) {
         const flight = st?.model?.stairs?.find(f => f.id === p.stairs); if (!flight) throw new Error(`the scene has no flight "${p.stairs}"`);
         const sp = await sheetSpill(p, flight); rec.spill = { worst: sp.worst, limit: SPILL.limit, over: sp.worst > SPILL.limit };
+        /* review C7: a fix case's sheet also measured as it came back (`spillRaw`), since a contained one's spill is next to nothing by
+           construction; a plain one's raw is the sheet itself */
+        if (p.bench.fix) { const sr = p.raw ? await sheetSpill({ ...p, path: p.raw }, flight) : sp; rec.spillRaw = { worst: sr.worst, limit: SPILL.limit, over: sr.worst > SPILL.limit }; }
       } else if (p.round != null && p.part !== "surround" && p.look) {
         const v = paintView(st, p); if (!v) throw new Error("the scene has no such floor");
-        const { px } = await loadCropped(p.path, v.place, v.pad), { j, lk, looked, major, none } = judgeBoth(v.place, v.floor, px, p, v.pad);
+        const { px } = await loadCropped(p.path, v.place, v.pad), { j, lk: raw, looked, major: rawMajor, none } = judgeBoth(v.place, v.floor, px, p, v.pad);
+        /* 0.9.0 (slice C, review C2): a contained fix's look, as afterPaint takes it (mask.mjs `lookOfHeld`) */
+        const lk = lookOfHeld(p, raw, looked), major = lk === raw ? rawMajor : lk.major;
         rec = { ...rec, runs: j.runs, flagged: j.flagged.length, likeWall: j.likeWall, repaint: needsRepaint(j),
           look: looked ? { major, added: lk.added.map(x => ({ what: x.what, zone: x.zone, area: x.area, furniture: x.furniture, major: !!x.major, same: !!x.same,
-            ...Object.fromEntries(["piece", "moved", "second", "stray", "wall", "blocks", "drift"].filter(f => x[f] != null && x[f] !== false).map(f => [f, x[f]])) })), missing: lk.missing } : { none } };
+            ...Object.fromEntries(["piece", "moved", "second", "stray", "wall", "blocks", "drift"].filter(f => x[f] != null && x[f] !== false).map(f => [f, x[f]])) })), missing: lk.missing, ...(lk.held ? { held: lk.held } : {}) } : { none } };
+        /* 0.9.0 (slice C): a fix case is also compared with the first painting it fixes, as afterPaint compares a repaint (`changedPieces`:
+           a listed piece changed that the fix wasn't asked to move or paint back is lost), and the build's own rule says which it keeps */
+        if (p.bench.fix && p.first && p.fixAsk?.src) {
+          const { px: was } = await loadCropped(plain(p.fixAsk.src), v.place, v.pad), asked = new Set(p.first.asked ?? []), seen = new Set(looked ? lk.missing.filter(m => m.major).map(m => m.piece) : []);
+          const lost = changedPieces(v.place, v.floor, was, px).pieces.filter(x => x.changed && !asked.has(x.id) && !seen.has(x.id));
+          rec = { ...rec, before: { runs: p.first.runs, major: p.first.major ?? null }, lost: lost.length, lostPieces: lost.map(x => x.label),
+            kept: keepsFirst(p.first, { runs: j.runs, score: j.runs + 4 * major, looked, counted: !!lk?.counted, lost: lost.length }) ? "first" : "second" };
+        }
       } else rec.plain = true;   /* the ground round frames, a roof's frame: no look, no check */
     } catch (e) { rec.failed = `the painting couldn't be judged: ${String(e.message).slice(0, 200)}`; }
     records.set(recKey(scene.id, p), rec);
@@ -368,7 +507,7 @@ export async function afterBench(scene) {
 
 /* ---------- the contact sheet, for judging by eye ---------- */
 const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = () => no(new Error(`The picture ${src} couldn't be loaded.`)); i.src = src; });
-const SEG = { wall: "rgba(255,70,70,.95)", door: "rgba(80,255,80,.95)", window: "rgba(80,200,255,.95)" };
+const SEG = { wall: "rgba(255,70,70,.95)", door: "rgba(80,255,80,.95)", window: "rgba(80,200,255,.95)" }, RECT = "rgba(255,220,40,.95)";
 /** The words in a cell's corner: the sample and what the checks said of it. Pure. */
 export function verdictWords(s) {
   if (!s) return "";
@@ -378,6 +517,11 @@ export function verdictWords(s) {
   if (Number.isFinite(s.runs)) bits.push(`runs ${s.runs}${s.repaint ? " REPAINT" : ""}`);
   if (s.look) bits.push(s.look.none ? "no look" : `look ${s.look.major} major${s.look.major ? " REPAINT" : ""}`);
   return bits.join(" · ");
+}
+/** 0.9.0 (slice C): the words in a fix cell's corner: the checks' verdict, and what it lost and which the build would keep. Pure. */
+export function fixWords(s) {
+  if (!s) return ""; if (s.failed) return "failed";
+  return [verdictWords(s).replace(/^#\d+( \(stored\))? · /, s.reused ? "(stored) " : ""), ...(s.lost != null ? [`lost ${s.lost}`] : []), ...(s.kept ? [`keeps ${s.kept}`] : [])].filter(Boolean).join(" · ");
 }
 /** A contact sheet of a case for judging by eye: its photograph (a flight's sheet as sent) and each sample's painting side by side, `cols`
     a row, each with the model's walls (red), doors (green) and windows (blue) drawn over it from the framed place's wall segments (place.mjs
@@ -394,31 +538,40 @@ export async function sheet(caseId, { run: id = null, cols = 3 } = {}) {
   let cellH, draw;
   if (a.flight) {
     const flight = st.model.stairs.find(f => f.id === a.flight), sh = sheetOf(flight), k = W / sh.w; cellH = Math.round(sh.h * k);
-    draw = (g, img, x, y) => { g.drawImage(img, x, y, W, cellH); g.strokeStyle = SEG.wall; g.lineWidth = 2;
-      for (const i of [0, 1]) { const q = placeholder(i, sh); g.strokeRect(x + q.x * k, y + q.y * k, q.w * k, q.h * k); } };
+    draw = (g, img, x, y, rects = null) => { g.drawImage(img, x, y, W, cellH); g.strokeStyle = SEG.wall; g.lineWidth = 2;
+      for (const i of [0, 1]) { const q = placeholder(i, sh); g.strokeRect(x + q.x * k, y + q.y * k, q.w * k, q.h * k); }
+      /* 0.9.0 (slice C): a fix's rectangles (the sheet's own pixels: a contained sheet is the sheet's size) */
+      if (rects) { const f = W / (img.naturalWidth || sh.w); g.setLineDash([6, 4]); g.strokeStyle = RECT; for (const q of rects) g.strokeRect(x + q.x * f, y + q.y * f, q.w * f, q.h * f); g.setLineDash([]); } };
   } else {
     const v = paintView(st, { floor: a.floor, part: a.only === "frame" ? "frame" : null, fi: a.fi ?? 0 }); if (!v) throw new Error(`The scene has no floor ${a.floor}.`);
     const { place, floor } = v, pad = a.only === "surround" ? (frameAt(st.floors?.[a.floor], 0)?.aroundPad ?? v.pad) : v.pad, pd = pad ?? padTo(place), s = W / place.cols; cellH = Math.round(place.rows * s);
     const segs = a.only === "surround" ? [] : segments(floor), frames = a.only === "surround" ? (st.floors?.[a.floor]?.frame?.list ?? []).map(e => e.R) : [];
-    draw = (g, img, x, y) => {
+    draw = (g, img, x, y, rects = null) => {
       const fx = img.naturalWidth / pd.cols, fy = img.naturalHeight / pd.rows;
       g.drawImage(img, pd.ox * fx, pd.oy * fy, place.cols * fx, place.rows * fy, x, y, W, cellH);
       g.lineWidth = 2;
       for (const q of segs) { if (q.type === "gap") continue; g.strokeStyle = SEG[q.type] ?? SEG.wall; g.beginPath(); g.moveTo(x + q.a[0] * s, y + q.a[1] * s); g.lineTo(x + q.b[0] * s, y + q.b[1] * s); g.stroke(); }
       g.setLineDash([8, 6]); g.strokeStyle = SEG.door; for (const R of frames) g.strokeRect(x + R.x * s, y + R.y * s, R.w * s, R.h * s); g.setLineDash([]);
+      /* 0.9.0 (slice C): a fix's rectangles, in the sent picture's pixels (the first painting as it came back, padded) */
+      if (rects) { g.setLineDash([6, 4]); g.strokeStyle = RECT; for (const q of rects) g.strokeRect(x + (q.x / fx - pd.ox) * s, y + (q.y / fy - pd.oy) * s, q.w / fx * s, q.h / fy * s); g.setLineDash([]); }
     };
   }
-  const items = [{ label: a.flight ? "the sheet as sent" : "the photograph", src: samples[0].src, sample: 0 }, ...samples.map(s => ({ label: verdictWords(s), src: s.path, sample: s.sample }))];
-  const n = Math.max(1, Math.min(8, Math.round(+cols) || 3)), gap = 8, rows = Math.ceil(items.length / n);
+  /* 0.9.0 (slice C): a fix run's sheet is a row a first painting: it, then each way's fix beside it with its rectangles */
+  const fixRun = samples.some(s => s.way), ways = WAYS.filter(w => samples.some(s => s.way === w));
+  const items = fixRun ? [...new Set(samples.map(s => s.of))].sort((x, y) => x - y).flatMap(of => { const mine = samples.filter(s => s.of === of);
+      return [{ label: a.flight ? "the sheet as sent" : `first painting #${of}`, src: mine[0].src, sample: of }, ...ways.map(w => { const s = mine.find(x => x.way === w);
+        return s ? { label: `${w}: ${fixWords(s)}`, src: s.path, sample: of, way: w, rects: s.rects ?? null } : { label: `${w}: none`, src: null, sample: of, way: w }; })]; })
+    : [{ label: a.flight ? "the sheet as sent" : "the photograph", src: samples[0].src, sample: 0 }, ...samples.map(s => ({ label: verdictWords(s), src: s.path, sample: s.sample }))];
+  const n = fixRun ? 1 + ways.length : Math.max(1, Math.min(8, Math.round(+cols) || 3)), gap = 8, rows = Math.ceil(items.length / n);
   const cv = document.createElement("canvas"); cv.width = n * W + (n + 1) * gap; cv.height = rows * cellH + (rows + 1) * gap;
   const g = cv.getContext("2d"); g.fillStyle = "#222"; g.fillRect(0, 0, cv.width, cv.height); g.imageSmoothingQuality = "high";
   const cells = [];
   for (const [i, it] of items.entries()) {
     const x = gap + (i % n) * (W + gap), y = gap + Math.floor(i / n) * (cellH + gap);
-    try { draw(g, await loadImg(it.src), x, y); } catch (e) { g.fillStyle = "#555"; g.fillRect(x, y, W, cellH); console.warn(`${ID} | the benchmark's sheet`, e); }
+    try { if (!it.src) throw new Error("no picture"); draw(g, await loadImg(it.src), x, y, it.rects ?? null); } catch (e) { g.fillStyle = "#555"; g.fillRect(x, y, W, cellH); console.warn(`${ID} | the benchmark's sheet`, e); }
     g.font = "bold 15px sans-serif"; const tw = g.measureText(it.label).width + 12;
     g.fillStyle = "rgba(0,0,0,.72)"; g.fillRect(x, y, tw, 24); g.fillStyle = "#fff"; g.fillText(it.label, x + 6, y + 17);
-    cells.push({ label: it.label, sample: it.sample, x, y, w: W, h: cellH });
+    cells.push({ label: it.label, sample: it.sample, ...(it.way ? { way: it.way } : {}), x, y, w: W, h: cellH });
   }
   const blob = await new Promise((ok, no) => cv.toBlob(b => (b ? ok(b) : no(new Error("The browser couldn't make the sheet."))), "image/jpeg", 0.9));
   return { path: await upload(blob, `bench-sheet-${r.run}-${caseId}.jpg`), cells };
