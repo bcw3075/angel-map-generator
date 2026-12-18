@@ -407,13 +407,15 @@ export function roomInventory(floor, pad, { short = false } = {}) {
   const at = p => { const [x, y] = pc(p); return short ? ` (${x}%, ${y}%)` : ` at about ${x}% across and ${y}% down`; };
   /* short (0.4.0): the commonest floor is said once in the prompt (`mainFloor`), so an upper floor of eight bedrooms still fits */
   const main = short ? mainFloor(floor) : null;
+  /* 0.8.3 (Fable review 15: an apron and a dress, and smocks with hats, painted lying loose on the floor): a thing hung on a wall is said so */
+  const lab = p => kindOf(p).hung && !/\b(on|against) the wall\b|\bhung\b/.test(p.label) ? `${p.label}, hung flat against the wall` : p.label;
   return floor.rooms.map(r => {
     const here = shown.filter(p => { const h = host(p); return h && roomAt(floor, h.x + h.w / 2, h.y + h.h / 2) === r; });
-    let items = here.map(p => p.on ? `${p.label} on ${(byId.get(p.on)?.label ?? "a table").replace(/^an? /, "the ").replace(/ with .*/, "")}` : `${p.label}${at(p)}`);
+    let items = here.map(p => p.on ? `${p.label} on ${(byId.get(p.on)?.label ?? "a table").replace(/^an? /, "the ").replace(/ with .*/, "")}` : `${lab(p)}${at(p)}`);
     /* short (0.7.1, review MG-22): a large defiled crypt's list was still over the bridge's 8,000 characters, and the bridge cut the light and
        style lines; so in the short list a label said several times in one room is said once with all its places */
     if (short) { const g = new Map(), rest = [];
-      for (const p of here) { if (p.on) { rest.push(items[here.indexOf(p)]); continue; } const e = g.get(p.label) ?? []; e.push(at(p).trim()); g.set(p.label, e); }
+      for (const p of here) { if (p.on) { rest.push(items[here.indexOf(p)]); continue; } const e = g.get(lab(p)) ?? []; e.push(at(p).trim()); g.set(lab(p), e); }
       items = [...[...g].map(([l, a]) => a.length > 1 ? `${l}, ${count(a.length)} of them ${a.join(" ")}` : `${l} ${a[0]}`), ...rest]; }
     /* 0.7.1 live: the stairway's steps are laid on after the painting, so its render shows bare floor, and Google painted a flight twice
        its length running out through the end wall into the rock; so the line says what the room is and that it ends at its walls */

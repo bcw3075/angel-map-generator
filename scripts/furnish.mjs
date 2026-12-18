@@ -248,6 +248,34 @@ export const PURPOSES = {
       { kind: "sack", label: "a sack of onions", w: 0.8, h: 0.7, z: 2, color: "#a88f62" }
     ]
   },
+  /* 0.8.3 (Fable review 14: "the wine cellar holds the same three pieces as the cellar and nothing for wine"): the second cellar keeps what
+     its name says; a smithy's is its coal cellar */
+  winecellar: {
+    anchor: [
+      { id: "wc-casks", kind: "casks", label: "a rack of wine casks lying on their sides", at: "wall", w: 3, h: 1.1, z: 3.5, color: "#5e3a26", want: { door: "away" } }
+    ],
+    groups: [],
+    storage: [
+      { id: "wc-rack", kind: "rack", label: "a wine rack of dusty bottles", at: "wall", w: 1.4, h: 0.5, z: 5, color: "#5b4129" }
+    ],
+    fill: [
+      { kind: "barrel", label: "a small cask of wine", w: 0.7, h: 0.7, z: 2.5, color: "#5e3a26" },
+      { kind: "crate", label: "a crate of bottles packed in straw", w: 0.8, h: 0.8, z: 2, color: "#8a6a44" }
+    ]
+  },
+  coalcellar: {
+    anchor: [
+      { id: "cc-heap", kind: "coal", label: "a heap of coal against the wall", at: "wall", w: 2, h: 1.2, z: 1.2, color: "#1e1c1a", want: { door: "away" } }
+    ],
+    groups: [],
+    storage: [
+      { id: "cc-bin", kind: "bin", label: "a bin of charcoal", at: "wall", w: 1.1, h: 1.1, z: 2, color: "#2b2622" }
+    ],
+    fill: [
+      { kind: "sack", label: "a sack of charcoal", w: 0.8, h: 0.7, z: 2, color: "#4a4038" },
+      { kind: "basket", label: "a basket of coal", w: 0.7, h: 0.7, z: 1.5, color: "#3a3028" }
+    ]
+  },
   /* 0.7.0, crypts (crypt.mjs): stone rooms of the dead. The state's words (tended, abandoned, defiled) are laid on afterwards by crypt.mjs
      `dress`; the lists here are the tended crypt's. Crypts are sparse by nature: no fillers (their floors skip the dead-space check). */
   tomb: {

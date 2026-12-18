@@ -1173,6 +1173,41 @@ t("cr-3 the crypt's paint prompt says carved rock with no outside and no windows
   }
   assert.equal(normalBrief({ kind: "house", condition: "fallen", upper: 2 }).upper, 0, "a ruin has no upper floors");
 });
+t("ck-12 the count: a piece painted on the square at a flight's foot or head is major, and the repaint is told to keep it clear", () => {
+  const sp = placeFromBrief({ kind: "smithy", size: "medium", means: "comfortable", condition: "kept", seed: 1, upper: 1 }), fl = sp.floors.find(f => f.id === "ground");
+  const st = sp.stairs.find(x => x.lower === "ground"); assert.ok(st && st.footFace, JSON.stringify(sp.stairs));
+  const pad = padTo(sp), zones = countZones(sp, fl, pad);
+  const box = q => [q.y, q.x, q.y + q.h, q.x + q.w].map((v, i) => Math.round(1000 * ((i % 2 ? pad.ox : pad.oy) + v) / (i % 2 ? pad.cols : pad.rows)));
+  const fair = zones.map(z => ({ zone: z.n, pieces: z.pieces.map(q => ({ kind: q.kind, box_2d: box(q) })) }));
+  const d = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[st.footFace];
+  const foot = { x: (d[0] > 0 ? st.x + st.w : d[0] < 0 ? st.x - 1 : st.x) + 0.1, y: (d[1] > 0 ? st.y + st.h : d[1] < 0 ? st.y - 1 : st.y) + 0.1, w: 0.8, h: 0.8 };
+  const zn = zones.find(z => z.room && foot.x >= z.room.x && foot.x < z.room.x + z.room.w && foot.y >= z.room.y && foot.y < z.room.y + z.room.h);
+  assert.ok(zn, "the foot square is in a room");
+  const j = judgeCount(sp, fl, JSON.stringify({ zones: fair.map(z => z.zone !== zn.n ? z : { ...z, pieces: [...z.pieces, { kind: "barrel", box_2d: box(foot) }] }), walls: [] }), pad);
+  const hit = j.added.find(a => a.blocks); assert.ok(hit && hit.major, JSON.stringify(j.added));
+  assert.ok(lookSpots(sp, fl, j, pad).some(x => /end of the stairs, which must be left clear/.test(x.words)));
+  /* the same barrel two squares into the room is a small kind's extra: minor */
+  const away = { ...foot, x: foot.x + (d[0] ? 0 : 0), y: foot.y + (d[1] ? 0 : 3) + (d[0] ? 3 : 0) };
+  const j2 = judgeCount(sp, fl, JSON.stringify({ zones: fair.map(z => z.zone !== zn.n ? z : { ...z, pieces: [...z.pieces, { kind: "barrel", box_2d: box(away) }] }), walls: [] }), pad);
+  assert.ok(!j2.added.some(a => a.blocks), JSON.stringify(j2.added));
+});
+
+t("pl-12 the paint prompt says a thing hung on a wall hangs flat against it (Fable review 15: clothes painted lying on the floor)", () => {
+  const hp = placeFromBrief({ kind: "house", size: "medium", means: "comfortable", condition: "kept", seed: 1, upper: 2, cellar: true });
+  const t = paintPrompt(hp, hp.floors.find(f => f.id === "top"));
+  assert.match(t, /pegs with an apron and a work dress, hung flat against the wall at about/);
+  for (const f of hp.floors) for (const line of roomInventory(f, padTo(hp)).map(r => r.line)) assert.ok(!/hung flat against the wall, hung flat/.test(line), line);
+});
+
+t("fu-4 a second cellar holds what its name says: the wine cellar wine, a smithy's coal cellar coal (Fable review 15)", () => {
+  for (const [kind, means, word, want] of [["house", "comfortable", "the wine cellar", /wine|bottles/], ["house", "grand", "the wine cellar", /wine|bottles/], ["smithy", "comfortable", "the coal cellar", /coal|charcoal/]]) {
+    const cp = placeFromBrief({ kind, size: "large", means, condition: "kept", seed: 1, upper: 1, cellar: true }), c = cp.floors.find(f => f.id === "cellar");
+    const r = c.rooms.find(q => q.label === word); if (!r) continue;
+    const here = c.pieces.filter(q => q.x + q.w / 2 >= r.x && q.x + q.w / 2 < r.x + r.w && q.y + q.h / 2 >= r.y && q.y + q.h / 2 < r.y + r.h && !q.stair);
+    assert.ok(here.length && here.every(q => want.test(q.label) || q.kind === "candle" || q.kind === "lantern"), `${kind} ${means}: ${here.map(q => q.label)}`);
+  }
+});
+
 t("ck-10 the count: the prompt gives each room's outline and kinds, the answer is matched piece to piece", () => {
   const pad = padTo(place), zones = countZones(place, floor, pad), p = countPrompt(place, floor, pad);
   assert.equal(zones.length, floor.rooms.length + 1, "every room and outside");

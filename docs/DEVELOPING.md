@@ -27,7 +27,7 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | Feature | Doc | Owns | Checks |
 |---|---|---|---|
 | brief | `docs/features/brief.md` | scripts/brief.mjs | 17 |
-| check | `docs/features/check.md` | scripts/check.mjs | 11 |
+| check | `docs/features/check.md` | scripts/check.mjs | 12 |
 | clock | `docs/features/clock.md` | scripts/clock.mjs, scripts/lighting.mjs | 8 |
 | crypt | `docs/features/crypt.md` | scripts/crypt.mjs | 9 |
 | describe | `docs/features/describe.md` | scripts/describe.mjs | 3 |
@@ -35,10 +35,10 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | fight | `docs/features/fight.md` | scripts/fight.mjs | 8 |
 | floors | `docs/features/floors.md` | scripts/floors.mjs | 9 |
 | frame | `docs/features/frame.md` | scripts/frame.mjs | 3 |
-| furnish | `docs/features/furnish.md` | scripts/furnish.mjs | 3 |
+| furnish | `docs/features/furnish.md` | scripts/furnish.mjs | 4 |
 | module | `docs/features/module.md` | scripts/main.mjs, scripts/ids.mjs, module.json, tools/test/unit.mjs, tools/setup/calendar-off.js | 4 |
 | paint | `docs/features/paint.md` | scripts/paint.mjs | 6 |
-| place | `docs/features/place.md` | scripts/place.mjs, scripts/catalog.mjs | 11 |
+| place | `docs/features/place.md` | scripts/place.mjs, scripts/catalog.mjs | 12 |
 | progress | `docs/features/progress.md` | scripts/progress.mjs | 4 |
 | render | `docs/features/render.md` | scripts/render.mjs, scripts/vendor/three.mjs, tools/test/render.mjs, tools/build-three.sh, tools/three-entry.mjs | 4 |
 | ruin | `docs/features/ruin.md` | scripts/ruin.mjs | 8 |

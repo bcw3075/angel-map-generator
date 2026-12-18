@@ -502,7 +502,7 @@ function cellarFloor(C, f, brief, rand) {
       if (!ts.length) continue;
       const main = inA ? A : B, other = inA ? B : A;
       rooms.push({ id: "cellar", purpose: "cellar", zone: "service", label: "the cellar", ...main, floor: "stone" },
-        { id: "cellar-2", purpose: "cellar", zone: "service", label: second, ...other, floor: "stone" });
+        { id: "cellar-2", purpose: "cellar", ...(kind === "smithy" ? { kit: "coalcellar" } : humble ? {} : { kit: "winecellar" }), zone: "service", label: second, ...other, floor: "stone" });
       openings.push({ kind: "door", ...unit(o, l, ts[0]), label: `the door between the cellar and ${second}` });
       ok = true; break;
     }

@@ -328,7 +328,8 @@ export function lookSpots(place, floor, look, pad = padTo(place)) {
       : p && x.stray ? `${where}, is ${p.label} pulled out into the room: it stands against the wall at its own place (${own}); put it back there, against the wall`
       : p ? (x.moved ? `${where}, is ${p.label} away from its own place (${own}): move it back there` : `${where}, is a second ${p.label.replace(/^(a|an|the) /i, "")}: the list has one, ${own}; keep that one exactly where it is and remove only this copy`)
       : `${where}, is not in the list`;
-    return { zone: x.zone, squares: Math.max(1, Math.round(x.area)), box: x.box, look: true, ...(p ? { piece: x.piece, moved: !!x.moved } : {}), words };
+    const said = x.blocks ? `${words}; it stands on the square at the end of the stairs, which must be left clear` : words;
+    return { zone: x.zone, squares: Math.max(1, Math.round(x.area)), box: x.box, look: true, ...(p ? { piece: x.piece, moved: !!x.moved } : {}), words: said };
   });
 }
 
@@ -478,6 +479,16 @@ export function judgeCount(place, floor, text, pad = padTo(place)) {
     if ((floor.walls ?? []).some(w => near(b, w))) continue;
     const r = roomAt(floor, b.x + b.w / 2, b.y + b.h / 2);
     added.push({ what: String(t.what ?? "a partition wall").slice(0, 60), beside: "none", box: b, area: Math.round(b.w * b.h * 100) / 100, zone: r?.id ?? "outside", furniture: true, same: false, wall: true, major: true, pct: b.pct }); }
+  /* a piece painted on the square at a flight's foot or head blocks the only way up or down, whatever its size (Fable review 15 of 0.8.3:
+     a barrel at the smithy stair's foot) */
+  const ends = [];
+  for (const st of place.stairs ?? []) { const step = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
+    const endSq = face => { const [dx, dy] = step[face] ?? [0, 0]; if (!dx && !dy) return null;
+      const x = dx > 0 ? st.x + st.w : dx < 0 ? st.x - 1 : st.x, y = dy > 0 ? st.y + st.h : dy < 0 ? st.y - 1 : st.y;
+      return { x, y, w: dx ? 1 : st.w, h: dy ? 1 : st.h }; };
+    if (st.lower === floor.id && st.footFace) ends.push(endSq(st.footFace));
+    if (st.upper === floor.id && st.headFace) ends.push(endSq(st.headFace)); }
+  for (const x of added) if (!x.wall && x.box && ends.some(e => e && overlap(x.box, e) >= 0.25)) { x.major = true; x.blocks = true; }
   /* a zone the answer left out was not looked at: the count is no count, as a failed look is (review of 0.8.3: a partial answer passed
      every room it skipped) */
   if (seenZones.size < zones.length) return { added, missing, major: 0, error: `The count's answer left out ${zones.length - seenZones.size} of ${zones.length} zones.`, counted: true, zones: seenZones.size, of: zones.length };
