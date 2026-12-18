@@ -19,7 +19,7 @@ export const MASK_MODEL = "gemini-nano-banana-3";
 /** A way named by a caller, checked (review C11: buildPlace, the API's `fix.set` and the benchmark's `fixes` share it). */
 export function checkWay(w) { if (!WAYS.includes(w)) throw new Error(`A fix is held one of these ways: ${WAYS.join(", ")}.`); return w; }
 /** The world's way (`paintFix`), read at a chain's start; anything else stored there reads as "plain". */
-export const worldWay = () => { const w = game.settings.get(ID, "paintFix"); return WAYS.includes(w) ? w : "plain"; };
+export const worldWay = () => { const w = game.settings.get(ID, "paintFix"); return WAYS.includes(w) ? w : "contain"; };
 /** How far round a spot or a piece's place the fix may change, in squares; the feather of a floor's fix, in squares. */
 export const GROW = 0.5, FLOOR_FEATHER = 0.25;
 /** A sheet's placeholders grown by this share of the placeholder's short side (room for the railings standing just inside it); a sheet's

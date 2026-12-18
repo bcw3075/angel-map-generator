@@ -1,0 +1,128 @@
+{
+ "_what": "Run fixes-2, 2026-12-18, build 0.9.0 test build 9, bridge 0.15.1: the first run's samples 1 to 3 of each furnished case fixed three ways. majorBefore/After: the look's count of wrong pieces (means over the samples it answered); lost: listed pieces changed unasked; keptSecond: share of repaints the build's rule kept. mask: gemini-nano-banana-3, not batched; the fort's and crypt's failed for size (base over 4.19 megapixels).",
+ "smithy-ground": {
+  "plain": {
+   "majorBefore": 11.67,
+   "majorAfter": 9.5,
+   "lost": 4.33,
+   "keptSecond": 0.67
+  },
+  "contain": {
+   "majorBefore": 11.67,
+   "majorAfter": 8,
+   "lost": 0.33,
+   "keptSecond": 0.67
+  },
+  "mask": {
+   "majorBefore": 11.67,
+   "majorAfter": 1.33,
+   "lost": 0,
+   "keptSecond": 1,
+   "dollars": 0.2228
+  }
+ },
+ "house-upper": {
+  "plain": {
+   "majorBefore": 1.33,
+   "majorAfter": 1,
+   "lost": 0.33,
+   "keptSecond": 0.67
+  },
+  "contain": {
+   "majorBefore": 1.33,
+   "majorAfter": 1,
+   "lost": 0,
+   "keptSecond": 1
+  },
+  "mask": {
+   "majorBefore": 1.33,
+   "majorAfter": 0.67,
+   "lost": 0,
+   "keptSecond": 0.67,
+   "dollars": 0.1917
+  }
+ },
+ "house-stairs": {
+  "plain": {
+   "spill": 10.3,
+   "spillRaw": 10.3
+  },
+  "contain": {
+   "spill": 0.4,
+   "spillRaw": 10.3
+  },
+  "mask": {
+   "spill": 0.4,
+   "spillRaw": 0.9,
+   "dollars": 0.0605
+  }
+ },
+ "fort-keep": {
+  "plain": {
+   "majorBefore": 4,
+   "majorAfter": 2.33,
+   "lost": 0.67,
+   "keptSecond": 1
+  },
+  "contain": {
+   "majorBefore": 4,
+   "majorAfter": 1.33,
+   "lost": 0,
+   "keptSecond": 1
+  },
+  "mask": {
+   "failed": 3
+  }
+ },
+ "fort-stable": {
+  "plain": {
+   "majorBefore": 1,
+   "majorAfter": 0.33,
+   "lost": 0,
+   "keptSecond": 1
+  },
+  "contain": {
+   "majorBefore": 1,
+   "majorAfter": 0.33,
+   "lost": 0,
+   "keptSecond": 1
+  },
+  "mask": {
+   "failed": 3
+  }
+ },
+ "fort-guardroom": {
+  "plain": {
+   "majorBefore": 11,
+   "majorAfter": 6,
+   "lost": 0.67,
+   "keptSecond": 0.33
+  },
+  "contain": {
+   "majorBefore": 11,
+   "majorAfter": 1,
+   "lost": 0.33,
+   "keptSecond": 0.67
+  },
+  "mask": {
+   "failed": 3
+  }
+ },
+ "crypt": {
+  "plain": {
+   "majorBefore": 6.67,
+   "majorAfter": 2.33,
+   "lost": 1,
+   "keptSecond": 1
+  },
+  "contain": {
+   "majorBefore": 6.67,
+   "majorAfter": 2.33,
+   "lost": 0,
+   "keptSecond": 1
+  },
+  "mask": {
+   "failed": 3
+  }
+ }
+}

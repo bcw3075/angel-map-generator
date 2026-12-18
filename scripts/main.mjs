@@ -34,7 +34,8 @@ Hooks.once("init", () => {
   /* 0.9.0 (cheaper painting, slice C): how a repaint and a flight's sheet are held to their asked area: "plain" (today's), "contain" (the
      answer laid over the sent picture inside the fix's rectangles only) or "mask" (the same, painted with a mask, bridge 0.15.0); read once at
      a build's first ask and carried by its chain. No dialog control yet: the painter benchmark (api.bench.fixes) decides first */
-  game.settings.register(ID, "paintFix", { scope: "world", config: false, type: String, default: "plain" });
+  /* 0.9.0 (cheaper painting, slice C): "contain" since the fix benchmark of 2026-12-18 (18 repaints: 1.2 listed pieces lost a repaint the plain way, 0.1 contained; a stairs sheet's spill 10.3 to 0.4; no edge to the eye; no extra cost) */
+  game.settings.register(ID, "paintFix", { scope: "world", config: false, type: String, default: "contain" });
   game.settings.register(ID, "paintStats", { scope: "world", config: false, type: Object, default: { ...STATS0 } });
   /* the GM's override of the bridge's hourly painting limit (paint.mjs `grantMore`); written only by a GM's press */
   game.settings.register(ID, "paintGrant", { scope: "world", config: false, type: Object, default: {} });
