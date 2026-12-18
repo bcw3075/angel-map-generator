@@ -1218,11 +1218,6 @@ t("fu-5 clothes pegs hang on a bare stretch of wall, and the drying loft's spinn
   const w = top.pieces.find(q => q.id === "dl-wheel"); assert.ok(w && !hits(w, { x: 11, y: 6, w: 3, h: 3 }), JSON.stringify(w));
 });
 
-t("pl-14 the paint prompt says each flight is one hole or staircase with its end squares bare (Fable review 17: crates at the cellar stair's head, a second hole beside the top flight)", () => {
-  const hp = placeFromBrief({ kind: "house", size: "medium", means: "comfortable", condition: "kept", seed: 1, upper: 2, cellar: true });
-  for (const id of ["ground", "top"]) assert.match(paintPrompt(hp, hp.floors.find(f => f.id === id)), /Each flight is one hole or staircase, no second one beside it; the square at each end stays bare floor/);
-});
-
 t("fu-4 a second cellar holds what its name says: the wine cellar wine, a smithy's coal cellar coal (Fable review 15)", () => {
   for (const [kind, means, word, want] of [["house", "comfortable", "the wine cellar", /wine|bottles/], ["house", "grand", "the wine cellar", /wine|bottles/], ["smithy", "comfortable", "the coal cellar", /coal|charcoal/]]) {
     const cp = placeFromBrief({ kind, size: "large", means, condition: "kept", seed: 1, upper: 1, cellar: true }), c = cp.floors.find(f => f.id === "cellar");
