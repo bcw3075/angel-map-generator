@@ -1199,6 +1199,12 @@ t("pl-12 the paint prompt says a thing hung on a wall hangs flat against it (Fab
   for (const f of hp.floors) for (const line of roomInventory(f, padTo(hp)).map(r => r.line)) assert.ok(!/hung flat against the wall, hung flat/.test(line), line);
 });
 
+t("pl-13 an open archway is said to be an open gap seen from above, with nothing drawn across it (Fable review 15 and test build 4: a stone band painted across the landing's arch)", () => {
+  const hp = placeFromBrief({ kind: "house", size: "medium", means: "comfortable", condition: "kept", seed: 1, upper: 2, cellar: true });
+  const t = paintPrompt(hp, hp.floors.find(f => f.id === "upper"));
+  assert.match(t, /open archway[^.;]*the floor runs straight through it, with no stone, sill or beam drawn across it/);
+});
+
 t("fu-4 a second cellar holds what its name says: the wine cellar wine, a smithy's coal cellar coal (Fable review 15)", () => {
   for (const [kind, means, word, want] of [["house", "comfortable", "the wine cellar", /wine|bottles/], ["house", "grand", "the wine cellar", /wine|bottles/], ["smithy", "comfortable", "the coal cellar", /coal|charcoal/]]) {
     const cp = placeFromBrief({ kind, size: "large", means, condition: "kept", seed: 1, upper: 1, cellar: true }), c = cp.floors.find(f => f.id === "cellar");

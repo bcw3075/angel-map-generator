@@ -21,6 +21,7 @@ The place model: a built place as plain data, and everything derived from it (wa
 - **0.8.2: a flight's place stays bare in the floor's painting** (Fable review 10: the floor is painted without its stairs, so Google filled the bare squares: a barrel on the smithy's stair foot, a pan stand on the house's). `forPainter` keeps each flight's rectangle as `later`, and the prompt names it with the square at each end of its long side (`stairClear`) as plain bare floor with nothing on it.
 
 - **0.8.3: a hung thing is said to hang flat** (Fable review 15, R83-15-5: an apron and a dress, and smocks with hats, painted lying loose on the floor): `roomInventory` adds "hung flat against the wall" (in the full prompt; a big building's short one has no room for it) to pegs whose label doesn't already say it hangs.
+- **0.8.3: an open archway is an open gap from above** (Fable review 15, R83-15-4, and again on test build 4, R83-16-2: a grey stone band painted across the landing's open archway, which reads as a wall): the archway words add that from above the floor runs straight through it with no stone, sill or beam drawn across it. The count did not report the band (its added list held only small tables), so the fix is in the prompt.
 
 ## How it works
 - Units are grid squares (5 ft), the map's top-left at (0, 0). A place: `schema`, `id`, `name`, `kind`, `cols`, `rows`, `yard`, `floors`. A floor: `rooms` (`x, y, w, h`, `purpose`, `floor`), `walls` (`a`, `b`, `kind` outer or inner), `openings` (door or window, `a`, `b`, `front`), `pieces` (`id`, `kind` from the catalogue, `label`, `x, y, w, h`, `z` in feet, `face` the side used, `group` pieces that work together, `on` the piece it sits on, `part` named with another, `surface` the small things the painter may lay on it, `plural`), `lights` (`x, y`, `bright`, `dim` in feet, `color`, `fixture` its piece's id). Schema 2 since 0.1.1.
@@ -55,6 +56,7 @@ A **parapet** (a tower's roof, floors.md) is 3.5 ft in `WALL_H`, so `foundryWall
 - **Clear floor across walls.** An indoor piece's clear floor ends at its room's walls, and an outside piece (a chimney stack) stands in a room's clear floor only where it reaches past the wall's thickness (0.25) into that room; a stack out in the yard counts whole. The furnishing's own `illegal` counts stacks the same way (furnish.md, 0.8.1), so a table may stand against the inside of a wall a stack climbs.
 
 ## Checks
+- (pl-13) {unit} The medium comfortable house's upper-floor prompt says its landing archway is an open gap from above, with no stone, sill or beam drawn across it.
 - (pl-12) {unit} The medium comfortable house's top-floor prompt says its maid's pegs hang flat against the wall, and no line says it twice.
 - (pl-10) {unit} The paint prompt counts each floor's chimneys, says where each stands and forbids any other; a floor with none says none; a cellar names none.
 - (pl-11) {live} A house with one hearth painted from the button in PF2 Test shows one chimney, where the model has it.

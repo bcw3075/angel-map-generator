@@ -463,7 +463,9 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     if (o.broken) { const k = `${r.label}|${sideOf(o, r)}`; breachBy[k] = (breachBy[k] ?? 0) + 1; continue; }
     if (o.pair && seenGap.has(o.pair)) continue; if (o.pair) seenGap.add(o.pair);
     const n = o.pair ? gaps.filter(d => d.pair === o.pair).length : 1;
-    gapWords.push(`${o.arch ? (o.label ?? "an archway").replace(/^the archway/, "an open stone archway") : (o.label ?? "a doorway").replace(/\bdoors?\b/gi, "doorway").replace(/^the /, "the empty ")} in the ${sideOf(o, r)} wall of ${r.label}${n > 1 ? `, ${count(n)} squares wide` : ""}`);
+    /* 0.8.3 (Fable review 15, and again on test build 4: a grey stone band painted across the landing's open archway, read as a wall):
+       seen from straight above, an archway's stone is the band over the gap, so the words say the floor runs through with nothing over it */
+    gapWords.push(`${o.arch ? (o.label ?? "an archway").replace(/^the archway/, "an open stone archway") : (o.label ?? "a doorway").replace(/\bdoors?\b/gi, "doorway").replace(/^the /, "the empty ")} in the ${sideOf(o, r)} wall of ${r.label}${n > 1 ? `, ${count(n)} squares wide` : ""}${o.arch ? " (from above an open gap in the wall: the floor runs straight through it, with no stone, sill or beam drawn across it)" : ""}`);
   }
   const breachWords = Object.entries(breachBy).map(([k, n]) => { const [room, side] = k.split("|"); return `${count(n)} in the ${side} wall of ${room}`; });
   const stubWords = [...new Set(floor.openings.filter(o => o.kind === "stub").map(o => { const r = roomsOf(floor, o)[0]; return r ? `the ${sideOf(o, r)} wall of ${r.label}` : null; }).filter(Boolean))];
