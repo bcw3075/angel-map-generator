@@ -9,7 +9,8 @@ Every review finding is kept, sorted by the kind of mistake it was, and turned i
 | `exceptions.json` | Accepted cases: rule, place key (`kind/size/means/condition/seed`), the measured value accepted, the finding that accepted it, the reason. |
 | `baseline.json` | The warn count per rule on the gate's sweep; the critic fails when one rises. |
 | `LEDGER.md` | Written by `ledger.py md` for people to read; never edited by hand. |
-| `ledger.py` | `check` (the gate runs it: every field, kind, rule, check id, test id and exception link is real), `brief OUT DUMP` (writes the next review brief), `md`, `add '<json>'`. |
+| `painter.jsonl` | The painter benchmark: one line per case per benchmark run, added at the end only (below). |
+| `ledger.py` | `check` (the gate runs it: every field, kind, rule, check id, test id and exception link is real, and every painter.jsonl field of its type and case), `brief OUT DUMP` (writes the next review brief), `md`, `add '<json>'`, `add-bench '<json>'`. |
 | `../critic/critic.mjs` | The critic. The gate's sweep is every kind, size and means at seeds 1 and 2, plus each worn-down condition at one size (189 places, about 30 s). `--full` for the wider sweep before a review round, `--baseline` to accept the current warn counts, `--json FILE` for every hit. |
 
 The gate's tests command runs `ledger.py check`, then the critic, then the unit suite.
@@ -28,3 +29,11 @@ The gate's tests command runs `ledger.py check`, then the critic, then the unit 
 **Before each review round:** `python3 tools/ledger/ledger.py brief <out> <dump>` writes the brief: the job, the nine kinds, the rules still checked by eye, the guarded rules (report only if plainly broken), everything known and left on purpose (report only if worse), and the last round's fixes to confirm. The reviewer's reply comes one line a finding, ready for `ledger.py add`.
 
 **Planning a new kind of building:** read the nine kinds in `rules.json` (or `LEDGER.md`) and plan against each before the first layout.
+
+## The painter benchmark
+
+The checks above judge the layouts; the painter benchmark judges the painter's words (docs/features/bench.md). Google's image model is random, so a prompt change is measured on nine fixed cases (`tools/bench/cases.json`), each painted several times; every sample is kept in the painting store, so it is paid once ever.
+
+**When to run it:** after any change to a case's words (the painter's prompt or the look's), before the build ships. The unit test `pb-gate` fails until the changed case has a new line, or `tools/bench/waivers.json` holds the new words' hash with a reason (`{ case, prompt, reason, date }`).
+
+**How a line is added:** on a GM's page, `api.bench.setup()`, then `api.bench.run({ cases: ["<case>"], n: 5, batch: true })` (it returns at once; `api.bench.status()` follows it). Judge the pictures by eye from `api.bench.sheet("<case>")` and write the labels (`{ "<case>/<sample>": { bad, added, doubled, moved, missing, swapped, spill, note } }`); `api.bench.lines({ labels, note })` gives one line a case, and `python3 tools/ledger/ledger.py add-bench '<line>'` checks and appends each. `ledger.py md` shows each case's latest line and the one before it in LEDGER.md.

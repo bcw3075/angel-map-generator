@@ -46,7 +46,7 @@ const lowestFirst = place => [...place.floors].sort((a, b) => (a.elev ?? 0) - (b
 /** Builds a place as a new scene: one Foundry level for each floor (0.4.0: a cellar, the ground floor, upper floors), its walls and lights on
     that level only, and a Change Level region on every flight of stairs. `paint`: ask the bridge to paint the floors afterwards, one after
     another, the ground floor first. Returns what was made. */
-export async function buildPlace(place, { paint = false, size = "1K", view = true, fresh = false, sample = 1, practice = null } = {}) {
+export async function buildPlace(place, { paint = false, size = "1K", view = true, fresh = false, sample = 1, practice = null, batch = false } = {}) {
   if (!game.user.isGM) throw new Error("Only a GM can build a map.");
   for (const f of place.floors) { const bad = problems(place, f); if (bad.length) throw new Error(`The place has problems${place.floors.length > 1 ? ` on the ${f.name ?? f.id}` : ""}: ${bad.join(" ")}`); }
   /* 0.5.1: the yard's season, read from the game clock once, at the build (a change of season is a rebuild; design "The yard") */
@@ -148,7 +148,7 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
      `paintNext`, after each floor's check) */
   if (paint) {
     /* 0.9.0 (cheaper painting): the mode is read once, at the build's first ask, and carried by the queue to every later ask (store.mjs `modeOf`) */
-    const mode = { fresh: !!fresh, sample: +sample || 1, practice: practice ?? game.settings.get(ID, "paintMode") === "practice" };
+    const mode = { fresh: !!fresh, sample: +sample || 1, practice: practice ?? game.settings.get(ID, "paintMode") === "practice", batch: !!batch };
     const order = [ground.id, ...floors.map(f => f.id).filter(id => id !== ground.id)];
     /* the queue names this build (`rev`) and only an ask made for it moves it on, so a left-over queue never sends paid paintings on a
        later hand-made ask (review 3) */
@@ -162,45 +162,65 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
   return made;
 }
 
+/** 0.9.0 (cheaper painting, the painter benchmark): the words of a floor's or a frame's ask, from the place model alone, so the benchmark
+    (bench.mjs `caseAsk`) composes exactly what `requestPaint` sends. `R` the frame (null on a floor painted whole), `Rs` all of the floor's
+    frames (a site's ground is painted round every one), `part` "surround" for the ground round them, `pad` the photograph's (padTo when
+    none), `stairsFree` whether the painter's photograph is of the floor without its stairs, `fix` and `bare` the repaint's. Returns
+    `{ prompt, look }` (`look` null where nothing is looked for: the ground, a roof's frame). Pure. */
+export function askWords(model, floorId, { R = null, Rs = null, part = null, pad = null, stairsFree = false, fix = null, bare = [] } = {}) {
+  const whole = model?.floors.find(f => f.id === floorId);
+  if (!whole) throw new Error("That scene has no photographed floor to paint.");
+  if (part === "surround") return { prompt: surroundPrompt(model, yardOnly(whole, model.site ? Rs : R)), look: null };
+  const view = R ? framed(model, whole, R) : null, place = view?.place ?? model, floor = view?.floor ?? whole;
+  /* 0.4.1: the painter gets the floor without its stairs (they are painted afterwards, close up) when the build made that photograph */
+  const shown = R || stairsFree ? forPainter(floor) : floor, pd = pad ?? padTo(place);
+  /* fix = { spots, missing }: the repaint edits the first painting at those spots instead of painting the photograph again */
+  return { prompt: fix ? fixPrompt(place, shown, { spots: fix.spots, missing: fix.missing ?? [], pad: pd }) : R?.roof ? surroundPrompt(place, shown) : paintPrompt(place, shown, { bare, pad: pd }),
+    /* 0.2.0: a bridge from 0.8.0 on also has a vision model compare the painting with the photograph; an older one ignores it. 0.8.3: the
+       look is the count (check.mjs `countPrompt`), every piece in every room with its box, judged against the model by `judgeLook` */
+    look: R?.roof ? null : countPrompt(place, shown, pd) };   /* a roof's frame holds no rooms or pieces to look for */
+}
+
 /** Asks the bridge to paint a floor's photograph. The bridge's worker picks it up within seconds (see paint.mjs). `round` 2 is the one repaint
-    after the check, with `first` (the first painting's path and its doubtful squares) and `bare` (spots to name as bare floor). */
-export async function requestPaint(scene, floorId, { size = "1K", round = 1, first = null, bare = [], fix = null, queue = null, fi = 0, fresh = false, sample = 1, practice = null } = {}) {
+    after the check, with `first` (the first painting's path and its doubtful squares) and `bare` (spots to name as bare floor).
+    0.9.0 (cheaper painting, the painter benchmark): `batch` asks through Google's Batch; `bench` ({ case, run }) marks a benchmark's
+    measurement, which may ask one part of a framed floor alone (`only`: "surround" the ground, "frame" frame `fi` with no ground painted). */
+export async function requestPaint(scene, floorId, { size = "1K", round = 1, first = null, bare = [], fix = null, queue = null, fi = 0, fresh = false, sample = 1, practice = null, batch = false, bench = null, only = null } = {}) {
   /* fix = { src, spots, missing }: see below. `fi` (0.8.0): which of the floor's frames (a site's buildings, frameAt) */
   const st = scene.getFlag(ID, FLAG), model = st?.model, whole = model?.floors.find(f => f.id === floorId), fr = frameAt(st?.floors?.[floorId], fi);
   if (!whole) throw new Error("That scene has no photographed floor to paint.");
+  /* a benchmark's ask is one part of the floor, the frame unless the ground is asked; without `bench`, `only` is ignored */
+  const part = bench ? (only ?? (fr ? "frame" : null)) : null;
+  if (bench && part === "surround" && !fr) throw new Error("That floor has no ground painted on its own (it has no frames).");
   /* 0.7.1 (frame.mjs): a framed floor is painted in two asks: first the ground round the building (no check), then the building in its
      frame, which is checked and repainted as any building, all in the frame's own squares, and laid on the ground's painting after */
   /* 0.8.0 (Rhea, 2026-12-15, 4:06 PM: "the ground is completely different between the two"): a site's upper floor is laid on the ground
      floor's own finished painting, not a yard painted again; only the buildings are painted on it, each in its frame (a roof where a
      building has no floor this high) */
   const groundDone = st?.floors?.ground?.painted?.split("?")[0];
-  if (fr && (model.site || fr.R?.up) && whole.outside === "below" && fi === 0 && !fr.surround && groundDone) {   /* 0.8.2: a lone building's upper floor too */
+  if (!bench && fr && (model.site || fr.R?.up) && whole.outside === "below" && fi === 0 && !fr.surround && groundDone) {   /* 0.8.2: a lone building's upper floor too */
     await scene.update({ [`flags.${ID}.${FLAG}.floors.${floorId}.frame.surround`]: groundDone });
     fr.surround = groundDone;
   }
-  if (fr && !fix && round === 1 && fi === 0 && !fr.surround) {
-    const seq = Date.now(), ask = { floor: floorId, part: "surround", seq, state: "waiting", src: fr.around, prompt: surroundPrompt(model, yardOnly(whole, model.site ? fr.list.map(e => e.R) : fr.R)), aspect: fr.aroundPad.aspect, size,
+  if (fr && (bench ? part === "surround" : !fix && round === 1 && fi === 0 && !fr.surround)) {
+    const seq = Date.now(), ask = { floor: floorId, part: "surround", seq, state: "waiting", src: fr.around, prompt: askWords(model, floorId, { part: "surround", R: fr.R, Rs: fr.list?.map(e => e.R) }).prompt, aspect: fr.aroundPad.aspect, size,
       at: game.time.serverTime, launch: game.world.lastPlayed ?? null, by: game.user.id, ...(queue ? { queue } : {}) };
-    return sendAsk(scene, ask, { fresh, sample, practice });   /* 0.9.0 (cheaper painting): the store, or practice, may answer it at once */
+    return sendAsk(scene, ask, { fresh, sample, practice, batch, bench });   /* 0.9.0 (cheaper painting): the store, or practice, may answer it at once */
   }
-  if (fr && fi > 0 && !fr.surround) throw new Error("The buildings before this one on that floor aren't painted and joined yet.");   /* review 0.8.0 R-5 */
-  const view = fr ? framed(model, whole, fr.R) : null, place = view?.place ?? model, floor = view?.floor ?? whole;
-  /* 0.4.1: the painter gets the floor without its stairs (they are painted afterwards, close up) when the build made that photograph */
-  const photo = fr ? fr.photo : st?.floors?.[floorId]?.paintPhoto ?? st?.floors?.[floorId]?.photo, shown = fr || st?.floors?.[floorId]?.paintPhoto ? forPainter(floor) : floor;
+  if (fr && fi > 0 && !fr.surround && !bench) throw new Error("The buildings before this one on that floor aren't painted and joined yet.");   /* review 0.8.0 R-5 */
+  const photo = fr ? fr.photo : st?.floors?.[floorId]?.paintPhoto ?? st?.floors?.[floorId]?.photo;
   if (!photo) throw new Error("That scene has no photographed floor to paint.");
   if (!["1K", "2K"].includes(size)) throw new Error("A painting is 1K or 2K.");
   /* `at` on the server's clock (the same on every page), so the bridge's page and the GM's agree on how old an ask is.
      The whole flag is replaced, so nothing of the last ask (its path, its reason) is carried into this one. */
   const seq = Date.now(), at = game.time.serverTime;
-  const pad = fr ? fr.pad : st.floors[floorId].pad ?? padTo(place);
+  const pad = fr ? fr.pad : st.floors[floorId].pad ?? padTo(model);
   /* fix = { src, spots }: the repaint edits the first painting at those spots instead of painting the photograph again */
-  const ask = { floor: floorId, seq, state: "waiting", src: fix?.src ?? photo, prompt: fix ? fixPrompt(place, shown, { spots: fix.spots, missing: fix.missing ?? [], pad }) : fr?.R?.roof ? surroundPrompt(place, shown) : paintPrompt(place, shown, { bare, pad }), aspect: pad.aspect, size, at,
+  const words = askWords(model, floorId, { R: fr?.R ?? null, pad, stairsFree: !!st?.floors?.[floorId]?.paintPhoto, fix, bare });
+  const ask = { floor: floorId, seq, state: "waiting", src: fix?.src ?? photo, prompt: words.prompt, aspect: pad.aspect, size, at,
     launch: game.world.lastPlayed ?? null, by: game.user.id, round, ...(fr ? { part: "frame", fi } : {}), ...(queue ? { queue } : {}), ...(first ? { first } : {}), ...(bare.length ? { bare } : {}), ...(fix ? { fix: fix.spots.map(s => s.words), fixAsk: fix } : {}),   /* 0.9.0 (MG-4): the whole edit, so a retry after the hourly limit asks the same */
-    /* 0.2.0: a bridge from 0.8.0 on also has a vision model compare the painting with the photograph; an older one ignores it. 0.8.3: the
-       look is the count (check.mjs `countPrompt`), every piece in every room with its box, judged against the model by `judgeLook` */
-    ...(fr?.R?.roof ? {} : { look: countPrompt(place, shown, pad), lookSrc: photo }) };   /* a roof's frame holds no rooms or pieces to look for */   /* the look compares with the photograph, also when a repaint edits the first painting (bridge 0.8.1) */
+    ...(words.look ? { look: words.look, lookSrc: photo } : {}) };   /* the look compares with the photograph, also when a repaint edits the first painting (bridge 0.8.1) */
   /* 0.9.0 (cheaper painting): written the one way stairs.mjs writes its asks too (store.mjs `sendAsk`): reused from the store, or answered
      with the photograph in practice mode, or left for the bridge */
-  return sendAsk(scene, ask, { fresh, sample, practice });
+  return sendAsk(scene, ask, { fresh, sample, practice, batch, bench });
 }
-

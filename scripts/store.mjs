@@ -12,7 +12,8 @@ import { ID, FLAG } from "./ids.mjs";
 export const STORE_REV = 1;
 
 const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
-const sha = async data => hex(await crypto.subtle.digest("SHA-256", typeof data === "string" ? new TextEncoder().encode(data) : data));
+/** SHA-256 (lowercase hex) of a string or bytes; the painter benchmark (bench.mjs `promptHash`) uses it too. */
+export const sha = async data => hex(await crypto.subtle.digest("SHA-256", typeof data === "string" ? new TextEncoder().encode(data) : data));
 
 /** The store's key for a picture: the SHA-256 (lowercase hex) of the photograph's bytes' own hash and every other field that decides it,
     as one JSON array, so a change in any field gives another key. */
@@ -65,9 +66,17 @@ export async function askKey(ask, { sample = 1, practice = false } = {}) {
 
 /** The mode an ask's chain carries, from an ask or the build's queue: every later ask of the same build (the repaint, the next frame, the
     next floor, the stairs, a resend after the hourly limit) is asked the same way, so flipping the setting mid-build can't mix modes. */
-export const modeOf = p => ({ fresh: !!p?.fresh, sample: +p?.sample || 1, practice: !!p?.practice });
+/* 0.9.0 (cheaper painting, the painter benchmark): `batch` (Google's Batch, half the price, about 4 minutes; not in the store's key: the
+   picture is the same kind of picture) and `bench` ({ case, run }: a benchmark's measurement, never part of a build) ride the same way */
+export const modeOf = p => ({ fresh: !!p?.fresh, sample: +p?.sample || 1, practice: !!p?.practice, batch: !!p?.batch, bench: p?.bench ?? null });
 /** The mode's fields as they sit on an ask or a queue: only what differs from a plain paid ask. */
-export const modeFields = ({ fresh = false, sample = 1, practice = false } = {}) => ({ ...(fresh ? { fresh: true } : {}), ...(sample !== 1 ? { sample } : {}), ...(practice ? { practice: true } : {}) });
+export const modeFields = ({ fresh = false, sample = 1, practice = false, batch = false, bench = null } = {}) => ({ ...(fresh ? { fresh: true } : {}), ...(sample !== 1 ? { sample } : {}), ...(practice ? { practice: true } : {}),
+  ...(batch ? { batch: true } : {}), ...(bench ? { bench: { case: String(bench.case), run: String(bench.run) } } : {}) });
+
+/** How long an ask may wait for its painting before it is past answering (paint.mjs `stale`, `expireAsks`): 15 minutes, and 45 for a
+    batch ask (0.9.0, cheaper painting: Google's Batch usually answers in minutes but may queue). */
+export const STALE_MS = 15 * 60e3, BATCH_STALE_MS = 45 * 60e3;
+export const staleAfter = p => (p?.batch ? BATCH_STALE_MS : STALE_MS);
 
 /** Whether the bridge may be handed an ask: one answered from the store, or a practice one, is never the bridge's (both are answered on
     the asking page at once). */
@@ -76,13 +85,16 @@ export const forBridge = p => !!p && p.from !== "store" && !p.practice;
 /** Writes an ask on the scene's paint flag the one way both kinds of ask use (writer.mjs `requestPaint`, stairs.mjs `requestStairs`):
     adds its mode and its store key, then answers it at once from the store, or in practice mode with its own photograph; otherwise the
     bridge takes it. A store that fails never holds a painting up: the ask goes to the bridge as before. Returns the ask's seq. */
-export async function sendAsk(scene, ask, { fresh = false, sample = 1, practice = null } = {}) {
+export async function sendAsk(scene, ask, { fresh = false, sample = 1, practice = null, batch = false, bench = null } = {}) {
   /* the mode is read from the setting only for the first ask of a chain; every later one is handed it (modeOf) */
   const prac = practice ?? game.settings.get(ID, "paintMode") === "practice";
-  Object.assign(ask, modeFields({ fresh, sample, practice: prac }));
+  Object.assign(ask, modeFields({ fresh, sample, practice: prac, batch, bench }));
   let key = null, hit = null;
   try { key = await askKey(ask, { sample, practice: prac }); } catch (e) { console.warn(`${ID} | the store's key`, e); }
   if (key) ask.key = key;
+  /* review B1: the words as sent, hashed (the painter's prompt and the look's): the answer replaces `look` with the look's result, so the
+     benchmark's record and its gate (bench.mjs, `pb-gate`) read the hash from here */
+  try { ask.words = (await sha(JSON.stringify([String(ask.prompt ?? ""), String(ask.look ?? "")]))).slice(0, 16); } catch (e) { console.warn(`${ID} | the ask's words`, e); }
   /* a stored painting with no look is no answer to an ask that wants one (paid mode), or the check would judge it "no look" for the store's sake */
   if (key && !fresh) { hit = await storeGet(key, prac); if (hit && !hit.look && ask.look && !prac) hit = null; }
   if (hit) ask.from = "store";
@@ -133,11 +145,11 @@ export function tallyAdd(t, p) {
   if (paid) o.dollars = round4(o.dollars + (+p.cost || 0) + (+p.look?.cost || 0));
   return o;
 }
-/** What a paid ask adds to the world's running counts `paintStats` (reused and practice asks add nothing). Pure. */
+/** What a paid ask adds to the world's running counts `paintStats` (reused, practice and benchmark asks add nothing). Pure. */
 export const STATS0 = { first: 0, repaints: 0, flights: 0, sheets: 0, pictures: 0, dollars: 0 };
 export function statsAdd(s, p) {
   const o = { ...STATS0, ...(s ?? {}) };
-  if (p.reused || p.practice) return o;
+  if (p.reused || p.practice || p.bench) return o;   /* 0.9.0 (cheaper painting): a benchmark's samples would skew the repaint rate */
   if (p.stairs) { o.sheets++; if ((p.attempt ?? 1) === 1) o.flights++; }
   else if (p.look && p.part !== "surround") { const r = p.round ?? 1; if (r === 1) o.first++; else if (r === 2) o.repaints++; }   /* a checked ask: it carries a look (a roof's frame and the ground carry none) */
   const d = (+p.cost || 0) + (+p.look?.cost || 0), z = p.size === "2K" ? "2K" : "1K", was = o.sizes?.[z] ?? { pictures: 0, dollars: 0 };

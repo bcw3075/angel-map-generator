@@ -27,6 +27,8 @@ export function stageOf(p, now, { old = false } = {}) {
   }
   if (p.state === "failed") return { kind: "failed", text: `The painting failed. ${p.reason ?? ""}`.trim() };
   if (p.state !== "done") return null;
+  /* 0.9.0 (cheaper painting): a painter benchmark's sample is judged, never laid or checked as a build's (bench.mjs) */
+  if (p.bench) return { kind: "done", text: p.check ? "A painter benchmark sample, judged." : "A painter benchmark sample came back." };
   /* asks from before 0.1.1 carry no round and are never checked */
   if (p.stairs) {
     if (p.placed) return { kind: "done", text: "The stairs are painted on both floors." };

@@ -13,7 +13,7 @@
 import { ID, FLAG } from "./ids.mjs";
 import { upload, levelOf } from "./writer.mjs";
 import { SQ_FT, WALL_T } from "./place.mjs";
-import { sendAsk, modeOf } from "./store.mjs";
+import { sendAsk, modeOf, staleAfter } from "./store.mjs";
 
 /** The sheet sent to the painter, in pixels: two panels of 5 by 3 squares, PANEL px a square, a gap between; 900 by 1125 is 4:5. */
 export const SHEET = { sq: 180, w: 900, panelH: 540, gap: 45, h: 1125, aspect: "4:5", wide: 1 };
@@ -152,6 +152,15 @@ export function stairsPrompt({ material = "wood", lowerName = "the floor below",
   ].join("\n\n");
 }
 
+/** 0.9.0 (cheaper painting, the painter benchmark): the painter's words for a flight's sheet, from the place model alone, so the benchmark
+    (bench.mjs `caseAsk`) composes exactly what `requestStairs` sends. Pure. */
+export function stairsWords(place, flight, attempt = 1) {
+  const lower = place.floors.find(f => f.id === flight.lower), upper = place.floors.find(f => f.id === flight.upper);
+  if (!lower || !upper) throw new Error(`The ${flight.id} stairs join a floor this scene doesn't have.`);
+  const piece = lower?.pieces.find(p => p.stair === flight.id && p.kind === "stairs");
+  return stairsPrompt({ material: materialOf(piece), hatch: /\bhatch\b/.test(upper?.pieces.find(p => p.stair === flight.id && p.kind === "stairwell")?.label ?? ""), lowerName: (lower.name ?? "the floor below").toLowerCase(), upperName: (upper.name ?? "the floor above").toLowerCase(), attempt });
+}
+
 /* ---------- on the asking GM's page ---------- */
 const load = src => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = () => no(new Error(`The picture ${src} couldn't be loaded.`)); i.src = src; });
 const blobOf = (c, type = "image/jpeg", q = 0.92) => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error("The browser couldn't make the picture.")), type, q));
@@ -167,21 +176,23 @@ async function shrunk(img, sh = SHEET) {
 }
 
 /** Cuts the flight's sheet from its two floors' pictures, uploads it and asks the bridge to paint it. Returns the ask's seq. */
-export async function requestStairs(scene, flightId, { size = "1K", queue = null, attempt = 1, best = null, fresh = false, sample = 1, practice = null } = {}) {
+export async function requestStairs(scene, flightId, { size = "1K", queue = null, attempt = 1, best = null, fresh = false, sample = 1, practice = null, batch = false, bench = null } = {}) {
   const st = scene.getFlag(ID, FLAG), place = st?.model, flight = place?.stairs?.find(f => f.id === flightId);
   if (!flight) throw new Error(`That scene has no flight of stairs "${flightId}".`);
   /* one ask at a time on a scene: a hand-made ask must not replace a floor or flight still being painted (review) */
   const busy = scene.getFlag(ID, "paint");
-  if ((busy?.state === "waiting" && game.time.serverTime - (busy.at ?? 0) < 15 * 60e3) || (busy?.state === "done" && busy.stairs && !busy.placed && busy.stairs !== flightId))
+  /* 0.9.0 (cheaper painting): a batch ask waits as long as it may (store.mjs `staleAfter`); a benchmark's sheet is never laid, so it holds nothing up */
+  if ((busy?.state === "waiting" && game.time.serverTime - (busy.at ?? 0) < staleAfter(busy)) || (busy?.state === "done" && busy.stairs && !busy.placed && !busy.bench && busy.stairs !== flightId))
     throw new Error("That scene is still being painted; wait for it to finish.");
   const lower = place.floors.find(f => f.id === flight.lower), upper = place.floors.find(f => f.id === flight.upper);
   if (!lower || !upper) throw new Error(`The ${flightId} stairs join a floor this scene doesn't have.`);
-  const piece = lower?.pieces.find(p => p.stair === flight.id && p.kind === "stairs");
   const cu = closeUp(flight), sh = sheetOf(flight), c = document.createElement("canvas"); c.width = sh.w; c.height = sh.h;
   const g = c.getContext("2d"); g.fillStyle = "#ffffff"; g.fillRect(0, 0, sh.w, sh.h); g.imageSmoothingQuality = "high";
   const pics = [];
   for (const [i, fl] of [[0, lower], [1, upper]]) {
-    const src = shown(scene, fl.id), img = await load(src), s = img.width / place.cols; pics.push({ floor: fl.id, src, s });
+    /* 0.9.0 (cheaper painting): a benchmark's sheet is cut from the floors' paintings as they were before any stairs were laid on them,
+       as the build's own sheet was, so its first sample is the build's stored one */
+    const src = (bench && plain(st.floors?.[fl.id]?.painted)) || shown(scene, fl.id), img = await load(src), s = img.width / place.cols; pics.push({ floor: fl.id, src, s });
     g.save(); g.beginPath(); g.rect(0, i * (sh.panelH + sh.gap), sh.w, sh.panelH); g.clip();
     g.setTransform(...toSheet(cu, s, i, sh)); g.drawImage(img, 0, 0); g.restore();
     /* the placeholder: flat, striped across the run, darker for the stairwell */
@@ -191,11 +202,18 @@ export async function requestStairs(scene, flightId, { size = "1K", queue = null
   }
   const sheet = await upload(await blobOf(c), `${scene.id}-${flight.id}-sheet-${Date.now()}.jpg`);
   const seq = Date.now();
-  const ask = { floor: flight.lower, stairs: flight.id, seq, state: "waiting", src: sheet, prompt: stairsPrompt({ material: materialOf(piece), hatch: /\bhatch\b/.test(upper?.pieces.find(p => p.stair === flight.id && p.kind === "stairwell")?.label ?? ""), lowerName: (lower.name ?? "the floor below").toLowerCase(), upperName: (upper.name ?? "the floor above").toLowerCase(), attempt }),
+  const ask = { floor: flight.lower, stairs: flight.id, seq, state: "waiting", src: sheet, prompt: stairsWords(place, flight, attempt),
     aspect: sh.aspect, size, at: game.time.serverTime, launch: game.world.lastPlayed ?? null, by: game.user.id, pics, ...(queue ? { queue } : {}),
     ...(attempt > 1 ? { attempt, ...(best ? { best } : {}) } : {}) };   /* test build 4: a sheet asked again after the painter strayed outside the placeholders */
   /* 0.9.0 (cheaper painting): the floors' asks' own way (store.mjs `sendAsk`): from the store, in practice, or by the bridge */
-  return sendAsk(scene, ask, { fresh, sample, practice });
+  return sendAsk(scene, ask, { fresh, sample, practice, batch, bench });
+}
+
+/** How far a painted sheet (`p.path`, or the picture `painted` already loaded) strays outside its placeholders against the sheet as sent
+    (`p.src`): `spillOf`'s answer. Shared by `afterStairs` and the painter benchmark (bench.mjs `afterBench`). */
+export async function sheetSpill(p, flight, painted = null) {
+  const sh = sheetOf(flight);
+  return spillOf(await shrunk(await load(p.src), sh), await shrunk(painted ?? await load(p.path), sh), sh.w / SPILL.k, sh.h / SPILL.k, sh);
 }
 
 /** On the asking GM's page, when a flight's sheet came back painted: each close-up goes back on its floor's picture, exactly where it was
@@ -203,7 +221,7 @@ export async function requestStairs(scene, flightId, { size = "1K", queue = null
 const placing = new Set();
 export async function afterStairs(scene) {
   const p = scene.getFlag(ID, "paint"), k = `${scene.id}|${p?.seq}`;
-  if (p?.state !== "done" || !p.stairs || p.placed || p.by !== game.user.id || placing.has(k)) return null;
+  if (p?.state !== "done" || !p.stairs || p.placed || p.bench || p.by !== game.user.id || placing.has(k)) return null;   /* a benchmark's sheet is never laid (bench.mjs) */
   placing.add(k);
   try {
     const st = scene.getFlag(ID, FLAG), place = st?.model, flight = place?.stairs?.find(f => f.id === p.stairs);
@@ -214,8 +232,7 @@ export async function afterStairs(scene) {
     /* test build 4: did the painter stay inside the placeholders? A sheet that strayed is asked again; the best of the tries is laid on.
        A measure that fails never holds the stairs up. */
     let now = null;
-    const sh = sheetOf(flight);
-    try { now = spillOf(await shrunk(await load(p.src), sh), await shrunk(painted, sh), sh.w / SPILL.k, sh.h / SPILL.k, sh); } catch (e) { console.warn(`${ID} | the stairs' check`, e); }
+    try { now = await sheetSpill(p, flight, painted); } catch (e) { console.warn(`${ID} | the stairs' check`, e); }
     const attempt = p.attempt ?? 1;
     /* a try that can't be measured counts as worse than an earlier one that was */
     const best = p.best && (!now || p.best.worst <= now.worst) ? p.best : now ? { path: p.path, worst: now.worst, attempt, side: worstSide(now) } : null;

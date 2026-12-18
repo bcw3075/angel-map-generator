@@ -26,6 +26,7 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 <!-- feature-index:start -->
 | Feature | Doc | Owns | Checks |
 |---|---|---|---|
+| bench | `docs/features/bench.md` | scripts/bench.mjs, tools/bench/cases.json, tools/bench/waivers.json | 9 |
 | brief | `docs/features/brief.md` | scripts/brief.mjs | 17 |
 | castle | `docs/features/castle.md` | scripts/castle.mjs | 7 |
 | check | `docs/features/check.md` | scripts/check.mjs | 12 |

@@ -1,0 +1,14 @@
+{
+ "note": "The painter benchmark's case ids (scripts/bench.mjs CASES), kept equal to them by the unit test pb-5; ledger.py checks painter.jsonl against them.",
+ "cases": [
+  "smithy-ground",
+  "house-upper",
+  "house-stairs",
+  "farm-ground",
+  "fort-keep",
+  "fort-stable",
+  "fort-guardroom",
+  "crypt",
+  "inn-roof"
+ ]
+}

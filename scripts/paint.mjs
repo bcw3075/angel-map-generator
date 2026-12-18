@@ -10,15 +10,13 @@ import { paintedDoors } from "./doors.mjs";
 import { requestStairs, afterStairs, layBest, layPhoto, TRIES, spillWords } from "./stairs.mjs";
 import { framed, BLEND, matchTone } from "./frame.mjs";
 import { YARD } from "./brief.mjs";
-import { modeOf, forBridge, recordDone, tallyOf, tallyWords, answerLeftover } from "./store.mjs";
+import { modeOf, forBridge, recordDone, tallyOf, tallyWords, answerLeftover, staleAfter } from "./store.mjs";
 import { loadCropped, judgePixels, needsRepaint, fixSpots, LIMITS, judgeLook, lookSpots, countPrompt, changedPieces, CHANGE } from "./check.mjs";
 
-const STALE_MS = 15 * 60 * 1000;   /* an ask nobody answered in 15 minutes is left alone */
-
-/** Whether an ask is past answering: older than STALE_MS on the server's clock, or from an earlier launch of the world
-    (the server's clock restarts with each launch). */
+/** Whether an ask is past answering: older than its wait (store.mjs `staleAfter`: 15 minutes, 45 for a batch ask) on the server's clock,
+    or from an earlier launch of the world (the server's clock restarts with each launch). */
 export function stale(p) {
-  return (p.launch ?? null) !== (game.world.lastPlayed ?? null) || game.time.serverTime - p.at > STALE_MS || p.at > game.time.serverTime + 60000;
+  return (p.launch ?? null) !== (game.world.lastPlayed ?? null) || game.time.serverTime - p.at > staleAfter(p) || p.at > game.time.serverTime + 60000;
 }
 
 /** The oldest waiting ask the bridge hasn't taken yet (`skip`: "sceneId|seq" keys it has), or null. Read by the bridge on its own page; writes nothing.
@@ -30,8 +28,9 @@ export function pending(skip = [], { kinds = ["paint"] } = {}) {
   const first = asks[0]; if (!first) return null;
   const { s, f, p } = first, dir = `worlds/${game.world.id}/${ID}`;
   if (f === "look") return { kind: "look", sceneId: s.id, seq: p.seq, floor: p.floor, src: p.src, painted: p.painted, prompt: p.prompt, world: game.world.id, dir };
+  /* 0.9.0 (cheaper painting): bridge 0.14.0 sends a `batch` ask through Google's Batch (half the price, about 4 minutes) */
   return { kind: "paint", sceneId: s.id, seq: p.seq, floor: p.floor, src: p.src, prompt: p.prompt, aspect: p.aspect, size: p.size, world: game.world.id, dir,
-    grant: liveGrant(), ...(p.look ? { look: p.look, lookSrc: p.lookSrc ?? p.src } : {}) };
+    grant: liveGrant(), ...(p.look ? { look: p.look, lookSrc: p.lookSrc ?? p.src } : {}), ...(p.batch ? { batch: true } : {}) };
 }
 
 /* ---------- a look on its own (0.2.0): the vision model judges a painting already made, without painting (tests, a GM's second opinion) ---------- */
@@ -83,9 +82,10 @@ export async function grantMore() {
     the same edit (`fixAsk`). 0.9.0 (V82-2, MG-4): the retry had dropped `fi` and the edit, so a site's floor started again at its first
     building and a refused repaint became a fresh painting. Exported for the unit test of its arguments (`retryArgs`). */
 export function retryArgs(p) {
-  /* 0.9.0 (cheaper painting): and its mode (fresh, sample, practice), so a resend is asked the way its build was */
+  /* 0.9.0 (cheaper painting): and its mode (fresh, sample, practice, batch, bench), so a resend is asked the way its build was */
   return p.stairs ? { stairs: p.stairs, opts: { size: p.size, queue: p.queue ?? null, attempt: p.attempt ?? 1, best: p.best ?? null, ...modeOf(p) } }
-    : { floor: p.floor, opts: { size: p.size, round: p.round ?? 1, first: p.first ?? null, bare: p.bare ?? [], queue: p.queue ?? null, fi: p.fi ?? 0, fix: p.fixAsk ?? null, ...modeOf(p) } };
+    : { floor: p.floor, opts: { size: p.size, round: p.round ?? 1, first: p.first ?? null, bare: p.bare ?? [], queue: p.queue ?? null, fi: p.fi ?? 0, fix: p.fixAsk ?? null, ...modeOf(p),
+      ...(p.bench && p.part ? { only: p.part } : {}) } };   /* a benchmark's ask is one part of a framed floor: the ground or the frame */
 }
 /** Minutes between tries while a build waits out the hourly limit. */
 export const LIMIT_WAIT_MIN = 5;
@@ -147,7 +147,8 @@ export async function answer(sceneId, seq, result = {}) {
   /* the picture first (it makes every client redraw): if that fails, the ask still waits and the bridge can answer again. A painting of a padded
      photograph doesn't fit the scene until it is cropped: the asking GM's check (afterPaint) puts the crop on instead. */
   /* 0.4.1: a flight's close-up sheet is not a floor's picture: the asking GM's page puts it back on the floors (stairs.mjs `afterStairs`) */
-  if (p.stairs) { await scene.update({ [`flags.${ID}.paint`]: { ...p, state: "done", path, ...meta, done: Date.now(), doneAt: game.time.serverTime } }); return { state: "painted" }; }
+  /* 0.9.0 (cheaper painting): nor is a benchmark's painting: a measurement, never part of a build (bench.mjs) */
+  if (p.stairs || p.bench) { await scene.update({ [`flags.${ID}.paint`]: { ...p, state: "done", path, ...meta, done: Date.now(), doneAt: game.time.serverTime } }); return { state: "painted" }; }
   const pad = scene.getFlag(ID, FLAG)?.floors?.[p.floor]?.pad, padded = !!(pad && (pad.ox || pad.oy));
   const level = levelOf(scene, p.floor);   /* 0.4.0: the floor's own level */
   /* 0.7.1: a framed floor's two parts are laid together by the asking GM's page (afterSurround, afterPaint) */
@@ -165,7 +166,7 @@ export async function expireAsks() {
     const p = s.getFlag(ID, "paint"), l = s.getFlag(ID, "look");
     if (l?.state === "waiting" && stale(l)) { await s.update({ [`flags.${ID}.look.state`]: "failed", [`flags.${ID}.look.reason`]: "No bridge answered the look in 15 minutes (looks need bridge 0.8.0 or later).", [`flags.${ID}.look.done`]: Date.now() }); n++; }
     if (p?.state !== "waiting" || !stale(p)) continue;
-    await s.update({ [`flags.${ID}.paint`]: { ...p, state: "failed", reason: "No painter answered in 15 minutes. Is the Foundry bridge running, with the painter's key on the server?", expired: true, done: Date.now() } }); n++;
+    await s.update({ [`flags.${ID}.paint`]: { ...p, state: "failed", reason: `No painter answered in ${Math.round(staleAfter(p) / 60e3)} minutes. Is the Foundry bridge running, with the painter's key on the server?`, expired: true, done: Date.now() } }); n++;
   }
   return n;
 }
@@ -179,6 +180,14 @@ export function noticePaint(scene, changed) {
   /* 0.9.0 (cheaper painting): the asking page counts it (the scene's tally, the world's paid counts) and keeps it in the store; never in the
      check's way */
   if (p.state === "done" && now.state === "done" && now.by === game.user.id) { try { recordDone(scene, now); } catch (e) { console.warn(`${ID} | counting the painting`, e); } }
+  /* 0.9.0 (cheaper painting): a benchmark's ask is a measurement, never part of a build: its own page judges it (bench.mjs `afterBench`) and
+     nothing else runs (no check, repaint, join, stairs laid, next floor or notice); a refusal for the hourly limit still waits and asks again */
+  if (now.bench) {
+    if (now.by !== game.user.id) return;
+    if (p.state === "done") import("./bench.mjs").then(b => b.afterBench(scene)).catch(e => console.warn(`${ID} | the benchmark's judging`, e));
+    else if (p.state === "failed" && now.limit === "hour") offerMore(scene, now).catch(e => ui.notifications.error(e.message));
+    return;
+  }
   if (p.state === "done" && now.stairs) {
     /* 0.4.1: a flight's close-ups came back: the asking GM's page lays them on both floors, then sends the next flight */
     if (now.by !== game.user.id) return;
@@ -234,19 +243,39 @@ export function noticePaint(scene, changed) {
 }
 
 /* ---------- the check after painting, with at most one repaint (design doc, "A check after painting") ---------- */
+/** What a painting ask is judged in: its floor, or its building's frame (0.8.0: `p.fi` names which one), seen through the frame's own
+    squares with the frame's pad (0.7.1: a framed building is judged in its frame, as any building is). Null when the floor is gone.
+    0.9.0 (cheaper painting): shared by `afterPaint` and the painter benchmark (bench.mjs). */
+export function paintView(st, p) {
+  const model = st?.model, whole = model?.floors.find(f => f.id === p.floor), fr = p.part === "frame" ? frameAt(st?.floors?.[p.floor], p.fi ?? 0) : null;
+  if (!whole) return null;
+  const view = fr ? framed(model, whole, fr.R) : null;
+  return { model, whole, fr, place: view?.place ?? model, floor: view?.floor ?? whole, pad: fr ? fr.pad : st?.floors?.[p.floor]?.pad ?? null };
+}
+/** The check's two judges of a painting's pixels `px`: the pixel check, and the vision model's look (0.2.0, bridge 0.8.0 on), which sees
+    pieces added beside listed ones and pieces moved, which the pixels can't. A look that failed, wasn't read or came from no bridge counts
+    as no look (`none` says why): it neither passes nor fails the painting. 0.9.0 (cheaper painting): shared with the painter benchmark. */
+export function judgeBoth(place, floor, px, p, pad) {
+  const j = judgePixels(place, floor, px);
+  let lk = null;
+  if (p.look?.text) { try { lk = judgeLook(place, floor, p.look.text, pad ?? padTo(place)); } catch (e) { lk = { added: [], missing: [], major: 0, error: `couldn't be read (${e.message})` }; } }
+  const looked = !!lk && !lk.error, major = looked ? lk.major : 0;
+  const none = looked ? null : lk?.error ? `the look's answer ${lk.error.replace(/^The look's answer /, "")}` : p.look?.failed ? `the look failed: ${String(p.look.failed).slice(0, 200)}` : "no look (a bridge before 0.8.0)";
+  return { j, lk, looked, major, none };
+}
+
 const checking = new Set();
 /** On the asking GM's page: crops a padded painting back to the map, judges it against the model, keeps it or asks for the one repaint,
     and after a repaint keeps the better of the two. Returns what it did, or null when it isn't this page's to do. */
 export async function afterPaint(scene) {
   const p = scene.getFlag(ID, "paint"), k = `${scene.id}|${p?.seq}`;
-  if (p?.state !== "done" || p.round == null || p.check || p.by !== game.user.id || checking.has(k)) return null;   /* asks from before 0.1.1 carry no round and aren't checked */
+  if (p?.state !== "done" || p.round == null || p.check || p.bench || p.by !== game.user.id || checking.has(k)) return null;   /* asks from before 0.1.1 carry no round and aren't checked; a benchmark's are judged by bench.mjs */
   checking.add(k);
   try {
     /* 0.8.0: a site's floor has a frame a building (frameAt): `p.fi` names which one this painting is */
-    const st = scene.getFlag(ID, FLAG), model = st?.model, whole = model?.floors.find(f => f.id === p.floor), fr = p.part === "frame" ? frameAt(st?.floors?.[p.floor], p.fi ?? 0) : null;
-    if (!whole) return null;
-    /* 0.7.1: a framed building is judged in its frame's own squares (frame.mjs), as any building is */
-    const view = fr ? framed(model, whole, fr.R) : null, place = view?.place ?? model, floor = view?.floor ?? whole, pad = fr ? fr.pad : st?.floors?.[p.floor]?.pad ?? null;
+    const st = scene.getFlag(ID, FLAG), v = paintView(st, p);
+    if (!v) return null;
+    const { model, whole, fr, place, floor, pad } = v;
     const { canvas, px, cropped } = await loadCropped(p.path, place, pad);
     let path = p.path;
     if (cropped) {
@@ -255,12 +284,7 @@ export async function afterPaint(scene) {
     }
     /* a painting checked long after it came back (its GM's page was away) is judged and kept, never repainted unasked */
     const fresh = Date.now() - (p.done ?? 0) < 3600e3;
-    const j = judgePixels(place, floor, px), round = p.round ?? 1;
-    /* 0.2.0: the vision model's look (bridge 0.8.0 on) sees pieces added beside listed ones and pieces moved, which the pixels can't */
-    let lk = null;
-    if (p.look?.text) { try { lk = judgeLook(place, floor, p.look.text, pad ?? padTo(place)); } catch (e) { lk = { added: [], missing: [], major: 0, error: `couldn't be read (${e.message})` }; } }
-    /* a look that failed, wasn't read or came from no bridge counts as no look: it neither passes nor fails the painting */
-    const looked = !!lk && !lk.error, major = looked ? lk.major : 0;
+    const { j, lk, looked, major, none } = judgeBoth(place, floor, px, p, pad), round = p.round ?? 1;
     const again = (needsRepaint(j) || major > 0) && round < 2 && fresh;
     /* after the repaint, the better of the two is kept: a counted piece weighs as much as four doubtful squares */
     const score = j.runs + 4 * major, both = looked && p.first?.looked;   /* compare by the look only when both paintings had one */
@@ -284,7 +308,7 @@ export async function afterPaint(scene) {
     const check = { round, flagged: j.flagged.length, runs: j.runs, allowed: LIMITS.allowed, likeWall: j.likeWall, squares: j.squares, path, kept: keepFirst ? "first" : "this", at: Date.now(),
       spots: j.flagged.slice(0, 40).map(q => [q.x, q.y]), score,
       look: looked ? { major, added: lk.added.map(x => ({ what: x.what, zone: x.zone, area: x.area, furniture: x.furniture, major: x.major, same: x.same, pct: x.pct, ...(x.drift ? { drift: x.drift } : {}), ...(x.piece ? { piece: x.piece, moved: !!x.moved } : {}) })), missing: lk.missing, cost: p.look.cost ?? 0 }
-        : { none: lk?.error ? `the look's answer ${lk.error.replace(/^The look's answer /, "")}` : p.look?.failed ? `the look failed: ${String(p.look.failed).slice(0, 200)}` : "no look (a bridge before 0.8.0)" },
+        : { none },
       ...(round >= 2 && p.first ? { first: p.first, compared: compared?.error ? compared : { median: compared?.median, limit: compared?.limit, changed: (compared?.pieces ?? []).filter(x => x.changed).map(x => ({ id: x.id, diff: x.diff })) }, lost: lost.map(x => x.label) } : {}) };
     /* 0.7.1: a framed building's painting is shown laid on the ground round it (joinFrame); `joined` keeps the last joined picture */
     let joined = null;
@@ -340,7 +364,7 @@ const surrounding = new Set();
     for the building in its frame. */
 export async function afterSurround(scene) {
   const p = scene.getFlag(ID, "paint"), k = `${scene.id}|${p?.seq}`;
-  if (p?.state !== "done" || p.part !== "surround" || p.by !== game.user.id || surrounding.has(k)) return null;
+  if (p?.state !== "done" || p.part !== "surround" || p.bench || p.by !== game.user.id || surrounding.has(k)) return null;
   surrounding.add(k);
   try {
     const st = scene.getFlag(ID, FLAG), fr = st?.floors?.[p.floor]?.frame;
@@ -469,6 +493,8 @@ export async function checkLeftovers() {
     /* 0.9.0 (cheaper painting, review A1): a stored or practice ask this page wrote and never answered is answered now */
     await answerLeftover(s).catch(e => console.warn(`${ID} | a stored or practice ask left waiting`, e));
     const p = s.getFlag(ID, "paint");
+    /* 0.9.0 (cheaper painting): a benchmark's ask is no build's: its run ended with the page that made it (bench.md), and nothing is laid or asked */
+    if (p?.bench) continue;
     /* 0.7.1 (review): the ground round a framed building that came back while away: kept, and the building asked for */
     if (p?.state === "done" && p.part === "surround" && p.by === game.user.id && !s.getFlag(ID, FLAG)?.floors?.[p.floor]?.frame?.surround) await afterSurround(s).catch(e => console.warn(`${ID} | the ground round the building`, e));
     if (p?.state === "done" && p.round != null && !p.check && p.by === game.user.id) await afterPaint(s).catch(e => console.warn(`${ID} | check after painting`, e));

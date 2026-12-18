@@ -5,6 +5,7 @@
   python3 tools/ledger/ledger.py brief OUT DUMP write the next review brief for a reviewer reading DUMP
   python3 tools/ledger/ledger.py md             rewrite tools/ledger/LEDGER.md (for people; never edit it by hand)
   python3 tools/ledger/ledger.py add '<json>'   add one finding line (checked first)
+  python3 tools/ledger/ledger.py add-bench '<json>'   add one painter benchmark line to painter.jsonl (checked first)
 
 See tools/ledger/README.md for the workflow."""
 import json, os, re, sys
@@ -24,6 +25,44 @@ def load():
         for n, line in enumerate(f, 1):
             if line.strip(): F.append((n, json.loads(line)))
     return R, X, F
+
+# 0.9.0 (cheaper painting): the painter benchmark's lines (painter.jsonl), one per case per run, added at the end only
+CM = ('tp', 'fp', 'tn', 'fn'); TRUTH = ('bad', 'added', 'doubled', 'moved', 'missing', 'swapped', 'spill')
+def _num(v): return isinstance(v, (int, float)) and not isinstance(v, bool)
+def _int(v): return isinstance(v, int) and not isinstance(v, bool) and v >= 0
+def _str(v): return isinstance(v, str)
+def _opt(f): return lambda v: v is None or f(v)
+def _cm(v): return isinstance(v, dict) and set(v) == set(CM) and all(_int(v[k]) for k in CM)
+def _truth(v): return isinstance(v, dict) and set(v) == set(TRUTH) and all(_num(v[k]) and v[k] >= 0 for k in TRUTH)
+BENCH = {'date': lambda v: _str(v) and re.fullmatch(r'\d{4}-\d{2}-\d{2}', v), 'build': _str, 'run': lambda v: _str(v) and v != '', 'case': _str,
+         'prompt': lambda v: _str(v) and re.fullmatch(r'[0-9a-f]{16}', v), 'model': _str, 'thinking': _opt(_str), 'batch': lambda v: isinstance(v, bool),
+         'n': lambda v: _int(v) and v > 0, 'failed': _int, 'repaint': _opt(_int), 'runsMean': _opt(_num), 'majorMean': _opt(_num),
+         'added': _opt(_int), 'doubled': _opt(_int), 'moved': _opt(_int), 'missing': _opt(_int), 'spillOver': _opt(_int), 'dollars': lambda v: _num(v) and v >= 0,
+         'labelled': _int, 'truth': _opt(_truth), 'pixel': _opt(_cm), 'look': _opt(_cm), 'note': _str}
+
+def bench_cases():
+    with open(os.path.join(ROOT, 'tools/bench/cases.json')) as f: return json.load(f)['cases']
+
+def load_bench():
+    B = []
+    with open(os.path.join(HERE, 'painter.jsonl')) as f:
+        for n, line in enumerate(f, 1):
+            if line.strip(): B.append((n, json.loads(line)))
+    return B
+
+def bench_problems(B):
+    out, cases = [], set(bench_cases())
+    for n, o in B:
+        if not isinstance(o, dict): out.append(f'painter.jsonl line {n}: not an object'); continue
+        miss, extra = set(BENCH) - set(o), set(o) - set(BENCH)
+        if miss: out.append(f'painter.jsonl line {n}: missing {sorted(miss)}')
+        if extra: out.append(f'painter.jsonl line {n}: unknown fields {sorted(extra)}')
+        for k, ok in BENCH.items():
+            if k in o and not ok(o[k]): out.append(f'painter.jsonl line {n}: {k} {json.dumps(o[k])[:60]} is not of its type')
+        if o.get('case') not in cases: out.append(f'painter.jsonl line {n}: case "{o.get("case")}" is not one of tools/bench/cases.json')
+        if _int(o.get('failed')) and _int(o.get('n')) and o['failed'] > o['n']: out.append(f'painter.jsonl line {n}: more failed than painted')
+        if _int(o.get('labelled')) and o['labelled'] > 0 and o.get('truth') is None: out.append(f'painter.jsonl line {n}: labelled but no truth')
+    return out
 
 def problems(R, X, F):
     out, ids = [], set()
@@ -96,6 +135,16 @@ def md(R, X, F):
     for k, v in R['kinds'].items(): L.append(f'| {k} | {c.get(k, 0)} | {v} |')
     L += ['', '## Rules', '', '| Rule | Kind | Guard | Level | Says |', '|---|---|---|---|---|']
     for r in R['rules']: L.append(f'| {r["id"]} | {r["kind"]} | {r["check"]["by"]} {r["check"].get("id", "")} | {r["level"]} | {r["says"]} |')
+    L += ['', '## The painter benchmark', '', 'Per case its latest line and the one before it, so a change shows (tools/ledger/painter.jsonl; README.md says how a line is added).', '']
+    B = [o for _, o in load_bench()]
+    if not B: L.append('No benchmark lines yet.')
+    else:
+        L += ['| Case | Date | Run | Prompt | Batch | n | Failed | Repaint | Runs | Major | Added | Doubled | Moved | Missing | Spill over | $ | Labelled | Pixel tp/fp/tn/fn | Look tp/fp/tn/fn |', '|' + '---|' * 19]
+        cm = lambda v: '/'.join(str(v[k]) for k in CM) if v else ''
+        dash = lambda v: '' if v is None else v
+        for c in bench_cases():
+            for o in [o for o in B if o['case'] == c][-2:][::-1]:
+                L.append(f'| {c} | {o["date"]} | {o["run"]} | {o["prompt"]} | {"yes" if o["batch"] else ""} | {o["n"]} | {o["failed"]} | {dash(o["repaint"])} | {dash(o["runsMean"])} | {dash(o["majorMean"])} | {dash(o["added"])} | {dash(o["doubled"])} | {dash(o["moved"])} | {dash(o["missing"])} | {dash(o["spillOver"])} | {o["dollars"]} | {o["labelled"]} | {cm(o["pixel"])} | {cm(o["look"])} |')
     L += ['', '## Findings not fixed', '']
     for o in Fd:
         if o['status'] != 'fixed': L.append(f'- {o["id"]} ({o["kind"]}, {o["status"]}): {o["said"][:240]}')
@@ -106,9 +155,9 @@ if __name__ == '__main__':
     cmd = sys.argv[1] if len(sys.argv) > 1 else 'check'
     R, X, F = load()
     if cmd == 'check':
-        p = problems(R, X, F)
+        B = load_bench(); p = problems(R, X, F) + bench_problems(B)
         for x in p: print(x)
-        print(f'ledger: {len(F)} findings, {len(R["rules"])} rules, {len(X["exceptions"])} exceptions, {len(p)} problems')
+        print(f'ledger: {len(F)} findings, {len(R["rules"])} rules, {len(X["exceptions"])} exceptions, {len(B)} benchmark lines, {len(p)} problems')
         sys.exit(1 if p else 0)
     elif cmd == 'brief': brief(R, X, F, sys.argv[2], sys.argv[3])
     elif cmd == 'md': md(R, X, F)
@@ -121,4 +170,9 @@ if __name__ == '__main__':
             open(os.path.join(HERE, 'findings.jsonl'), 'w').write('\n'.join(lines) + '\n')
             print('\n'.join(p)); print('not added'); sys.exit(1)
         print('added', o.get('id'))
+    elif cmd == 'add-bench':
+        o = json.loads(sys.argv[2]); p = bench_problems([(len(load_bench()) + 1, o)])
+        if p: print('\n'.join(p)); print('not added'); sys.exit(1)
+        with open(os.path.join(HERE, 'painter.jsonl'), 'a') as f: f.write(json.dumps(o, ensure_ascii=False) + '\n')
+        print('added', o['case'], o['run'])
     else: print(__doc__); sys.exit(2)

@@ -12,6 +12,7 @@ import { requestStairs, afterStairs } from "./stairs.mjs";
 import { pending, answer, noticePaint, showPhoto, expireAsks, afterPaint, checkLeftovers, grantMore, liveGrant, requestLook, lookAnswer, paintNext } from "./paint.mjs";
 import { judgePixels, bareSquares, judgeLook } from "./check.mjs";
 import { askKey, storeGet, estimate, STATS0 } from "./store.mjs";
+import { CASE_IDS, setup as benchSetup, run as benchRun, status as benchStatus, sheet as benchSheet, scoreRun, summary as benchSummary, lines as benchLines } from "./bench.mjs";
 import { registerClock, syncClock, syncAll, calendarNow, momentFor } from "./lighting.mjs";
 import { lightNow } from "./clock.mjs";
 import { STANDS, surveySheet, pickSpot, landAt, standWords } from "./stand.mjs";
@@ -212,6 +213,8 @@ Hooks.once("ready", () => {
       store: { key: s => { const p = (typeof s === "string" ? game.scenes.get(s) : s)?.getFlag(ID, "paint"); return p ? askKey(p, { sample: p.sample ?? 1, practice: !!p.practice }) : Promise.resolve(null); },
         get: storeGet, stats: () => game.settings.get(ID, "paintStats"), tally: s => (typeof s === "string" ? game.scenes.get(s) : s)?.getFlag(ID, FLAG)?.tally ?? null }
     },
+    /* 0.9.0 (cheaper painting): the painter benchmark (bench.mjs): fixed cases painted n times each, the checks' verdicts per sample */
+    bench: { cases: CASE_IDS, setup: benchSetup, run: benchRun, status: benchStatus, sheet: benchSheet, score: (labels, run = null) => scoreRun(labels, run), summary: (run = null) => benchSummary(run), lines: benchLines },
     place: id => game.scenes.get(id)?.getFlag(ID, FLAG) ?? null,
     /* 0.6.0: what a built place's furniture does in a fight, floor by floor (fight.mjs): which pieces block, which slow, the cover each gives */
     fight: { of: fightOf, read: id => { const m = game.scenes.get(id)?.getFlag(ID, FLAG)?.model; return m ? Object.fromEntries(m.floors.map(f => [f.id, fightSummary(f, { cols: m.cols, rows: m.rows })])) : null; } },

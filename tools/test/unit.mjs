@@ -22,7 +22,10 @@ import { ENTRANCES, COLD_LIGHT, wayDown } from "../../scripts/crypt.mjs";
 import { frameOf, framesOf, frameAt, framed, yardOnly, isYard, surroundPrompt, FRAME_SHARE, ROCK_MARGIN, matchTone } from "../../scripts/frame.mjs";
 import { GAP, SITE_MARGIN, SITES, sitePaths } from "../../scripts/site.mjs";
 import { CASTLES, CURTAIN_T, GATE_CLEAR, cullingFloors } from "../../scripts/castle.mjs";
-import { retryArgs, pending } from "../../scripts/paint.mjs";
+import { retryArgs, pending, stale } from "../../scripts/paint.mjs";
+import { CASES, CASE_IDS, benchPlace, resolveCase, caseAsk, askText, promptHash, summarise, score, lookKinds, ledgerLine, stableJson, sameModel, verdictWords } from "../../scripts/bench.mjs";
+import { requestPaint } from "../../scripts/writer.mjs";
+import { STALE_MS, BATCH_STALE_MS } from "../../scripts/store.mjs";
 import { STORE_REV, keyOf, storeName, validEntry, storePut, estimate, START, STATS0, modeOf, modeFields, forBridge, tallyAdd, statsAdd, entryOf, tallyWords } from "../../scripts/store.mjs";
 import { paintCount } from "../../scripts/frame.mjs";
 import { SHEET2, sheetOf } from "../../scripts/stairs.mjs";
@@ -1977,7 +1980,7 @@ t("rs-4 a resend keeps the mode; the bridge is never handed a stored or practice
   const a = retryArgs({ floor: "ground", size: "1K", fresh: true, sample: 2, practice: true, seq: 1 });
   assert.equal(a.opts.fresh, true); assert.equal(a.opts.sample, 2); assert.equal(a.opts.practice, true);
   const s = retryArgs({ stairs: "st", attempt: 2, size: "1K", practice: true }); assert.deepEqual([s.opts.fresh, s.opts.sample, s.opts.practice], [false, 1, true]);
-  assert.deepEqual(modeOf({}), { fresh: false, sample: 1, practice: false }); assert.deepEqual(modeFields(modeOf({})), {}, "a plain paid ask carries no mode fields");
+  assert.deepEqual(modeOf({}), { fresh: false, sample: 1, practice: false, batch: false, bench: null }); assert.deepEqual(modeFields(modeOf({})), {}, "a plain paid ask carries no mode fields");
   assert.deepEqual(modeFields({ fresh: true, sample: 3, practice: true }), { fresh: true, sample: 3, practice: true });
   assert.ok(forBridge({}) && !forBridge({ from: "store" }) && !forBridge({ practice: true }));
   /* pending() on a fake page: the oldest waiting paint ask the bridge may take */
@@ -1999,6 +2002,140 @@ t("rs-4 a resend keeps the mode; the bridge is never handed a stored or practice
   /* review A7: each size keeps its own price once it has 20 pictures; a size with too few starts from its starting price, not the other's */
   let big = null; for (let i = 0; i < 20; i++) big = statsAdd(big, { look: "count", round: 1, cost: 0.07, size: "2K" });
   assert.ok(Math.abs(estimate({ checked: 0, plain: 1, flights: 0, least: 1, most: 1 }, big, "2K").price - 0.07) < 1e-9); assert.equal(estimate({ checked: 0, plain: 1, flights: 0, least: 1, most: 1 }, big, "1K").price, START.price["1K"]);
+});
+
+/* ---------- 0.9.0 (cheaper painting): the painter benchmark (bench.mjs) ---------- */
+/* each case's prompt and look hashed (SHA-256, first 16 hex) from the real requestPaint on a scene laid out as a painted build, and the
+   stairs' words as requestStairs composed them, BEFORE the composer (writer.mjs `askWords`, stairs.mjs `stairsWords`) was taken out of them:
+   the refactor must leave every byte as it was. From now on pb-gate guards them. */
+const PINNED = { "smithy-ground": ["ddc7f8c8a628a3ee", "fc442c0ff712aba1"], "house-upper": ["9e6482fa6d68c8f8", "af0ca6bf075f1d55"], "house-stairs": ["747cc868e2637ae0", null], "farm-ground": ["6478c804dbbf3a5d", null],
+  "fort-keep": ["ae3eed65c52bf8e8", "8bc5eeda2830fa6b"], "fort-stable": ["8b83530cb7f57ab3", "9705b3b0e1d84da7"], "fort-guardroom": ["a33bb51c4e814749", "84fb48438db29354"], "crypt": ["f9e78afdb3728fa5", "543a5d5136090c98"], "inn-roof": ["abff3083b3e62ea4", null] };
+const benchAsks = (() => { const m = new Map(); return id => { if (!m.has(id)) { const c = CASES.find(x => x.id === id), place = benchPlace(c.brief); m.set(id, { c, place, a: caseAsk(place, c) }); } return m.get(id); }; })();
+await ta("pb-1 all nine cases resolve on today's code and compose an ask: a look exactly for the checked asks, none for the ground, a roof or a flight", async () => {
+  assert.equal(CASES.length, 9); assert.equal(new Set(CASE_IDS).size, 9);
+  const plainCase = new Set(["farm-ground", "inn-roof", "house-stairs"]);
+  for (const id of CASE_IDS) { const { c, place, a } = benchAsks(id);
+    assert.ok(a.prompt.length > 200, `${id}: a prompt`); assert.ok(a.prompt.length <= PROMPT_MAX, `${id}: inside what the bridge takes`);
+    assert.equal(!!a.look, !plainCase.has(id), `${id}: the look`);
+    assert.match(a.aspect, /^\d+:\d+$/);
+    if (c.flight) assert.ok(place.stairs.some(f => f.id === a.flight)); else assert.ok(place.floors.some(f => f.id === a.floor), id);
+    if (c.frame) { const R = framesOf(place, place.floors.find(f => f.id === a.floor))[a.fi]; assert.ok(R, id); assert.ok(c.frame(R, place, place.floors.find(f => f.id === a.floor)), id); }
+    assert.equal(place.yard?.season ?? "summer", "summer", `${id}: the season fixed, not the game clock's`); }
+  const fort = benchAsks("fort-keep"), keepR = framesOf(fort.place, fort.place.floors[0])[fort.a.fi];
+  assert.equal(keepR.bld, "keep"); assert.equal(benchAsks("fort-stable").a.floor, "ground"); assert.notEqual(benchAsks("fort-stable").a.fi, fort.a.fi);
+  /* the guardroom is on the keep's ground floor (fort-keep's frame), so its case is the keep's next floor up */
+  assert.ok(fort.place.floors[0].rooms.some(r => r.purpose === "guardroom" && r.bld === "keep")); assert.equal(benchAsks("fort-guardroom").a.floor, "upper");
+  assert.equal(benchAsks("farm-ground").a.only, "surround"); assert.equal(benchAsks("smithy-ground").a.fi, null); assert.equal(benchAsks("house-stairs").a.flight, "stair-upper");
+  assert.ok(framesOf(benchAsks("inn-roof").place, benchAsks("inn-roof").place.floors[1])[benchAsks("inn-roof").a.fi].roof);
+  /* a layout that no longer has what a case names says so in words, never points at another building */
+  const q = JSON.parse(JSON.stringify(fort.place)); q.buildings = q.buildings.filter(b => b.id !== "stable"); for (const f of q.floors) { f.rooms = f.rooms.filter(r => r.bld !== "stable"); f.pieces = f.pieces.filter(p => p.bld !== "stable"); }
+  assert.throws(() => resolveCase(q, CASES.find(x => x.id === "fort-stable")), /fort-stable finds 0 frames on the ground floor.*layout changed/);
+  assert.throws(() => resolveCase({ ...benchAsks("house-stairs").place, stairs: [] }, CASES.find(x => x.id === "house-stairs")), /finds 0 flights/);
+});
+await ta("pb-1 the composer gives every case's words byte for byte as before the refactor (the pinned hashes)", async () => {
+  for (const id of CASE_IDS) { const { a } = benchAsks(id);
+    assert.equal(await promptHash(a.prompt), PINNED[id][0], `${id}: the prompt`); assert.equal(a.look ? await promptHash(a.look) : null, PINNED[id][1], `${id}: the look`); }
+  assert.equal(await promptHash("abc"), "ba7816bf8f01cfea", "SHA-256, the first 16 hex characters");
+  assert.equal(askText({ prompt: "p" }), '["p",""]');
+});
+t("pb-2 summarise and score: hand-made samples with a failed, an unlabelled and a stairs one", () => {
+  const look = (major, added = [], missing = []) => ({ major, added, missing });
+  const S = [
+    { case: "x", sample: 1, runs: 4, repaint: true, cost: 0.034, lookCost: 0.01, look: look(3, [{ major: true }, { major: true, second: true }, { major: true, moved: true }, { major: false }], [{ major: true, moved: true }, { major: true, moved: false }, { major: false }]) },
+    { case: "x", sample: 2, runs: 0, repaint: false, cost: 0, lookCost: 0, reused: true, look: look(0) },
+    { case: "x", sample: 3, runs: 1, repaint: false, cost: 0.034, lookCost: 0, look: { none: "the look failed" } },
+    { case: "x", sample: 4, failed: "No painter answered in 15 minutes." }
+  ];
+  assert.deepEqual(lookKinds(S[0].look), { added: 1, doubled: 1, moved: 1, missing: 1 });
+  const s = summarise(S);
+  assert.deepEqual(s, { n: 4, failed: 1, repaint: 1, runsMean: 1.67, majorMean: 1.5, added: 1, doubled: 1, moved: 1, missing: 1, spillMean: null, spillOver: null, dollars: 0.078 });
+  const st = summarise([{ case: "y", sample: 1, spill: { worst: 14, limit: 12, over: true }, cost: 0.034 }, { case: "y", sample: 2, spill: { worst: 6, limit: 12, over: false }, cost: 0.034 }]);
+  assert.equal(st.spillOver, 1); assert.equal(st.spillMean, 10); assert.equal(st.repaint, null); assert.equal(st.added, null);
+  assert.deepEqual(summarise([{ case: "g", sample: 1, plain: true, cost: 0.034 }]).repaint, null, "the ground has no pixel check");
+  const labels = { "x/1": { bad: true, added: 1, doubled: 1, moved: 1, missing: 1 }, "x/2": { bad: false }, "x/3": { bad: true, swapped: true }, "x/4": { bad: true }, "y/1": { bad: true, spill: true }, "y/2": { bad: true, spill: true } };
+  const sc = score(S, labels);
+  assert.equal(sc.labelled, 3); assert.equal(sc.unlabelled, 0);
+  assert.deepEqual(sc.pixel, { tp: 1, fp: 0, tn: 1, fn: 1 }); assert.deepEqual(sc.look, { tp: 1, fp: 0, tn: 1, fn: 0 }, "a sample with no look isn't the look's");
+  assert.deepEqual(sc.truth, { bad: 0.67, spill: 0, added: 0.33, doubled: 0.33, moved: 0.33, missing: 0.33, swapped: 0.33 });
+  const s2 = score([...S, { case: "x", sample: 5, runs: 9, repaint: true }], {}); assert.equal(s2.labelled, 0); assert.equal(s2.unlabelled, 4); assert.equal(s2.pixel, null); assert.equal(s2.truth, null);
+  /* stairs: the spill over the limit is the pixel side's verdict */
+  assert.deepEqual(score([{ case: "y", sample: 1, spill: { worst: 14, limit: 12, over: true } }, { case: "y", sample: 2, spill: { worst: 6, limit: 12, over: false } }], labels).pixel, { tp: 1, fp: 0, tn: 0, fn: 1 });
+  /* the ledger line: every field ledger.py checks, in its type */
+  const L = ledgerLine("fort-stable", S.map(x => ({ ...x, promptHash: "0123456789abcdef", model: "m" })), { date: "2026-12-18", build: "0.9.0", run: "r1", batch: true, labels });
+  assert.deepEqual(Object.keys(L), ["date", "build", "run", "case", "prompt", "model", "thinking", "batch", "n", "failed", "repaint", "runsMean", "majorMean", "added", "doubled", "moved", "missing", "spillOver", "dollars", "labelled", "truth", "pixel", "look", "note"]);
+  assert.equal(L.prompt, "0123456789abcdef"); assert.equal(L.labelled, 3); assert.deepEqual(Object.keys(L.truth), ["bad", "added", "doubled", "moved", "missing", "swapped", "spill"]); assert.equal(L.thinking, null);
+  assert.equal(ledgerLine("fort-stable", S, { date: "d", build: "b", run: "r" }).truth, null);
+  assert.equal(verdictWords(S[0]), "#1 · runs 4 REPAINT · look 3 major REPAINT"); assert.equal(verdictWords(S[3]), "#4 failed");
+  assert.ok(sameModel({ a: 1, b: { c: [1, 2], d: undefined } }, { b: { c: [1, 2] }, a: 1 }) && !sameModel({ a: 1 }, { a: 2 }) && !sameModel(null, {}));
+  assert.equal(stableJson({ b: 1, a: 2 }), '{"a":2,"b":1}');
+});
+await ta("pb-3 batch and bench ride every ask of a chain; a bench ask counts in no rate; a batch ask waits 45 minutes", async () => {
+  const bench = { case: "fort-keep", run: "r1" };
+  assert.deepEqual(modeOf({ batch: true, bench, sample: 3 }), { fresh: false, sample: 3, practice: false, batch: true, bench });
+  assert.deepEqual(modeFields({ batch: true, bench }), { batch: true, bench }); assert.deepEqual(modeFields({ batch: false, bench: null }), {});
+  const a = retryArgs({ floor: "ground", part: "frame", fi: 2, size: "1K", batch: true, bench, sample: 2, seq: 1 });
+  assert.equal(a.opts.batch, true); assert.deepEqual(a.opts.bench, bench); assert.equal(a.opts.sample, 2); assert.equal(a.opts.only, "frame"); assert.equal(a.opts.fi, 2);
+  assert.equal(retryArgs({ floor: "ground", part: "surround", bench }).opts.only, "surround"); assert.equal(retryArgs({ floor: "ground", part: "surround" }).opts.only, undefined, "a build's own resend asks as it always did");
+  assert.deepEqual(retryArgs({ stairs: "s", batch: true, bench }).opts.bench, bench);
+  assert.deepEqual(statsAdd(null, { look: "count", round: 1, cost: 0.034, bench }), STATS0, "a benchmark's sample is in no rate");
+  assert.deepEqual(tallyAdd(null, { cost: 0.034, bench }).paid, 1, "but the scene's tally counts it");
+  assert.equal(stageOf({ state: "done", bench, check: { bench: true } }, { server: 0, local: 0 }).text, "A painter benchmark sample, judged.", "the panel never calls a sample a build's checked painting");
+  const was = globalThis.game;
+  try {
+    globalThis.game = { world: { lastPlayed: "L" }, time: { serverTime: 100 * 60e3 } };
+    const at = m => 100 * 60e3 - m * 60e3;
+    assert.equal(STALE_MS, 15 * 60e3); assert.equal(BATCH_STALE_MS, 45 * 60e3);
+    assert.ok(!stale({ at: at(14), launch: "L" }) && stale({ at: at(16), launch: "L" }), "a plain ask: 15 minutes");
+    assert.ok(!stale({ at: at(16), launch: "L", batch: true }) && !stale({ at: at(44), launch: "L", batch: true }) && stale({ at: at(46), launch: "L", batch: true }), "a batch ask: 45 minutes");
+    assert.ok(stale({ at: at(1), launch: "other", batch: true }), "an earlier launch's ask is stale whatever it is");
+    /* requestPaint on a fake fort laid out as a build: a bench ask asks one part alone, carrying bench and batch; a build's first ask is the ground */
+    const { place } = benchAsks("fort-keep"), floors = {};
+    for (const f of place.floors) { const Rs = framesOf(place, f); floors[f.id] = { photo: "p.jpg", pad: padTo(place) };
+      if (Rs.length) { const list = Rs.map(R => ({ R, photo: `f-${R.bld}.jpg`, pad: padTo(framed(place, forPainter(f), R).place) })); floors[f.id].frame = { ...list[0], list, around: "a.jpg", aroundPad: padTo(place) }; } }
+    const st = { model: place, floors }; let ask = null, writes = 0;
+    const scene = { getFlag: (_, k) => (k === "place" ? st : null), update: async u => { writes++; ask = u["flags.angel-map-generator.paint"]; } };
+    globalThis.game = { settings: { get: () => "paid" }, time: { serverTime: 1 }, world: { lastPlayed: "L", id: "w" }, user: { id: "u" } };
+    const wf = globalThis.fetch, wfo = globalThis.foundry, ww = console.warn;
+    globalThis.fetch = async () => { throw new Error("offline"); }; globalThis.foundry = { data: { operators: { ForcedReplacement: { create: v => v } } } }; console.warn = () => {};
+    try {
+      const stable = framesOf(place, place.floors[0]).findIndex(R => R.bld === "stable");
+      await requestPaint(scene, "ground", { fi: stable, bench, batch: true, sample: 2 });
+      assert.equal(ask.part, "frame"); assert.equal(ask.fi, stable); assert.equal(ask.src, "f-stable.jpg"); assert.deepEqual(ask.bench, bench); assert.equal(ask.batch, true); assert.equal(ask.sample, 2); assert.ok(ask.look);
+      assert.equal(await promptHash(ask.prompt), PINNED["fort-stable"][0], "the live ask's words are the case's");
+      await requestPaint(scene, "ground", { only: "surround", bench }); assert.equal(ask.part, "surround"); assert.equal(ask.src, "a.jpg"); assert.ok(!ask.look); assert.equal(ask.batch, undefined);
+      await requestPaint(scene, "ground", { fi: 0 }); assert.equal(ask.part, "surround", "without bench, the build's order: the ground first"); assert.equal(ask.bench, undefined);
+      await assert.rejects(requestPaint(scene, "ground", { fi: stable }), /aren't painted and joined yet/, "without bench, a later frame waits for the ones before it");
+      await assert.rejects(requestPaint({ getFlag: (_, k) => (k === "place" ? { model: benchAsks("smithy-ground").place, floors: { ground: { photo: "p", pad: padTo(benchAsks("smithy-ground").place) } } } : null), update: async () => {} }, "ground", { only: "surround", bench }), /no frames/);
+      assert.equal(writes, 3, "a bench ask writes only its ask (no ground taken over)");
+    } finally { globalThis.fetch = wf; globalThis.foundry = wfo; console.warn = ww; }
+  } finally { globalThis.game = was; }
+});
+t("pb-4 pending hands the bridge a batch ask's batch, and still withholds stored and practice asks", () => {
+  const ask = (seq, x = {}) => ({ state: "waiting", seq, at: 1000 + seq, launch: "L", src: `s${seq}`, prompt: "p", ...x });
+  const scene = (id, p) => ({ id, getFlag: (_, f) => (f === "paint" ? p : null) });
+  const was = globalThis.game;
+  globalThis.game = { world: { id: "w", lastPlayed: "L" }, time: { serverTime: 5000 }, settings: { get: () => ({}) },
+    scenes: { contents: [scene("a", ask(1, { from: "store", batch: true })), scene("b", ask(2, { practice: true, batch: true })), scene("c", ask(3, { batch: true, bench: { case: "crypt", run: "r" } })), scene("d", ask(4))] } };
+  try {
+    const p = pending(); assert.equal(p.sceneId, "c"); assert.equal(p.batch, true); assert.equal(p.bench, undefined, "the bridge needs no bench");
+    assert.equal(pending(["c|3"]).sceneId, "d"); assert.equal("batch" in pending(["c|3"]), false, "a plain ask carries no batch");
+    globalThis.game.scenes.contents.splice(2); assert.equal(pending(), null, "stored and practice asks, batch or not, are never the bridge's");
+  } finally { globalThis.game = was; }
+});
+t("pb-5 tools/bench/cases.json lists exactly the cases' ids", () => {
+  assert.deepEqual(JSON.parse(readFileSync(new URL("../bench/cases.json", import.meta.url), "utf8")).cases, CASE_IDS);
+});
+await ta("pb-gate a benchmark case's words are the ones its latest benchmark line measured, or a waiver says why not", async () => {
+  const lines = readFileSync(new URL("../ledger/painter.jsonl", import.meta.url), "utf8").split("\n").filter(l => l.trim()).map(l => JSON.parse(l));
+  const waivers = JSON.parse(readFileSync(new URL("../bench/waivers.json", import.meta.url), "utf8"));
+  if (!lines.length) { console.log("pb-gate: no benchmark lines yet, nothing to hold"); return; }
+  for (const id of CASE_IDS) {
+    const mine = lines.filter(l => l.case === id); if (!mine.length) continue;
+    const now = await promptHash(askText(benchAsks(id).a)), last = mine[mine.length - 1];
+    if (now === last.prompt) continue;
+    const w = waivers.find(x => x.case === id && x.prompt === now && String(x.reason ?? "").trim());
+    assert.ok(w, `The painter's words for ${id} changed since its last benchmark line: run the benchmark for that case (api.bench.run({ cases: ["${id}"] })) and add its line, or add a waiver with the reason. (Words now ${now}, last line ${last.prompt}.)`);
+  }
 });
 
 console.log(`unit: ${n} passed`);
