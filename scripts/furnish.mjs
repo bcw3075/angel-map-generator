@@ -260,7 +260,9 @@ export const PURPOSES = {
     ],
     fill: [
       { kind: "barrel", label: "a small cask of wine", w: 0.7, h: 0.7, z: 2.5, color: "#5e3a26" },
-      { kind: "crate", label: "a crate of bottles packed in straw", w: 0.8, h: 0.8, z: 2, color: "#8a6a44" }
+      { kind: "crate", label: "a crate of bottles packed in straw", w: 0.8, h: 0.8, z: 2, color: "#8a6a44" },
+      /* its walls lined with racks, not left bare (the dead-space rule) */
+      { kind: "rack", label: "a wine rack of dusty bottles", w: 1.4, h: 0.5, z: 5, color: "#5b4129", at: "wall" }
     ]
   },
   coalcellar: {
@@ -273,7 +275,8 @@ export const PURPOSES = {
     ],
     fill: [
       { kind: "sack", label: "a sack of charcoal", w: 0.8, h: 0.7, z: 2, color: "#4a4038" },
-      { kind: "basket", label: "a basket of coal", w: 0.7, h: 0.7, z: 1.5, color: "#3a3028" }
+      { kind: "basket", label: "a basket of coal", w: 0.7, h: 0.7, z: 1.5, color: "#3a3028" },
+      { kind: "coal", label: "a heap of coal against the wall", w: 1.6, h: 1, z: 1.2, color: "#1e1c1a", at: "wall" }
     ]
   },
   /* 0.7.0, crypts (crypt.mjs): stone rooms of the dead. The state's words (tended, abandoned, defiled) are laid on afterwards by crypt.mjs
