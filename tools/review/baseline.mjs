@@ -1,0 +1,67 @@
+/* The identity sweep (castles part 2, slice A): a stable hash of every place a brief gives, so a change meant for one kind can be shown to
+   leave every other kind byte for byte the same. Builds each brief with brief.mjs `placeFromBrief` (the unit tests' own entry) over every
+   kind, size, means, a lived-in, an abandoned and a ruined condition, seeds 1 and 2, a house's, smithy's and shop's floor choices, a mill's
+   power and a crypt's ways in; hashes the place's JSON, each floor's painter prompt and frames, and the castle's culling floors.
+   A castle gets a second hash, its ward: everything on the ground that is not the keep's (the lean-tos, the gate, the wall stair, the
+   dressing, the paths), so the fort's ward is shown unchanged while its keep grows.
+     node tools/review/baseline.mjs write FILE   writes the hashes
+     node tools/review/baseline.mjs check FILE   compares with FILE; prints each brief that differs, exits 1 when any non-castle place does
+*/
+import { createHash } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import { placeFromBrief, BUILDINGS, SIZES, MEANS } from "../../scripts/brief.mjs";
+import { ENTRANCES } from "../../scripts/crypt.mjs";
+import { paintPrompt, forPainter } from "../../scripts/place.mjs";
+import { framesOf } from "../../scripts/frame.mjs";
+import { cullingFloors } from "../../scripts/castle.mjs";
+
+const sha = s => createHash("sha256").update(s).digest("hex").slice(0, 24);
+
+/** Every brief of the sweep. */
+export function briefs() {
+  const out = [];
+  for (const kind of Object.keys(BUILDINGS)) for (const size of Object.keys(SIZES)) for (const means of Object.keys(MEANS)) for (const seed of [1, 2]) {
+    const conds = BUILDINGS[kind].crypt ? ["tended", "defiled", "abandoned"] : ["kept", "abandoned", "crumbling"];
+    const floors = ["house", "smithy", "shop"].includes(kind) ? [{ upper: 0 }, { upper: 1, cellar: true }, { upper: 2, cellar: true }] : [{}];
+    const extra = BUILDINGS[kind].power ? [{ power: "water" }, { power: "wind" }] : BUILDINGS[kind].crypt ? Object.keys(ENTRANCES).map(entrance => ({ entrance })) : [{}];
+    for (const condition of conds) for (const fl of floors) for (const ex of extra) out.push({ kind, size, means, condition, seed, ...fl, ...ex });
+  }
+  return out;
+}
+
+/** The ward of a castle: the ground floor's rooms, walls, openings, pieces and lights that are not the keep's, the buildings' boxes but the
+    keep's floors, and the paths. */
+export function wardOf(p) {
+  const g = p.floors.find(f => f.id === "ground"), notKeep = x => x.bld !== "keep";
+  return { rooms: g.rooms.filter(notKeep), walls: g.walls.filter(notKeep), openings: g.openings.filter(notKeep), pieces: g.pieces.filter(notKeep), lights: g.lights.filter(notKeep),
+    buildings: p.buildings.map(b => ({ id: b.id, box: b.box })), paths: p.yard.paths, castle: p.castle };
+}
+
+/** One brief's hashes: { place, prompts, ward? } or { error }. */
+export function hashOf(b) {
+  let p;
+  try { p = placeFromBrief(b); } catch (e) { return { error: String(e.message) }; }
+  const prompts = p.floors.map(f => { try { const fr = framesOf(p, f); return `${paintPrompt(p, forPainter(f))}|${JSON.stringify(fr)}`; } catch (e) { return `error ${e.message}`; } }).join("\n");
+  const out = { place: sha(JSON.stringify(p)), prompts: sha(prompts) };
+  if (p.castle) { out.ward = sha(JSON.stringify(wardOf(p))); out.culling = sha(JSON.stringify(cullingFloors(p))); }
+  return out;
+}
+
+const keyOf = b => JSON.stringify(b);
+const [mode, file] = process.argv.slice(2);
+if (mode === "write" || mode === "check") {
+  const t0 = Date.now(), all = {};
+  for (const b of briefs()) all[keyOf(b)] = hashOf(b);
+  if (mode === "write") { writeFileSync(file, `${JSON.stringify(all, null, 0).replace(/\},"/g, "},\n\"")}\n`); console.log(`${Object.keys(all).length} briefs written in ${((Date.now() - t0) / 1000).toFixed(0)} s`); }
+  else {
+    const old = JSON.parse(readFileSync(file, "utf8")); let bad = 0, castles = 0, wards = 0, same = 0;
+    for (const [k, h] of Object.entries(all)) {
+      const o = old[k], b = JSON.parse(k);
+      if (!o) { console.log(`new brief ${k}`); bad++; continue; }
+      if (b.kind === "castle") { castles++; if (o.ward !== h.ward || o.error !== h.error) { wards++; console.log(`castle ward differs: ${k}`); } continue; }
+      if (o.place !== h.place || o.prompts !== h.prompts || o.error !== h.error) { bad++; console.log(`differs: ${k}`); } else same++;
+    }
+    console.log(`${same} non-castle places identical, ${bad} differ; ${castles} castles, ${wards} wards differ (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+    process.exit(bad || wards ? 1 : 0);
+  }
+}
