@@ -1550,9 +1550,11 @@ PURPOSES.towerguard = {
 };
 /* the fighting room at the walk's level, a way through between its doors onto the walk: its bench and rack placed by the shell
    (castle.mjs `wayPieces`), clear of the line between the doors */
-PURPOSES.towerwalk = { anchor: [TW_BENCH], groups: [], storage: [TW_RACK], fill: [] };
-PURPOSES.gatewalkw = { anchor: [{ ...TW_BENCH, id: "gw-w-bench" }], groups: [], storage: [{ ...TW_RACK, id: "gw-w-rack" }], fill: [] };
-PURPOSES.gatewalke = { anchor: [{ ...TW_BENCH, id: "gw-e-bench" }], groups: [], storage: [{ ...TW_RACK, id: "gw-e-rack" }], fill: [] };
+/* (Fable review 26, C1-2: and a barrel of bolts, placed by the shell too) */
+const TW_BOLTS = { id: "tw-bolts", kind: "barrel", label: "a barrel of crossbow bolts", at: "wall", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" };
+PURPOSES.towerwalk = { anchor: [TW_BENCH], groups: [], storage: [TW_RACK, TW_BOLTS], fill: [] };
+PURPOSES.gatewalkw = { anchor: [{ ...TW_BENCH, id: "gw-w-bench" }], groups: [], storage: [{ ...TW_RACK, id: "gw-w-rack" }, { ...TW_BOLTS, id: "gw-w-bolts" }], fill: [] };
+PURPOSES.gatewalke = { anchor: [{ ...TW_BENCH, id: "gw-e-bench" }], groups: [], storage: [{ ...TW_RACK, id: "gw-e-rack" }, { ...TW_BOLTS, id: "gw-e-bolts" }], fill: [] };
 /* its open roof behind the parapet: a brazier (lit when lived in), a crate of bolts against the parapet, the stair's turret */
 PURPOSES.towertop = {
   anchor: [{ id: "tt-brazier", kind: "brazier", label: "an iron brazier on the tower's roof", at: "free", w: 0.8, h: 0.8, z: 3, color: "#2e3033", want: { middle: true }, glow: "#ff8a20", light: { kind: "hearth", bright: 10, dim: 20, color: "#ff9a40", at: "mouth" } }],
@@ -1560,27 +1562,30 @@ PURPOSES.towertop = {
   storage: [{ id: "tt-bolts", kind: "crate", label: "a crate of crossbow bolts against the parapet", at: "wall", w: 0.8, h: 0.8, z: 2, color: "#8a6a44" }],
   fill: []
 };
-/* the gatehouse: its guardroom on the ground (the gate's watch: a rack of spears, a bench, a table and stool by its door, a lantern), the
+/* the gatehouse: its guardroom on the ground (the gate's watch: a rack of spears, its table with a bench, a barrel of bolts, a lantern), the
    porter's lodge (his cot, his table and stool, a chest, the gate's keys on a peg), the great castle's arms store behind the lodge */
 PURPOSES.gateguard = {
+  /* Fable review 26 (C1-1): the table with its bench, the rack and the bolts are placed by the shell (castle.mjs `guardPieces`) clear of the
+     way from the ward door to the spiral; required at every size; nothing else stands on the floor (a filler could block that way) */
   anchor: [{ id: "gg-rack", kind: "rack", label: "a rack of spears and halberds", at: "wall", w: 1.4, h: 0.4, z: 6, color: "#5b4129", want: { door: "away" } }],
-  groups: [{ id: "gg-lantern", ...SCONCE, label: "the gate watch's lantern hung on an iron bracket on the wall", want: { door: "near" }, optional: true }],
+  groups: [{ id: "gg-lantern", ...SCONCE, label: "the gate watch's lantern hung on an iron bracket on the wall", want: { door: "near" } }],
   storage: [
-    { id: "gg-bench", kind: "bench", label: "a plain bench along the wall for the gate's watch", at: "wall", w: 1.6, h: 0.5, z: 1.8, color: "#8a5e38" },
-    { id: "gg-bolts", kind: "barrel", label: "a barrel of crossbow bolts", at: "corner", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", optional: true },
-    { id: "gg-table", kind: "table", label: "a small table with a dice cup and a jug, for the gate's watch", at: "wall", w: 1.2, h: 0.8, z: 2.5, color: "#8a5e38", optional: true, want: { near: ["door", 3] } },
-    { id: "gg-stool", kind: "stool", label: "a three-legged stool", at: "wall", w: 0.5, h: 0.5, z: 1.5, color: "#6e4a2c", optional: true, want: { near: ["gg-table", 1] } },
+    { id: "gg-table", kind: "table", label: "the gate watch's table", at: "wall", w: 1.3, h: 0.8, z: 2.5, color: "#8a5e38" },
+    { id: "gg-bench", kind: "bench", label: "a bench at the gate watch's table", at: "wall", w: 1.2, h: 0.45, z: 1.8, color: "#8a5e38" },
+    { id: "gg-bolts", kind: "barrel", label: "a barrel of crossbow bolts", at: "corner", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" },
     { id: "gg-pegs", kind: "pegs", label: "pegs hung with the watch's cloaks and a horn", at: "hung", w: 1.4, h: 0.2, z: 5, color: "#4f5a3a", optional: true }
   ],
-  fill: [{ kind: "pegs", label: "pegs hung with the watch's cloaks and a horn", w: 1.4, h: 0.2, z: 5, color: "#4f5a3a", at: "hung", once: true }, { kind: "crate", label: "a crate of torches and lantern oil", w: 0.8, h: 0.8, z: 2, color: "#8a6a44", once: true }, { kind: "stool", label: "a three-legged stool", w: 0.5, h: 0.5, z: 1.5, color: "#6e4a2c", once: true }]
+  fill: []
 };
 PURPOSES.porter = {
   anchor: [{ id: "porter-cot", kind: "bed", label: "the porter's narrow cot with a wool blanket", at: "wall", w: 1, h: 2, z: 1.8, color: "#bfb08a", head: "wall", want: { door: "away" } }],
   groups: [{ id: "porter-keys", kind: "pegs", label: "the gate's great keys hung on a peg by the door, with the porter's cloak", at: "hung", w: 1, h: 0.2, z: 5, color: "#4f5a3a", want: { near: ["door", 1.5] } },
-    { id: "porter-lantern", ...SCONCE, label: "the porter's lantern hung on an iron bracket on the wall", optional: true }],
+    { id: "porter-lantern", ...SCONCE, label: "the porter's lantern hung on an iron bracket on the wall", optional: true },
+    /* Fable review 26 (C1-1): his small table (his stool goes by it) */
+    { id: "porter-table", kind: "desk", label: "the porter's small table with a candle stub and his tally sticks", at: "wall", w: 1, h: 0.7, z: 2.5, color: "#8a5e38" }],
   storage: [
     { id: "porter-chest", kind: "chest", label: "the porter's chest", at: "wall", w: 1, h: 0.6, z: 2, color: "#5e3e22" },
-    { id: "porter-stool", kind: "stool", label: "the porter's stool", at: "wall", w: 0.5, h: 0.5, z: 1.5, color: "#6e4a2c" }
+    { id: "porter-stool", kind: "stool", label: "the porter's stool", at: "wall", w: 0.5, h: 0.5, z: 1.5, color: "#6e4a2c", want: { near: ["porter-table", 1] } }
   ],
   fill: [{ kind: "barrel", label: "a water barrel", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", once: true }, { kind: "bench", label: "a bench by the wall for those waiting at the gate", w: 1.4, h: 0.5, z: 1.8, color: "#8a5e38", at: "wall", once: true },
     { kind: "crate", label: "a crate of torches and lantern oil", w: 0.8, h: 0.8, z: 2, color: "#8a6a44", once: true }]

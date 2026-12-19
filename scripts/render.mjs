@@ -181,13 +181,17 @@ export function drawTop(p, g, W, H, n, extra = {}) {
     case "urn": { g.clearRect(0, 0, W, H); disc(W / 2, H / 2, W / 2, shade(col, 0.9)); disc(W / 2, H / 2, W * 0.25, "#2a2622"); break; }
     case "bones": { g.clearRect(0, 0, W, H); for (let i = 0; i < 9; i++) { const x0 = W * r(), y0 = H * r(), a = r() * Math.PI; line(x0, y0, x0 + Math.cos(a) * n * 0.35, y0 + Math.sin(a) * n * 0.35, "#e2dac4", n * 0.06); } disc(W * 0.7, H * 0.4, n * 0.13, "#e8e0cc"); break; }
     /* castles part 2 (slice C): a murder hole's iron grate (a dark hole under a lattice of bars), the portcullis winch (a drum on its frame
-       with capstan bars) and the cauldron over its fire pit */
+       with capstan bars) and the cauldron over its brazier */
     case "grate": { rect(0, 0, W, H, "#141414"); const m = Math.max(2, Math.round(W / (n * 0.2))), k = Math.max(2, Math.round(H / (n * 0.2)));
       for (let i = 0; i <= m; i++) line((W * i) / m, 0, (W * i) / m, H, "#5d6064", n * 0.05); for (let i = 0; i <= k; i++) line(0, (H * i) / k, W, (H * i) / k, "#5d6064", n * 0.05); border("#3a3a3c", n * 0.06); break; }
     case "winch": { const alongX = W >= H; rect(0, 0, W, H, shade(col, 0.7)); alongX ? rect(W * 0.1, H * 0.2, W * 0.8, H * 0.6, shade(col, 1.15)) : rect(W * 0.2, H * 0.1, W * 0.6, H * 0.8, shade(col, 1.15));
       for (let i = 1; i < 8; i++) alongX ? line(W * (0.1 + 0.1 * i), H * 0.2, W * (0.1 + 0.1 * i), H * 0.8, shade(col, 0.8), n * 0.03) : line(W * 0.2, H * (0.1 + 0.1 * i), W * 0.8, H * (0.1 + 0.1 * i), shade(col, 0.8), n * 0.03);
       alongX ? line(W * 0.05, H / 2, W * 0.95, H / 2, "#3a3a3c", n * 0.08) : line(W / 2, H * 0.05, W / 2, H * 0.95, "#3a3a3c", n * 0.08); break; }
-    case "cauldron": { g.clearRect(0, 0, W, H); disc(W / 2, H / 2, W / 2, "#4a3a2a"); disc(W / 2, H / 2, W * 0.4, "#1e1f21"); disc(W / 2, H / 2, W * 0.3, p.lit === false ? "#2a2826" : "#3a3020"); break; }
+    /* castles part 2 (Fable review 26, C1-3: no fire pit on an upper floor): the cauldron on an iron trivet over a brazier, its coals showing
+       round the pot's rim (cold ash when not lit) */
+    case "cauldron": { g.clearRect(0, 0, W, H); disc(W / 2, H / 2, W / 2, "#2e3033"); disc(W / 2, H / 2, W * 0.45, p.lit === false ? "#3a3632" : "#c8743a");
+      for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + i * 2 * Math.PI / 3; line(W / 2, H / 2, W / 2 + Math.cos(a) * W * 0.47, H / 2 + Math.sin(a) * H * 0.47, "#3a3a3c", n * 0.05); }
+      disc(W / 2, H / 2, W * 0.35, "#1e1f21"); disc(W / 2, H / 2, W * 0.26, p.lit === false ? "#2a2826" : "#3a3020"); break; }
     case "brazier": { g.clearRect(0, 0, W, H); disc(W / 2, H / 2, W / 2, "#2e3033"); disc(W / 2, H / 2, W * 0.34, p.lit === false ? "#3a3632" : "#c8743a"); break; }
     case "pew": { grain(long); border(); line(0, long ? H * 0.2 : 0, long ? W : W * 0.2, long ? H * 0.2 : H, shade(col, 0.55), n * 0.08); break; }
     case "ossuary": { rect(0, 0, W, H, "#5b4129"); for (let i = 0; i < 12; i++) disc(W * (0.08 + r() * 0.84), H * (0.2 + r() * 0.6), Math.min(W, H) * 0.25, r() > .7 ? "#e8e0cc" : "#d6ccb2"); break; }

@@ -520,7 +520,7 @@ export function cullingFloors(place) {
 export const TOWER = 5;
 /** The gatehouse by size: its width and depth in squares and each flank's width (medium: one square out, the wall's two, two in; large: two
     gate towers of five by six, two out, two in). */
-export const GATEHOUSE = { medium: { w: 8, h: 5, flank: 3, out: 1 }, large: { w: 12, h: 6, flank: 5, out: 2 } };
+export const GATEHOUSE = { medium: { w: 10, h: 5, flank: 4, out: 1 }, large: { w: 12, h: 6, flank: 5, out: 2 } };
 /** A portcullis and the gate's leaves by means, for the fight (Pathfinder's numbers for a door and a portcullis: lifting one is Athletics
     DC 20 of wood, 30 of iron, climbing its bars DC 10; wood Hardness 10 and 40 HP, a reinforced wooden gate Hardness 15 and 60 HP, iron
     Hardness 18 and 72 HP). A comfortable castle's are iron-bound oak, a grand one's iron. */
@@ -611,7 +611,23 @@ function wayPieces(B, ins, S, slits, prefix) {
   };
   put({ id: `${prefix}-rack`, kind: "rack", label: "a rack of spears and crossbows", w: 1.4, h: 0.4, z: 6, color: "#5b4129" }, true);
   put({ id: `${prefix}-bench`, kind: "bench", label: "a plain bench along the wall for the watch", w: 1.6, h: 0.5, z: 1.8, color: "#8a5e38" }, false);
+  /* Fable review 26 (C1-2): the bolts for the crossbows the room fights with, against a wall clear of the way through */
+  put({ id: `${prefix}-bolts`, kind: "barrel", label: "a barrel of crossbow bolts", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" }, false);
   return out.map(({ zone, ...p }) => p);
+}
+/** Fable review 26 (C1-1: the medium gate guardroom held no table and no seat, its guards had nowhere to sit): the gate guardroom's
+    pieces, placed by the shell so the way from its ward door (its north-west square) down to the spiral in its south-west corner stays clear
+    (the guardroom laid out on the west of the passage; `mirrorShell` turns it): the watch's table against the passage wall with its bench
+    beside it, the rack of spears against the ward wall beside the door, the barrel of bolts in the corner by the passage wall. `W` the
+    guardroom's box. The kit's steps of the same ids stand for them (furnish.mjs `gateguard`). */
+function guardPieces(W, lived) {
+  const ex = W.x + W.w;
+  return [
+    { id: "gg-table", kind: "table", label: lived ? "the gate watch's table with a dice cup and a jug, against the passage wall" : "the gate watch's table, grey with dust, against the passage wall", x: r3(ex - 0.85), y: r3(W.y + 1.6), w: 0.8, h: 1.3, z: 2.5, color: "#8a5e38", face: "w", keep: true },
+    { id: "gg-bench", kind: "bench", label: "a bench at the gate watch's table", x: r3(ex - 1.45), y: r3(W.y + 1.65), w: 0.45, h: 1.2, z: 1.8, color: "#8a5e38", face: "e", part: "gg-table", keep: true },
+    { id: "gg-rack", kind: "rack", label: "a rack of spears and halberds", x: r3(W.x + 1.1), y: r3(W.y + 0.05), w: 1.4, h: 0.4, z: 6, color: "#5b4129", face: "s", keep: true },
+    { id: "gg-bolts", kind: "barrel", label: "a barrel of crossbow bolts", x: r3(ex - 0.85), y: r3(W.y + W.h - 0.85), w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", keep: true }
+  ];
 }
 /** A shell moved by whole squares (to build in a frame of its own and furnish it there). */
 const shiftShell = (sh, dx, dy) => ({ ...sh, stairs: sh.stairs.map(s => ({ ...s, x: s.x + dx, y: s.y + dy })), floors: sh.floors.map(f => ({ ...f,
@@ -671,15 +687,18 @@ function gatehouseShell(GH, gx, { size, yi1, east }, brief) {
     { kind: "door", ...unitOp("h", GH.y, GH.x + GH.w - 1), label: "the door of the porter's lodge, from the ward" },
     ...(large ? [{ kind: "door", ...unitOp("h", GH.y + 3, E.x + 1), label: "the door between the porter's lodge and the arms store" }] : [])];
   const g = lvl("ground", 0, gRooms, gWalls, gOpen, "yard");
+  g.pieces.push(...guardPieces(W, lived));
   /* the first storey: the winch room, slits in the front face (none with a spiral behind it), at large in the gate towers' outward sides */
-  const front = [W, E].map(F => slitIn({ o: "h", l: yOut, t0: F.x, t1: F.x + F.w, B0: F.x, B1: F.x + F.w }, GH, sp)).filter(Boolean);
+  /* (Fable review 26: and one over the passage itself, so the winch room shoots down on whoever stands at the leaves; the ten-wide medium
+     winch room's front wall was bare for four squares without it) */
+  const front = [W, P, E].map(F => slitIn({ o: "h", l: yOut, t0: F.x, t1: F.x + F.w, B0: F.x, B1: F.x + F.w }, GH, sp)).filter(Boolean);
   const stubs = outwardRuns(GH, { x: -1e4, y: -1e4, w: 2e4, h: yOut - D.out + 1e4 }).filter(r => r.o === "v").map(r => slitIn(r, GH, sp)).filter(Boolean);
   const u = lvl("upper", 10, [room("upper-winch", "winchroom", large ? "winchroomL" : "winchroom", "public", "the winch room over the gate passage", GH)], sides(GH, "outer"), [...front, ...stubs].map(o => ({ ...o })), "below");
   const winch = (id, y, which) => ({ id, kind: "winch", label: `the portcullis winch${which}: a great wooden drum on a frame, its chains running down through a slot in the floor`, x: gx - 0.3, y: r3(y), w: 2.6, h: 0.8, z: 4, color: "#6e4a2c", keep: true });
   const rowA = GH.y + (large ? 2 : 1);
   u.pieces.push(winch("winch", yOut - 1.95, large ? " of the outer portcullis" : ""), ...(large ? [winch("winch-2", GH.y + 0.1, " of the inner portcullis")] : []),
     ...[0, 1].map(i => ({ id: `grate-${i + 1}`, kind: "grate", label: "a murder hole: an iron grate in the floor over the gate passage", x: gx + 0.1, y: rowA + i + 0.1, w: 1.8, h: 0.8, z: 0.1, color: "#3a3a3c", keep: true })),
-    { id: "cauldron", kind: "cauldron", label: "an iron cauldron on a trivet over a fire pit, for boiling water or pitch to pour down the murder holes", x: gx - 0.95, y: rowA + 0.5, w: 0.9, h: 0.9, z: 3, color: "#2e3033", keep: true },
+    { id: "cauldron", kind: "cauldron", label: lived ? "an iron cauldron on an iron trivet over a brazier of glowing coals, for boiling water or pitch to pour down the murder holes" : "a rusted iron cauldron on an iron trivet over a cold brazier, by the murder holes", x: gx - 0.95, y: rowA + 0.5, w: 0.9, h: 0.9, z: 3, color: "#2e3033", lit: lived, keep: true },
     { id: "stones", kind: "rubble", label: "a pile of round stones to drop through the murder holes", x: gx + 2.1, y: rowA + 0.5, w: 1.0, h: 0.9, z: 1.5, color: "#8a847a", keep: true });
   /* the walk's level */
   const braz = (id, x, y) => ({ id, kind: "brazier", label: lived ? "an iron brazier on the gatehouse's platform, burning" : "a rusted iron brazier on the gatehouse's platform, cold and full of old ash", x: r3(x), y: r3(y), w: 0.6, h: 0.6, z: 3, color: "#2e3033", lit: lived, keep: true });

@@ -584,12 +584,14 @@
    "kind": "K3",
    "says": "A room's shape and size fit its use: no room a corridor for one bed, no room a hall round one table; a room the watch stands in seats the watch and holds its arms against the walls.",
    "check": {
-    "by": "eye"
+    "by": "unit",
+    "id": "cs-31"
    },
-   "level": "warn",
-   "stage": "seen-once",
+   "level": "fail",
+   "stage": "automated",
    "taught": [
-    "A1-2"
+    "A1-2",
+    "R26-C1-1"
    ]
   },
   {
@@ -597,12 +599,14 @@
    "kind": "K7",
    "says": "A fighting platform keeps its stores where the defenders use them: stones and bolts against the parapet on the side facing the approach, its middle clear but for the beacon.",
    "check": {
-    "by": "eye"
+    "by": "unit",
+    "id": "cs-31"
    },
-   "level": "warn",
-   "stage": "seen-once",
+   "level": "fail",
+   "stage": "automated",
    "taught": [
-    "A1-4"
+    "A1-4",
+    "R26-C1-2"
    ]
   },
   {
@@ -681,6 +685,19 @@
    "stage": "seen-once",
    "taught": [
     "B1-5"
+   ]
+  },
+  {
+   "id": "R-fire-off-floor",
+   "kind": "K8",
+   "says": "An open fire above the ground floor burns in a brazier, a hearth or a stove, never in a fire pit in the floor; a cauldron heated up there stands on an iron trivet over a brazier, and is said so.",
+   "check": {
+    "by": "eye"
+   },
+   "level": "warn",
+   "stage": "seen-once",
+   "taught": [
+    "R26-C1-3"
    ]
   }
  ]
