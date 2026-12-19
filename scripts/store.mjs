@@ -114,7 +114,11 @@ export async function sendAsk(scene, ask, { fresh = false, sample = 1, practice 
      benchmark's record and its gate (bench.mjs, `pb-gate`) read the hash from here */
   try { ask.words = (await sha(JSON.stringify([String(ask.prompt ?? ""), String(ask.look ?? "")]))).slice(0, 16); } catch (e) { console.warn(`${ID} | the ask's words`, e); }
   /* a stored painting with no look is no answer to an ask that wants one (paid mode), or the check would judge it "no look" for the store's sake */
-  if (key && !fresh) { hit = await storeGet(key, prac); if (hit && !hit.look && ask.look && !prac) hit = null; }
+  /* castles part 2, slice D (a roof painted once): the painting this page is still putting in the store is waited for first, so a roof
+     asked again on the next level finds the one just painted; and a fresh build takes what it painted itself (stored since its queue's
+     `rev`, the build's start on this page's clock), never what was there before it */
+  const since = fresh && ask.queue ? parseInt(ask.queue, 36) : null;
+  if (key && (!fresh || since)) { await storeIdle(); hit = await storeGet(key, prac); if (hit && !hit.look && ask.look && !prac) hit = null; if (hit && fresh && !(+hit.at >= since)) hit = null; }
   if (hit) ask.from = "store";
   /* the mask the bridge sends with the picture: made only when the bridge will paint it (no store hit, not practice); exactly the sent
      picture's size (the rectangles were measured on it) */

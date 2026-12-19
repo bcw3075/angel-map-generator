@@ -28,7 +28,7 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 |---|---|---|---|
 | bench | `docs/features/bench.md` | scripts/bench.mjs, tools/bench/cases.json, tools/bench/waivers.json | 9 |
 | brief | `docs/features/brief.md` | scripts/brief.mjs | 17 |
-| castle | `docs/features/castle.md` | scripts/castle.mjs, tools/review/baseline.mjs, tools/review/baseline-before-castles-a.json, tools/review/baseline-before-castles-b.json, tools/review/baseline-before-castles-c.json, tools/review/shots.mjs | 30 |
+| castle | `docs/features/castle.md` | scripts/castle.mjs, tools/review/baseline.mjs, tools/review/baseline-before-castles-a.json, tools/review/baseline-before-castles-b.json, tools/review/baseline-before-castles-c.json, tools/review/shots.mjs | 34 |
 | check | `docs/features/check.md` | scripts/check.mjs | 12 |
 | clock | `docs/features/clock.md` | scripts/clock.mjs, scripts/lighting.mjs | 8 |
 | crypt | `docs/features/crypt.md` | scripts/crypt.mjs | 9 |
@@ -40,7 +40,7 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | furnish | `docs/features/furnish.md` | scripts/furnish.mjs | 5 |
 | mask | `docs/features/mask.md` | scripts/mask.mjs | 14 |
 | module | `docs/features/module.md` | scripts/main.mjs, scripts/ids.mjs, module.json, tools/test/unit.mjs, tools/setup/calendar-off.js | 4 |
-| paint | `docs/features/paint.md` | scripts/paint.mjs | 6 |
+| paint | `docs/features/paint.md` | scripts/paint.mjs | 7 |
 | place | `docs/features/place.md` | scripts/place.mjs, scripts/catalog.mjs | 13 |
 | progress | `docs/features/progress.md` | scripts/progress.mjs | 4 |
 | render | `docs/features/render.md` | scripts/render.mjs, scripts/vendor/three.mjs, tools/test/render.mjs, tools/build-three.sh, tools/three-entry.mjs | 5 |

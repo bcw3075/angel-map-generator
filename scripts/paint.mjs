@@ -8,7 +8,7 @@ import { padTo, roomAt } from "./place.mjs";
 import { settle } from "./progress.mjs";
 import { paintedDoors } from "./doors.mjs";
 import { requestStairs, afterStairs, layBest, layPhoto, TRIES, spillWords } from "./stairs.mjs";
-import { framed, BLEND, matchTone } from "./frame.mjs";
+import { framed, BLEND, matchTone, roofHome } from "./frame.mjs";
 import { YARD } from "./brief.mjs";
 import { modeOf, forBridge, recordDone, tallyOf, tallyWords, answerLeftover, staleAfter } from "./store.mjs";
 import { containAnswer, lookOfHeld, MASK_MODEL } from "./mask.mjs";
@@ -364,7 +364,8 @@ export async function afterPaint(scene) {
     /* 0.7.1: a framed building's painting is shown laid on the ground round it (joinFrame); `joined` keeps the last joined picture */
     let joined = null;
     const level = levelOf(scene, p.floor), show = async f => {
-      if (fr) { joined = await joinFrame(scene, model, fr, f, p.seq, { tight: (!!model.site || !!fr.R?.up) && whole.outside === "below" }); const src = `${joined.path}?v=${p.seq}`; await level.update({ background: { ...level.toObject().background, src } }); return; }
+      /* castles part 2, slice D: a roof painted for a level nearer it is laid darker by the storeys it lies further down here (frame.mjs `roofHome`) */
+      if (fr) { const home = roofHome(model, whole, fr.R); joined = await joinFrame(scene, model, fr, f, p.seq, { tight: (!!model.site || !!fr.R?.up) && whole.outside === "below", dim: home?.storeys ? { f: home.dim, box: home.here } : null }); const src = `${joined.path}?v=${p.seq}`; await level.update({ background: { ...level.toObject().background, src } }); return; }
       const src = f === p.path ? `${f}?v=${p.seq}` : f; if (level.background?.src !== src) await level.update({ background: { ...level.toObject().background, src } }); };
     const doors = j.likeWall ? ` ${j.likeWall} door or window square(s) look like solid wall.` : "";
     /* this painting (cropped) goes on the level now, so the map is right whatever happens to a repaint */
@@ -429,7 +430,7 @@ export async function afterSurround(scene) {
 
 /** Lays a framed building's painting (`src`, cropped to the frame) on the ground round it, at the frame's exact squares, its edges blended
     into the ground over BLEND squares (none along the map's own edge). Uploads it; returns `{ canvas, path }`. */
-export async function joinFrame(scene, model, fr, src, seq, { tight = false } = {}) {
+export async function joinFrame(scene, model, fr, src, seq, { tight = false, dim = null } = {}) {
   const load = u => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = () => no(new Error(`The picture ${u} couldn't be loaded.`)); i.src = u; });
   if (!fr.surround) throw new Error("The ground round the building isn't painted yet.");
   const [ground, inner] = await Promise.all([load(fr.surround), load(src)]);
@@ -465,6 +466,9 @@ export async function joinFrame(scene, model, fr, src, seq, { tight = false } = 
   m.filter = `blur(${Math.max(1, b)}px)`; m.fillStyle = "#000"; m.fillRect(x0, y0, x1 - x0, y1 - y0);
   l.globalCompositeOperation = "destination-in"; l.drawImage(mask, 0, 0);
   g.drawImage(layer, 0, 0);
+  /* castles part 2, slice D (a roof painted once): the darkening by storeys below, laid here instead of asked of the painter: the roof's own
+     box multiplied by `dim.f` (frame.mjs `ROOF_DIM` a storey), its sharp edge the eaves; the ground round it stays the ground's */
+  if (dim?.f < 1 && dim.box) { const v = Math.round(255 * dim.f); g.save(); g.globalCompositeOperation = "multiply"; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(dim.box.x * s, dim.box.y * s, dim.box.w * s, dim.box.h * s); g.restore(); }
   const blob = await new Promise((ok, no) => c.toBlob(bl => bl ? ok(bl) : no(new Error("The browser couldn't make the picture.")), "image/jpeg", 0.92));
   return { canvas: c, path: await upload(blob, `${scene.id}-framed-${seq}-${Date.now().toString(36)}.jpg`) };
 }

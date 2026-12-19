@@ -48,7 +48,11 @@ The painter's door: the bridge paints a floor's photograph with Rhea's Google ke
 ## How it works, 0.8.0
 On a site's upper floor `joinFrame` keeps only the building (or roof) and half a square round it from the frame's painting (`tight`), so the yard stays the ground floor's own. **A site is painted a frame at a time** (0.8.0): after a frame's check settles, `afterPaint` asks the next frame of the same floor (`fi + 1`), laid on the last join (`frame.base`); only after the last frame do the doors and the next floor follow. A join that fails keeps the last good picture as the next frame's base, and `requestPaint` refuses a later frame with no base, so one bad join never drops the buildings after it. `joinFrame` on a site draws the ground at the frames' own sharpness (up to 4,096 pixels across), so a building isn't blurred by being joined onto a big map.
 
+## How it works, castles part 2 (slice D)
+`afterPaint` lays a roof frame's painting with `joinFrame`'s `dim` when the roof lies further down on this level than on the level it was painted for (frame.mjs `roofHome`): after the frame is blended in, the roof's own box on this level is multiplied by `dim.f`, its sharp edge the eaves; the ground round it stays the ground's. A roof answered from the store is laid exactly as a painted one.
+
 ## Checks
+- (pa-7) {unit} The whole queue of a medium castle, walked in Node by the real writer, paint and stairs code with a fake Foundry and a painter that answers at once (practice, way contain): every level asked in order and shown with a picture, every frame asked, each flight asked in turn and laid, the queue gone at the end, the top level's roofs answered from the store, nothing paid and no error notice.
 - (pa-6) {live} A building with floors built with Paint ticked: after the ground floor's check the next floor is asked by itself, and so on to the last; each painting lands on its own level only.
 - (pa-4) {live} With the bridge's painter not answering, an ask turns failed with words after 15 minutes and the GM sees the notice.
 - (pa-1) {live} A build with Paint ticked comes back painted within a minute: the level shows the painting, the flag says done with the model and cost, and Angel's page shows the notice.

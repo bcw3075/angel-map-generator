@@ -28,13 +28,14 @@ import { CASES, CASE_IDS, benchPlace, resolveCase, caseAsk, askText, promptHash,
 import { requestPaint } from "../../scripts/writer.mjs";
 import { STALE_MS, BATCH_STALE_MS } from "../../scripts/store.mjs";
 import { STORE_REV, keyOf, storeName, validEntry, storePut, estimate, START, STATS0, modeOf, modeFields, forBridge, tallyAdd, statsAdd, entryOf, tallyWords } from "../../scripts/store.mjs";
-import { paintCount } from "../../scripts/frame.mjs";
+import { paintCount, roofHome, askOf, ROOF_DIM } from "../../scripts/frame.mjs";
+import { askWords } from "../../scripts/writer.mjs";
 import { SHEET2, sheetOf } from "../../scripts/stairs.mjs";
 import { stubSquares } from "../../scripts/fight.mjs";
 import { CONDITIONS as BCONDS } from "../../scripts/brief.mjs";
 import { placeFromBrief, spoiled, shellFromBrief, briefProblems, wallsOf, normalBrief, BUILDINGS as BKINDS, SIZES as BSIZES, MEANS as BMEANS, ROOMS as BROOMS, HIDDEN as BHIDDEN, WORKS as BWORKS } from "../../scripts/brief.mjs";
 import { WAYS, MASK_MODEL, GROW, SHEET_MARGIN, clampRects, rectsOfSpots, rectsOfSheet, maskWeights, containPixels, checkWay, heldLook, lookOfHeld } from "../../scripts/mask.mjs";
-import { REPAINT_FOR, wantsRepaint, repaintKinds, fixOf, keepsFirst, afterPaint } from "../../scripts/paint.mjs";
+import { REPAINT_FOR, wantsRepaint, repaintKinds, fixOf, keepsFirst, afterPaint, noticePaint } from "../../scripts/paint.mjs";
 import { afterStairs } from "../../scripts/stairs.mjs";
 import { askKey, maskFields } from "../../scripts/store.mjs";
 import { fixJobs, recordWantsFix, fixNumbers, fixSummary, fixWords } from "../../scripts/bench.mjs";
@@ -2477,7 +2478,7 @@ t("rs-2 one fix, one frame: changing one building's indoor piece changes only th
     }
   }
 });
-t("rs-3 the estimate starts from the starting rates and takes the world's own once there are enough; paintCount keeps least and most", () => {
+t("rs-3 the estimate starts from the starting rates and takes the world's own once there are enough; paintCount keeps least and most (a roof on several levels counted once)", () => {
   const count = { checked: 4, plain: 2, flights: 2, least: 8, most: 16 };
   const e0 = estimate(count, {}, "1K");
   assert.equal(e0.pictures, Math.round(4 * (1 + START.repaint) + 2 + 2 * START.tries)); assert.equal(e0.measured, false);
@@ -2490,8 +2491,10 @@ t("rs-3 the estimate starts from the starting rates and takes the world's own on
     const st = (q.stairs ?? []).filter(s => !s.spiral).length; return { least: least + st, most: most + 3 * st }; };   /* castles part 2: a spiral has no sheet */
   const house = placeFromBrief({ kind: "house", size: "medium", means: "humble", seed: 1, upper: 1 }), farm = placeFromBrief({ kind: "farm", size: "medium", means: "humble", seed: 1, upper: 1 }), fort = placeFromBrief(normalBrief({ kind: "castle", size: "small", seed: 1 }));
   assert.ok(house.stairs?.length, "the house has stairs");
-  for (const q of [house, farm, fort]) { const c = paintCount(q), o = old(q);
-    assert.equal(c.least, o.least, q.name); assert.equal(c.most, o.most, q.name);
+  /* (castles part 2, slice D: a roof shown on several levels is counted once, `askOf`) */
+  const repeats = q => { const seen = new Set(); let d = 0; for (const f of q.floors) for (const R of framesOf(q, f)) { const k = askOf(q, f, R); if (!k) continue; if (seen.has(k)) d++; else seen.add(k); } return d; };
+  for (const q of [house, farm, fort]) { const c = paintCount(q), o = old(q), d = repeats(q);
+    assert.equal(c.least, o.least - d, q.name); assert.equal(c.most, o.most - 2 * d, q.name);
     assert.equal(c.checked + c.plain + c.flights, c.least, `${q.name}: every first ask counted once`); assert.equal(c.flights, (q.stairs ?? []).filter(s => !s.spiral).length); }
   assert.ok(paintCount(farm).plain >= 1, "a farm's ground is plain");
 });
@@ -2911,5 +2914,127 @@ await ta("mk-11 a contained ask's raw answer is never judged or laid before it i
     assert.throws(() => checkWay("sideways"), /plain, contain, mask/); assert.equal(checkWay("mask"), "mask");
     await assert.rejects(requestPaint(scene, "ground", { way: "sideways" }), /plain, contain, mask/);
   } finally { globalThis.game = was; globalThis.fetch = wf; globalThis.foundry = wfo; globalThis.Image = wi; console.info = wl; console.warn = ww; }
+});
+/* ---------- castles part 2, slice D: the painting changes (a roof painted once, the walk's level, the count) ---------- */
+await ta("cs-32 (castles part 2, D) a roof is painted once: every roof frame that shows on two or more levels sends the very same ask from each (the photograph's place, the words, the shape, so the store's key), paintCount counts it once, and it is laid a storey darker for each storey further down", async () => {
+  const keyOfAsk = (q, f, R) => { const v = framed(q, forPainter(f), R), pad = padTo(v.place), w = askWords(q, f.id, { R, pad });
+    return { view: JSON.stringify(v), prompt: w.prompt, look: w.look, pad, key: keyOf({ bytes: new TextEncoder().encode(JSON.stringify(v)), prompt: w.prompt, look: w.look ?? "", aspect: pad.aspect, size: "1K" }) }; };
+  const cases = [{ kind: "castle", size: "medium", means: "comfortable", condition: "kept", seed: 1 }, { kind: "castle", size: "large", means: "grand", condition: "worn", seed: 2 }, { kind: "castle", size: "small", means: "humble", seed: 3 },
+    { kind: "farm", size: "medium", means: "comfortable", seed: 1 }, { kind: "inn", size: "large", means: "comfortable", seed: 1 }];
+  let shared = 0;
+  for (const b of cases) {
+    const p = placeFromBrief(b), groups = new Map();
+    for (const f of p.floors) for (const R of framesOf(p, f)) { const k = askOf(p, f, R); if (!k) { assert.ok(!R.roof || R.flat, `${b.kind}: a roof frame with no ask of its own`); continue; } (groups.get(k) ?? groups.set(k, []).get(k)).push({ f, R }); }
+    let dups = 0;
+    for (const [k, L] of groups) {
+      const asks = await Promise.all(L.map(async ({ f, R }) => { const a = keyOfAsk(p, f, R); return { ...a, key: await a.key, f, R }; }));
+      for (const a of asks.slice(1)) { assert.equal(a.view, asks[0].view, `${b.kind} ${k}: the same photograph's place on the ${a.f.id}`); assert.equal(a.prompt, asks[0].prompt, `${b.kind} ${k}: the same words`); assert.equal(a.key, asks[0].key, `${b.kind} ${k}: the same key`); }
+      assert.equal(asks[0].look, null, "a roof carries no look"); assert.doesNotMatch(asks[0].prompt, /storeys down/, `${b.kind} ${k}: no words of how far down`);
+      /* the darkening: none on the level it is painted from, ROOF_DIM a storey further down */
+      for (const a of asks) { const h = roofHome(p, a.f, a.R), here = a.f.roofs.find(r => r.bld === a.R.bld && !r.flat); assert.equal(h.storeys, (here.below ?? 1) - (h.roof.below ?? 1)); assert.ok(Math.abs(h.dim - Math.pow(ROOF_DIM, h.storeys)) < 1e-12); }
+      assert.equal(roofHome(p, asks[0].f, asks[0].R).floor.id, [...asks].sort((x, y) => x.f.elev - y.f.elev)[0].f.id, `${b.kind} ${k}: painted from the lowest level it shows on`);
+      dups += L.length - 1; if (L.length > 1) shared++;
+    }
+    /* counted once: the count before slice D, less each repeat */
+    let least = 0, most = 0; for (const f of p.floors) { const Rs = framesOf(p, f), ground = Rs.length && (f.outside ?? "yard") !== "below" ? 1 : 0, k = Rs.length || 1; least += k + ground; most += 2 * k + ground; }
+    const st = (p.stairs ?? []).filter(s => !s.spiral).length, c = paintCount(p);
+    assert.equal(c.least, least + st - dups, `${b.kind} ${b.size}`); assert.equal(c.most, most + 3 * st - 2 * dups, `${b.kind} ${b.size}`); assert.equal(c.checked + c.plain + c.flights, c.least);
+    if (b.kind === "castle" && b.size !== "small") assert.ok(dups >= 6, `${b.size}: the ward's roofs shown on the first storey and the walk's level`);
+  }
+  assert.ok(shared >= 6);
+  /* a roof's frame is the roof alone: no yard piece, no other building's flight, never grown round a piece */
+  const m = placeFromBrief(cases[0]), top = m.floors.find(f => f.id === "top");
+  for (const R of framesOf(m, top).filter(R => R.roof)) { const v = framed(m, forPainter(top), R); assert.ok(v.floor.pieces.every(q => q.roofStack), R.bld); assert.deepEqual(v.floor.rooms, []); assert.ok(!(v.floor.later ?? []).length);
+    const r = top.roofs.find(q => q.bld === R.bld); assert.ok(R.x === Math.max(0, r.x - R.m) && R.w === Math.min(m.cols, r.x + r.w + R.m) - R.x, `${R.bld}: the roof's box and the margin`); }
+});
+t("cs-33 (castles part 2, D) the walk's level is the ground painting's wall top: on it frames only where something stands (each tower's walk room, the keep's storey, the gatehouse's platform or gate towers, with the braziers by the tower doors inside the towers' frames) and the ward's roofs, answered from the store; the tower tops only the open tops", () => {
+  for (const { tag, p, size } of BIGS().filter(c => c.brief.seed <= 3 && c.brief.condition !== "worn")) {
+    const top = p.floors.find(f => f.id === "top"), four = p.floors.find(f => f.id === "fourth"), type = id => p.buildings.find(b => b.id === id)?.type;
+    assert.ok(!top.on, `${tag}: the walk's level laid on the ground's painting`);
+    const Rs = framesOf(p, top);
+    for (const R of Rs) {
+      if (R.roof) { const h = roofHome(p, top, R); assert.ok(h && h.floor.id === "upper" && h.storeys === 1, `${tag}: ${R.bld}'s roof painted for the first storey, from the store here`); continue; }
+      assert.ok(R.bld === "keep" || ["walltower", "gatehouse"].includes(type(R.bld)), `${tag}: a frame on the walk's level for ${R.bld}`);
+      assert.ok(top.rooms.some(r => r.bld === R.bld), `${tag}: ${R.bld} has a room on the walk's level`);
+    }
+    assert.equal(Rs.filter(R => !R.roof).length, 1 + (size === "medium" ? 4 : 6) + 1, `${tag}: the keep, the towers and the gatehouse`);
+    assert.ok(!Rs.some(R => R.flat), `${tag}: no flat frame over a gatehouse's gate`);
+    for (const q of top.pieces.filter(q => q.kind === "brazier" && q.bld == null)) assert.ok(Rs.some(R => R.wall && q.x >= R.x && q.y >= R.y && q.x + q.w <= R.x + R.w && q.y + q.h <= R.y + R.h), `${tag}: the walk brazier at ${q.x},${q.y} in a tower's frame`);
+    for (const q of top.pieces.filter(q => q.bld == null && !q.stair && !q.spiral)) assert.ok(Rs.some(R => !R.roof && q.x + q.w / 2 >= R.x && q.y + q.h / 2 >= R.y && q.x + q.w / 2 < R.x + R.w && q.y + q.h / 2 < R.y + R.h), `${tag}: ${q.label} on the walk in no frame`);
+    for (const R of framesOf(p, four)) assert.ok(!R.roof && four.rooms.some(r => r.bld === R.bld && r.purpose === "rooftop"), `${tag}: ${R.bld} framed on the tower tops without an open top`);
+  }
+});
+t("cs-34 (castles part 2, D) the count before the build: least and most for each size (seed 1, comfortable, kept), the medium castle under 45 first paintings, the great castle under 65", () => {
+  const c = Object.fromEntries(["small", "medium", "large"].map(size => [size, paintCount(placeFromBrief({ kind: "castle", size, means: "comfortable", condition: "kept", seed: 1 }))]));
+  assert.ok(c.medium.least < 45, `medium ${c.medium.least}`); assert.ok(c.large.least < 65, `large ${c.large.least}`);
+  assert.ok(c.small.least < c.medium.least && c.medium.least < c.large.least);
+  for (const [k, v] of Object.entries(c)) { assert.equal(v.checked + v.plain + v.flights, v.least, k); assert.ok(v.most >= v.least && v.most <= 2 * v.least + 2 * v.flights, k); }
+  assert.deepEqual(Object.fromEntries(Object.entries(c).map(([k, v]) => [k, [v.least, v.most]])), { small: [15, 30], medium: [40, 80], large: [57, 116] });
+});
+await ta("pa-7 (castles part 2, D) the build's queue walks a medium castle's five levels to the end with the practice painter answering every ask at once (in Node, with Foundry, the canvas and the file store faked): every level painted, nothing left waiting or queued, the ward's roofs on the walk's level taken from the store", async () => {
+  const keep = { game: globalThis.game, ui: globalThis.ui, foundry: globalThis.foundry, fetch: globalThis.fetch, Image: globalThis.Image, document: globalThis.document, warn: console.warn, info: console.info, error: console.error };
+  const W = "worlds/w/angel-map-generator", files = new Map(), asks = [], notes = [];
+  class Del {} class Rep { constructor(v) { this.v = v; } }
+  const plainObj = v => v && typeof v === "object" && !Array.isArray(v);
+  const merge = (a, b) => { for (const [k, v] of Object.entries(b)) { if (plainObj(v) && plainObj(a[k])) merge(a[k], v); else a[k] = v === undefined ? v : JSON.parse(JSON.stringify(v)); } };
+  const setPath = (o, path, v) => { const ks = path.split("."); let c = o; for (const k of ks.slice(0, -1)) c = plainObj(c[k]) ? c[k] : (c[k] = {});
+    const last = ks.at(-1); if (v instanceof Del) delete c[last]; else if (v instanceof Rep) c[last] = JSON.parse(JSON.stringify(v.v)); else if (plainObj(v) && plainObj(c[last])) merge(c[last], v); else c[last] = v === undefined ? v : JSON.parse(JSON.stringify(v)); };
+  /* the canvas and pictures: every drawing call is a no-op, every picture 320 by 256 of black */
+  const any = new Proxy(function () {}, { get: () => any, apply: () => any });
+  const canvas = () => { const c = { width: 1, height: 1, toBlob: cb => cb(new Blob([new Uint8Array(8)], { type: "image/jpeg" })), toDataURL: () => "data:," }, o = {};
+    const g = new Proxy(o, { get: (t, k) => k === "getImageData" ? (x, y, w, h) => { const ww = Math.max(1, Math.round(w)), hh = Math.max(1, Math.round(h)); return { width: ww, height: hh, data: new Uint8ClampedArray(ww * hh * 4) }; } : k === "canvas" ? c : k in t ? t[k] : any, set: (t, k, v) => { t[k] = v; return true; } });
+    c.getContext = () => g; return c; };
+  let scene = null, stats = null, last = Date.now();
+  try {
+    globalThis.document = { createElement: () => canvas() };
+    globalThis.Image = class { constructor() { this.width = this.naturalWidth = 320; this.height = this.naturalHeight = 256; } set src(v) { this._src = v; setTimeout(() => this.onload?.(), 0); } get src() { return this._src; } decode() { return Promise.resolve(); } };
+    globalThis.fetch = async url => { const b = files.get(String(url).split("?")[0]); return b ? { ok: true, status: 200, arrayBuffer: async () => b.slice().buffer, json: async () => JSON.parse(new TextDecoder().decode(b)) } : { ok: false, status: 404 }; };
+    globalThis.foundry = { data: { operators: { ForcedReplacement: { create: v => new Rep(v) }, ForcedDeletion: { create: () => new Del() } } },
+      applications: { apps: { FilePicker: { implementation: { createDirectory: async () => {}, upload: async (src, dir, file) => { const path = `${dir}/${file.name}`; files.set(path, new Uint8Array(await file.arrayBuffer())); return { path }; } } } } } };
+    globalThis.game = { user: { id: "gm", isGM: true }, users: { activeGM: { isSelf: true } }, scenes: { get: id => (id === "S" ? scene : undefined), get contents() { return [scene]; } }, world: { id: "w", lastPlayed: "L" }, time: { get serverTime() { return Date.now(); } },
+      settings: { get: (m, k) => ({ paintMode: "practice", paintFix: "contain", paintStats: stats })[k] ?? null, set: async (m, k, v) => { if (k === "paintStats") stats = v; } } };
+    globalThis.ui = { notifications: { info: m => notes.push(m), warn: m => notes.push(`WARN ${m}`), error: m => notes.push(`ERROR ${m}`) } };
+    console.warn = console.info = () => {}; console.error = (...a) => notes.push(`CONSOLE ${a.map(String).join(" ")}`);
+    /* the scene as writer.mjs `buildPlace` leaves it: a level a floor, the photographs (their bytes the place each shows, so two levels' roofs
+       give the same bytes as two renders of the same place do) and every floor's frames */
+    const p = placeFromBrief({ kind: "castle", size: "medium", means: "comfortable", condition: "kept", seed: 1 }), up = floorsUp(p), rev = Date.now().toString(36);
+    const put = (path, data) => { files.set(path, new TextEncoder().encode(typeof data === "string" ? data : JSON.stringify(data))); return path; };
+    const levels = new Map(up.map(f => [`L-${f.id}`, { id: `L-${f.id}`, background: { src: "" }, toObject() { return { background: { ...this.background } }; }, async update(u) { Object.assign(this.background, u.background ?? {}); } }]));
+    const floors = {}, roofPhotos = new Map();
+    for (const f of up) {
+      floors[f.id] = { photo: put(`${W}/S-${f.id}-model.jpg`, { f: f.id, place: p.name }), mapPhoto: `${W}/S-${f.id}-model.jpg`, painted: null, pad: padTo(p), level: `L-${f.id}` };
+      if (forPainter(f) !== f) floors[f.id].paintPhoto = put(`${W}/S-${f.id}-nostairs.jpg`, { f: f.id, bare: true });
+      const Rs = framesOf(p, f); if (!Rs.length) continue;
+      const list = Rs.map((R, i) => { const v = framed(p, forPainter(f), R), k = askOf(p, f, R);
+        const photo = (k && roofPhotos.get(k)) ?? put(`${W}/S-${f.id}-frame-${i}.jpg`, v); if (k) roofPhotos.set(k, photo); return { R, photo, pad: padTo(v.place) }; });
+      floors[f.id].frame = { ...list[0], list, around: put(`${W}/S-${f.id}-around.jpg`, yardOnly(f, Rs)), aroundPad: padTo(p) };
+    }
+    scene = { id: "S", name: "the walked castle", flags: { "angel-map-generator": { place: { schema: p.schema, model: p, rev, floors } } }, levels: { get: id => levels.get(id), contents: [...levels.values()] },
+      walls: [], dimensions: { sceneWidth: p.cols * 100, sceneHeight: p.rows * 100, sceneX: 0, sceneY: 0 },
+      async updateEmbeddedDocuments(type, ups) { if (type === "Level") for (const u of ups) await levels.get(u._id)?.update(u); return ups; },
+      getFlag(scope, k) { return this.flags[scope]?.[k]; },
+      async update(u) { const changed = {}; last = Date.now();
+        for (const [k, v] of Object.entries(u)) { setPath(this, k, v); setPath(changed, k, v instanceof Rep ? v.v : v instanceof Del ? null : v); }
+        const a = u["flags.angel-map-generator.paint"]; if (a instanceof Rep) asks.push({ floor: a.v.floor, part: a.v.part ?? null, fi: a.v.fi ?? null, round: a.v.round ?? null, stairs: a.v.stairs ?? null, from: a.v.from ?? null });
+        setTimeout(() => noticePaint(this, changed), 0); return this; } };
+    const order = ["ground", ...up.map(f => f.id).filter(id => id !== "ground")];
+    await scene.update({ "flags.angel-map-generator.queue": { floors: order.slice(1), stairs: p.stairs.filter(s => !s.spiral).map(s => s.id), size: "1K", by: "gm", rev, ...modeFields({ practice: true, way: "contain" }) } });
+    await requestPaint(scene, "ground", { size: "1K", queue: rev, practice: true, way: "contain" });
+    /* wait until nothing has been written for a while (the queue is then over or stalled), at most four minutes */
+    const t0 = Date.now(); while (Date.now() - last < 3000 && Date.now() - t0 < 240e3) await new Promise(r => setTimeout(r, 100));
+    const st = scene.getFlag("angel-map-generator", "place"), now = scene.getFlag("angel-map-generator", "paint");
+    assert.equal(scene.getFlag("angel-map-generator", "queue"), undefined, `the queue is left: ${JSON.stringify(scene.getFlag("angel-map-generator", "queue"))}; ${notes.filter(m => /WARN|ERROR|CONSOLE/.test(m)).slice(0, 4).join(" / ")}`);
+    assert.notEqual(now?.state, "waiting", "an ask left waiting"); assert.equal(now.state, "done", `the last ask: ${now.state} ${now.reason ?? ""}`);
+    for (const f of up) assert.ok(st.floors[f.id].painted, `the ${f.id} level is painted`);
+    for (const f of up) assert.ok(levels.get(`L-${f.id}`).background.src, `the ${f.id} level shows a picture`);
+    const wanted = p.stairs.filter(s => !s.spiral).map(s => s.id); assert.deepEqual([...new Set(asks.filter(a => a.stairs).map(a => a.stairs))], wanted, "each flight's close-up asked once in turn");
+    assert.deepEqual([...new Set(asks.filter(a => !a.stairs).map(a => a.floor))], order, "the levels in the build's order");
+    /* every frame of every level asked, and the walk's level's roofs taken from the store */
+    for (const f of up) { const n = framesOf(p, f).length; if (n) assert.deepEqual([...new Set(asks.filter(a => a.floor === f.id && a.part === "frame").map(a => a.fi))].sort((x, y) => x - y), [...Array(n).keys()], `${f.id}: every frame`); }
+    const roofsTop = framesOf(p, p.floors.find(f => f.id === "top")).map((R, i) => [R, i]).filter(([R]) => R.roof).map(([, i]) => i);
+    assert.ok(roofsTop.length >= 6); for (const i of roofsTop) assert.ok(asks.some(a => a.floor === "top" && a.part === "frame" && a.fi === i && (a.round ?? 1) === 1 && a.from === "store"), `the walk's level's roof ${i} from the store`);
+    const tally = st.tally; assert.ok(tally.reused >= roofsTop.length && tally.practice > 0 && !tally.paid, JSON.stringify(tally));
+    assert.ok(!notes.some(m => /^ERROR|couldn't be sent|were waiting to be painted/.test(m)), notes.filter(m => /^ERROR|couldn't|waiting/.test(m)).slice(0, 3).join(" / "));
+  } finally { Object.assign(globalThis, { game: keep.game, ui: keep.ui, foundry: keep.foundry, fetch: keep.fetch, Image: keep.Image, document: keep.document }); console.warn = keep.warn; console.info = keep.info; console.error = keep.error; }
 });
 console.log(`unit: ${n} passed`);

@@ -73,9 +73,10 @@ export function framesOf(place, floor) {
      reach the next piece */
   const hits = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
   /* (a watermill's race runs the map's height like a path: ground, painted across every frame, never grown round) */
+  /* (castles part 2, slice D: a roof's frame is the roof alone, never grown: its ask must be the same on every level it shows on) */
   for (let pass = 0; pass < 3; pass++) for (const p of floor.pieces.filter(q => isYard(floor, q) && q.kind !== "race")) {
     const i = Rs.findIndex(R => insideH(R, p.x + p.w / 2, p.y + p.h / 2)), j = i >= 0 ? i : Rs.findIndex(R => hits(R, p)), R = Rs[j];
-    if (!R || (p.x >= R.x && p.y >= R.y && p.x + p.w <= R.x + R.w && p.y + p.h <= R.y + R.h)) continue;
+    if (!R || (R.roof && !R.flat) || (p.x >= R.x && p.y >= R.y && p.x + p.w <= R.x + R.w && p.y + p.h <= R.y + R.h)) continue;
     const x0 = Math.max(0, Math.min(R.x, Math.floor(p.x - 0.5))), y0 = Math.max(0, Math.min(R.y, Math.floor(p.y - 0.5)));
     const x1 = Math.min(place.cols, Math.max(R.x + R.w, Math.ceil(p.x + p.w + 0.5))), y1 = Math.min(place.rows, Math.max(R.y + R.h, Math.ceil(p.y + p.h + 0.5)));
     const G = { ...R, x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
@@ -104,6 +105,9 @@ function clip(R, r) {
 /** The place and floor seen through the frame `R`: a place of its own, `R.w` by `R.h` squares, with only this floor, everything moved by
     (-R.x, -R.y), and only the pieces and lights whose middle is inside. Every check, prompt and photograph works on it unchanged. */
 export function framed(place, floor, R) {
+  /* castles part 2, slice D (a roof painted once): a roof's frame is seen from the lowest level its roof shows on, whichever level asks, so
+     its photograph and its words are the same on every level and the store answers the second and third free (`roofHome`) */
+  const home = roofHome(place, floor, R); if (home) floor = home.floor;
   const f = JSON.parse(JSON.stringify(floor));
   f.at = [(floor.at?.[0] ?? 0) + R.x, (floor.at?.[1] ?? 0) + R.y];   /* where its squares sit on the map (place.mjs `wallHeight`) */
   /* 0.8.0: a site's frame holds its own building only (the others are painted in theirs): its rooms, walls, openings, pieces, lights and
@@ -115,7 +119,7 @@ export function framed(place, floor, R) {
     const own = x => x.bld === R.bld, wallToo = x => own(x) || (R.flat && (x.zone === "wall" || (x.bld == null && x.kind && x.a))) || (R.wall && x.bld == null && (x.zone === "wall" || (x.kind && x.a)));
     f.rooms = f.rooms.filter(wallToo); f.walls = f.walls.filter(wallToo); f.openings = f.openings.filter(own); f.lights = (f.lights ?? []).filter(own);
     /* a yard piece goes with the frame its middle is in, whoever's it is (frames never overlap, so it is painted once) */
-    f.pieces = f.pieces.filter(p => isYard(floor, p) || ((R.flat || R.wall) && p.bld == null) ? insideH(R, p.x + p.w / 2, p.y + p.h / 2) : own(p));
+    f.pieces = f.pieces.filter(p => isYard(floor, p) || ((R.flat || R.wall) && p.bld == null) ? !home && insideH(R, p.x + p.w / 2, p.y + p.h / 2) : own(p));   /* (a roof's frame: the roof alone) */
     if (f.roofs) f.roofs = f.roofs.filter(own);
     /* 0.8.2 (0.8.0 live: the miller's house's chimney didn't show on its roof from the mill's upper floor): a roof's frame keeps the stacks
        of its building, rising through the roof as they do on the ground floor */
@@ -127,13 +131,32 @@ export function framed(place, floor, R) {
   f.pieces = f.pieces.filter(p => inside(R, p.x + p.w / 2, p.y + p.h / 2)).map(p => ({ ...p, x: p.x - R.x, y: p.y - R.y }));
   f.lights = (f.lights ?? []).filter(l => inside(R, l.x, l.y)).map(l => ({ ...l, x: l.x - R.x, y: l.y - R.y }));
   /* 0.8.2: a flight's place kept bare for its close-up (place.mjs `forPainter`), in the frame's own squares, only the frame's own flights */
-  if (f.later) f.later = f.later.filter(b => inside(R, b.x + b.w / 2, b.y + b.h / 2)).map(b => ({ ...b, x: b.x - R.x, y: b.y - R.y }));
+  if (f.later) f.later = home ? [] : f.later.filter(b => inside(R, b.x + b.w / 2, b.y + b.h / 2)).map(b => ({ ...b, x: b.x - R.x, y: b.y - R.y }));
   if (f.roofs) f.roofs = f.roofs.map(r => clip(R, r)).filter(Boolean);
   const yard = place.yard ? { ...place.yard, paths: (place.yard.paths ?? []).map(p => clip(R, p)).filter(Boolean) } : place.yard;
   const stairs = (place.stairs ?? []).filter(s => R.bld == null || s.bld === R.bld).map(s => ({ ...s, x: s.x - R.x, y: s.y - R.y }));
   const words = B ? { kind: B.kind, site: null, buildings: [B] } : {};
   return { place: { ...JSON.parse(JSON.stringify({ ...place, floors: [] })), cols: R.w, rows: R.h, floors: [f], yard, stairs, ...words }, floor: f };
 }
+
+/** Castles part 2, slice D (design doc "Painting changes that belong to this part": a roof painted once): how much darker a roof is laid for
+    each storey further down it lies than on the level it was painted for (the darkening the painter was told in words before, "two storeys
+    down", now laid by the module: paint.mjs `joinFrame`). */
+export const ROOF_DIM = 0.88;
+/** The roof a roof frame `R` (`roof`, not a flat wall top) paints on `floor`, and the level it is painted from: the lowest level the same
+    roof (same building, same box) shows on. { roof, here, floor, storeys, dim } (`here` the roof on `floor`): `storeys` how many storeys further down it lies on `floor`
+    than on that level, `dim` the factor its painting is laid at there. Null for any other frame. Pure. */
+export function roofHome(place, floor, R) {
+  if (!R?.roof || R.flat) return null;
+  const same = (a, b) => a.bld === b.bld && !a.flat && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+  const here = (floor.roofs ?? []).find(r => r.bld === R.bld && !r.flat); if (!here) return null;
+  const up = [...place.floors].filter(f => (f.elev ?? 0) > 0).sort((a, b) => (a.elev ?? 0) - (b.elev ?? 0));
+  const L = up.find(f => (f.roofs ?? []).some(r => same(r, here))) ?? floor, roof = (L.roofs ?? []).find(r => same(r, here)) ?? here;
+  const storeys = Math.max(0, (here.below ?? 1) - (roof.below ?? 1));
+  return { roof, here, floor: place.floors.find(f => f.id === L.id) ?? L, storeys, dim: Math.pow(ROOF_DIM, storeys) };
+}
+/** Which ask a frame is, for counting: a roof's frame is one ask whatever level shows it (`roofHome`); every other frame its own. Pure. */
+export const askOf = (place, floor, R) => { const h = roofHome(place, floor, R); return h ? `roof|${R.bld}|${h.floor.id}|${h.roof.x},${h.roof.y},${h.roof.w},${h.roof.h}` : null; };
 
 /** The floor with no building: only the yard's own pieces outside the frame (each painted once by the surround; inside the frame the
     building's painting covers them). Its walls, rooms, doors, lights and everything inside the frame are gone. */
@@ -240,9 +263,12 @@ export function paintCount(place) {
   /* 0.9.0 (cheaper painting): split as the estimate needs it (store.mjs `estimate`): `checked` the asks that carry the look and may be
      repainted, `plain` the ground round the frames and a roof's frame (no look), `flights` the stairs; `least` and `most` as before */
   let least = 0, most = 0, checked = 0, plain = 0;
+  /* castles part 2, slice D: a roof shown on several levels is one ask, answered from the store after its first (`askOf`) */
+  const once = new Set();
   for (const f of place.floors) {
-    const Rs = framesOf(place, f), ground = Rs.length && (f.outside ?? "yard") !== "below" ? 1 : 0;
-    const n = Rs.length || 1, roofs = Rs.filter(R => R.roof).length; least += n + ground; most += 2 * n + ground;
+    const all = framesOf(place, f), Rs = all.filter(R => { const k = askOf(place, f, R); if (!k) return true; if (once.has(k)) return false; once.add(k); return true; });
+    const ground = all.length && (f.outside ?? "yard") !== "below" ? 1 : 0;
+    const n = Rs.length || (all.length ? 0 : 1), roofs = Rs.filter(R => R.roof).length; least += n + ground; most += 2 * n + ground;
     checked += n - roofs; plain += roofs + ground;
   }
   const st = (place.stairs ?? []).filter(s => !s.spiral).length; least += st; most += 3 * st;   /* (castles part 2: a spiral stair is painted in its floor, no sheet) */

@@ -9,7 +9,7 @@ import { syncClock, calendarNow } from "./lighting.mjs";
 import { seasonOf } from "./yard.mjs";
 import { warmthOf } from "./clock.mjs";
 import { furnitureWalls, slowRegion } from "./fight.mjs";
-import { framesOf, framed, yardOnly, surroundPrompt, frameAt } from "./frame.mjs";
+import { framesOf, framed, yardOnly, surroundPrompt, frameAt, askOf } from "./frame.mjs";
 import { cullingFloors, levelsSeen } from "./castle.mjs";
 import { sendAsk, modeFields } from "./store.mjs";
 import { rectsOfSpots, imageSize, FLOOR_FEATHER, checkWay, worldWay } from "./mask.mjs";
@@ -65,9 +65,14 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
   const frames = {};
   /* review: made with or without Paint ticked, so a floor painted later from the API is framed too */
   /* 0.8.0: a site's floor has a frame for each building on it (frame.mjs `framesOf`), painted one after another, each laid on the last */
+  /* castles part 2, slice D (a roof painted once): a roof's frame is photographed once, from the lowest level it shows on, and the same picture
+     sent from every level it shows on (frame.mjs `askOf`), so the store answers the second and third asks free */
+  const roofShots = new Map();
   for (const f of floors) { const Rs = framesOf(place, f); if (!Rs.length) continue;
     const list = [];
-    for (const R of Rs) { const fr = framed(place, forPainter(f), R); list.push({ R, inner: await photograph(fr.place, fr.floor, { ppsq: 64 }) }); }
+    for (const R of Rs) { const k = askOf(place, f, R); let inner = k ? roofShots.get(k) : null;
+      if (!inner) { const fr = framed(place, forPainter(f), R); inner = await photograph(fr.place, fr.floor, { ppsq: 64 }); if (k) roofShots.set(k, inner); }
+      list.push({ R, inner }); }
     frames[f.id] = { list, around: await photograph(place, yardOnly(f, place.site ? Rs : Rs[0]), { ppsq: 64 }) }; }
   const ms = Math.round(performance.now() - t0);
   /* a level a floor, each its height in feet from its floor (Foundry's elevation is in the grid's units); one floor keeps Foundry's default level */
@@ -132,9 +137,11 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
     const forPaint = {};
     for (const f of floors) if (bare[f.id]) forPaint[`flags.${ID}.${FLAG}.floors.${f.id}.paintPhoto`] = await upload(bare[f.id].blob, `${scene.id}-${f.id}-model-nostairs-${rev}.jpg`);
     /* the first frame's R, photo and pad stay where 0.7.1 kept them; `list` holds every frame (one on a lone building) */
+    const sent = new Map();   /* (a roof's one photograph, uploaded once: the same bytes whichever level sends it) */
     for (const [id, fr] of Object.entries(frames)) {
       const list = [];
-      for (const [i, e] of fr.list.entries()) list.push({ R: e.R, photo: await upload(e.inner.blob, `${scene.id}-${id}-model-frame${i ? `-${i}` : ""}-${rev}.jpg`), pad: e.inner.pad });
+      for (const [i, e] of fr.list.entries()) { const photo = sent.get(e.inner) ?? await upload(e.inner.blob, `${scene.id}-${id}-model-frame${i ? `-${i}` : ""}-${rev}.jpg`); sent.set(e.inner, photo);
+        list.push({ R: e.R, photo, pad: e.inner.pad }); }
       forPaint[`flags.${ID}.${FLAG}.floors.${id}.frame`] = { ...list[0], list,
         around: await upload(fr.around.blob, `${scene.id}-${id}-model-around-${rev}.jpg`), aroundPad: fr.around.pad };
     }
