@@ -1931,7 +1931,8 @@ t("cs-3 a castle is painted building by building unless asked one picture a floo
   for (const f of ups) { const Rs = framesOf(one, f);
     /* Fable review 24 (A1-1): the tower tops are laid on the walk level's finished painting: only the keep's roof is framed there */
     if (f.on) { assert.equal(f.on, "top", f.id); assert.deepEqual(Rs.map(R => R.bld), ["keep"], f.id); assert.equal((f.roofs ?? []).length, 0, f.id); continue; }
-    assert.equal(Rs.length, one.buildings.length + 1, f.id); assert.ok(Rs.every(R => R.bld != null), f.id); assert.ok(Rs.some(R => R.bld === "gate" && R.flat && R.box), `${f.id}: the walk over the gate framed (C1-1)`); }
+    /* (castles part 3, run 2: the lean-tos' roofs are laid from the roof sheet, no frames: the keep and the gate's wall top) */
+    assert.equal(Rs.length, one.buildings.length + 1 - sheetRoofs(one, f).length, f.id); assert.equal(sheetRoofs(one, f).length, one.buildings.length - 1, f.id); assert.ok(Rs.every(R => R.bld != null), f.id); assert.ok(Rs.some(R => R.bld === "gate" && R.flat && R.box), `${f.id}: the walk over the gate framed (C1-1)`); }
   assert.ok(paintCount(one).least < paintCount(both).least);
   const c = cullingFloors(one);
   for (const b of one.buildings) assert.ok(c.some(q => q.bld === b.id && q.elev === 10), b.id);
@@ -1955,8 +1956,9 @@ t("cs-3 a castle is painted building by building unless asked one picture a floo
   const keepR = framesOf(both, both.floors[0]).find(R => R.bld === "keep"), kv = framed(both, both.floors[0], keepR), kp = paintPrompt(kv.place, forPainter(kv.floor));
   assert.match(kp, /a tall rack of spears and halberds, against the (left|right|top|bottom) wall/);
   const up = both.floors.find(f => f.id === "upper"), roofR = framesOf(both, up).find(R => R.roof && !R.flat), gateR = framesOf(both, up).find(R => R.flat);
-  const rv = framed(both, up, roofR), gv = framed(both, up, gateR);
-  assert.match(surroundPrompt(rv.place, forPainter(rv.floor)), /both slopes/); assert.match(surroundPrompt(gv.place, forPainter(gv.floor)), /the very same walk/);
+  /* castles part 3, run 2: a castle's pitched roofs are laid from the roof sheet, so no frame of their own (cs-40); the gate's flat top still is one */
+  const gv = framed(both, up, gateR);
+  assert.equal(roofR, undefined, "no pitched roof frame on a castle"); assert.match(surroundPrompt(gv.place, forPainter(gv.floor)), /the very same walk/);
 });
 t("cs-4 (V82-2, MG-4) a painting refused by the hourly limit is asked again as it was: its building's frame and its edit kept", () => {
   const fixAsk = { src: "a.png", spots: [{ words: "x" }], missing: [] };
