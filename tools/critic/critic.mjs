@@ -8,6 +8,7 @@
      node tools/critic/critic.mjs --json out.json   also write every hit */
 import { readFileSync, writeFileSync } from "node:fs";
 import { placeFromBrief, BUILDINGS } from "../../scripts/brief.mjs";
+import { yardOwners } from "../../scripts/frame.mjs";
 
 const ROOT = new URL("../../", import.meta.url).pathname;
 const read = p => JSON.parse(readFileSync(ROOT + p, "utf8"));
@@ -128,7 +129,11 @@ const CHECKS = {
   C33: (place) => { const out = [], up = place.floors.filter(f => (f.elev ?? 0) > 0);
     for (const f of up) for (const c of f.pieces.filter(q => q.kind === "chimney")) for (const g of place.floors.filter(g => (g.elev ?? 0) >= 0 && (g.elev ?? 0) < (f.elev ?? 0))) {
       if (!g.pieces.some(q => q.kind === "chimney" && overlapArea(q, c) > 0.05)) out.push({ value: 0, said: `${c.label ?? c.id} (${f.id}) has no stack under it on ${g.id}` }); }
-    return out; }
+    return out; },
+  /* C34: every outdoor piece of a framed level is painted by exactly one painting and laid whole (castles part 3, run 3, ledger L28-2: the
+     first paid fort lost its trough in a frame's fading margin and its privy across two frames); frame.mjs `yardOwners`, the real code */
+  C34: (place) => place.floors.flatMap(f => yardOwners(place, f).filter(q => !q.whole).map(q => ({ value: 0,
+    said: `${f.id}: ${q.id} (${q.kind}) ${q.by.length === 1 ? `painted by ${q.by[0]} but not laid whole` : q.by.length ? `painted by ${q.by.join(" and ")}` : "painted by nobody"}` })))
 };
 const overlapArea = (p, q) => Math.max(0, Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x)) * Math.max(0, Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y));
 const stemTwice = t => { const w = t.toLowerCase().match(/[a-z]+/g) ?? []; for (let i = 1; i < w.length; i++) { const a = w[i - 1], b = w[i]; if (a.length > 3 && b.length > 3 && (a.startsWith(b.slice(0, 4)) && b.startsWith(a.slice(0, 4)))) return true; } return false; };

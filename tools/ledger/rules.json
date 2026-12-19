@@ -699,6 +699,54 @@
    "taught": [
     "R26-C1-3"
    ]
+  },
+  {
+   "id": "R-yard-one-owner",
+   "kind": "K10",
+   "says": "Every outdoor piece of a castle's framed level (a yard piece of no building: the trough, the privy, the muck heap, the well) is painted by exactly one painting and laid whole: wholly in the solid zone of the one frame that draws it, or drawn by the ground painting with every frame's lay cut round it.",
+   "check": {
+    "by": "critic",
+    "id": "C34"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "applies": {
+    "kinds": [
+     "castle"
+    ]
+   },
+   "params": {},
+   "taught": [
+    "L28-2"
+   ]
+  },
+  {
+   "id": "R-yard-one-owner-other",
+   "kind": "K10",
+   "says": "The same one-owner rule on every other kind that frames its ground (farms, inns, manors, mills, a lone building's upper floors): counted, not yet fixed (their paintings are approved; castles part 3, run 3).",
+   "check": {
+    "by": "critic",
+    "id": "C34"
+   },
+   "level": "warn",
+   "stage": "automated",
+   "applies": {
+    "kinds": [
+     "house",
+     "smithy",
+     "shop",
+     "inn",
+     "manor",
+     "temple",
+     "tower",
+     "mill",
+     "farm"
+    ]
+   },
+   "params": {},
+   "taught": [
+    "L28-2"
+   ]
   }
  ]
 }

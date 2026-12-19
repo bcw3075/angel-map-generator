@@ -8,10 +8,8 @@ import { padTo, roomAt } from "./place.mjs";
 import { settle } from "./progress.mjs";
 import { paintedDoors } from "./doors.mjs";
 import { requestStairs, afterStairs, layBest, layPhoto, TRIES, spillWords } from "./stairs.mjs";
-import { framed, BLEND, matchTone, roofHome, copyTransform, sheetRoofs } from "./frame.mjs";
+import { framed, matchTone, roofHome, copyTransform, sheetRoofs, laySharp, LAY_SIGMA, LAY_IN, LAID_BLUR, CUT_PAD, CUT_BLUR } from "./frame.mjs";
 import { layRoofs, swatchPlace, sheetFor, sheetOfPlace } from "./roofsheet.mjs";
-/** Castles part 3: the half-width of the blur on the edge of a tower set's laid squares (squares). */
-const LAID_BLUR = 0.12;
 import { YARD } from "./brief.mjs";
 import { modeOf, forBridge, recordDone, tallyOf, tallyWords, answerLeftover, staleAfter, tallyCopies, tallySheet } from "./store.mjs";
 import { containAnswer, lookOfHeld, MASK_MODEL } from "./mask.mjs";
@@ -539,24 +537,17 @@ export async function joinFrame(scene, model, fr, src, seq, { tight = false, dim
   l.imageSmoothingQuality = "high"; l.drawImage(inner, R.x * s, R.y * s, R.w * s, R.h * s);
   /* the blur's half-width b; the sharp rectangle sits 2.5 b inside each blended side, so the mask has faded to nothing at the frame's own
      edge, past which the layer holds nothing (review: inset b left a 16% step there) */
-  const b = BLEND * s / 2, k = 2.5 * b, edge = { l: R.x <= 0, t: R.y <= 0, r: R.x + R.w >= model.cols, btm: R.y + R.h >= model.rows };
+  const b = LAY_SIGMA * s, k = LAY_IN * s, edge = { l: R.x <= 0, t: R.y <= 0, r: R.x + R.w >= model.cols, btm: R.y + R.h >= model.rows };
   { const X = Math.round(R.x * s), Y = Math.round(R.y * s), W = Math.round(R.w * s), H = Math.round(R.h * s);
     const fd = l.getImageData(X, Y, W, H); matchTone(fd.data, g.getImageData(X, Y, W, H).data, W, H, (R.m ?? YARD) * s, s, edge); l.putImageData(fd, X, Y); }
-  let x0 = R.x * s + (edge.l ? -k : k), y0 = R.y * s + (edge.t ? -k : k), x1 = (R.x + R.w) * s - (edge.r ? -k : k), y1 = (R.y + R.h) * s - (edge.btm ? -k : k);
-  /* 0.8.0: on a site's upper floor only the building (or its roof) and half a square round it come from the frame's painting; the yard
-     stays the ground floor's own painting (Rhea, 2026-12-15, 4:06 PM) */
-  const B = tight ? R.box ?? model.buildings?.find(x => x.id === R.bld)?.box : null;   /* 0.8.2: a lone building's upper frame carries its footprint */
-  if (B) { const h = 0.5 * s; x0 = Math.max(x0, B.x * s - h); y0 = Math.max(y0, B.y * s - h); x1 = Math.min(x1, (B.x + B.w) * s + h); y1 = Math.min(y1, (B.y + B.h) * s + h); }
-  /* 0.9.0 (Fable review 23, C4-3: a building's frame reached across the curtain and its painting laid grass over the walk): in a castle a
-     building's painting is laid only inside the curtain's inner face (or the building's own side where it stands in the wall), so the
-     curtain keeps the ground painting's own wall top. The frame itself is not cut (test build 5: a frame cut at a building's wall lost
-     that wall in the painting) */
-  const I = model.castle?.inner, CB = I && !R.flat && !R.wall ? model.buildings?.find(x => x.id === R.bld)?.box : null;   /* (castles part 2, slice C: a wall tower's or the gatehouse's frame holds the wall round it, laid whole) */
-  /* (the line sits a blur's half-width inside the face, so the fade ends on it and none of the frame's grass reaches the walk; where the
-     building's own wall stands on the face, the line is its outer side, so that wall is kept whole) */
-  if (CB) { const L = CB.x <= I.x + 0.01 ? CB.x * s : I.x * s + b, T = CB.y <= I.y + 0.01 ? CB.y * s : I.y * s + b;
-    const Rt = CB.x + CB.w >= I.x + I.w - 0.01 ? (CB.x + CB.w) * s : (I.x + I.w) * s - b, Bm = CB.y + CB.h >= I.y + I.h - 0.01 ? (CB.y + CB.h) * s : (I.y + I.h) * s - b;
-    x0 = Math.max(x0, L); y0 = Math.max(y0, T); x1 = Math.min(x1, Rt); y1 = Math.min(y1, Bm); }
+  /* the sharp rectangle (frame.mjs `laySharp`, so the one-owner check reads the same numbers): LAY_IN inside each side that isn't the map's
+     edge; 0.8.0: on a site's upper floor only the building (or its roof) and half a square round it come from the frame's painting, the yard
+     staying the ground floor's own painting (Rhea, 2026-12-15, 4:06 PM; 0.8.2: a lone building's upper frame carries its footprint); 0.9.0
+     (Fable review 23, C4-3: a building's frame reached across the curtain and its painting laid grass over the walk): in a castle a
+     building's painting is laid only inside the curtain's inner face, a blur's half-width in (or to the building's own outer side where it
+     stands in the wall), so the curtain keeps the ground painting's own wall top. The frame itself is not cut (test build 5: a frame cut at
+     a building's wall lost that wall in the painting); a wall tower's or the gatehouse's frame (castles part 2, slice C) is laid whole */
+  const sh = laySharp(model, R, { tight }), x0 = sh.x0 * s, y0 = sh.y0 * s, x1 = sh.x1 * s, y1 = sh.y1 * s;
   const mask = document.createElement("canvas"); mask.width = c.width; mask.height = c.height; const m = mask.getContext("2d");
   m.filter = `blur(${Math.max(1, b)}px)`; m.fillStyle = "#000"; m.fillRect(x0, y0, x1 - x0, y1 - y0);
   /* castles part 3 (a tower set's one painting): the master's frame as painted and toned, before any mask, for its copies */
@@ -569,6 +560,12 @@ export async function joinFrame(scene, model, fr, src, seq, { tight = false, dim
   const laidMask = rects => { const q = document.createElement("canvas"); q.width = c.width; q.height = c.height; const qg = q.getContext("2d");
     qg.filter = `blur(${Math.max(1, LAID_BLUR * s)}px)`; qg.fillStyle = "#000"; for (const r of rects) qg.fillRect(r.x * s, r.y * s, r.w * s, r.h * s); return q; };
   if (R.laid) l.drawImage(laidMask(R.laid), 0, 0);
+  /* castles part 3, run 3 (ledger L28-2): a piece another painting owns is cut out of this frame's lay (frame.mjs `ownYard`: CUT_PAD round
+     its box, blurred by CUT_BLUR), so the painting that draws it shows it whole */
+  const cutMask = () => { const q = document.createElement("canvas"); q.width = c.width; q.height = c.height; const qg = q.getContext("2d");
+    qg.filter = `blur(${Math.max(1, CUT_BLUR * s)}px)`; qg.fillStyle = "#000"; for (const r of R.cut) qg.fillRect((r.x - CUT_PAD) * s, (r.y - CUT_PAD) * s, (r.w + 2 * CUT_PAD) * s, (r.h + 2 * CUT_PAD) * s); return q; };
+  const cuts = R.cut?.length ? cutMask() : null;
+  if (cuts) { l.globalCompositeOperation = "destination-out"; l.drawImage(cuts, 0, 0); }
   g.drawImage(layer, 0, 0);
   /* castles part 3: every other tower of the set takes the master's kept painting turned by its transform (frame.mjs `copyTransform`),
      laid on its own laid squares and faded inside its frame's edge as the master's is; no ask, no look, no repaint of its own */
@@ -579,6 +576,7 @@ export async function joinFrame(scene, model, fr, src, seq, { tight = false, dim
     const fm = document.createElement("canvas"); fm.width = c.width; fm.height = c.height; const fg = fm.getContext("2d"); fg.filter = `blur(${Math.max(1, b)}px)`; fg.fillStyle = "#000";
     fg.fillRect(Q.x * s + (qe.l ? -k : k), Q.y * s + (qe.t ? -k : k), Q.w * s - (qe.l ? -k : k) - (qe.r ? -k : k), Q.h * s - (qe.t ? -k : k) - (qe.btm ? -k : k));
     cg.globalCompositeOperation = "destination-in"; cg.drawImage(fm, 0, 0); cg.drawImage(laidMask(cp.laid), 0, 0);
+    if (cuts) { cg.globalCompositeOperation = "destination-out"; cg.drawImage(cuts, 0, 0); }
     g.drawImage(cl, 0, 0);
   }
   /* castles part 2, slice D (a roof painted once): the darkening by storeys below, laid here instead of asked of the painter: the roof's own

@@ -10,17 +10,23 @@
    black; pieces outlined in cyan with their kind. Playwright from the global packages, as tools/test/render.mjs.
    Castles part 3: `--laid` also writes <out>/laid/<floor>.png, each level as the module lays it with shared towers (each tower set's master
    photographed alone, tinted, laid on its laid squares and through each copy's transform on theirs, the laid squares outlined dashed:
-   orange the corner set, blue the mid-wall set), and <out>/laid/close-<floor>-<set>.png, each tower of a set 600 px beside its master. */
+   orange the corner set, blue the mid-wall set), and <out>/laid/close-<floor>-<set>.png, each tower of a set 600 px beside its master.
+   Castles part 3, run 3 (ledger L28-2): `--owners` also writes <out>/owners/<floor>.png for each framed level: the photograph, each frame's
+   solid zone (its lay at SOLID_A or more, frame.mjs `layAlpha`) tinted in the frame's colour and edged solid, its fading zone (between
+   CLEAR_A and SOLID_A) tinted lighter and edged dashed, the frame's own rectangle dotted, cut holes left clear; each outdoor piece filled in
+   its owner's colour (white: the ground painting) with "kind: owner", red and "NOT WHOLE" where the one-owner rule breaks; and
+   <out>/owners/<floor>.txt, frame.mjs `yardOwners` for the level. */
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { placeFromBrief } from "../../scripts/brief.mjs";
 import { segments } from "../../scripts/place.mjs";
+import { yardOwners } from "../../scripts/frame.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
-const [briefArg, outArg, ...opts] = process.argv.slice(2), laid = opts.includes("--laid");
+const [briefArg, outArg, ...opts] = process.argv.slice(2), laid = opts.includes("--laid"), owners = opts.includes("--owners");
 if (!briefArg || !outArg) { console.log("usage: node tools/review/shots.mjs '<brief JSON>' <out folder>"); process.exit(2); }
 const brief = JSON.parse(briefArg), out = path.resolve(outArg), root = path.resolve(new URL("../..", import.meta.url).pathname);
 fs.mkdirSync(out, { recursive: true });
@@ -48,6 +54,8 @@ const overlays = place.floors.map(f => ({ id: f.id,
   pieces: f.pieces.map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h, kind: p.kind, hung: false, stair: !!p.stair })),
   stairs: (place.stairs ?? []).filter(s => s.lower === f.id || s.upper === f.id).map(s => ({ x: s.x, y: s.y, w: s.w, h: s.h, id: s.id })) }));
 for (const f of place.floors) fs.writeFileSync(path.join(out, `${f.id}.txt`), dump(place, f));
+if (owners) { fs.mkdirSync(path.join(out, "owners"), { recursive: true });
+  for (const f of place.floors) { const o = yardOwners(place, f); if (o.length) fs.writeFileSync(path.join(out, "owners", `${f.id}.txt`), `${place.name}: ${f.name} (${f.id}): ${o.length} outdoor pieces, ${o.filter(q => !q.whole).length} not whole\n${o.map(q => `  ${q.id} ${q.kind} ${q.box.x},${q.box.y} ${q.box.w}x${q.box.h}: ${q.by.join(" + ") || "nobody"}${q.whole ? "" : ` NOT WHOLE ${JSON.stringify(q.lay)}`}`).join("\n")}\n`); } }
 
 const types = { ".mjs": "text/javascript", ".js": "text/javascript", ".html": "text/html" };
 const server = http.createServer((q, r) => {
@@ -61,7 +69,7 @@ try {
   const page = await browser.newPage(), errors = [];
   page.on("pageerror", e => errors.push(e.message));
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
-  const shots = await page.evaluate(async ({ brief, ppsq, overlays, laid }) => {
+  const shots = await page.evaluate(async ({ brief, ppsq, overlays, laid, owners }) => {
     const B = await import("/scripts/brief.mjs"), { photograph } = await import("/scripts/render.mjs");
     const place = B.placeFromBrief(brief), got = [];
     const bms = {};
@@ -137,8 +145,39 @@ try {
         got.push({ id: `laid/close-${f.id}-${T.set}`, b64: await b64(cv), w: cv.width, h: cv.height });
       }
     }
+    /* castles part 3, run 3 (--owners): each framed level's lay zones and the owner of each outdoor piece */
+    if (owners) { const F = await import("/scripts/frame.mjs");
+      const hues = ["#ff5a5a", "#4aa8ff", "#5ad25a", "#ffb020", "#c070ff", "#20d0c0", "#ff70c0", "#a0a0ff", "#d0d040", "#ff8a50", "#60e090", "#b0b0b0", "#e0a0ff", "#80c0ff"];
+      for (const f of place.floors) {
+        const Rs = F.framesOf(place, f); if (!Rs.length) continue;
+        const bm = bms[f.id], c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height; const g = c.getContext("2d"), S = bm.width / place.cols;
+        g.drawImage(bm, 0, 0); g.fillStyle = "rgba(0,0,0,0.35)"; g.fillRect(0, 0, c.width, c.height);
+        const lays = Rs.map(R => F.layOf(place, f, R)), k = 8, N = place.cols * k, H = place.rows * k, cls = new Int16Array(N * H).fill(-1), zone = new Uint8Array(N * H);
+        for (let j = 0; j < H; j++) for (let i = 0; i < N; i++) { const x = (i + 0.5) / k, y = (j + 0.5) / k; let best = 0, who = -1;
+          lays.forEach((Ls, n) => { for (const L of Ls) { const a = F.layAlpha(L, x, y); if (a > best) { best = a; who = n; } } });
+          if (best > F.CLEAR_A) { cls[j * N + i] = who; zone[j * N + i] = best >= F.SOLID_A ? 2 : 1; } }
+        const cs = S / k;
+        for (let j = 0; j < H; j++) for (let i = 0; i < N; i++) { const w = cls[j * N + i]; if (w < 0) continue; g.fillStyle = hues[w % hues.length]; g.globalAlpha = zone[j * N + i] === 2 ? 0.28 : 0.12; g.fillRect(i * cs, j * cs, cs + 0.5, cs + 0.5); }
+        g.globalAlpha = 1;
+        /* the zones' edges: solid where the solid zone ends, dashed where the fading zone ends */
+        for (let j = 0; j < H; j++) for (let i = 0; i < N; i++) { const z = zone[j * N + i], w = cls[j * N + i]; if (!z) continue;
+          for (const [di, dj] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) { const a = i + di, b = j + dj, z2 = a < 0 || b < 0 || a >= N || b >= H ? 0 : zone[b * N + a], w2 = a < 0 || b < 0 || a >= N || b >= H ? -1 : cls[b * N + a];
+            if (z2 >= z && w2 === w) continue; if (z === 1 && (i + j) % 3 === 0) continue;   /* (the fading edge dashed) */
+            g.fillStyle = hues[w % hues.length]; g.fillRect(di > 0 ? (i + 1) * cs - 1 : di < 0 ? i * cs - 1 : i * cs, dj > 0 ? (j + 1) * cs - 1 : dj < 0 ? j * cs - 1 : j * cs, di ? 2 : cs, dj ? 2 : cs); } }
+        Rs.forEach((R, n) => { g.strokeStyle = hues[n % hues.length]; g.lineWidth = 1.5; g.setLineDash([2, 4]); g.strokeRect(R.x * S, R.y * S, R.w * S, R.h * S); g.setLineDash([]);
+          const name = `${R.bld ?? "frame"}${R.roof ? " roof" : ""}${R.set ? ` set ${R.set}` : ""}`; g.font = `${Math.max(11, Math.round(S * 0.38))}px sans-serif`; const tw = g.measureText(name).width;
+          g.fillStyle = "rgba(0,0,0,0.8)"; g.fillRect(R.x * S + 3, R.y * S + 3, tw + 6, S * 0.5); g.fillStyle = hues[n % hues.length]; g.fillText(name, R.x * S + 6, R.y * S + S * 0.42); });
+        const names = Rs.map(R => `${R.bld ?? "frame"}${R.roof ? " roof" : ""}${R.set ? ` (set ${R.set})` : ""}`);
+        for (const q of F.yardOwners(place, f)) { const n = q.by.length === 1 && q.by[0] !== "ground" ? names.indexOf(q.by[0]) : -1, col = q.by[0] === "ground" && q.by.length === 1 ? "#ffffff" : n >= 0 ? hues[n % hues.length] : "#ff2020";
+          const b = q.box; g.fillStyle = col; g.globalAlpha = 0.55; g.fillRect(b.x * S, b.y * S, b.w * S, b.h * S); g.globalAlpha = 1; g.strokeStyle = q.whole ? "#000" : "#ff0000"; g.lineWidth = q.whole ? 1.5 : 4; g.strokeRect(b.x * S, b.y * S, b.w * S, b.h * S);
+          const t = `${q.kind}: ${q.by.join("+") || "nobody"}${q.whole ? "" : " NOT WHOLE"}`, px = Math.max(10, Math.round(S * 0.3)); g.font = `${px}px sans-serif`; const tw = g.measureText(t).width;
+          g.fillStyle = q.whole ? "rgba(0,0,0,0.8)" : "rgba(160,0,0,0.9)"; g.fillRect((b.x + b.w / 2) * S - tw / 2 - 2, (b.y + b.h) * S + 2, tw + 4, px * 1.15); g.fillStyle = "#fff"; g.fillText(t, (b.x + b.w / 2) * S - tw / 2, (b.y + b.h) * S + px + 1); }
+        const title = `${place.name}: ${f.name} (${f.id}). Each frame's solid zone (lay ${F.SOLID_A} or more) tinted and edged, its fading zone lighter with a dashed edge, the frame dotted; each outdoor piece filled in its owner's colour (white: the ground painting)`;
+        g.font = `${Math.max(13, Math.round(S * 0.42))}px sans-serif`; const tw = g.measureText(title).width; g.fillStyle = "rgba(0,0,0,0.85)"; g.fillRect(4, 4, Math.min(c.width - 8, tw + 8), S * 0.62); g.fillStyle = "#fff"; g.fillText(title, 8, 4 + S * 0.48, c.width - 16);
+        got.push({ id: `owners/${f.id}`, b64: await b64(c), w: c.width, h: c.height });
+      } }
     return got;
-  }, { brief, ppsq, overlays, laid });
+  }, { brief, ppsq, overlays, laid, owners });
   if (laid) fs.mkdirSync(path.join(out, "laid"), { recursive: true });
   for (const s of shots) { const file = path.join(out, `${s.id}.png`); fs.writeFileSync(file, Buffer.from(s.b64, "base64")); console.log(`shots: ${file} (${s.w}x${s.h})${s.id.startsWith("laid/") ? "" : ` and ${s.id}.txt`}`); }
   if (errors.length) { console.log(`page errors: ${errors.join("\n")}`); process.exitCode = 1; }

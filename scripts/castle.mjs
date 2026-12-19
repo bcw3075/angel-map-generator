@@ -11,6 +11,7 @@ import { outbuildingShell, OUTBUILDINGS, moveInto, boxOf2, GAP, SITE_MARGIN } fr
 import { kindOf } from "./catalog.mjs";
 import { useZones } from "./place.mjs";
 import { ridgeOf } from "./roofsheet.mjs";
+import { SOLID_IN, FACE_SOLID, FRAME_REACH } from "./frame.mjs";
 import { landFits, landSpot, landTrees, groundOfLand, seasonOfLand } from "./yard.mjs";
 
 /** The curtain wall's thickness in squares (10 ft: the design's stone castle). */
@@ -351,6 +352,7 @@ export function castlePaths(place) {
 export function dressCastle(place, land = null) {
   landFits(place, land);
   const g = place.floors[0], kept = place.lived ?? true, worn = (a, b) => (kept ? a : b), I = place.castle.inner, G = place.castle.gate;
+  const framedGround = !!place.brief?.frames;   /* (castles part 3, run 3: the ground painted building by building, frame.mjs `framesOf`) */
   const boxes = place.buildings.map(b => b.box), doors = doorSquares(place).map(d => ({ x: d.sq[0] - 0.5, y: d.sq[1] - 0.5, w: 2, h: 2 }));
   /* castles part 2 (slice B): a bigger castle keeps ground out of the dressing: the muster ground, the drill yard's lane, the squares before
      the gate's ward face (the gatehouse to come) and the corners (its towers) */
@@ -382,9 +384,24 @@ export function dressCastle(place, land = null) {
     /* Fable review 22 (C3-4): whole inside the stable's own frame (SITE_MARGIN round it), or the join cut it and the painting lost it; beside
        the stable first, else along its front clear of the doors */
     const trough = { id: "yard-stable-trough", kind: "trough", label: worn("a long stone water trough brimming with water, standing on the ground in front of the stable", "a dry, cracked stone trough standing on the ground in front of the stable"), z: 2, color: "#6f6a62" };
+    /* castles part 3, run 3 (ledger L28-2: the first paid fort's trough stood in the fading part of the frame's margin and was lost): along
+       the stable's side it stands within the frame's solid zone (SOLID_IN inside its margin; frame.mjs grows the frame outward round it),
+       and FACE_SOLID or more inside the curtain's inner face, where a building's painting is laid no further */
     const M = SITE_MARGIN - 0.02, inFrame = (sp, w, h) => sp.x >= st.x - M && sp.x + w <= st.x + st.w + M && sp.y >= st.y - M && sp.y + h <= st.y + st.h + M;
-    if (!put({ ...trough, w: 0.8, h: 1.8 }, grid(0.8, 1.8, sx, st.y + st.h - 2.5, 2.5).filter(sp => inFrame(sp, 0.8, 1.8))))
-      put({ ...trough, w: 1.8, h: 0.8 }, [st.x + 1.4, st.x + st.w - 1.4].flatMap(mx => grid(1.8, 0.8, mx, st.y + st.h + 1, 1)).filter(sp => inFrame(sp, 1.8, 0.8)));
+    const along = SITE_MARGIN - SOLID_IN, solid = (sp, w, h) => !framedGround || ((w < h ? sp.y >= st.y - along && sp.y + h <= st.y + st.h + along : sp.x >= st.x - along && sp.x + w <= st.x + st.w + along)
+      && sp.x >= I.x + FACE_SOLID && sp.y >= I.y + FACE_SOLID && sp.x + w <= I.x + I.w - FACE_SOLID && sp.y + h <= I.y + I.h - FACE_SOLID);
+    const beside = x => grid(0.8, 1.8, x, st.y + st.h - 2.5, 2.5).filter(sp => inFrame(sp, 0.8, 1.8)), front = (mxs, R = 1) => mxs.flatMap(mx => grid(1.8, 0.8, mx, st.y + st.h + 1, R)).filter(sp => inFrame(sp, 1.8, 0.8) || (R > 1 && sp.y + 0.8 <= st.y + st.h + M + 1));
+    const near = [st.x + 1.4, st.x + st.w - 1.4], all = Array.from({ length: 2 * st.w - 3 }, (_, i) => st.x + 1.5 + i / 2), other = side > 0 ? st.x - 1.1 : st.x + st.w + 1.1;
+    /* (beside the stable, before it near a corner, anywhere along its front and up to a square further out (its frame grows round it), beside
+       its other side; where none is solid, where it stood) */
+    const V = { ...trough, w: 0.8, h: 1.8 }, H = { ...trough, w: 1.8, h: 0.8 };
+    /* (never in the three squares before the stable's doors, the critic's R-doors-clear) */
+    const before = g.openings.filter(o => o.bld === "stable" && o.kind === "door").map(o => { const v = o.a[0] === o.b[0], lo = v ? Math.min(o.a[1], o.b[1]) : Math.min(o.a[0], o.b[0]), len = v ? Math.abs(o.a[1] - o.b[1]) : Math.abs(o.a[0] - o.b[0]);
+      const d = v ? (Math.abs(o.a[0] - st.x) < 0.01 ? -1 : 1) : (Math.abs(o.a[1] - st.y) < 0.01 ? -1 : 1);
+      return v ? { x: d < 0 ? o.a[0] - 3 : o.a[0], y: lo, w: 3, h: len } : { x: lo, y: d < 0 ? o.a[1] - 3 : o.a[1], w: len, h: 3 }; });
+    const clearDoors = (sp, w, h) => before.every(z => !overlap({ x: sp.x, y: sp.y, w, h }, z, -0.05));
+    put(V, beside(sx).filter(sp => solid(sp, 0.8, 1.8))) || put(H, front(near).filter(sp => solid(sp, 1.8, 0.8))) || (framedGround && (put(H, front(all, 1.5).filter(sp => solid(sp, 1.8, 0.8) && clearDoors(sp, 1.8, 0.8))) || put(V, beside(other).filter(sp => solid(sp, 0.8, 1.8) && clearDoors(sp, 0.8, 1.8)))))
+      || put(V, beside(sx)) || put(H, front(near));
     /* Fable review 21 (C2-4): the muck heap first in the open ground between the stable and the front wall, in its corner away from the doors,
        so that ground reads as the ward's (Google walled it into a stable yard when it was empty) */
     const stDoors = g.openings.filter(o => o.bld === "stable" && o.kind === "door").map(o => ({ x: Math.min(o.a[0], o.b[0]), y: Math.min(o.a[1], o.b[1]), w: Math.abs(o.a[0] - o.b[0]) || 0.01, h: (Math.abs(o.a[1] - o.b[1]) || 0) + 8 }));
@@ -421,7 +438,14 @@ export function dressCastle(place, land = null) {
     for (let x = I.x + m0; x + 1.2 <= I.x + I.w - m0; x += 0.5) faceSpots.push({ x, y: I.y + I.h - 1.2 - m0 });
     faceSpots.sort((a, b) => gap(a) - gap(b) || a.y - b.y || a.x - b.x); }
   const privy = { id: "yard-privy", kind: "privy", label: worn(`the garrison's wooden privy hut against the curtain wall${bk ? " by the barracks" : ""}, a crescent cut in its door`, `the garrison's rotted, leaning privy hut against the curtain wall${bk ? " by the barracks" : ""}`), w: 1.2, h: 1.2, z: 7, color: "#7a5636" };
-  for (const sp of faceSpots.filter(okPrivy)) { const q = { ...privy, x: r3(sp.x), y: r3(sp.y) }; if (fits(q, 0)) { g.pieces.push(q); break; } }
+  /* castles part 3, run 3 (ledger L28-2: the first paid fort's privy stood across the storehouse's and the stable's frames, and no painting
+     held it whole): against the face, so never in a building's solid zone; on a ground painted building by building, first where no
+     building's frame lays its painting (FRAME_REACH round its box), else where it was (frame.mjs then gives it to the ground painting and
+     cuts the frames' lay round it) */
+  const framedBox = place.buildings.filter(b => b.type !== "walltower" && b.type !== "gatehouse").map(b => b.box);
+  const clearOf = sp => !framedGround || !framedBox.some(b => overlap({ x: sp.x, y: sp.y, w: 1.2, h: 1.2 }, b, FRAME_REACH));
+  const ok = faceSpots.filter(okPrivy);
+  for (const sp of [...ok.filter(clearOf), ...ok.filter(sp => !clearOf(sp))]) { const q = { ...privy, x: r3(sp.x), y: r3(sp.y) }; if (fits(q, 0)) { g.pieces.push(q); break; } }
   /* Fable review 20 (C1-10): the walk is kept ready: iron braziers either side of the gate, a crate of crossbow
      bolts, an alarm bell on its iron frame beside the walk over the gate */
   const t = place.floors.find(f => f.id === "top"), O = place.castle.outer, T = place.castle.T;

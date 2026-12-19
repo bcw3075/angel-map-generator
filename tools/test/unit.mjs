@@ -24,8 +24,9 @@ import { GAP, SITE_MARGIN, SITES, sitePaths } from "../../scripts/site.mjs";
 import { CASTLES, CURTAIN_T, GATE_CLEAR, cullingFloors, levelsSeen, TOWER, GATEHOUSE, GATE_STATS } from "../../scripts/castle.mjs";
 import { TOWER_SETS, turnFace, turnWords } from "../../scripts/castle.mjs";
 import { copyTransform, laidOf } from "../../scripts/frame.mjs";
+import { yardOwners, laySharp, layOf, layAlpha, layOver, LAY_IN, LAY_SIGMA, SOLID_IN, SOLID_A, CLEAR_A, CUT_PAD, CUT_BLUR, FACE_SOLID, FRAME_REACH } from "../../scripts/frame.mjs";
 import { stairRegions } from "../../scripts/writer.mjs";
-import { briefs as idBriefs, hashOf as idHash } from "../review/baseline.mjs";
+import { briefs as idBriefs, hashOf as idHash, wardOf as idWard } from "../review/baseline.mjs";
 import { retryArgs, pending, stale } from "../../scripts/paint.mjs";
 import { CASES, CASE_IDS, benchPlace, resolveCase, caseAsk, askText, promptHash, summarise, score, lookKinds, ledgerLine, stableJson, sameModel, verdictWords } from "../../scripts/bench.mjs";
 import { requestPaint } from "../../scripts/writer.mjs";
@@ -2082,13 +2083,18 @@ t("cs-12 (castles part 2, A) the culling floors with the taller keep: the keep a
     for (const q of c.filter(q => q.bld === "keep")) assert.deepEqual([q.x, q.y, q.w, q.h], [keepOf(p).box.x, keepOf(p).box.y, keepOf(p).box.w, keepOf(p).box.h], tag);
   }
 });
-t("cs-13 (castles part 2, A) the fifth level touches nothing else: every other kind's places byte for byte as before (a sample of the identity sweep's baseline; the whole sweep is tools/review/baseline.mjs check), and the small fort's ward in the same places", () => {
+t("cs-13 (castles part 2, A) the fifth level touches nothing else: every other kind's places byte for byte as before (a sample of the identity sweep's baseline; the whole sweep is tools/review/baseline.mjs check), and the small fort's ward in the same places (painted building by building, all but its trough and privy: castles part 3, run 3)", () => {
   const base = JSON.parse(readFileSync(new URL("../review/baseline-before-castles-a.json", import.meta.url), "utf8"));
   let same = 0, wards = 0;
   /* (castles part 2, slice B: the medium and large castles are built now, so only the small fort's ward is held to the baseline) */
   for (const b of idBriefs().filter(b => (b.kind === "castle" && b.size === "small") || (b.kind !== "castle" && b.seed === 1 && ["kept", "tended"].includes(b.condition)))) {
     const k = JSON.stringify(b), o = base[k], h = idHash(b); assert.ok(o, k);
-    if (b.kind === "castle") { assert.equal(h.ward, o.ward, `${k}: the fort's ward (lean-tos, gate, wall stair, dressing, paths) moved`); wards++; continue; }
+    /* (castles part 3, run 3, ledger L28-2: on a ground painted building by building the trough and the privy stand where the frames lay
+       them whole; the fort painted one picture a floor keeps the ward as it was, and the framed one differs from it in those two only) */
+    if (b.kind === "castle") { const one = placeFromBrief({ ...b, frames: false }), two = placeFromBrief(b), moved = new Set(["yard-stable-trough", "yard-privy"]);
+      assert.equal(idHash({ ...b, frames: false }).ward, o.ward, `${k}: the fort's ward (lean-tos, gate, wall stair, dressing, paths) moved`);
+      const strip = p => { const w = idWard(p); return JSON.stringify({ ...w, pieces: w.pieces.filter(q => !moved.has(q.id)) }); };
+      assert.equal(strip(two), strip(one), `${k}: the framed fort's ward differs from the one-picture fort's in more than the trough and the privy`); wards++; continue; }
     assert.deepEqual(h, o, `${k}: changed`); same++;
   }
   assert.ok(same > 150 && wards >= 18, `${same} places, ${wards} wards`);
@@ -2408,7 +2414,9 @@ t("cs-29 (castles part 2, C) slice C touches nothing else: every other kind's pl
   for (const b of idBriefs().filter(b => (b.kind === "castle" && b.size === "small") || (b.kind !== "castle" && b.seed === 1 && ["kept", "tended"].includes(b.condition)))) {
     const k = JSON.stringify(b), o = base[k]; assert.ok(o, k);
     /* castles part 3, run 2 changed every castle's roofs (laid from the roof sheet) and so its place and prompts, by design: a small fort's ward and culling floors still as before slice C (the run's own sweep is against baseline-before-castles-f.json) */
-    if (b.kind === "castle") { const h = idHash(b); assert.deepEqual({ ward: h.ward, culling: h.culling }, { ward: o.ward, culling: o.culling }, `${k}: changed`); forts++; } else { assert.deepEqual(idHash(b), o, `${k}: changed`); same++; }
+    /* (castles part 3, run 3: held as the one-picture fort, which places its trough and privy as before; cs-13 holds the framed fort's ward
+       to it but for those two) */
+    if (b.kind === "castle") { const h = idHash({ ...b, frames: false }); assert.deepEqual({ ward: h.ward, culling: h.culling }, { ward: o.ward, culling: o.culling }, `${k}: changed`); forts++; } else { assert.deepEqual(idHash(b), o, `${k}: changed`); same++; }
   }
   assert.ok(same > 150 && forts >= 18, `${same} places, ${forts} forts`);
 });
@@ -3355,5 +3363,46 @@ t("fr-4 (castles part 3, run 2) the nine-slice of a roof from the sheet covers i
   assert.equal(layRoofs(ctx, s, { width: 16 * 40 }, [{ x: 2, y: 3, w: 7, h: 4, ridge: "x", dim: 1 }, { x: 2, y: 3, w: 4, h: 7, ridge: "y", dim: 0.88 }], mk), 2);
   assert.deepEqual(calls.filter(c => c[0] === "setTransform" && c[1] !== 1 || (c[0] === "setTransform" && c[5] !== 0)).map(c => c.slice(1)), [[1, 0, 0, 1, 60, 90], [0, 1, -1, 0, 180, 90]]);
   assert.deepEqual(calls.filter(c => c[0] === "=fillStyle").map(c => c[1]), ["rgb(224,224,224)"], "one darkening, 0.88 for a roof a storey further down");
+});
+/* ---------- castles part 3, run 3 (ledger L28-2): one owner for every outdoor piece, laid whole ---------- */
+t("fr-5 (castles part 3, run 3, ledger L28-2) in all 216 castles every outdoor piece of every framed level has exactly one painting that draws it and is laid whole by it (frame.mjs yardOwners over the real framesOf, framed, yardOnly and the join's lay): a frame's piece in its solid zone with every other frame's lay clear of it, a ground piece clear of every frame's lay; every castle's trough the stable frame's, in its solid zone; every privy the ground's", () => {
+  let pieces = 0, troughs = 0, privies = 0, cuts = 0;
+  for (const { tag, p } of ALLC()) {
+    for (const f of p.floors) for (const q of yardOwners(p, f)) { pieces++; assert.ok(q.whole, `${tag} ${f.id}: ${q.id} painted by ${q.by.join(" and ") || "nobody"}, not laid whole ${JSON.stringify(q.lay)}`); }
+    const g = p.floors[0], own = yardOwners(p, g), tr = own.find(q => q.id === "yard-stable-trough"), pv = own.find(q => q.id === "yard-privy");
+    assert.ok(tr, `${tag}: a trough by the stable`); assert.deepEqual(tr.by, ["stable"], `${tag}: the trough drawn by the stable's frame`); troughs++;
+    if (pv) { assert.deepEqual(pv.by, ["ground"], `${tag}: the privy drawn by the ground`); privies++; }
+    cuts += framesOf(p, g).reduce((n, R) => n + R.cut.length, 0);
+  }
+  assert.equal(troughs, 216); assert.ok(privies >= 200, `${privies} privies`); assert.ok(pieces > 216 * 6, `${pieces} pieces`); assert.ok(cuts > 0, "some frame's lay is cut round a ground piece");
+});
+t("fr-6 (castles part 3, run 3, ledger L28-2) the join's lay, read by the one-owner rule from the join's own numbers: the sharp rectangle LAY_IN inside each blended side (outside on the map's edge), half on the sharp edge, solid SOLID_IN in, clear at the frame's edge and nothing past it; a castle building's line a blur inside the curtain's face; a cut leaves its piece clear; the first paid fort (humble, kept, layout 1): the trough the stable's and solid, the privy clear of every frame; a piece set across two frames goes to the ground, is left out of both frames' views and cut out of each lay that reaches it", () => {
+  const P = { cols: 40, rows: 30 }, R = { x: 10, y: 5, w: 12, h: 10, m: 2 }, sh = laySharp(P, R);
+  assert.deepEqual([sh.x0, sh.y0, sh.x1, sh.y1], [10 + LAY_IN, 5 + LAY_IN, 22 - LAY_IN, 15 - LAY_IN]);
+  const E = laySharp(P, { x: 0, y: 0, w: 12, h: 30 }); assert.deepEqual([E.x0, E.y0, E.y1], [-LAY_IN, -LAY_IN, 30 + LAY_IN], "the map's edge laid past");
+  const [L] = layOf(P, { outside: "yard" }, R), at = (x, y) => layAlpha(L, x, y);
+  assert.ok(Math.abs(at(10 + LAY_IN, 10) - 0.5) < 0.01, "half on the sharp edge"); assert.ok(at(10 + SOLID_IN, 10) >= SOLID_A, "solid SOLID_IN in");
+  assert.ok(at(10.001, 10) <= 0.01 && at(9.99, 10) === 0, "clear at the frame's edge, nothing past it");
+  assert.ok(Math.abs(SOLID_IN - 1.8) < 1e-9 && Math.abs(FACE_SOLID - 1.2) < 1e-9 && Math.abs(FRAME_REACH - 1.8) < 1e-9);
+  const piece = { x: 12.5, y: 7, w: 1.5, h: 0.8 }, Lc = { ...L, cut: [piece] };
+  assert.ok(layOver([Lc], piece).hi <= CLEAR_A, "a cut piece is clear of the lay"); assert.ok(layAlpha(Lc, 14 + CUT_PAD + 3 * CUT_BLUR, 10) >= SOLID_A, "and the lay whole just past the cut");
+  /* the first paid fort */
+  const fort = placeFromBrief({ kind: "castle", size: "small", means: "humble", condition: "kept", seed: 1 }), g = fort.floors[0], Rs = framesOf(fort, g), own = yardOwners(fort, g);
+  const I = fort.castle.inner, keep = fort.buildings.find(b => b.id === "keep"); const ks = laySharp(fort, Rs.find(Q => Q.bld === "keep"));
+  if (keep.box.y > I.y + 0.01) assert.ok(Math.abs(ks.y0 - Math.max(Rs.find(Q => Q.bld === "keep").y + LAY_IN, I.y + LAY_SIGMA)) < 1e-9, "the keep's line a blur inside the curtain's face");
+  const st = Rs.find(Q => Q.bld === "stable"), tr = g.pieces.find(q => q.id === "yard-stable-trough"), pv = g.pieces.find(q => q.id === "yard-privy");
+  assert.deepEqual(own.find(q => q.id === "yard-stable-trough").by, ["stable"]); assert.ok(st.own.includes(tr.id) && layOver(layOf(fort, g, st), tr).lo >= SOLID_A, "the trough in the stable's solid zone");
+  assert.ok(Rs.every(Q => layOver(layOf(fort, g, Q), pv).hi <= CLEAR_A) && !Rs.some(Q => pv.x < Q.x + Q.w && Q.x < pv.x + pv.w && pv.y < Q.y + Q.h && Q.y < pv.y + pv.h), "the privy clear of every frame");
+  assert.ok(framed(fort, g, st).floor.pieces.some(q => q.id === tr.id) && !yardOnly(g, Rs).pieces.some(q => q.id === tr.id), "the trough drawn by the stable's frame only");
+  /* a privy across the storehouse's and the stable's frames, as on the first paid fort (rows 5 to 14 and 14 to 27) */
+  const across = JSON.parse(JSON.stringify(fort)), ga = across.floors[0], st0 = framesOf(fort, g).find(Q => Q.bld === "store"), q = ga.pieces.find(x => x.id === "yard-privy");
+  Object.assign(q, { x: st0.x + 2.1, y: st0.y + st0.h - 0.9 });
+  const Ra = framesOf(across, ga), o = yardOwners(across, ga).find(x => x.id === "yard-privy"), two = Ra.filter(Q => q.x < Q.x + Q.w && Q.x < q.x + q.w && q.y < Q.y + Q.h && Q.y < q.y + q.h);
+  assert.ok(two.length >= 2, "the privy across two frames"); assert.deepEqual(o.by, ["ground"]); assert.ok(o.whole);
+  let cut = 0;
+  for (const Q of two) { assert.ok(!framed(across, ga, Q).floor.pieces.some(x => x.id === q.id), `left out of ${Q.bld}'s view`);
+    if (layOver(layOf(across, ga, { ...Q, cut: [] }), q).hi > CLEAR_A) { assert.ok(Q.cut.some(c => c.x === q.x && c.y === q.y), `cut out of ${Q.bld}'s lay`); cut++; } }
+  assert.ok(cut >= 1, "cut out of the lay that reached it");
+  assert.ok(yardOnly(ga, Ra).pieces.some(x => x.id === q.id), "drawn by the ground");
 });
 console.log(`unit: ${n} passed`);
