@@ -2,7 +2,7 @@
 
 Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow is in README.md.
 
-317 findings, 35 rules (14 checked by the critic, 11 by a unit test, 10 by eye), 0 exceptions.
+319 findings, 35 rules (14 checked by the critic, 11 by a unit test, 10 by eye), 0 exceptions.
 
 ## Kinds of mistake
 
@@ -15,7 +15,7 @@ Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow
 | K5 | 49 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
 | K6 | 6 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
 | K7 | 29 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
-| K8 | 24 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
+| K8 | 26 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
 | K9 | 8 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
 | K10 | 79 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
 | K11 | 30 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
@@ -196,3 +196,4 @@ Per case its latest line and the one before it, so a change shows (tools/ledger/
 - C4-12 (K2, deferred): Castle: the storehouse has no window or light; the armoury and keep's store one slit each and no lantern.
 - C4-13 (K10, deferred): Castle (live, upper and top): the stable roof's ridge runs across its short span.
 - C4-2 (K10, not-a-fault): Castle (live, ground): the fort gate has no leaves painted; the passage is open cobbles.
+- L27-1 (K8, deferred): Castle (live, test build 11, as Test Player): a spiral stair on a middle level stands in two Change Level regions at once (the storey below and the storey above), so stepping onto it opens two questions stacked on top of each other.

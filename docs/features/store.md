@@ -31,6 +31,7 @@ The painting store and practice mode: a painting already paid for is reused at n
 - The API: the paint group's `store`: `key(scene)`, `get(key, practice)`, `stats()`, `tally(scene)`; `api.paint.request` and `api.paint.stairs` take `fresh` and `sample`.
 
 - **Review fixes (0.9.0):** every store read gives up after 15 s and counts as a miss; a stored or practice ask its page never answered is answered when that page loads (`answerLeftover`); the world's counts keep pictures and dollars by size, and the estimate uses a size's own price once it has 20 pictures.
+- Castles part 3: `tallyCopies(scene, n)` adds the tower copies laid from a set's painting to the tally (`copied`); `tallyWords` adds "N towers laid from their set's painting at no cost". A set's frame's key is the same in every castle of that means and condition, so a second castle takes its towers from the store (u-34).
 
 ## Checks
 - (rs-1) {unit} A store key is the same for the same inputs and changes when any one field changes (bytes, prompt, look, aspect, size, try, sample, mode); the sidecar's name; a sidecar outside the module's folder or of another version or key is refused.

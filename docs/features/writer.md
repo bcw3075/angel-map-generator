@@ -42,10 +42,14 @@ A floor under rock (a crypt) gets an "Underground" region with Foundry's Adjust 
 ## How it works, 0.8.0
 On a site's upper floor `requestPaint` takes the ground floor's finished painting as the ground (no ground ask): the yard is the same picture on every floor (Rhea, 2026-12-15, 4:06 PM). A site's floor stores every frame (`floors.<id>.frame.list`, one photograph each) and one photograph of the ground with every frame cut out (`around`); `requestPaint(..., { fi })` asks for one frame by its number, the ground only with frame 0 (paint.md).
 
+## How it works, castles part 3
+`stairRegions(place, ids, at)` (pure, exported) gives the stairs' Change Level regions: a straight flight one a storey on the two levels it joins, as before; a spiral (its stair entries grouped by building and squares) one region, named "Spiral stair: <levels>", on every level it serves, lowest first, its elevation from the lowest level's floor to the top of the highest, flags `gen` (its first entry) and `serves` (every entry) (ledger L27-1). `buildPlace` creates them.
+
 ## Checks
 - (wr-1) {live} The button builds the scene as GM (Angel) with the photograph, 5 door leaves (the smithy's front door two), 11 windows and 4 lights (candles dim 10 ft, forge and hearth 20/40; since 0.5.0 each shown, hidden or banked by the clock, clock.md); the scene is in the "Angel's Map Generator" folder; nothing of the GM's is touched.
 - (wr-2) {live} {player} As Test Player on the built scene (pulled there): vision stops at walls and shut doors, sees through windows, and the lights show.
 - (wr-3) {live} A building that isn't 5:4 (a large shop from a brief) built with Paint unticked: each level's picture has the map's own ratio (not the padded one) and the scene's walls sit on the pictured walls, drawn over it at full size.
+- (cs-37) {unit} castle.md: one region a spiral, straight flights as before.
 
 ## Traps
 

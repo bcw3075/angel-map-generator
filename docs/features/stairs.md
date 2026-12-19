@@ -34,6 +34,9 @@ Painted stairs that line up and match: each flight is painted again close up, bo
 ## How it works, 0.7.1
 - A flight two squares wide (a chapel's over a crypt) gets `SHEET2`: 800 by 1422 (9:16), panels 5 by 4 squares at 160 px a square; `sheetOf(flight)` picks the sheet, and `closeUp`, `toSheet`, `placeholder`, `spillOf` and the laying take it.
 
+## How it works, castles part 3
+A spiral's Change Level is one region over every level it serves (writer.md `stairRegions`); a token on a middle level is asked once, not by two stacked regions (ledger L27-1). Untried live (u-32).
+
 ## Checks
 - (st-1) {unit} Every way a flight can face (foot west, east, north, south): the foot square lands at the placeholder's left, the top step at its right, the close-up fills its panel exactly, and the way back is exact; the part laid on is the flight's squares and `MARGIN` round them, inside the close-up; a level flight with its foot to the north is refused; the sheet is 4:5.
 - (st-2) {unit} The prompt says the direction, twelve steps, the railing and the open head, and makes stray steps plain floor; stone flights get stone; every flight of a built house, smithy and shop has its close-up inside the map.

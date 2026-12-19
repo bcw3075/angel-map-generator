@@ -39,10 +39,14 @@ A roof frame's words (0.8.0 live, the stable and miller's house roofs painted as
 
 `framesOf` grows no frame round a millrace (`kind: "race"`): it runs the map's full height, so it is the ground's, painted once with the yard.
 
+## How it works, castles part 3
+`framesOf` ends with `shareTowers`: each set of wall towers on a level keeps one frame, the master's (`R.set`), the tower's box and margin; the copies' frames leave the list and ride on it (`R.copies`: each `{ bld, R, m, laid }`). `laidOf` gives a tower's own squares (its box, the curtain and walk rooms round it inside the frame, not padded on the ward side, its braziers); the laid squares a set uses are the cells every tower of the set holds (mapped to the master), less `foreignOf` (another building's rooms and roofs and half a square round them, the ward's pieces and paths), each tower's the image of that common shape (`laid`, rectangles). `framed(place, floor, R)` of a set's frame is `sharedView`: the tower, the curtain rooms and walls round it within the frame with the inner face drawn whole, its openings, pieces, lights and walk braziers, the ground bare, no roofs, a small place named `walltower-<set>` with only the castle's stone and the brief's means and condition, so the view is the same in every castle. `copyTransform(Rm, Rc, m, s)` is the canvas matrix (`setTransform` form) that puts the master frame's painting, s pixels a square, on a copy's frame. `yardOnly` leaves out only the laid squares of a frame that has them.
+
 ## Checks
 - (fr-3) {unit} The tone match lifts a darkened frame edge to the ground's colour, leaves the building's middle untouched, and does nothing when every side is on the map's edge.
 - (fr-1) {unit} A chapel over a crypt is framed (its rooms and 3 squares round them); the crypt below and every house, smithy and shop from a brief are not; the place seen through the frame has the frame's size, its rooms moved, every piece inside it, no problems, and a prompt naming the chapel; the ground has no rooms, walls, openings or lights and no piece inside the frame, and its prompt forbids a building.
 - (fr-2) {live} A crypt under a chapel built with Paint ticked: the ground is painted first, then the chapel in its frame and checked; the level shows the chapel joined onto the ground with no seam that reads as a patch, and the scene's walls drawn over the painting at full size sit on the painted walls.
+- (cs-35, cs-36) {unit} castle.md: the tower sets' exact images, laid squares and one shared frame a set.
 
 ## Traps
 - Google fills its picture with the subject: a building in under about half its picture's area comes back bigger than the model. Never send a lone building in a big empty map.

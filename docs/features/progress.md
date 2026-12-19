@@ -22,6 +22,7 @@ The progress panel: a card at the top of each GM page for every map being built,
 - `settle(scene, err)`: on the asking GM's page, a check that ended without writing a result (afterPaint answered null or threw) closes its card.
 - GM pages only, every GM page alike (the flag is the source). Close buttons are per page.
 - 0.4.1: a stairs ask shows "Google is painting the stairs close up" while it waits, "Laying the painted stairs on both floors" while the GM's page puts it back, and "The stairs are painted on both floors" when done.
+- Castles part 3: a done frame whose painting was laid on matching towers too adds "Laid on N matching tower(s) too, at no cost." (`doneWords`, from the check's `copies`).
 
 ## Checks
 - (pg-1) {unit} The stages follow the paint flag: waiting round 1 and 2, done without a check (inside and past 10 minutes), before 0.1.1, failed, and the done words.
