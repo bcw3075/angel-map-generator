@@ -2,20 +2,20 @@
 
 Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow is in README.md.
 
-319 findings, 35 rules (14 checked by the critic, 11 by a unit test, 10 by eye), 0 exceptions.
+322 findings, 37 rules (16 checked by the critic, 11 by a unit test, 10 by eye), 0 exceptions.
 
 ## Kinds of mistake
 
 | Kind | Findings | Principle |
 |---|---|---|
-| K1 | 13 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
+| K1 | 14 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
 | K2 | 36 | Light and warmth: every room people use has a window where it has outside wall, a light at night, and a fire where its rank expects one; windows never touch, sit along a flight, or all share one wall. |
 | K3 | 36 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
 | K4 | 7 | Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts. |
-| K5 | 49 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
+| K5 | 50 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
 | K6 | 6 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
 | K7 | 29 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
-| K8 | 26 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
+| K8 | 27 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
 | K9 | 8 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
 | K10 | 79 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
 | K11 | 30 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
@@ -59,6 +59,8 @@ Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow
 | R-guard-sees | K6 | eye  | warn | A guard's post commands what it guards: the cells' guard sits facing the cell doors, seeing every barred door from his seat (at a cell passage, his table opposite its mouth). |
 | R-chimney-gap | K5 | eye  | warn | No chimney or oven stack stands in a one-square gap between two buildings: the fire takes the end away from its neighbour, or the gap is two squares or more. |
 | R-fire-off-floor | K8 | eye  | warn | An open fire above the ground floor burns in a brazier, a hearth or a stove, never in a fire pit in the floor; a cauldron heated up there stands on an iron trivet over a brazier, and is said so. |
+| R-yard-one-owner | K5 | critic C34 | fail | Every outdoor piece of a castle's framed level (a yard piece of no building: the trough, the privy, the muck heap, the well) is painted by exactly one painting and laid whole: wholly in the solid zone of the one frame that draws it, or drawn by the ground painting with every frame's lay cut round it. |
+| R-yard-one-owner-other | K5 | critic C34 | warn | The same one-owner rule on every other kind that frames its ground (farms, inns, manors, mills, a lone building's upper floors): counted, not yet fixed (their paintings are approved; castles part 3, run 3). |
 
 ## The painter benchmark
 
@@ -70,8 +72,11 @@ Per case its latest line and the one before it, so a change shows (tools/ledger/
 | house-upper | 2026-12-18 | first-2026-12-18 | d9395e947407efec | yes | 5 | 0 | 3 | 3 | 2 | 7 | 1 | 1 | 1 |  | 0.1289 | 5 | 2/1/1/1 | 3/2/0/0 |
 | house-stairs | 2026-12-18 | first-2026-12-18 | 7f44d86cc2ded42e | yes | 5 | 0 |  |  |  |  |  |  |  | 3 | 0.1055 | 5 | 0/3/2/0 |  |
 | farm-ground | 2026-12-18 | first-2026-12-18 | 07f86c1768607e7e | yes | 5 | 0 |  |  |  |  |  |  |  |  | 0.1312 | 5 |  |  |
+| fort-keep [gemini-nano-banana-3] | 2026-12-19 | nb3-2026-12-19 | 395809420f695dd9 | yes | 3 | 0 | 3 | 6.33 | 1.33 | 1 | 3 | 0 | 0 |  | 0.1099 | 3 | 3/0/0/0 | 3/0/0/0 |
 | fort-keep | 2026-12-18 | first-2026-12-18 | f258c957301e30ad | yes | 5 | 0 | 4 | 6.2 | 4.2 | 0 | 18 | 2 | 1 |  | 0.1619 | 5 | 4/0/0/1 | 5/0/0/0 |
+| fort-stable [gemini-nano-banana-3] | 2026-12-19 | nb3-2026-12-19 | bb4d9bca9d4659c3 | yes | 3 | 0 | 0 | 1.33 | 0 | 0 | 0 | 0 | 0 |  | 0.1 | 3 | 0/0/3/0 | 0/0/3/0 |
 | fort-stable | 2026-12-18 | first-2026-12-18 | bb4d9bca9d4659c3 | yes | 5 | 0 | 2 | 2.6 | 1 | 0 | 4 | 0 | 0 |  | 0.15 | 5 | 2/0/0/3 | 4/0/0/0 |
+| fort-guardroom [gemini-nano-banana-3] | 2026-12-19 | nb3-2026-12-19 | 1506f0703a1fd164 | yes | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0.1128 | 3 | 0/0/3/0 | 0/0/3/0 |
 | fort-guardroom | 2026-12-18 | first-2026-12-18 | 9644c96ec7554192 | yes | 5 | 0 | 5 | 9.8 | 7.33 | 11 | 9 | 1 | 1 |  | 0.1604 | 5 | 5/0/0/0 | 3/0/0/0 |
 | crypt | 2026-12-18 | first-2026-12-18 | 97f0e9237822ce8c | yes | 5 | 0 | 5 | 8.4 | 6.25 | 14 | 7 | 0 | 4 |  | 0.1663 | 5 | 4/1/0/0 | 3/1/0/0 |
 | inn-roof | 2026-12-18 | first-2026-12-18 | ff0386e7834d92fc | yes | 5 | 0 |  |  |  |  |  |  |  |  | 0.1312 | 5 |  |  |
@@ -197,3 +202,5 @@ Per case its latest line and the one before it, so a change shows (tools/ledger/
 - C4-13 (K10, deferred): Castle (live, upper and top): the stable roof's ridge runs across its short span.
 - C4-2 (K10, not-a-fault): Castle (live, ground): the fort gate has no leaves painted; the passage is open cobbles.
 - L27-1 (K8, deferred): Castle (live, test build 11, as Test Player): a spiral stair on a middle level stands in two Change Level regions at once (the storey below and the storey above), so stepping onto it opens two questions stacked on top of each other.
+- L28-1 (K1, deferred): Castle (live, test build 12, as Test Player on the practice great castle): a spiral's one Change Level question offers every level it serves, but its default choice is the highest level (Tower tops from the ground), not the next one up or d
+- L28-3 (K8, deferred): Castle (live, test build 13, the painted small fort's Tower tops): the stair turret on the tower top is painted as an open spiral stair, not a small turret with a door.
