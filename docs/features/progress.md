@@ -24,6 +24,9 @@ The progress panel: a card at the top of each GM page for every map being built,
 - 0.4.1: a stairs ask shows "Google is painting the stairs close up" while it waits, "Laying the painted stairs on both floors" while the GM's page puts it back, and "The stairs are painted on both floors" when done.
 - Castles part 3: a done frame whose painting was laid on matching towers too adds "Laid on N matching tower(s) too, at no cost." (`doneWords`, from the check's `copies`).
 
+## How it works, castles part 3, run 2
+- While the roof sheet is painted the card says "Google is painting the roof sheet: one plain shingled roof, from which every roof of the castle is laid at no cost"; the done words add "N roofs laid from the roof sheet at no cost." The tally adds the sheet asks and the roofs laid (store.md).
+
 ## Checks
 - (pg-1) {unit} The stages follow the paint flag: waiting round 1 and 2, done without a check (inside and past 10 minutes), before 0.1.1, failed, and the done words.
 - (pg-2) {live} A build with Paint ticked from the real button: the panel shows the build, then the painting with its bar and time, then the check (and the repaint and its check when the check asks for one), then the finished words for about 20 seconds, then goes. Looked at on the GM's page, the panel not covering the notices or the scene controls.

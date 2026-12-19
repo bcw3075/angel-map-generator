@@ -43,6 +43,9 @@ Rock outside a crypt is a bedrock texture with no paths. A ruin's standing walls
 
 - Castles part 2, Fable review 26 (C1-3): the winch room's cauldron is drawn on its brazier: the iron bowl, its coals glowing round the pot (grey ash when not lit), the trivet's three legs, the black pot.
 
+## How it works, castles part 3, run 2
+- A roof with a `ridge` (a castle's building roofs, the roof sheet's swatch) is drawn by `ridgeTop`: shingle courses parallel to the ridge, a ridge strip down the middle, the far slope a shade darker, so the painter sees which way the roof runs. Roofs with no `ridge` are drawn as before.
+
 ## Checks
 - (rn-4) {unit} The render test photographs every floor of a house with a cellar and two upper floors and of a smithy with an upper floor and a cellar with no page error; looked at: the stairs rise, the stairwell is a dark hole with its railing, the upper floor shows the yard below and the smithy's roof, the cellar is surrounded by earth.
 - (rn-1) {unit} The render test makes a picture of the test building at 1280 x 1024 with no page error; looked at: doors as empty doorways with a threshold (0.3.1; the front pair one doorway), windows with frame and pane, every piece reads as what it is, no long shadows.

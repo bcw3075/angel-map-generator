@@ -26,9 +26,9 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 <!-- feature-index:start -->
 | Feature | Doc | Owns | Checks |
 |---|---|---|---|
-| bench | `docs/features/bench.md` | scripts/bench.mjs, tools/bench/cases.json, tools/bench/waivers.json | 9 |
+| bench | `docs/features/bench.md` | scripts/bench.mjs, tools/bench/cases.json, tools/bench/waivers.json | 10 |
 | brief | `docs/features/brief.md` | scripts/brief.mjs | 17 |
-| castle | `docs/features/castle.md` | scripts/castle.mjs, tools/review/baseline.mjs, tools/review/baseline-before-castles-a.json, tools/review/baseline-before-castles-b.json, tools/review/baseline-before-castles-c.json, tools/review/baseline-before-castles-e.json, tools/review/shots.mjs | 38 |
+| castle | `docs/features/castle.md` | scripts/castle.mjs, tools/review/baseline.mjs, tools/review/baseline-before-castles-a.json, tools/review/baseline-before-castles-b.json, tools/review/baseline-before-castles-c.json, tools/review/baseline-before-castles-e.json, tools/review/shots.mjs, tools/review/baseline-before-castles-f.json, tools/review/sheetshots.mjs | 40 |
 | check | `docs/features/check.md` | scripts/check.mjs | 12 |
 | clock | `docs/features/clock.md` | scripts/clock.mjs, scripts/lighting.mjs | 8 |
 | crypt | `docs/features/crypt.md` | scripts/crypt.mjs | 9 |
@@ -36,11 +36,11 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | doors | `docs/features/doors.md` | scripts/doors.mjs | 2 |
 | fight | `docs/features/fight.md` | scripts/fight.mjs | 8 |
 | floors | `docs/features/floors.md` | scripts/floors.mjs | 9 |
-| frame | `docs/features/frame.md` | scripts/frame.mjs | 3 |
+| frame | `docs/features/frame.md` | scripts/frame.mjs, scripts/roofsheet.mjs | 4 |
 | furnish | `docs/features/furnish.md` | scripts/furnish.mjs | 5 |
 | mask | `docs/features/mask.md` | scripts/mask.mjs | 14 |
 | module | `docs/features/module.md` | scripts/main.mjs, scripts/ids.mjs, module.json, tools/test/unit.mjs, tools/setup/calendar-off.js | 4 |
-| paint | `docs/features/paint.md` | scripts/paint.mjs | 7 |
+| paint | `docs/features/paint.md` | scripts/paint.mjs | 8 |
 | place | `docs/features/place.md` | scripts/place.mjs, scripts/catalog.mjs | 13 |
 | progress | `docs/features/progress.md` | scripts/progress.mjs | 4 |
 | render | `docs/features/render.md` | scripts/render.mjs, scripts/vendor/three.mjs, tools/test/render.mjs, tools/build-three.sh, tools/three-entry.mjs | 5 |
@@ -48,7 +48,7 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | site | `docs/features/site.md` | scripts/site.mjs | 8 |
 | spot | `docs/features/spot.md` | scripts/stand.mjs | 4 |
 | stairs | `docs/features/stairs.md` | scripts/stairs.mjs | 8 |
-| store | `docs/features/store.md` | scripts/store.mjs | 7 |
+| store | `docs/features/store.md` | scripts/store.mjs | 9 |
 | writer | `docs/features/writer.md` | scripts/writer.mjs | 3 |
 | yard | `docs/features/yard.md` | scripts/yard.mjs | 6 |
 <!-- feature-index:end -->
