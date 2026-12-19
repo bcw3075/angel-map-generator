@@ -22,6 +22,9 @@ import { ENTRANCES, COLD_LIGHT, wayDown } from "../../scripts/crypt.mjs";
 import { frameOf, framesOf, frameAt, framed, yardOnly, isYard, surroundPrompt, FRAME_SHARE, ROCK_MARGIN, matchTone } from "../../scripts/frame.mjs";
 import { GAP, SITE_MARGIN, SITES, sitePaths } from "../../scripts/site.mjs";
 import { CASTLES, CURTAIN_T, GATE_CLEAR, cullingFloors, levelsSeen, TOWER, GATEHOUSE, GATE_STATS } from "../../scripts/castle.mjs";
+import { TOWER_SETS, turnFace, turnWords } from "../../scripts/castle.mjs";
+import { copyTransform, laidOf } from "../../scripts/frame.mjs";
+import { stairRegions } from "../../scripts/writer.mjs";
 import { briefs as idBriefs, hashOf as idHash } from "../review/baseline.mjs";
 import { retryArgs, pending, stale } from "../../scripts/paint.mjs";
 import { CASES, CASE_IDS, benchPlace, resolveCase, caseAsk, askText, promptHash, summarise, score, lookKinds, ledgerLine, stableJson, sameModel, verdictWords } from "../../scripts/bench.mjs";
@@ -2957,10 +2960,13 @@ t("cs-33 (castles part 2, D) the walk's level is the ground painting's wall top:
       assert.ok(R.bld === "keep" || ["walltower", "gatehouse"].includes(type(R.bld)), `${tag}: a frame on the walk's level for ${R.bld}`);
       assert.ok(top.rooms.some(r => r.bld === R.bld), `${tag}: ${R.bld} has a room on the walk's level`);
     }
-    assert.equal(Rs.filter(R => !R.roof).length, 1 + (size === "medium" ? 4 : 6) + 1, `${tag}: the keep, the towers and the gatehouse`);
+    /* (castles part 3: a tower set is one frame, its other towers its copies) */
+    assert.equal(Rs.filter(R => !R.roof).length, 1 + (size === "medium" ? 1 : 2) + 1, `${tag}: the keep, a frame a tower set and the gatehouse`);
+    const all = Rs.flatMap(R => [R, ...(R.copies ?? []).map(c => ({ ...c.R, bld: c.bld, wall: true }))]);
+    assert.equal(all.filter(R => type(R.bld) === "walltower").length, size === "medium" ? 4 : 6, `${tag}: every tower framed or laid as a copy`);
     assert.ok(!Rs.some(R => R.flat), `${tag}: no flat frame over a gatehouse's gate`);
-    for (const q of top.pieces.filter(q => q.kind === "brazier" && q.bld == null)) assert.ok(Rs.some(R => R.wall && q.x >= R.x && q.y >= R.y && q.x + q.w <= R.x + R.w && q.y + q.h <= R.y + R.h), `${tag}: the walk brazier at ${q.x},${q.y} in a tower's frame`);
-    for (const q of top.pieces.filter(q => q.bld == null && !q.stair && !q.spiral)) assert.ok(Rs.some(R => !R.roof && q.x + q.w / 2 >= R.x && q.y + q.h / 2 >= R.y && q.x + q.w / 2 < R.x + R.w && q.y + q.h / 2 < R.y + R.h), `${tag}: ${q.label} on the walk in no frame`);
+    for (const q of top.pieces.filter(q => q.kind === "brazier" && q.bld == null)) assert.ok(all.some(R => R.wall && q.x >= R.x && q.y >= R.y && q.x + q.w <= R.x + R.w && q.y + q.h <= R.y + R.h), `${tag}: the walk brazier at ${q.x},${q.y} in a tower's frame`);
+    for (const q of top.pieces.filter(q => q.bld == null && !q.stair && !q.spiral)) assert.ok(all.some(R => !R.roof && q.x + q.w / 2 >= R.x && q.y + q.h / 2 >= R.y && q.x + q.w / 2 < R.x + R.w && q.y + q.h / 2 < R.y + R.h), `${tag}: ${q.label} on the walk in no frame`);
     for (const R of framesOf(p, four)) assert.ok(!R.roof && four.rooms.some(r => r.bld === R.bld && r.purpose === "rooftop"), `${tag}: ${R.bld} framed on the tower tops without an open top`);
   }
 });
@@ -2969,11 +2975,11 @@ t("cs-34 (castles part 2, D) the count before the build: least and most for each
   assert.ok(c.medium.least < 45, `medium ${c.medium.least}`); assert.ok(c.large.least < 65, `large ${c.large.least}`);
   assert.ok(c.small.least < c.medium.least && c.medium.least < c.large.least);
   for (const [k, v] of Object.entries(c)) { assert.equal(v.checked + v.plain + v.flights, v.least, k); assert.ok(v.most >= v.least && v.most <= 2 * v.least + 2 * v.flights, k); }
-  assert.deepEqual(Object.fromEntries(Object.entries(c).map(([k, v]) => [k, [v.least, v.most]])), { small: [15, 30], medium: [40, 80], large: [57, 116] });
+  assert.deepEqual(Object.fromEntries(Object.entries(c).map(([k, v]) => [k, [v.least, v.most]])), { small: [15, 30], medium: [28, 56], large: [41, 84] });   /* (castles part 3: a tower set one ask a level; before, medium 40 to 80, large 57 to 116) */
 });
 await ta("pa-7 (castles part 2, D) the build's queue walks a medium castle's five levels to the end with the practice painter answering every ask at once (in Node, with Foundry, the canvas and the file store faked): every level painted, nothing left waiting or queued, the ward's roofs on the walk's level taken from the store", async () => {
   const keep = { game: globalThis.game, ui: globalThis.ui, foundry: globalThis.foundry, fetch: globalThis.fetch, Image: globalThis.Image, document: globalThis.document, warn: console.warn, info: console.info, error: console.error };
-  const W = "worlds/w/angel-map-generator", files = new Map(), asks = [], notes = [];
+  const W = "worlds/w/angel-map-generator", files = new Map(), asks = [], notes = [], xforms = [];
   class Del {} class Rep { constructor(v) { this.v = v; } }
   const plainObj = v => v && typeof v === "object" && !Array.isArray(v);
   const merge = (a, b) => { for (const [k, v] of Object.entries(b)) { if (plainObj(v) && plainObj(a[k])) merge(a[k], v); else a[k] = v === undefined ? v : JSON.parse(JSON.stringify(v)); } };
@@ -2982,7 +2988,7 @@ await ta("pa-7 (castles part 2, D) the build's queue walks a medium castle's fiv
   /* the canvas and pictures: every drawing call is a no-op, every picture 320 by 256 of black */
   const any = new Proxy(function () {}, { get: () => any, apply: () => any });
   const canvas = () => { const c = { width: 1, height: 1, toBlob: cb => cb(new Blob([new Uint8Array(8)], { type: "image/jpeg" })), toDataURL: () => "data:," }, o = {};
-    const g = new Proxy(o, { get: (t, k) => k === "getImageData" ? (x, y, w, h) => { const ww = Math.max(1, Math.round(w)), hh = Math.max(1, Math.round(h)); return { width: ww, height: hh, data: new Uint8ClampedArray(ww * hh * 4) }; } : k === "canvas" ? c : k in t ? t[k] : any, set: (t, k, v) => { t[k] = v; return true; } });
+    const g = new Proxy(o, { get: (t, k) => k === "setTransform" ? (...a) => { if (a.join() !== "1,0,0,1,0,0") xforms.push(a); } : k === "getImageData" ? (x, y, w, h) => { const ww = Math.max(1, Math.round(w)), hh = Math.max(1, Math.round(h)); return { width: ww, height: hh, data: new Uint8ClampedArray(ww * hh * 4) }; } : k === "canvas" ? c : k in t ? t[k] : any, set: (t, k, v) => { t[k] = v; return true; } });
     c.getContext = () => g; return c; };
   let scene = null, stats = null, last = Date.now();
   try {
@@ -3034,7 +3040,129 @@ await ta("pa-7 (castles part 2, D) the build's queue walks a medium castle's fiv
     const roofsTop = framesOf(p, p.floors.find(f => f.id === "top")).map((R, i) => [R, i]).filter(([R]) => R.roof).map(([, i]) => i);
     assert.ok(roofsTop.length >= 6); for (const i of roofsTop) assert.ok(asks.some(a => a.floor === "top" && a.part === "frame" && a.fi === i && (a.round ?? 1) === 1 && a.from === "store"), `the walk's level's roof ${i} from the store`);
     const tally = st.tally; assert.ok(tally.reused >= roofsTop.length && tally.practice > 0 && !tally.paid, JSON.stringify(tally));
+    /* castles part 3: the corner towers are one ask a level (the master's); the other three are laid from its kept painting, each through
+       its own transform (frame.mjs copyTransform at the join's sharpness), counted in the tally as laid at no cost; nothing asked twice */
+    const frameAsks = asks.filter(a => !a.stairs).map(a => `${a.floor}|${a.part}|${a.fi}|${a.round ?? 1}`);
+    assert.equal(new Set(frameAsks).size, frameAsks.length, `an ask made twice: ${frameAsks.filter((k, i) => frameAsks.indexOf(k) !== i).join(", ")}`);
+    const towerLevels = up.filter(f => framesOf(p, f).some(R => R.set));
+    assert.equal(towerLevels.length, 4); assert.equal(tally.copied, 3 * towerLevels.length, `the tally's laid copies: ${JSON.stringify(tally)}`);
+    for (const f of towerLevels) {
+      const R = framesOf(p, f).find(R => R.set), s = Math.min(4096 / p.cols, Math.max(320 / p.cols, 320 / R.w));
+      assert.equal(asks.filter(a => a.floor === f.id && a.part === "frame" && a.fi === framesOf(p, f).findIndex(Q => Q.set) && (a.round ?? 1) === 1).length, 1, `${f.id}: the corner towers asked once`);
+      for (const c of R.copies) { const want = copyTransform(R, c.R, c.m, s);
+        assert.ok(xforms.some(x => x.every((v, i) => Math.abs(v - want[i]) < 1e-9)), `${f.id}: ${c.bld} laid through [${c.m}] (${want.map(v => +v.toFixed(2))}); seen ${xforms.length}`); }
+    }
+    assert.deepEqual([...new Set(xforms.filter(x => x.slice(0, 4).every(v => [0, 1, -1].includes(v))).map(x => x.slice(0, 4).join()))].sort(), ["-1,0,0,1", "0,-1,-1,0", "0,-1,1,0"].sort(), "the three corner transforms (ne mirrored, sw a quarter turn, se the other diagonal)");
     assert.ok(!notes.some(m => /^ERROR|couldn't be sent|were waiting to be painted/.test(m)), notes.filter(m => /^ERROR|couldn't|waiting/.test(m)).slice(0, 3).join(" / "));
   } finally { Object.assign(globalThis, { game: keep.game, ui: keep.ui, foundry: keep.foundry, fetch: keep.fetch, Image: keep.Image, document: keep.document }); console.warn = keep.warn; console.info = keep.info; console.error = keep.error; }
+});
+/* ---------- castles part 3: one region a spiral; matching towers share one painting ---------- */
+t("cs-35 (castles part 3) the towers of a set are exact images of their master on every level: everything in a copy's laid squares (rooms and walls cut to its frame, openings, pieces with their faces, lights, its spiral), mapped back by its transform, is the master's, and nothing else (a path, a ward piece, a tree, another building) reaches any tower's laid squares", () => {
+  const inv = m => [m[0], m[2], m[1], m[3]];
+  const hitR = (a, r) => a.x < r.x + r.w - 1e-6 && r.x < a.x + a.w - 1e-6 && a.y < r.y + r.h - 1e-6 && r.y < a.y + a.h - 1e-6;
+  const segIn = (w, r) => { const x0 = Math.min(w.a[0], w.b[0]), x1 = Math.max(w.a[0], w.b[0]), y0 = Math.min(w.a[1], w.b[1]), y1 = Math.max(w.a[1], w.b[1]); return x0 <= r.x + r.w && r.x <= x1 && y0 <= r.y + r.h && r.y <= y1 && (x1 > r.x || x0 < r.x + r.w) && (y1 > r.y || y0 < r.y + r.h); };
+  const inLaid = (laid, x) => laid.some(r => x.a ? segIn(x, r) : x.w != null ? hitR(x, r) : x.x >= r.x && x.x <= r.x + r.w && x.y >= r.y && x.y <= r.y + r.h);
+  const cut = (R, r) => { const x0 = Math.max(r.x, R.x), y0 = Math.max(r.y, R.y), x1 = Math.min(r.x + r.w, R.x + R.w), y1 = Math.min(r.y + r.h, R.y + R.h); return x1 > x0 && y1 > y0 ? { ...r, x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null; };
+  const cutSeg = (R, w) => { const h = w.a[1] === w.b[1], l = h ? w.a[1] : w.a[0], t0 = Math.min(h ? w.a[0] : w.a[1], h ? w.b[0] : w.b[1]), t1 = Math.max(h ? w.a[0] : w.a[1], h ? w.b[0] : w.b[1]);
+    if (h ? l < R.y || l > R.y + R.h : l < R.x || l > R.x + R.w) return null; const a = Math.max(t0, h ? R.x : R.y), b = Math.min(t1, h ? R.x + R.w : R.y + R.h); if (!(b > a)) return null;
+    return h ? { ...w, a: [a, l], b: [b, l] } : { ...w, a: [l, a], b: [l, b] }; };
+  let copies = 0, items = 0;
+  for (const { tag, p } of BIGS()) {
+    const T = new Map(p.castle.towers.map(t => [t.id, t])), ctr = t => [t.x + t.w / 2, t.y + t.h / 2];
+    for (const t of p.castle.towers) assert.ok(TOWER_SETS[t.id] && t.set === TOWER_SETS[t.id].set && t.master === TOWER_SETS[t.id].master, `${tag}: ${t.id} in its set`);
+    for (const f of p.floors) {
+      const Rs = framesOf(p, f);
+      for (const R of Rs.filter(R => R.set)) {
+        const master = T.get(R.bld), others = p.castle.towers.filter(t => t.master === R.bld && t.id !== R.bld).map(t => t.id);
+        assert.deepEqual(R.copies.map(c => c.bld).sort(), others.sort(), `${tag} ${f.id}: ${R.bld}'s copies`);
+        /* what a tower's frame holds in its laid squares, in the master's squares and words, ids without the tower's name */
+        const what = (t, Q, laid, m) => {
+          const k = imagePointFn(t, master, m), own = x => x.bld === t.id, brz = x => x.bld == null && String(x.id ?? "").startsWith(`walk-brazier-${t.id}-`) || (x.bld == null && String(x.fixture ?? "").startsWith(`walk-brazier-${t.id}-`));
+          const wallRoom = r => r.bld == null && r.zone === "wall" && (r.purpose === "curtain" || r.purpose === "walk"), wallSeg = w => w.bld == null && w.kind && w.a;
+          const id = v => v == null ? v : String(v).replace(t.id, "T").replace(/^walk-brazier-T-\d+$/, "walk-brazier");
+          const rect = r => { const a = k([r.x, r.y]), b = k([r.x + r.w, r.y + r.h]); return { x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: +Math.abs(b[0] - a[0]).toFixed(3), h: +Math.abs(b[1] - a[1]).toFixed(3) }; };
+          const seg = w => { const a = k(w.a), b = k(w.b); return [a, b].sort((u, v) => u[0] - v[0] || u[1] - v[1]); };
+          const back = turn => x => Object.fromEntries(Object.entries(x).filter(([q]) => !["bld", "x", "y", "w", "h", "a", "b"].includes(q)).map(([q, v]) => [q, q === "id" || q === "stair" || q === "fixture" || q === "part" ? id(v) : q === "serves" ? v.map(id) : q === "face" || q === "head" || q === "footFace" || q === "headFace" ? turn(v) : q === "label" || q === "surface" ? turnWords(v, inv(m)) : v]));
+          const tf = back(v => turnFace(v, inv(m)));
+          const out = [
+            ...f.rooms.filter(r => own(r) || wallRoom(r)).flatMap(r => laid.map(L => cut(L, r))).filter(Boolean).map(r => ({ room: { ...tf({ ...r, id: own(r) ? r.id : null }), ...rect(r) } })),
+            ...f.walls.filter(w => own(w) || wallSeg(w)).flatMap(w => laid.map(L => cutSeg(L, w))).filter(Boolean).map(w => ({ wall: { ...tf(w), at: seg(w) } })),
+            ...f.openings.filter(own).filter(o => inLaid(laid, o)).map(o => ({ opening: { ...tf(o), at: seg(o) } })),
+            ...f.pieces.filter(q => own(q) || brz(q)).filter(q => inLaid(laid, q)).map(q => ({ piece: { ...tf(q), ...rect(q) } })),
+            ...(f.lights ?? []).filter(l => own(l) || brz(l)).filter(l => inLaid(laid, l)).map(l => ({ light: { ...tf(l), at: k([l.x, l.y]).map(v => +v.toFixed(3)) } })),
+            ...(p.stairs ?? []).filter(s => s.bld === t.id && f.id === s.lower).map(s => ({ stair: { ...tf(s), ...rect(s) } }))];
+          /* nothing else reaches the laid squares: they show the master's painting */
+          const foreign = [...f.rooms.filter(r => !own(r) && !wallRoom(r)), ...f.walls.filter(w => !own(w) && !wallSeg(w)), ...f.openings.filter(o => !own(o)), ...f.pieces.filter(q => !own(q) && !brz(q)), ...(p.yard?.paths ?? []).map(q => ({ ...q, path: true }))].filter(x => inLaid(laid, x));
+          assert.deepEqual(foreign.map(x => x.id ?? x.label ?? (x.path ? "a path" : JSON.stringify(x))), [], `${tag} ${f.id}: ${t.id}'s laid squares hold nothing but the tower's and the wall's`);
+          return out.map(x => JSON.stringify(x)).sort();
+        };
+        const want = what(master, R, R.laid, [1, 0, 0, 1]);
+        for (const c of R.copies) {
+          const t = T.get(c.bld); assert.deepEqual(c.m, TOWER_SETS[c.bld].m, `${tag}: ${c.bld}'s transform`);
+          assert.deepEqual([c.R.w, c.R.h], [R.w, R.h], `${tag} ${f.id}: ${c.bld}'s frame the master's size`);
+          assert.deepEqual(c.laid.map(r => JSON.stringify(rectBack(r, t, master, c.m))).sort(), R.laid.map(r => JSON.stringify({ x: r.x, y: r.y, w: r.w, h: r.h })).sort(), `${tag} ${f.id}: ${c.bld}'s laid squares are the master's`);
+          assert.deepEqual(what(t, c.R, c.laid, c.m), want, `${tag} ${f.id}: ${c.bld} is the image of ${R.bld}`);
+          copies++; items += want.length;
+        }
+      }
+      /* no copy has a frame (or an ask) of its own */
+      for (const R of Rs) assert.ok(!(T.get(R.bld) && T.get(R.bld).master !== R.bld) || R.roof, `${tag} ${f.id}: ${R.bld} framed on its own`);
+    }
+  }
+  assert.ok(copies >= 144 * 4 * 3 && items > copies * 4, `${copies} copies, ${items} items`);
+});
+/* (cs-35's helpers: a copy tower's point back in its master's squares, and a rectangle) */
+function imagePointFn(t, master, m) { const inv = [m[0], m[2], m[1], m[3]], cc = [t.x + t.w / 2, t.y + t.h / 2], cm = [master.x + master.w / 2, master.y + master.h / 2];
+  return p => { const u = p[0] - cc[0], v = p[1] - cc[1]; return [+(cm[0] + inv[0] * u + inv[1] * v).toFixed(3), +(cm[1] + inv[2] * u + inv[3] * v).toFixed(3)]; }; }
+function rectBack(r, t, master, m) { const k = imagePointFn(t, master, m), a = k([r.x, r.y]), b = k([r.x + r.w, r.y + r.h]);
+  return { x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: +Math.abs(b[0] - a[0]).toFixed(3), h: +Math.abs(b[1] - a[1]).toFixed(3) }; }
+await ta("cs-36 (castles part 3) a tower set is one ask a level: the master's frame alone is asked, its copies none; its view, words, look and store key (through the real key code, a fake photograph of the view's bytes) hold nothing of the castle's size, layout or seed, so every castle of the same means and condition, medium or great, asks the very same corner towers and the great castle the same mid-wall towers", async () => {
+  const keys = new Map(); let n = 0;
+  const seen = (k, v, tag) => { const was = keys.get(k); if (was == null) keys.set(k, { v, tag }); else assert.equal(v, was.v, `${k}: ${tag} against ${was.tag}`); };
+  for (const { tag, p, size, brief: b } of BIGS().filter(c => c.brief.seed <= 4 || c.brief.seed === 8)) {
+    for (const f of p.floors) {
+      if (!f.rooms.some(r => p.castle.towers.some(t => t.id === r.bld))) continue;   /* (the cells) */
+      const Rs = framesOf(p, f), sets = Rs.filter(R => R.set);
+      assert.deepEqual(sets.map(R => R.set).sort(), size === "large" ? ["corner", "mid"] : ["corner"], `${tag} ${f.id}: one frame a set`);
+      for (const R of sets) {
+        const v = framed(p, forPainter(f), R), pad = padTo(v.place), w = askWords(p, f.id, { R, pad }), view = JSON.stringify(v);
+        assert.ok(w.look, `${tag}: a tower's frame is looked at`);
+        assert.ok(!v.place.yard.paths.length && v.floor.pieces.every(q => q.bld === R.bld || String(q.id).startsWith(`walk-brazier-${R.bld}-`)), `${tag} ${f.id}: only the tower and its braziers`);
+        const key = await keyOf({ bytes: new TextEncoder().encode(view), prompt: w.prompt, look: w.look, aspect: pad.aspect, size: "1K" });
+        seen(`${b.means}|${b.condition}|${R.set}|${f.id}|view`, view, tag); seen(`${b.means}|${b.condition}|${R.set}|${f.id}|key`, key, tag); n++;
+      }
+    }
+  }
+  assert.ok(n >= 90 * 4, `${n} asks`);
+});
+t("cs-37 (castles part 3, ledger L27-1) one Change Level region a spiral: in a small fort, a medium and a great castle, every spiral stair at every level it serves stands in exactly one region of the written scene, which offers every level it serves; each straight flight's region as before", () => {
+  for (const size of ["small", "medium", "large"]) {
+    const p = placeFromBrief({ kind: "castle", size, means: "comfortable", condition: "kept", seed: 1 }), ids = Object.fromEntries(p.floors.map(f => [f.id, `L-${f.id}`])), at = { x: 50, y: 70, px: 100 };
+    const regs = stairRegions(p, ids, at), elev = id => p.floors.find(f => f.id === id).elev ?? 0;
+    const spirals = new Map(); for (const s of p.stairs.filter(s => s.spiral)) { const k = `${s.bld}|${s.x},${s.y}`; (spirals.get(k) ?? spirals.set(k, []).get(k)).push(s); }
+    assert.ok(spirals.size >= (size === "small" ? 1 : size === "medium" ? 6 : 9), `${size}: ${spirals.size} spirals`);
+    for (const [k, L] of spirals) {
+      const served = [...new Set(L.flatMap(s => [s.lower, s.upper]))];
+      for (const lv of served) {
+        const sq = { x: at.x + L[0].x * at.px + 1, y: at.y + L[0].y * at.px + 1, x1: at.x + (L[0].x + L[0].w) * at.px - 1, y1: at.y + (L[0].y + L[0].h) * at.px - 1 }, e = elev(lv) + 1;
+        const under = regs.filter(r => r.behaviors.some(b => b.type === "changeLevel") && r.levels.includes(ids[lv]) && r.elevation.bottom <= e && e < r.elevation.top
+          && r.shapes.some(s => s.x <= sq.x && s.y <= sq.y && s.x + s.width >= sq.x1 && s.y + s.height >= sq.y1));
+        assert.equal(under.length, 1, `${size} ${k} on the ${lv}: ${under.length} regions`);
+        assert.deepEqual([...under[0].levels].sort(), served.map(id => ids[id]).sort(), `${size} ${k}: the region offers every level it serves`);
+      }
+    }
+    /* each straight flight as 0.4.0 made it */
+    for (const st of p.stairs.filter(s => !s.spiral)) {
+      const lo = p.floors.find(f => f.id === st.lower), hi = p.floors.find(f => f.id === st.upper);
+      assert.deepEqual(regs.filter(r => r.flags["angel-map-generator"].gen === st.id), [{ name: `Stairs: ${lo.name} and ${hi.name}`, color: "#c9a14a", levels: [ids[st.lower], ids[st.upper]],
+        elevation: { bottom: lo.elev ?? 0, top: (hi.elev ?? 0) + (hi.height ?? 10), topInclusive: false },
+        shapes: [{ type: "rectangle", x: at.x + st.x * at.px, y: at.y + st.y * at.px, width: st.w * at.px, height: st.h * at.px, rotation: 0, hole: false }],
+        behaviors: [{ name: "Take the stairs", type: "changeLevel", system: {} }], visibility: 0, flags: { "angel-map-generator": { gen: st.id } } }], `${size} ${st.id}`);
+    }
+    assert.equal(regs.length, p.stairs.filter(s => !s.spiral).length + spirals.size, `${size}: a region a flight and one a spiral`);
+  }
+  /* a house's flights are untouched */
+  const h = placeFromBrief({ kind: "house", size: "medium", means: "comfortable", seed: 1, upper: 2, cellar: true }), hid = Object.fromEntries(h.floors.map(f => [f.id, f.id]));
+  assert.equal(stairRegions(h, hid, { x: 0, y: 0, px: 100 }).length, h.stairs.length);
 });
 console.log(`unit: ${n} passed`);

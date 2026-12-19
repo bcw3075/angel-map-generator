@@ -85,7 +85,75 @@ export function framesOf(place, floor) {
   /* castles part 2 (slice C): a wall tower or the gatehouse stands in the curtain, so its frame holds the wall round it (the curtain's
      stone, its walk with the braziers by the tower's doors, its parapet), its painting laid over the whole frame (`wall`; `box` the frame) */
   if (place.castle) for (const R of Rs) { const t = place.buildings?.find(b => b.id === R.bld)?.type; if (!R.roof && (t === "walltower" || t === "gatehouse")) { R.wall = true; R.box = { x: R.x, y: R.y, w: R.w, h: R.h }; } }
-  return Rs;
+  return shareTowers(place, floor, Rs, m);
+}
+
+/** Castles part 3 (Rhea, 2026-12-19: "Yes, share one tower painting"): how far round a laid rectangle its painting reaches (squares): the
+    half of a wall's band that stands outside the line it is drawn on. */
+export const LAID_PAD = 0.5;
+/** Castles part 3: the squares of a wall tower's frame its painting is laid on, the same under its set's transform for every tower of the
+    set: its own box, the curtain's stone and walk in the frame, and its walk braziers, each LAID_PAD round, inside the frame. Anything else
+    in the frame (the ward's ground, a privy, a path, trees) stays the ground painting's. */
+export function laidOf(floor, R, t, I = null) {
+  /* (no pad on a side along the curtain's inner face `I`: the ward beside it may hold another building's wall, which differs from tower to
+     tower; the ground painting's own wall top shows that half band) */
+  const pad = (r, inner = false) => { const no = k => inner && I && k, L = no(Math.abs(r.x - I.x - I.w) < 1e-6) ? 0 : LAID_PAD, Rt = no(Math.abs(r.x + r.w - I.x) < 1e-6) ? 0 : LAID_PAD,
+      T = no(Math.abs(r.y - I.y - I.h) < 1e-6) ? 0 : LAID_PAD, B = no(Math.abs(r.y + r.h - I.y) < 1e-6) ? 0 : LAID_PAD;
+    return clip({ x: 0, y: 0, w: R.w, h: R.h }, { x: r.x - R.x - L, y: r.y - R.y - T, w: r.w + L + Rt, h: r.h + T + B }); };
+  const wall = floor.rooms.filter(r => r.bld == null && r.zone === "wall" && (r.purpose === "curtain" || r.purpose === "walk")).map(r => clip(R, r)).filter(Boolean).map(r => ({ ...r, x: r.x + R.x, y: r.y + R.y }));
+  const braz = floor.pieces.filter(p => p.bld == null && String(p.id ?? "").startsWith(`walk-brazier-${t.id}-`));
+  return [pad({ x: t.x, y: t.y, w: t.w, h: t.h }), ...wall.map(r => pad(r, true)), ...braz.map(r => pad(r))].filter(Boolean).map(r => ({ x: r3f(r.x + R.x), y: r3f(r.y + R.y), w: r3f(r.w), h: r3f(r.h) }));
+}
+const r3f = v => Math.round(v * 1000) / 1000;
+/** Castles part 3: the towers of a set (castle.mjs `TOWER_SETS`) share one painting. On a floor, every tower's frame is its box and the
+    margin round it (never grown round a yard piece, so the frames of a set are the same size), with the squares its painting is laid on
+    (`laid`); the master's frame (`set`) is the one ask and carries every other tower of its set as a copy ({ bld, R, m, laid }), which is
+    no ask and no frame of its own: the join lays the master's kept painting on each copy through its transform (paint.mjs `joinFrame`).
+    Every other frame as it was. Pure. */
+function shareTowers(place, floor, Rs, m) {
+  const T = new Map((place.castle?.towers ?? []).filter(t => t.set).map(t => [t.id, t])); if (!T.size) return Rs;
+  for (const R of Rs) { const t = T.get(R.bld); if (!t || R.roof) continue;
+    Object.assign(R, { x: t.x - m, y: t.y - m, w: t.w + 2 * m, h: t.h + 2 * m, box: { x: t.x - m, y: t.y - m, w: t.w + 2 * m, h: t.h + 2 * m } }); R.laid = laidOf(floor, R, t, place.castle.inner); }
+  const tower = R => (R.roof ? null : T.get(R.bld));
+  /* the laid squares are the same for every tower of the set: on a grid of half squares, what every tower's own laid squares leave clear of
+     anything not its own (another building and the half square round it, a ward piece, a path), seen from the master through each one's
+     transform; each tower's laid squares are that, laid through its own transform */
+  for (const R of Rs) { const t = tower(R); if (!t || t.master !== R.bld) continue;
+    const set = Rs.filter(Q => tower(Q)?.master === R.bld), N = Math.round(R.w * 2), H = Math.round(R.h * 2), keep = new Uint8Array(N * H).fill(1);
+    for (const Q of set) { const q = tower(Q), bad = foreignOf(place, floor, q), cc = [q.x + q.w / 2, q.y + q.h / 2], cm = [t.x + t.w / 2, t.y + t.h / 2];
+      for (let j = 0; j < H; j++) for (let i = 0; i < N; i++) { const u = R.x + (i + 0.5) / 2 - cm[0], v = R.y + (j + 0.5) / 2 - cm[1], x = cc[0] + q.m[0] * u + q.m[1] * v, y = cc[1] + q.m[2] * u + q.m[3] * v;
+        if (!Q.laid.some(r => inRect(r, x, y)) || bad.some(r => inRect(r, x, y))) keep[j * N + i] = 0; } }
+    const common = cellsToRects(keep, N, H, R.x, R.y);
+    for (const Q of set) { const q = tower(Q), cm = [t.x + t.w / 2, t.y + t.h / 2], cc = [q.x + q.w / 2, q.y + q.h / 2];
+      Q.laid = common.map(r => { const a = [cc[0] + q.m[0] * (r.x - cm[0]) + q.m[1] * (r.y - cm[1]), cc[1] + q.m[2] * (r.x - cm[0]) + q.m[3] * (r.y - cm[1])], b = [cc[0] + q.m[0] * (r.x + r.w - cm[0]) + q.m[1] * (r.y + r.h - cm[1]), cc[1] + q.m[2] * (r.x + r.w - cm[0]) + q.m[3] * (r.y + r.h - cm[1])];
+        return { x: r3f(Math.min(a[0], b[0])), y: r3f(Math.min(a[1], b[1])), w: r3f(Math.abs(b[0] - a[0])), h: r3f(Math.abs(b[1] - a[1])) }; }); } }
+  for (const R of Rs) { const t = tower(R); if (!t || t.master !== R.bld) continue;
+    R.set = t.set; R.copies = Rs.filter(Q => Q !== R && tower(Q)?.master === R.bld).map(Q => ({ bld: Q.bld, R: { x: Q.x, y: Q.y, w: Q.w, h: Q.h }, m: tower(Q).m, laid: Q.laid })); }
+  return Rs.filter(R => { const t = tower(R); return !t || t.master === R.bld || !Rs.some(Q => Q.bld === t.master); });
+}
+const inRect = (r, x, y) => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h;
+/** Castles part 3: what in a tower's frame is not the tower's or the wall's: every other building's rooms and roofs with the half square
+    round them (their walls' bands), the ward's pieces (any piece of no building but the tower's own walk braziers) and the paths. */
+function foreignOf(place, floor, t) {
+  const pad = (r, k) => ({ x: r.x - k, y: r.y - k, w: r.w + 2 * k, h: r.h + 2 * k });
+  return [...floor.rooms.filter(r => r.bld != null && r.bld !== t.id).map(r => pad(r, LAID_PAD)), ...(floor.roofs ?? []).filter(r => r.bld !== t.id).map(r => pad(r, LAID_PAD)),
+    ...floor.pieces.filter(p => p.bld == null && !String(p.id ?? "").startsWith(`walk-brazier-${t.id}-`)).map(p => pad(p, 0.1)), ...(floor.outside === "below" ? [] : place.yard?.paths ?? [])];
+}
+/** Half-square cells (row by row, `N` across, `H` down, from x0, y0) as rectangles: each row's runs, joined down while they match. */
+function cellsToRects(keep, N, H, x0, y0) {
+  const out = [], open = new Map();
+  for (let j = 0; j <= H; j++) {
+    const runs = []; if (j < H) for (let i = 0; i < N; i++) if (keep[j * N + i] && (i === 0 || !keep[j * N + i - 1])) { let e = i; while (e + 1 < N && keep[j * N + e + 1]) e++; runs.push(`${i},${e}`); }
+    for (const [k, r] of [...open]) if (!runs.includes(k)) { out.push(r); open.delete(k); }
+    for (const k of runs) if (open.has(k)) open.get(k).h += 0.5; else { const [i, e] = k.split(",").map(Number); open.set(k, { x: x0 + i / 2, y: y0 + j / 2, w: (e - i + 1) / 2, h: 0.5 }); }
+  }
+  return out.sort((a, b) => a.y - b.y || a.x - b.x);
+}
+/** Castles part 3: a copy's transform as a canvas transform `[a, b, c, d, e, f]` (`setTransform`) that draws the master's frame `Rm` (in
+    the map's squares times `s` pixels) onto the copy's frame `Rc` turned by `m` about their middles. Pure. */
+export function copyTransform(Rm, Rc, m, s) {
+  const cm = [Rm.x + Rm.w / 2, Rm.y + Rm.h / 2], cc = [Rc.x + Rc.w / 2, Rc.y + Rc.h / 2];
+  return [m[0], m[2], m[1], m[3], s * (cc[0] - (m[0] * cm[0] + m[1] * cm[1])), s * (cc[1] - (m[2] * cm[0] + m[3] * cm[1]))];
 }
 
 /** 0.8.0: a piece of the yard (anything outside every room: an outside kind, or the trough or bench a yard puts down), painted by the frame
@@ -105,6 +173,7 @@ function clip(R, r) {
 /** The place and floor seen through the frame `R`: a place of its own, `R.w` by `R.h` squares, with only this floor, everything moved by
     (-R.x, -R.y), and only the pieces and lights whose middle is inside. Every check, prompt and photograph works on it unchanged. */
 export function framed(place, floor, R) {
+  if (R?.set) return sharedView(place, floor, R);
   /* castles part 2, slice D (a roof painted once): a roof's frame is seen from the lowest level its roof shows on, whichever level asks, so
      its photograph and its words are the same on every level and the store answers the second and third free (`roofHome`) */
   const home = roofHome(place, floor, R); if (home) floor = home.floor;
@@ -139,6 +208,46 @@ export function framed(place, floor, R) {
   return { place: { ...JSON.parse(JSON.stringify({ ...place, floors: [] })), cols: R.w, rows: R.h, floors: [f], yard, stairs, ...words }, floor: f };
 }
 
+/** A wall segment clipped to the frame and moved into its squares, or null when none of it is inside (castles part 3). */
+function clipSeg(R, w) {
+  const h = w.a[1] === w.b[1], l = h ? w.a[1] : w.a[0], t0 = Math.min(h ? w.a[0] : w.a[1], h ? w.b[0] : w.b[1]), t1 = Math.max(h ? w.a[0] : w.a[1], h ? w.b[0] : w.b[1]);
+  if (h ? l < R.y || l > R.y + R.h : l < R.x || l > R.x + R.w) return null;
+  const a = Math.max(t0, h ? R.x : R.y), b = Math.min(t1, h ? R.x + R.w : R.y + R.h); if (!(b > a)) return null;
+  return h ? { ...w, a: [a - R.x, l - R.y], b: [b - R.x, l - R.y] } : { ...w, a: [l - R.x, a - R.y], b: [l - R.x, b - R.y] };
+}
+/** Castles part 3 (a tower set's one painting): the master tower's frame seen alone, so its photograph, words and look are the same in
+    every castle of the same means and condition (and land ground and season): the tower's own rooms, walls, openings, pieces, lights and
+    spiral, the curtain's stone and walk cut to the frame, its own walk braziers, bare ground round it (no path, ward piece, tree or other
+    building), and a place that holds nothing of the castle's size, layout or seed. Sorted, so the same tower gives the same JSON. Pure. */
+function sharedView(place, floor, R) {
+  const f = JSON.parse(JSON.stringify(floor)), own = x => x.bld === R.bld, B = place.buildings.find(b => b.id === R.bld);
+  const mv = r => ({ ...r, x: r3f(r.x - R.x), y: r3f(r.y - R.y) }), mp = p => [r3f(p[0] - R.x), r3f(p[1] - R.y)];
+  const byPos = (a, b) => a.y - b.y || a.x - b.x || a.w - b.w || a.h - b.h, segKey = w => [Math.min(w.a[0], w.b[0]), Math.min(w.a[1], w.b[1]), Math.max(w.a[0], w.b[0]), Math.max(w.a[1], w.b[1]), w.kind].join();
+  const wallRooms = f.rooms.filter(r => r.bld == null && r.zone === "wall" && (r.purpose === "curtain" || r.purpose === "walk")).map(r => clip(R, r)).filter(Boolean).sort(byPos).map((r, i) => ({ ...r, id: `wall-${i + 1}` }));
+  /* the curtain's inner face drawn whole along the wall's stone in the frame: a building standing against it (its own wall standing in for
+     the face there) is another castle's, and outside the squares this painting is laid on */
+  const I = place.castle.inner, near = (a, b) => Math.abs(a - b) < 1e-6;
+  const onI = w => (w.a[0] === w.b[0] && (near(w.a[0], I.x) || near(w.a[0], I.x + I.w))) || (w.a[1] === w.b[1] && (near(w.a[1], I.y) || near(w.a[1], I.y + I.h)));
+  const innerKind = f.walls.find(w => w.bld == null && w.kind && w.a && onI(w))?.kind ?? "curtain";
+  const faces = wallRooms.flatMap(r => { const x0 = r.x + R.x, y0 = r.y + R.y, x1 = x0 + r.w, y1 = y0 + r.h;
+    return [[[x0, y0], [x1, y0]], [[x0, y1], [x1, y1]], [[x0, y0], [x0, y1]], [[x1, y0], [x1, y1]]].map(([a, b]) => ({ a, b, kind: innerKind })).filter(onI); });
+  const wallSegs = [...f.walls.filter(w => w.bld == null && w.kind && w.a && !onI(w)), ...faces].map(w => clipSeg(R, w)).filter(Boolean).sort((a, b) => (segKey(a) < segKey(b) ? -1 : segKey(a) > segKey(b) ? 1 : 0));
+  f.rooms = [...f.rooms.filter(own).map(mv), ...wallRooms];
+  f.walls = [...f.walls.filter(own).map(w => ({ ...w, a: mp(w.a), b: mp(w.b) })), ...wallSegs];
+  f.openings = f.openings.filter(own).map(o => ({ ...o, a: mp(o.a), b: mp(o.b) }));
+  const braz = p => p.bld == null && String(p.id ?? "").startsWith(`walk-brazier-${R.bld}-`);
+  f.pieces = f.pieces.filter(p => (own(p) || braz(p)) && inside(R, p.x + p.w / 2, p.y + p.h / 2)).map(mv);
+  f.lights = (f.lights ?? []).filter(own).map(l => ({ ...l, x: r3f(l.x - R.x), y: r3f(l.y - R.y) }));
+  if (f.later) f.later = f.later.filter(b => inside(R, b.x + b.w / 2, b.y + b.h / 2)).map(mv);
+  if (f.roofs) f.roofs = [];
+  delete f.at;
+  const yard = { ground: place.yard?.ground ?? "grass", paths: [], ...(place.yard?.groundWords ? { groundWords: place.yard.groundWords } : {}), ...(place.yard?.season ? { season: place.yard.season } : {}) };
+  const view = { schema: place.schema, site: place.site, castle: { T: place.castle.T, stone: place.castle.stone, leanTo: place.castle.leanTo }, id: `walltower-${R.set}`, name: B.kind, kind: B.kind,
+    condition: place.condition, lived: place.lived, cols: R.w, rows: R.h, brief: { kind: "castle", means: place.brief?.means, condition: place.brief?.condition },
+    buildings: [{ ...B, box: mv(B.box) }], stairs: (place.stairs ?? []).filter(own).map(mv), yard, floors: [f] };
+  return { place: JSON.parse(JSON.stringify(view)), floor: view.floors[0] };
+}
+
 /** Castles part 2, slice D (design doc "Painting changes that belong to this part": a roof painted once): how much darker a roof is laid for
     each storey further down it lies than on the level it was painted for (the darkening the painter was told in words before, "two storeys
     down", now laid by the module: paint.mjs `joinFrame`). */
@@ -163,7 +272,9 @@ export const askOf = (place, floor, R) => { const h = roofHome(place, floor, R);
 export function yardOnly(floor, R) {
   /* 0.8.0: `R` may be a list of frames (a site): the ground keeps what lies outside every one of them, and on an upper floor the roofs of
      the buildings with no floor at that height (none of them is in a frame) */
-  const Rs = Array.isArray(R) ? R : [R], out = (x, y) => !Rs.some(q => (Array.isArray(R) ? insideH : inside)(q, x, y));
+  /* castles part 3: a tower set's frames take only their laid squares from the ground (the master's and each copy's); the rest of such a
+     frame is the ground's own, its ward pieces painted by the ground */
+  const Rs = (Array.isArray(R) ? R : [R]).flatMap(q => (q.laid ? [...q.laid, ...(q.copies ?? []).flatMap(c => c.laid)] : [q])), out = (x, y) => !Rs.some(q => (Array.isArray(R) ? insideH : inside)(q, x, y));
   /* 0.9.0 live (the fort painted building by building): a castle's curtain, gate passage and stair base belong to no building, so the
      ground's own painting keeps them (they were left out, and the ward painted with no wall round it) */
   const wall = floor.rooms.some(r => r.zone === "wall" && !r.bld);

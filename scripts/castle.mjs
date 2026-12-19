@@ -248,10 +248,19 @@ export function castleShell(brief, { buildOne, words }) {
   if (big) {
     const boxes = [...tSpecs.map(s => s.box), GH];
     for (const L of [g, u, t]) cutWorks(L, boxes);
-    const works = [...tSpecs.map(spec => ({ id: spec.id, type: "walltower", box: spec.box, sh: towerShell(spec, outer, brief) })),
+    /* castles part 3: each tower set's master built and furnished once, at a seed of its set, means and condition alone; every other tower
+       of the set is the furnished master laid through its transform about the tower's middle (`imageShell`), so the towers of a set are
+       exact images of each other and share one painting (frame.mjs) */
+    const masters = {};
+    const towerOf = spec => { const M = masters[spec.master] ??= (() => { const ms = tSpecs.find(s => s.id === spec.master);
+        return { box: ms.box, ...furnishWork(towerShell(ms, outer, brief), ms.box, `walltower-${ms.set}-${brief.means}`, "walltower", brief, towerSeed(ms.set, brief)) }; })();
+      if (spec.id === spec.master) return { b: M.b, ox: M.ox, oy: M.oy };
+      const cx = M.box.x - M.ox + TOWER / 2, cy = M.box.y - M.oy + TOWER / 2;
+      return { b: imageShell(M.b, spec.m, cx, cy), ox: spec.box.x - (M.box.x - M.ox), oy: spec.box.y - (M.box.y - M.oy) }; };
+    const works = [...tSpecs.map(spec => ({ id: spec.id, type: "walltower", box: spec.box, spec })),
       { id: "gatehouse", type: "gatehouse", box: GH, sh: gatehouseShell(GH, gx, { size: brief.size, yi1, east: mirror }, brief) }];
     for (const [i, wk] of works.entries()) {
-      const { b, ox, oy } = furnishWork(wk.sh, wk.box, `${wk.type}-${brief.size}-${brief.means}`, wk.type, brief, brief.seed + 7001 + i * 31);
+      const { b, ox, oy } = wk.spec ? towerOf(wk.spec) : furnishWork(wk.sh, wk.box, `${wk.type}-${brief.size}-${brief.means}`, wk.type, brief, brief.seed + 7001 + i * 31);
       const moved = moveInto(b, wk.id, ox, oy);
       stairs.push(...moved.stairs);
       missed.push(...(b.furnished?.missed ?? []).map(m => `${m} (${wk.id})`)); skipped.push(...(b.furnished?.skipped ?? []).map(m => `${m} (${wk.id})`));
@@ -276,7 +285,7 @@ export function castleShell(brief, { buildOne, words }) {
     if (!big) L.roofs.push({ x: gx - wide, y: yi1, w: 2 + 2 * wide, h: T, label: wide ? `the wall walk over and beside the gate passage, its ${ww} flags running straight along the wall` : `the wall's top over the gate passage, its ${ww} flags running straight across from one side of the wall to the other`, below: 1, bld: "gate", flat: true });
   }
   delete g.roofs;
-  const place = { schema: 2, site: "castle", castle: { T, inner, outer, gate: GH ? { x: gx, y: GH.y, w: 2, h: GH.h } : { x: gx, y: yi1, w: 2, h: T }, ...(GH ? { gatehouse: { ...GH }, towers: tSpecs.map(s => ({ id: s.id, ...s.box })) } : {}), stone: WALL_WORDS[brief.means] ?? WALL_WORDS.comfortable, leanTo: `the lean-tos' walls are ${{ humble: "timber", comfortable: "fieldstone", grand: "dressed stone" }[brief.means] ?? "fieldstone"}` }, id: `brief-castle-${brief.size}-${brief.means}-${brief.seed}`, name: words.name, kind: words.kind, condition: words.condition,
+  const place = { schema: 2, site: "castle", castle: { T, inner, outer, gate: GH ? { x: gx, y: GH.y, w: 2, h: GH.h } : { x: gx, y: yi1, w: 2, h: T }, ...(GH ? { gatehouse: { ...GH }, towers: tSpecs.map(s => ({ id: s.id, ...s.box, set: s.set, master: s.master, m: s.m })) } : {}), stone: WALL_WORDS[brief.means] ?? WALL_WORDS.comfortable, leanTo: `the lean-tos' walls are ${{ humble: "timber", comfortable: "fieldstone", grand: "dressed stone" }[brief.means] ?? "fieldstone"}` }, id: `brief-castle-${brief.size}-${brief.means}-${brief.seed}`, name: words.name, kind: words.kind, condition: words.condition,
     cols, rows, brief, buildings, stairs, yard: { ground: "grass", paths: [] }, floors: ["ground", "cellar", "upper", "top", "fourth"].filter(id => levels[id]).map(id => levels[id]), furnished: { seed: brief.seed, missed, skipped } };
   /* (Fable review 25, B1-2: the lane at the slot's top, the pells' row beside it at its bottom; the ground kept off paths runs two squares past
      the lane's open end, where the archers stand) */
@@ -418,13 +427,15 @@ export function dressCastle(place, land = null) {
      each tower's door onto it, against the parapet (lit when lived in) */
   if (t && big) {
     const works = new Map(place.buildings.filter(b => b.type === "walltower" || b.type === "gatehouse").map(b => [b.id, b.box])), inR = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
-    for (const [i, o] of t.openings.filter(o => o.walk && works.has(o.bld)).entries()) {
+    /* (castles part 3: numbered a tower at a time, so a tower's braziers are named the same in every castle: a piece's look is seeded by its id) */
+    const nth = {};
+    for (const o of t.openings.filter(o => o.walk && works.has(o.bld))) {
       const B = works.get(o.bld), h = o.a[1] === o.b[1], c = h ? Math.min(o.a[0], o.b[0]) : Math.min(o.a[1], o.b[1]);
       const [sx, sy] = (h ? [[c, o.a[1] - 1], [c, o.a[1]]] : [[o.a[0] - 1, c], [o.a[0], c]]).find(([x, y]) => !inR(B, x, y));
       const r = t.rooms.find(q => q.bld == null && q.purpose === "walk" && inR(q, sx, sy)); if (!r) continue;
       const pos = r.y === O.y ? { x: sx + 0.2, y: O.y + 0.1 } : r.y + r.h === O.y + O.h ? { x: sx + 0.2, y: O.y + O.h - 0.7 } : r.x === O.x ? { x: O.x + 0.1, y: sy + 0.2 } : r.x + r.w === O.x + O.w ? { x: O.x + O.w - 0.7, y: sy + 0.2 } : null;
       if (!pos) continue;
-      const q = { id: `walk-brazier-${o.bld}-${i + 1}`, kind: "brazier", label: worn("an iron brazier on the wall walk by the tower's door, burning", "a rusted iron brazier on the wall walk by the tower's door, cold and full of old ash"), x: r3(pos.x), y: r3(pos.y), w: 0.6, h: 0.6, z: 3, color: "#2e3033", lit: kept };
+      const q = { id: `walk-brazier-${o.bld}-${(nth[o.bld] = (nth[o.bld] ?? 0) + 1)}`, kind: "brazier", label: worn("an iron brazier on the wall walk by the tower's door, burning", "a rusted iron brazier on the wall walk by the tower's door, cold and full of old ash"), x: r3(pos.x), y: r3(pos.y), w: 0.6, h: 0.6, z: 3, color: "#2e3033", lit: kept };
       if (t.pieces.some(p => overlap(q, p, 0.1))) continue;
       t.pieces.push(q); if (kept) t.lights.push({ kind: "brazier", fixture: q.id, x: r3(q.x + 0.3), y: r3(q.y + 0.3), bright: 20, dim: 40, color: "#ff9a40" });
     }
@@ -570,8 +581,43 @@ function towerSpecs({ X0, Y0, X1, Y1, xi0, yi0, xi1, yi1, mid }) {
     { id: "tower-w", box: { x: X0 - 2, y: mid }, ward: [xi0, mid + 2], door: unitOp("v", xi0 + 1, mid + 2), walks: [unitOp("h", mid, X0 + 1), unitOp("h", mid + TOWER, X0 + 1)], mid: true },
     { id: "tower-e", box: { x: X1 - 3, y: mid }, ward: [xi1 - 1, mid + 2], door: unitOp("v", xi1 - 1, mid + 2), walks: [unitOp("h", mid, X1 - 2), unitOp("h", mid + TOWER, X1 - 2)], mid: true });
   for (const s of L) Object.assign(s.box, { w: TOWER, h: TOWER });
+  /* castles part 3 (Rhea, 2026-12-19: "Yes, share one tower painting"): the towers of a set are exact images of its master (TOWER_SETS) */
+  for (const s of L) Object.assign(s, TOWER_SETS[s.id]);
   return L;
 }
+/** Castles part 3 (Rhea's decision of 2026-12-19, "Yes, share one tower painting"; design doc "Fewer paintings: matching parts share one
+    painting"): the wall towers come in sets whose towers are exact images of one master: the corner set (tower-nw the master; ne its
+    mirror left to right; sw turned a quarter (x and y swapped about the tower's own diagonal, then mirrored top to bottom); se sw mirrored
+    left to right) and, at large, the mid-wall set (tower-w the master, tower-e its mirror). `m` is the transform about the tower's middle,
+    [a, b, c, d]: a point (u, v) from the middle goes to (a u + b v, c u + d v). The master is built and furnished once; every other tower of
+    its set is the furnished master laid through `m` (`imageShell`), and painted with the master's painting laid the same way (frame.mjs). */
+export const TOWER_SETS = {
+  "tower-nw": { set: "corner", master: "tower-nw", m: [1, 0, 0, 1] }, "tower-ne": { set: "corner", master: "tower-nw", m: [-1, 0, 0, 1] },
+  "tower-sw": { set: "corner", master: "tower-nw", m: [0, 1, -1, 0] }, "tower-se": { set: "corner", master: "tower-nw", m: [0, -1, -1, 0] },
+  "tower-w": { set: "mid", master: "tower-w", m: [1, 0, 0, 1] }, "tower-e": { set: "mid", master: "tower-w", m: [-1, 0, 0, 1] } };
+const DIRS = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] };
+/** A direction ("n", "s", "w", "e") through the transform `m`. */
+export const turnFace = (f, m) => { const d = DIRS[f]; if (!d) return f; const v = [m[0] * d[0] + m[1] * d[1], m[2] * d[0] + m[3] * d[1]]; return Object.keys(DIRS).find(k => DIRS[k][0] === v[0] && DIRS[k][1] === v[1]); };
+const WORD_DIR = { north: "n", south: "s", west: "w", east: "e" }, DIR_WORD = { n: "north", s: "south", w: "west", e: "east" };
+/** Words that name a side turned with the transform (the gatehouse's `mirrorShell` does west and east). */
+export const turnWords = (t, m) => typeof t !== "string" ? t : t.replace(/\b(north|south|west|east)(ern)?\b/g, (w, d, ern) => `${DIR_WORD[turnFace(WORD_DIR[d], m)]}${ern ?? ""}`);
+/** A point, a rectangle and a whole furnished shell through the transform `m` about (cx, cy): rooms, walls, openings, pieces (their w and h
+    swapped by a quarter turn, their faces turned), lights, stairs with their foot and head faces, and every side's name in their words. */
+export function imagePoint(p, m, cx, cy) { const u = p[0] - cx, v = p[1] - cy; return [r3(cx + m[0] * u + m[1] * v), r3(cy + m[2] * u + m[3] * v)]; }
+export function imageRect(r, m, cx, cy) { const a = imagePoint([r.x, r.y], m, cx, cy), b = imagePoint([r.x + r.w, r.y + r.h], m, cx, cy);
+  return { ...r, x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: r3(Math.abs(b[0] - a[0])), h: r3(Math.abs(b[1] - a[1])) }; }
+export function imageShell(sh, m, cx, cy) {
+  const P = p => imagePoint(p, m, cx, cy), R = r => imageRect(r, m, cx, cy), F = f => turnFace(f, m), Wd = t => turnWords(t, m);
+  const words = x => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, k === "label" || k === "surface" ? Wd(v) : v]));
+  return { ...sh, stairs: (sh.stairs ?? []).map(s => ({ ...R(s), footFace: F(s.footFace), headFace: F(s.headFace) })),
+    floors: sh.floors.map(f => ({ ...f, rooms: f.rooms.map(r => words(R(r))), walls: f.walls.map(w => ({ ...w, a: P(w.a), b: P(w.b) })),
+      openings: f.openings.map(o => words({ ...o, a: P(o.a), b: P(o.b) })),
+      pieces: f.pieces.map(p => words({ ...R(p), ...(p.face ? { face: F(p.face) } : {}), ...(p.head ? { head: F(p.head) } : {}) })),
+      lights: (f.lights ?? []).map(l => { const [x, y] = P([l.x, l.y]); return { ...l, x, y }; }), ...(f.roofs ? { roofs: f.roofs.map(R) } : {}) })) };
+}
+/** The fixed furnishing seed of a tower set's master (castles part 3): by its set, the means and the condition only, so a tower looks the
+    same in every castle of that means and condition (not the brief's seed, the layout number or the size). */
+export const towerSeed = (set, brief) => hashOf(`walltower|${set}|${brief.means}|${brief.condition}`);
 /** A tower's spiral: the corner nearest its ward square whose squares and open side are clear of every door's inside square (a corner
     tower's own ward corner holds its door, so the stair takes a corner beside it; a mid-wall tower's ward corners hold its walk doors, so
     an outer corner). */

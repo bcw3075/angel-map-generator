@@ -110,13 +110,7 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
       totals.walls += walls.length; totals.lights += lights.length; furnWalls += walls.filter(w => w.flags?.[ID]?.part === "furniture").length;
     }
     /* each flight: a Change Level region over its squares on both floors it joins. A token stepping onto the stairs is asked which floor to go to */
-    const regions = (place.stairs ?? []).map(st => {
-      const lo = place.floors.find(f => f.id === st.lower), hi = place.floors.find(f => f.id === st.upper);
-      return { name: `Stairs: ${lo?.name ?? st.lower} and ${hi?.name ?? st.upper}`, color: "#c9a14a", levels: [ids[st.lower], ids[st.upper]],
-        elevation: { bottom: lo?.elev ?? 0, top: (hi?.elev ?? 0) + (hi?.height ?? 10), topInclusive: false },
-        shapes: [{ type: "rectangle", x: d.sceneX + st.x * PX, y: d.sceneY + st.y * PX, width: st.w * PX, height: st.h * PX, rotation: 0, hole: false }],
-        behaviors: [{ name: "Take the stairs", type: "changeLevel", system: {} }], visibility: 0, flags: { [ID]: { gen: st.id } } };
-    });
+    const regions = stairRegions(place, ids, { x: d.sceneX, y: d.sceneY, px: PX });
     /* 0.7.0: a crypt is underground: dark at any hour, lit only by its own lights. A region over its whole level holds the darkness at full
        (Foundry's Adjust Darkness Level, override), whatever the game clock does to the scene above */
     const OVERRIDE = foundry.data?.regionBehaviors?.AdjustDarknessLevelRegionBehaviorType?.MODES?.OVERRIDE ?? 0;
@@ -170,6 +164,31 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
   made.paint = paint ? "asked" : "no";
   if (view) await scene.view().catch(e => { console.warn(`${ID} | couldn't view the new scene`, e); });
   return made;
+}
+
+/** The Change Level regions of a place's stairs (0.4.0; pure, so the unit tests read what the writer makes): a region over each straight
+    flight on the two levels it joins. Castles part 3 (ledger L27-1, live test build 11: a spiral on a middle level stood in two regions
+    at once, the storey below's and the storey above's, and stepping on it opened two questions stacked on each other): a spiral stair is
+    ONE region over its squares on every level it serves, from its lowest level's floor to its highest level's top, so a token on it at
+    any level stands in exactly one region and Foundry asks once, offering every level the spiral reaches. `ids` the levels' ids by floor
+    id, `at` the scene's offset (`x`, `y`) and pixels a square (`px`). */
+export function stairRegions(place, ids, at) {
+  const fl = id => place.floors.find(f => f.id === id), name = id => fl(id)?.name ?? id, elev = id => fl(id)?.elev ?? 0, top = id => elev(id) + (fl(id)?.height ?? 10);
+  const shape = st => [{ type: "rectangle", x: at.x + st.x * at.px, y: at.y + st.y * at.px, width: st.w * at.px, height: st.h * at.px, rotation: 0, hole: false }];
+  const out = [], spirals = new Map();
+  for (const st of place.stairs ?? []) {
+    if (st.spiral) { const k = `${st.bld ?? ""}|${st.x},${st.y},${st.w},${st.h}`; (spirals.get(k) ?? spirals.set(k, []).get(k)).push(st); continue; }
+    out.push({ name: `Stairs: ${name(st.lower)} and ${name(st.upper)}`, color: "#c9a14a", levels: [ids[st.lower], ids[st.upper]],
+      elevation: { bottom: elev(st.lower), top: top(st.upper), topInclusive: false }, shapes: shape(st),
+      behaviors: [{ name: "Take the stairs", type: "changeLevel", system: {} }], visibility: 0, flags: { [ID]: { gen: st.id } } });
+  }
+  for (const L of spirals.values()) {
+    const served = [...new Set(L.flatMap(s => [s.lower, s.upper]))].sort((a, b) => elev(a) - elev(b)), lo = served[0], hi = served[served.length - 1];
+    out.push({ name: `Spiral stair: ${served.map(name).join(", ")}`, color: "#c9a14a", levels: served.map(id => ids[id]),
+      elevation: { bottom: elev(lo), top: top(hi), topInclusive: false }, shapes: shape(L[0]),
+      behaviors: [{ name: "Take the spiral stair", type: "changeLevel", system: {} }], visibility: 0, flags: { [ID]: { gen: L[0].id, serves: L.map(s => s.id) } } });
+  }
+  return out;
 }
 
 /** 0.9.0 (cheaper painting, the painter benchmark): the words of a floor's or a frame's ask, from the place model alone, so the benchmark

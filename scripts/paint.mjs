@@ -8,9 +8,11 @@ import { padTo, roomAt } from "./place.mjs";
 import { settle } from "./progress.mjs";
 import { paintedDoors } from "./doors.mjs";
 import { requestStairs, afterStairs, layBest, layPhoto, TRIES, spillWords } from "./stairs.mjs";
-import { framed, BLEND, matchTone, roofHome } from "./frame.mjs";
+import { framed, BLEND, matchTone, roofHome, copyTransform } from "./frame.mjs";
+/** Castles part 3: the half-width of the blur on the edge of a tower set's laid squares (squares). */
+const LAID_BLUR = 0.12;
 import { YARD } from "./brief.mjs";
-import { modeOf, forBridge, recordDone, tallyOf, tallyWords, answerLeftover, staleAfter } from "./store.mjs";
+import { modeOf, forBridge, recordDone, tallyOf, tallyWords, answerLeftover, staleAfter, tallyCopies } from "./store.mjs";
 import { containAnswer, lookOfHeld, MASK_MODEL } from "./mask.mjs";
 import { loadCropped, judgePixels, needsRepaint, fixSpots, LIMITS, judgeLook, lookSpots, countPrompt, changedPieces, CHANGE } from "./check.mjs";
 
@@ -356,7 +358,7 @@ export async function afterPaint(scene) {
        chest and a chair, a bedside table twice, whose pixels changed: the count looks at every room piece by piece and names what is gone,
        so when both paintings were counted it decides alone, and the pixel comparison weighs only when it didn't */
     const keepFirst = round >= 2 && p.first?.path && keepsFirst(p.first, { runs: j.runs, score, looked, counted: !!lk?.counted, lost: lost.length }), keep = keepFirst ? p.first.path : path;
-    const check = { round, flagged: j.flagged.length, runs: j.runs, allowed: LIMITS.allowed, likeWall: j.likeWall, squares: j.squares, path, kept: keepFirst ? "first" : "this", at: Date.now(),
+    const check = { ...(fr?.R?.copies?.length ? { copies: fr.R.copies.length } : {}), round, flagged: j.flagged.length, runs: j.runs, allowed: LIMITS.allowed, likeWall: j.likeWall, squares: j.squares, path, kept: keepFirst ? "first" : "this", at: Date.now(),
       spots: j.flagged.slice(0, 40).map(q => [q.x, q.y]), score,
       look: looked ? { major, added: lk.added.map(x => ({ what: x.what, zone: x.zone, area: x.area, furniture: x.furniture, major: x.major, same: x.same, pct: x.pct, ...(x.drift ? { drift: x.drift } : {}), ...(x.piece ? { piece: x.piece, moved: !!x.moved } : {}) })), missing: lk.missing, cost: p.look.cost ?? 0, ...(lk.held ? { held: lk.held } : {}) }
         : { none },
@@ -384,6 +386,8 @@ export async function afterPaint(scene) {
     }
     /* 0.8.2: a copy on the floor too, since a building's stairs ask replaces the paint flag whole and its check went with it (live, the smithy) */
     await scene.update({ [`flags.${ID}.paint.check`]: check, [`flags.${ID}.${FLAG}.floors.${p.floor}.check`]: check, [`flags.${ID}.${FLAG}.floors.${p.floor}.painted`]: joined?.path ?? keep, ...(fr ? { [`flags.${ID}.${FLAG}.floors.${p.floor}.frame.painted`]: keep, [`flags.${ID}.${FLAG}.floors.${p.floor}.frame.base`]: joined?.path ?? fr.surround ?? null } : {}) });
+    /* castles part 3: the copies of a tower set laid with the master's kept painting, in the scene's tally (no ask, no cost) */
+    if (check.copies) tallyCopies(scene, check.copies);
     /* 0.8.0: a site's next building on this floor is painted now, laid on this join; the doors and the next floor wait for the last one */
     if (fr && !fr.last) {
       try {
@@ -464,8 +468,28 @@ export async function joinFrame(scene, model, fr, src, seq, { tight = false, dim
     x0 = Math.max(x0, L); y0 = Math.max(y0, T); x1 = Math.min(x1, Rt); y1 = Math.min(y1, Bm); }
   const mask = document.createElement("canvas"); mask.width = c.width; mask.height = c.height; const m = mask.getContext("2d");
   m.filter = `blur(${Math.max(1, b)}px)`; m.fillStyle = "#000"; m.fillRect(x0, y0, x1 - x0, y1 - y0);
+  /* castles part 3 (a tower set's one painting): the master's frame as painted and toned, before any mask, for its copies */
+  let tile = null;
+  if (R.copies?.length) { tile = document.createElement("canvas"); tile.width = Math.round(R.w * s); tile.height = Math.round(R.h * s);
+    tile.getContext("2d").drawImage(layer, Math.round(R.x * s), Math.round(R.y * s), tile.width, tile.height, 0, 0, tile.width, tile.height); }
   l.globalCompositeOperation = "destination-in"; l.drawImage(mask, 0, 0);
+  /* castles part 3: a tower set's painting is laid only on the squares that are the same in every tower of the set (frame.mjs `laidOf`:
+     the tower, the curtain in its frame, its walk braziers); the rest of its frame stays the ground painting's */
+  const laidMask = rects => { const q = document.createElement("canvas"); q.width = c.width; q.height = c.height; const qg = q.getContext("2d");
+    qg.filter = `blur(${Math.max(1, LAID_BLUR * s)}px)`; qg.fillStyle = "#000"; for (const r of rects) qg.fillRect(r.x * s, r.y * s, r.w * s, r.h * s); return q; };
+  if (R.laid) l.drawImage(laidMask(R.laid), 0, 0);
   g.drawImage(layer, 0, 0);
+  /* castles part 3: every other tower of the set takes the master's kept painting turned by its transform (frame.mjs `copyTransform`),
+     laid on its own laid squares and faded inside its frame's edge as the master's is; no ask, no look, no repaint of its own */
+  for (const cp of tile ? R.copies : []) {
+    const Q = cp.R, cl = document.createElement("canvas"); cl.width = c.width; cl.height = c.height; const cg = cl.getContext("2d"); cg.imageSmoothingQuality = "high";
+    cg.setTransform(...copyTransform(R, Q, cp.m, s)); cg.drawImage(tile, R.x * s, R.y * s, R.w * s, R.h * s); cg.setTransform(1, 0, 0, 1, 0, 0);
+    const qe = { l: Q.x <= 0, t: Q.y <= 0, r: Q.x + Q.w >= model.cols, btm: Q.y + Q.h >= model.rows };
+    const fm = document.createElement("canvas"); fm.width = c.width; fm.height = c.height; const fg = fm.getContext("2d"); fg.filter = `blur(${Math.max(1, b)}px)`; fg.fillStyle = "#000";
+    fg.fillRect(Q.x * s + (qe.l ? -k : k), Q.y * s + (qe.t ? -k : k), Q.w * s - (qe.l ? -k : k) - (qe.r ? -k : k), Q.h * s - (qe.t ? -k : k) - (qe.btm ? -k : k));
+    cg.globalCompositeOperation = "destination-in"; cg.drawImage(fm, 0, 0); cg.drawImage(laidMask(cp.laid), 0, 0);
+    g.drawImage(cl, 0, 0);
+  }
   /* castles part 2, slice D (a roof painted once): the darkening by storeys below, laid here instead of asked of the painter: the roof's own
      box multiplied by `dim.f` (frame.mjs `ROOF_DIM` a storey), its sharp edge the eaves; the ground round it stays the ground's */
   if (dim?.f < 1 && dim.box) { const v = Math.round(255 * dim.f); g.save(); g.globalCompositeOperation = "multiply"; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(dim.box.x * s, dim.box.y * s, dim.box.w * s, dim.box.h * s); g.restore(); }

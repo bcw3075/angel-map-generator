@@ -215,7 +215,15 @@ export function recordDone(scene, p) {
 }
 /** Once every painting this page is keeping has reached the store (the benchmark's contain way reuses its plain way's answer, review C6). */
 export const storeIdle = () => Promise.all([...puts]);
+/** Castles part 3: `n` towers laid with their set's master painting (no ask, no cost) added to the scene's tally as `copied`, after its
+    last write. Never throws. */
+export function tallyCopies(scene, n) {
+  const was = tallies.get(scene.id) ?? Promise.resolve();
+  const next = was.then(() => { const t = scene.getFlag(ID, FLAG)?.tally ?? {}; return scene.update({ [`flags.${ID}.${FLAG}.tally`]: { paid: 0, reused: 0, practice: 0, looks: 0, dollars: 0, ...t, copied: (t.copied ?? 0) + n } }); })
+    .catch(e => console.warn(`${ID} | the scene's tally`, e));
+  tallies.set(scene.id, next); return next;
+}
 /** The scene's tally once its last write has landed. */
 export async function tallyOf(scene) { await (tallies.get(scene.id) ?? Promise.resolve()); return scene.getFlag(ID, FLAG)?.tally ?? null; }
 /** "paid 3, reused 9, about $0.14" */
-export const tallyWords = t => [`paid ${t.paid ?? 0}`, `reused ${t.reused ?? 0}`, ...(t.practice ? [`practice ${t.practice}`] : [])].join(", ") + `, about $${(t.dollars ?? 0).toFixed(2)}`;
+export const tallyWords = t => [`paid ${t.paid ?? 0}`, `reused ${t.reused ?? 0}`, ...(t.practice ? [`practice ${t.practice}`] : []), ...(t.copied ? [`${t.copied} towers laid from their set's painting at no cost`] : [])].join(", ") + `, about $${(t.dollars ?? 0).toFixed(2)}`;

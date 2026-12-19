@@ -51,6 +51,8 @@ export function stageOf(p, now, { old = false } = {}) {
 
 /** Plain words for a finished check (`paint.check`). */
 export function doneWords(c) {
+  /* castles part 3: a tower set's painting is laid on its other towers too, at no cost; they never wait for a painting of their own */
+  if (c.copies) return `${doneWords({ ...c, copies: 0 })} Laid on ${c.copies} matching tower${c.copies > 1 ? "s" : ""} too, at no cost.`;
   if (c.error) return `Painted, but the check failed (${c.error}); the painting is kept.`;
   const major = c.look?.major ?? 0;
   if (c.repaintFailed) return `Done, with a warning: the check wanted a repaint but it couldn't be asked; the first painting is kept.`;
