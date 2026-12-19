@@ -194,7 +194,7 @@ export function problems(place, floor = place.floors[0]) {
   for (const r of floor.rooms) if (!r.solid && !seen.has(key(r.x, r.y))) bad.push(`${r.label} can't be reached from ${ground ? "outside" : "the stairs"}.`);
   /* a flight's two pieces stand on the same squares, its foot and head clear and inside a room (0.4.0) */
   for (const st of place.stairs ?? []) if (st.lower === floor.id || st.upper === floor.id) {
-    const mine = floor.pieces.find(p => p.stair === st.id);
+    const mine = floor.pieces.find(p => p.stair === st.id || p.serves?.includes(st.id));   /* (a spiral's one piece a floor serves the storey below and the one above) */
     if (!mine) { bad.push(`The ${st.id} stairs are missing on ${floor.name}.`); continue; }
     if (Math.abs(mine.x - st.x) > 0.1 || Math.abs(mine.y - st.y) > 0.1 || Math.abs(mine.w - st.w) > 0.2 || Math.abs(mine.h - st.h) > 0.2) bad.push(`The ${st.id} stairs don't line up on ${floor.name}.`);
     for (const z of useZones(mine)) if (!roomAt(z.x + z.w / 2, z.y + z.h / 2) && !(mine.outdoor && ground)) bad.push(`The ${st.id} stairs open onto no room on ${floor.name}.`);
@@ -339,7 +339,9 @@ export function foundryWalls(floor, { px, ox, oy, S, scope, gen, visioner = "pf2
          the same side. */
       const dx = b[0] - a[0], dy = b[1] - a[1], mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
       const direction = roomAt(floor, mid[0] - dy * 0.5, mid[1] + dx * 0.5) ? 1 : -1;
-      return { c, move: M.NORMAL, sight: E.NORMAL, light: E.NORMAL, sound: E.NORMAL, door: D.DOOR, ds: DS.CLOSED,
+      /* castles part 2 (slice A): a cell's barred door is seen through (sight and light cross it); a locked door is written locked */
+      const seen = o?.bars ? { sight: E.NONE, light: E.NONE, sound: E.NONE } : { sight: E.NORMAL, light: E.NORMAL, sound: E.NORMAL };
+      return { c, move: M.NORMAL, ...seen, door: D.DOOR, ds: o?.locked ? DS.LOCKED : DS.CLOSED,
         animation: { type: "swing", texture: DOOR_TEXTURE, direction }, ...f };
     }
     /* a window blocks movement and sound but not sight. It stops light too (0.5.0): a hearth's 40 ft of dim light shone out of the windows
@@ -441,8 +443,9 @@ const mainFloor = floor => { const n = {}; for (const r of floor.rooms) n[r.floo
     floor painting has no stairs of its own to stray off their squares (the 0.4.1 test house: a flight's ghost left a square beside its well). */
 /* 0.8.2 (Fable review 10, findings 3, 4 and 6): with its flights taken out the painter saw bare floor there and filled it (a barrel on the
    smithy's stair foot, a pan stand on the house's); `later` keeps where each flight goes, so the prompt keeps it and its ends clear */
-export const forPainter = floor => floor.pieces.some(p => p.stair) ? { ...floor, pieces: floor.pieces.filter(p => !p.stair),
-  later: floor.pieces.filter(p => p.stair).map(({ x, y, w, h, face }) => ({ x, y, w, h, face })) } : floor;
+/* castles part 2 (slice A): a spiral stair has no close-up; it stays in its floor's own painting as a named piece */
+export const forPainter = floor => floor.pieces.some(p => p.stair && !p.spiral) ? { ...floor, pieces: floor.pieces.filter(p => !p.stair || p.spiral),
+  later: floor.pieces.filter(p => p.stair && !p.spiral).map(({ x, y, w, h, face }) => ({ x, y, w, h, face })) } : floor;
 /** What the floor's painting keeps bare round a flight: its own squares, and the one square at the end a token steps on or off on this
     floor (the stairs' foot below, the stairwell's head above: the piece's `face`), only where that square is in the flight's own room
     and the model has nothing on it. 0.8.4 (V82-1): a square at both ends whatever was there ordered one spot bare and furnished at
@@ -543,9 +546,10 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
   const roofTop = floor.rooms.some(r => r.purpose === "rooftop");
   /* 0.9.0: a castle's floors above the ground are the curtain wall's top with the keep's storey or roof, not one building's */
   const whole = place.castle && floor.rooms.some(r => r.purpose === "walk" || r.solid);   /* (a framed keep's view holds only the keep: review R6) */
-  const which = whole && up ? (roofTop ? `the wall walk of ${/^[aeiou]/i.test(place.kind) ? "an" : "a"} ${place.kind}, ${storeys * 10} feet up, seen from above: the walk's stone flags along the top of the curtain wall, a crenellated parapet on its outer edge and an open drop into the ward on its inner edge, and the keep's open roof walled by its own crenellated parapet` : `${/^[aeiou]/i.test(place.kind) ? "an" : "a"} ${place.kind} ${storeys * 10} feet up, seen from above: the keep's ${(floor.name ?? "upper floor").toLowerCase()} with its roof taken off, and the top of the solid curtain wall`)
+  const walkHere = floor.rooms.some(r => r.purpose === "walk");
+  const which = whole && up ? (roofTop || walkHere ? `the wall walk of ${/^[aeiou]/i.test(place.kind) ? "an" : "a"} ${place.kind}, ${storeys * 10} feet up, seen from above: the walk's stone flags along the top of the curtain wall, a crenellated parapet on its outer edge and an open drop into the ward on its inner edge, and ${roofTop ? "the keep's open roof walled by its own crenellated parapet" : "the keep's top storey with its roof taken off"}` : `${/^[aeiou]/i.test(place.kind) ? "an" : "a"} ${place.kind} ${storeys * 10} feet up, seen from above: the keep's ${(floor.storey ?? floor.name ?? "upper floor").toLowerCase()} with its roof taken off, and the top of the solid curtain wall`)
     : roofTop ? `the open flat roof of a ${place.kind}, seen from above: stone flags walled all round by a crenellated stone parapet, chest high, its merlons and gaps along every edge`
-    : up ? `the ${(floor.name ?? "upper floor").toLowerCase()} of a ${place.kind}, seen from above with the roof taken off`
+    : up ? `the ${(floor.storey ?? floor.name ?? "upper floor").toLowerCase()} of a ${place.kind}, seen from above with the roof taken off`
     : rock ? `a ${place.kind}: the crypt itself, underground, cut into solid rock and seen from above with the rock and earth above it taken off`
     : under ? `the cellar of a ${place.kind}, seen from above with the floor above taken off` : ruin ? `the ruin of a ${place.kind}, seen from above` : `a ${place.kind}`;
   const roofs = (floor.roofs ?? []).filter(r => !r.flat).map(r => `${r.label}${(r.below ?? 1) > 1 ? ` (${count(r.below)} storeys down)` : ""}`);

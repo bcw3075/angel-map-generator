@@ -211,6 +211,17 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       : (line(W / 2, 0, W / 2, H * 0.8, col, n * 0.12), rect(W * 0.25, H * 0.75, W * 0.5, H * 0.2, "#4b4038"), line(W * 0.2, 0, W / 2, H * 0.3, col, n * 0.08), line(W * 0.8, 0, W / 2, H * 0.3, col, n * 0.08)); break; }
     case "barrow": { g.clearRect(0, 0, W, H); const alongX = W >= H; rect(alongX ? W * 0.15 : W * 0.1, alongX ? H * 0.1 : H * 0.15, alongX ? W * 0.55 : W * 0.8, alongX ? H * 0.8 : H * 0.55, col); disc(alongX ? W * 0.85 : W / 2, alongX ? H / 2 : H * 0.85, Math.min(W, H) * 0.18, "#3a2a1a"); break; }
     case "bin": { border(shade(col, 0.6), n * 0.08); rect(n * 0.1, n * 0.1, W - n * 0.2, H - n * 0.2, "#c8a85a"); for (let i = 0; i < 40; i++) disc(n * 0.12 + r() * (W - n * 0.24), n * 0.12 + r() * (H - n * 0.24), n * 0.025, "#a8883a"); for (let i = 1; i < 3; i++) line(W * i / 3, 0, W * i / 3, H, shade(col, 0.6), n * 0.05); break; }
+    /* castles part 2 (slice A): a spiral stair from above, wedge steps round a newel post rising clockwise (darker as they go down), its
+       open side (p.face) the way on; a straw pallet; an iron ring in a cell's wall */
+    case "spiral": {
+      g.clearRect(0, 0, W, H); rect(0, 0, W, H, shade(col, 0.7)); const cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.48, steps = 12;
+      const start = { e: 0, s: Math.PI / 2, w: Math.PI, n: -Math.PI / 2 }[p.face ?? "s"];
+      for (let i = 0; i < steps; i++) { const a0 = start + (i * 2 * Math.PI) / steps, a1 = a0 + (2 * Math.PI) / steps;
+        g.fillStyle = shade(col, 1.25 - (0.65 * i) / steps); g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R, a0, a1); g.closePath(); g.fill();
+        line(cx, cy, cx + Math.cos(a0) * R, cy + Math.sin(a0) * R, shade(col, 0.45), n * 0.03); }
+      g.strokeStyle = shade(col, 0.5); g.lineWidth = n * 0.08; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke(); disc(cx, cy, R * 0.16, shade(col, 0.55)); break; }
+    case "straw": { rect(0, 0, W, H, "#c8a85a"); for (let i = 0; i < 70; i++) { const x0 = r() * W, y0 = r() * H, a = r() * Math.PI; line(x0, y0, x0 + Math.cos(a) * n * 0.25, y0 + Math.sin(a) * n * 0.25, r() > .5 ? "#a8883a" : "#e0c47a", n * 0.025); } break; }
+    case "ring": { rect(0, 0, W, H, "#4a4a4e"); g.strokeStyle = "#2a2a2e"; g.lineWidth = n * 0.05; g.beginPath(); g.arc(W / 2, H / 2, Math.min(W, H) * 0.35, 0, Math.PI * 2); g.stroke(); break; }
     default: border();
   }
 }

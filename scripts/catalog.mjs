@@ -105,7 +105,12 @@ export const KINDS = {
   bellpost:  { tall: true,  shape: "pillar",   round: true, outside: true, plural: "bell posts" },
   alarmbell: { tall: true,  shape: "pillar",   round: true, plural: "alarm bells" },
   sluice:    { tall: false, shape: "fence",    outside: true, plural: "sluice gates" },
-  footbridge:{ tall: false, flat: true, walk: true, shape: "rug", outside: true, plural: "footbridges" }
+  footbridge:{ tall: false, flat: true, walk: true, shape: "rug", outside: true, plural: "footbridges" },
+  /* castles part 2 (slice A): a spiral stair in a tower's or keep's corner (its face: the open side, kept clear; a token stands on it to
+     change level); a cell's straw pallet and the iron ring in its wall */
+  spiral:    { tall: false, use: "front", clear: 1, shape: "spiral", walk: true, plural: "spiral stairs" },
+  straw:     { tall: false, flat: true, shape: "straw", plural: "straw pallets" },
+  ring:      { tall: false, hung: true, shape: "ring", plural: "wall rings" }
 };
 
 /** The catalogue entry of a piece (an unknown kind is a plain low box). */

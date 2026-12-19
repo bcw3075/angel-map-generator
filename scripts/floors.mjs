@@ -13,8 +13,9 @@
 import { ROOMS, MEANS, wallsOf } from "./brief.mjs";
 
 export const FLIGHT = 3;   /* squares a flight runs for one floor (ten feet up) */
-export const FLOOR_NAMES = { cellar: "Cellar", ground: "Ground floor", upper: "Upper floor", top: "Top floor" };
-const ELEV = { cellar: -10, ground: 0, upper: 10, top: 20 };
+/* castles part 2 (slice A): a fifth level, `fourth` at 30 ft, used only by a keep (`openFloors` with `keep`) */
+export const FLOOR_NAMES = { cellar: "Cellar", ground: "Ground floor", upper: "Upper floor", top: "Top floor", fourth: "Fourth floor" };
+export const ELEV = { cellar: -10, ground: 0, upper: 10, top: 20, fourth: 30 };
 const UP_FROM = ["living", "corridor", "shop", "parlour"];   /* where an up stair may start, best first (0.8.0, Fable review 1: never a kitchen, a service room) */
 const DOWN_FROM = ["store", "kitchen", "living", "corridor", "shop", "parlour", "smithy"];   /* where cellar steps may start, best first (a smithy's coal cellar may open from the workshop) */
 
@@ -43,8 +44,8 @@ export function boxOf(f) {
 /** The two pieces of a flight: the stairs on the floor below, and the open stairwell with its railing on the floor above. */
 export function stairPieces(f, id, lower, upper, stone) {
   const b = boxOf(f), inset = 0.04, box = { x: b.x + inset, y: b.y + inset, w: b.w - 2 * inset, h: b.h - 2 * inset };
-  const up = { cellar: "the ground floor", ground: "the upper floor", upper: "the top floor" }[lower];
-  const down = { ground: "the cellar", upper: "the ground floor", top: "the upper floor" }[upper];
+  const up = { cellar: "the ground floor", ground: "the upper floor", upper: "the top floor", top: "the fourth floor" }[lower];
+  const down = { ground: "the cellar", upper: "the ground floor", top: "the upper floor", fourth: "the top floor" }[upper];
   return [
     { id: `${id}-up`, kind: "stairs", label: `${stone ? "a flight of stone steps" : "a wooden staircase"} going up to ${up}`, ...box, z: 9, color: stone ? "#8a847a" : "#7b5634", face: b.footFace, stair: id, floor: lower, keep: true },
     { id: `${id}-down`, kind: "stairwell", label: `the open stairwell of the ${stone ? "steps" : "stairs"} down to ${down}, with a railing`, ...box, z: 3, color: stone ? "#5d5850" : "#5a3c22", face: b.headFace, stair: id, floor: upper, keep: true }
@@ -521,10 +522,12 @@ export const floorsUp = place => [...place.floors].sort((a, b) => (a.elev ?? 0) 
     outside walls where one is free, as a tower's stair does (else along a wall between two rooms): the first from a `from` room, the second (to the top floor) along another wall of the upper floor,
     clear of the first's squares and of the square you step off it onto. A rooftop (a tower's top) is walled by a parapet, a low wall you see
     over (WALL_H.parapet, place.mjs; the same rule as MG-24's low ruin walls). Throws in plain words when no flight fits. */
-export function openFloors(shell, brief, open, { reserved = [], rand }) {
+export function openFloors(shell, brief, open, { reserved = [], rand, keep = false }) {
   const ground = shell.floors[0], up = Math.max(1, Math.min(2, brief.upper)), xs = ground.rooms.flatMap(r => [r.x, r.x + r.w]), ys = ground.rooms.flatMap(r => [r.y, r.y + r.h]);
   const U = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
   const inU = ([x, y]) => inRect(U, x, y), blocked = blockedOn(ground, reserved), wheelWalls = brief.kind === "mill" && brief.power !== "wind";
+  /* castles part 2 (slice A): a castle's keep is a storey taller, with cells under it and one spiral stair the whole height */
+  if (keep) return keepFloors(shell, brief, open, U, { reserved, rand, blocked });
   /* every flight along an outside wall of the area `room` (a ground room, or U itself), its squares and foot in that room and unblocked */
   const along = (room, avoid, wins) => {
     const out = [];
@@ -591,6 +594,115 @@ export function openFloors(shell, brief, open, { reserved = [], rand }) {
   shell.floors.push(...floors);
   if (brief.kind === "mill") millLine(shell, ground, floors, brief, [f1, f2].filter(Boolean), blocked);
   return shell;
+}
+
+/* ---------- castles part 2 (slice A): spiral stairs and the keep a storey above its curtain ---------- */
+/** A spiral stair's block: SPIRAL by SPIRAL squares in a corner of a tower or keep, the same squares on every floor it serves. */
+export const SPIRAL = 2;
+/** What a spiral stair is called on each floor (the design's words): its foot, a floor it passes, its head, and the turret on an open roof. */
+export const SPIRAL_WORDS = {
+  foot: "the foot of a stone spiral stair, wedge steps round a centre post",
+  mid: "a stone spiral stair, wedge steps round a centre post",
+  head: "the head of the spiral stair, a low stone kerb round its well",
+  turret: "a small stone stair turret with a door, over the head of the spiral stair"
+};
+/** The squares of a spiral `S` ({ x, y }: its top-left square). */
+export const spiralSquares = S => [[S.x, S.y], [S.x + 1, S.y], [S.x, S.y + 1], [S.x + 1, S.y + 1]];
+/** The two squares before a spiral's open side (`S.face`), where a token steps on and off: kept clear on every floor. */
+export const spiralFront = ({ x, y, face }) => face === "e" ? [[x + 2, y], [x + 2, y + 1]] : face === "w" ? [[x - 1, y], [x - 1, y + 1]] : face === "s" ? [[x, y + 2], [x + 1, y + 2]] : [[x, y - 1], [x + 1, y - 1]];
+/** A spiral stair through the floors `ids` (lowest first): one stair entry a storey (`lower`, `upper`, its squares, `spiral: true`), as a
+    flight has, so each gets its Change Level region; and one piece a floor, `spiral: true`, `stair` the first entry it serves and `serves`
+    all of them (place.mjs `problems` lines each entry up with it). No close-up sheet: it is a named piece in its floor's own painting. */
+export function spiralStair(S, ids, { id = "stair-spiral", turret = false } = {}) {
+  const stairs = [], pieces = {}, inset = 0.04, last = ids.length - 1;
+  for (let i = 0; i < last; i++) stairs.push({ id: `${id}-${ids[i]}`, lower: ids[i], upper: ids[i + 1], x: S.x, y: S.y, w: SPIRAL, h: SPIRAL, footFace: S.face, headFace: S.face, spiral: true });
+  ids.forEach((f, i) => {
+    const serves = stairs.filter(s => s.lower === f || s.upper === f).map(s => s.id), roof = i === last && turret;
+    pieces[f] = { id: `${id}-${f}`, kind: "spiral", label: i === 0 ? SPIRAL_WORDS.foot : i === last ? (turret ? SPIRAL_WORDS.turret : SPIRAL_WORDS.head) : SPIRAL_WORDS.mid,
+      x: S.x + inset, y: S.y + inset, w: SPIRAL - 2 * inset, h: SPIRAL - 2 * inset, z: roof ? 7 : 0.6, color: "#8a847a", face: S.face, stair: serves[0], serves, spiral: true, floor: f, keep: true };
+  });
+  return { stairs, pieces };
+}
+
+/** The keep's floors (castles part 2, slice A; design doc "Castles, part 2", the keep, small): the ground as a large tower's; the first
+    storey all bunks; at the walk's level (`top`, 20 ft) the watch room on the stair's side, with a stout door through the back (north)
+    wall onto the wall walk, and the captain's room beside it; the open roof at 30 ft (`fourth`); the cells below (`cellar`). One spiral
+    stair in a corner of the guardroom serves them all, the same squares on every floor; no slit in the two wall stretches it stands
+    against. Throws in plain words when no corner takes the stair. */
+function keepFloors(shell, brief, open, U, { reserved, rand, blocked }) {
+  const ground = shell.floors[0], from = ground.rooms.filter(r => open.from.includes(r.purpose)), wins = windowSquares(ground);
+  /* the stair: a corner of a room it may leave from, its squares and the two before its open side clear of doors and the hearth's wall;
+     a corner with no slit behind it first */
+  const cands = [];
+  for (const [cx, cy] of [[U.x, U.y], [U.x + U.w - SPIRAL, U.y], [U.x, U.y + U.h - SPIRAL], [U.x + U.w - SPIRAL, U.y + U.h - SPIRAL]]) {
+    const sq = spiralSquares({ x: cx, y: cy }), room = from.find(r => sq.every(p => inRect(r, ...p)));
+    if (!room || sq.some(p => blocked.has(k2(...p)))) continue;
+    for (const face of [cy === U.y ? "s" : "n", cx === U.x ? "e" : "w"]) {
+      const S = { x: cx, y: cy, face }, fr = spiralFront(S);
+      if (!fr.every(p => inRect(room, ...p)) || fr.some(p => blocked.has(k2(...p)))) continue;
+      cands.push({ S, s: sq.filter(p => wins.has(k2(...p))).length * 2.5 + rand() * 0.3 });
+    }
+  }
+  const S = cands.sort((a, b) => a.s - b.s)[0]?.S;
+  if (!S) throw new Error(`This ${brief.size} keep has no corner for its spiral stair; try another layout number.`);
+  const room = (id, purpose, R, extra = {}) => ({ id, purpose, zone: ROOMS[purpose].zone, label: ROOMS[purpose].label, ...R, floor: ROOMS[purpose].floor, ...extra });
+  const level = (id, rooms) => ({ id, name: FLOOR_NAMES[id], elev: ELEV[id], height: 10, outside: "below", rooms, walls: wallsOf(rooms), openings: [], pieces: [], lights: [] });
+  const u1 = level("upper", [room("upper-bunkroom", "bunkroom", U)]), t1 = watchFloor(U, S, room, level), f4 = level("fourth", [room("fourth-rooftop", "rooftop", U)]);
+  for (const w of f4.walls) w.kind = "parapet";
+  /* arrow slits on the enclosed storeys (a tower's), none against the stair or on a door's edge */
+  const on = new Set(spiralSquares(S).map(p => k2(...p))), behind = o => o.kind === "window" && doorSquares(o).some(k => on.has(k));
+  for (const L of [u1, t1]) { const doors = L.openings.map(o => `${o.a}|${o.b}`); L.openings.push(...slitsOf(U, reserved.filter(z => z.room)).filter(o => !doors.includes(`${o.a}|${o.b}`))); }
+  for (const L of [ground, u1, t1]) L.openings = L.openings.filter(o => !behind(o));
+  const cellar = cellsFloor(U, S);
+  const { stairs, pieces } = spiralStair(S, ["cellar", "ground", "upper", "top", "fourth"], { turret: true });
+  for (const L of [cellar, ground, u1, t1, f4]) L.pieces.push(pieces[L.id]);
+  shell.stairs = stairs;
+  shell.floors.push(u1, t1, f4, cellar);
+  return shell;
+}
+
+/** The keep's storey at the walk's level: the watch room on the spiral's side, the whole depth (so it reaches the back wall, where its door
+    opens onto the walk), and the captain's room on the other side, four to six squares wide; a door between them and the stout door out. */
+function watchFloor(U, S, room, level) {
+  const west = S.x === U.x, clear = new Set([...spiralSquares(S), ...spiralFront(S)].map(p => k2(...p)));
+  const near = (a, m) => (p, q) => Math.abs(p + 0.5 - m) - Math.abs(q + 0.5 - m) || p - q;
+  for (const d of [4, 5, 6]) {
+    const C = west ? { x: U.x + U.w - d, y: U.y, w: d, h: U.h } : { x: U.x, y: U.y, w: d, h: U.h }, Wr = west ? { x: U.x, y: U.y, w: U.w - d, h: U.h } : { x: U.x + d, y: U.y, w: U.w - d, h: U.h };
+    if (Wr.w < 5 || Math.max(C.w, C.h) / Math.min(C.w, C.h) > 2.75 || Math.max(Wr.w, Wr.h) / Math.min(Wr.w, Wr.h) > ROOMS.watchroom.long) continue;
+    const l = west ? C.x : C.x + C.w;
+    const ts = [...Array(U.h - 2)].map((_, i) => U.y + 1 + i).filter(t => !doorSquares(unit("v", l, t)).some(k => clear.has(k))).sort(near(0, U.y + U.h / 2));
+    const ns = [...Array(Wr.w - 2)].map((_, i) => Wr.x + 1 + i).filter(t => !doorSquares(unit("h", U.y, t)).some(k => clear.has(k))).sort(near(0, Wr.x + Wr.w / 2));
+    if (!ts.length || !ns.length) continue;
+    const L = level("top", [room("top-watch", "watchroom", Wr, { kit: "watchroom" }), { id: "top-captain", purpose: "bedroom", kit: "captain", zone: "private", label: "the captain's room", ...C, floor: "planks" }]);
+    L.openings.push({ kind: "door", ...unit("v", l, ts[0]), label: "the door between the watch room and the captain's room" },
+      { kind: "door", ...unit("h", U.y, ns[0]), walk: true, label: "the watch room's stout iron-bound door out onto the wall walk" });
+    return L;
+  }
+  throw new Error("This keep is too narrow for a watch room and the captain's room at the wall walk's level; try another layout number.");
+}
+
+/** The cells under the keep (design doc "Castles, part 2", the cells): the spiral comes down into a guard passage along the wall its corner
+    stands on; two barred cells, two squares by two, open off the passage's inner side, each by its own barred door (locked: never a cell
+    reached through another); the strongroom at the passage's far end from the stair, behind a solid locked door. Earth everywhere else. */
+export const CELLS = 2;
+function cellsFloor(U, S, n = CELLS) {
+  const west = S.x === U.x, south = S.y !== U.y, L = U.w, PD = 3, SW = 4, SD = 4;
+  /* local squares: u along the wall from the stair's corner, v in from that wall */
+  const R = (u, v, w, h) => ({ x: west ? U.x + u : U.x + U.w - u - w, y: south ? U.y + U.h - v - h : U.y + v, w, h });
+  const lineH = (v, u) => unit("h", south ? U.y + U.h - v : U.y + v, west ? U.x + u : U.x + U.w - u - 1);
+  const lineV = (u, v) => unit("v", west ? U.x + u : U.x + U.w - u, south ? U.y + U.h - v - 1 : U.y + v);
+  const gap = SPIRAL + 1 + 3 * n - 1 <= L - SW ? 1 : 0, u0 = SPIRAL + gap;
+  if (u0 + (2 + gap) * n - gap > L - SW || U.h < PD + 2 + 1) throw new Error("This keep is too small for its cells; try another layout number.");
+  const ORD = ["first", "second", "third", "fourth", "fifth", "sixth"];
+  const rooms = [{ id: "cellar-passage", purpose: "corridor", kit: "cellguard", zone: "corridor", label: "the guard passage", ...R(0, 0, L - SW, PD), floor: "stone" }], openings = [];
+  for (let i = 0; i < n; i++) {
+    const u = u0 + i * (2 + gap);
+    rooms.push({ id: `cellar-cell-${i + 1}`, purpose: "cell", kit: "cell", zone: "private", label: `the ${ORD[i]} cell`, ...R(u, PD, 2, 2), floor: "stone" });
+    openings.push({ kind: "door", ...lineH(PD, u), bars: true, locked: true, label: `the barred iron door of the ${ORD[i]} cell, locked` });
+  }
+  rooms.push({ id: "cellar-strongroom", purpose: "cellar", kit: "strongroom", zone: "service", label: "the strongroom", ...R(L - SW, 0, SW, SD), floor: "stone" });
+  openings.push({ kind: "door", ...lineV(L - SW, 1), locked: true, label: "the strongroom's solid iron-bound door, locked" });
+  return { id: "cellar", name: FLOOR_NAMES.cellar, elev: ELEV.cellar, height: 10, outside: "earth", rooms, walls: wallsOf(rooms), openings, pieces: [], lights: [] };
 }
 
 /** 0.8.2 (u-20): on an upper floor crossed by two flights, -1 when the way off the first (its head) and the way onto the second (its foot)

@@ -1,1 +1,14 @@
-[]
+[
+  {
+    "case": "fort-keep",
+    "prompt": "395809420f695dd9",
+    "reason": "Castles part 2, slice A: the keep's two flights became one spiral stair in a corner of the guardroom, so the fireplace moved and the flight's kept-clear line went. A layout change by design, not a change in how words are composed; rerun this case's benchmark live when the painter is next measured.",
+    "date": "2026-12-18"
+  },
+  {
+    "case": "fort-guardroom",
+    "prompt": "b9ebad306be22589",
+    "reason": "Castles part 2, slice A: the keep's captain's room moved up to the new top storey beside a watch room (the first storey is all bunks now), so this case now asks for the top storey. A layout change by design; rerun this case's benchmark live when the painter is next measured.",
+    "date": "2026-12-18"
+  }
+]

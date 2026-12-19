@@ -18,7 +18,15 @@ export const CURTAIN_T = 2;
 export const OPEN = 5;
 /** Squares kept between the gate passage and any stair foot or lean-to (the design's "no lean-to closer than three squares to the gate"). */
 export const GATE_CLEAR = 3;
-const ELEV = { ground: 0, upper: 10, top: 20 };
+const ELEV = { cellar: -10, ground: 0, upper: 10, top: 20, fourth: 30 };
+/** What a castle calls its levels for the GM (castles part 2, slice A; design doc "A fifth level"): the cells under the keep, the ground,
+    the first storey, the wall walk's level and the tower tops (the keep's roof, a storey above the walk). */
+export const LEVEL_NAMES = { cellar: "Cells", ground: "Ground", upper: "First storey", top: "Wall walk", fourth: "Tower tops" };
+/** What the painter calls a building's storey on a level (place.mjs `paintPrompt`: "the top storey of a keep", not "the wall walk of a keep"). */
+const STOREY = { upper: "first storey", top: "top storey" };
+/** The levels a castle's level at index `i` of `floors` (lowest first) shows from above (Foundry's `visibility.levels`, writer.mjs): every
+    level below it down to the ground, never one under the ground (the cells would show from the ward: nothing culls a view down there). */
+export const levelsSeen = (floors, i) => (floors[i]?.elev ?? 0) > 0 ? floors.slice(0, i).filter(g => (g.elev ?? 0) >= 0) : [];
 
 function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
 /* review R1: seeds 1 and 2 hashed one apart, and the generator's first draw barely moved, so every layout mirrored the same way: the
@@ -32,7 +40,7 @@ const overlap = (a, b, m = 0) => a.x < b.x + b.w + m && b.x < a.x + a.w + m && a
     lies, `at` where it stands in the ward: "keep" against the wall opposite the gate, "corner" in the far corner on the other side,
     "gate" against a side wall on the gate's side. The first is the keep. */
 export const CASTLES = {
-  small: [{ id: "keep", kind: "tower", size: "large", name: "keep", at: "keep" }, { id: "store", out: "storehouse", size: "small", along: "h", at: "corner" }, { id: "stable", out: "stable", size: "small", along: "v", at: "gate" }]
+  small: [{ id: "keep", kind: "tower", size: "large", name: "keep", at: "keep", keep: true }, { id: "store", out: "storehouse", size: "small", along: "h", at: "corner" }, { id: "stable", out: "stable", size: "small", along: "v", at: "gate" }]
 };
 /** What the castle's name and roofs call each building. */
 export const castlePartName = part => part.name ?? (part.out ? OUTBUILDINGS[part.out].short : part.kind);
@@ -70,7 +78,7 @@ export function castleShell(brief, { buildOne, words }) {
   /* 1. each building alone */
   const built = {};
   for (const [i, part] of parts.entries()) {
-    if (part.kind) built[part.id] = buildOne({ kind: part.kind, size: part.size, means: brief.means, condition: brief.condition, seed: brief.seed + i * 101, upper: 2, cellar: false, alone: true, blind: blindOf(part) });
+    if (part.kind) built[part.id] = buildOne({ kind: part.kind, size: part.size, means: brief.means, condition: brief.condition, seed: brief.seed + i * 101, upper: 2, cellar: false, alone: true, blind: blindOf(part), ...(part.keep ? { keep: true } : {}) });   /* castles part 2: the keep a storey above the curtain, its cells under it */
     else { const sh = outbuildingShell(part.out, part.size, brief.means, part.along, brief.seed + i * 101, { loft: false, blind: blindOf(part) });
       built[part.id] = carryChimneys(furnish({ ...sh, id: `out-${part.out}-${part.size}-${brief.means}`, brief: { kind: part.out, means: brief.means, site: "castle" } }, { seed: brief.seed + i * 101 })); }
     /* a tower built as the keep is called the keep in its rooms' and pieces' words ("the keep's store", "the keep's stone chimney") */
@@ -96,13 +104,13 @@ export function castleShell(brief, { buildOne, words }) {
     stairs.push(...moved.stairs);
     missed.push(...(b.furnished?.missed ?? []).map(m => `${m} (${part.id})`)); skipped.push(...(b.furnished?.skipped ?? []).map(m => `${m} (${part.id})`));
     for (const f of moved.floors) {
-      const L = levels[f.id] ??= { id: f.id, name: FLOOR_NAMES[f.id] ?? f.name, elev: f.elev ?? ELEV[f.id], height: 10, outside: f.outside, rooms: [], walls: [], openings: [], pieces: [], lights: [], roofs: [] };
+      const L = levels[f.id] ??= { id: f.id, name: LEVEL_NAMES[f.id] ?? FLOOR_NAMES[f.id] ?? f.name, ...(STOREY[f.id] ? { storey: STOREY[f.id] } : {}), elev: f.elev ?? ELEV[f.id], height: 10, outside: f.outside, rooms: [], walls: [], openings: [], pieces: [], lights: [], roofs: [] };
       L.rooms.push(...f.rooms); L.walls.push(...f.walls); L.openings.push(...f.openings); L.pieces.push(...f.pieces); L.lights.push(...f.lights); L.roofs.push(...(f.roofs ?? []));
     }
     const kindWords = part.kind ? `${b.kind.replace(/guard tower|watchtower/, "keep")}` : OUTBUILDINGS[part.out].words[brief.means];
     buildings.push({ id: part.id, type: part.kind ?? part.out, kind: kindWords, box: { ...at[part.id], w: bx.w, h: bx.h }, floors: b.floors.map(f => f.id), main: part === keepP });
   }
-  for (const id of ["upper", "top"]) levels[id] ??= { id, name: FLOOR_NAMES[id], elev: ELEV[id], height: 10, outside: "below", rooms: [], walls: [], openings: [], pieces: [], lights: [], roofs: [] };
+  for (const id of ["upper", "top", "fourth"]) levels[id] ??= { id, name: LEVEL_NAMES[id], ...(STOREY[id] ? { storey: STOREY[id] } : {}), elev: ELEV[id], height: 10, outside: "below", rooms: [], walls: [], openings: [], pieces: [], lights: [], roofs: [] };
   levels.ground.outside = "yard";
   /* 4. the curtain wall. Its stone is a room nobody enters (`solid`), on the ground and the storey above; the walk is its top */
   const ww = WALL_WORDS[brief.means];
@@ -149,7 +157,11 @@ export function castleShell(brief, { buildOne, words }) {
   t.rooms.push(...ring.map(s2 => walk(`walk-${s2.id}`, s2.R)), walk("walk-s", { x: X0, y: yi1, w: X1 - X0, h: T }), bay);
   t.walls.push(...sides(outer, "parapet"), ...sides(inner, "edge", others(t), [{ o: "h", l: yi1, t0: bx0, t1: bx0 + 4 }]), ...sides(bay, "edge", [], [{ o: "h", l: yi1, t0: bx0, t1: bx0 + 4 }]));
   /* 5. a building with no floor at a level shows there as its roof, a storey or two below */
-  for (const L of [u, t]) {
+  /* castles part 2 (slice A): the tower tops' level holds only the keep's roof; the wall and its walk show there a storey down, as wall top */
+  const f4 = levels.fourth;
+  for (const s2 of [...ring, { id: "sw", R: { x: X0, y: yi1, w: gx - X0, h: T } }, { id: "se", R: { x: gx + 2, y: yi1, w: X1 - gx - 2, h: T } }])
+    f4.roofs.push({ ...s2.R, label: `the wall walk ten feet below: ${ww} flags along the top of the curtain wall, a crenellated parapet on its outer edge`, below: 1, flat: true, wall: true });
+  for (const L of [u, t, f4]) {
     for (const bd of buildings) if (!bd.floors.includes(L.id)) {
       const top = Math.max(...bd.floors.map(id => levels[id]?.elev ?? 0).filter(e => e < L.elev));
       L.roofs.push({ ...bd.box, label: `the roof of the ${castlePartName(parts.find(p => p.id === bd.id))}`, below: Math.max(1, Math.round((L.elev - top) / 10)), bld: bd.id });
@@ -162,7 +174,7 @@ export function castleShell(brief, { buildOne, words }) {
   }
   delete g.roofs;
   const place = { schema: 2, site: "castle", castle: { T, inner, outer, gate: { x: gx, y: yi1, w: 2, h: T }, stone: WALL_WORDS[brief.means] ?? WALL_WORDS.comfortable, leanTo: `the lean-tos' walls are ${{ humble: "timber", comfortable: "fieldstone", grand: "dressed stone" }[brief.means] ?? "fieldstone"}` }, id: `brief-castle-${brief.size}-${brief.means}-${brief.seed}`, name: words.name, kind: words.kind, condition: words.condition,
-    cols, rows, brief, buildings, stairs, yard: { ground: "grass", paths: [] }, floors: ["ground", "upper", "top"].map(id => levels[id]), furnished: { seed: brief.seed, missed, skipped } };
+    cols, rows, brief, buildings, stairs, yard: { ground: "grass", paths: [] }, floors: ["ground", "cellar", "upper", "top", "fourth"].filter(id => levels[id]).map(id => levels[id]), furnished: { seed: brief.seed, missed, skipped } };
   place.yard.paths = castlePaths(place);
   return place;
 }

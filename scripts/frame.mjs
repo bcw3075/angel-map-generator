@@ -242,6 +242,6 @@ export function paintCount(place) {
     const n = Rs.length || 1, roofs = Rs.filter(R => R.roof).length; least += n + ground; most += 2 * n + ground;
     checked += n - roofs; plain += roofs + ground;
   }
-  const st = (place.stairs ?? []).length; least += st; most += 3 * st;
+  const st = (place.stairs ?? []).filter(s => !s.spiral).length; least += st; most += 3 * st;   /* (castles part 2: a spiral stair is painted in its floor, no sheet) */
   return { checked, plain, flights: st, least, most };
 }

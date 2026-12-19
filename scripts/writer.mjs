@@ -10,7 +10,7 @@ import { seasonOf } from "./yard.mjs";
 import { warmthOf } from "./clock.mjs";
 import { furnitureWalls, slowRegion } from "./fight.mjs";
 import { framesOf, framed, yardOnly, surroundPrompt, frameAt } from "./frame.mjs";
-import { cullingFloors } from "./castle.mjs";
+import { cullingFloors, levelsSeen } from "./castle.mjs";
 import { sendAsk, modeFields } from "./store.mjs";
 import { rectsOfSpots, imageSize, FLOOR_FEATHER, checkWay, worldWay } from "./mask.mjs";
 export { frameAt };
@@ -75,7 +75,7 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
   /* 0.9.0 (the levels sight test, design doc "Levels"): on a castle each level sees every level below it, so the walk sees the ward; what is
      under a roof is hidden from it by the culling floors below */
   const levels = many ? floors.map((f, i) => ({ _id: ids[f.id], name: f.name ?? f.id, elevation: { bottom: f.elev ?? 0, top: (f.elev ?? 0) + (f.height ?? 10) }, sort: i * 1000,
-    ...(place.castle && i > 0 ? { visibility: { levels: floors.slice(0, i).map(g => ids[g.id]) } } : {}) })) : null;
+    ...(place.castle && levelsSeen(floors, i).length ? { visibility: { levels: levelsSeen(floors, i).map(g => ids[g.id]) } } : {}) })) : null;   /* (castles part 2: never the cells) */
   const ground = place.floors[0];
   const scene = await Scene.create({ name: place.name, folder: (await sceneFolder()).id, navigation: false,
     width: place.cols * PX, height: place.rows * PX, padding: 0.1,
@@ -156,7 +156,7 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
     /* the queue names this build (`rev`) and only an ask made for it moves it on, so a left-over queue never sends paid paintings on a
        later hand-made ask (review 3) */
     /* 0.4.1: then each flight's close-ups, so the stairs line up and match on both floors (stairs.mjs) */
-    if (order.length > 1) await scene.update({ [`flags.${ID}.queue`]: { floors: order.slice(1), stairs: (place.stairs ?? []).map(s => s.id), size, by: game.user.id, rev, ...modeFields(mode) } });
+    if (order.length > 1) await scene.update({ [`flags.${ID}.queue`]: { floors: order.slice(1), stairs: (place.stairs ?? []).filter(s => !s.spiral).map(s => s.id), size,   /* (castles part 2: a spiral stair has no close-up) */ by: game.user.id, rev, ...modeFields(mode) } });
     try { await requestPaint(scene, ground.id, { size, queue: order.length > 1 ? rev : null, ...mode }); }
     catch (e) { await scene.update({ [`flags.${ID}.queue`]: foundry.data.operators.ForcedDeletion.create() }).catch(() => {}); throw e; }
   }

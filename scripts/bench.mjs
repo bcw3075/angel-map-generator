@@ -28,7 +28,6 @@ export function benchPlace(brief) {
 const bldIs = (place, R, re) => R.bld != null && re.test(`${R.bld} ${place.buildings?.find(b => b.id === R.bld)?.kind ?? ""}`);
 const inside = (R, q) => q.x >= R.x && q.y >= R.y && q.x + q.w <= R.x + R.w && q.y + q.h <= R.y + R.h;
 const guardFloor = place => place.floors.find(f => f.rooms.some(r => r.purpose === "guardroom" && r.bld != null && bldIs(place, { bld: r.bld }, /keep/)));
-const upFrom = (place, g) => [...place.floors].filter(f => (f.elev ?? 0) > (g.elev ?? 0)).sort((a, b) => (a.elev ?? 0) - (b.elev ?? 0))[0];
 
 const HOUSE = { kind: "house", size: "small", means: "humble", condition: "kept", seed: 1, upper: 1 };
 const FORT = { kind: "castle", size: "small", means: "comfortable", condition: "kept", seed: 1, frames: true };
@@ -50,10 +49,11 @@ export const CASES = [
   { id: "fort-stable", brief: FORT, floor: "ground", frame: (R, place, floor) => bldIs(place, R, /stable/) && floor.pieces.some(q => q.kind === "trough" && inside(R, q)),
     why: "the stable's frame, with the trough the painter keeps leaving unpainted" },
   /* the guardroom (and its weapon rack, the one the painter doubled) is on the keep's ground floor, the same frame as fort-keep, so this
-     case is the keep's next floor up instead, with the rack in the captain's room */
-  { id: "fort-guardroom", brief: FORT, floor: (f, place) => { const g = guardFloor(place); return !!g && f === ((g.elev ?? 0) === 0 ? upFrom(place, g) : g); },
+     case is the keep's floor with the captain's room instead, with the rack in it (castles part 2, slice A: the captain's room moved up from
+     the floor above the guardroom, which is all bunks now, to the walk's level; the case follows the room) */
+  { id: "fort-guardroom", brief: FORT, floor: (f, place) => { const g = guardFloor(place); return !!g && (f.elev ?? 0) > (g.elev ?? 0) && f.rooms.some(r => r.kit === "captain" && bldIs(place, r, /keep/)); },
     frame: (R, place, floor) => bldIs(place, R, /keep/) && !R.roof && floor.pieces.some(q => q.kind === "rack" && q.bld === R.bld),
-    why: "the keep's frame on the floor above the guardroom, with a weapon rack the painter doubled (the guardroom itself is fort-keep's frame)" },
+    why: "the keep's frame on the floor with the captain's room above the guardroom, with a weapon rack the painter doubled (the guardroom itself is fort-keep's frame)" },
   { id: "crypt", brief: { kind: "crypt", size: "medium", means: "grand", condition: "tended", entrance: "house", seed: 1 }, floor: f => f.outside === "rock", frame: () => true,
     why: "below ground: the crypt level under its chapel, in its frame of rock" },
   { id: "inn-roof", brief: { kind: "inn", size: "medium", means: "comfortable", condition: "kept", seed: 1 }, floor: "upper", frame: R => !!R.roof && !R.flat,
@@ -244,7 +244,7 @@ function paintingOver(s) {
 /** Whether a painted case's scene has every floor painted and every flight laid. */
 function paintedWhole(s) {
   const st = s.getFlag(ID, FLAG);
-  return !!st?.model && Object.values(st.floors ?? {}).every(f => f.painted) && (st.model.stairs ?? []).every(f => st.floors?.[f.lower]?.stairs && st.floors?.[f.upper]?.stairs);
+  return !!st?.model && Object.values(st.floors ?? {}).every(f => f.painted) && (st.model.stairs ?? []).filter(f => !f.spiral).every(f => st.floors?.[f.lower]?.stairs && st.floors?.[f.upper]?.stairs);
 }
 /** The current scene of a brief (its model the brief's place now, and for a painted one painted whole), or null. */
 function currentOf(brief, painted) {

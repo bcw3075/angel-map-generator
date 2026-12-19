@@ -892,6 +892,66 @@ export const PURPOSES = {
       { kind: "barrel", label: "a barrel of salted pork", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" }
     ]
   },
+  /* castles part 2 (slice A; design doc "Castles, part 2"): the keep's watch room at the wall walk's level, and under the keep the guard
+     passage, the cells and the strongroom. The cells' level is lit only by the guard's lantern */
+  watchroom: {
+    anchor: [
+      { id: "watch-table", kind: "table", label: "a table with the watch's log, a horn and a jug", at: "free", w: 1.6, h: 1, z: 2.5, color: "#8a5e38", want: { middle: true, door: "away" }, surface: "the watch's log, a signal horn and a jug" }
+    ],
+    groups: [],
+    storage: [
+      { id: "watch-rack", kind: "rack", label: "a rack of crossbows", at: "wall", w: 1.6, h: 0.5, z: 5, color: "#5b4129", want: { window: "away" } },
+      { id: "watch-chest", kind: "chest", label: "a chest of bolts", at: "wall", w: 1, h: 0.65, z: 2, color: "#5e3e22" }
+    ],
+    fill: [
+      { kind: "bench", label: "a plain bench along the wall", w: 1.6, h: 0.5, z: 1.8, color: "#8a5e38", at: "wall" },
+      { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid, once: true },
+      { kind: "barrel", label: "a barrel of water against fire", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", once: true },
+      { kind: "crate", label: "a crate of torches and lantern oil", w: 0.8, h: 0.8, z: 2, color: "#8a6a44", once: true }
+    ]
+  },
+  cellguard: {
+    anchor: [
+      { id: "cg-table", kind: "table", label: "the guard's small table", at: "wall", w: 1.2, h: 0.8, z: 2.5, color: "#8a5e38", want: { door: "away" }, surface: "a ledger of the prisoners and a mug" }
+    ],
+    groups: [
+      { id: "cg-lantern", kind: "pegs", label: "the guard's lantern hung on an iron bracket on the wall", at: "hung", w: 0.4, h: 0.2, z: 6.5, color: "#2e2e30", want: { near: ["cg-table", 1.5] }, light: { kind: "lantern", bright: 15, dim: 30, color: "#ffc070", at: "mouth" } }
+    ],
+    storage: [
+      { id: "cg-keys", kind: "pegs", label: "a ring of keys on an iron hook", at: "hung", w: 0.4, h: 0.2, z: 5, color: "#4a4a4e", want: { far: ["cg-lantern", 1] } },
+      { id: "cg-stool", kind: "stool", label: "the guard's stool", at: "free", w: 0.5, h: 0.5, z: 1.5, color: C.mid, want: { near: ["cg-table", 1] } }
+    ],
+    fill: [
+      { kind: "bucket", label: "a bucket of water and a ladle", w: 0.6, h: 0.6, z: 2, color: "#7a6a50", once: true }
+    ]
+  },
+  cell: {
+    anchor: [
+      { id: "cell-straw", kind: "straw", label: "a straw pallet on the floor", at: "wall", w: 1.4, h: 0.7, z: 0.3, color: "#c8a85a", want: { door: "away" } }
+    ],
+    groups: [],
+    storage: [
+      { id: "cell-ring", kind: "ring", label: "an iron ring set in the wall, a short chain hanging from it", at: "hung", w: 0.3, h: 0.2, z: 3, color: "#4a4a4e" },
+      { id: "cell-bucket", kind: "bucket", label: "a wooden slop bucket", at: "corner", w: 0.5, h: 0.5, z: 1.5, color: "#6e5034", want: { door: "away" } }
+    ],
+    fill: []
+  },
+  strongroom: {
+    anchor: [
+      { id: "sr-chest", kind: "chest", label: "an iron-bound chest, padlocked", at: "wall", w: 1.1, h: 0.7, z: 2, color: "#4e3a26", want: { door: "away" } }
+    ],
+    groups: [
+      { id: "sr-chest-2", kind: "chest", label: "a second iron-bound chest, padlocked", at: "wall", w: 1.1, h: 0.7, z: 2, color: "#4e3a26", want: { near: ["sr-chest", 1.5] } }
+    ],
+    storage: [
+      { id: "sr-arms", kind: "rack", label: "a rack of spare arms: swords, spears and crossbows", at: "wall", w: 1.8, h: 0.5, z: 6, color: "#5b4129", want: { far: ["sr-chest", 0.5] } }
+    ],
+    fill: [
+      { kind: "chest", label: "a strongbox of the garrison's pay", w: 0.7, h: 0.5, z: 1.5, color: "#4e3a26", at: "wall", once: true },
+      { kind: "crate", label: "a crate of spare mail shirts", w: 0.9, h: 0.8, z: 2.5, color: "#8a6a44", once: true },
+      { kind: "barrel", label: "a barrel of crossbow bolts", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", once: true }
+    ]
+  },
   /* Fable review 3: an inn's second store keeps its drink (casks of ale, a rack of wine) */
   alestore: {
     anchor: [

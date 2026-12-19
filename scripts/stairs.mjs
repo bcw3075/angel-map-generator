@@ -180,6 +180,8 @@ async function shrunk(img, sh = SHEET) {
 export async function requestStairs(scene, flightId, { size = "1K", queue = null, attempt = 1, best = null, fresh = false, sample = 1, practice = null, batch = false, bench = null, way = "plain" } = {}) {
   const st = scene.getFlag(ID, FLAG), place = st?.model, flight = place?.stairs?.find(f => f.id === flightId);
   if (!flight) throw new Error(`That scene has no flight of stairs "${flightId}".`);
+  /* castles part 2 (slice A): a spiral stair is painted in its floor's own picture, as a named piece: it has no close-up sheet */
+  if (flight.spiral) throw new Error(`The stairs "${flightId}" are a spiral stair, painted in its floor's own picture: they have no close-up.`);
   /* one ask at a time on a scene: a hand-made ask must not replace a floor or flight still being painted (review) */
   const busy = scene.getFlag(ID, "paint");
   /* 0.9.0 (cheaper painting): a batch ask waits as long as it may (store.mjs `staleAfter`); a benchmark's sheet is never laid, so it holds nothing up */

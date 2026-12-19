@@ -69,6 +69,9 @@ export const ROOMS = {
   guardroom:  { zone: "public", area: [30, 45], min: 5, long: 2.8, floor: "stone", windows: 2, hearth: 2, label: "the guardroom" },
   bunkroom:   { zone: "private", floor: "planks", windows: 2, label: "the bunk room" },
   rooftop:    { zone: "public", floor: "stone", windows: 0, label: "the open roof" },
+  /* castles part 2 (slice A): the keep's watch room at the wall walk's level, and a barred cell under it (two squares by two: `small`) */
+  watchroom:  { zone: "public", floor: "planks", windows: 2, long: 2.5, label: "the watch room" },
+  cell:       { zone: "private", floor: "stone", windows: 0, small: true, dead: true, label: "a cell" },
   millroom:   { zone: "public", area: [42, 64], min: 6, floor: "planks", windows: 3, minWindows: 3, label: "the meal floor" },   /* Fable review 2: a mill works by daylight (no flame near flour dust): two or three windows a floor */
   stonefloor: { zone: "public", floor: "planks", windows: 3, minWindows: 3, label: "the stone floor" },
   binfloor:   { zone: "public", floor: "planks", windows: 3, minWindows: 3, label: "the bin floor" },
@@ -681,7 +684,7 @@ export function shellFromBrief(input) {
     yard: { ground: "grass", paths }, floors: [{ id: "ground", name: FLOOR_NAMES.ground, elev: 0, height: 10, outside: "yard", rooms, walls, openings: ops.list, pieces: pieces0, lights: [] }] };
   /* the floors' own stream of numbers, so a building's ground floor is laid out the same with or without them */
   const frand = rng(hashOf(`${brief.kind}|${brief.size}|${brief.means}|${brief.seed}|floors`));
-  if (B.open && brief.upper) openFloors(shell, brief, B.open, { reserved: ops.reserved, rand: frand });
+  if (B.open && brief.upper) openFloors(shell, brief, B.open, { reserved: ops.reserved, rand: frand, keep: !!input.keep });   /* castles part 2: a castle's keep (castle.mjs) */
   else if (brief.upper || brief.cellar) addFloors(shell, brief, { reserved: ops.reserved, rand: frand, upWord: B.upWord, upFrom: B.upFrom, upKit: B.upKit, master: B.master });
   /* 0.8.0 (Fable review 1): a ruin of a kind that always stands two storeys or more keeps the stump of its fallen staircase where the stairs
      went up (its upper floors fell in, so the stairs went with them) */
@@ -840,7 +843,7 @@ function floorProblems(f) {
   const bad = [], rooms = f.rooms, doors = f.openings.filter(o => o.kind === "door"), ground = (f.elev ?? 0) === 0 && f.entry !== "stairs";
   const roomsAt = o => rooms.filter(r => sqOf(o).some(s => { const [x, y] = s.split(",").map(Number); return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; }));
   for (const r of rooms) {
-    if (ROOMS[r.purpose]?.zone !== "corridor" && Math.min(r.w, r.h) < 3) bad.push(`${r.label} is narrower than 3 squares.`);
+    if (ROOMS[r.purpose]?.zone !== "corridor" && !ROOMS[r.purpose]?.small && Math.min(r.w, r.h) < 3) bad.push(`${r.label} is narrower than 3 squares.`);
     if (!aspectOk(r, r.w, r.h)) bad.push(`${r.label} is more than twice as long as it is wide.`);
     /* (a door into a closet reached only through this room, its box room since Fable review 7, is not a way through) */
     const inside = doors.filter(o => roomsAt(o).length === 2 && roomsAt(o).includes(r)).filter(o => { const q = roomsAt(o).find(x => x !== r);

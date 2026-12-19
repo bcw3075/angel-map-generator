@@ -21,7 +21,7 @@ export const GAP = 4;
 export const SITE_MARGIN = 2;
 /** Squares of yard round the whole site, to the map's edge. */
 export const EDGE = 3;
-const ELEV = { cellar: -10, ground: 0, upper: 10, top: 20 };
+const ELEV = { cellar: -10, ground: 0, upper: 10, top: 20, fourth: 30 };   /* castles part 2: the fifth level (floors.mjs) */
 
 function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
 const hashOf = str => [...String(str)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
@@ -167,7 +167,7 @@ export function moveInto(shell, bid, dx, dy) {
     rooms: f.rooms.map(r => ({ ...r, id: P(r.id), x: r.x + dx, y: r.y + dy, bld: bid })),
     walls: f.walls.map(w => ({ ...w, a: pt(w.a), b: pt(w.b), bld: bid })),
     openings: f.openings.map(o => ({ ...o, a: pt(o.a), b: pt(o.b), bld: bid, ...(o.pair ? { pair: P(o.pair) } : {}) })),
-    pieces: f.pieces.map(p => ({ ...p, x: r3(p.x + dx), y: r3(p.y + dy), bld: bid, id: P(p.id), ...(p.on ? { on: P(p.on) } : {}), ...(p.part ? { part: P(p.part) } : {}), ...(p.group ? { group: P(p.group) } : {}), ...(p.stair ? { stair: P(p.stair) } : {}) })),
+    pieces: f.pieces.map(p => ({ ...p, x: r3(p.x + dx), y: r3(p.y + dy), bld: bid, id: P(p.id), ...(p.on ? { on: P(p.on) } : {}), ...(p.part ? { part: P(p.part) } : {}), ...(p.group ? { group: P(p.group) } : {}), ...(p.stair ? { stair: P(p.stair) } : {}), ...(p.serves ? { serves: p.serves.map(P) } : {}) })),
     lights: (f.lights ?? []).map(l => ({ ...l, x: r3(l.x + dx), y: r3(l.y + dy), bld: bid, fixture: P(l.fixture) })),
     ...(f.roofs ? { roofs: f.roofs.map(r => ({ ...r, x: r.x + dx, y: r.y + dy, bld: bid })) } : {}) }));
   const stairs = (shell.stairs ?? []).map(s => ({ ...s, id: P(s.id), x: s.x + dx, y: s.y + dy, bld: bid }));
@@ -218,7 +218,7 @@ export function siteShell(brief, { buildOne, words, ruin = false }) {
     }
     if (!L.roofs.length) delete L.roofs;
   }
-  const order = ["ground", "cellar", "upper", "top"].filter(id => levels[id]);
+  const order = ["ground", "cellar", "upper", "top", "fourth"].filter(id => levels[id]);
   const place = { schema: 2, site: brief.kind, id: `brief-${brief.kind}-${brief.size}-${brief.means}-${brief.seed}${brief.power ? `-${brief.power}` : ""}`, name: words.name, kind: words.kind, condition: words.condition,
     cols, rows, brief, buildings, stairs, yard: { ground: "grass", paths: [] }, floors: order.map(id => levels[id]), furnished: { seed: brief.seed, missed, skipped } };
   if (water) place.race = raceBox(place);
