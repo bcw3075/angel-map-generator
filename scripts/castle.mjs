@@ -18,9 +18,10 @@ export const CURTAIN_T = 2;
 export const OPEN = 5;
 /** Squares kept between the gate passage and any stair foot or lean-to (the design's "no lean-to closer than three squares to the gate"). */
 export const GATE_CLEAR = 3;
-/** The large castle's drill yard (castles part 2, slice B): the archery lane's length from the butts at the wall, and the slot it keeps in
-    column B (its five squares wide; the column's gap gives the square either side). */
-const DRILL_LANE = 12, DRILL_SLOT = 5;
+/** The large castle's drill yard (castles part 2, slice B): the archery lane's length from the butts at the wall, its width, and the slot it
+    keeps in column B (Fable review 25, B1-2: the lane's five squares, two clear beside it and the pells' row; the column's gap gives the
+    square either side). */
+const DRILL_LANE = 12, DRILL_W = 5, DRILL_SLOT = 8;
 const ELEV = { cellar: -10, ground: 0, upper: 10, top: 20, fourth: 30 };
 /** What a castle calls its levels for the GM (castles part 2, slice A; design doc "A fifth level"): the cells under the keep, the ground,
     the first storey, the wall walk's level and the tower tops (the keep's roof, a storey above the walk). */
@@ -48,11 +49,15 @@ export const CASTLES = {
      hall, the keep nearest the other side), side column A (`col: "A"`, the mirrored wall side, back to front) and side column B. The keep
      a bigger tower (`keep`: its size's storeys, brief.mjs `KEEPS`, floors.mjs `KEEP_TOP`) */
   medium: [{ id: "keep", kind: "tower", size: "medium", name: "keep", at: "keep", keep: "medium" }, { id: "chapel", kind: "temple", size: "small", name: "chapel", at: "row" }, { id: "hall", kind: "hall", size: "medium", name: "hall", at: "row" },
-    { id: "store", out: "storehouse", size: "medium", along: "v", col: "A" }, { id: "smithy", out: "smithy", size: "medium", along: "v", col: "A" }, { id: "barracks", out: "barracks", size: "medium", along: "v", col: "A" },
+    /* (Fable review 25, B1-5: the smithy at the head of column A, its forge at the end with open ground before it, never in a one-square gap) */
+    { id: "smithy", out: "smithy", size: "medium", along: "v", col: "A" }, { id: "store", out: "storehouse", size: "medium", along: "v", col: "A" }, { id: "barracks", out: "barracks", size: "medium", along: "v", col: "A" },
     { id: "stable", out: "stable", size: "medium", along: "v", col: "B" }],
   large: [{ id: "keep", kind: "tower", size: "large", name: "keep", at: "keep", keep: "large" }, { id: "chapel", kind: "temple", size: "small", name: "chapel", at: "row" }, { id: "hall", kind: "hall", size: "large", name: "hall", at: "row" },
-    { id: "granary", out: "granary", size: "large", along: "v", col: "A" }, { id: "store", out: "storehouse", size: "large", along: "v", col: "A" }, { id: "smithy", out: "smithy", size: "large", along: "v", col: "A" }, { id: "barracks", out: "barracks", size: "large", along: "v", col: "A" },
-    { id: "bakehouse", out: "bakehouse", size: "large", along: "v", col: "B" }, { id: "kennels", out: "kennels", size: "large", along: "v", col: "B" }, { id: "stable", out: "stable", size: "large", along: "v", col: "B" }]
+    /* Fable review 25 (B1-3: column A set the great ward's depth while column B had spare length): of every split that keeps the smithy and
+       the stable apart, the bakehouse at the hall's kitchen end, the barracks and the stable nearest the gate, the one with the shortest ward:
+       A the smithy, the storehouse, the kennels, the barracks; B the bakehouse, the granary behind it (its flour), the drill yard, the stable */
+    { id: "smithy", out: "smithy", size: "large", along: "v", col: "A" }, { id: "store", out: "storehouse", size: "large", along: "v", col: "A" }, { id: "kennels", out: "kennels", size: "large", along: "v", col: "A" }, { id: "barracks", out: "barracks", size: "large", along: "v", col: "A" },
+    { id: "bakehouse", out: "bakehouse", size: "large", along: "v", col: "B" }, { id: "granary", out: "granary", size: "large", along: "v", col: "B" }, { id: "stable", out: "stable", size: "large", along: "v", col: "B" }]
 };
 /** How each size lays its ward out (castles part 2, slice B: one routine for every size, the fort's numbers its own): squares between two
     buildings in a column (`colGap`) and in the back row (`rowGap`, and from column A to the row); a column's first building that many
@@ -103,15 +108,20 @@ export function castleShell(brief, { buildOne, words }) {
   /* the faces each building has against the wall: no windows or slits there (brief.mjs `blind`) */
   const blindOf = part => part.at === "keep" || part.at === "row" ? ["n"] : colOf(part) === "A" ? (part === colA[0] && !Lay.corner ? ["n", wallSide] : [wallSide]) : [otherSide];
   const big = brief.size !== "small" && CASTLES[brief.size];
+  /* Fable review 25 (B1-5: the smithy's forge chimney stood in the one-square gap against the barracks): a column building's ends that face a
+     neighbour a square away take no fire's stack (furnish.mjs reads the room's `blind` for a chimney step); the drill yard's slot is open
+     ground, no neighbour */
+  const gapFaces = part => { const list = colOf(part) === "A" ? colA : colOf(part) === "B" ? colB.filter(p => !(Lay.drill && p === colB[colB.length - 1])) : [], i = list.indexOf(part);
+    return i < 0 ? [] : [...(i > 0 ? ["n"] : []), ...(i < list.length - 1 ? ["s"] : [])]; };
   /* 1. each building alone */
   const built = {};
   for (const [i, part] of parts.entries()) {
     /* castles part 2 (slice B): a bigger castle's hall has its kitchen at the keep's end; its chapel is dressed for the brief's faith; no
        fire's stack against the curtain (`fireBlind`) */
-    const more = big ? { fireBlind: true, ...(part.kind === "hall" ? { lowEnd: otherSide } : {}), ...(part.kind === "temple" && brief.faith ? { faith: brief.faith, faithName: brief.faithName, faithLook: brief.faithLook } : {}) } : {};
+    const more = big ? { fireBlind: true, ...(part.kind === "hall" ? { lowEnd: otherSide } : {}), ...(part.kind === "temple" && brief.faith ? { faith: brief.faith, faithName: brief.faithName, faithLook: brief.faithLook } : {}), ...(part.kind === "temple" ? { chapel: true } : {}) } : {};   /* Fable review 25 (B1-1): a garrison chapel's size */
     if (part.kind) built[part.id] = buildOne({ kind: part.kind, size: part.size, means: brief.means, condition: brief.condition, seed: brief.seed + i * 101, upper: 2, cellar: false, alone: true, blind: blindOf(part), ...(part.keep ? { keep: part.keep } : {}), ...more });   /* castles part 2: the keep a storey above the curtain, its cells under it */
     else { const sh = outbuildingShell(part.out, part.size, brief.means, part.along, brief.seed + i * 101, { loft: false, blind: blindOf(part), ...(colOf(part) && big ? { door: colOf(part) === "A" ? otherSide : wallSide } : {}) });
-      if (big) for (const r of sh.floors[0].rooms) Object.defineProperty(r, "blind", { value: blindOf(part), enumerable: false, configurable: true });
+      if (big) for (const r of sh.floors[0].rooms) Object.defineProperty(r, "blind", { value: [...blindOf(part), ...gapFaces(part)], enumerable: false, configurable: true });
       built[part.id] = carryChimneys(furnish({ ...sh, id: `out-${part.out}-${part.size}-${brief.means}`, brief: { kind: part.out, means: brief.means, site: "castle" } }, { seed: brief.seed + i * 101 })); }
     /* a tower built as the keep is called the keep in its rooms' and pieces' words ("the keep's store", "the keep's stone chimney") */
     if (part.at === "keep") for (const f of built[part.id].floors) for (const x of [...f.rooms, ...f.pieces, ...(f.openings ?? [])]) if (typeof x.label === "string") x.label = x.label.replace(/\btower's\b/g, "keep's").replace(/\bthe tower\b/g, "the keep");
@@ -242,7 +252,9 @@ export function castleShell(brief, { buildOne, words }) {
   delete g.roofs;
   const place = { schema: 2, site: "castle", castle: { T, inner, outer, gate: { x: gx, y: yi1, w: 2, h: T }, stone: WALL_WORDS[brief.means] ?? WALL_WORDS.comfortable, leanTo: `the lean-tos' walls are ${{ humble: "timber", comfortable: "fieldstone", grand: "dressed stone" }[brief.means] ?? "fieldstone"}` }, id: `brief-castle-${brief.size}-${brief.means}-${brief.seed}`, name: words.name, kind: words.kind, condition: words.condition,
     cols, rows, brief, buildings, stairs, yard: { ground: "grass", paths: [] }, floors: ["ground", "cellar", "upper", "top", "fourth"].filter(id => levels[id]).map(id => levels[id]), furnished: { seed: brief.seed, missed, skipped } };
-  if (drillAt != null) place.castle.drill = { face: otherSide, lane: { x: mx(xi1 - DRILL_LANE, DRILL_LANE), y: yi0 + drillAt, w: DRILL_LANE, h: DRILL_SLOT }, ground: { x: mx(xi1 - DRILL_LANE - 4, DRILL_LANE + 4), y: yi0 + drillAt, w: DRILL_LANE + 4, h: DRILL_SLOT } };
+  /* (Fable review 25, B1-2: the lane at the slot's top, the pells' row beside it at its bottom; the ground kept off paths runs two squares past
+     the lane's open end, where the archers stand) */
+  if (drillAt != null) place.castle.drill = { face: otherSide, lane: { x: mx(xi1 - DRILL_LANE, DRILL_LANE), y: yi0 + drillAt, w: DRILL_LANE, h: DRILL_W }, ground: { x: mx(xi1 - DRILL_LANE - 2, DRILL_LANE + 2), y: yi0 + drillAt, w: DRILL_LANE + 2, h: DRILL_SLOT } };
   place.yard.paths = castlePaths(place);
   return place;
 }
@@ -418,8 +430,10 @@ function dressBig(place, Lay, { g, I, G, boxes, doors, reserved, kept, worn }) {
   if (D) {
     const { lane, ground, face } = D, westward = face === "e";
     const butt = (i, y) => ({ id: `yard-butt-${i}`, kind: "butt", label: worn("an archery butt of bound straw against the curtain wall, a painted target on its face", "a rotted archery butt slumped against the curtain wall"), x: r3(westward ? lane.x + lane.w - 0.75 : lane.x + 0.05), y: r3(y), w: 0.7, h: 1.4, z: 4, color: "#b49a5a", face: westward ? "w" : "e" });
-    const pell = (i, y) => ({ id: `yard-pell-${i}`, kind: "pell", label: worn("a wooden pell, a stout post hacked by sword practice", "a weathered, split wooden pell"), x: r3(westward ? ground.x + 1.8 : ground.x + ground.w - 2.2), y: r3(y), w: 0.4, h: 0.4, z: 5, color: "#6b5034" });
-    g.pieces.push(butt(1, lane.y + 0.6), butt(2, lane.y + lane.h - 2), ...[0, 1, 2].map(i => pell(i + 1, lane.y + 0.3 + i * 2)));
+    /* Fable review 25 (B1-2: the pells stood in a row across the lane's mouth, in the archers' line of fire): in a row beside the lane, parallel
+       to it, 2.3 squares off its edge, three, six and nine squares out from the wall */
+    const wallX = westward ? lane.x + lane.w : lane.x, pell = (i, d) => ({ id: `yard-pell-${i}`, kind: "pell", label: worn("a wooden pell, a stout post hacked by sword practice", "a weathered, split wooden pell"), x: r3(westward ? wallX - d - 0.2 : wallX + d - 0.2), y: r3(lane.y + lane.h + 2.3), w: 0.4, h: 0.4, z: 5, color: "#6b5034" });
+    g.pieces.push(butt(1, lane.y + 0.6), butt(2, lane.y + lane.h - 2), ...[3, 6, 9].map((d, i) => pell(i + 1, d)));
     reserved.push({ ...ground });
   }
   /* the muster ground: nearest the middle of the ward's open ground */

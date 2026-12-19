@@ -2,7 +2,7 @@
 
 Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow is in README.md.
 
-309 findings, 29 rules (14 checked by the critic, 9 by a unit test, 6 by eye), 0 exceptions.
+314 findings, 34 rules (14 checked by the critic, 9 by a unit test, 11 by eye), 0 exceptions.
 
 ## Kinds of mistake
 
@@ -10,13 +10,13 @@ Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow
 |---|---|---|
 | K1 | 13 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
 | K2 | 36 | Light and warmth: every room people use has a window where it has outside wall, a light at night, and a fire where its rank expects one; windows never touch, sit along a flight, or all share one wall. |
-| K3 | 34 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
+| K3 | 35 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
 | K4 | 7 | Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts. |
-| K5 | 47 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
-| K6 | 5 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
+| K5 | 49 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
+| K6 | 6 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
 | K7 | 28 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
 | K8 | 23 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
-| K9 | 7 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
+| K9 | 8 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
 | K10 | 79 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
 | K11 | 30 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
 
@@ -53,6 +53,11 @@ Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow
 | R-room-fits-use | K3 | eye  | warn | A room's shape and size fit its use: no room a corridor for one bed, no room a hall round one table; a room the watch stands in seats the watch and holds its arms against the walls. |
 | R-defence-stores | K7 | eye  | warn | A fighting platform keeps its stores where the defenders use them: stones and bolts against the parapet on the side facing the approach, its middle clear but for the beacon. |
 | R-light-fixture | K2 | eye  | warn | A light's fixture is a piece that reads and draws as that light (a hanging lantern, a sconce), never as another kind of piece. |
+| R-ward-proportion | K3 | eye  | warn | In a castle each building is sized to its part: a garrison chapel is a small room beside the keep, never longer than the keep is wide or reaching half way down the ward. |
+| R-lane-clear | K5 | eye  | warn | A line of fire is clear end to end: nothing stands between an archery lane's archers and its butts; the pells stand in a row beside the lane, two squares or more off its edge. |
+| R-ward-compact | K9 | eye  | warn | A walled ward is no deeper than its parts need: the side columns are balanced so neither carries spare length while the other sets the map's size. |
+| R-guard-sees | K6 | eye  | warn | A guard's post commands what it guards: the cells' guard sits facing the cell doors, seeing every barred door from his seat (at a cell passage, his table opposite its mouth). |
+| R-chimney-gap | K5 | eye  | warn | No chimney or oven stack stands in a one-square gap between two buildings: the fire takes the end away from its neighbour, or the gap is two squares or more. |
 
 ## The painter benchmark
 

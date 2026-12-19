@@ -2190,6 +2190,37 @@ t("cs-19 (castles part 2, B) the keep grown: medium about 10 by 10, its guardroo
       assert.ok(edgeSquares(ds[0]).map(k => rAt(k.split(",").map(Number))).some(r => r && r.purpose !== "cell"), `${tag}: a cell opens through another`); }
   }
 });
+t("cs-22 (castles part 2, Fable review 25) the garrison chapel small, the pells beside the archery lane, the great ward's columns balanced, the cells' guard facing the cell doors, no fire's stack in a one-square gap", () => {
+  for (const { tag, p, size } of BIGS().filter(c => c.brief.condition !== "worn")) {
+    const g = p.floors[0], box = id => p.buildings.find(b => b.id === id).box;
+    /* B1-1: the chapel a garrison's: a nave six by seven with its pews, a sanctuary four or five deep, the whole at most six by twelve */
+    const ch = box("chapel"), nave = g.rooms.find(r => r.bld === "chapel" && r.purpose === "nave"), pews = g.pieces.filter(q => q.bld === "chapel" && q.kind === "pew");
+    assert.ok(ch.w <= 6 && ch.h <= 12 && nave.w === 6 && nave.h === 7, `${tag}: the chapel ${ch.w} by ${ch.h}`);
+    assert.equal(pews.length, 2, tag); for (const q of pews) assert.ok(q.h >= 3 && q.h <= 4, `${tag}: pews ${q.h} deep`);
+    /* B1-2: the pells in a row beside the lane, parallel to it, evenly spaced, two squares or more off its edge; the lane clear */
+    if (size === "large") { const lane = p.castle.drill.lane, pells = g.pieces.filter(q => q.kind === "pell").sort((a, b) => a.x - b.x);
+      assert.equal(new Set(pells.map(q => q.y)).size, 1, `${tag}: one row along the lane`);
+      for (const q of pells) assert.ok(q.y >= lane.y + lane.h + 2 || q.y + q.h <= lane.y - 2, `${tag}: a pell ${q.y} by the lane ${lane.y}+${lane.h}`);
+      assert.ok(Math.abs((pells[1].x - pells[0].x) - (pells[2].x - pells[1].x)) < 1e-6, `${tag}: evenly spaced`);
+      assert.ok(pells.every(q => q.x >= lane.x && q.x + q.w <= lane.x + lane.w), `${tag}: beside the lane, not past its mouth`);
+      /* B1-3: the great ward no deeper than its parts need */
+      assert.ok(p.rows <= 81, `${tag}: ${p.rows} rows`); }
+    /* B1-4: the guard's table opposite the cell passage's mouth, his stool between it and the gate */
+    const c = p.floors.find(f => f.id === "cellar"), pass = c.rooms.find(r => r.kit === "cellpassage"), tb = c.pieces.find(q => q.id === "keep-cg-table"), st = c.pieces.find(q => q.id === "keep-cg-stool");
+    const gate = c.openings.filter(o => o.pair === "keep-cell-gate"), gy = gate[0].a[1], mid = pass.x + pass.w / 2;
+    assert.ok(Math.abs(tb.x + tb.w / 2 - mid) < 0.05 && Math.abs(st.x + st.w / 2 - mid) < 0.05, `${tag}: the guard's seat opposite the passage`);
+    assert.ok(Math.abs(st.y + st.h / 2 - gy) < Math.abs(tb.y + tb.h / 2 - gy), `${tag}: the stool between the table and the gate`);
+    /* B1-5: no fire's stack of a column building within a square of another building */
+    for (const q of g.pieces.filter(q => q.kind === "chimney" && !["keep", "hall", "chapel"].includes(q.bld))) for (const b of p.buildings.filter(b => b.id !== q.bld)) assert.ok(gapB(q, b.box) >= 1.2, `${tag}: ${q.id} by the ${b.id}`);
+  }
+  /* B1-4 at small: the stool faces the row of cell doors, in its middle, between the table and the doors */
+  for (const { tag, p } of FORTS().filter(c => c.brief.condition === "kept")) {
+    const c = p.floors.find(f => f.id === "cellar"), tb = c.pieces.find(q => q.id === "keep-cg-table"), st = c.pieces.find(q => q.id === "keep-cg-stool"), doors = c.openings.filter(o => o.bars);
+    assert.ok(tb && st, tag); const dy = doors[0].a[1], xs = doors.flatMap(o => [o.a[0], o.b[0]]);
+    assert.ok(doors.every(o => o.a[1] === dy && o.b[1] === dy), tag);
+    assert.ok(Math.abs(st.y + st.h / 2 - dy) < Math.abs(tb.y + tb.h / 2 - dy) && st.x + st.w / 2 > Math.min(...xs) - 1 && st.x + st.w / 2 < Math.max(...xs) + 1, `${tag}: the guard faces the cell doors`);
+  }
+});
 /* ---------- 0.9.0 (cheaper painting): the store (store.mjs) ---------- */
 const ta = async (name, f) => { if (ONLY && !ONLY.test(name)) return; try { await f(); n++; } catch (e) { console.error(`FAIL: ${name}`); throw e; } };
 await ta("rs-1 a store key is stable for equal inputs and changes with any one field; the sidecar's name", async () => {

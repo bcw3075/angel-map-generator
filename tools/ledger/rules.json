@@ -617,6 +617,71 @@
    "taught": [
     "A1-5"
    ]
+  },
+  {
+   "id": "R-ward-proportion",
+   "kind": "K3",
+   "says": "In a castle each building is sized to its part: a garrison chapel is a small room beside the keep, never longer than the keep is wide or reaching half way down the ward.",
+   "check": {
+    "by": "eye"
+   },
+   "level": "warn",
+   "stage": "seen-once",
+   "taught": [
+    "B1-1"
+   ]
+  },
+  {
+   "id": "R-lane-clear",
+   "kind": "K5",
+   "says": "A line of fire is clear end to end: nothing stands between an archery lane's archers and its butts; the pells stand in a row beside the lane, two squares or more off its edge.",
+   "check": {
+    "by": "eye"
+   },
+   "level": "warn",
+   "stage": "seen-once",
+   "taught": [
+    "B1-2"
+   ]
+  },
+  {
+   "id": "R-ward-compact",
+   "kind": "K9",
+   "says": "A walled ward is no deeper than its parts need: the side columns are balanced so neither carries spare length while the other sets the map's size.",
+   "check": {
+    "by": "eye"
+   },
+   "level": "warn",
+   "stage": "seen-once",
+   "taught": [
+    "B1-3"
+   ]
+  },
+  {
+   "id": "R-guard-sees",
+   "kind": "K6",
+   "says": "A guard's post commands what it guards: the cells' guard sits facing the cell doors, seeing every barred door from his seat (at a cell passage, his table opposite its mouth).",
+   "check": {
+    "by": "eye"
+   },
+   "level": "warn",
+   "stage": "seen-once",
+   "taught": [
+    "B1-4"
+   ]
+  },
+  {
+   "id": "R-chimney-gap",
+   "kind": "K5",
+   "says": "No chimney or oven stack stands in a one-square gap between two buildings: the fire takes the end away from its neighbour, or the gap is two squares or more.",
+   "check": {
+    "by": "eye"
+   },
+   "level": "warn",
+   "stage": "seen-once",
+   "taught": [
+    "B1-5"
+   ]
   }
  ]
 }

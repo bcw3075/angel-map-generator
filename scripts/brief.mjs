@@ -367,7 +367,7 @@ function footprint(rooms, rand) {
     to it by a chancel arch (all but a square of wall at each end); the vestry and the priest's room stand either side of the sanctuary
     (a T), and a great temple's side chapels either side of the nave's top end, each open to the nave by an arch two squares wide. Calls
     `mk(entry, x, y, w, h)` for each room; returns { W, D, nave, arches } or null. */
-function templeLayout(R, brief, rand, mk, X0, Y0) {
+function templeLayout(R, brief, rand, mk, X0, Y0, chapel = false) {
   const all = [...R.front, ...R.back.flat()], by = p => all.filter(r => r.purpose === p);
   const nave = by("nave")[0], sanct = by("sanctuary")[0], vestry = by("vestry")[0], priest = by("priestroom")[0], chapels = by("sidechapel");
   if (!nave || !sanct) return null;
@@ -375,8 +375,11 @@ function templeLayout(R, brief, rand, mk, X0, Y0) {
   let Wn = ({ small: 6, medium: 6, large: 8 }[brief.size] ?? 6) + (brief.means === "grand" ? 2 : 0), Dn = Math.round(nave.area / Wn);
   /* Fable review 2 (a large nave shorter than a small one): a bigger temple has a longer nave, at least 11 squares (medium) or 14 (large) */
   Dn = Math.max(Wn + 3, { medium: 11, large: 14 }[brief.size] ?? 0, Math.min(Math.floor(Wn * ROOMS.nave.long), Dn));
+  /* Fable review 25 (B1-1, a castle's chapel 6 by 20, longer than the keep is wide): a castle's garrison chapel (`chapel`, castle.mjs) is a
+     small room: the nave six by seven (three or four rows of pews each side of the aisle), the sanctuary four or five deep */
+  if (chapel) { Wn = 6; Dn = 7; }
   /* the sanctuary: as wide as the nave, 4 to 6 deep (5 when a room with a fire stands beside it, so the fire's wall fits) */
-  const Ds = Math.max(priest ? 5 : 4, Math.min(6, Math.round(sanct.area / Wn)));
+  const Ds = chapel ? Math.max(4, Math.min(5, Math.round(sanct.area / Wn))) : Math.max(priest ? 5 : 4, Math.min(6, Math.round(sanct.area / Wn)));
   const vw = vestry ? Math.max(ROOMS.vestry.min, Math.min(5, Math.round(vestry.area / Ds))) : 0;
   const pw = priest ? Math.max(5, Math.min(6, Math.round(priest.area / Ds))) : 0;   /* five wide: the bed, its chest and the fire (Fable review 1) */
   /* Fable review 2: the chapels leave six squares of the nave's side walls below them for its windows */
@@ -393,12 +396,14 @@ function templeLayout(R, brief, rand, mk, X0, Y0) {
     const west = i === 0, x = west ? xn - cw : xn + Wn, cr = mk(c, x, yn, cw, cd);
     arches.push({ o: "v", l: west ? xn : xn + Wn, t: yn + Math.floor((cd - 2) / 2), n: 2, room: cr, pair: `${cr.id}-arch`, label: `the archway into ${c.label}` });
   });
-  return { W: left + Wn + right, D: Ds + Dn, nave: naveR, arches };
+  return { W: left + Wn + right, D: Ds + Dn, nave: naveR, arches, chapel };
 }
 /** A nave's pews (0.8.0): two blocks either side of the two-square middle aisle, a side aisle by each wall where the nave is wide enough,
     clear of the two rows before the chancel and the three by the door; placed by the shell (`keep`), standing for the furnishing's pews. */
-function templePews(n) {
-  const cx = n.x + n.w / 2, side = n.w >= 8 ? 1 : 0.3, y0 = n.y + 2, y1 = n.y + n.h - 3, bw = cx - 1 - (n.x + side);
+function templePews(n, chapel = false) {
+  /* (a castle's chapel, Fable review 25, B1-1: a square and a half clear before the chancel and two by the door, so its short nave keeps
+     three or four rows a side) */
+  const cx = n.x + n.w / 2, side = n.w >= 8 ? 1 : 0.3, y0 = n.y + (chapel ? 1.5 : 2), y1 = n.y + n.h - (chapel ? 2 : 3), bw = cx - 1 - (n.x + side);
   if (bw < 1 || y1 - y0 < 2) return [];
   const pew = (id, x) => ({ id, kind: "pew", label: "rows of wooden pews facing the sanctuary", x: r3b(x), y: y0, w: r3b(bw), h: y1 - y0, z: 2.5, color: "#7b5634", face: "n", keep: true });
   return [pew("pews-1", n.x + side), pew("pews-2", cx + 1)];
@@ -576,7 +581,7 @@ export function shellFromBrief(input) {
   let W, D, temple = null, hall = null;
   if (B0.layout === "temple") {
     /* 0.8.0 (Fable review 1): a temple on one axis, not strips: see `templeLayout` */
-    temple = templeLayout(R, brief, rand, mk, X0, Y0); if (!temple) throw new Error(`No layout fits a ${brief.size} ${B0.words[brief.means]}.`);
+    temple = templeLayout(R, brief, rand, mk, X0, Y0, !!input.chapel); if (!temple) throw new Error(`No layout fits a ${brief.size} ${B0.words[brief.means]}.`);
     W = temple.W; D = temple.D;
   } else if (B0.layout === "hall") {
     /* castles part 2 (slice B): a castle's hall on one axis, its kitchen at the low end: see `hallLayout` */
@@ -745,7 +750,7 @@ export function shellFromBrief(input) {
   if (B0.slits) { ops.list = ops.list.filter(o => o.kind !== "window"); for (const r of rooms) for (const s of outer(r)) {
     const t = spot(ops, s.o, s.l, s.t0, s.t1, 1, 0.5, "window", rand); if (t != null) ops.add(s.o, s.l, t, 1, { kind: "window", slit: true, label: "an arrow slit" }); } }
   /* a temple's pews either side of its middle aisle (`templeLayout`) */
-  const pieces0 = temple ? templePews(temple.nave) : hall ? hallPieces(hall, brief) : [];
+  const pieces0 = temple ? templePews(temple.nave, temple.chapel) : hall ? hallPieces(hall, brief) : [];
   for (const r of rooms) { delete r.reached; delete r.double; }
   const B = kindDef(brief.kind), cols = W + 2 * YARD, rows = D + 2 * YARD;
   /* the yard: a dirt path from each outside door straight to the map's edge */

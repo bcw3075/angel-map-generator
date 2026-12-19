@@ -744,7 +744,17 @@ function cellsFloor(U, S, n = CELLS) {
   }
   rooms.push({ id: "cellar-strongroom", purpose: "cellar", kit: "strongroom", zone: "service", label: "the strongroom", ...R(L - SW, 0, SW, SD), floor: "stone" });
   openings.push({ kind: "door", ...lineV(L - SW, 1), locked: true, label: "the strongroom's solid iron-bound door, locked" });
-  return { id: "cellar", name: FLOOR_NAMES.cellar, elev: ELEV.cellar, height: 10, outside: "earth", rooms, walls: wallsOf(rooms), openings, pieces: [], lights: [] };
+  /* Fable review 25 (B1-4): the guard sits facing the cell doors: his table against the passage's outer wall in the middle of the row of
+     doors, his stool between it and them, clear of the spiral's open side and the strongroom's door */
+  const uc = u0 + ((2 + gap) * (n - 1) + 1) / 2, lo = (S.face === "e" || S.face === "w" ? SPIRAL + 1 : SPIRAL) + 0.65, ut = Math.max(uc, lo);
+  const pieces = ut + 0.65 <= L - SW - 1 ? guardSeat(R, ut, 0) : [];
+  return { id: "cellar", name: FLOOR_NAMES.cellar, elev: ELEV.cellar, height: 10, outside: "earth", rooms, walls: wallsOf(rooms), openings, pieces, lights: [] };
+}
+/** The cells' guard's table and stool (Fable review 25, B1-4), placed by the cells floor (`keep`: they stand for the cellguard kit's steps of
+    those ids): the table against the wall at local `v0` centred on `u`, the stool between it and what he watches. `R` maps local squares. */
+function guardSeat(R, u, v0) {
+  return [{ id: "cg-table", kind: "table", label: "the guard's small table", ...R(u - 0.6, v0 + 0.1, 1.2, 0.8), z: 2.5, color: "#8a5e38", surface: "a ledger of the prisoners and a mug", keep: true },
+    { id: "cg-stool", kind: "stool", label: "the guard's stool, facing the cell doors", ...R(u - 0.25, v0 + 1.15, 0.5, 0.5), z: 1.5, color: "#6e4a2c", part: "cg-table", keep: true }];
 }
 
 /** The cells under a bigger castle's keep (castles part 2, slice B; design doc "Castles, part 2", the cells: four at medium, six at large,
@@ -770,7 +780,9 @@ function cellBlock(U, S, n) {
   }
   rooms.push({ id: "cellar-strongroom", purpose: "cellar", kit: "strongroom", zone: "service", label: "the strongroom", ...R(c - 1, GD + 2 * k, 4, SD), floor: "stone" });
   openings.push({ kind: "door", ...lineH(GD + 2 * k, c), locked: true, label: "the strongroom's solid iron-bound door, locked" });
-  return { id: "cellar", name: FLOOR_NAMES.cellar, elev: ELEV.cellar, height: 10, outside: "earth", rooms, walls: wallsOf(rooms), openings, pieces: [], lights: [] };
+  /* Fable review 25 (B1-4: the guard's table at one end of the guard room, where he couldn't see down the passage): his table against the
+     guard room's far wall opposite the passage's mouth, his stool between it and the gate, so he looks down the passage at every door */
+  return { id: "cellar", name: FLOOR_NAMES.cellar, elev: ELEV.cellar, height: 10, outside: "earth", rooms, walls: wallsOf(rooms), openings, pieces: guardSeat(R, c + 1, 0), lights: [] };
 }
 
 /** 0.8.2 (u-20): on an upper floor crossed by two flights, -1 when the way off the first (its head) and the way onto the second (its foot)
