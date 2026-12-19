@@ -16,5 +16,11 @@
     "prompt": "1506f0703a1fd164",
     "reason": "Castles part 2, Fable review 24 (A1-2): the keep's top storey is laid out again (the watch room about half the keep, the captain's room seven deep at the front with the watch's arms store behind it) and the watch room furnished anew (a table with benches, a brazier, two racks, a barrel of bolts, cloak pegs). A layout change by design; rerun this case's benchmark live when the painter is next measured.",
     "date": "2026-12-19"
+  },
+  {
+    "case": "fort-stable",
+    "prompt": "718d59e845585b1c",
+    "reason": "Castles part 3, run 3 (ledger L28-2): the stable's frame grows round its trough until the trough stands in the frame's solid zone, so the frame is 15 squares deep, not 13, and every position in the words moved (the same pieces and the same words otherwise). A frame-size change by design, not a change in how words are composed; rerun this case's benchmark when the painter is next measured (the nb3-2026-12-19 run measured the words before it, bb4d9bca9d4659c3).",
+    "date": "2026-12-19"
   }
 ]
