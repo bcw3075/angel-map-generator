@@ -55,3 +55,4 @@ By the front door, 0.8.0: a temple a stone bench, a tower a water barrel; an inn
 ## Open items
 - The first painted yard (0.5.1 live, 2026-12-11): Google added a work table and shelves on the grass; the check flagged them, its repaint scored worse and the first was kept. Watch whether yards draw added outdoor clutter more often than rooms do.
 - Water and the slope: spot.md's open items.
+- Castles part 3, run 3 (ledger L28-2): on a framed ground (a farm's, an inn's, a manor's, a mill's) a yard piece standing in a frame's fading margin or across two frames is painted by a frame but not laid whole (frame.md's one-owner rule): the critic counts it as a warning (216 on the gate's sweep); the castles' placement and ownership fix is not applied to these kinds in 0.9.0, as their paintings are approved.
