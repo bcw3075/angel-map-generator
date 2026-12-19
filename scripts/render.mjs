@@ -258,6 +258,23 @@ function roofTop(r, doc) {
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return mat("#ffffff", { map: t });
 }
 
+/** Castles part 3, run 2: the top of a gable roof seen from above (`r.ridge` "x" or "y": the ridge along the middle that way): two slopes of
+    shingle courses parallel to the ridge, the second slope a little darker, a ridge strip between them and a darker band at the eaves. */
+function ridgeTop(r, doc) {
+  const n = 64, W = Math.max(8, Math.round(r.w * n)), H = Math.max(8, Math.round(r.h * n)), c = doc.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d"), along = r.ridge !== "y", L = along ? W : H, A = along ? H : W, col = COLORS.roof;
+  /* drawn with the ridge along x on a turned context when it runs along y */
+  if (!along) { g.translate(W, 0); g.rotate(Math.PI / 2); }
+  const rect = (x, y, w, h, f) => { g.fillStyle = f; g.fillRect(x, y, w, h); }, line = (x0, y0, x1, y1, f, wd) => { g.strokeStyle = f; g.lineWidth = wd; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
+  const mid = A / 2, course = n * 0.3;
+  rect(0, 0, L, mid, shade(col, 1.08)); rect(0, mid, L, A - mid, shade(col, 0.86));
+  for (const [y0, y1, f] of [[0, mid, 1.08], [mid, A, 0.86]]) for (let y = y0, i = 0; y < y1; y += course, i++) {
+    line(0, y, L, y, shade(col, 0.6 * f), n * 0.04); const o = (i % 2) * n * 0.25; for (let x = o; x < L; x += n * 0.5) line(x, y, x, Math.min(y1, y + course), shade(col, 0.7 * f), n * 0.02); }
+  rect(0, mid - n * 0.12, L, n * 0.24, shade(col, 0.62)); line(0, mid, L, mid, shade(col, 0.45), n * 0.05);
+  g.strokeStyle = shade(col, 0.5); g.lineWidth = n * 0.08; g.strokeRect(n * 0.04, n * 0.04, L - n * 0.08, A - n * 0.08);
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return mat("#ffffff", { map: t });
+}
+
 /** Builds the 3D scene of one floor. Units are feet: x to the right, z downwards on the map, y up. */
 export function buildScene(place, floor, doc = globalThis.document) {
   const scene = new T.Scene(), F = SQ_FT, W = place.cols * F, H = place.rows * F, pad = padTo(place);
@@ -277,7 +294,10 @@ export function buildScene(place, floor, doc = globalThis.document) {
   /* the roof of the rooms below that no upper floor covers (a smithy's workshop): a shingled slab just under this floor's level */
   for (const r of floor.roofs ?? []) {
     const rp = { id: `roof-${r.x}-${r.y}`, kind: "roof-slab", w: r.w, h: r.h, color: COLORS.roof };
-    const m = new T.Mesh(new T.BoxGeometry(r.w * F, 1, r.h * F), r.flat ? mat(COLORS.walltop) : [mat(shade(COLORS.roof, 0.7)), mat(shade(COLORS.roof, 0.7)), roofTop(rp, doc), mat(shade(COLORS.roof, 0.7)), mat(shade(COLORS.roof, 0.7)), mat(shade(COLORS.roof, 0.7))]);   /* (a castle's walk over its gate: C1-1) */
+    /* castles part 3, run 2: a roof with a ridge (a castle's, and the roof sheet's swatch, roofsheet.mjs) is drawn as a gable: its ridge
+       along the middle, the courses parallel to it, the far slope a little darker; every other roof as before */
+    const top = r.ridge ? ridgeTop(r, doc) : roofTop(rp, doc);
+    const m = new T.Mesh(new T.BoxGeometry(r.w * F, 1, r.h * F), r.flat ? mat(COLORS.walltop) : [mat(shade(COLORS.roof, 0.7)), mat(shade(COLORS.roof, 0.7)), top, mat(shade(COLORS.roof, 0.7)), mat(shade(COLORS.roof, 0.7)), mat(shade(COLORS.roof, 0.7))]);   /* (a castle's walk over its gate: C1-1) */
     m.position.set((r.x + r.w / 2) * F, -1.5 - 10 * ((r.below ?? 1) - 1), (r.y + r.h / 2) * F); m.receiveShadow = true; scene.add(m);   /* `below`: storeys down (review 6) */
   }
   /* floors of the rooms */

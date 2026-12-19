@@ -11,6 +11,7 @@ import { YARD } from "./brief.mjs";
 import { kindOf } from "./catalog.mjs";
 import { SEASON_WORDS } from "./yard.mjs";
 import { SITE_MARGIN } from "./site.mjs";
+import { sheetOfPlace } from "./roofsheet.mjs";
 
 /** The share of the map a building's frame may cover and still be painted whole in one ask. */
 export const FRAME_SHARE = 0.6;
@@ -85,7 +86,19 @@ export function framesOf(place, floor) {
   /* castles part 2 (slice C): a wall tower or the gatehouse stands in the curtain, so its frame holds the wall round it (the curtain's
      stone, its walk with the braziers by the tower's doors, its parapet), its painting laid over the whole frame (`wall`; `box` the frame) */
   if (place.castle) for (const R of Rs) { const t = place.buildings?.find(b => b.id === R.bld)?.type; if (!R.roof && (t === "walltower" || t === "gatehouse")) { R.wall = true; R.box = { x: R.x, y: R.y, w: R.w, h: R.h }; } }
-  return shareTowers(place, floor, Rs, m);
+  /* castles part 3, run 2 (castle roofs from one painted sheet): a place whose roofs are laid from a sheet (`place.roofs`, a castle's) asks
+     no roof frame: each pitched roof is laid by the module from the sheet (`sheetRoofs`, paint.mjs `joinFrame`); its flat wall top over the
+     gate stays a frame. Taken out only here, after the frames grew, so every other frame is as it was */
+  const sheet = sheetOfPlace(place);
+  return shareTowers(place, floor, sheet ? Rs.filter(R => !R.roof || R.flat) : Rs, m);
+}
+
+/** Castles part 3, run 2: the roofs of a floor laid from the place's roof sheet (roofsheet.mjs), each { x, y, w, h, bld, ridge, dim }: every
+    pitched roof (not a flat wall top) of a place whose roofs are a sheet's; `dim` the darkening for the storeys it lies further down than
+    the swatch's one (`ROOF_DIM` a storey), as a roof painted for the level a storey above it was laid. Empty for any other place. Pure. */
+export function sheetRoofs(place, floor) {
+  if (!sheetOfPlace(place)) return [];
+  return (floor.roofs ?? []).filter(r => !r.flat).map(r => ({ x: r.x, y: r.y, w: r.w, h: r.h, bld: r.bld, ridge: r.ridge ?? (r.w >= r.h ? "x" : "y"), dim: Math.pow(ROOF_DIM, Math.max(0, (r.below ?? 1) - 1)), below: r.below ?? 1 }));
 }
 
 /** Castles part 3 (Rhea, 2026-12-19: "Yes, share one tower painting"): how far round a laid rectangle its painting reaches (squares): the
@@ -383,5 +396,7 @@ export function paintCount(place) {
     checked += n - roofs; plain += roofs + ground;
   }
   const st = (place.stairs ?? []).filter(s => !s.spiral).length; least += st; most += 3 * st;   /* (castles part 2: a spiral stair is painted in its floor, no sheet) */
-  return { checked, plain, flights: st, least, most };
+  /* castles part 3, run 2: a castle's roofs count nothing; its roof sheet one plain ask (it may well come from the store: the estimate counts it) */
+  const sheets = place.floors.some(f => sheetRoofs(place, f).length) ? 1 : 0; least += sheets; most += sheets; plain += sheets;
+  return { checked, plain, flights: st, least, most, ...(sheets ? { sheets } : {}) };
 }

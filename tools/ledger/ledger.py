@@ -42,6 +42,8 @@ BENCH = {'date': lambda v: _str(v) and re.fullmatch(r'\d{4}-\d{2}-\d{2}', v), 'b
 # 0.9.0 (cheaper painting, slice C): a fix run's line (one a case a way) also carries its way and the fix's own numbers; a plain line has none
 WAYS = ('plain', 'contain', 'mask')
 BENCH_FIX = {'way': lambda v: v in WAYS, 'majorBefore': _opt(_num), 'lost': _opt(_num), 'keptSecond': _opt(lambda v: _num(v) and 0 <= v <= 1)}
+# castles part 3, run 2: a run painted on a model chosen for it (not the bridge's own) names it; a line without it is the bridge's own model's
+BENCH_OPT = {'asked': lambda v: _str(v) and v != ''}
 
 def bench_cases():
     with open(os.path.join(ROOT, 'tools/bench/cases.json')) as f: return json.load(f)['cases']
@@ -58,11 +60,11 @@ def bench_problems(B):
     for n, o in B:
         if not isinstance(o, dict): out.append(f'painter.jsonl line {n}: not an object'); continue
         fix = set(BENCH_FIX) & set(o)
-        miss, extra = set(BENCH) - set(o), set(o) - set(BENCH) - set(BENCH_FIX)
+        miss, extra = set(BENCH) - set(o), set(o) - set(BENCH) - set(BENCH_FIX) - set(BENCH_OPT)
         if fix and fix != set(BENCH_FIX): miss |= set(BENCH_FIX) - fix
         if miss: out.append(f'painter.jsonl line {n}: missing {sorted(miss)}')
         if extra: out.append(f'painter.jsonl line {n}: unknown fields {sorted(extra)}')
-        for k, ok in {**BENCH, **BENCH_FIX}.items():
+        for k, ok in {**BENCH, **BENCH_FIX, **BENCH_OPT}.items():
             if k in o and not ok(o[k]): out.append(f'painter.jsonl line {n}: {k} {json.dumps(o[k])[:60]} is not of its type')
         if o.get('case') not in cases: out.append(f'painter.jsonl line {n}: case "{o.get("case")}" is not one of tools/bench/cases.json')
         if _int(o.get('failed')) and _int(o.get('n')) and o['failed'] > o['n']: out.append(f'painter.jsonl line {n}: more failed than painted')
@@ -149,7 +151,7 @@ def md(R, X, F):
         dash = lambda v: '' if v is None else v
         for c in bench_cases():
             for o in [o for o in B if o['case'] == c][-2:][::-1]:
-                L.append(f'| {c}{" (" + o["way"] + ")" if o.get("way") else ""} | {o["date"]} | {o["run"]} | {o["prompt"]} | {"yes" if o["batch"] else ""} | {o["n"]} | {o["failed"]} | {dash(o["repaint"])} | {dash(o["runsMean"])} | {dash(o["majorMean"])} | {dash(o["added"])} | {dash(o["doubled"])} | {dash(o["moved"])} | {dash(o["missing"])} | {dash(o["spillOver"])} | {o["dollars"]} | {o["labelled"]} | {cm(o["pixel"])} | {cm(o["look"])} |')
+                L.append(f'| {c}{" (" + o["way"] + ")" if o.get("way") else ""}{" [" + o["asked"] + "]" if o.get("asked") else ""} | {o["date"]} | {o["run"]} | {o["prompt"]} | {"yes" if o["batch"] else ""} | {o["n"]} | {o["failed"]} | {dash(o["repaint"])} | {dash(o["runsMean"])} | {dash(o["majorMean"])} | {dash(o["added"])} | {dash(o["doubled"])} | {dash(o["moved"])} | {dash(o["missing"])} | {dash(o["spillOver"])} | {o["dollars"]} | {o["labelled"]} | {cm(o["pixel"])} | {cm(o["look"])} |')
     L += ['', '## Findings not fixed', '']
     for o in Fd:
         if o['status'] != 'fixed': L.append(f'- {o["id"]} ({o["kind"]}, {o["status"]}): {o["said"][:240]}')

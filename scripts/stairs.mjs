@@ -177,7 +177,7 @@ async function shrunk(img, sh = SHEET) {
 }
 
 /** Cuts the flight's sheet from its two floors' pictures, uploads it and asks the bridge to paint it. Returns the ask's seq. */
-export async function requestStairs(scene, flightId, { size = "1K", queue = null, attempt = 1, best = null, fresh = false, sample = 1, practice = null, batch = false, bench = null, way = "plain" } = {}) {
+export async function requestStairs(scene, flightId, { size = "1K", queue = null, attempt = 1, best = null, fresh = false, sample = 1, practice = null, batch = false, bench = null, way = "plain", model = null } = {}) {
   const st = scene.getFlag(ID, FLAG), place = st?.model, flight = place?.stairs?.find(f => f.id === flightId);
   if (!flight) throw new Error(`That scene has no flight of stairs "${flightId}".`);
   /* castles part 2 (slice A): a spiral stair is painted in its floor's own picture, as a named piece: it has no close-up sheet */
@@ -216,7 +216,7 @@ export async function requestStairs(scene, flightId, { size = "1K", queue = null
     /* (`w`, `h`: the sheet's canvas is made at exactly sh.w by sh.h above and uploaded as it is, review C8) */
     ...(rects.length ? { contain: { rects, feather: SHEET_FEATHER, w: sh.w, h: sh.h } } : {}) };
   /* 0.9.0 (cheaper painting): the floors' asks' own way (store.mjs `sendAsk`): from the store, in practice, or by the bridge */
-  return sendAsk(scene, ask, { fresh, sample, practice, batch, bench, way });
+  return sendAsk(scene, ask, { fresh, sample, practice, batch, bench, way, model });   /* (castles part 3, run 2: the chain's chosen painter model) */
 }
 
 /** How far a painted sheet (`p.path`, or the picture `painted` already loaded) strays outside its placeholders against the sheet as sent

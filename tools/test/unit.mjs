@@ -31,7 +31,9 @@ import { CASES, CASE_IDS, benchPlace, resolveCase, caseAsk, askText, promptHash,
 import { requestPaint } from "../../scripts/writer.mjs";
 import { STALE_MS, BATCH_STALE_MS } from "../../scripts/store.mjs";
 import { STORE_REV, keyOf, storeName, validEntry, storePut, estimate, START, STATS0, modeOf, modeFields, forBridge, tallyAdd, statsAdd, entryOf, tallyWords } from "../../scripts/store.mjs";
-import { paintCount, roofHome, askOf, ROOF_DIM } from "../../scripts/frame.mjs";
+import { paintCount, roofHome, askOf, ROOF_DIM, sheetRoofs } from "../../scripts/frame.mjs";
+import { SWATCH, BANDS, sheetFor, sheetOfPlace, swatchPlace, sheetPrompt, sheetParts, sliceOps, roofPlacement, layRoofs, ridgeOf, LOOKS, MATERIAL } from "../../scripts/roofsheet.mjs";
+import { pickFields, worldModel } from "../../scripts/store.mjs";
 import { askWords } from "../../scripts/writer.mjs";
 import { SHEET2, sheetOf } from "../../scripts/stairs.mjs";
 import { stubSquares } from "../../scripts/fight.mjs";
@@ -2496,8 +2498,9 @@ t("rs-3 the estimate starts from the starting rates and takes the world's own on
   assert.ok(house.stairs?.length, "the house has stairs");
   /* (castles part 2, slice D: a roof shown on several levels is counted once, `askOf`) */
   const repeats = q => { const seen = new Set(); let d = 0; for (const f of q.floors) for (const R of framesOf(q, f)) { const k = askOf(q, f, R); if (!k) continue; if (seen.has(k)) d++; else seen.add(k); } return d; };
-  for (const q of [house, farm, fort]) { const c = paintCount(q), o = old(q), d = repeats(q);
-    assert.equal(c.least, o.least - d, q.name); assert.equal(c.most, o.most - 2 * d, q.name);
+  /* (castles part 3, run 2: a castle's roofs are no frames; its roof sheet one plain ask, `sheets`) */
+  for (const q of [house, farm, fort]) { const c = paintCount(q), o = old(q), d = repeats(q), sh = c.sheets ?? 0; assert.equal(sh, q === fort ? 1 : 0, q.name);
+    assert.equal(c.least, o.least - d + sh, q.name); assert.equal(c.most, o.most - 2 * d + sh, q.name);
     assert.equal(c.checked + c.plain + c.flights, c.least, `${q.name}: every first ask counted once`); assert.equal(c.flights, (q.stairs ?? []).filter(s => !s.spiral).length); }
   assert.ok(paintCount(farm).plain >= 1, "a farm's ground is plain");
 });
@@ -2655,7 +2658,7 @@ await ta("pb-gate a benchmark case's words are the ones its latest benchmark lin
   const waivers = JSON.parse(readFileSync(new URL("../bench/waivers.json", import.meta.url), "utf8"));
   if (!lines.length) { console.log("pb-gate: no benchmark lines yet, nothing to hold"); return; }
   for (const id of CASE_IDS) {
-    const mine = lines.filter(l => l.case === id && !l.way); if (!mine.length) continue;   /* 0.9.0 (slice C): a fix run's lines measure fix words, not the case's */
+    const mine = lines.filter(l => l.case === id && !l.way && !l.asked); if (!mine.length) continue;   /* 0.9.0 (slice C): a fix run's lines measure fix words, not the case's; castles part 3, run 2: a run on a chosen model (`asked`) is no line of the bridge's own model */
     const now = await promptHash(askText(benchAsks(id).a)), last = mine[mine.length - 1];
     if (now === last.prompt) continue;
     const w = waivers.find(x => x.case === id && x.prompt === now && String(x.reason ?? "").trim());
@@ -2940,13 +2943,16 @@ await ta("cs-32 (castles part 2, D) a roof is painted once: every roof frame tha
     }
     /* counted once: the count before slice D, less each repeat */
     let least = 0, most = 0; for (const f of p.floors) { const Rs = framesOf(p, f), ground = Rs.length && (f.outside ?? "yard") !== "below" ? 1 : 0, k = Rs.length || 1; least += k + ground; most += 2 * k + ground; }
-    const st = (p.stairs ?? []).filter(s => !s.spiral).length, c = paintCount(p);
-    assert.equal(c.least, least + st - dups, `${b.kind} ${b.size}`); assert.equal(c.most, most + 3 * st - 2 * dups, `${b.kind} ${b.size}`); assert.equal(c.checked + c.plain + c.flights, c.least);
-    if (b.kind === "castle" && b.size !== "small") assert.ok(dups >= 6, `${b.size}: the ward's roofs shown on the first storey and the walk's level`);
+    const st = (p.stairs ?? []).filter(s => !s.spiral).length, c = paintCount(p), sh = c.sheets ?? 0;
+    assert.equal(c.least, least + st - dups + sh, `${b.kind} ${b.size}`); assert.equal(c.most, most + 3 * st - 2 * dups + sh, `${b.kind} ${b.size}`); assert.equal(c.checked + c.plain + c.flights, c.least);
+    /* castles part 3, run 2: a castle's roofs are laid from its roof sheet: no roof frame, no repeat; one sheet */
+    if (b.kind === "castle") { assert.equal(dups, 0, `${b.size}: no roof frame`); assert.equal(sh, 1); } else assert.equal(sh, 0);
   }
-  assert.ok(shared >= 6);
-  /* a roof's frame is the roof alone: no yard piece, no other building's flight, never grown round a piece */
-  const m = placeFromBrief(cases[0]), top = m.floors.find(f => f.id === "top");
+  assert.ok(shared >= 1);
+  /* a roof's frame is the roof alone: no yard piece, no other building's flight, never grown round a piece (castles part 3, run 2: an inn's,
+     a castle's roofs having no frames) */
+  const m = placeFromBrief(cases[4]), top = m.floors.find(f => framesOf(m, f).some(R => R.roof && !R.flat));
+  assert.ok(top, "the inn has a roof frame");
   for (const R of framesOf(m, top).filter(R => R.roof)) { const v = framed(m, forPainter(top), R); assert.ok(v.floor.pieces.every(q => q.roofStack), R.bld); assert.deepEqual(v.floor.rooms, []); assert.ok(!(v.floor.later ?? []).length);
     const r = top.roofs.find(q => q.bld === R.bld); assert.ok(R.x === Math.max(0, r.x - R.m) && R.w === Math.min(m.cols, r.x + r.w + R.m) - R.x, `${R.bld}: the roof's box and the margin`); }
 });
@@ -2975,11 +2981,11 @@ t("cs-34 (castles part 2, D) the count before the build: least and most for each
   assert.ok(c.medium.least < 45, `medium ${c.medium.least}`); assert.ok(c.large.least < 65, `large ${c.large.least}`);
   assert.ok(c.small.least < c.medium.least && c.medium.least < c.large.least);
   for (const [k, v] of Object.entries(c)) { assert.equal(v.checked + v.plain + v.flights, v.least, k); assert.ok(v.most >= v.least && v.most <= 2 * v.least + 2 * v.flights, k); }
-  assert.deepEqual(Object.fromEntries(Object.entries(c).map(([k, v]) => [k, [v.least, v.most]])), { small: [15, 30], medium: [28, 56], large: [41, 84] });   /* (castles part 3: a tower set one ask a level; before, medium 40 to 80, large 57 to 116) */
+  assert.deepEqual(Object.fromEntries(Object.entries(c).map(([k, v]) => [k, [v.least, v.most]])), { small: [14, 27], medium: [23, 45], large: [33, 67] });   /* (castles part 3, run 2: the roofs from one sheet, one ask; castles part 3: small 15 to 30, medium 28 to 56, large 41 to 84; before, medium 40 to 80, large 57 to 116) */
 });
-await ta("pa-7 (castles part 2, D) the build's queue walks a medium castle's five levels to the end with the practice painter answering every ask at once (in Node, with Foundry, the canvas and the file store faked): every level painted, nothing left waiting or queued, the ward's roofs on the walk's level taken from the store", async () => {
+await ta("pa-7 (castles part 2, D) the build's queue walks a medium castle's five levels to the end with the practice painter answering every ask at once (in Node, with Foundry, the canvas and the file store faked): every level painted, nothing left waiting or queued; castles part 3, run 2: the roof sheet asked once and every roof laid from it with its darkening", async () => {
   const keep = { game: globalThis.game, ui: globalThis.ui, foundry: globalThis.foundry, fetch: globalThis.fetch, Image: globalThis.Image, document: globalThis.document, warn: console.warn, info: console.info, error: console.error };
-  const W = "worlds/w/angel-map-generator", files = new Map(), asks = [], notes = [], xforms = [];
+  const W = "worlds/w/angel-map-generator", files = new Map(), asks = [], notes = [], xforms = [], dims = [];
   class Del {} class Rep { constructor(v) { this.v = v; } }
   const plainObj = v => v && typeof v === "object" && !Array.isArray(v);
   const merge = (a, b) => { for (const [k, v] of Object.entries(b)) { if (plainObj(v) && plainObj(a[k])) merge(a[k], v); else a[k] = v === undefined ? v : JSON.parse(JSON.stringify(v)); } };
@@ -2988,7 +2994,7 @@ await ta("pa-7 (castles part 2, D) the build's queue walks a medium castle's fiv
   /* the canvas and pictures: every drawing call is a no-op, every picture 320 by 256 of black */
   const any = new Proxy(function () {}, { get: () => any, apply: () => any });
   const canvas = () => { const c = { width: 1, height: 1, toBlob: cb => cb(new Blob([new Uint8Array(8)], { type: "image/jpeg" })), toDataURL: () => "data:," }, o = {};
-    const g = new Proxy(o, { get: (t, k) => k === "setTransform" ? (...a) => { if (a.join() !== "1,0,0,1,0,0") xforms.push(a); } : k === "getImageData" ? (x, y, w, h) => { const ww = Math.max(1, Math.round(w)), hh = Math.max(1, Math.round(h)); return { width: ww, height: hh, data: new Uint8ClampedArray(ww * hh * 4) }; } : k === "canvas" ? c : k in t ? t[k] : any, set: (t, k, v) => { t[k] = v; return true; } });
+    const g = new Proxy(o, { get: (t, k) => k === "setTransform" ? (...a) => { if (a.join() !== "1,0,0,1,0,0") xforms.push(a); } : k === "fillRect" && t.globalCompositeOperation === "multiply" ? (...a) => { dims.push({ style: t.fillStyle, r: a }); } : k === "getImageData" ? (x, y, w, h) => { const ww = Math.max(1, Math.round(w)), hh = Math.max(1, Math.round(h)); return { width: ww, height: hh, data: new Uint8ClampedArray(ww * hh * 4) }; } : k === "canvas" ? c : k in t ? t[k] : any, set: (t, k, v) => { t[k] = v; return true; } });
     c.getContext = () => g; return c; };
   let scene = null, stats = null, last = Date.now();
   try {
@@ -3015,13 +3021,15 @@ await ta("pa-7 (castles part 2, D) the build's queue walks a medium castle's fiv
         const photo = (k && roofPhotos.get(k)) ?? put(`${W}/S-${f.id}-frame-${i}.jpg`, v); if (k) roofPhotos.set(k, photo); return { R, photo, pad: padTo(v.place) }; });
       floors[f.id].frame = { ...list[0], list, around: put(`${W}/S-${f.id}-around.jpg`, yardOnly(f, Rs)), aroundPad: padTo(p) };
     }
-    scene = { id: "S", name: "the walked castle", flags: { "angel-map-generator": { place: { schema: p.schema, model: p, rev, floors } } }, levels: { get: id => levels.get(id), contents: [...levels.values()] },
+    /* castles part 3, run 2: the roof sheet's swatch photographed once, as buildPlace keeps it */
+    const sh = sheetOfPlace(p), sw = swatchPlace(sh), sheets = { [sh.id]: { photo: put(`${W}/S-roofsheet-${sh.id}.jpg`, sw), pad: padTo(sw), sheet: sh } };
+    scene = { id: "S", name: "the walked castle", flags: { "angel-map-generator": { place: { schema: p.schema, model: p, rev, floors, sheets } } }, levels: { get: id => levels.get(id), contents: [...levels.values()] },
       walls: [], dimensions: { sceneWidth: p.cols * 100, sceneHeight: p.rows * 100, sceneX: 0, sceneY: 0 },
       async updateEmbeddedDocuments(type, ups) { if (type === "Level") for (const u of ups) await levels.get(u._id)?.update(u); return ups; },
       getFlag(scope, k) { return this.flags[scope]?.[k]; },
       async update(u) { const changed = {}; last = Date.now();
         for (const [k, v] of Object.entries(u)) { setPath(this, k, v); setPath(changed, k, v instanceof Rep ? v.v : v instanceof Del ? null : v); }
-        const a = u["flags.angel-map-generator.paint"]; if (a instanceof Rep) asks.push({ floor: a.v.floor, part: a.v.part ?? null, fi: a.v.fi ?? null, round: a.v.round ?? null, stairs: a.v.stairs ?? null, from: a.v.from ?? null });
+        const a = u["flags.angel-map-generator.paint"]; if (a instanceof Rep) asks.push({ floor: a.v.floor, part: a.v.part ?? null, fi: a.v.fi ?? null, round: a.v.round ?? null, stairs: a.v.stairs ?? null, from: a.v.from ?? null, practice: !!a.v.practice, fresh: !!a.v.fresh });
         setTimeout(() => noticePaint(this, changed), 0); return this; } };
     const order = ["ground", ...up.map(f => f.id).filter(id => id !== "ground")];
     await scene.update({ "flags.angel-map-generator.queue": { floors: order.slice(1), stairs: p.stairs.filter(s => !s.spiral).map(s => s.id), size: "1K", by: "gm", rev, ...modeFields({ practice: true, way: "contain" }) } });
@@ -3037,9 +3045,25 @@ await ta("pa-7 (castles part 2, D) the build's queue walks a medium castle's fiv
     assert.deepEqual([...new Set(asks.filter(a => !a.stairs).map(a => a.floor))], order, "the levels in the build's order");
     /* every frame of every level asked, and the walk's level's roofs taken from the store */
     for (const f of up) { const n = framesOf(p, f).length; if (n) assert.deepEqual([...new Set(asks.filter(a => a.floor === f.id && a.part === "frame").map(a => a.fi))].sort((x, y) => x - y), [...Array(n).keys()], `${f.id}: every frame`); }
-    const roofsTop = framesOf(p, p.floors.find(f => f.id === "top")).map((R, i) => [R, i]).filter(([R]) => R.roof).map(([, i]) => i);
-    assert.ok(roofsTop.length >= 6); for (const i of roofsTop) assert.ok(asks.some(a => a.floor === "top" && a.part === "frame" && a.fi === i && (a.round ?? 1) === 1 && a.from === "store"), `the walk's level's roof ${i} from the store`);
-    const tally = st.tally; assert.ok(tally.reused >= roofsTop.length && tally.practice > 0 && !tally.paid, JSON.stringify(tally));
+    /* castles part 3, run 2: no roof frame anywhere; the roof sheet asked once (on the first storey, before its frames), in practice, never
+       fresh; every roof of every level laid from it at the level's last join, darkened ROOF_DIM a storey below the swatch's one */
+    for (const f of up) assert.ok(!framesOf(p, f).some(R => R.roof && !R.flat), `${f.id}: a roof frame`);
+    const sheetAsks = asks.filter(a => a.part === "roofsheet");
+    assert.equal(sheetAsks.length, 1, "the roof sheet asked once"); assert.equal(sheetAsks[0].floor, "upper"); assert.ok(sheetAsks[0].practice && !sheetAsks[0].fresh);
+    assert.ok(asks.findIndex(a => a.part === "roofsheet") < asks.findIndex(a => a.floor === "upper" && a.part === "frame"), "the sheet before the first storey's frames");
+    assert.ok(st.sheets[sh.id].painted, "the sheet's painting on the flag");
+    const roofLevels = up.filter(f => sheetRoofs(p, f).length), laidN = roofLevels.reduce((m, f) => m + sheetRoofs(p, f).length, 0);
+    assert.deepEqual(roofLevels.map(f => f.id), ["upper", "top"]); assert.ok(laidN >= 12, `${laidN} roofs`);
+    for (const f of roofLevels) assert.equal(st.floors[f.id].check.sheetRoofs, sheetRoofs(p, f).length, `${f.id}: the check counts its roofs laid from the sheet`);
+    const roofXf = xforms.filter(x => (x[0] === 1 && x[1] === 0 && x[2] === 0 && x[3] === 1) || (x[0] === 0 && x[1] === 1 && x[2] === -1 && x[3] === 0));
+    assert.equal(roofXf.length, laidN, `each roof laid once a level (${roofXf.length} lays)`);
+    assert.equal(roofXf.filter(x => x[1] === 1).length, roofLevels.reduce((m, f) => m + sheetRoofs(p, f).filter(r => r.ridge === "y").length, 0), "the roofs with their ridge along y laid turned a quarter");
+    for (const f of roofLevels) for (const r of sheetRoofs(p, f)) {
+      if (r.dim >= 1) continue; const v = Math.round(255 * Math.pow(ROOF_DIM, r.below - 1));
+      assert.ok(dims.some(d => d.style === `rgb(${v},${v},${v})`), `${f.id}: ${r.bld}'s roof darkened to ${v}`); }
+    assert.equal(dims.length, roofLevels.reduce((m, f) => m + sheetRoofs(p, f).filter(r => r.dim < 1).length, 0), "a darkening for each roof a storey further down, none for the others");
+    const tally = st.tally; assert.ok(tally.practice > 0 && !tally.paid && tally.sheets === 1 && tally.sheetRoofs === laidN, JSON.stringify(tally));
+    assert.match(tallyWords(tally), /the roof sheet asked once, \d+ roofs laid from the roof sheet at no cost/);
     /* castles part 3: the corner towers are one ask a level (the master's); the other three are laid from its kept painting, each through
        its own transform (frame.mjs copyTransform at the join's sharpness), counted in the tally as laid at no cost; nothing asked twice */
     const frameAsks = asks.filter(a => !a.stairs).map(a => `${a.floor}|${a.part}|${a.fi}|${a.round ?? 1}`);
@@ -3052,7 +3076,7 @@ await ta("pa-7 (castles part 2, D) the build's queue walks a medium castle's fiv
       for (const c of R.copies) { const want = copyTransform(R, c.R, c.m, s);
         assert.ok(xforms.some(x => x.every((v, i) => Math.abs(v - want[i]) < 1e-9)), `${f.id}: ${c.bld} laid through [${c.m}] (${want.map(v => +v.toFixed(2))}); seen ${xforms.length}`); }
     }
-    assert.deepEqual([...new Set(xforms.filter(x => x.slice(0, 4).every(v => [0, 1, -1].includes(v))).map(x => x.slice(0, 4).join()))].sort(), ["-1,0,0,1", "0,-1,-1,0", "0,-1,1,0"].sort(), "the three corner transforms (ne mirrored, sw a quarter turn, se the other diagonal)");
+    assert.deepEqual([...new Set(xforms.filter(x => !roofXf.includes(x) && x.slice(0, 4).every(v => [0, 1, -1].includes(v))).map(x => x.slice(0, 4).join()))].sort(), ["-1,0,0,1", "0,-1,-1,0", "0,-1,1,0"].sort(), "the three corner transforms (ne mirrored, sw a quarter turn, se the other diagonal)");
     assert.ok(!notes.some(m => /^ERROR|couldn't be sent|were waiting to be painted/.test(m)), notes.filter(m => /^ERROR|couldn't|waiting/.test(m)).slice(0, 3).join(" / "));
   } finally { Object.assign(globalThis, { game: keep.game, ui: keep.ui, foundry: keep.foundry, fetch: keep.fetch, Image: keep.Image, document: keep.document }); console.warn = keep.warn; console.info = keep.info; console.error = keep.error; }
 });
@@ -3164,5 +3188,166 @@ t("cs-37 (castles part 3, ledger L27-1) one Change Level region a spiral: in a s
   /* a house's flights are untouched */
   const h = placeFromBrief({ kind: "house", size: "medium", means: "comfortable", seed: 1, upper: 2, cellar: true }), hid = Object.fromEntries(h.floors.map(f => [f.id, f.id]));
   assert.equal(stairRegions(h, hid, { x: 0, y: 0, px: 100 }).length, h.stairs.length);
+});
+/* ---------- castles part 3, run 2: the painter's model on an ask; castle roofs from one painted sheet ---------- */
+await ta("rs-8 (castles part 3, run 2) a painter model chosen for an ask: no key made before changes (the pinned keys) while none is chosen; a chosen one is in the key (not a masked fix's), rides the chain (modeOf, modeFields, retryArgs, a resend, requestPaint, requestStairs) and goes to the bridge as `model` on a plain ask", async () => {
+  const base = { bytes: new Uint8Array([1, 2, 3, 4]), prompt: "paint it", look: "count it", aspect: "4:3", size: "1K", attempt: 1, sample: 1, practice: false };
+  assert.equal(await keyOf(base), "5c78ffdd9731c220a78522d52b7d26d9ed9365701c786174500b1f0344e8961e", "the key pinned before slice C");
+  assert.equal(await keyOf({ ...base, pick: null }), await keyOf(base)); assert.equal(await keyOf({ ...base, pick: "" }), await keyOf(base));
+  assert.equal(await keyOf({ ...base, attempt: 2, sample: 3, practice: true, size: "2K", pick: null }), "0d281c3841135463dd5284c0cf8fcaecebb9d925dab5ae3e5ea582cf8f295d28");
+  const k3 = await keyOf({ ...base, pick: "gemini-nano-banana-3" }), kx = await keyOf({ ...base, pick: "gemini-nano-banana-2.1" });
+  assert.notEqual(k3, await keyOf(base), "a chosen model is another key"); assert.notEqual(k3, kx, "each model its own key");
+  const rects = [{ x: 1, y: 2, w: 3, h: 4 }];
+  assert.equal(await keyOf({ ...base, way: "mask", rects, model: MASK_MODEL, pick: "other" }), await keyOf({ ...base, way: "mask", rects, model: MASK_MODEL }), "a masked fix is painted on its own model");
+  assert.deepEqual(pickFields({ paintModel: "m3" }), { pick: "m3" }); assert.deepEqual(pickFields({}), {}); assert.deepEqual(pickFields({ paintModel: "m3", way: "mask", contain: { rects } }), {});
+  assert.deepEqual(pickFields({ paintModel: "m3", way: "contain", contain: { rects } }), { pick: "m3" }, "a contained ask: the plain key with its model");
+  const wf = globalThis.fetch; globalThis.fetch = async () => ({ ok: true, arrayBuffer: async () => new Uint8Array([1, 2, 3, 4]).buffer });
+  try {
+    const waiting = { src: "s.jpg?v=1", prompt: "paint it", look: "count it", aspect: "4:3", size: "1K" };
+    assert.equal(await askKey(waiting), await keyOf(base), "no model on the ask: the key as before");
+    assert.equal(await askKey({ ...waiting, paintModel: "gemini-nano-banana-3" }), k3);
+    assert.equal(await askKey({ ...waiting, paintModel: "gemini-nano-banana-3", state: "done", model: "gemini-nano-banana-3", path: "p.jpg" }), k3, "a done flag keys as its waiting ask (the answer's `model` is not read)");
+    assert.equal(await askKey({ ...waiting, state: "done", model: "gemini-nano-banana-3", path: "p.jpg" }), await keyOf(base), "the painter's answering model alone is no choice");
+  } finally { globalThis.fetch = wf; }
+  /* the chain: the mode's fields carry it as `paintModel`, modeOf reads it back as `model`; none chosen, nothing on the ask */
+  assert.deepEqual(modeFields({ model: "m3" }), { paintModel: "m3" }); assert.deepEqual(modeFields({ model: null }), {}); assert.deepEqual(modeFields({}), {});
+  assert.deepEqual(modeOf({ paintModel: "m3", batch: true }), { fresh: false, sample: 1, practice: false, batch: true, bench: null, model: "m3" });
+  assert.deepEqual(modeOf({ batch: true }), { fresh: false, sample: 1, practice: false, batch: true, bench: null }, "no model key when none was chosen");
+  assert.equal(retryArgs({ floor: "upper", part: "frame", fi: 1, paintModel: "m3" }).opts.model, "m3"); assert.equal(retryArgs({ stairs: "s", paintModel: "m3" }).opts.model, "m3");
+  assert.deepEqual(retryArgs({ floor: "upper", part: "roofsheet", sheet: "shingles-kept", size: "1K", paintModel: "m3" }), { sheet: "shingles-kept", opts: { floor: "upper", size: "1K", queue: null, fresh: false, sample: 1, practice: false, batch: false, bench: null, model: "m3" } });
+  assert.equal("model" in retryArgs({ floor: "upper" }).opts, false);
+  /* the bridge: a plain ask's chosen model as `model` (the field a masked ask names its model by); a masked ask's own model wins */
+  const ask = (seq, x = {}) => ({ state: "waiting", seq, at: 1000 + seq, launch: "L", src: `s${seq}`, prompt: "p", ...x }), scene = (id, p) => ({ id, getFlag: (_, f) => (f === "paint" ? p : null) });
+  const was = globalThis.game;
+  try {
+    globalThis.game = { world: { id: "w", lastPlayed: "L" }, time: { serverTime: 5000 }, settings: { get: () => ({}) }, scenes: { contents: [scene("a", ask(1, { paintModel: "gemini-nano-banana-3" })), scene("b", ask(2)), scene("c", ask(3, { paintModel: "x", mask: "m.png", maskModel: MASK_MODEL }))] } };
+    assert.equal(pending().model, "gemini-nano-banana-3"); assert.equal("model" in pending(["a|1"]), false, "no model chosen: none sent (the bridge's own)"); assert.equal(pending(["a|1", "b|2"]).model, MASK_MODEL);
+    /* the world setting is read once at a chain's start: "" is the bridge's own */
+    globalThis.game.settings.get = (m, k) => (k === "paintModel" ? "  " : null); assert.equal(worldModel(), null);
+    globalThis.game.settings.get = (m, k) => (k === "paintModel" ? "gemini-nano-banana-3" : null); assert.equal(worldModel(), "gemini-nano-banana-3");
+    /* requestPaint and requestStairs put it on the ask */
+    const { place } = benchAsks("fort-keep"), floors = {};
+    for (const f of place.floors) floors[f.id] = { photo: "p.jpg", pad: padTo(place) };
+    const st = { model: { ...place, roofs: undefined }, floors }; let got = null;
+    const sc = { getFlag: (_, k) => (k === "place" ? st : null), update: async u => { got = u["flags.angel-map-generator.paint"]; } };
+    globalThis.game = { settings: { get: () => "paid" }, time: { serverTime: 1 }, world: { lastPlayed: "L", id: "w" }, user: { id: "u" } };
+    const wfe = globalThis.fetch, wfo = globalThis.foundry, ww = console.warn;
+    globalThis.fetch = async () => { throw new Error("offline"); }; globalThis.foundry = { data: { operators: { ForcedReplacement: { create: v => v } } } }; console.warn = () => {};
+    try {
+      const smithy = benchAsks("smithy-ground").place, sst = { model: smithy, floors: { ground: { photo: "p.jpg", pad: padTo(smithy) } } };
+      const ss = { getFlag: (_, k) => (k === "place" ? sst : null), update: async u => { got = u["flags.angel-map-generator.paint"]; } };
+      await requestPaint(ss, "ground", { model: "gemini-nano-banana-3" }); assert.equal(got.paintModel, "gemini-nano-banana-3"); assert.equal(got.model, undefined, "the answer's field is left to the answer");
+      await requestPaint(ss, "ground", {}); assert.equal(got.paintModel, undefined);
+    } finally { globalThis.fetch = wfe; globalThis.foundry = wfo; console.warn = ww; }
+  } finally { globalThis.game = was; }
+  /* requestStairs passes it to the one sender (read from the code: the sheet is cut on a canvas the unit tests have no browser for) */
+  const stairsSrc = readFileSync(new URL("stairs.mjs", dir), "utf8");
+  assert.match(stairsSrc, /bench = null, way = "plain", model = null \} = \{\}\) \{/); assert.match(stairsSrc, /return sendAsk\(scene, ask, \{ fresh, sample, practice, batch, bench, way, model \}\);/);
+});
+await ta("pb-9 (castles part 3, run 2) a benchmark run on a chosen painter model: each sample and its line say so (`asked`), ledger.py takes the field, and pb-gate holds only the lines of the bridge's own model", async () => {
+  const rec = (i, x = {}) => ({ case: "crypt", run: "r", sample: i, promptHash: "0123456789abcdef", model: "gemini-nano-banana-3", asked: "gemini-nano-banana-3", cost: 0.03, lookCost: 0.01, reused: false, runs: 2, repaint: false, look: { major: 0 }, ...x });
+  const line = ledgerLine("crypt", [rec(1), rec(2)], { date: "2026-12-19", build: "0.9.0", run: "r" });
+  assert.equal(line.asked, "gemini-nano-banana-3"); assert.equal(line.model, "gemini-nano-banana-3");
+  assert.equal("asked" in ledgerLine("crypt", [rec(1, { asked: undefined, model: "gemini-nano-banana-2.1" })], { date: "2026-12-19", build: "0.9.0", run: "r" }), false, "the bridge's own model: no field, the line as before");
+  const out = execFileSync("python3", ["-c", `import sys, json; sys.path.insert(0, "${new URL("../ledger/", import.meta.url).pathname}"); import ledger; print(json.dumps(ledger.bench_problems([(1, json.loads(sys.argv[1])), (2, dict(json.loads(sys.argv[1]), asked=""))])))`, JSON.stringify(line)], { encoding: "utf8" });
+  assert.deepEqual(JSON.parse(out), ["painter.jsonl line 2: asked \"\" is not of its type"], "ledger.py takes a model's name, never an empty one");
+  /* pb-gate's filter, as the test above applies it */
+  const gateSrc = readFileSync(new URL(import.meta.url), "utf8"); assert.match(gateSrc, /lines\.filter\(l => l\.case === id && !l\.way && !l\.asked\)/);
+  const benchSrc = readFileSync(new URL("bench.mjs", dir), "utf8");
+  assert.match(benchSrc, /requestPaint\(scene, a\.floor, \{ size, fi: a\.fi \?\? 0, \.\.\.\(a\.only \? \{ only: a\.only \} : \{\}\), sample: i, bench, batch: R\.batch, model: R\.model \?\? null \}\)/, "the run's model on each ask");
+  assert.match(benchSrc, /\.\.\.\(p\.paintModel \? \{ asked: String\(p\.paintModel\) \} : \{\}\)/, "each sample's record keeps the asked model");
+});
+await ta("cs-39 (castles part 3, run 2) the roof sheet's photograph (its swatch place) and words are the same for every castle of the same means and condition, whatever its seed, layout or size (one key through the real key code, a fake photograph of the swatch's bytes): one sheet a condition look, shingles at every means", async () => {
+  const keys = new Map(); let n = 0;
+  for (const { tag, p, brief: b } of ALLC()) {
+    const sh = sheetOfPlace(p); assert.ok(sh, `${tag}: a castle's roofs are a sheet's`); assert.equal(p.roofs, "sheet");
+    assert.deepEqual(sh, sheetFor(b.means, b.condition)); assert.equal(sh.material, "shingles"); assert.equal(sh.look, b.condition);
+    const sw = swatchPlace(sh), pad = padTo(sw), view = JSON.stringify(sw), prompt = sheetPrompt(sh);
+    const key = await keyOf({ bytes: new TextEncoder().encode(view), prompt, look: "", aspect: pad.aspect, size: "1K" });
+    const was = keys.get(sh.id); if (was) assert.equal(key, was.key, `${tag} against ${was.tag}`); else keys.set(sh.id, { key, tag }); n++;
+    assert.ok(!/castle|fort|keep|stable|hall|chapel|seed|layout/i.test(view + prompt), `${tag}: nothing of the castle in the swatch`);
+  }
+  assert.equal(n, 216); assert.deepEqual([...keys.keys()].sort(), ["shingles-abandoned", "shingles-kept", "shingles-worn"]);
+  /* the swatch: 12 along the ridge by 10 deep, ridge along x, two squares of ground round it; nothing on the roof */
+  const sw = swatchPlace(sheetFor("comfortable", "kept")), r = sw.floors[0].roofs;
+  assert.deepEqual([sw.cols, sw.rows], [16, 14]); assert.equal(r.length, 1); assert.deepEqual([r[0].x, r[0].y, r[0].w, r[0].h, r[0].ridge, r[0].below], [2, 2, 12, 10, "x", 1]);
+  assert.deepEqual(sw.floors[0].pieces, []); assert.deepEqual(sw.floors[0].rooms, []); assert.deepEqual(sw.yard.paths, []);
+  const words = sheetPrompt(sheetFor("comfortable", "kept"));
+  assert.match(words, /ridge running left to right exactly along its middle/); assert.match(words, /no chimney, no dormer/); assert.match(words, /never grass, ground, a garden or a floor/);
+  assert.ok(words.length < PROMPT_MAX); assert.equal(sheetFor("grand", "fallen").look, "abandoned"); assert.equal(sheetFor("humble", "kept").id, "shingles-kept");
+  assert.deepEqual(new Set(Object.values(MATERIAL)), new Set(["shingles"])); assert.deepEqual(Object.keys(LOOKS).sort(), ["abandoned", "kept", "worn"]);
+  /* no other kind's roofs are a sheet's */
+  for (const b of [{ kind: "farm", size: "medium", means: "comfortable", seed: 1 }, { kind: "inn", size: "large", means: "grand", seed: 2 }, { kind: "house", size: "medium", means: "humble", seed: 1, upper: 2 }]) { const q = placeFromBrief(b); assert.equal(sheetOfPlace(q), null, b.kind); for (const f of q.floors) assert.deepEqual(sheetRoofs(q, f), [], b.kind); }
+});
+t("cs-40 (castles part 3, run 2) in all 216 castles (small, medium, large; three means; kept, worn, abandoned; layouts 1 to 8) every building's roof has its ridge along its longer side (along x when square) and is laid from the sheet, none asked: no roof frame on any level, a frame left on every level with roofs to lay them at, the wall top over the gate still a frame; paintCount one sheet and no roof", () => {
+  let roofs = 0;
+  const counts = {};
+  for (const { tag, p, size } of ALLC()) {
+    for (const f of p.floors) {
+      const Rs = framesOf(p, f), list = sheetRoofs(p, f), pitched = (f.roofs ?? []).filter(r => !r.flat);
+      assert.ok(!Rs.some(R => R.roof && !R.flat), `${tag} ${f.id}: a roof asked`);
+      assert.equal(list.length, pitched.length, `${tag} ${f.id}: every roof laid`);
+      for (const r of pitched) { assert.equal(r.ridge, r.w >= r.h ? "x" : "y", `${tag} ${f.id} ${r.bld}: the ridge along the longer side`); assert.equal(ridgeOf(r), r.ridge); roofs++; }
+      for (const r of list) assert.ok(Math.abs(r.dim - Math.pow(ROOF_DIM, r.below - 1)) < 1e-12, `${tag}: ${r.bld}'s darkening`);
+      if (list.length) assert.ok(Rs.length, `${tag} ${f.id}: a frame to lay the roofs at`);
+      for (const r of (f.roofs ?? []).filter(r => r.flat)) assert.ok(Rs.some(R => R.flat && R.bld === r.bld), `${tag} ${f.id}: the wall top over the gate still painted`);
+    }
+    const c = paintCount(p); assert.equal(c.sheets, 1, tag); assert.equal(c.checked + c.plain + c.flights, c.least, tag);
+    (counts[size] ??= new Set()).add(`${c.least}-${c.most}`);
+  }
+  assert.ok(roofs > 216 * 4, `${roofs} roofs`);
+  /* the count at every means and condition, as cs-34 for one: small 14 to 27, medium 23 to 45, large 33 to 67 */
+  assert.deepEqual(Object.fromEntries(Object.entries(counts).map(([k, v]) => [k, [...v]])), { small: ["14-27"], medium: ["23-45"], large: ["33-67"] });
+});
+t("fr-4 (castles part 3, run 2) the nine-slice of a roof from the sheet covers its whole rectangle once, with no gap and no stretch: on a synthetic sheet of coordinates at scale 1, every laid pixel comes from the right band (the gables at the ends, the eaves along the eaves, the ridge strip along the middle, each slope from its own field), tiled by wrapping from the roof's own offset; a roof whose ridge runs along y is the same slice turned a quarter", () => {
+  const P = sheetParts(), k = 20, near = (a, b, e = 1e-9) => Math.abs(a - b) <= e;
+  const inBand = (v, b) => v >= b[0] * k - 1e-6 && v <= b[1] * k + 1e-6;
+  for (const [W, D, tag] of [[14, 8, "a long hall"], [3, 2, "a small lean-to"], [6, 6, "a square roof"], [9, 5, "a roof turned (its ridge along y, laid along u)"], [12, 10, "the swatch's own size"], [40, 9.5, "a very long one"]]) {
+    for (const seed of ["1,2,3,4", "9,9,9,9"]) {
+      const cut = sliceOps(W, D, k, k, seed), got = new Array(cut.w * cut.h).fill(null);
+      assert.equal(cut.w, Math.round(W * k)); assert.equal(cut.h, Math.round(D * k));
+      for (const o of cut.ops) {
+        assert.ok(near(o.sw, o.dw) && near(o.sh, o.dh), `${tag}: no stretch (${o.sw} for ${o.dw}, ${o.sh} for ${o.dh})`);
+        assert.ok(Number.isInteger(o.dx) && Number.isInteger(o.dy) && Number.isInteger(o.dw) && Number.isInteger(o.dh), `${tag}: whole pixels`);
+        assert.ok(o.sx >= -1e-6 && o.sy >= -1e-6 && o.sx + o.sw <= SWATCH.cols * k + 1e-6 && o.sy + o.sh <= SWATCH.rows * k + 1e-6, `${tag}: inside the sheet`);
+        assert.ok(inBand(o.sx, P.u[o.u]) && inBand(o.sx + o.sw, P.u[o.u]) || (W < 2 * BANDS.G + 1 && o.u !== "field"), `${tag}: ${o.u} along the ridge from its band (${o.sx}..${o.sx + o.sw})`);
+        assert.ok(inBand(o.sy, P.v[o.v]) && inBand(o.sy + o.sh, P.v[o.v]), `${tag}: ${o.v} across from its band (${o.sy}..${o.sy + o.sh})`);
+        for (let j = 0; j < o.dh; j++) for (let i = 0; i < o.dw; i++) { const q = (o.dy + j) * cut.w + o.dx + i; assert.equal(got[q], null, `${tag}: a pixel laid twice at ${o.dx + i},${o.dy + j}`); got[q] = [o.sx + i, o.sy + j, o.u, o.v]; }
+      }
+      assert.ok(got.every(Boolean), `${tag}: a pixel left unlaid`);
+      /* each pixel's band by where it lies on the roof (independently of the slicing): the ends within a gable or eave band's depth of an
+         edge, the ridge strip within its half width of the middle, the slopes between */
+      const g = Math.min(BANDS.G, W / 2), share = Math.min(1, D / (2 * BANDS.E + 2 * BANDS.R)), e = BANDS.E * share, r = BANDS.R * share;
+      for (let y = 0; y < cut.h; y++) for (let x = 0; x < cut.w; x++) {
+        const [sx, sy, u, v] = got[y * cut.w + x], cu = (x + 0.5) / k, cv = (y + 0.5) / k, m = 1.01 / k;
+        const wantU = cu < g - m ? "gableA" : cu > W - g + m ? "gableB" : cu > g + m && cu < W - g - m ? "field" : null;
+        const wantV = cv < e - m ? "eaveA" : cv > D - e + m ? "eaveB" : Math.abs(cv - D / 2) < r - m ? "ridge" : cv > e + m && cv < D / 2 - r - m ? "slopeA" : cv > D / 2 + r + m && cv < D - e - m ? "slopeB" : null;
+        if (wantU && W >= 2 * BANDS.G) assert.equal(u, wantU, `${tag}: pixel ${x},${y} along`);
+        if (wantV) assert.equal(v, wantV, `${tag}: pixel ${x},${y} across`);
+        /* the ends at the roof's own edge come from the sheet roof's edge band's outer edge (the inset), so the eaves and gables line up */
+        if (x === 0) assert.ok(near(sx, P.u.gableA[0] * k), `${tag}: the first gable column from the sheet's gable edge`);
+        if (y === 0) assert.ok(near(sy, P.v.eaveA[0] * k), `${tag}: the first eave row from the sheet's eave edge`);
+        if (y === cut.h - 1) assert.ok(near(sy + 1, P.v.eaveB[1] * k), `${tag}: the last eave row from the sheet's far eave edge`);
+      }
+    }
+  }
+  /* the inset: no band reaches the swatch roof's own edge, where a wandering painted edge may show grass */
+  for (const b of [...Object.values(P.u), ...Object.values(P.v)]) assert.ok(b[0] >= Math.min(SWATCH.roof.x, SWATCH.roof.y) + BANDS.IN - 1e-9 && b[1] <= Math.max(SWATCH.roof.x + SWATCH.roof.w, SWATCH.roof.y + SWATCH.roof.h) - BANDS.IN + 1e-9);
+  assert.ok(P.v.ridge[0] === SWATCH.roof.y + SWATCH.roof.h / 2 - BANDS.R, "the ridge strip about the swatch's ridge");
+  /* neighbours tile from different offsets */
+  const a = sliceOps(14, 8, k, k, "10,4,14,8").ops.find(o => o.u === "field" && o.v === "slopeA"), b = sliceOps(14, 8, k, k, "10,13,14,8").ops.find(o => o.u === "field" && o.v === "slopeA");
+  assert.notEqual(`${a.sx},${a.sy}`, `${b.sx},${b.sy}`);
+  /* placement: along x the slice is the box; along y it is turned a quarter clockwise (u down, v from the right), covering the box exactly */
+  const s = 30, X = roofPlacement({ x: 2, y: 3, w: 7, h: 4, ridge: "x" }, s), Y = roofPlacement({ x: 2, y: 3, w: 4, h: 7, ridge: "y" }, s);
+  assert.deepEqual([X.W, X.D, X.turned, X.transform], [7, 4, false, [1, 0, 0, 1, 60, 90]]);
+  assert.deepEqual([Y.W, Y.D, Y.turned, Y.transform], [7, 4, true, [0, 1, -1, 0, 180, 90]]);
+  const at = (T, u, v) => [T[0] * u + T[2] * v + T[4], T[1] * u + T[3] * v + T[5]];
+  assert.deepEqual(at(Y.transform, 0, 0), [180, 90]); assert.deepEqual(at(Y.transform, 7 * s, 4 * s), [60, 300], "the turned slice fills the box from corner to corner");
+  /* layRoofs draws each roof through its placement, clipped to the box, darkened only below the swatch's storey */
+  const calls = []; const ctx = new Proxy({}, { get: (t, q) => (q in t ? t[q] : (...a) => calls.push([q, ...a])), set: (t, q, v) => { t[q] = v; calls.push([`=${q}`, v]); return true; } });
+  const mk = (w, h) => ({ width: w, height: h, getContext: () => new Proxy({}, { get: (t, q) => (q in t ? t[q] : () => {}), set: (t, q, v) => { t[q] = v; return true; } }) });
+  assert.equal(layRoofs(ctx, s, { width: 16 * 40 }, [{ x: 2, y: 3, w: 7, h: 4, ridge: "x", dim: 1 }, { x: 2, y: 3, w: 4, h: 7, ridge: "y", dim: 0.88 }], mk), 2);
+  assert.deepEqual(calls.filter(c => c[0] === "setTransform" && c[1] !== 1 || (c[0] === "setTransform" && c[5] !== 0)).map(c => c.slice(1)), [[1, 0, 0, 1, 60, 90], [0, 1, -1, 0, 180, 90]]);
+  assert.deepEqual(calls.filter(c => c[0] === "=fillStyle").map(c => c[1]), ["rgb(224,224,224)"], "one darkening, 0.88 for a roof a storey further down");
 });
 console.log(`unit: ${n} passed`);

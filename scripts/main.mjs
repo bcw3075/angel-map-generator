@@ -9,9 +9,10 @@ import { placeFromBrief, shellFromBrief, briefProblems, normalBrief, BUILDINGS a
 import { ENTRANCES } from "./crypt.mjs";
 import { track, trackAll, forget, local } from "./progress.mjs";
 import { requestStairs, afterStairs } from "./stairs.mjs";
-import { pending, answer, noticePaint, showPhoto, expireAsks, afterPaint, checkLeftovers, grantMore, liveGrant, requestLook, lookAnswer, paintNext } from "./paint.mjs";
+import { pending, answer, noticePaint, showPhoto, expireAsks, afterPaint, checkLeftovers, grantMore, liveGrant, requestLook, lookAnswer, paintNext, roofSheetAlone, roofMock } from "./paint.mjs";
+import { sheetFor } from "./roofsheet.mjs";
 import { judgePixels, bareSquares, judgeLook } from "./check.mjs";
-import { askKey, storeGet, estimate, STATS0 } from "./store.mjs";
+import { askKey, storeGet, estimate, STATS0, worldModel } from "./store.mjs";
 import { checkWay, worldWay } from "./mask.mjs";
 import { CASE_IDS, setup as benchSetup, run as benchRun, fixes as benchFixes, status as benchStatus, sheet as benchSheet, scoreRun, summary as benchSummary, lines as benchLines } from "./bench.mjs";
 import { registerClock, syncClock, syncAll, calendarNow, momentFor } from "./lighting.mjs";
@@ -36,6 +37,10 @@ Hooks.once("init", () => {
      a build's first ask and carried by its chain. No dialog control yet: the painter benchmark (api.bench.fixes) decides first */
   /* 0.9.0 (cheaper painting, slice C): "contain" since the fix benchmark of 2026-12-18 (18 repaints: 1.2 listed pieces lost a repaint the plain way, 0.1 contained; a stairs sheet's spill 10.3 to 0.4; no edge to the eye; no extra cost) */
   game.settings.register(ID, "paintFix", { scope: "world", config: false, type: String, default: "contain" });
+  /* castles part 3, run 2: the painter's model for a plain ask ("" = the bridge's own, today gemini-nano-banana-2.1; or a model the bridge
+     lists, such as gemini-nano-banana-3), read once at a chain's start and carried by it (store.mjs `modeOf`). No dialog control yet: the
+     painter benchmark (api.bench.run with `model`) decides first */
+  game.settings.register(ID, "paintModel", { scope: "world", config: false, type: String, default: "" });
   game.settings.register(ID, "paintStats", { scope: "world", config: false, type: Object, default: { ...STATS0 } });
   /* the GM's override of the bridge's hourly painting limit (paint.mjs `grantMore`); written only by a GM's press */
   game.settings.register(ID, "paintGrant", { scope: "world", config: false, type: Object, default: {} });
@@ -211,12 +216,12 @@ Hooks.once("ready", () => {
     paint: {
       /* 0.4.0: `floor` names any floor ("cellar", "ground", "upper", "top"); `next` sends the next floor waiting in a build's queue */
       next: s => paintNext(typeof s === "string" ? game.scenes.get(s) : s, { force: true }),
-      request: (sceneOrId, floor = "ground", opts = {}) => { const s = typeof sceneOrId === "string" ? game.scenes.get(sceneOrId) : sceneOrId; return requestPaint(s, floor, { size: game.settings.get(ID, "paintSize"), way: fixWay(), ...opts }); },
+      request: (sceneOrId, floor = "ground", opts = {}) => { const s = typeof sceneOrId === "string" ? game.scenes.get(sceneOrId) : sceneOrId; return requestPaint(s, floor, { size: game.settings.get(ID, "paintSize"), way: fixWay(), model: worldModel(), ...opts }); },
       pending, answer, expireAsks, lookAnswer, look: (s, floor = null, opts = {}) => requestLook(typeof s === "string" ? game.scenes.get(s) : s, floor, opts), judgeLook, showPhoto: s => showPhoto(typeof s === "string" ? game.scenes.get(s) : s),
       check: s => afterPaint(typeof s === "string" ? game.scenes.get(s) : s), grantMore, grant: liveGrant, judgePixels, bareSquares,
       state: id => game.scenes.get(id)?.getFlag(ID, "paint") ?? null,
       /* 0.4.1: one flight's close-ups painted again by hand (stairs.mjs); `place` lays a sheet that came back while away */
-      stairs: (s, flight, opts = {}) => requestStairs(typeof s === "string" ? game.scenes.get(s) : s, flight, { size: game.settings.get(ID, "paintSize"), way: fixWay(), ...opts }),
+      stairs: (s, flight, opts = {}) => requestStairs(typeof s === "string" ? game.scenes.get(s) : s, flight, { size: game.settings.get(ID, "paintSize"), way: fixWay(), model: worldModel(), ...opts }),
       /* 0.9.0 (cheaper painting, slice C): how a fix is held to its area (the world's `paintFix`): get(), set("plain" | "contain" | "mask") */
       fix: { get: fixWay, set: async w => { await game.settings.set(ID, "paintFix", checkWay(w)); return w; } },
       placeStairs: s => afterStairs(typeof s === "string" ? game.scenes.get(s) : s),
@@ -226,6 +231,9 @@ Hooks.once("ready", () => {
     },
     /* 0.9.0 (cheaper painting): the painter benchmark (bench.mjs): fixed cases painted n times each, the checks' verdicts per sample */
     bench: { cases: CASE_IDS, setup: benchSetup, run: benchRun, fixes: benchFixes, status: benchStatus, sheet: benchSheet, score: (labels, run = null) => scoreRun(labels, run), summary: (run = null) => benchSummary(run), lines: benchLines },
+    /* castles part 3, run 2: castle roofs from one painted roof sheet (roofsheet.mjs): one sheet asked on its own, and a castle's roofs laid
+       from a given sheet picture */
+    roof: { sheet: roofSheetAlone, mock: roofMock, of: sheetFor },
     place: id => game.scenes.get(id)?.getFlag(ID, FLAG) ?? null,
     /* 0.6.0: what a built place's furniture does in a fight, floor by floor (fight.mjs): which pieces block, which slow, the cover each gives */
     fight: { of: fightOf, read: id => { const m = game.scenes.get(id)?.getFlag(ID, FLAG)?.model; return m ? Object.fromEntries(m.floors.map(f => [f.id, fightSummary(f, { cols: m.cols, rows: m.rows })])) : null; } },

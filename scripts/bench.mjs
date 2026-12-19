@@ -149,7 +149,9 @@ export function score(samples = [], labels = {}) {
 export function ledgerLine(caseId, samples, { date, build, run, batch = false, labels = null, note = "", thinking = null, way = null } = {}) {
   const s = summarise(samples), sc = labels ? score(samples, labels) : null, ok = samples.filter(x => !x.failed);
   const common = k => { const c = new Map(); for (const x of ok) if (x[k]) c.set(x[k], (c.get(x[k]) ?? 0) + 1); return [...c].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ""; };
-  return { date, build, run: String(run), case: caseId, prompt: common("promptHash") || (samples.find(x => x.promptHash)?.promptHash ?? ""), model: common("model"), thinking, batch: !!batch, n: s.n, failed: s.failed,
+  /* castles part 3, run 2: a run on a chosen painter model says so (`asked`), so it is never read as the case's line of the bridge's own model */
+  const asked = common("asked");
+  return { date, build, run: String(run), case: caseId, prompt: common("promptHash") || (samples.find(x => x.promptHash)?.promptHash ?? ""), model: common("model"), ...(asked ? { asked } : {}), thinking, batch: !!batch, n: s.n, failed: s.failed,
     repaint: s.repaint, runsMean: s.runsMean, majorMean: s.majorMean, added: s.added, doubled: s.doubled, moved: s.moved, missing: s.missing, spillOver: s.spillOver, dollars: s.dollars,
     labelled: sc?.labelled ?? 0, truth: sc?.labelled ? { bad: sc.truth.bad, ...Object.fromEntries(FAULTS.map(k => [k, sc.truth[k]])), spill: sc.truth.spill } : null,
     pixel: sc?.labelled ? sc.pixel : null, look: sc?.labelled ? sc.look : null, note: String(note ?? ""),
@@ -295,7 +297,10 @@ const runId = () => new Date().toISOString().slice(0, 19).replace(/[-:]/g, "").r
     the checks' verdicts. Cases on different scenes run side by side, a scene's cases one after another, never more than one ask waiting
     on a scene; a failed sample is recorded and not asked again. Starts the work and returns `{ run, cases, n }` at once; `status()` follows
     it, and the results are uploaded as `bench-run-<run>.json` into the module's world folder when it ends. */
-export async function run({ cases = CASE_IDS, n = 5, batch = false, run: id = runId() } = {}) {
+/* castles part 3, run 2: `model` paints the run on a painter model chosen for it (each ask's `paintModel`, in its store key); none is the
+   bridge's own. Each record keeps it as `asked` beside the answering `model`, and the line too (`ledgerLine`), so pb-gate holds only the
+   lines of the bridge's own model */
+export async function run({ cases = CASE_IDS, n = 5, batch = false, model = null, run: id = runId() } = {}) {
   gm();
   if (RUN && !RUN.finished) throw new Error(`The benchmark run ${RUN.run} is still going (api.bench.status()).`);
   const list = [...new Set(cases)].map(caseOf), k = Math.round(+n);
@@ -308,7 +313,7 @@ export async function run({ cases = CASE_IDS, n = 5, batch = false, run: id = ru
     if (busy?.state === "waiting" && !stale(busy)) throw new Error(`${scene.name} is still being painted; wait for it to finish.`);
     return { c, scene, a: caseAsk(benchPlace(c.brief), c) };
   });
-  RUN = { run: String(id), cases: list.map(c => c.id), n: k, batch: !!batch, total: list.length * k, done: 0, finished: false, waiting: new Map(), started: Date.now(),
+  RUN = { run: String(id), cases: list.map(c => c.id), n: k, batch: !!batch, ...(model ? { model: String(model) } : {}), total: list.length * k, done: 0, finished: false, waiting: new Map(), started: Date.now(),
     results: Object.fromEntries(list.map(c => [c.id, []])) };
   const R = RUN, byScene = new Map();
   for (const j of jobs) byScene.set(j.scene.id, [...(byScene.get(j.scene.id) ?? []), j]);
@@ -332,8 +337,8 @@ async function sample(R, { c, scene, a }, i) {
   const bench = { case: c.id, run: R.run }, size = game.settings.get(ID, "paintSize");
   R.waiting.set(scene.id, { case: c.id, sample: i, sceneId: scene.id, since: Date.now() });
   try {
-    if (a.flight) await requestStairs(scene, a.flight, { size, sample: i, bench, batch: R.batch });
-    else await requestPaint(scene, a.floor, { size, fi: a.fi ?? 0, ...(a.only ? { only: a.only } : {}), sample: i, bench, batch: R.batch });
+    if (a.flight) await requestStairs(scene, a.flight, { size, sample: i, bench, batch: R.batch, model: R.model ?? null });
+    else await requestPaint(scene, a.floor, { size, fi: a.fi ?? 0, ...(a.only ? { only: a.only } : {}), sample: i, bench, batch: R.batch, model: R.model ?? null });
     const mine = p => p?.bench?.run === R.run && p.bench.case === c.id && (p.sample ?? 1) === i;
     /* a refusal for the hourly limit is asked again by paint.mjs `offerMore`, with the same bench and sample: waited through */
     const s = await waitFor(scene.id, x => { const p = x.getFlag(ID, "paint"); return mine(p) && ((p.state === "failed" && p.limit !== "hour") || (p.state === "done" && !!p.check)); },
@@ -420,7 +425,7 @@ async function fixSample(R, { c, scene, a, rec, base, of, way }) {
 
 async function finish(R, err = null) {
   R.finished = true; R.ended = Date.now(); if (err) R.error = String(err.message ?? err);
-  const out = { run: R.run, build: game.modules.get(ID)?.version ?? "", cases: R.cases, n: R.n, batch: R.batch, ...(R.from ? { from: R.from, ways: R.ways } : {}), started: R.started, ended: R.ended, ...(R.error ? { error: R.error } : {}),
+  const out = { run: R.run, build: game.modules.get(ID)?.version ?? "", cases: R.cases, n: R.n, batch: R.batch, ...(R.model ? { model: R.model } : {}), ...(R.from ? { from: R.from, ways: R.ways } : {}), started: R.started, ended: R.ended, ...(R.error ? { error: R.error } : {}),
     summary: Object.fromEntries(Object.entries(R.results).map(([k, v]) => [k, summarise(v)])), results: R.results };
   try { R.file = await upload(new Blob([JSON.stringify(out, null, 1)], { type: "application/json" }), `bench-run-${R.run}.json`); }
   catch (e) { console.warn(`${ID} | the benchmark's results`, e); ui.notifications.warn(`Painter benchmark ${R.run}: the results couldn't be uploaded (${e.message}); api.bench.status() still has them on this page.`); }
@@ -431,7 +436,7 @@ async function finish(R, err = null) {
 /** The run on this page: `{ run, done, total, finished, waiting, results }`. */
 export function status() {
   if (!RUN) return { run: null, done: 0, total: 0, finished: true, waiting: [], results: {} };
-  return { run: RUN.run, done: RUN.done, total: RUN.total, finished: RUN.finished, batch: RUN.batch, ...(RUN.from ? { from: RUN.from, ways: RUN.ways } : {}), waiting: [...RUN.waiting.values()], results: RUN.results, ...(RUN.file ? { file: RUN.file } : {}), ...(RUN.error ? { error: RUN.error } : {}) };
+  return { run: RUN.run, done: RUN.done, total: RUN.total, finished: RUN.finished, batch: RUN.batch, ...(RUN.model ? { model: RUN.model } : {}), ...(RUN.from ? { from: RUN.from, ways: RUN.ways } : {}), waiting: [...RUN.waiting.values()], results: RUN.results, ...(RUN.file ? { file: RUN.file } : {}), ...(RUN.error ? { error: RUN.error } : {}) };
 }
 /** A run's results by case: this page's run, or one uploaded earlier (`bench-run-<run>.json` in the module's world folder). */
 async function resultsOf(id = null) {
@@ -468,7 +473,7 @@ export async function afterBench(scene) {
   judging.add(k);
   try {
     let rec = { case: p.bench.case, run: p.bench.run, sample: p.sample ?? 1, seq: p.seq, key: p.key ?? null, path: p.path, src: plain(p.src), promptHash: p.words ?? null, ...(p.practice ? { practice: true } : {}),
-      model: p.model ?? "", size: p.size ?? "1K", cost: +p.cost || 0, lookCost: +p.look?.cost || 0, reused: !!p.reused, seconds: +p.seconds || 0, batch: !!p.batch && !p.mask, ...(p.reused ? { firstCost: +p.reused.cost || 0 } : {}),
+      model: p.model ?? "", ...(p.paintModel ? { asked: String(p.paintModel) } : {}), size: p.size ?? "1K", cost: +p.cost || 0, lookCost: +p.look?.cost || 0, reused: !!p.reused, seconds: +p.seconds || 0, batch: !!p.batch && !p.mask, ...(p.reused ? { firstCost: +p.reused.cost || 0 } : {}),
       /* 0.9.0 (slice C): a fix case's way, the first painting it fixes, its rectangles and its raw answer */
       ...(p.bench.fix ? { way: p.bench.fix.way, of: p.bench.fix.of, ...(p.contain ? { rects: p.contain.rects } : {}), ...(p.mask ? { mask: true } : {}), ...(p.raw ? { raw: p.raw } : {}), ...(p.contained?.error ? { containError: p.contained.error } : {}),
         /* review C6: the mask way is painted on another model than plain and contain, so its numbers differ by model as well as by mask */

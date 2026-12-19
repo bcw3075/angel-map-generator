@@ -20,6 +20,8 @@ export function stageOf(p, now, { old = false } = {}) {
   if (p.state === "waiting") {
     if (old) return null;
     /* 0.4.1: a flight's close-ups (stairs.mjs) */
+    /* castles part 3, run 2: the roof sheet every roof of a castle is laid from */
+    if (p.part === "roofsheet") return { kind: "active", step: "paint", since: p.at, clock: "server", expect: EXPECT.paint, text: "Google is painting the roof sheet: one plain shingled roof, from which every roof of the castle is laid at no cost" };
     if (p.stairs) return { kind: "active", step: "paint", since: p.at, clock: "server", expect: EXPECT.paint, text: (p.attempt ?? 1) > 1 ? `Google is painting the stairs once more: it went outside their squares (try ${p.attempt})` : "Google is painting the stairs close up, so they line up on both floors" };
     const again = (p.round ?? 1) >= 2;
     return { kind: "active", step: again ? "repaint" : "paint", since: p.at, clock: "server", expect: again ? EXPECT.repaint : EXPECT.paint,
@@ -29,6 +31,7 @@ export function stageOf(p, now, { old = false } = {}) {
   if (p.state !== "done") return null;
   /* 0.9.0 (cheaper painting): a painter benchmark's sample is judged, never laid or checked as a build's (bench.mjs) */
   if (p.bench) return { kind: "done", text: p.check ? "A painter benchmark sample, judged." : "A painter benchmark sample came back." };
+  if (p.part === "roofsheet") return { kind: "done", text: p.reused ? "The roof sheet came from the store; the castle's roofs are laid from it at no cost." : "The roof sheet is painted; the castle's roofs are laid from it at no cost." };
   /* asks from before 0.1.1 carry no round and are never checked */
   if (p.stairs) {
     if (p.placed) return { kind: "done", text: "The stairs are painted on both floors." };
@@ -53,6 +56,8 @@ export function stageOf(p, now, { old = false } = {}) {
 export function doneWords(c) {
   /* castles part 3: a tower set's painting is laid on its other towers too, at no cost; they never wait for a painting of their own */
   if (c.copies) return `${doneWords({ ...c, copies: 0 })} Laid on ${c.copies} matching tower${c.copies > 1 ? "s" : ""} too, at no cost.`;
+  /* castles part 3, run 2: the level's roofs, laid from the roof sheet */
+  if (c.sheetRoofs) return `${doneWords({ ...c, sheetRoofs: 0 })} ${c.sheetRoofs} roof${c.sheetRoofs > 1 ? "s" : ""} laid from the roof sheet at no cost.`;
   if (c.error) return `Painted, but the check failed (${c.error}); the painting is kept.`;
   const major = c.look?.major ?? 0;
   if (c.repaintFailed) return `Done, with a warning: the check wanted a repaint but it couldn't be asked; the first painting is kept.`;

@@ -3,16 +3,17 @@
    with Rhea's key (the key never reaches a browser), writes the picture into the world's folder on the server's disk, and
    hands its path to `answer()`. The painting becomes the floor's background; walls and lights stay as the model made them. */
 import { ID, FLAG } from "./ids.mjs";
-import { requestPaint, upload, levelOf, frameAt } from "./writer.mjs";
+import { requestPaint, requestSheet, sheetScene, upload, levelOf, frameAt } from "./writer.mjs";
 import { padTo, roomAt } from "./place.mjs";
 import { settle } from "./progress.mjs";
 import { paintedDoors } from "./doors.mjs";
 import { requestStairs, afterStairs, layBest, layPhoto, TRIES, spillWords } from "./stairs.mjs";
-import { framed, BLEND, matchTone, roofHome, copyTransform } from "./frame.mjs";
+import { framed, BLEND, matchTone, roofHome, copyTransform, sheetRoofs } from "./frame.mjs";
+import { layRoofs, swatchPlace, sheetFor, sheetOfPlace } from "./roofsheet.mjs";
 /** Castles part 3: the half-width of the blur on the edge of a tower set's laid squares (squares). */
 const LAID_BLUR = 0.12;
 import { YARD } from "./brief.mjs";
-import { modeOf, forBridge, recordDone, tallyOf, tallyWords, answerLeftover, staleAfter, tallyCopies } from "./store.mjs";
+import { modeOf, forBridge, recordDone, tallyOf, tallyWords, answerLeftover, staleAfter, tallyCopies, tallySheet } from "./store.mjs";
 import { containAnswer, lookOfHeld, MASK_MODEL } from "./mask.mjs";
 import { loadCropped, judgePixels, needsRepaint, fixSpots, LIMITS, judgeLook, lookSpots, countPrompt, changedPieces, CHANGE } from "./check.mjs";
 
@@ -35,7 +36,8 @@ export function pending(skip = [], { kinds = ["paint"] } = {}) {
   return { kind: "paint", sceneId: s.id, seq: p.seq, floor: p.floor, src: p.src, prompt: p.prompt, aspect: p.aspect, size: p.size, world: game.world.id, dir,
     grant: liveGrant(), ...(p.look ? { look: p.look, lookSrc: p.lookSrc ?? p.src } : {}), ...(p.batch && !p.mask ? { batch: true } : {}),
     /* 0.9.0 (slice C): bridge 0.15.0 paints a masked fix on the model named, with the mask (white = may change); never batched */
-    ...(p.mask ? { model: p.maskModel ?? MASK_MODEL, mask: p.mask } : {}) };
+    /* castles part 3, run 2: a plain ask's chosen model (`paintModel`) goes as `model` too, the field the masked ask names its model by */
+    ...(p.mask ? { model: p.maskModel ?? MASK_MODEL, mask: p.mask } : p.paintModel ? { model: String(p.paintModel) } : {}) };
 }
 
 /* ---------- a look on its own (0.2.0): the vision model judges a painting already made, without painting (tests, a GM's second opinion) ---------- */
@@ -88,6 +90,8 @@ export async function grantMore() {
     building and a refused repaint became a fresh painting. Exported for the unit test of its arguments (`retryArgs`). */
 export function retryArgs(p) {
   /* 0.9.0 (cheaper painting): and its mode (fresh, sample, practice, batch, bench), so a resend is asked the way its build was */
+  /* castles part 3, run 2: a roof sheet's ask is asked again as itself (the level waiting for it, a hand-made ask's `alone`) */
+  if (p.part === "roofsheet") return { sheet: p.sheet, opts: { floor: p.floor, size: p.size, queue: p.queue ?? null, ...(p.alone ? { alone: true } : {}), ...modeOf(p) } };
   return p.stairs ? { stairs: p.stairs, opts: { size: p.size, queue: p.queue ?? null, attempt: p.attempt ?? 1, best: p.best ?? null, ...modeOf(p) } }
     : { floor: p.floor, opts: { size: p.size, round: p.round ?? 1, first: p.first ?? null, bare: p.bare ?? [], queue: p.queue ?? null, fi: p.fi ?? 0, fix: p.fixAsk ?? null, ...modeOf(p),
       ...(p.bench && p.part ? { only: p.part } : {}) } };   /* a benchmark's ask is one part of a framed floor: the ground or the frame */
@@ -100,7 +104,7 @@ async function resend(scene, p) {
   const now = scene.getFlag(ID, "paint"); if (now?.seq !== p.seq || now.state !== "failed") return false;   /* asked again already, by hand or by the API */
   resent.add(k);
   const a = retryArgs(p);
-  if (a.stairs) await requestStairs(scene, a.stairs, a.opts); else await requestPaint(scene, a.floor, a.opts);
+  if (a.sheet) await requestSheet(scene, a.sheet, a.opts); else if (a.stairs) await requestStairs(scene, a.stairs, a.opts); else await requestPaint(scene, a.floor, a.opts);
   return true;
 }
 /** On the asking GM's page, when the bridge refused for its hourly limit (0.9.0, the castles design: "a build that meets the guard waits
@@ -223,6 +227,10 @@ export function noticePaint(scene, changed) {
         return paintNext(scene).catch(nextFailed);
       });
     });
+  } else if (p.state === "done" && now.part === "roofsheet") {
+    /* castles part 3, run 2: the roof sheet came back: kept on the scene's flag, then the level that waited for it goes on */
+    if (now.by !== game.user.id) return;
+    afterSheet(scene).catch(e => { console.error(`${ID} | the roof sheet`, e); settle(scene, e); ui.notifications.warn(`${scene.name}: the level couldn't be sent to the painter after its roof sheet (${e.message}).`); });
   } else if (p.state === "done" && now.part === "surround") {
     /* 0.7.1: the ground round a framed building came back: kept, then the building in its frame is asked for */
     if (now.by !== game.user.id) return;
@@ -246,7 +254,10 @@ export function noticePaint(scene, changed) {
     /* the floors are painted without their stairs (0.4.1), so a failed flight must still be laid on (0.4.2, code review MG-3): the best
        sheet of its earlier tries (painted and paid for); with none, its first failure is asked once more (not after the 15-minute expiry,
        when no painter is there to answer); failing that, the plain photograph's own stairs mark its squares. Then the next flight. */
-    if (now.stairs && now.by === game.user.id && now.limit !== "hour") stairsFailed(scene, now).then(() => {
+    /* castles part 3, run 2: a roof sheet that failed: the castle's roofs are laid from the swatch's plain photograph instead, and the level
+       goes on (a hand-made sheet's failure is only said) */
+    if (now.part === "roofsheet" && now.by === game.user.id && now.limit !== "hour") { if (!now.alone) sheetFailed(scene, now).catch(e => ui.notifications.warn(`${scene.name}: the level couldn't be sent to the painter after its roof sheet failed (${e.message}).`)); }
+    else if (now.stairs && now.by === game.user.id && now.limit !== "hour") stairsFailed(scene, now).then(() => {
       if (scene.getFlag(ID, "paint")?.state === "waiting") return;   /* asked once more: its answer moves the queue on */
       if (scene.getFlag(ID, "queue")?.by === game.user.id) return paintNext(scene).catch(e => ui.notifications.warn(`${scene.name}: the next stairs couldn't be sent (${e.message}).`));
     });
@@ -358,7 +369,9 @@ export async function afterPaint(scene) {
        chest and a chair, a bedside table twice, whose pixels changed: the count looks at every room piece by piece and names what is gone,
        so when both paintings were counted it decides alone, and the pixel comparison weighs only when it didn't */
     const keepFirst = round >= 2 && p.first?.path && keepsFirst(p.first, { runs: j.runs, score, looked, counted: !!lk?.counted, lost: lost.length }), keep = keepFirst ? p.first.path : path;
-    const check = { ...(fr?.R?.copies?.length ? { copies: fr.R.copies.length } : {}), round, flagged: j.flagged.length, runs: j.runs, allowed: LIMITS.allowed, likeWall: j.likeWall, squares: j.squares, path, kept: keepFirst ? "first" : "this", at: Date.now(),
+    /* castles part 3, run 2: the level's roofs laid from the roof sheet, once its last frame is joined (`roofLay`) */
+    const roofs = fr?.last ? roofLay(st, model, whole) : null;
+    const check = { ...(fr?.R?.copies?.length ? { copies: fr.R.copies.length } : {}), ...(roofs?.list.length ? { sheetRoofs: roofs.list.length } : {}), round, flagged: j.flagged.length, runs: j.runs, allowed: LIMITS.allowed, likeWall: j.likeWall, squares: j.squares, path, kept: keepFirst ? "first" : "this", at: Date.now(),
       spots: j.flagged.slice(0, 40).map(q => [q.x, q.y]), score,
       look: looked ? { major, added: lk.added.map(x => ({ what: x.what, zone: x.zone, area: x.area, furniture: x.furniture, major: x.major, same: x.same, pct: x.pct, ...(x.drift ? { drift: x.drift } : {}), ...(x.piece ? { piece: x.piece, moved: !!x.moved } : {}) })), missing: lk.missing, cost: p.look.cost ?? 0, ...(lk.held ? { held: lk.held } : {}) }
         : { none },
@@ -367,7 +380,7 @@ export async function afterPaint(scene) {
     let joined = null;
     const level = levelOf(scene, p.floor), show = async f => {
       /* castles part 2, slice D: a roof painted for a level nearer it is laid darker by the storeys it lies further down here (frame.mjs `roofHome`) */
-      if (fr) { const home = roofHome(model, whole, fr.R); joined = await joinFrame(scene, model, fr, f, p.seq, { tight: (!!model.site || !!fr.R?.up) && whole.outside === "below", dim: home?.storeys ? { f: home.dim, box: home.here } : null }); const src = `${joined.path}?v=${p.seq}`; await level.update({ background: { ...level.toObject().background, src } }); return; }
+      if (fr) { const home = roofHome(model, whole, fr.R); joined = await joinFrame(scene, model, fr, f, p.seq, { tight: (!!model.site || !!fr.R?.up) && whole.outside === "below", dim: home?.storeys ? { f: home.dim, box: home.here } : null, roofs }); const src = `${joined.path}?v=${p.seq}`; await level.update({ background: { ...level.toObject().background, src } }); return; }
       const src = f === p.path ? `${f}?v=${p.seq}` : f; if (level.background?.src !== src) await level.update({ background: { ...level.toObject().background, src } }); };
     const doors = j.likeWall ? ` ${j.likeWall} door or window square(s) look like solid wall.` : "";
     /* this painting (cropped) goes on the level now, so the map is right whatever happens to a repaint */
@@ -388,6 +401,8 @@ export async function afterPaint(scene) {
     await scene.update({ [`flags.${ID}.paint.check`]: check, [`flags.${ID}.${FLAG}.floors.${p.floor}.check`]: check, [`flags.${ID}.${FLAG}.floors.${p.floor}.painted`]: joined?.path ?? keep, ...(fr ? { [`flags.${ID}.${FLAG}.floors.${p.floor}.frame.painted`]: keep, [`flags.${ID}.${FLAG}.floors.${p.floor}.frame.base`]: joined?.path ?? fr.surround ?? null } : {}) });
     /* castles part 3: the copies of a tower set laid with the master's kept painting, in the scene's tally (no ask, no cost) */
     if (check.copies) tallyCopies(scene, check.copies);
+    /* castles part 3, run 2: and the roofs laid from the roof sheet (no ask, no cost) */
+    if (check.sheetRoofs) tallySheet(scene, check.sheetRoofs);
     /* 0.8.0: a site's next building on this floor is painted now, laid on this join; the doors and the next floor wait for the last one */
     if (fr && !fr.last) {
       try {
@@ -409,6 +424,82 @@ export async function afterPaint(scene) {
     else ui.notifications.info(`${scene.name}: the painting matches the model (${j.runs} doubtful squares, up to ${LIMITS.allowed} allowed).${lookWords}${doors}`);
     return check;
   } finally { checking.delete(k); }
+}
+
+/* ---------- castles part 3, run 2: castle roofs from one painted sheet (roofsheet.mjs) ---------- */
+/** The roofs a level lays from its place's roof sheet at its last frame's join: { src, pad, place, list } (`src` the sheet's painting,
+    or its plain photograph when the sheet failed), or null when the level has none or the sheet isn't on the flag. */
+export function roofLay(st, model, floor) {
+  const list = sheetRoofs(model, floor); if (!list.length) return null;
+  const e = Object.values(st?.sheets ?? {})[0]; if (!e?.photo) return null;
+  return { src: (e.painted ?? e.photo).split("?")[0], pad: e.pad, place: swatchPlace(e.sheet), list, from: e.painted ? "sheet" : "photo" };
+}
+const sheeting = new Set();
+/** On the asking GM's page, when a roof sheet came back: its painting kept on the scene's flag (`sheets.<id>.painted`), then the level that
+    waited for it asked again (it now goes on to its frames); a hand-made sheet (`alone`) only says where it is. */
+export async function afterSheet(scene) {
+  const p = scene.getFlag(ID, "paint"), k = `${scene.id}|${p?.seq}`;
+  if (p?.state !== "done" || p.part !== "roofsheet" || p.by !== game.user.id || sheeting.has(k)) return null;
+  sheeting.add(k);
+  try {
+    const was = scene.getFlag(ID, FLAG)?.sheets?.[p.sheet];
+    if (was?.painted !== p.path) await scene.update({ [`flags.${ID}.${FLAG}.sheets.${p.sheet}.painted`]: p.path, [`flags.${ID}.${FLAG}.sheets.${p.sheet}.key`]: p.key ?? null, [`flags.${ID}.${FLAG}.sheets.${p.sheet}.seq`]: p.seq });
+    const how = p.reused ? "taken from the store" : p.practice ? "a practice stand-in" : "painted";
+    if (p.alone) { ui.notifications.info(`${scene.name}: the roof sheet is ${how}: ${p.path}`); return { path: p.path }; }
+    ui.notifications.info(`${scene.name}: the roof sheet is ${how}; every roof of the castle is laid from it at no cost.`);
+    await requestPaint(scene, p.floor, { size: p.size, queue: p.queue ?? null, ...modeOf(p) });
+    return { path: p.path };
+  } finally { sheeting.delete(k); }
+}
+/** A roof sheet that failed: marked failed (the roofs are laid from its plain photograph), the level asked again. */
+async function sheetFailed(scene, p) {
+  await scene.update({ [`flags.${ID}.${FLAG}.sheets.${p.sheet}.failed`]: String(p.reason ?? "failed").slice(0, 200) });
+  ui.notifications.warn(`${scene.name}: the roof sheet couldn't be painted; the roofs are laid from its plain photograph (api.roof.sheet paints it again).`);
+  return requestPaint(scene, p.floor, { size: p.size, queue: p.queue ?? null, ...modeOf(p) });
+}
+
+/** Castles part 3, run 2 (api.roof.sheet): asks one roof sheet on its own, on the "Roof sheets" scene (writer.mjs `sheetScene`), so the
+    planner can pay for one and judge it before a castle: `means` and `condition` name the sheet (roofsheet.mjs `sheetFor`); `fresh` paints
+    it again in place of the stored one (the only way: a castle's "Paint fresh" never repaints the shared sheet); `size`, `practice`,
+    `batch`, `model` as a build's. Waits for the answer (`wait`, up to 50 minutes) and returns { sheet, scene, path, key, from } (`from`
+    "store", "practice" or "painted"), or the ask's seq without `wait`. */
+export async function roofSheetAlone({ means = "comfortable", condition = "kept", size = null, fresh = false, practice = null, batch = false, model = null, wait = true } = {}) {
+  const sheet = sheetFor(means, condition), scene = await sheetScene(sheet), busy = scene.getFlag(ID, "paint");
+  if (busy?.state === "waiting" && !stale(busy)) throw new Error("A roof sheet is still being painted; wait for it to finish.");
+  const { worldModel } = await import("./store.mjs");
+  const seq = await requestSheet(scene, sheet.id, { size: size ?? game.settings.get(ID, "paintSize"), fresh, practice, batch, model: model ?? worldModel(), alone: true });
+  if (!wait) return { sheet: sheet.id, scene: scene.id, seq };
+  const t0 = Date.now();
+  for (;;) {
+    const p = scene.getFlag(ID, "paint");
+    if (p?.seq === seq && p.state === "failed" && p.limit !== "hour") throw new Error(`The roof sheet failed: ${p.reason ?? "no picture"}`);
+    const e = scene.getFlag(ID, FLAG)?.sheets?.[sheet.id];
+    if (p?.seq === seq && p.state === "done" && e?.painted === p.path) return { sheet: sheet.id, scene: scene.id, path: p.path, key: p.key ?? null, from: p.reused ? "store" : p.practice ? "practice" : "painted", cost: p.cost ?? 0, model: p.model ?? "" };
+    if (Date.now() - t0 > 50 * 60e3) throw new Error("No roof sheet came back in 50 minutes.");
+    await new Promise(r => setTimeout(r, 1000));
+  }
+}
+
+/** Castles part 3, run 2 (api.roof.mock): a castle scene's levels with their roofs laid from a sheet picture, without a paid painting:
+    `src` a picture of the swatch's map (16 by 14 squares, no padding; by default the scene's own sheet, painted or its photograph), laid
+    on each level's current picture (its painting, else its photograph). Uploads each and returns { <floor>: path }; `show` also puts it on
+    the level. */
+export async function roofMock(sceneOrId, { src = null, show = false } = {}) {
+  const scene = typeof sceneOrId === "string" ? game.scenes.get(sceneOrId) : sceneOrId, st = scene?.getFlag(ID, FLAG), model = st?.model, sh = sheetOfPlace(model);
+  if (!sh) throw new Error("That scene's roofs aren't laid from a roof sheet (only a castle's are).");
+  const e = st.sheets?.[sh.id], from = src ?? e?.painted ?? e?.photo; if (!from) throw new Error("That scene has no roof sheet picture: give one as `src`.");
+  const { canvas: sheet } = await loadCropped(from.split("?")[0], swatchPlace(sh), src ? null : e.pad), out = {};
+  const load = u => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = () => no(new Error(`The picture ${u} couldn't be loaded.`)); i.src = u; });
+  for (const f of model.floors) {
+    const list = sheetRoofs(model, f); if (!list.length) continue;
+    const base = await load(String(st.floors?.[f.id]?.painted ?? st.floors?.[f.id]?.mapPhoto ?? st.floors?.[f.id]?.photo).split("?")[0]);
+    const c = document.createElement("canvas"); c.width = base.width; c.height = base.height; const g = c.getContext("2d"); g.drawImage(base, 0, 0);
+    layRoofs(g, c.width / model.cols, sheet, list, (w, h) => { const q = document.createElement("canvas"); q.width = w; q.height = h; return q; });
+    const blob = await new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error("The browser couldn't make the picture.")), "image/jpeg", 0.92));
+    out[f.id] = await upload(blob, `${scene.id}-${f.id}-roofmock-${Date.now().toString(36)}.jpg`);
+    if (show) { const level = levelOf(scene, f.id); await level.update({ background: { ...level.toObject().background, src: out[f.id] } }); }
+  }
+  return out;
 }
 
 /* ---------- 0.7.1: the framed painting (frame.mjs) ---------- */
@@ -434,7 +525,7 @@ export async function afterSurround(scene) {
 
 /** Lays a framed building's painting (`src`, cropped to the frame) on the ground round it, at the frame's exact squares, its edges blended
     into the ground over BLEND squares (none along the map's own edge). Uploads it; returns `{ canvas, path }`. */
-export async function joinFrame(scene, model, fr, src, seq, { tight = false, dim = null } = {}) {
+export async function joinFrame(scene, model, fr, src, seq, { tight = false, dim = null, roofs = null } = {}) {
   const load = u => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = () => no(new Error(`The picture ${u} couldn't be loaded.`)); i.src = u; });
   if (!fr.surround) throw new Error("The ground round the building isn't painted yet.");
   const [ground, inner] = await Promise.all([load(fr.surround), load(src)]);
@@ -493,6 +584,12 @@ export async function joinFrame(scene, model, fr, src, seq, { tight = false, dim
   /* castles part 2, slice D (a roof painted once): the darkening by storeys below, laid here instead of asked of the painter: the roof's own
      box multiplied by `dim.f` (frame.mjs `ROOF_DIM` a storey), its sharp edge the eaves; the ground round it stays the ground's */
   if (dim?.f < 1 && dim.box) { const v = Math.round(255 * dim.f); g.save(); g.globalCompositeOperation = "multiply"; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(dim.box.x * s, dim.box.y * s, dim.box.w * s, dim.box.h * s); g.restore(); }
+  /* castles part 3, run 2 (castle roofs from one painted sheet): the level's roofs laid from the sheet at the level's own scale, each darkened
+     by its storeys below (roofsheet.mjs `layRoofs`); a sheet that can't be loaded leaves them the ground's, and says so */
+  if (roofs?.list.length) {
+    try { const { canvas: sh } = await loadCropped(roofs.src, roofs.place, roofs.pad); layRoofs(g, s, sh, roofs.list, (w, h) => { const q = document.createElement("canvas"); q.width = w; q.height = h; return q; }); }
+    catch (e) { console.warn(`${ID} | the roof sheet`, e); ui.notifications.warn(`${scene.name}: the roofs couldn't be laid from the roof sheet (${e.message}).`); }
+  }
   const blob = await new Promise((ok, no) => c.toBlob(bl => bl ? ok(bl) : no(new Error("The browser couldn't make the picture.")), "image/jpeg", 0.92));
   return { canvas: c, path: await upload(blob, `${scene.id}-framed-${seq}-${Date.now().toString(36)}.jpg`) };
 }
@@ -579,6 +676,8 @@ export async function checkLeftovers() {
     }
     /* 0.7.1 (review): the ground round a framed building that came back while away: kept, and the building asked for */
     if (p?.state === "done" && p.part === "surround" && p.by === game.user.id && !s.getFlag(ID, FLAG)?.floors?.[p.floor]?.frame?.surround) await afterSurround(s).catch(e => console.warn(`${ID} | the ground round the building`, e));
+    /* castles part 3, run 2: a roof sheet that came back while away: kept, and its level goes on */
+    if (p?.state === "done" && p.part === "roofsheet" && p.by === game.user.id && !s.getFlag(ID, FLAG)?.sheets?.[p.sheet]?.painted) await afterSheet(s).catch(e => console.warn(`${ID} | the roof sheet`, e));
     if (p?.state === "done" && p.round != null && !p.check && p.by === game.user.id) await afterPaint(s).catch(e => console.warn(`${ID} | check after painting`, e));
     /* 0.4.1: a flight's close-ups that came back while away are laid on the floors now, and the next flight sent */
     if (p?.state === "done" && p.stairs && !p.placed && p.by === game.user.id) await afterStairs(s).then(r => r && !r.again && paintNext(s)).catch(e => console.warn(`${ID} | the stairs`, e));
