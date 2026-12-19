@@ -18,6 +18,7 @@ Furniture in a fight: tall pieces block movement and sight, low pieces are diffi
 - **Fable review 1 (0.8.0):** the new kinds' roles: shaft, privy and bell post block; axle, grave and sluice are difficult ground.
 - **Fable review 2 (0.8.0):** a hen coop blocks; a pigsty's low fence and mud are difficult ground.
 
+- **Castles part 2, slice B:** the bigger castle's new kinds: a garderobe, a bakehouse oven, a pell and an archery butt block; a hall's table bench, the keep's well and a dog pen slow.
 ## How it works
 - `ROLES` gives each catalogue kind "block", "slow" or nothing (a kind it doesn't name blocks when the catalogue calls it tall); `fightOf(piece)` its part: `role`, `moves` (does it stop movement), `sight` ("limited", "normal" or none), `cover` ("standard", "lesser" or none) and `shape` (the footprint, or a tree's trunk at its crown's centre; `round` for barrels, stumps, shrubs, trunks).
 - `ring(shape)` is four wall runs round a rectangle or eight round a round piece. `furnitureWalls(floor, at)` writes them: a block's ring stops movement (unless thin) with limited sight and light; a low piece's ring blocks nothing at all. Every ring that gives cover carries PF2e Visioner's wall flag `coverOverride` (Visioner applies a wall's override whenever the line between the two creatures' centres crosses it, whether or not the wall blocks anything: read in its cover detector's wall-override check, 8.15.7). Flagged `part: "furniture"`, `piece` and `role`.

@@ -138,6 +138,7 @@ export function drawTop(p, g, W, H, n, extra = {}) {
     case "pen": { rect(0, 0, W, H, "#6a5440"); const t = n * 0.12, c2 = shade(col, 1.1); rect(0, 0, W, t, c2); rect(0, H - t, W, t, c2); rect(0, 0, t, H, c2); rect(W - t, 0, t, H, c2); break; }
     case "fence": { rect(0, 0, W, H, shade(col, 0.8)); for (let x = 0; x < W; x += n * 0.25) rect(x, 0, n * 0.1, H, shade(col, 1.15)); break; }
     case "rug": { rect(0, 0, W, H, col); const b = n * 0.15; g.strokeStyle = "#d9b26a"; g.lineWidth = n * 0.05; g.strokeRect(b, b, W - 2 * b, H - 2 * b); g.strokeRect(b * 2, b * 2, W - 4 * b, H - 4 * b); break; }
+    case "dais": { rect(0, 0, W, H, shade(col, 1.08)); const e = n * 0.12; rect(0, H - e, W, e, shade(col, 0.75)); rect(W - e, 0, e, H, shade(col, 0.75)); break; }   /* castles part 2 (slice B): a stone step up, its edge shadowed */
     case "pegs": { rect(0, 0, W, H, "#5e4128"); for (let i = 0; i < 3; i++) disc(W / 2, H * (i + 0.5) / 3, n * 0.16, ["#4f5a3a", "#6a3a32", "#3d4a5a"][i]); break; }
     case "candle": { g.clearRect(0, 0, W, H); disc(W / 2, H / 2, W / 2, "#efe6cf"); disc(W / 2, H / 2, W * 0.18, "#ffcf60"); break; }
     case "stairs": {

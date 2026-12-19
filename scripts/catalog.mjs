@@ -112,7 +112,17 @@ export const KINDS = {
   straw:     { tall: false, flat: true, shape: "straw", plural: "straw pallets" },
   ring:      { tall: false, hung: true, shape: "ring", plural: "wall rings" },
   /* Fable review 24 (A1-5): a lantern hung on an iron bracket on the wall (the guard's in the cells), drawn as one, not as clothes pegs */
-  lantern:   { tall: false, hung: true, shape: "lantern", plural: "hanging lanterns" }
+  lantern:   { tall: false, hung: true, shape: "lantern", plural: "hanging lanterns" },
+  /* castles part 2 (slice B): a hall's dais (a step up a token stands on), the keep's well and garderobes, a bakehouse's ovens, the kennels'
+     pens, and the great castle's drill yard: pells and archery butts */
+  tablebench:{ tall: false, shape: "bench", plural: "benches" },   /* a long bench at a hall's table: sat on from its ends and its outer side, no floor of its own kept */
+  dais:      { tall: false, flat: true, walk: true, shape: "dais", plural: "daises" },
+  wellhead:  { tall: false, shape: "well", round: true, plural: "wells" },
+  garderobe: { tall: true,  use: "front", clear: 1, shape: "privy", plural: "garderobes" },
+  oven:      { tall: true,  use: "front", clear: 1, shape: "hearth", plural: "ovens" },
+  kennel:    { tall: false, use: "front", clear: 1, shape: "pen", plural: "dog pens" },
+  pell:      { tall: true,  shape: "pillar", round: true, outside: true, plural: "pells" },
+  butt:      { tall: true,  use: "front", clear: 1, shape: "hay", outside: true, plural: "archery butts" }
 };
 
 /** The catalogue entry of a piece (an unknown kind is a plain low box). */

@@ -527,7 +527,7 @@ export function openFloors(shell, brief, open, { reserved = [], rand, keep = fal
   const U = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
   const inU = ([x, y]) => inRect(U, x, y), blocked = blockedOn(ground, reserved), wheelWalls = brief.kind === "mill" && brief.power !== "wind";
   /* castles part 2 (slice A): a castle's keep is a storey taller, with cells under it and one spiral stair the whole height */
-  if (keep) return keepFloors(shell, brief, open, U, { reserved, rand, blocked });
+  if (keep) return keepFloors(shell, brief, open, U, { reserved, rand, blocked, keep: typeof keep === "string" ? keep : "small" });
   /* every flight along an outside wall of the area `room` (a ground room, or U itself), its squares and foot in that room and unblocked */
   const along = (room, avoid, wins) => {
     const out = [];
@@ -629,7 +629,7 @@ export function spiralStair(S, ids, { id = "stair-spiral", turret = false } = {}
     wall onto the wall walk, and the captain's room beside it; the open roof at 30 ft (`fourth`); the cells below (`cellar`). One spiral
     stair in a corner of the guardroom serves them all, the same squares on every floor; no slit in the two wall stretches it stands
     against. Throws in plain words when no corner takes the stair. */
-function keepFloors(shell, brief, open, U, { reserved, rand, blocked }) {
+function keepFloors(shell, brief, open, U, { reserved, rand, blocked, keep = "small" }) {
   const ground = shell.floors[0], from = ground.rooms.filter(r => open.from.includes(r.purpose)), wins = windowSquares(ground);
   /* the stair: a corner of a room it may leave from, its squares and the two before its open side clear of doors and the hearth's wall;
      a corner with no slit behind it first */
@@ -647,13 +647,19 @@ function keepFloors(shell, brief, open, U, { reserved, rand, blocked }) {
   if (!S) throw new Error(`This ${brief.size} keep has no corner for its spiral stair; try another layout number.`);
   const room = (id, purpose, R, extra = {}) => ({ id, purpose, zone: ROOMS[purpose].zone, label: ROOMS[purpose].label, ...R, floor: ROOMS[purpose].floor, ...extra });
   const level = (id, rooms) => ({ id, name: FLOOR_NAMES[id], elev: ELEV[id], height: 10, outside: "below", rooms, walls: wallsOf(rooms), openings: [], pieces: [], lights: [] });
-  const u1 = level("upper", [room("upper-bunkroom", "bunkroom", U, { kit: "garrison" })]), t1 = watchFloor(U, S, room, level, KEEP_TOP.small), f4 = level("fourth", [room("fourth-rooftop", "rooftop", U, { kit: "keeproof" })]);
+  /* castles part 2 (slice B): a bigger castle's keep (`keep` "medium" or "large"): its first storey the lord's hall-chamber on the stair's
+     side with his guard's bunk room (and the great castle's solar) beside it; at the walk's level the watch room with the lord's chamber
+     (and the captain's room) beside it; more cells below */
+  const big = KEEP_TOP[keep] && keep !== "small";
+  const u1 = big ? sideFloor("upper", U, S, room, level, KEEP_UP[keep](U)) : level("upper", [room("upper-bunkroom", "bunkroom", U, { kit: "garrison" })]);
+  const t1 = big ? sideFloor("top", U, S, room, level, { main: { ...WATCH, kit: "castlewatch" }, side: KEEP_TOP[keep], widths: keep === "large" ? [U.w - 7, U.w - 6, U.w - 8] : [U.w - 6, U.w - 5, U.w - 7], walk: true }) : watchFloor(U, S, room, level, KEEP_TOP.small);
+  const f4 = level("fourth", [room("fourth-rooftop", "rooftop", U, { kit: "keeproof" })]);
   for (const w of f4.walls) w.kind = "parapet";
   /* arrow slits on the enclosed storeys (a tower's), none against the stair or on a door's edge */
   const on = new Set(spiralSquares(S).map(p => k2(...p))), behind = o => o.kind === "window" && doorSquares(o).some(k => on.has(k));
   for (const L of [u1, t1]) { const doors = L.openings.map(o => `${o.a}|${o.b}`); L.openings.push(...slitsOf(U, reserved.filter(z => z.room)).filter(o => !doors.includes(`${o.a}|${o.b}`))); }
   for (const L of [ground, u1, t1]) L.openings = L.openings.filter(o => !behind(o));
-  const cellar = cellsFloor(U, S);
+  const cellar = big ? cellBlock(U, S, keep === "large" ? 6 : 4) : cellsFloor(U, S);
   const { stairs, pieces } = spiralStair(S, ["cellar", "ground", "upper", "top", "fourth"], { turret: true });
   for (const L of [cellar, ground, u1, t1, f4]) L.pieces.push(pieces[L.id]);
   shell.stairs = stairs;
@@ -667,33 +673,54 @@ function keepFloors(shell, brief, open, U, { reserved, rand, blocked }) {
     it needs (about half the keep), and a room asks for its depth (`d`: the captain's room seven squares, the watch's arms store behind it),
     so no room is a corridor. `side`: [{ id, purpose, kit, label, d }]. */
 function watchFloor(U, S, room, level, side = KEEP_TOP.small) {
+  return sideFloor("top", U, S, room, level, { main: WATCH, side, walk: true });
+}
+/** The watch room (watchFloor's main room). */
+const WATCH = { id: "top-watch", purpose: "watchroom", kit: "watchroom" };
+/** A keep's storey split as watchFloor's (castles part 2, slice B: the first storey of a bigger keep too): the `main` room ({ id, purpose,
+    kit, label }) on the spiral's side the whole depth, its width the first of `widths` that fits (half the keep first, then a square either
+    way, the side at least five, when none is given); the rooms of `side` beside it from the front back, each opening into it; with `walk`
+    the main room's stout door through the back wall onto the wall walk. */
+function sideFloor(id, U, S, room, level, { main, side, widths, walk = false }) {
   const west = S.x === U.x, clear = new Set([...spiralSquares(S), ...spiralFront(S)].map(p => k2(...p)));
   const near = m => (p, q) => Math.abs(p + 0.5 - m) - Math.abs(q + 0.5 - m) || p - q;
   /* the watch room's width: half the keep first, then a square either way; the side at least five */
-  const half = Math.ceil(U.w / 2), tries = [half, half - 1, half + 1, half - 2, half + 2].filter(w => w >= 5 && U.w - w >= 5);
+  const half = Math.ceil(U.w / 2), tries = widths ?? [half, half - 1, half + 1, half - 2, half + 2].filter(w => w >= 5 && U.w - w >= 5);
   for (const Ww of tries) {
     const d = U.w - Ww, Wr = west ? { x: U.x, y: U.y, w: Ww, h: U.h } : { x: U.x + d, y: U.y, w: Ww, h: U.h }, sx = west ? U.x + Ww : U.x, l = west ? sx : sx + d;
-    if (Math.max(Wr.w, Wr.h) / Math.min(Wr.w, Wr.h) > ROOMS.watchroom.long) continue;
+    if (Ww < 4 || d < 5 || Math.max(Wr.w, Wr.h) / Math.min(Wr.w, Wr.h) > (ROOMS[main.purpose].long ?? 2) + 1e-9) continue;
     /* the side's rooms from the front (the bottom) back; one that would leave the next under three deep takes the rest */
     const rs = []; let y1 = U.y + U.h;
     for (const [k, e] of side.entries()) {
       const last = k === side.length - 1 || y1 - (e.d ?? 99) - U.y < 3, h = last ? y1 - U.y : e.d;
       rs.push({ ...e, x: sx, y: y1 - h, w: d, h }); y1 -= h; if (last) break;
     }
-    if (rs.some(r => r.purpose !== "store" && Math.max(r.w, r.h) / Math.min(r.w, r.h) > 2.75)) continue;
+    if (rs.some(r => r.purpose !== "store" && Math.max(r.w, r.h) / Math.min(r.w, r.h) > (r.kit === "captain" ? 2.75 : Math.max(2.75, ROOMS[r.purpose].long ?? 2)))) continue;
     const doors = rs.map(r => [...Array(r.h)].map((_, i) => r.y + i).filter(t => (r.h < 3 || (t > r.y && t < r.y + r.h - 1)) && !doorSquares(unit("v", l, t)).some(k => clear.has(k))).sort(near(r.y + r.h / 2)));
     const ns = [...Array(Wr.w - 2)].map((_, i) => Wr.x + 1 + i).filter(t => !doorSquares(unit("h", U.y, t)).some(k => clear.has(k))).sort(near(Wr.x + Wr.w / 2));
-    if (doors.some(ts => !ts.length) || !ns.length) continue;
-    const L = level("top", [room("top-watch", "watchroom", Wr, { kit: "watchroom" }), ...rs.map(r => ({ id: r.id, purpose: r.purpose, ...(r.kit ? { kit: r.kit } : {}), zone: ROOMS[r.purpose].zone, label: r.label, x: r.x, y: r.y, w: r.w, h: r.h, floor: "planks" }))]);
-    rs.forEach((r, k) => L.openings.push({ kind: "door", ...unit("v", l, doors[k][0]), label: `the door between the watch room and ${r.label}` }));
-    L.openings.push({ kind: "door", ...unit("h", U.y, ns[0]), walk: true, label: "the watch room's stout iron-bound door out onto the wall walk" });
+    if (doors.some(ts => !ts.length) || (walk && !ns.length)) continue;
+    const mainR = room(main.id, main.purpose, Wr, { ...(main.kit ? { kit: main.kit } : {}), ...(main.label ? { label: main.label } : {}) }), mainWord = (main.label ?? ROOMS[main.purpose].label).replace(/^the /, "");
+    const L = level(id, [mainR, ...rs.map(r => ({ id: r.id, purpose: r.purpose, ...(r.kit ? { kit: r.kit } : {}), zone: ROOMS[r.purpose].zone, label: r.label, x: r.x, y: r.y, w: r.w, h: r.h, floor: "planks" }))]);
+    rs.forEach((r, k) => L.openings.push({ kind: "door", ...unit("v", l, doors[k][0]), label: `the door between the ${mainWord} and ${r.label}` }));
+    if (walk) L.openings.push({ kind: "door", ...unit("h", U.y, ns[0]), walk: true, label: "the watch room's stout iron-bound door out onto the wall walk" });
     return L;
   }
-  throw new Error("This keep is too narrow for a watch room and the captain's room at the wall walk's level; try another layout number.");
+  throw new Error(`This keep is too narrow for ${main.label ?? ROOMS[main.purpose].label} and the rooms beside it; try another layout number.`);
 }
 /** The rooms beside the watch room at the walk's level, from the front back (watchFloor `side`). */
 export const KEEP_TOP = {
-  small: [{ id: "top-captain", purpose: "bedroom", kit: "captain", label: "the captain's room", d: 7 }, { id: "top-armstore", purpose: "store", kit: "watchstore", label: "the watch's arms store" }]
+  small: [{ id: "top-captain", purpose: "bedroom", kit: "captain", label: "the captain's room", d: 7 }, { id: "top-armstore", purpose: "store", kit: "watchstore", label: "the watch's arms store" }],
+  /* castles part 2 (slice B): the lord's chamber at the front; at medium his wardrobe behind it, at large the captain's room */
+  medium: [{ id: "top-lord", purpose: "bedroom", kit: "lordchamber", label: "the lord's chamber", d: 7 }, { id: "top-wardrobe", purpose: "store", kit: "linenstore", label: "the lord's wardrobe" }],
+  large: [{ id: "top-lord", purpose: "bedroom", kit: "lordchamber", label: "the lord's chamber", d: 7 }, { id: "top-captain", purpose: "bedroom", kit: "castlecaptain", label: "the captain's room" }]
+};
+/** A bigger keep's first storey (castles part 2, slice B): the lord's hall-chamber on the stair's side, half the keep; beside it the bunk
+    room of the lord's guard (at large, the solar in front of it). */
+const HALLCHAMBER = { id: "upper-hallchamber", purpose: "greathall", kit: "hallchamber", label: "the lord's hall-chamber" };
+const GUARD = { id: "upper-guard", purpose: "bunkroom", kit: "lordguard", label: "the bunk room of the lord's guard" };
+export const KEEP_UP = {
+  medium: U => ({ main: HALLCHAMBER, side: [GUARD], widths: [Math.ceil(U.w / 2), Math.floor(U.w / 2), Math.ceil(U.w / 2) + 1] }),
+  large: U => ({ main: HALLCHAMBER, side: [{ id: "upper-solar", purpose: "parlour", kit: "solar", label: "the solar", d: Math.floor(U.h / 2) - 2 }, GUARD], widths: [Math.ceil(U.w / 2), Math.floor(U.w / 2), Math.ceil(U.w / 2) + 1] })
 };
 
 /** The cells under the keep (design doc "Castles, part 2", the cells): the spiral comes down into a guard passage along the wall its corner
@@ -717,6 +744,32 @@ function cellsFloor(U, S, n = CELLS) {
   }
   rooms.push({ id: "cellar-strongroom", purpose: "cellar", kit: "strongroom", zone: "service", label: "the strongroom", ...R(L - SW, 0, SW, SD), floor: "stone" });
   openings.push({ kind: "door", ...lineV(L - SW, 1), locked: true, label: "the strongroom's solid iron-bound door, locked" });
+  return { id: "cellar", name: FLOOR_NAMES.cellar, elev: ELEV.cellar, height: 10, outside: "earth", rooms, walls: wallsOf(rooms), openings, pieces: [], lights: [] };
+}
+
+/** The cells under a bigger castle's keep (castles part 2, slice B; design doc "Castles, part 2", the cells: four at medium, six at large,
+    in two facing rows, never chained): the spiral comes down into the guard room across the keep's front (the guard's table, lantern and
+    keys); from it a barred gate, kept locked, opens into the cell passage down the middle, two squares wide, the cells facing each other
+    across it, each by its own barred door; the strongroom at the passage's far end behind a solid locked door. The guard at the gate sees
+    every cell door down the passage. Earth everywhere else. */
+function cellBlock(U, S, n) {
+  const west = S.x === U.x, south = S.y !== U.y, L = U.w, GD = 3, k = Math.ceil(n / 2), SD = Math.min(4, U.h - GD - 2 * k), c = Math.floor(L / 2) - 1;
+  if (SD < 3 || c < 2) throw new Error("This keep is too small for its cells; try another layout number.");
+  const R = (u, v, w, h) => ({ x: west ? U.x + u : U.x + U.w - u - w, y: south ? U.y + U.h - v - h : U.y + v, w, h });
+  const lineH = (v, u) => unit("h", south ? U.y + U.h - v : U.y + v, west ? U.x + u : U.x + U.w - u - 1);
+  const lineV = (u, v) => unit("v", west ? U.x + u : U.x + U.w - u, south ? U.y + U.h - v - 1 : U.y + v);
+  const ORD = ["first", "second", "third", "fourth", "fifth", "sixth"];
+  const rooms = [{ id: "cellar-guard", purpose: "corridor", kit: "cellguard", zone: "corridor", label: "the guard room at the foot of the stair", ...R(0, 0, L, GD), floor: "stone" },
+    { id: "cellar-passage", purpose: "corridor", kit: "cellpassage", zone: "corridor", label: "the cell passage", ...R(c, GD, 2, 2 * k), floor: "stone" }], openings = [];
+  for (const kk of [0, 1]) openings.push({ kind: "door", ...lineH(GD, c + kk), bars: true, locked: true, pair: "cell-gate", label: "the barred iron gate of the cell passage, locked" });
+  for (let i = 0; i < n; i++) {
+    const row = i % 2, j = Math.floor(i / 2), v = GD + 2 * j, u = row ? c + 2 : c - 2;
+    rooms.push({ id: `cellar-cell-${i + 1}`, purpose: "cell", kit: "cell", zone: "private", label: `the ${ORD[i]} cell`, ...R(u, v, 2, 2), floor: "stone" });
+    /* (the first row's doors a square in from the gate, the rest at their cells' near square: no two doors open into one square) */
+    openings.push({ kind: "door", ...lineV(row ? c + 2 : c, v + (j === 0 ? 1 : 0)), bars: true, locked: true, label: `the barred iron door of the ${ORD[i]} cell, locked` });
+  }
+  rooms.push({ id: "cellar-strongroom", purpose: "cellar", kit: "strongroom", zone: "service", label: "the strongroom", ...R(c - 1, GD + 2 * k, 4, SD), floor: "stone" });
+  openings.push({ kind: "door", ...lineH(GD + 2 * k, c), locked: true, label: "the strongroom's solid iron-bound door, locked" });
   return { id: "cellar", name: FLOOR_NAMES.cellar, elev: ELEV.cellar, height: 10, outside: "earth", rooms, walls: wallsOf(rooms), openings, pieces: [], lights: [] };
 }
 

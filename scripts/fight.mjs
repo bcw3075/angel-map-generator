@@ -26,7 +26,10 @@ export const ROLES = {
   /* 0.8.0 (Fable review 1): a mill's drive, a site's privy, a temple's graves and bell post, a race's sluice */
   shaft: "block", axle: "slow", privy: "block", grave: "slow", bellpost: "block", alarmbell: "block", sluice: "slow",
   /* Fable review 2: a hen coop is a hut to climb round; a sty's low fence and mud are climbed through */
-  coop: "block", sty: "slow"
+  coop: "block", sty: "slow",
+  /* castles part 2 (slice B): a garderobe's closet, a bakehouse oven, a pell and an archery butt stand tall; a hall's bench, the keep's
+     well and a dog pen's low wall are climbed over */
+  garderobe: "block", oven: "block", pell: "block", butt: "block", tablebench: "slow", wellhead: "slow", kennel: "slow"
 };
 /* low pieces whose cover is lesser whatever their size: a loose heap of rubble (design doc, "Any kind of place", Angel's rules calls) */
 const LESSER = new Set(["rubble"]);

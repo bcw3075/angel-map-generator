@@ -72,6 +72,9 @@ export const ROOMS = {
   /* castles part 2 (slice A): the keep's watch room at the wall walk's level, and a barred cell under it (two squares by two: `small`) */
   watchroom:  { zone: "public", floor: "planks", windows: 2, long: 2.5, label: "the watch room" },
   cell:       { zone: "private", floor: "stone", windows: 0, small: true, dead: true, label: "a cell" },
+  /* castles part 2 (slice B): a castle's bakehouse and kennels (site.mjs outbuildings) */
+  bakehouse:  { zone: "public", floor: "stone", windows: 0, label: "the bakehouse" },
+  kennels:    { zone: "public", floor: "earth", windows: 0, label: "the kennels" },
   millroom:   { zone: "public", area: [42, 64], min: 6, floor: "planks", windows: 3, minWindows: 3, label: "the meal floor" },   /* Fable review 2: a mill works by daylight (no flame near flour dust): two or three windows a floor */
   stonefloor: { zone: "public", floor: "planks", windows: 3, minWindows: 3, label: "the stone floor" },
   binfloor:   { zone: "public", floor: "planks", windows: 3, minWindows: 3, label: "the bin floor" },
@@ -190,18 +193,48 @@ export const BUILDINGS = {
     label: "Farm (farmhouse, barn and yard)", site: true, words: { humble: "humble farm", comfortable: "prosperous farm", grand: "wealthy farmstead" },
     rooms: { small: "a small farmhouse and a barn", medium: "a farmhouse, a barn with a hayloft and a tool shed", large: "a large farmhouse, a big barn with a hayloft, a tool shed and a granary" }
   },
-  /* 0.9.0 (castle.mjs): a site inside a curtain wall with a gate and a wall walk; `castle` marks it. Only the fort (small) is built yet:
-     a bigger size asked for is built as the fort, and the dialog says so. A ruined castle waits for its breaches (built as abandoned) */
+  /* 0.9.0 (castle.mjs): a site inside a curtain wall with a gate and a wall walk; `castle` marks it. A ruined castle waits for its
+     breaches (built as abandoned) */
+  /* castles part 2 (slice B): the medium castle and the great castle, laid out by the same routine as the fort (castle.mjs) */
   castle: {
-    label: "Castle (a fort: keep, curtain wall, gate, wall walk)", castle: true, upper: [2, 2], cellar: false,
+    label: "Castle (keep, curtain wall, gate, wall walk; small a fort, medium a castle, large a great castle)", castle: true, faith: true, upper: [2, 2], cellar: false,
     words: { humble: "rough stone border fort", comfortable: "stone fort", grand: "strong stone fort of dressed stone" },
-    rooms: { small: "a fort: a keep, a stable and a storehouse in a walled ward with a gate, a well, and a wall walk reached by stone steps" }
+    /* (the medium and large words: `CASTLE_WORDS`, a castle of that size is no fort) */
+    rooms: { small: "a fort: a keep, a stable and a storehouse in a walled ward with a gate, a well, and a wall walk reached by stone steps",
+      medium: "a castle: a keep (guardroom, armoury, store and well; the lord's hall-chamber, guard and chamber above; cells below), a great hall with its kitchen, a chapel, a barracks, a smithy, a storehouse and a stable in a walled ward with a gate, a well, and a wall walk reached by stone steps",
+      large: "a great castle: a bigger keep (two stores, a solar, the captain's room, six cells), a great hall with its screens passage, buttery, pantry and kitchen, a chapel, a big barracks, a smithy, a storehouse, a granary, a bakehouse, kennels, a stable and a drill yard in a walled ward with a gate, a well, and a wall walk reached by two stone stairs" }
   },
   /* 0.7.0 (crypt.mjs): underground; its own layout, not strips. `crypt` marks it; `rooms` says what each size holds, for "describe it" */
   crypt: {
     label: "Crypt", crypt: true, words: CRYPT_WORDS,
     rooms: { small: "a burial passage, two burial chambers and a burial hall", medium: "a burial passage, four burial chambers and a burial hall", large: "two burial passages, seven burial chambers (one under the hall) and a great burial hall" }
   }
+};
+/* castles part 2 (slice B): kinds a castle builds that a GM never picks alone (kept out of the dialog and "describe it"): the hall, laid out
+   on one axis by `hallLayout`, its kitchen at the low end. `entry`, `serve` and the strips' rooms as a building kind's */
+export const HIDDEN = {
+  hall: {
+    label: "Hall (a castle's great hall)", hidden: true, upper: [0, 0], cellar: false, layout: "hall", entry: { medium: "greathall", large: "corridor" }, serve: "greathall",
+    /* the hall's fire on its long front wall (its back is the curtain's), the kitchen's on its end wall (its front holds its door to the ward) */
+    fireSide: { greathall: ["s"], kitchen: ["w", "e"] }, backFrom: ["s"],
+    words: { humble: "castle hall of rough stone", comfortable: "castle's great hall", grand: "castle's great hall of dressed stone" },
+    sizes: {
+      medium: { front: [{ purpose: "greathall", kit: "castlehall", area: [72, 88] }, { purpose: "kitchen", kit: "castlekitchen", area: [25, 30] }], back: [{ purpose: "store", kit: "pantry", label: "the pantry", area: [14, 16] }] },
+      large: { front: [{ purpose: "greathall", kit: "castlehall", area: [88, 104] }, { purpose: "corridor", label: "the screens passage", area: [16, 16] }, { purpose: "corridor", label: "the passage to the kitchen", area: [8, 8] }, { purpose: "kitchen", kit: "castlekitchen", area: [44, 52] }],
+        back: [{ purpose: "store", kit: "buttery", label: "the buttery", area: [12, 12] }, { purpose: "store", kit: "pantry", label: "the pantry", area: [12, 12] }] }
+    }
+  }
+};
+/** A kind's table entry, a hidden one's too. */
+export const kindDef = k => BUILDINGS[k] ?? HIDDEN[k];
+/** A castle's name words by size (castles part 2, slice B): the small one is the fort. */
+export const CASTLE_WORDS = { small: null, medium: { humble: "rough stone castle", comfortable: "stone castle", grand: "strong castle of dressed stone" }, large: { humble: "great rough stone castle", comfortable: "great stone castle", grand: "great castle of dressed stone" } };
+/* the keep of a bigger castle (castles part 2, slice B; design doc "Castles, part 2", the keep): about 10 by 10 at medium, 12 by 12 at
+   large: the guardroom across the front (its one door), the armoury and the keep's store with its well behind; the great castle's keep a
+   second store. The small fort's keep is the large guard tower, as it was */
+export const KEEPS = {
+  medium: { front: [{ purpose: "guardroom", area: [48, 54] }], back: [{ purpose: "store", kit: "armoury", label: "the armoury", area: [23, 27] }, { purpose: "store", kit: "keepstore", label: "the keep's store", area: [23, 27] }] },
+  large: { front: [{ purpose: "guardroom", area: [68, 76] }], back: [{ purpose: "store", kit: "armoury", label: "the armoury", area: [22, 26] }, { purpose: "store", kit: "keepstore", label: "the keep's store", area: [22, 26] }, { purpose: "store", kit: "fortstore", label: "the keep's second store", area: [22, 26] }] }
 };
 export const SIZES = { small: "Small", medium: "Medium", large: "Large" };
 /* means: where in each room's size range it falls, and how many windows (a glazed window costs money) */
@@ -227,7 +260,7 @@ const ORD = ["", "", "second ", "third ", "fourth ", "fifth "];
     (a medium size). */
 export function normalBrief(b = {}) {
   const pick = (v, table, dflt = Object.keys(table)[0]) => (Object.hasOwn(table, v) ? v : dflt);
-  const out = { kind: pick(b.kind, BUILDINGS), size: pick(b.size, SIZES, "medium"), means: pick(b.means, MEANS), condition: pick(b.condition, CONDITIONS),
+  const out = { kind: pick(b.kind, { ...BUILDINGS, ...HIDDEN }, Object.keys(BUILDINGS)[0]), size: pick(b.size, SIZES, "medium"), means: pick(b.means, MEANS), condition: pick(b.condition, CONDITIONS),
     seed: Math.max(1, Math.round(Number(b.seed) || 1)),
     /* 0.4.0: floors above the ground floor (0 to 2) and a cellar */
     upper: Math.max(0, Math.min(2, Math.round(Number(b.upper) || 0))), cellar: b.cellar === true || b.cellar === "true" || b.cellar === "on",
@@ -235,18 +268,18 @@ export function normalBrief(b = {}) {
     ...(b.farm === true ? { farm: true } : {}) };
   /* 0.7.0: a crypt takes a crypt's state (kept or worn is tended, a ruin abandoned), the way in, and no floors of a building; a building
      takes a building's condition (tended is kept, defiled abandoned); a ruin's upper floors fell in */
-  if (BUILDINGS[out.kind].crypt) {
+  if (kindDef(out.kind).crypt) {
     if (CONDITIONS[out.condition].for === "building") out.condition = CONDITIONS[out.condition].lived ? "tended" : "abandoned";
     out.entrance = Object.hasOwn(ENTRANCES, b.entrance) ? b.entrance : "house"; out.upper = 0; out.cellar = false;
   } else {
     if (CONDITIONS[out.condition].for === "crypt") out.condition = out.condition === "tended" ? "kept" : "abandoned";
     /* 0.8.0: each kind's own floors (an inn's guest rooms upstairs, a tower's three storeys, no cellar under a temple: its crypt is the
        crypt kind's), then a ruin's upper floors fell in */
-    const K = BUILDINGS[out.kind];
+    const K = kindDef(out.kind);
     if (K.upper) out.upper = Math.max(K.upper[0], Math.min(K.upper[1], out.upper));
     if (K.cellar === false) out.cellar = false;
     if (CONDITIONS[out.condition].ruin) out.upper = 0;
-    if (K.castle) { out.size = "small"; out.upper = 2; if (CONDITIONS[out.condition].ruin) out.condition = "abandoned"; out.frames = !(b.frames === false || b.frames === "false" || b.frames === "off" || b.onepicture === true || b.onepicture === "on"); }   /* Fable review 21: building by building unless one picture a floor is asked */
+    if (K.castle) { out.upper = 2; if (CONDITIONS[out.condition].ruin) out.condition = "abandoned"; out.frames = out.size !== "small" || !(b.frames === false || b.frames === "false" || b.frames === "off" || b.onepicture === true || b.onepicture === "on"); }   /* Fable review 21: building by building unless one picture a floor is asked; castles part 2 (slice B): a medium or large castle always (its whole ground's words run to 11,000 to 13,500 characters, past the bridge's 8,000) */
     if (K.power) out.power = b.power === "wind" ? "wind" : "water";
     /* the temple's faith: an id and its look, read in the dialog from the world's Faith list (never stored in this repo) */
     if (K.faith && b.faith) { out.faith = String(b.faith).slice(0, 80); out.faithName = String(b.faithName ?? "").slice(0, 80); out.faithLook = String(b.faithLook ?? "").slice(0, 600); }
@@ -254,12 +287,12 @@ export function normalBrief(b = {}) {
   return out;
 }
 /** A kind's words for a brief: a mill says water or wind. */
-export const kindWordsOf = brief => { const w = BUILDINGS[brief.kind].words[brief.means]; return brief.power ? w.replace(/mill$/, brief.power === "wind" ? "windmill" : "watermill") : w; };
+export const kindWordsOf = brief => { const w = (CASTLE_WORDS[brief.size] && kindDef(brief.kind).castle ? CASTLE_WORDS[brief.size] : kindDef(brief.kind).words)[brief.means]; return brief.power ? w.replace(/mill$/, brief.power === "wind" ? "windmill" : "watermill") : w; };
 
 /* ---------- 1. the rooms' sizes and the strips ---------- */
 /** The room list of a brief, each with its purpose, zone, label, wanted area and strip. */
-function roomList(brief, rand) {
-  const kind = BUILDINGS[brief.kind], plan = kind.sizes[brief.size], [lo, hi] = MEANS[brief.means].area, seen = {};
+function roomList(brief, rand, keep) {
+  const kind = kindDef(brief.kind), plan = (typeof keep === "string" && KEEPS[keep]) || kind.sizes[brief.size], [lo, hi] = MEANS[brief.means].area, seen = {};
   const make = (e, strip) => {
     const d = typeof e === "string" ? { purpose: e } : e, R = ROOMS[d.purpose], t = lo + (hi - lo) * rand();
     seen[d.purpose] = (seen[d.purpose] ?? 0) + 1;
@@ -372,6 +405,56 @@ function templePews(n) {
 }
 const r3b = v => Math.round(v * 1000) / 1000;
 
+/** A castle's hall on one axis (castles part 2, slice B; design doc "Castles, part 2", the hall): the great hall along the back wall, its
+    high end away from the door and its low end toward `lowEnd` ("e" or "w"); the great door in the front wall at the low end. Medium: the
+    kitchen at the low end, opening straight into the hall (the `serve` rule), the pantry behind it. Large: a screens passage across the
+    low end (the door comes into it, and two doorways in the screen into the hall), then the buttery and the pantry either side of the
+    passage to the kitchen, and the kitchen wing at the end. Each room its depth or width by the means. Calls `mk(entry, x, y, w, h)` for
+    each room; returns { W, D, great, arches, door, low }. */
+function hallLayout(R, brief, mk, X0, Y0, lowEnd) {
+  const all = [...R.front, ...R.back.flat()], by = (p, kit) => all.filter(r => r.purpose === p && (!kit || r.kit === kit));
+  const great = by("greathall")[0], kitchen = by("kitchen")[0], pantry = by("store", "pantry")[0], buttery = by("store", "buttery")[0];
+  const screens = by("corridor").find(r => /screens/.test(r.label)), passage = by("corridor").find(r => !/screens/.test(r.label));
+  const D = 8, Wh = ({ humble: 0, comfortable: 1, grand: 2 }[brief.means] ?? 1) + (brief.size === "large" ? 11 : 9);
+  /* the parts from the high end to the low end, each { r, w, rows: [[entry, y, h]] } */
+  const parts = brief.size === "large"
+    ? [{ w: Wh, rows: [[great, 0, D]] }, { w: 2, rows: [[screens, 0, D]] }, { w: 4, rows: [[pantry, 0, 3], [passage, 3, 2], [buttery, 5, 3]] }, { w: 6, rows: [[kitchen, 0, D]] }]
+    : [{ w: Wh, rows: [[great, 0, D]] }, { w: 5, rows: [[pantry, 0, 3], [kitchen, 3, 5]] }];
+  const W = parts.reduce((a, q) => a + q.w, 0), made = new Map();
+  let x = lowEnd === "e" ? X0 : X0 + W;
+  for (const q of parts) { const x0 = lowEnd === "e" ? x : x - q.w; for (const [e, y, h] of q.rows) made.set(e, mk(e, x0, Y0 + y, q.w, h)); x = lowEnd === "e" ? x + q.w : x - q.w; }
+  const G = made.get(great), arches = [], lowX = lowEnd === "e" ? G.x + G.w : G.x;
+  let door;
+  if (screens) {
+    const S = made.get(screens), P = made.get(passage), across = lowEnd === "e" ? S.x + S.w : S.x;
+    for (const t of [Y0 + 2, Y0 + 5]) arches.push({ o: "v", l: lowX, t, n: 1, room: G, pair: `screen-${t - Y0}`, label: "a doorway in the carved wooden screen, open into the great hall" });
+    arches.push({ o: "v", l: across, t: P.y, n: 2, room: P, pair: "kitchen-passage-arch", label: "the archway from the screens passage into the passage to the kitchen" });
+    door = { l: Y0 + D, t: S.x + (lowEnd === "e" ? 0 : 1), room: S, label: "the hall's great door, into the screens passage" };
+  } else door = { l: Y0 + D, t: lowEnd === "e" ? G.x + G.w - 2 : G.x + 1, room: G, label: "the hall's great door, at the low end of the hall" };
+  return { W, D, great: G, arches, door, low: lowEnd };
+}
+/** The great hall's own pieces (castles part 2, slice B), placed by the shell (`keep`), standing for the furnishing's steps of those ids: the
+    dais across the high end with the high table on it, its chairs behind it facing down the hall; two long tables down the room, a
+    bench along each side, clear of the hearth's floor on the front wall. */
+function hallPieces(hall, brief) {
+  const G = hall.great, hi = hall.low === "e" ? "w" : "e", grand = brief.means === "grand", out = [];
+  const X = (dx, w) => r3b(hi === "w" ? G.x + dx : G.x + G.w - dx - w);
+  const P = (id, kind, label, dx, y, w, h, z, color, extra = {}) => out.push({ id, kind, label, x: X(dx, w), y: r3b(G.y + y), w: r3b(w), h: r3b(h), z, color, keep: true, ...extra });
+  /* (the chairs start half a square in from the table's end, so a token stands behind it there) */
+  const n = brief.size === "large" ? 5 : 3, th = n + 1, a = Math.round((G.h - th) / 2);   /* (a chair a square, so no square behind the table is shut in between two chairs) */
+  P("dais", "dais", `the dais across the high end of the hall, a step up of ${grand ? "polished" : "worn"} stone`, 0, 1, 2.2, G.h - 2, 0.6, "#8a847a");
+  P("high-table", "table", `the high table on the dais, ${grand ? "laid with a white cloth, silver cups and candlesticks" : "laid with pewter cups and a candlestick"}, its carved chairs behind it facing down the hall`, 1, a, 1, th, 3, "#7a5434", { surface: grand ? "a white cloth, silver cups and candlesticks" : "pewter cups and a candlestick", face: hi === "w" ? "e" : "w" });
+  for (let i = 0; i < n; i++) P(`high-chair-${i + 1}`, "chair", i === Math.floor(n / 2) ? "the lord's great carved chair at the high table" : "a carved chair at the high table", 0.15, a + 1.175 + i, 0.65, 0.65, 3.5, "#6a3e2a", { part: "high-table", face: hi === "w" ? "e" : "w" });
+  /* (the front strip's bench ends a square short of the hearth's floor, so a token reaches the fire along the front wall) */
+  const len = G.w - 5, x0 = 3.2;
+  for (const [k, ty] of [[1, 1.7], [2, 4.35]]) {
+    P(`long-table-${k}`, "table", "a long trestle table down the hall", x0, ty, len, 1.1, 2.5, "#8a5e38", { surface: k === 1 ? "trenchers, a loaf and mugs" : "a jug, mugs and a platter" });
+    P(`long-table-${k}-bench-1`, "tablebench", "a long bench at the table", x0 + 0.2, ty - 0.55, len - 0.4, 0.45, 1.8, "#8a5e38", { part: `long-table-${k}` });
+    P(`long-table-${k}-bench-2`, "tablebench", "a long bench at the table", x0 + 0.2, ty + 1.2, len - 0.4, 0.45, 1.8, "#8a5e38", { part: `long-table-${k}` });   /* (ends at 6.0: the fire's floor is the row below) */
+  }
+  return out;
+}
+
 /* ---------- 2. walls from the rooms ---------- */
 /** Every room edge as wall runs: a unit edge between two rooms is inside wall, a room's edge with nothing beyond is outside wall;
     touching edges of one kind on one line are joined into one run. */
@@ -477,24 +560,27 @@ const PARENTS = { corridor: ["public", "corridor"], public: ["corridor", "public
     openings, no pieces yet] }. Throws in plain words when no layout fits (never expected: the unit tests try every brief). */
 export function shellFromBrief(input) {
   const brief = normalBrief(input);
-  if (BUILDINGS[brief.kind].crypt) return Object.assign(cryptShell(brief), cryptNames(brief));
+  if (kindDef(brief.kind).crypt) return Object.assign(cryptShell(brief), cryptNames(brief));
   /* 0.8.0: a site: each building laid out and furnished on its own (as a lone building is), then set down in one yard (site.mjs) */
   /* 0.9.0: a castle: its buildings built as a site's, set down inside the curtain wall (castle.mjs) */
-  if (BUILDINGS[brief.kind].castle) return castleShell(brief, { words: castleNames(brief),
+  if (kindDef(brief.kind).castle) return castleShell(brief, { words: castleNames(brief),
     buildOne: b => carryChimneys(furnish(shellFromBrief(b), { seed: b.seed })) });
-  if (BUILDINGS[brief.kind].site && !input.alone) return siteShell(brief, { words: siteNames(brief), ruin: !!CONDITIONS[brief.condition].ruin,
+  if (kindDef(brief.kind).site && !input.alone) return siteShell(brief, { words: siteNames(brief), ruin: !!CONDITIONS[brief.condition].ruin,
     buildOne: b => { const one = carryChimneys(furnish(shellFromBrief(b), { seed: b.seed })); return one; } });
   const rand = rng(hashOf(`${brief.kind}|${brief.size}|${brief.means}|${brief.seed}`));
-  const B0 = BUILDINGS[brief.kind], per = v => (v && typeof v === "object" && !Array.isArray(v) ? v[brief.size] : v);
-  const R = roomList(brief, rand), X0 = YARD, Y0 = YARD;
+  const B0 = kindDef(brief.kind), per = v => (v && typeof v === "object" && !Array.isArray(v) ? v[brief.size] : v);
+  const R = roomList(brief, rand, input.keep), X0 = YARD, Y0 = YARD;
   const rooms = [], ids = {};
   const mk = (r, x, y, w, h) => { const id = `${r.purpose}${r.nth > 1 ? `-${r.nth}` : ""}`; ids[id] = true;
     const q = { id, purpose: r.purpose, ...(r.kit ? { kit: r.kit } : {}), zone: r.zone, label: r.label, x, y, w, h, floor: ROOMS[r.purpose].floor, double: r.double }; rooms.push(q); return q; };
-  let W, D, temple = null;
+  let W, D, temple = null, hall = null;
   if (B0.layout === "temple") {
     /* 0.8.0 (Fable review 1): a temple on one axis, not strips: see `templeLayout` */
     temple = templeLayout(R, brief, rand, mk, X0, Y0); if (!temple) throw new Error(`No layout fits a ${brief.size} ${B0.words[brief.means]}.`);
     W = temple.W; D = temple.D;
+  } else if (B0.layout === "hall") {
+    /* castles part 2 (slice B): a castle's hall on one axis, its kitchen at the low end: see `hallLayout` */
+    hall = hallLayout(R, brief, mk, X0, Y0, input.lowEnd === "w" ? "w" : "e"); W = hall.W; D = hall.D;
   } else {
     const fp = footprint(R, rand);
     if (!fp) throw new Error(`No layout fits a ${brief.size} ${B0.words[brief.means]}.`);
@@ -523,7 +609,8 @@ export function shellFromBrief(input) {
       .sort((a, b) => (front(r) ? (b.side === "s") - (a.side === "s") : (a.side === "s") - (b.side === "s")) || (b.t1 - b.t0) - (a.t1 - a.t0) || a.tie - b.tie);
     /* Fable review 9 (a small manor's study with its fire on the garden wall, and no garden door): a garden room's fire off its north wall */
     if (!ROOMS[r.purpose].hearth && B0.garden?.includes(r.purpose)) cand.sort((a, b) => (a.side === "n") - (b.side === "n"));
-    const s = cand[0]; if (!s) continue;
+    /* castles part 2 (slice B): a kind that says which wall a room's fire takes (a castle hall's: its front, never the curtain's) */
+    const want = B0.fireSide?.[r.purpose], s = (want ? cand.filter(x => want.includes(x.side)) : cand)[0]; if (!s) continue;
     const mid = (s.t0 + s.t1) / 2, t0 = Math.floor(mid - need / 2);
     ops.reserved.push({ o: s.o, l: s.l, t0, t1: t0 + need, room: r.id });
   }
@@ -532,7 +619,9 @@ export function shellFromBrief(input) {
      0.8.0 (Fable review 1): a kind with one principal entrance (`entry`: an inn's common room, a manor's great hall or entrance hall, a
      temple's nave, a tower's guardroom) has that one front door only; its other rooms open off it or the hallway */
   const entry = per(B0.entry);
-  for (const r of rooms.filter(q => (entry ? q.purpose === entry : q.zone === "public"))) {
+  /* castles part 2 (slice B): a hall's great door where `hallLayout` puts it, at the low end of the front */
+  if (hall) { ops.add("h", hall.door.l, hall.door.t, 1, { kind: "door", front: true, label: hall.door.label }); hall.door.room.reached = true; }
+  for (const r of rooms.filter(q => (entry ? q.purpose === entry : q.zone === "public") && !q.reached)) {
     const n = r.double ? 2 : 1, cand = outer(r).sort((a, b) => (b.side === "s") - (a.side === "s") || (b.t1 - b.t0) - (a.t1 - a.t0));
     for (const s of cand) {
       const t = spot(ops, s.o, s.l, s.t0, s.t1, n, r.double ? 0.5 : 0.3 + rand() * 0.4, "door", rand); if (t == null) continue;
@@ -557,7 +646,7 @@ export function shellFromBrief(input) {
   };
   const linked = new Set();
   /* 0.8.0: a temple's chancel arch and its side chapels' arches, open to the nave (`templeLayout`) */
-  if (temple) for (const a of temple.arches) { ops.add(a.o, a.l, a.t, a.n, { kind: "gap", arch: true, pair: a.pair, label: a.label }); a.room.reached = true; }
+  for (const a of [...(temple?.arches ?? []), ...(hall?.arches ?? [])]) { ops.add(a.o, a.l, a.t, a.n, { kind: "gap", arch: true, pair: a.pair, label: a.label }); a.room.reached = true; }
   /* Fable review 2 (guests sent through the service hallway): an entrance hall opens straight into each public room beside it (the great
      hall, the dining room) */
   const hallIn = rooms.find(q => q.purpose === "entrance");
@@ -600,7 +689,7 @@ export function shellFromBrief(input) {
     let done = false;
     /* Fable review 2: a kitchen with no back or side wall free (an inn's, in the front strip) has its door at the far end of the front wall,
        a side door to the yard, before any store's */
-    const doorSides = r => [...outer(r).filter(s => s.side !== "s").sort((a, b) => (b.side === "n") - (a.side === "n")), ...(r.purpose === "kitchen" && B0.entry ? outer(r).filter(s => s.side === "s") : [])];
+    const doorSides = r => B0.backFrom ? outer(r).filter(s => B0.backFrom.includes(s.side)) : [...outer(r).filter(s => s.side !== "s").sort((a, b) => (b.side === "n") - (a.side === "n")), ...(r.purpose === "kitchen" && B0.entry ? outer(r).filter(s => s.side === "s") : [])];
     for (const r of cands) { for (const s of doorSides(r)) {
       /* a kitchen's back door keeps to one end of its wall, leaving the middle to the cooking hearth */
       const t = spot(ops, s.o, s.l, s.t0, s.t1, 1, r.purpose === "kitchen" ? 0.15 : 0.5, "door", rand); if (t == null) continue;
@@ -656,9 +745,9 @@ export function shellFromBrief(input) {
   if (B0.slits) { ops.list = ops.list.filter(o => o.kind !== "window"); for (const r of rooms) for (const s of outer(r)) {
     const t = spot(ops, s.o, s.l, s.t0, s.t1, 1, 0.5, "window", rand); if (t != null) ops.add(s.o, s.l, t, 1, { kind: "window", slit: true, label: "an arrow slit" }); } }
   /* a temple's pews either side of its middle aisle (`templeLayout`) */
-  const pieces0 = temple ? templePews(temple.nave) : [];
+  const pieces0 = temple ? templePews(temple.nave) : hall ? hallPieces(hall, brief) : [];
   for (const r of rooms) { delete r.reached; delete r.double; }
-  const B = BUILDINGS[brief.kind], cols = W + 2 * YARD, rows = D + 2 * YARD;
+  const B = kindDef(brief.kind), cols = W + 2 * YARD, rows = D + 2 * YARD;
   /* the yard: a dirt path from each outside door straight to the map's edge */
   const paths = ops.list.filter(o => o.kind === "door" && rooms.filter(r => sqOf(o).some(s => { const [x, y] = s.split(",").map(Number); return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; })).length === 1).map(o => {
     const [x0, y0] = o.a, [x1, y1] = o.b;
@@ -684,7 +773,7 @@ export function shellFromBrief(input) {
     yard: { ground: "grass", paths }, floors: [{ id: "ground", name: FLOOR_NAMES.ground, elev: 0, height: 10, outside: "yard", rooms, walls, openings: ops.list, pieces: pieces0, lights: [] }] };
   /* the floors' own stream of numbers, so a building's ground floor is laid out the same with or without them */
   const frand = rng(hashOf(`${brief.kind}|${brief.size}|${brief.means}|${brief.seed}|floors`));
-  if (B.open && brief.upper) openFloors(shell, brief, B.open, { reserved: ops.reserved, rand: frand, keep: !!input.keep });   /* castles part 2: a castle's keep (castle.mjs) */
+  if (B.open && brief.upper) openFloors(shell, brief, B.open, { reserved: ops.reserved, rand: frand, keep: input.keep ? (typeof input.keep === "string" ? input.keep : "small") : false });   /* castles part 2: a castle's keep (castle.mjs) */
   else if (brief.upper || brief.cellar) addFloors(shell, brief, { reserved: ops.reserved, rand: frand, upWord: B.upWord, upFrom: B.upFrom, upKit: B.upKit, master: B.master });
   /* 0.8.0 (Fable review 1): a ruin of a kind that always stands two storeys or more keeps the stump of its fallen staircase where the stairs
      went up (its upper floors fell in, so the stairs went with them) */
@@ -699,7 +788,11 @@ export function shellFromBrief(input) {
   /* 0.9.0 (castle.mjs): a building standing against a curtain wall (`blind`: the faces "n", "s", "w", "e" that touch it) has no window or
      arrow slit in those faces, on any floor: it would look into solid stone. Taken off before furnishing, so the walls are furnished */
   if (input.blind?.length) { const X1 = X0 + W, Y1 = Y0 + D, on = { n: o => o.a[1] === Y0 && o.b[1] === Y0, s: o => o.a[1] === Y1 && o.b[1] === Y1, w: o => o.a[0] === X0 && o.b[0] === X0, e: o => o.a[0] === X1 && o.b[0] === X1 };
-    for (const f of shell.floors) f.openings = f.openings.filter(o => o.kind !== "window" || !input.blind.some(b => on[b]?.(o))); }
+    for (const f of shell.floors) f.openings = f.openings.filter(o => o.kind !== "window" || !input.blind.some(b => on[b]?.(o)));
+    /* castles part 2 (slice B): and no fire's stack against those faces (furnish.mjs reads `blind` on the room; not kept with the place, so
+       the small fort, which never asks it, is unchanged) */
+    if (input.fireBlind) for (const f of shell.floors) for (const r of f.rooms) { const bl = input.blind.filter(b => (b === "n" && r.y === Y0) || (b === "s" && r.y + r.h === Y1) || (b === "w" && r.x === X0) || (b === "e" && r.x + r.w === X1));
+      if (bl.length) Object.defineProperty(r, "blind", { value: bl, enumerable: false, configurable: true }); } }
   return shell;
 }
 
@@ -734,12 +827,12 @@ function cryptNames(brief) {
     broken and its furniture wrecked (ruin.mjs); a crypt by its own engine (crypt.mjs), its tomb house's yard dressed as any. */
 export function placeFromBrief(input, { land = null } = {}) {
   const brief = normalBrief(input);
-  if (BUILDINGS[brief.kind].crypt) {
+  if (kindDef(brief.kind).crypt) {
     const place = cryptFromBrief(brief, cryptNames(brief));
     return place.yard ? dressYard(place, land) : place;
   }
   /* 0.8.0: a site comes furnished from site.mjs, each building on its own */
-  const site = !!BUILDINGS[brief.kind].site || !!BUILDINGS[brief.kind].castle, place = site ? shellFromBrief(brief) : carryChimneys(furnish(shellFromBrief(brief), { seed: brief.seed }));
+  const site = !!kindDef(brief.kind).site || !!kindDef(brief.kind).castle, place = site ? shellFromBrief(brief) : carryChimneys(furnish(shellFromBrief(brief), { seed: brief.seed }));
   place.lived = CONDITIONS[brief.condition].lived;
   if (!CONDITIONS[brief.condition].lived) for (const f of place.floors) {
     f.lights = [];
@@ -798,7 +891,8 @@ export function aged(label, kind) {
   /* Fable review 6: a looted post's bolts and oil were taken with its arms; its wooden stair and roof hatch rotted */
   if (kind === "crate" && /bolts|arrows|lamp oil/.test(t)) return `${t.replace(/^an? crate of /, "an empty crate that once held ")}, the wood split and mouldy`;
   if (/steep wooden stair/.test(t)) return `${t}, its treads grey and rotten`;
-  if (/lantern hung on an iron bracket/.test(t)) return "a rusted iron bracket on the wall, its lantern long gone";   /* Fable review 7: a hallway's lanterns */
+  if (/lantern hung on an iron bracket/.test(t)) return "a rusted iron bracket on the wall, its lantern long gone";
+  if (/wall sconce/.test(t)) return "a rusted iron wall sconce, its torch long burnt out";   /* castles part 2 (slice B): the hall's */   /* Fable review 7: a hallway's lanterns */
   if (/roof hatch, its heavy trapdoor thrown open/.test(t)) return t.replace(/its heavy trapdoor thrown open/, "its trapdoor rotted and hanging open");
   if (kind === "rack" && /spears|halberds|crossbows|sword|weapons|bills/.test(t)) return `${t}, rusted and cobwebbed`;
   if (kind === "pegs" && /cloaks|coats|aprons/.test(t)) return `${t}, the cloth rotted`;
@@ -836,7 +930,7 @@ export function spoiled(text) {
 /** What a shell from a brief breaks beyond place.mjs `problems`, in plain words: the brief's own rules (design, "The shell from a brief"). */
 export function briefProblems(place) {
   /* 0.8.0: a site's buildings each keep their own rules (a back door for three rooms or more is the farmhouse's, not the farm's) */
-  const split = f => (place.site ? (place.buildings ?? []).map(b => ({ ...f, noBack: BUILDINGS[b.type ?? b.kind]?.backDoor === false, rooms: f.rooms.filter(r => r.bld === b.id), openings: f.openings.filter(o => o.bld === b.id), _b: b.id })).filter(x => x.rooms.length) : [{ ...f, noBack: BUILDINGS[place.brief?.kind]?.backDoor === false }]);
+  const split = f => (place.site ? (place.buildings ?? []).map(b => ({ ...f, noBack: kindDef(b.type ?? b.kind)?.backDoor === false, rooms: f.rooms.filter(r => r.bld === b.id), openings: f.openings.filter(o => o.bld === b.id), _b: b.id })).filter(x => x.rooms.length) : [{ ...f, noBack: kindDef(place.brief?.kind)?.backDoor === false }]);
   return place.floors.flatMap(f => split(f).flatMap(x => floorProblems(x).map(b => `${place.floors.length > 1 ? `${f.name}: ` : ""}${x._b ? `${x._b}: ` : ""}${b}`)));
 }
 function floorProblems(f) {

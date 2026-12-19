@@ -97,8 +97,8 @@ async function buildDialog() {
       <label style="${row}">Condition <select name="condition">${conditionOptions(L.condition)}</select> <span style="opacity:.7">(abandoned fits a crypt too)</span></label>
       <label style="${row}">A crypt's way in <select name="entrance">${opt(ENTRANCES, L.entrance ?? "house")}</select></label>
       <label style="${row}">A mill's power <select name="power">${opt({ water: "A water wheel in a millrace", wind: "Wind (sails above the roof)" }, L.power ?? "water")}</select></label>
-      <label style="${row}">A temple's faith <select name="faith"><option value="">None named</option>${faiths().map(f => `<option value="${foundry.utils.escapeHTML(f.id)}"${f.id === L.faith ? " selected" : ""}>${foundry.utils.escapeHTML(f.name)}</option>`).join("")}</select>${faiths().length ? "" : ` <span style="opacity:.7">(no faiths loaded yet)</span>`}</label>
-      <label style="${row}"><input type="checkbox" name="onepicture"${L.onepicture ? " checked" : ""}> A castle: paint each floor as one picture (else building by building)</label>
+      <label style="${row}">A temple's or a castle chapel's faith <select name="faith"><option value="">None named</option>${faiths().map(f => `<option value="${foundry.utils.escapeHTML(f.id)}"${f.id === L.faith ? " selected" : ""}>${foundry.utils.escapeHTML(f.name)}</option>`).join("")}</select>${faiths().length ? "" : ` <span style="opacity:.7">(no faiths loaded yet)</span>`}</label>
+      <label style="${row}"><input type="checkbox" name="onepicture"${L.onepicture ? " checked" : ""}> A small fort: paint each floor as one picture (else building by building)</label>
       <label style="${row}">Upper floors <select name="upper">${opt({ 0: "None", 1: "One upper floor", 2: "Two upper floors" }, String(L.upper ?? 0))}</select>
         <input type="checkbox" name="cellar"${L.cellar ? " checked" : ""}> A cellar</label>
       ${ss ? `<label style="${row}">Where it stands <select name="stand">${opt(STANDS, L.stand ?? "none")}</select></label>
@@ -129,7 +129,7 @@ async function buildDialog() {
     if (brief.upper !== upper || brief.cellar !== cellar) ui.notifications.info(KINDS[brief.kind].crypt ? "A crypt has no upper floors or cellar: built without them."
       : CONDITIONS[brief.condition].ruin ? `A ruin's upper floors fell in: built without them${cellar && !brief.cellar ? ", and with no cellar" : ""}.`
       : `${/^[aeiou]/i.test(KINDS[brief.kind].label) ? "An" : "A"} ${KINDS[brief.kind].label.replace(/ \(.*\)$/, "").toLowerCase()} is built with ${["no upper floor", "one upper floor", "two upper floors"][brief.upper]}${brief.cellar ? " and a cellar" : cellar ? " and no cellar" : ""}.`);
-    if (brief.size !== data.size) ui.notifications.info(`Only the small fort is built yet: built as a small fort.`);   /* 0.9.0 (review R15) */
+    if (data.onepicture && brief.kind === "castle" && brief.frames) ui.notifications.info("A medium or large castle is painted building by building: its whole ground is too much for one picture.");   /* castles part 2 (slice B) */
     if (data.faith && !faith) ui.notifications.warn("That faith is no longer in the world's list: built with none named.");
     /* 0.5.2: where it stands. The shell's size is known before the yard, so the land is read at the place's own size, centred on the spot */
     const spot = ss && data.stand && data.stand !== "none" ? await pickSpot(data.stand) : null;

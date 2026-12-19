@@ -35,7 +35,7 @@ const outerSides = (place, r) => { const b = boxOf(place, r.bld), e = 0.01, s = 
 const outsideDoors = (place, f, bld) => f.openings.filter(o => o.kind === "door" && (!bld || o.bld === bld) && onBox(opMid(o), boxOf(place, o.bld)));
 const yard = (f, kind) => f.pieces.filter(q => q.id?.startsWith("yard-") && q.kind === kind);
 const ground = place => place.floors.find(f => (f.elev ?? 0) === 0) ?? place.floors[0];
-const SLEEP = /bedroom|guest|servant|bunk|dormitor|farmhand|children|priest|maid|groom/;
+const SLEEP = /\b(bedroom|guest|servant|bunk|dormitor|farmhand|children|priest|maid|groom)/;   /* (at a word's start: "the strongroom" is no groom's room) */
 const sleeping = r => !/box room|hall|landing|store/.test(r.label ?? "") && (r.purpose === "bedroom" || SLEEP.test(r.label ?? ""));
 const dwelling = place => (place.buildings ?? []).find(b => ["house", "inn", "manor", "temple", "tower", "millhouse", "home"].includes(b.id))?.id ?? place.buildings?.[0]?.id;
 
@@ -52,7 +52,8 @@ const CHECKS = {
     return out; },
   /* C04: the well within reach of the dwelling's nearest outside door that isn't the front */
   C04: (place, P) => { const f = ground(place), wells = yard(f, "well"); if (!wells.length) return [];
-    const bld = dwelling(place), doors = outsideDoors(place, f, bld).filter(o => !o.front); const use = doors.length ? doors : outsideDoors(place, f, bld); if (!use.length) return [];
+    const bld = dwelling(place); if (f.pieces.some(q => q.kind === "wellhead" && q.bld === bld)) return [];   /* castles part 2 (slice B): a keep draws its water from its own well */
+    const doors = outsideDoors(place, f, bld).filter(o => !o.front); const use = doors.length ? doors : outsideDoors(place, f, bld); if (!use.length) return [];
     const d = Math.min(...wells.flatMap(w => use.map(o => boxGap(w, { x: opMid(o)[0], y: opMid(o)[1], w: 0, h: 0 }))));
     return d > P.max ? [{ value: +d.toFixed(1), said: `the nearest well is ${d.toFixed(1)} from the house's back or side door (at most ${P.max})` }] : []; },
   /* C06: nothing but the path before an outbuilding's doors */

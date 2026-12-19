@@ -48,15 +48,27 @@ export const OUTBUILDINGS = {
     words: { humble: "coach house and stable", comfortable: "coach house and stable", grand: "stone coach house and stable" } },
   /* 0.9.0 (castle.mjs): a fort's storehouse against the curtain's inner face, its door to the ward; no windows (stores are kept dark and dry) */
   storehouse: { label: "the storehouse", short: "storehouse", purpose: "store", kit: "fortstore", floor: "stone", sizes: { small: [5, 6], medium: [6, 8], large: [7, 10] }, windows: 0,
-    words: { humble: "timber storehouse", comfortable: "stone storehouse", grand: "stone storehouse" } }
+    words: { humble: "timber storehouse", comfortable: "stone storehouse", grand: "stone storehouse" } },
+  /* castles part 2 (slice B; design doc "Castles, part 2", the ward): a bigger castle's smithy (the smithy kit: forge, bellows, anvil,
+     quench trough, tool rack, coal bin, bar stock; `wide`: a pair of leaves), its barracks (0.8.1's rows: six bunks at medium, ten at
+     large), and the great castle's bakehouse and kennels */
+  smithy: { label: "the smithy", short: "smithy", purpose: "smithy", floor: "earth", sizes: { medium: [7, 9], large: [8, 10] }, windows: 2, wide: true,
+    words: { humble: "castle smithy", comfortable: "castle smithy", grand: "stone castle smithy" } },
+  barracks: { label: "the barracks", short: "barracks", purpose: "bunkroom", kit: { medium: "barracks", large: "barracksl" }, floor: "planks", sizes: { medium: [7, 10], large: [8, 14] }, windows: 2,
+    words: { humble: "timber barracks", comfortable: "stone barracks", grand: "long stone barracks" } },
+  bakehouse: { label: "the bakehouse", short: "bakehouse", purpose: "bakehouse", floor: "stone", sizes: { large: [6, 7] }, windows: 1,
+    words: { humble: "bakehouse", comfortable: "stone bakehouse", grand: "stone bakehouse" } },
+  kennels: { label: "the kennels", short: "kennels", purpose: "kennels", floor: "earth", sizes: { large: [5, 7] }, windows: 1,
+    words: { humble: "kennels", comfortable: "kennels", grand: "stone kennels" } }
 };
 
 /** One outbuilding as a shell of its own, its rooms YARD-style at (m, m): `along` "v" runs its long side up the map (its gable doors top and
     bottom), "h" across. Returns { cols, rows, floors, stairs }. */
-export function outbuildingShell(type, size, means, along, seed, { m = 3, loft = true, blind = [] } = {}) {
+export function outbuildingShell(type, size, means, along, seed, { m = 3, loft = true, blind = [], door = null } = {}) {
   /* (and a grand house's coach house a square longer, for its coach and more horses) */
-  const T = OUTBUILDINGS[type], [s, l0] = T.sizes[size] ?? T.sizes.medium, l = l0 + (type === "coachhouse" && means === "grand" ? 1 : 0), w = along === "v" ? s : l, h = along === "v" ? l : s;
-  const room = { id: type, purpose: T.purpose, ...(T.kit ? { kit: T.kit } : {}), zone: "public", label: T.label, x: m, y: m, w, h, floor: T.floor };
+  const T = OUTBUILDINGS[type], [s, l0] = T.sizes[size] ?? T.sizes.medium ?? Object.values(T.sizes)[0], l = l0 + (type === "coachhouse" && means === "grand" ? 1 : 0), w = along === "v" ? s : l, h = along === "v" ? l : s;
+  const kit = typeof T.kit === "object" ? T.kit[size] ?? Object.values(T.kit)[0] : T.kit;
+  const room = { id: type, purpose: T.purpose, ...(kit ? { kit } : {}), zone: "public", label: T.label, x: m, y: m, w, h, floor: T.floor };
   const X0 = m, Y0 = m, X1 = m + w, Y1 = m + h, openings = [];
   const pair = (o, l0, t, id, label) => { const front = !/-back$/.test(id); for (const k of [0, 1]) openings.push(o === "h" ? { kind: "door", a: [t + k, l0], b: [t + k + 1, l0], front, pair: id, label } : { kind: "door", a: [l0, t + k], b: [l0, t + k + 1], front, pair: id, label }); };
   if (T.ends) {
@@ -69,7 +81,12 @@ export function outbuildingShell(type, size, means, along, seed, { m = 3, loft =
     /* the door in the middle of the side facing down the map, toward the yard and the approach, whichever way the building lies (Fable
        review 1: a shed's door on its left side faced the map's edge) */
     const one = (o, l0, t) => openings.push(o === "h" ? { kind: "door", a: [t, l0], b: [t + 1, l0], front: true, label: `the door of ${T.label}` } : { kind: "door", a: [l0, t], b: [l0, t + 1], front: true, label: `the door of ${T.label}` });
-    one("h", Y1, X0 + Math.floor(w / 2));
+    /* castles part 2 (slice B): in a castle's side column the door is in the middle of the long side facing the ward (`door`: "e" or "w"),
+       never in an end facing the next building a square away; a smithy's a pair of leaves (`wide`) */
+    if (door === "e" || door === "w") { const l0 = door === "e" ? X1 : X0, t = Y0 + Math.floor((h - (T.wide ? 2 : 1)) / 2);
+      if (T.wide) pair("v", l0, t, `${type}-front`, `${T.label}'s wide double doors`); else one("v", l0, t); }
+    else if (T.wide) pair("h", Y1, X0 + Math.floor((w - 2) / 2), `${type}-front`, `${T.label}'s wide double doors`);
+    else one("h", Y1, X0 + Math.floor(w / 2));
   }
   /* windows: on the long sides, away from the doors and the corners */
   const longSides = along === "v" ? [["v", X0, Y0, Y1], ["v", X1, Y0, Y1]] : [["h", Y0, X0, X1], ["h", Y1, X0, X1]];
