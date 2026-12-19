@@ -202,7 +202,9 @@ export async function requestPaint(scene, floorId, { size = "1K", round = 1, fir
   /* 0.8.0 (Rhea, 2026-12-15, 4:06 PM: "the ground is completely different between the two"): a site's upper floor is laid on the ground
      floor's own finished painting, not a yard painted again; only the buildings are painted on it, each in its frame (a roof where a
      building has no floor this high) */
-  const groundDone = st?.floors?.ground?.painted?.split("?")[0];
+  /* castles part 2 (Fable review 24, A1-1): a level marked `on` another (a castle's tower tops, on the wall walk's level) is laid on that
+     level's finished painting instead of the ground's */
+  const groundDone = st?.floors?.[whole.on ?? "ground"]?.painted?.split("?")[0];
   if (!bench && fr && (model.site || fr.R?.up) && whole.outside === "below" && fi === 0 && !fr.surround && groundDone) {   /* 0.8.2: a lone building's upper floor too */
     await scene.update({ [`flags.${ID}.${FLAG}.floors.${floorId}.frame.surround`]: groundDone });
     fr.surround = groundDone;

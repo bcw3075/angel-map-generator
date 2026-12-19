@@ -157,11 +157,11 @@ export function castleShell(brief, { buildOne, words }) {
   t.rooms.push(...ring.map(s2 => walk(`walk-${s2.id}`, s2.R)), walk("walk-s", { x: X0, y: yi1, w: X1 - X0, h: T }), bay);
   t.walls.push(...sides(outer, "parapet"), ...sides(inner, "edge", others(t), [{ o: "h", l: yi1, t0: bx0, t1: bx0 + 4 }]), ...sides(bay, "edge", [], [{ o: "h", l: yi1, t0: bx0, t1: bx0 + 4 }]));
   /* 5. a building with no floor at a level shows there as its roof, a storey or two below */
-  /* castles part 2 (slice A): the tower tops' level holds only the keep's roof; the wall and its walk show there a storey down, as wall top */
-  const f4 = levels.fourth;
-  for (const s2 of [...ring, { id: "sw", R: { x: X0, y: yi1, w: gx - X0, h: T } }, { id: "se", R: { x: gx + 2, y: yi1, w: X1 - gx - 2, h: T } }])
-    f4.roofs.push({ ...s2.R, label: `the wall walk ten feet below: ${ww} flags along the top of the curtain wall, a crenellated parapet on its outer edge`, below: 1, flat: true, wall: true });
-  for (const L of [u, t, f4]) {
+  /* castles part 2 (slice A): the tower tops' level holds only the keep's roof. Fable review 24 (A1-1): everything else there is the wall
+     walk's level seen a storey down, so the level is laid on that level's own finished painting (`on`: writer.mjs, as a site's upper floor
+     is laid on the ground's), braziers, bell, bolts and the stair's head and all; no roof of its own is painted on it */
+  const f4 = levels.fourth; f4.on = "top";
+  for (const L of [u, t]) {
     for (const bd of buildings) if (!bd.floors.includes(L.id)) {
       const top = Math.max(...bd.floors.map(id => levels[id]?.elev ?? 0).filter(e => e < L.elev));
       L.roofs.push({ ...bd.box, label: `the roof of the ${castlePartName(parts.find(p => p.id === bd.id))}`, below: Math.max(1, Math.round((L.elev - top) / 10)), bld: bd.id });

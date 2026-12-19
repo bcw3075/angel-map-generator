@@ -312,6 +312,10 @@ export async function layPhoto(scene, flightId) {
     uploads all of them, then changes the levels in one update. `parts` = [{ floor, draw(layerContext, pixelsPerSquare) }]. */
 async function layOn(scene, flight, parts, seq) {
   const place = scene.getFlag(ID, FLAG)?.model, out = [];
+  /* castles part 2 (Fable review 24, A1-1): a level laid on another's finished painting (`on`: a castle's tower tops on the wall walk's
+     level) shows that level's stairs too, so a close-up laid on it is laid on the level above it as well, cut by the same walls */
+  const on = part => (place?.floors ?? []).filter(fl => fl.on === part.floor).map(fl => ({ ...part, floor: fl.id, walls: part.walls ?? part.floor }));
+  for (let i = 0; i < parts.length; i++) parts.push(...on(parts[i]).filter(q => !parts.some(p => p.floor === q.floor)));
   for (const part of parts) {
     /* the floor's picture now (another flight may have changed it since the sheet was cut) */
     const src = shown(scene, part.floor), img = await load(src), s = img.width / place.cols;
@@ -321,7 +325,7 @@ async function layOn(scene, flight, parts, seq) {
     /* 0.4.2: the mask is the paste box with every wall's band cut out (pasteArea), drawn sharp a feather inside its edges and then
        blurred, so the soft edge lies on this side of each wall and never over it. Blurred on a scratch canvas the box's size (a blur over
        the whole picture costs a whole pass). */
-    const area = pasteArea(flight, place.floors?.find(fl => fl.id === part.floor)), f = FEATHER * s, pad = Math.ceil(2 * f);
+    const area = pasteArea(flight, place.floors?.find(fl => fl.id === (part.walls ?? part.floor))), f = FEATHER * s, pad = Math.ceil(2 * f);
     const bx = Math.floor(area.box.x * s) - pad, by = Math.floor(area.box.y * s) - pad, bw = Math.ceil(area.box.w * s) + 2 * pad, bh = Math.ceil(area.box.h * s) + 2 * pad;
     const sharp = document.createElement("canvas"); sharp.width = Math.max(1, bw); sharp.height = Math.max(1, bh); const sh = sharp.getContext("2d");
     sh.fillStyle = "#000"; sh.fillRect(area.box.x * s - bx + f, area.box.y * s - by + f, Math.max(0, area.box.w * s - 2 * f), Math.max(0, area.box.h * s - 2 * f));

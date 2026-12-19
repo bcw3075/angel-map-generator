@@ -525,7 +525,8 @@
    "stage": "automated",
    "taught": [
     "O-bunk-count",
-    "R81-6-3"
+    "R81-6-3",
+    "A1-3"
    ]
   },
   {
@@ -563,6 +564,58 @@
    "params": {},
    "taught": [
     "V82-4"
+   ]
+  },
+  {
+   "id": "R-level-on-below",
+   "kind": "K10",
+   "says": "A level that is mostly another level seen a storey down (a castle's tower tops over the wall walk) is laid on that level's finished painting; only what stands at its own height is painted on it, never flat roofs repainted in place of what lies below.",
+   "check": {
+    "by": "eye"
+   },
+   "level": "warn",
+   "stage": "seen-once",
+   "taught": [
+    "A1-1"
+   ]
+  },
+  {
+   "id": "R-room-fits-use",
+   "kind": "K3",
+   "says": "A room's shape and size fit its use: no room a corridor for one bed, no room a hall round one table; a room the watch stands in seats the watch and holds its arms against the walls.",
+   "check": {
+    "by": "eye"
+   },
+   "level": "warn",
+   "stage": "seen-once",
+   "taught": [
+    "A1-2"
+   ]
+  },
+  {
+   "id": "R-defence-stores",
+   "kind": "K7",
+   "says": "A fighting platform keeps its stores where the defenders use them: stones and bolts against the parapet on the side facing the approach, its middle clear but for the beacon.",
+   "check": {
+    "by": "eye"
+   },
+   "level": "warn",
+   "stage": "seen-once",
+   "taught": [
+    "A1-4"
+   ]
+  },
+  {
+   "id": "R-light-fixture",
+   "kind": "K2",
+   "says": "A light's fixture is a piece that reads and draws as that light (a hanging lantern, a sconce), never as another kind of piece.",
+   "check": {
+    "by": "eye"
+   },
+   "level": "warn",
+   "stage": "seen-once",
+   "taught": [
+    "A1-5"
    ]
   }
  ]

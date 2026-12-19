@@ -110,7 +110,9 @@ export const KINDS = {
      change level); a cell's straw pallet and the iron ring in its wall */
   spiral:    { tall: false, use: "front", clear: 1, shape: "spiral", walk: true, plural: "spiral stairs" },
   straw:     { tall: false, flat: true, shape: "straw", plural: "straw pallets" },
-  ring:      { tall: false, hung: true, shape: "ring", plural: "wall rings" }
+  ring:      { tall: false, hung: true, shape: "ring", plural: "wall rings" },
+  /* Fable review 24 (A1-5): a lantern hung on an iron bracket on the wall (the guard's in the cells), drawn as one, not as clothes pegs */
+  lantern:   { tall: false, hung: true, shape: "lantern", plural: "hanging lanterns" }
 };
 
 /** The catalogue entry of a piece (an unknown kind is a plain low box). */

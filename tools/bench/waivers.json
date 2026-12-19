@@ -10,5 +10,11 @@
     "prompt": "b9ebad306be22589",
     "reason": "Castles part 2, slice A: the keep's captain's room moved up to the new top storey beside a watch room (the first storey is all bunks now), so this case now asks for the top storey. A layout change by design; rerun this case's benchmark live when the painter is next measured.",
     "date": "2026-12-18"
+  },
+  {
+    "case": "fort-guardroom",
+    "prompt": "1506f0703a1fd164",
+    "reason": "Castles part 2, Fable review 24 (A1-2): the keep's top storey is laid out again (the watch room about half the keep, the captain's room seven deep at the front with the watch's arms store behind it) and the watch room furnished anew (a table with benches, a brazier, two racks, a barrel of bolts, cloak pegs). A layout change by design; rerun this case's benchmark live when the painter is next measured.",
+    "date": "2026-12-19"
   }
 ]

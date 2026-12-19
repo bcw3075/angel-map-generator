@@ -894,28 +894,68 @@ export const PURPOSES = {
   },
   /* castles part 2 (slice A; design doc "Castles, part 2"): the keep's watch room at the wall walk's level, and under the keep the guard
      passage, the cells and the strongroom. The cells' level is lit only by the guard's lantern */
+  /* Fable review 24 (A1-2): a room men stand watch in: the table with its benches in the middle, the brazier by it, the arms, the bolts and
+     the cloaks against the walls, the way from the spiral to the walk door clear */
   watchroom: {
     anchor: [
-      { id: "watch-table", kind: "table", label: "a table with the watch's log, a horn and a jug", at: "free", w: 1.6, h: 1, z: 2.5, color: "#8a5e38", want: { middle: true, door: "away" }, surface: "the watch's log, a signal horn and a jug" }
+      { id: "watch-table", kind: "table", label: "a table with the watch's log, a horn and a jug, a bench either side", at: "free", w: 1.9, h: 1, z: 2.5, color: "#8a5e38", benches: true, want: { middle: true, door: "away" }, surface: "the watch's log, a signal horn and a jug", candle: true }
     ],
-    groups: [],
+    groups: [
+      { id: "watch-brazier", kind: "brazier", label: "an iron brazier of coals for the watch's hands", at: "free", w: 0.8, h: 0.8, z: 3, color: "#2e3033", want: { near: ["watch-table", 2.4] }, clearOf: [[["table", "bench", "rack"], 0.6]], glow: "#ff8a20", light: { kind: "hearth", bright: 5, dim: 15, color: "#ff8a20", at: "mouth" } }
+    ],
     storage: [
       { id: "watch-rack", kind: "rack", label: "a rack of crossbows", at: "wall", w: 1.6, h: 0.5, z: 5, color: "#5b4129", want: { window: "away" } },
-      { id: "watch-chest", kind: "chest", label: "a chest of bolts", at: "wall", w: 1, h: 0.65, z: 2, color: "#5e3e22" }
+      { id: "watch-rack-2", kind: "rack", label: "a rack of spears and halberds", at: "wall", w: 1.6, h: 0.5, z: 6, color: "#5b4129", want: { window: "away", near: ["watch-rack", 2.5] } },
+      { id: "watch-bolts", kind: "barrel", label: "a barrel of crossbow bolts", at: "corner", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", want: { near: ["watch-rack", 2.5] } },
+      { id: "watch-chest", kind: "chest", label: "a chest of bolts", at: "wall", w: 1, h: 0.65, z: 2, color: "#5e3e22", optional: true },
+      { id: "watch-pegs", kind: "pegs", label: "pegs hung with the watch's cloaks", at: "hung", w: 1.6, h: 0.2, z: 5, color: "#4f5a3a" }
     ],
     fill: [
       { kind: "bench", label: "a plain bench along the wall", w: 1.6, h: 0.5, z: 1.8, color: "#8a5e38", at: "wall" },
-      { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid, once: true },
-      { kind: "barrel", label: "a barrel of water against fire", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", once: true },
+      { kind: "rack", label: "a rack of round wooden shields", w: 1.4, h: 0.4, z: 5, color: "#5b4129", at: "wall", once: true },
       { kind: "crate", label: "a crate of torches and lantern oil", w: 0.8, h: 0.8, z: 2, color: "#8a6a44", once: true }
     ]
+  },
+  /* Fable review 24 (A1-2): behind the captain's room at the walk's level, the watch's spare arms and what is thrown down from the wall */
+  watchstore: {
+    anchor: [
+      { id: "ws-rack", kind: "rack", label: "a rack of spare crossbows and spears", at: "wall", w: 1.8, h: 0.5, z: 6, color: "#5b4129", want: { door: "away" } }
+    ],
+    groups: [],
+    storage: [
+      { id: "ws-bolts", kind: "crate", label: "crates of crossbow bolts", at: "corner", w: 1, h: 0.9, z: 2.5, color: "#8a6a44" },
+      { id: "ws-stones", kind: "rubble", label: "a stack of round stones for throwing down from the wall", at: "wall", w: 1.4, h: 0.9, z: 1.5, color: "#8a847a", want: { far: ["ws-rack", 0.5] } }
+    ],
+    fill: [
+      { kind: "barrel", label: "a barrel of pitch", w: 0.8, h: 0.8, z: 3, color: "#3e3428", once: true },
+      { kind: "rack", label: "a rack of round wooden shields", w: 1.4, h: 0.4, z: 5, color: "#5b4129", at: "wall", once: true },
+      { kind: "sack", label: "sacks of sand against fire", w: 1.4, h: 0.7, z: 2, color: "#b49a6a", at: "wall", once: true },
+      { kind: "woodbox", label: "bundles of spare spear shafts", w: 1.6, h: 0.6, z: 2, color: "#7a5a38", at: "wall", once: true },
+      { kind: "chest", label: "a chest of bowstrings and spare gear", w: 1.0, h: 0.6, z: 2, color: "#5e3e22", at: "wall", once: true }
+    ]
+  },
+  /* Fable review 24 (A1-4): the keep's open roof: the beacon brazier alone in the middle; the stores against the parapet, the stones and a
+     second crate of bolts on the side facing the gate */
+  keeproof: {
+    anchor: [
+      { id: "signal-brazier", kind: "brazier", label: "a big iron beacon brazier stacked with wood", at: "free", w: 1, h: 1, z: 4, color: "#2e3033", want: { middle: true } }
+    ],
+    groups: [],
+    storage: [
+      { id: "roof-stones", kind: "rubble", label: "a stack of round stones for throwing down, against the parapet", at: "wall", walls: ["s"], w: 1.4, h: 0.9, z: 1.5, color: "#8a847a" },
+      { id: "roof-bolts-2", kind: "crate", label: "a second crate of crossbow bolts, against the parapet", at: "wall", walls: ["s"], w: 0.8, h: 0.8, z: 2, color: "#8a6a44", want: { near: ["roof-stones", 2] } },
+      { id: "roof-crate", kind: "crate", label: "a crate of crossbow bolts", at: "corner", w: 0.8, h: 0.8, z: 2, color: "#8a6a44" },
+      { id: "roof-barrel", kind: "barrel", label: "a barrel of water against fire", at: "corner", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" },
+      { id: "roof-flag", kind: "pillar", label: "a flagpole flying the watch's banner", at: "corner", w: 0.35, h: 0.35, z: 14, color: "#5b4129", optional: true }
+    ],
+    fill: []
   },
   cellguard: {
     anchor: [
       { id: "cg-table", kind: "table", label: "the guard's small table", at: "wall", w: 1.2, h: 0.8, z: 2.5, color: "#8a5e38", want: { door: "away" }, surface: "a ledger of the prisoners and a mug" }
     ],
     groups: [
-      { id: "cg-lantern", kind: "pegs", label: "the guard's lantern hung on an iron bracket on the wall", at: "hung", w: 0.4, h: 0.2, z: 6.5, color: "#2e2e30", want: { near: ["cg-table", 1.5] }, light: { kind: "lantern", bright: 15, dim: 30, color: "#ffc070", at: "mouth" } }
+      { id: "cg-lantern", kind: "lantern", label: "the guard's lantern hung on an iron bracket on the wall", at: "hung", w: 0.4, h: 0.2, z: 6.5, color: "#2e2e30", want: { near: ["cg-table", 1.5] }, light: { kind: "lantern", bright: 15, dim: 30, color: "#ffc070", at: "mouth" } }
     ],
     storage: [
       { id: "cg-keys", kind: "pegs", label: "a ring of keys on an iron hook", at: "hung", w: 0.4, h: 0.2, z: 5, color: "#4a4a4e", want: { far: ["cg-lantern", 1] } },
@@ -1256,6 +1296,9 @@ PURPOSES.corridor = { storage: [
   { id: "hall-lantern", kind: "pegs", label: "a lantern hung on an iron bracket on the wall", at: "hung", w: 0.4, h: 0.2, z: 6.5, color: "#2e2e30", optional: true, light: { kind: "lantern", bright: 15, dim: 30, color: "#ffc070", at: "mouth" } },
   { id: "hall-lantern-2", kind: "pegs", label: "a lantern hung on an iron bracket on the wall", at: "hung", w: 0.4, h: 0.2, z: 6.5, color: "#2e2e30", optional: true, minArea: 30, want: { far: ["hall-lantern", 8] }, light: { kind: "lantern", bright: 15, dim: 30, color: "#ffc070", at: "mouth" } }
 ] };
+/* Fable review 24 (A1-3; the owner's rule: rows run the full length of both long walls, a head or two may sit under an arrow slit): a
+   castle's garrison bunk room, the barracks' rows with as many bunks as both walls hold (bunkroom's eight is a lone tower's watch) */
+PURPOSES.garrison = { ...PURPOSES.bunkroom, groups: [...Array.from({ length: 23 }, (_, i) => BUNK(i + 2, i + 2 > 2)), ...PURPOSES.bunkroom.groups.filter(s => s.kind !== "bunk")] };
 export const kitOf = r => PURPOSES[r.kit] ?? PURPOSES[r.purpose];
 
 /* ---------- geometry ---------- */
@@ -1577,6 +1620,10 @@ function companions(step, p) {
     const box = hd === "n" ? { x: p.x + p.w / 2 - L.w / 2, y: p.y + p.h + g } : hd === "s" ? { x: p.x + p.w / 2 - L.w / 2, y: p.y - g - L.h } : hd === "w" ? { x: p.x + p.w + g, y: p.y + p.h / 2 - L.w / 2 } : { x: p.x - g - L.h, y: p.y + p.h / 2 - L.w / 2 };
     out.push({ id: /bunk-\d+$/.test(p.id) ? p.id.replace(/bunk-(\d+)$/, "locker-$1") : `${p.id}-locker`, kind: "chest", label: L.label, x: r3(box.x), y: r3(box.y), w: along ? L.w : L.h, h: along ? L.h : L.w, z: L.z, color: L.color, face: FACE[hd], part: p.id }); }
   if (step.top) out.push({ id: step.top.id, kind: step.top.kind, label: step.top.label, x: r3(p.x + (p.w - step.top.w) / 2), y: r3(p.y + (p.h - step.top.h) / 2 + 0.05), w: step.top.w, h: step.top.h, z: step.top.z, color: step.top.color, on: p.id, group: p.group });
+  /* Fable review 24 (A1-2): a table's benches, one along each long side (`benches`) */
+  if (step.benches) { const long = p.w >= p.h, bh = 0.45, g = 0.1;
+    for (const side of [0, 1]) { const b = long ? { x: p.x + 0.1, y: side ? p.y + p.h + g : p.y - g - bh, w: p.w - 0.2, h: bh } : { x: side ? p.x + p.w + g : p.x - g - bh, y: p.y + 0.1, w: bh, h: p.h - 0.2 };
+      out.push({ id: `${p.id}-bench-${side + 1}`, kind: "bench", label: "a bench at the table", x: r3(b.x), y: r3(b.y), w: r3(b.w), h: r3(b.h), z: 1.8, color: "#7a5434", part: p.id }); } }
   if (step.chairs === 1) {   /* one chair, on the side the table is used from */
     const cw = 0.55, f = p.face ?? "s", cx = p.x + p.w / 2 - cw / 2, cy = p.y + p.h / 2 - cw / 2;
     const c = f === "n" ? { x: cx, y: p.y - cw - 0.1 } : f === "s" ? { x: cx, y: p.y + p.h + 0.1 } : f === "w" ? { x: p.x - cw - 0.1, y: cy } : { x: p.x + p.w + 0.1, y: cy };

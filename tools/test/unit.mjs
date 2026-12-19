@@ -1915,7 +1915,10 @@ t("cs-3 a castle is painted building by building unless asked one picture a floo
   const one = placeFromBrief({ kind: "castle", means: "grand", seed: 2, frames: false }), both = placeFromBrief({ kind: "castle", means: "grand", seed: 2 });   /* building by building is the default (Fable review 21) */
   assert.equal(framesOf(one, one.floors[0]).length, 0); assert.equal(framesOf(both, both.floors[0]).length, one.buildings.length);
   const ups = one.floors.filter(f => (f.elev ?? 0) > 0);
-  for (const f of ups) { const Rs = framesOf(one, f); assert.equal(Rs.length, one.buildings.length + 1, f.id); assert.ok(Rs.every(R => R.bld != null), f.id); assert.ok(Rs.some(R => R.bld === "gate" && R.flat && R.box), `${f.id}: the walk over the gate framed (C1-1)`); }
+  for (const f of ups) { const Rs = framesOf(one, f);
+    /* Fable review 24 (A1-1): the tower tops are laid on the walk level's finished painting: only the keep's roof is framed there */
+    if (f.on) { assert.equal(f.on, "top", f.id); assert.deepEqual(Rs.map(R => R.bld), ["keep"], f.id); assert.equal((f.roofs ?? []).length, 0, f.id); continue; }
+    assert.equal(Rs.length, one.buildings.length + 1, f.id); assert.ok(Rs.every(R => R.bld != null), f.id); assert.ok(Rs.some(R => R.bld === "gate" && R.flat && R.box), `${f.id}: the walk over the gate framed (C1-1)`); }
   assert.ok(paintCount(one).least < paintCount(both).least);
   const c = cullingFloors(one);
   for (const b of one.buildings) assert.ok(c.some(q => q.bld === b.id && q.elev === 10), b.id);
@@ -1989,14 +1992,38 @@ t("cs-10 (castles part 2, A) the keep a storey above the curtain: the first stor
   for (const { tag, p } of FORTS()) {
     const lv = id => p.floors.find(f => f.id === id), mine = (f, x) => x.bld === "keep";
     assert.deepEqual(lv("upper").rooms.filter(r => mine(0, r)).map(r => r.purpose), ["bunkroom"], tag);
-    assert.ok(lv("upper").pieces.filter(q => q.bld === "keep" && q.kind === "bunk").length >= 6, `${tag}: bunks`);
+    /* Fable review 24 (A1-3): the rows run the full length of both long walls: each long wall's row reaches within a pitch and a half of
+       both its ends, or of the square before the spiral's open side */
+    const bk = lv("upper").rooms.find(r => r.bld === "keep"), bunks = lv("upper").pieces.filter(q => q.bld === "keep" && q.kind === "bunk");
+    assert.ok(bunks.length >= 9, `${tag}: ${bunks.length} bunks`);
+    const ew = bunks[0].h < bunks[0].w, sp = lv("upper").pieces.find(q => q.spiral);
+    for (const side of [0, 1]) { const row = bunks.filter(q => ew ? (side ? q.x > bk.x + bk.w / 2 : q.x < bk.x + bk.w / 2) : (side ? q.y > bk.y + bk.h / 2 : q.y < bk.y + bk.h / 2));
+      assert.ok(row.length >= 4, `${tag}: a row of ${row.length}`);
+      const lo = ew ? bk.y : bk.x, hi = ew ? bk.y + bk.h : bk.x + bk.w, a = Math.min(...row.map(q => ew ? q.y : q.x)), b = Math.max(...row.map(q => ew ? q.y + q.h : q.x + q.w));
+      const spOn = sp && (ew ? Math.abs(sp.x + sp.w / 2 - (side ? bk.x + bk.w : bk.x)) < 2 : Math.abs(sp.y + sp.h / 2 - (side ? bk.y + bk.h : bk.y)) < 2), sLo = spOn ? (ew ? sp.y : sp.x) : hi, sHi = spOn ? (ew ? sp.y + sp.h : sp.x + sp.w) : lo;
+      assert.ok(a - lo <= 3.75 || (spOn && a - sHi <= 4.75), `${tag}: a row starts ${a - lo} in`); assert.ok(hi - b <= 3.75 || (spOn && sLo - b <= 4.75), `${tag}: a row stops ${hi - b} short`); }
     const top = lv("top"), rs = top.rooms.filter(r => mine(0, r));
-    assert.deepEqual(rs.map(r => r.kit).sort(), ["captain", "watchroom"], tag);
+    assert.deepEqual(rs.map(r => r.kit).sort(), ["captain", "watchroom", "watchstore"], tag);
+    /* Fable review 24 (A1-2): no corridor for a captain, no hall round a lone table: the captain's room five or more wide and seven deep at
+       most where the keep is deeper; the watch room seats its watch at a table with benches and keeps its arms, bolts, brazier and cloaks */
+    const cap = rs.find(r => r.kit === "captain"), wr = rs.find(r => r.kit === "watchroom");
+    assert.ok(Math.min(cap.w, cap.h) >= 5 && Math.max(cap.w, cap.h) <= 7, `${tag}: the captain's room ${cap.w} by ${cap.h}`);
+    assert.ok(wr.w <= Math.ceil(keepOf(p).box.w / 2) + 2, `${tag}: the watch room ${wr.w} wide`);
+    const inW = q => q.x + q.w / 2 > wr.x && q.x + q.w / 2 < wr.x + wr.w && q.y + q.h / 2 > wr.y && q.y + q.h / 2 < wr.y + wr.h, wp = top.pieces.filter(inW);
+    assert.ok(wp.some(q => q.kind === "table") && wp.filter(q => q.kind === "bench" && q.part).length === 2, `${tag}: the watch's table and its benches`);
+    for (const k of ["brazier", "rack", "barrel", "pegs"]) assert.ok(wp.some(q => q.kind === k), `${tag}: the watch room's ${k}`);
+    assert.equal(wp.filter(q => q.kind === "rack").length >= 2, true, `${tag}: two racks of arms`);
     const out = top.openings.filter(o => o.bld === "keep" && o.walk); assert.equal(out.length, 1, tag);
     const sq = edgeSquares(out[0]).map(k => k.split(",").map(Number)), rAt = ([x, y]) => top.rooms.find(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
     assert.deepEqual(sq.map(rAt).map(r => r?.purpose).sort(), ["walk", "watchroom"], `${tag}: the watch room's door meets the walk`);
     assert.equal(out[0].a[1], keepOf(p).box.y, `${tag}: through the keep's back wall`); assert.equal(out[0].kind, "door");
-    const f4 = lv("fourth"); assert.deepEqual(f4.rooms.map(r => r.purpose), ["rooftop"], tag); assert.ok(f4.walls.filter(w => w.bld === "keep").every(w => w.kind === "parapet"), tag);
+    const f4 = lv("fourth"); assert.deepEqual(f4.rooms.map(r => r.purpose), ["rooftop"], tag);
+    /* Fable review 24 (A1-1, A1-4): the tower tops laid on the walk's painting; the keep's roof keeps its middle for the beacon, and stones
+       and a second crate of bolts stand against the parapet facing the gate */
+    assert.equal(f4.on, "top", tag); assert.equal((f4.roofs ?? []).length, 0, tag);
+    const R4 = f4.rooms[0], roofP = f4.pieces.filter(q => q.bld === "keep" && !q.spiral && q.kind !== "chimney");
+    for (const id of ["roof-stones", "roof-bolts-2"]) { const q = roofP.find(x => x.id === `keep-${id}`); assert.ok(q && q.y + q.h >= R4.y + R4.h - 0.2, `${tag}: ${id} against the front parapet`); }
+    for (const q of roofP.filter(x => x.id !== "keep-signal-brazier")) assert.ok(Math.min(q.x - R4.x, R4.x + R4.w - q.x - q.w, q.y - R4.y, R4.y + R4.h - q.y - q.h) < 0.3, `${tag}: ${q.label} stands in the roof's middle`); assert.ok(f4.walls.filter(w => w.bld === "keep").every(w => w.kind === "parapet"), tag);
     assert.ok(!top.rooms.some(r => r.purpose === "rooftop") && !lv("upper").rooms.some(r => r.kit === "captain"), `${tag}: the captain moved up, the roof up a storey`);
     /* the levels the GM sees on: the walk and the keep's storeys above the ward, never the cells */
     const up = floorsUp(p), seen = i => levelsSeen(up, i).map(g => g.id);
@@ -2026,6 +2053,7 @@ t("cs-11 (castles part 2, A) the cells under the keep: a guard passage from the 
     assert.ok(sp.x >= passage.x && sp.x + sp.w <= passage.x + passage.w && sp.y >= passage.y && sp.y + sp.h <= passage.y + passage.h, `${tag}: the spiral comes down into the passage`);
     const lived = brief.condition !== "abandoned";
     assert.deepEqual(c.lights.map(l => c.pieces.find(q => q.id === l.fixture)?.label), lived ? ["the guard's lantern hung on an iron bracket on the wall"] : [], `${tag}: lit only by the guard's lantern`);
+    assert.equal(c.pieces.find(q => q.id === "keep-cg-lantern")?.kind, "lantern", `${tag}: a lantern, not pegs (Fable review 24, A1-5)`);
     for (const k of ["table", "stool"]) assert.ok(c.pieces.some(q => q.kind === k && q.bld === "keep" && q.x >= passage.x && q.x < passage.x + passage.w && q.y >= passage.y && q.y < passage.y + passage.h), `${tag}: the guard's ${k}`);
     assert.ok(c.pieces.filter(q => q.kind === "chest" && q.x >= strong.x && q.x < strong.x + strong.w && q.y >= strong.y && q.y < strong.y + strong.h).length >= 2 && c.pieces.some(q => q.kind === "rack" && q.x >= strong.x && q.x < strong.x + strong.w), `${tag}: the strongroom's chests and arms`);
   }
@@ -2146,7 +2174,7 @@ t("rs-4 a resend keeps the mode; the bridge is never handed a stored or practice
    stairs' words as requestStairs composed them, BEFORE the composer (writer.mjs `askWords`, stairs.mjs `stairsWords`) was taken out of them:
    the refactor must leave every byte as it was. From now on pb-gate guards them. */
 const PINNED = { "smithy-ground": ["ddc7f8c8a628a3ee", "fc442c0ff712aba1"], "house-upper": ["9e6482fa6d68c8f8", "af0ca6bf075f1d55"], "house-stairs": ["747cc868e2637ae0", null], "farm-ground": ["6478c804dbbf3a5d", null],
-  "fort-keep": ["513d4d3f4de7534f", "8bc5eeda2830fa6b"], "fort-stable": ["8b83530cb7f57ab3", "9705b3b0e1d84da7"], "fort-guardroom": ["9a28761d7489a80b", "966d91e9e8aed614"], "crypt": ["f9e78afdb3728fa5", "543a5d5136090c98"], "inn-roof": ["abff3083b3e62ea4", null] };
+  "fort-keep": ["513d4d3f4de7534f", "8bc5eeda2830fa6b"], "fort-stable": ["8b83530cb7f57ab3", "9705b3b0e1d84da7"], "fort-guardroom": ["3e956f736b128d8f", "5d75b48c7d961d4c"], "crypt": ["f9e78afdb3728fa5", "543a5d5136090c98"], "inn-roof": ["abff3083b3e62ea4", null] };
 const benchAsks = (() => { const m = new Map(); return id => { if (!m.has(id)) { const c = CASES.find(x => x.id === id), place = benchPlace(c.brief); m.set(id, { c, place, a: caseAsk(place, c) }); } return m.get(id); }; })();
 await ta("pb-1 all nine cases resolve on today's code and compose an ask: a look exactly for the checked asks, none for the ground, a roof or a flight", async () => {
   assert.equal(CASES.length, 9); assert.equal(new Set(CASE_IDS).size, 9);

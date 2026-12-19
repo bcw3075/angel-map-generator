@@ -647,7 +647,7 @@ function keepFloors(shell, brief, open, U, { reserved, rand, blocked }) {
   if (!S) throw new Error(`This ${brief.size} keep has no corner for its spiral stair; try another layout number.`);
   const room = (id, purpose, R, extra = {}) => ({ id, purpose, zone: ROOMS[purpose].zone, label: ROOMS[purpose].label, ...R, floor: ROOMS[purpose].floor, ...extra });
   const level = (id, rooms) => ({ id, name: FLOOR_NAMES[id], elev: ELEV[id], height: 10, outside: "below", rooms, walls: wallsOf(rooms), openings: [], pieces: [], lights: [] });
-  const u1 = level("upper", [room("upper-bunkroom", "bunkroom", U)]), t1 = watchFloor(U, S, room, level), f4 = level("fourth", [room("fourth-rooftop", "rooftop", U)]);
+  const u1 = level("upper", [room("upper-bunkroom", "bunkroom", U, { kit: "garrison" })]), t1 = watchFloor(U, S, room, level, KEEP_TOP.small), f4 = level("fourth", [room("fourth-rooftop", "rooftop", U, { kit: "keeproof" })]);
   for (const w of f4.walls) w.kind = "parapet";
   /* arrow slits on the enclosed storeys (a tower's), none against the stair or on a door's edge */
   const on = new Set(spiralSquares(S).map(p => k2(...p))), behind = o => o.kind === "window" && doorSquares(o).some(k => on.has(k));
@@ -662,24 +662,39 @@ function keepFloors(shell, brief, open, U, { reserved, rand, blocked }) {
 }
 
 /** The keep's storey at the walk's level: the watch room on the spiral's side, the whole depth (so it reaches the back wall, where its door
-    opens onto the walk), and the captain's room on the other side, four to six squares wide; a door between them and the stout door out. */
-function watchFloor(U, S, room, level) {
+    opens onto the walk), and on the other side the rooms of `side` from the front (the ward's side) back, each opening into the watch room;
+    the last takes the rest of the depth. Fable review 24 (A1-2): the side is at least five squares wide and the watch room no wider than
+    it needs (about half the keep), and a room asks for its depth (`d`: the captain's room seven squares, the watch's arms store behind it),
+    so no room is a corridor. `side`: [{ id, purpose, kit, label, d }]. */
+function watchFloor(U, S, room, level, side = KEEP_TOP.small) {
   const west = S.x === U.x, clear = new Set([...spiralSquares(S), ...spiralFront(S)].map(p => k2(...p)));
-  const near = (a, m) => (p, q) => Math.abs(p + 0.5 - m) - Math.abs(q + 0.5 - m) || p - q;
-  for (const d of [4, 5, 6]) {
-    const C = west ? { x: U.x + U.w - d, y: U.y, w: d, h: U.h } : { x: U.x, y: U.y, w: d, h: U.h }, Wr = west ? { x: U.x, y: U.y, w: U.w - d, h: U.h } : { x: U.x + d, y: U.y, w: U.w - d, h: U.h };
-    if (Wr.w < 5 || Math.max(C.w, C.h) / Math.min(C.w, C.h) > 2.75 || Math.max(Wr.w, Wr.h) / Math.min(Wr.w, Wr.h) > ROOMS.watchroom.long) continue;
-    const l = west ? C.x : C.x + C.w;
-    const ts = [...Array(U.h - 2)].map((_, i) => U.y + 1 + i).filter(t => !doorSquares(unit("v", l, t)).some(k => clear.has(k))).sort(near(0, U.y + U.h / 2));
-    const ns = [...Array(Wr.w - 2)].map((_, i) => Wr.x + 1 + i).filter(t => !doorSquares(unit("h", U.y, t)).some(k => clear.has(k))).sort(near(0, Wr.x + Wr.w / 2));
-    if (!ts.length || !ns.length) continue;
-    const L = level("top", [room("top-watch", "watchroom", Wr, { kit: "watchroom" }), { id: "top-captain", purpose: "bedroom", kit: "captain", zone: "private", label: "the captain's room", ...C, floor: "planks" }]);
-    L.openings.push({ kind: "door", ...unit("v", l, ts[0]), label: "the door between the watch room and the captain's room" },
-      { kind: "door", ...unit("h", U.y, ns[0]), walk: true, label: "the watch room's stout iron-bound door out onto the wall walk" });
+  const near = m => (p, q) => Math.abs(p + 0.5 - m) - Math.abs(q + 0.5 - m) || p - q;
+  /* the watch room's width: half the keep first, then a square either way; the side at least five */
+  const half = Math.ceil(U.w / 2), tries = [half, half - 1, half + 1, half - 2, half + 2].filter(w => w >= 5 && U.w - w >= 5);
+  for (const Ww of tries) {
+    const d = U.w - Ww, Wr = west ? { x: U.x, y: U.y, w: Ww, h: U.h } : { x: U.x + d, y: U.y, w: Ww, h: U.h }, sx = west ? U.x + Ww : U.x, l = west ? sx : sx + d;
+    if (Math.max(Wr.w, Wr.h) / Math.min(Wr.w, Wr.h) > ROOMS.watchroom.long) continue;
+    /* the side's rooms from the front (the bottom) back; one that would leave the next under three deep takes the rest */
+    const rs = []; let y1 = U.y + U.h;
+    for (const [k, e] of side.entries()) {
+      const last = k === side.length - 1 || y1 - (e.d ?? 99) - U.y < 3, h = last ? y1 - U.y : e.d;
+      rs.push({ ...e, x: sx, y: y1 - h, w: d, h }); y1 -= h; if (last) break;
+    }
+    if (rs.some(r => r.purpose !== "store" && Math.max(r.w, r.h) / Math.min(r.w, r.h) > 2.75)) continue;
+    const doors = rs.map(r => [...Array(r.h)].map((_, i) => r.y + i).filter(t => (r.h < 3 || (t > r.y && t < r.y + r.h - 1)) && !doorSquares(unit("v", l, t)).some(k => clear.has(k))).sort(near(r.y + r.h / 2)));
+    const ns = [...Array(Wr.w - 2)].map((_, i) => Wr.x + 1 + i).filter(t => !doorSquares(unit("h", U.y, t)).some(k => clear.has(k))).sort(near(Wr.x + Wr.w / 2));
+    if (doors.some(ts => !ts.length) || !ns.length) continue;
+    const L = level("top", [room("top-watch", "watchroom", Wr, { kit: "watchroom" }), ...rs.map(r => ({ id: r.id, purpose: r.purpose, ...(r.kit ? { kit: r.kit } : {}), zone: ROOMS[r.purpose].zone, label: r.label, x: r.x, y: r.y, w: r.w, h: r.h, floor: "planks" }))]);
+    rs.forEach((r, k) => L.openings.push({ kind: "door", ...unit("v", l, doors[k][0]), label: `the door between the watch room and ${r.label}` }));
+    L.openings.push({ kind: "door", ...unit("h", U.y, ns[0]), walk: true, label: "the watch room's stout iron-bound door out onto the wall walk" });
     return L;
   }
   throw new Error("This keep is too narrow for a watch room and the captain's room at the wall walk's level; try another layout number.");
 }
+/** The rooms beside the watch room at the walk's level, from the front back (watchFloor `side`). */
+export const KEEP_TOP = {
+  small: [{ id: "top-captain", purpose: "bedroom", kit: "captain", label: "the captain's room", d: 7 }, { id: "top-armstore", purpose: "store", kit: "watchstore", label: "the watch's arms store" }]
+};
 
 /** The cells under the keep (design doc "Castles, part 2", the cells): the spiral comes down into a guard passage along the wall its corner
     stands on; two barred cells, two squares by two, open off the passage's inner side, each by its own barred door (locked: never a cell

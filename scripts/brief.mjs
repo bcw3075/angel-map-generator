@@ -749,7 +749,7 @@ export function placeFromBrief(input, { land = null } = {}) {
     for (const p of f.pieces) if (p.surface) p.surface = p.surface.replace(/,? (and )?a candle( stub)?\b/g, "").replace(/^a candle( stub)?, /, "");
     /* 0.4.2: no fresh food in a place left for years (the 0.3.0 abandoned shop's prompt still asked for "a barrel of apples" and "open sacks
        of grain and beans for sale"): the words the painter gets say it has rotted */
-    for (const p of f.pieces) { p.label = aged(spoiled(p.label), p.kind); if (p.surface) p.surface = spoiled(p.surface); }
+    for (const p of f.pieces) { p.label = aged(spoiled(p.label), p.kind); if (p.surface) p.surface = spoiled(p.surface); if (p.kind === "lantern") p.lit = false; }   /* (Fable review 24, A1-5: its bracket only) */
     /* Fable review 7: the front door aged too, not left as new */
     for (const o of f.openings ?? []) if (o.kind === "door" && o.front && o.label && !/weathered/.test(o.label)) o.label = `${o.label}, weathered grey, ${/doors\b|leaves\b|gateway/.test(o.label) ? "their" : "its"} iron rusted`;
   }

@@ -22,7 +22,7 @@ fs.mkdirSync(out, { recursive: true });
 
 /** The text dump of one level. */
 function dump(place, f) {
-  const n = v => Math.round(v * 100) / 100, L = [`${place.name}`, `level ${f.id} "${f.name}" at ${f.elev ?? 0} ft, outside ${f.outside}; map ${place.cols} by ${place.rows} squares`, "", "ROOMS"];
+  const n = v => Math.round(v * 100) / 100, L = [`${place.name}`, `level ${f.id} "${f.name}" at ${f.elev ?? 0} ft, outside ${f.outside}${f.on ? `, laid on the ${f.on} level's finished painting` : ""}; map ${place.cols} by ${place.rows} squares`, "", "ROOMS"];
   for (const r of f.rooms) L.push(`  ${r.id} [${r.purpose}${r.kit ? `/${r.kit}` : ""}${r.solid ? ", solid" : ""}] ${r.x},${r.y} ${r.w}x${r.h}${r.bld ? ` bld ${r.bld}` : ""}: ${r.label}`);
   L.push("", "PIECES");
   for (const p of f.pieces) L.push(`  ${p.kind} ${p.id ?? ""} ${n(p.x)},${n(p.y)} ${n(p.w)}x${n(p.h)}${p.face ? ` face ${p.face}` : ""}${p.stair ? ` stair ${p.stair}` : ""}${p.serves ? ` serves ${p.serves.join("+")}` : ""}: ${p.label}`);
@@ -59,10 +59,17 @@ try {
   const shots = await page.evaluate(async ({ brief, ppsq, overlays }) => {
     const B = await import("/scripts/brief.mjs"), { photograph } = await import("/scripts/render.mjs");
     const place = B.placeFromBrief(brief), got = [];
+    const bms = {};
     for (const f of place.floors) {
-      const { map } = await photograph(place, f, { ppsq }), bm = await createImageBitmap(map), o = overlays.find(x => x.id === f.id);
+      const { map } = await photograph(place, f, { ppsq }), bm = bms[f.id] = await createImageBitmap(map), o = overlays.find(x => x.id === f.id);
       const c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height; const g = c.getContext("2d"), S = bm.width / place.cols;
-      g.drawImage(bm, 0, 0);
+      /* castles part 2 (Fable review 24, A1-1): a level laid on another's finished painting (`on`) is shown as the module lays it: that
+         level's picture, dimmed here so the reviewer tells them apart, with only this level's own buildings (a box round each one's rooms) on it */
+      if (f.on && bms[f.on]) {
+        g.drawImage(bms[f.on], 0, 0); g.fillStyle = "rgba(0,0,0,0.45)"; g.fillRect(0, 0, c.width, c.height);
+        for (const b of [...new Set(f.rooms.map(r => r.bld))]) { const rs = f.rooms.filter(r => r.bld === b), x0 = Math.min(...rs.map(r => r.x)), y0 = Math.min(...rs.map(r => r.y)), x1 = Math.max(...rs.map(r => r.x + r.w)), y1 = Math.max(...rs.map(r => r.y + r.h));
+          const m = 0.5; g.drawImage(bm, (x0 - m) * S, (y0 - m) * S, (x1 - x0 + 2 * m) * S, (y1 - y0 + 2 * m) * S, (x0 - m) * S, (y0 - m) * S, (x1 - x0 + 2 * m) * S, (y1 - y0 + 2 * m) * S); }
+      } else g.drawImage(bm, 0, 0);
       const P = ([x, y]) => [x * S, y * S];
       const seg = (s, col, wd, dash = []) => { g.strokeStyle = col; g.lineWidth = wd; g.setLineDash(dash); g.beginPath(); g.moveTo(...P(s.a)); g.lineTo(...P(s.b)); g.stroke(); g.setLineDash([]); };
       for (const s of o.segs) {
