@@ -2406,7 +2406,9 @@ t("cs-29 (castles part 2, C) slice C touches nothing else: every other kind's pl
   const base = JSON.parse(readFileSync(new URL("../review/baseline-before-castles-c.json", import.meta.url), "utf8"));
   let same = 0, forts = 0;
   for (const b of idBriefs().filter(b => (b.kind === "castle" && b.size === "small") || (b.kind !== "castle" && b.seed === 1 && ["kept", "tended"].includes(b.condition)))) {
-    const k = JSON.stringify(b), o = base[k]; assert.ok(o, k); assert.deepEqual(idHash(b), o, `${k}: changed`); if (b.kind === "castle") forts++; else same++;
+    const k = JSON.stringify(b), o = base[k]; assert.ok(o, k);
+    /* castles part 3, run 2 changed every castle's roofs (laid from the roof sheet) and so its place and prompts, by design: a small fort's ward and culling floors still as before slice C (the run's own sweep is against baseline-before-castles-f.json) */
+    if (b.kind === "castle") { const h = idHash(b); assert.deepEqual({ ward: h.ward, culling: h.culling }, { ward: o.ward, culling: o.culling }, `${k}: changed`); forts++; } else { assert.deepEqual(idHash(b), o, `${k}: changed`); same++; }
   }
   assert.ok(same > 150 && forts >= 18, `${same} places, ${forts} forts`);
 });
@@ -2950,7 +2952,9 @@ await ta("cs-32 (castles part 2, D) a roof is painted once: every roof frame tha
     /* castles part 3, run 2: a castle's roofs are laid from its roof sheet: no roof frame, no repeat; one sheet */
     if (b.kind === "castle") { assert.equal(dups, 0, `${b.size}: no roof frame`); assert.equal(sh, 1); } else assert.equal(sh, 0);
   }
-  assert.ok(shared >= 1);
+  /* castles part 3, run 2: only castles showed a roof on two levels, and their roofs now come from the sheet; no other kind or size of the identity
+     sweep's briefs does (searched 2026-12-19), so no roof ask is shared today: the sharing above stays for a place that brings it back */
+  assert.equal(shared, 0);
   /* a roof's frame is the roof alone: no yard piece, no other building's flight, never grown round a piece (castles part 3, run 2: an inn's,
      a castle's roofs having no frames) */
   const m = placeFromBrief(cases[4]), top = m.floors.find(f => framesOf(m, f).some(R => R.roof && !R.flat));
