@@ -29,7 +29,9 @@ export const ROLES = {
   coop: "block", sty: "slow",
   /* castles part 2 (slice B): a garderobe's closet, a bakehouse oven, a pell and an archery butt stand tall; a hall's bench, the keep's
      well and a dog pen's low wall are climbed over */
-  garderobe: "block", oven: "block", pell: "block", butt: "block", tablebench: "slow", wellhead: "slow", kennel: "slow"
+  garderobe: "block", oven: "block", pell: "block", butt: "block", tablebench: "slow", wellhead: "slow", kennel: "slow",
+  /* castles part 2 (slice C): the portcullis winch's frame and the murder holes' cauldron are climbed round (a murder hole's grate is walked on) */
+  winch: "slow", cauldron: "slow"
 };
 /* low pieces whose cover is lesser whatever their size: a loose heap of rubble (design doc, "Any kind of place", Angel's rules calls) */
 const LESSER = new Set(["rubble"]);
@@ -154,5 +156,23 @@ export function slowRegion(floor, { px, ox, oy, scope, gen, cols, rows, levels =
 export function fightSummary(floor, bounds = {}) {
   const pieces = (floor.pieces ?? []).map(p => ({ id: p.id, kind: p.kind, label: p.label, ...fightOf(p) })).filter(p => p.role);
   return { blocks: pieces.filter(p => p.role === "block").length, slows: pieces.filter(p => p.role === "slow").length,
-    squares: slowRects(floor, bounds).reduce((m, r) => m + r.w * r.h, 0), pieces: pieces.map(({ shape, ...q }) => q) };
+    squares: slowRects(floor, bounds).reduce((m, r) => m + r.w * r.h, 0), pieces: pieces.map(({ shape, ...q }) => q), ...wallsInAFight(floor) };
+}
+/** Castles part 2 (slice C): a castle's ways in a fight, on a floor that has them (nothing is added on one that hasn't): the gate's leaves
+    and each portcullis with its state and numbers (`gates`: Hardness and HP; a portcullis's Athletics DC to lift it and DC to climb its
+    bars), the murder holes' grates (`grates`, named: walked on, seen and struck through from the winch room) and the arrow slits
+    (`slits`: where each is; greater cover for a creature shooting through one, Pathfinder's arrow slit). */
+export function wallsInAFight(floor) {
+  const out = {}, at = o => [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2];
+  const ways = (floor.openings ?? []).filter(o => o.kind === "portcullis" || (o.stats && o.kind === "door"));
+  const seen = new Set();
+  const gates = ways.filter(o => !o.pair || (!seen.has(o.pair) && seen.add(o.pair))).map(o => ({ kind: o.kind === "portcullis" ? "portcullis" : "gate", label: o.label, at: at(o),
+    state: o.locked ? "locked" : o.open ? "open" : "shut", ...(o.stats ?? {}) }));
+  if (gates.length) out.gates = gates;
+  const grates = (floor.pieces ?? []).filter(p => p.kind === "grate").map(p => ({ id: p.id, label: p.label, at: [p.x + p.w / 2, p.y + p.h / 2] }));
+  if (grates.length) out.grates = grates;
+  /* (a castle's, whose every opening carries its building: a lone tower's read is as it was) */
+  const slits = (floor.openings ?? []).filter(o => o.slit && o.bld).map(o => ({ bld: o.bld, at: at(o), cover: "greater" }));
+  if (slits.length) out.slits = slits;
+  return out;
 }

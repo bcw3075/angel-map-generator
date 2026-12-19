@@ -81,6 +81,9 @@ export function framesOf(place, floor) {
     const G = { ...R, x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
     if (!Rs.some((Q, k) => k !== j && hits(G, Q))) Rs[j] = G;
   }
+  /* castles part 2 (slice C): a wall tower or the gatehouse stands in the curtain, so its frame holds the wall round it (the curtain's
+     stone, its walk with the braziers by the tower's doors, its parapet), its painting laid over the whole frame (`wall`; `box` the frame) */
+  if (place.castle) for (const R of Rs) { const t = place.buildings?.find(b => b.id === R.bld)?.type; if (!R.roof && (t === "walltower" || t === "gatehouse")) { R.wall = true; R.box = { x: R.x, y: R.y, w: R.w, h: R.h }; } }
   return Rs;
 }
 
@@ -109,10 +112,10 @@ export function framed(place, floor, R) {
   if (R.bld != null) {
     /* 0.9.0 (Fable review 20, C1-1): a castle's walk over the gate is a flat stone top framed on its own; its frame keeps the wall's own
        rooms and walls round it, so the photograph shows the wall top there and not open ground */
-    const own = x => x.bld === R.bld, wallToo = x => own(x) || (R.flat && (x.zone === "wall" || (x.bld == null && x.kind && x.a)));
+    const own = x => x.bld === R.bld, wallToo = x => own(x) || (R.flat && (x.zone === "wall" || (x.bld == null && x.kind && x.a))) || (R.wall && x.bld == null && (x.zone === "wall" || (x.kind && x.a)));
     f.rooms = f.rooms.filter(wallToo); f.walls = f.walls.filter(wallToo); f.openings = f.openings.filter(own); f.lights = (f.lights ?? []).filter(own);
     /* a yard piece goes with the frame its middle is in, whoever's it is (frames never overlap, so it is painted once) */
-    f.pieces = f.pieces.filter(p => isYard(floor, p) || (R.flat && p.bld == null) ? insideH(R, p.x + p.w / 2, p.y + p.h / 2) : own(p));
+    f.pieces = f.pieces.filter(p => isYard(floor, p) || ((R.flat || R.wall) && p.bld == null) ? insideH(R, p.x + p.w / 2, p.y + p.h / 2) : own(p));
     if (f.roofs) f.roofs = f.roofs.filter(own);
     /* 0.8.2 (0.8.0 live: the miller's house's chimney didn't show on its roof from the mill's upper floor): a roof's frame keeps the stacks
        of its building, rising through the roof as they do on the ground floor */

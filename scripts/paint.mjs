@@ -455,7 +455,7 @@ export async function joinFrame(scene, model, fr, src, seq, { tight = false } = 
      building's painting is laid only inside the curtain's inner face (or the building's own side where it stands in the wall), so the
      curtain keeps the ground painting's own wall top. The frame itself is not cut (test build 5: a frame cut at a building's wall lost
      that wall in the painting) */
-  const I = model.castle?.inner, CB = I && !R.flat ? model.buildings?.find(x => x.id === R.bld)?.box : null;
+  const I = model.castle?.inner, CB = I && !R.flat && !R.wall ? model.buildings?.find(x => x.id === R.bld)?.box : null;   /* (castles part 2, slice C: a wall tower's or the gatehouse's frame holds the wall round it, laid whole) */
   /* (the line sits a blur's half-width inside the face, so the fade ends on it and none of the frame's grass reaches the walk; where the
      building's own wall stands on the face, the line is its outer side, so that wall is kept whole) */
   if (CB) { const L = CB.x <= I.x + 0.01 ? CB.x * s : I.x * s + b, T = CB.y <= I.y + 0.01 ? CB.y * s : I.y * s + b;

@@ -135,9 +135,9 @@ const tOf = (p, a, b) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); retur
 
 /** Openings a token walks through: a door, an empty doorway or breach (`gap`, 0.7.0: a ruin's doorways, a crypt's archways) and a wall
     fallen to a low stub (`stub`, 0.7.0: a ruin's; difficult terrain with cover, fight.mjs). A window stops movement. */
-export const PASSABLE = new Set(["door", "gap", "stub"]);
+export const PASSABLE = new Set(["door", "gap", "stub", "portcullis"]);   /* castles part 2 (slice C): a portcullis is a door of bars, two squares wide */
 /** Openings that are a way in or through, whose squares stay clear: a door or an empty doorway (not a stub, which runs along a wall). */
-export const WAY = new Set(["door", "gap"]);
+export const WAY = new Set(["door", "gap", "portcullis"]);
 /** The wall an opening sits on, or -1. */
 export function wallOf(floor, o) { return floor.walls.findIndex(w => onSeg(o.a, w.a, w.b) && onSeg(o.b, w.a, w.b)); }
 
@@ -326,6 +326,9 @@ export function foundryWalls(floor, { px, ox, oy, S, scope, gen, visioner = "pf2
   return segments(floor).filter(s => s.type !== "gap").map(s => {
     let c = [...P(s.a), ...P(s.b)];
     const f = { flags: { [scope]: { gen, part: s.type } } };
+    /* castles part 2 (slice C): a portcullis is a door Foundry draws no leaf for (the painting shows its bars or its slot): it stops
+       movement when down and is seen, lit and heard through (as a cell's barred door); raised it is an open door, barred it is locked */
+    if (s.type === "portcullis") { const o = s.opening; return { c, move: M.NORMAL, sight: E.NONE, light: E.NONE, sound: E.NONE, door: D.DOOR, ds: o?.locked ? DS.LOCKED : o?.open ? DS.OPEN : DS.CLOSED, ...f }; }
     if (s.type === "stub") return { c, move: M.NONE, sight: E.NONE, light: E.NONE, sound: E.NONE, flags: { [scope]: { gen, part: "stub" }, [visioner]: { coverOverride: "standard" } } };
     if (s.type === "door") {
       /* 0.3.1: Foundry draws the door, not the painting (Rhea's card, 2026-12-08: Google painted the smithy's pair outside the wall and the
@@ -341,7 +344,7 @@ export function foundryWalls(floor, { px, ox, oy, S, scope, gen, visioner = "pf2
       const direction = roomAt(floor, mid[0] - dy * 0.5, mid[1] + dx * 0.5) ? 1 : -1;
       /* castles part 2 (slice A): a cell's barred door is seen through (sight and light cross it); a locked door is written locked */
       const seen = o?.bars ? { sight: E.NONE, light: E.NONE, sound: E.NONE } : { sight: E.NORMAL, light: E.NORMAL, sound: E.NORMAL };
-      return { c, move: M.NORMAL, ...seen, door: D.DOOR, ds: o?.locked ? DS.LOCKED : DS.CLOSED,
+      return { c, move: M.NORMAL, ...seen, door: D.DOOR, ds: o?.locked ? DS.LOCKED : o?.open ? DS.OPEN : DS.CLOSED,   /* (castles part 2, slice C: a gate left open) */
         animation: { type: "swing", texture: DOOR_TEXTURE, direction }, ...f };
     }
     /* a window blocks movement and sound but not sight. It stops light too (0.5.0): a hearth's 40 ft of dim light shone out of the windows
@@ -505,6 +508,10 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     gapWords.push(`${o.arch ? (o.label ?? "an archway").replace(/^the archway/, "an open stone archway") : (o.label ?? "a doorway").replace(/\bdoors?\b/gi, "doorway").replace(/^the /, "the empty ")} in the ${sideOf(o, r)} wall of ${r.label}${n > 1 ? `, ${count(n)} squares wide` : ""}${o.arch ? " (from above an open gap in the wall: the floor runs straight through it, with no stone, sill or beam drawn across it)" : ""}`);
   }
   const breachWords = Object.entries(breachBy).map(([k, n]) => { const [room, side] = k.split("|"); return `${count(n)} in the ${side} wall of ${room}`; });
+  /* castles part 2 (slice C): a gatehouse's portcullis, two squares wide across its passage: Foundry draws no leaf for it, so the painting
+     shows it, its bars when it is down, only its slot when it is raised */
+  const portWords = floor.openings.filter(o => o.kind === "portcullis").map(o => { const r = roomAt(floor, (o.a[0] + o.b[0]) / 2 + (o.a[1] === o.b[1] ? 0 : 0.5), (o.a[1] + o.b[1]) / 2 + (o.a[1] === o.b[1] ? 0.5 : 0));
+    return `${o.label} across ${r?.label ?? "the passage"}: ${o.open ? "raised, so only its narrow iron-shod slot shows, a dark line across the floor and into both side walls exactly where the render shows it, the floor running straight through" : "down, a grille of heavy bars across the whole width of the passage exactly where the render shows it"}`; });
   const stubWords = [...new Set(floor.openings.filter(o => o.kind === "stub").map(o => { const r = roomsOf(floor, o)[0]; return r ? `the ${sideOf(o, r)} wall of ${r.label}` : null; }).filter(Boolean))];
   /* 0.9.0: a castle's ground floor has both: the keep's arrow slits and the lean-tos' windows, each said as what it is */
   const wordsOf = list => floor.rooms.map(r => {
@@ -547,7 +554,13 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
   /* 0.9.0: a castle's floors above the ground are the curtain wall's top with the keep's storey or roof, not one building's */
   const whole = place.castle && floor.rooms.some(r => r.purpose === "walk" || r.solid);   /* (a framed keep's view holds only the keep: review R6) */
   const walkHere = floor.rooms.some(r => r.purpose === "walk");
-  const which = whole && up ? (roofTop || walkHere ? `the wall walk of ${/^[aeiou]/i.test(place.kind) ? "an" : "a"} ${place.kind}, ${storeys * 10} feet up, seen from above: the walk's stone flags along the top of the curtain wall, a crenellated parapet on its outer edge and an open drop into the ward on its inner edge, and ${roofTop ? "the keep's open roof walled by its own crenellated parapet" : "the keep's top storey with its roof taken off"}` : `${/^[aeiou]/i.test(place.kind) ? "an" : "a"} ${place.kind} ${storeys * 10} feet up, seen from above: the keep's ${(floor.storey ?? floor.name ?? "upper floor").toLowerCase()} with its roof taken off, and the top of the solid curtain wall`)
+  /* castles part 2 (slice C): a wall tower's or the gatehouse's frame holds the wall round it, so its words are the work's, not the keep's */
+  const bw = place.castle && place.buildings?.length === 1 ? ({ walltower: "tower", gatehouse: "gatehouse" }[place.buildings[0].type] ?? "keep") : "keep";
+  const plat = floor.rooms.some(r => r.purpose === "gateplatform");
+  const ownTop = bw === "keep" ? (roofTop ? "the keep's open roof walled by its own crenellated parapet" : "the keep's top storey with its roof taken off")
+    : plat ? `the gatehouse's open fighting platform behind its own crenellated parapet${floor.rooms.some(r => r.purpose === "towerwalk") ? ", between its two gate towers' top storeys with their roofs taken off" : ""}`
+    : roofTop ? `the ${bw}'s open roof walled by its own crenellated parapet` : `the ${bw}'s top storey with its roof taken off`;
+  const which = whole && up ? (roofTop || walkHere ? `the wall walk of ${/^[aeiou]/i.test(place.kind) ? "an" : "a"} ${place.kind}, ${storeys * 10} feet up, seen from above: the walk's stone flags along the top of the curtain wall, a crenellated parapet on its outer edge and an open drop into the ward on its inner edge, and ${ownTop}` : `${/^[aeiou]/i.test(place.kind) ? "an" : "a"} ${place.kind} ${storeys * 10} feet up, seen from above: the ${bw}'s ${(floor.storey ?? floor.name ?? "upper floor").toLowerCase()} with its roof taken off, and the top of the solid curtain wall`)
     : roofTop ? `the open flat roof of a ${place.kind}, seen from above: stone flags walled all round by a crenellated stone parapet, chest high, its merlons and gaps along every edge`
     : up ? `the ${(floor.storey ?? floor.name ?? "upper floor").toLowerCase()} of a ${place.kind}, seen from above with the roof taken off`
     : rock ? `a ${place.kind}: the crypt itself, underground, cut into solid rock and seen from above with the rock and earth above it taken off`
@@ -566,12 +579,13 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
   return [
     `Repaint this top-down render of ${which} (${place.condition ?? "lived in"}) as a finished, realistic painted fantasy battle map, seen straight from above with no perspective and no tilt.`,
     "Keep the exact layout: every wall, doorway, window and piece stays exactly where it is, at the same size and shape. Straight things stay straight. Stone stays stone and wood stays wood.",
-    `WALL THICKNESS IS FIXED: every wall stays exactly as thin as the light grey band in the render. Do not thicken any wall and add no stone footing, ledge or skirting inside or outside it; the floor runs right up to the wall's band. ${rock ? "Walls are dressed grey stone blocks, old and cold, painted inside that band only." : ruin ? "Walls are weathered fieldstone, their timber long rotted away, painted inside that band only; the standing walls are broken off at the top, ragged, with moss and creepers." : roofTop ? "The parapet is dressed grey stone, crenellated, painted inside that band only." : place.castle ? `The curtain wall and the keep's walls are ${place.castle.stone ?? "grey cut stone"}; ${place.castle.leanTo ?? "the lean-tos' walls are fieldstone"}; each painted inside its band only.` : "Walls are fieldstone with timber, painted inside that band only."}`,
+    `WALL THICKNESS IS FIXED: every wall stays exactly as thin as the light grey band in the render. Do not thicken any wall and add no stone footing, ledge or skirting inside or outside it; the floor runs right up to the wall's band. ${rock ? "Walls are dressed grey stone blocks, old and cold, painted inside that band only." : ruin ? "Walls are weathered fieldstone, their timber long rotted away, painted inside that band only; the standing walls are broken off at the top, ragged, with moss and creepers." : roofTop ? "The parapet is dressed grey stone, crenellated, painted inside that band only." : place.castle ? `The curtain wall and the ${bw}'s walls are ${place.castle.stone ?? "grey cut stone"}; ${bw === "keep" ? `${place.castle.leanTo ?? "the lean-tos' walls are fieldstone"}; ` : ""}each painted inside its band only.` : "Walls are fieldstone with timber, painted inside that band only."}`,
     /* 0.8.0: a big floor's long lists said by where the render shows them, in the short prompt (a great manor's top floor of nine bedrooms
        went past the bridge's 8,000 characters) */
     ...(doorWords.length ? [`Doorways (${count(doorWords.length)}): ${short && doorWords.length > 6 ? "each exactly where the render shows a pair of timber posts in a wall" : doorWords.join("; ")}.`] : []),
     ...(gapWords.length ? [`${ruin ? "Empty doorways, their doors rotted away" : "Open archways, with no door"} (${count(gapWords.length)}): ${short && gapWords.length > 3 ? "each exactly where the render shows a gap in a wall" : gapWords.join("; ")}. Each is an empty gap exactly as wide as the render shows, from post to post${rock ? " (the stone jambs in the render)" : ""}; the floor runs through it.`] : []),
     ...(breachWords.length ? [`Breaches, where the wall has fallen down to its broken footing (${breachWords.join("; ")}): a gap over a low line of broken stones exactly where the render shows it, with a few fallen stones beside it; the floor and the ground run through.`] : []),
+    ...(portWords.length ? [`Portcullises (${count(portWords.length)}): ${portWords.join("; ")}.`] : []),
     ...(stubWords.length ? [`Low broken walls (on ${stubWords.join("; ")}): where the render shows a wall only knee to waist high, it has fallen to a ragged stub of stones with its top broken and fallen stones and weeds along both sides. Paint it exactly as low as the render shows, along the same line.`] : []),
     /* 0.3.1: Google painted a smithy's pair of doors outside its wall and a house's doors as gaps, even when told how (Rhea, 2026-12-08); so the
        game draws every door itself, on the wall line, and the painting shows only the doorway (Rhea's card "Foundry draws the doors"). */

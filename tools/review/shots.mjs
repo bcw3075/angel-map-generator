@@ -4,7 +4,9 @@
    e.g. '{"kind":"castle","size":"small","means":"comfortable","condition":"kept","seed":1}'. Writes <out>/<floor>.png (about 1600 px on
    the long side) and <out>/<floor>.txt (rooms with x, y, w, h and purpose; pieces with kind, label, x, y, w, h; openings; stairs; roofs).
    Drawn over the photograph: walls dark red (a curtain wall's faces thick), parapets purple, open edges orange, doors green (locked: a
-   cross; barred: dashed), windows and slits blue, archways and gaps yellow; stairs magenta with their id; rooms by label in white on
+   cross; barred: dashed; open: a hollow ring at the middle), windows and slits blue, archways and gaps yellow, a portcullis steel grey with its
+   bars ticked across it and labelled "portcullis up" or "portcullis down" (castles part 2, slice C), a murder hole's grate hatched and
+   labelled "murder hole"; stairs magenta with their id; rooms by label in white on
    black; pieces outlined in cyan with their kind. Playwright from the global packages, as tools/test/render.mjs. */
 import http from "node:http";
 import fs from "node:fs";
@@ -27,7 +29,7 @@ function dump(place, f) {
   L.push("", "PIECES");
   for (const p of f.pieces) L.push(`  ${p.kind} ${p.id ?? ""} ${n(p.x)},${n(p.y)} ${n(p.w)}x${n(p.h)}${p.face ? ` face ${p.face}` : ""}${p.stair ? ` stair ${p.stair}` : ""}${p.serves ? ` serves ${p.serves.join("+")}` : ""}: ${p.label}`);
   L.push("", "OPENINGS");
-  for (const o of f.openings) L.push(`  ${o.kind}${o.locked ? " locked" : ""}${o.bars ? " barred" : ""}${o.slit ? " slit" : ""}${o.walk ? " (onto the walk)" : ""} ${o.a}-${o.b}${o.bld ? ` bld ${o.bld}` : ""}: ${o.label ?? ""}`);
+  for (const o of f.openings) L.push(`  ${o.kind}${o.locked ? " locked" : ""}${o.open ? " open" : ""}${o.bars ? " barred" : ""}${o.slit ? " slit" : ""}${o.walk ? " (onto the walk)" : ""} ${o.a}-${o.b}${o.bld ? ` bld ${o.bld}` : ""}: ${o.label ?? ""}`);
   L.push("", "STAIRS (entries touching this level)");
   for (const s of place.stairs ?? []) if (s.lower === f.id || s.upper === f.id) L.push(`  ${s.id} ${s.lower}->${s.upper} ${s.x},${s.y} ${s.w}x${s.h} foot ${s.footFace} head ${s.headFace}${s.spiral ? " SPIRAL" : ""}`);
   L.push("", "ROOFS AND WALL TOPS SEEN BELOW");
@@ -38,7 +40,7 @@ function dump(place, f) {
 
 const place = placeFromBrief(brief), ppsq = Math.max(16, Math.floor(1600 / Math.max(place.cols, place.rows)));
 const overlays = place.floors.map(f => ({ id: f.id,
-  segs: segments(f).map(s => ({ a: s.a, b: s.b, type: s.type, kind: s.kind, locked: !!s.opening?.locked, bars: !!s.opening?.bars })),
+  segs: segments(f).map(s => ({ a: s.a, b: s.b, type: s.type, kind: s.kind, locked: !!s.opening?.locked, bars: !!s.opening?.bars, open: !!s.opening?.open })),
   rooms: f.rooms.map(r => ({ x: r.x, y: r.y, w: r.w, h: r.h, label: r.label, solid: !!r.solid })),
   pieces: f.pieces.map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h, kind: p.kind, hung: false, stair: !!p.stair })),
   stairs: (place.stairs ?? []).filter(s => s.lower === f.id || s.upper === f.id).map(s => ({ x: s.x, y: s.y, w: s.w, h: s.h, id: s.id })) }));
@@ -75,15 +77,20 @@ try {
       for (const s of o.segs) {
         if (s.type === "door") { seg(s, "#18c030", 5, s.bars ? [4, 3] : []); if (s.locked) { const [x0, y0] = P(s.a), [x1, y1] = P(s.b), mx = (x0 + x1) / 2, my = (y0 + y1) / 2, r = S * 0.22; g.strokeStyle = "#18c030"; g.lineWidth = 2; g.beginPath(); g.moveTo(mx - r, my - r); g.lineTo(mx + r, my + r); g.moveTo(mx + r, my - r); g.lineTo(mx - r, my + r); g.stroke(); } }
         else if (s.type === "window") seg(s, "#2a7fff", 5);
+        else if (s.type === "portcullis") { seg(s, "#8a96a8", 7); const [x0, y0] = P(s.a), [x1, y1] = P(s.b), L = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / L, uy = (y1 - y0) / L, k = Math.round(L / (S * 0.25));
+          g.strokeStyle = s.open ? "#c8d0dc" : "#20242a"; g.lineWidth = 2; for (let i = 1; i < k; i++) { const px = x0 + ux * L * i / k, py = y0 + uy * L * i / k; g.beginPath(); g.moveTo(px - uy * S * 0.25, py + ux * S * 0.25); g.lineTo(px + uy * S * 0.25, py - ux * S * 0.25); g.stroke(); } }
         else if (s.type === "gap" || s.type === "stub") seg(s, "#f0d020", 4, [6, 4]);
         else if (s.kind === "parapet") seg(s, "#a040e0", 3);
         else if (s.kind === "edge") seg(s, "#ff8a20", 3, [5, 3]);
         else seg(s, "#b01818", s.kind === "curtain" ? 4 : 2.5);
       }
-      for (const p of o.pieces) { g.strokeStyle = p.stair ? "#ff30ff" : "#20e0f0"; g.lineWidth = 1.2; g.strokeRect(p.x * S, p.y * S, p.w * S, p.h * S); }
+      for (const p of o.pieces) { g.strokeStyle = p.stair ? "#ff30ff" : "#20e0f0"; g.lineWidth = 1.2; g.strokeRect(p.x * S, p.y * S, p.w * S, p.h * S);
+        if (p.kind === "grate") { g.save(); g.beginPath(); g.rect(p.x * S, p.y * S, p.w * S, p.h * S); g.clip(); g.strokeStyle = "#ffe060"; g.lineWidth = 1.5;
+          for (let d = -p.h * S; d < p.w * S; d += S * 0.18) { g.beginPath(); g.moveTo(p.x * S + d, p.y * S); g.lineTo(p.x * S + d + p.h * S, p.y * S + p.h * S); g.stroke(); } g.restore(); } }
       for (const st of o.stairs) { g.strokeStyle = "#ff30ff"; g.lineWidth = 3; g.strokeRect(st.x * S + 2, st.y * S + 2, st.w * S - 4, st.h * S - 4); }
       const text = (t, x, y, px, fg, bg) => { g.font = `${px}px sans-serif`; const w = g.measureText(t).width; g.fillStyle = bg; g.fillRect(x - w / 2 - 2, y - px * 0.8, w + 4, px * 1.05); g.fillStyle = fg; g.fillText(t, x - w / 2, y); };
-      for (const p of o.pieces) text(p.kind, (p.x + p.w / 2) * S, (p.y + p.h / 2) * S + 4, Math.max(9, Math.round(S * 0.3)), "#000", "rgba(200,255,255,0.8)");
+      for (const s of o.segs.filter(q => q.type === "portcullis")) text(`portcullis ${s.open ? "up" : "down"}`, (s.a[0] + s.b[0]) / 2 * S, (s.a[1] + s.b[1]) / 2 * S - S * 0.35, Math.max(10, Math.round(S * 0.32)), "#fff", "rgba(40,50,70,0.9)");
+      for (const p of o.pieces) text(p.kind === "grate" ? "murder hole" : p.kind, (p.x + p.w / 2) * S, (p.y + p.h / 2) * S + 4, Math.max(9, Math.round(S * 0.3)), "#000", "rgba(200,255,255,0.8)");
       for (const r of o.rooms) if (!r.solid) text(r.label.length > 48 ? `${r.label.slice(0, 46)}…` : r.label, (r.x + r.w / 2) * S, (r.y + 0.9) * S, Math.max(10, Math.round(S * 0.36)), "#fff", "rgba(0,0,0,0.72)");
       for (const st of o.stairs) text(st.id, (st.x + st.w / 2) * S, (st.y + st.h) * S - 4, Math.max(9, Math.round(S * 0.28)), "#fff", "rgba(150,0,150,0.85)");
       text(`${f.name} (${f.id}, ${f.elev ?? 0} ft): ${place.name}`, c.width / 2, Math.max(14, S * 0.5) + 2, Math.max(13, Math.round(S * 0.45)), "#fff", "rgba(0,0,0,0.8)");

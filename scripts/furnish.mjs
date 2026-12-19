@@ -1517,6 +1517,101 @@ PURPOSES.castlewatch = { ...PURPOSES.watchroom, fill: [...PURPOSES.watchroom.fil
 /* castles part 2 (slice B): a great castle's captain; his sergeants sleep in the barracks, so his desk and its candle keep their wall (the
    fort's grand captain lost it to their bunk, and his room its light) */
 PURPOSES.castlecaptain = { ...PURPOSES.captain, groups: PURPOSES.captain.groups.filter(s => s.id !== "cap-sergeants") };
+/* ---------- castles part 2 (slice C; design doc "Castles, part 2", the wall): the wall towers and the gatehouse ---------- */
+const TW_RACK = { id: "tw-rack", kind: "rack", label: "a rack of spears and crossbows", at: "wall", w: 1.4, h: 0.4, z: 6, color: "#5b4129", want: { window: "away" } };
+const TW_BENCH = { id: "tw-bench", kind: "bench", label: "a plain bench along the wall for the watch", at: "wall", w: 1.6, h: 0.5, z: 1.8, color: "#8a5e38" };
+const SCONCE = { kind: "lantern", label: "a lantern hung on an iron bracket on the wall", at: "hung", w: 0.4, h: 0.2, z: 6.5, color: "#2e2e30", light: { kind: "lantern", bright: 10, dim: 20, color: "#ffc070", at: "mouth" } };
+/* a wall tower's ground floor: the wall's stores (no slits, a door to the ward) */
+PURPOSES.wtstore = {
+  anchor: [{ id: "tst-pitch", kind: "barrel", label: "barrels of pitch and lamp oil", at: "corner", w: 1.2, h: 1.2, z: 3.5, color: "#3e3428", want: { door: "away" } }],
+  groups: [],
+  storage: [
+    { id: "tst-bolts", kind: "crate", label: "crates of crossbow bolts", at: "corner", w: 1, h: 0.9, z: 2.5, color: "#8a6a44" },
+    { id: "tst-stones", kind: "rubble", label: "a heap of round stones for throwing down from the walls", at: "wall", w: 1.4, h: 0.9, z: 1.5, color: "#8a847a" },
+    { id: "tst-spears", kind: "rack", label: "a rack of spare spears", at: "wall", w: 1.4, h: 0.4, z: 6, color: "#5b4129", optional: true }
+  ],
+  fill: [
+    { kind: "sack", label: "sacks of sand against fire", w: 1.2, h: 0.7, z: 2, color: "#b49a6a", at: "wall", once: true },
+    { kind: "barrel", label: "a barrel of water against fire", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", once: true },
+    { kind: "woodbox", label: "bundles of spare spear shafts", w: 1.4, h: 0.5, z: 2, color: "#7a5a38", at: "wall", once: true }
+  ]
+};
+/* its guardroom a storey up, a slit in every outward face: the brazier the watch warms its hands at, a rack of crossbows, a bench, a
+   barrel of bolts */
+PURPOSES.towerguard = {
+  anchor: [{ id: "tg-brazier", kind: "brazier", label: "an iron brazier of coals", at: "free", w: 0.8, h: 0.8, z: 3, color: "#2e3033", want: { middle: true }, glow: "#ff8a20", light: { kind: "hearth", bright: 5, dim: 15, color: "#ff8a20", at: "mouth" } }],
+  groups: [],
+  storage: [
+    { id: "tg-rack", kind: "rack", label: "a rack of crossbows", at: "wall", w: 1.4, h: 0.4, z: 5, color: "#5b4129", want: { window: "away" } },
+    { id: "tg-bench", kind: "bench", label: "a plain bench along the wall", at: "wall", w: 1.6, h: 0.5, z: 1.8, color: "#8a5e38" },
+    { id: "tg-bolts", kind: "barrel", label: "a barrel of crossbow bolts", at: "corner", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" }
+  ],
+  fill: [{ kind: "pegs", label: "pegs hung with the watch's cloaks", w: 1.4, h: 0.2, z: 5, color: "#4f5a3a", at: "hung", once: true }, { kind: "crate", label: "a crate of torches and lantern oil", w: 0.8, h: 0.8, z: 2, color: "#8a6a44", once: true }]
+};
+/* the fighting room at the walk's level, a way through between its doors onto the walk: its bench and rack placed by the shell
+   (castle.mjs `wayPieces`), clear of the line between the doors */
+PURPOSES.towerwalk = { anchor: [TW_BENCH], groups: [], storage: [TW_RACK], fill: [] };
+PURPOSES.gatewalkw = { anchor: [{ ...TW_BENCH, id: "gw-w-bench" }], groups: [], storage: [{ ...TW_RACK, id: "gw-w-rack" }], fill: [] };
+PURPOSES.gatewalke = { anchor: [{ ...TW_BENCH, id: "gw-e-bench" }], groups: [], storage: [{ ...TW_RACK, id: "gw-e-rack" }], fill: [] };
+/* its open roof behind the parapet: a brazier (lit when lived in), a crate of bolts against the parapet, the stair's turret */
+PURPOSES.towertop = {
+  anchor: [{ id: "tt-brazier", kind: "brazier", label: "an iron brazier on the tower's roof", at: "free", w: 0.8, h: 0.8, z: 3, color: "#2e3033", want: { middle: true }, glow: "#ff8a20", light: { kind: "hearth", bright: 10, dim: 20, color: "#ff9a40", at: "mouth" } }],
+  groups: [],
+  storage: [{ id: "tt-bolts", kind: "crate", label: "a crate of crossbow bolts against the parapet", at: "wall", w: 0.8, h: 0.8, z: 2, color: "#8a6a44" }],
+  fill: []
+};
+/* the gatehouse: its guardroom on the ground (the gate's watch: a rack of spears, a bench, a table and stool by its door, a lantern), the
+   porter's lodge (his cot, his table and stool, a chest, the gate's keys on a peg), the great castle's arms store behind the lodge */
+PURPOSES.gateguard = {
+  anchor: [{ id: "gg-rack", kind: "rack", label: "a rack of spears and halberds", at: "wall", w: 1.4, h: 0.4, z: 6, color: "#5b4129", want: { door: "away" } }],
+  groups: [{ id: "gg-lantern", ...SCONCE, label: "the gate watch's lantern hung on an iron bracket on the wall", want: { door: "near" }, optional: true }],
+  storage: [
+    { id: "gg-bench", kind: "bench", label: "a plain bench along the wall for the gate's watch", at: "wall", w: 1.6, h: 0.5, z: 1.8, color: "#8a5e38" },
+    { id: "gg-bolts", kind: "barrel", label: "a barrel of crossbow bolts", at: "corner", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", optional: true },
+    { id: "gg-table", kind: "table", label: "a small table with a dice cup and a jug, for the gate's watch", at: "wall", w: 1.2, h: 0.8, z: 2.5, color: "#8a5e38", optional: true, want: { near: ["door", 3] } },
+    { id: "gg-stool", kind: "stool", label: "a three-legged stool", at: "wall", w: 0.5, h: 0.5, z: 1.5, color: "#6e4a2c", optional: true, want: { near: ["gg-table", 1] } },
+    { id: "gg-pegs", kind: "pegs", label: "pegs hung with the watch's cloaks and a horn", at: "hung", w: 1.4, h: 0.2, z: 5, color: "#4f5a3a", optional: true }
+  ],
+  fill: [{ kind: "pegs", label: "pegs hung with the watch's cloaks and a horn", w: 1.4, h: 0.2, z: 5, color: "#4f5a3a", at: "hung", once: true }, { kind: "crate", label: "a crate of torches and lantern oil", w: 0.8, h: 0.8, z: 2, color: "#8a6a44", once: true }, { kind: "stool", label: "a three-legged stool", w: 0.5, h: 0.5, z: 1.5, color: "#6e4a2c", once: true }]
+};
+PURPOSES.porter = {
+  anchor: [{ id: "porter-cot", kind: "bed", label: "the porter's narrow cot with a wool blanket", at: "wall", w: 1, h: 2, z: 1.8, color: "#bfb08a", head: "wall", want: { door: "away" } }],
+  groups: [{ id: "porter-keys", kind: "pegs", label: "the gate's great keys hung on a peg by the door, with the porter's cloak", at: "hung", w: 1, h: 0.2, z: 5, color: "#4f5a3a", want: { near: ["door", 1.5] } },
+    { id: "porter-lantern", ...SCONCE, label: "the porter's lantern hung on an iron bracket on the wall", optional: true }],
+  storage: [
+    { id: "porter-chest", kind: "chest", label: "the porter's chest", at: "wall", w: 1, h: 0.6, z: 2, color: "#5e3e22" },
+    { id: "porter-stool", kind: "stool", label: "the porter's stool", at: "wall", w: 0.5, h: 0.5, z: 1.5, color: "#6e4a2c" }
+  ],
+  fill: [{ kind: "barrel", label: "a water barrel", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", once: true }, { kind: "bench", label: "a bench by the wall for those waiting at the gate", w: 1.4, h: 0.5, z: 1.8, color: "#8a5e38", at: "wall", once: true },
+    { kind: "crate", label: "a crate of torches and lantern oil", w: 0.8, h: 0.8, z: 2, color: "#8a6a44", once: true }]
+};
+PURPOSES.gatearms = {
+  anchor: [{ id: "ga-rack", kind: "rack", label: "a rack of spare spears and crossbows", at: "wall", w: 1.6, h: 0.5, z: 6, color: "#5b4129", want: { door: "away" } }],
+  groups: [],
+  storage: [
+    { id: "ga-bolts", kind: "crate", label: "crates of crossbow bolts", at: "corner", w: 1, h: 0.9, z: 2.5, color: "#8a6a44" },
+    { id: "ga-pitch", kind: "barrel", label: "barrels of pitch for the murder holes", at: "corner", w: 1.2, h: 1.2, z: 3.5, color: "#3e3428" }
+  ],
+  fill: [{ kind: "sack", label: "sacks of sand against fire", w: 1.2, h: 0.7, z: 2, color: "#b49a6a", at: "wall", once: true }, { kind: "woodbox", label: "a stack of spare shields", w: 1.4, h: 0.5, z: 2, color: "#5b4129", at: "wall", once: true }]
+};
+/* the winch room over the passage: the winch, the murder holes, the cauldron by them and the stones, all placed by the shell; a rack of
+   spears and a crate of bolts against its walls */
+const WINCH = { kind: "winch", label: "the portcullis winch", at: "free", w: 2.6, h: 0.8, z: 4, color: "#6e4a2c" };
+const GRATE = { kind: "grate", label: "a murder hole", at: "free", w: 1.8, h: 0.8, z: 0.1, color: "#3a3a3c" };
+PURPOSES.winchroom = {
+  anchor: [{ id: "winch", ...WINCH }],
+  groups: [{ id: "grate-1", ...GRATE }, { id: "grate-2", ...GRATE }, { id: "cauldron", kind: "cauldron", label: "an iron cauldron", at: "free", w: 0.9, h: 0.9, z: 3, color: "#2e3033" }, { id: "stones", kind: "rubble", label: "a pile of round stones", at: "free", w: 1, h: 0.9, z: 1.5, color: "#8a847a" }],
+  storage: [{ id: "wr-spears", kind: "rack", label: "a rack of spears", at: "wall", w: 1.6, h: 0.5, z: 6, color: "#5b4129", want: { window: "away" } }],
+  fill: [{ kind: "crate", label: "a crate of crossbow bolts", w: 0.8, h: 0.8, z: 2, color: "#8a6a44", once: true }, { kind: "barrel", label: "a barrel of water against fire", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", once: true },
+    { kind: "sack", label: "sacks of sand against fire", w: 1.2, h: 0.7, z: 2, color: "#b49a6a", at: "wall", once: true }, { kind: "bench", label: "a plain bench along the wall", w: 1.6, h: 0.5, z: 1.8, color: "#8a5e38", at: "wall", once: true },
+    { kind: "woodbox", label: "a stack of firewood for the cauldron", w: 1.2, h: 0.6, z: 2, color: "#6e5034", at: "wall", once: true }, { kind: "rack", label: "a rack of crossbows", w: 1.4, h: 0.4, z: 5, color: "#5b4129", at: "wall", once: true },
+    { kind: "chest", label: "a chest of spare chain and iron fittings for the portcullis", w: 1, h: 0.6, z: 2, color: "#5e3e22", at: "wall", once: true }, { kind: "barrel", label: "a barrel of pitch for the cauldron", w: 0.8, h: 0.8, z: 3, color: "#3e3428", once: true }]
+};
+PURPOSES.winchroomL = { ...PURPOSES.winchroom, anchor: [{ id: "winch", ...WINCH }, { id: "winch-2", ...WINCH }] };
+/* the open platform over the gate: everything on it placed by the shell (the braziers, the bell, the bolts) */
+const PLAT = [{ id: "bell", kind: "alarmbell", label: "the alarm bell", at: "free", w: 0.6, h: 0.6, z: 6, color: "#5a5048" }, { id: "brazier-1", kind: "brazier", label: "a brazier", at: "free", w: 0.6, h: 0.6, z: 3, color: "#2e3033" }, { id: "bolts", kind: "crate", label: "a crate of bolts", at: "free", w: 0.8, h: 0.6, z: 1.5, color: "#6b4e30" }];
+PURPOSES.gateplatform = { anchor: PLAT, groups: [{ id: "brazier-2", kind: "brazier", label: "a brazier", at: "free", w: 0.6, h: 0.6, z: 3, color: "#2e3033" }], storage: [], fill: [] };
+PURPOSES.gateplatformL = { anchor: PLAT, groups: [], storage: [], fill: [] };
 export const kitOf = r => PURPOSES[r.kit] ?? PURPOSES[r.purpose];
 
 /* ---------- geometry ---------- */

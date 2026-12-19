@@ -122,7 +122,12 @@ export const KINDS = {
   oven:      { tall: true,  use: "front", clear: 1, shape: "hearth", plural: "ovens" },
   kennel:    { tall: false, use: "front", clear: 1, shape: "pen", plural: "dog pens" },
   pell:      { tall: true,  shape: "pillar", round: true, outside: true, plural: "pells" },
-  butt:      { tall: true,  use: "front", clear: 1, shape: "hay", outside: true, plural: "archery butts" }
+  butt:      { tall: true,  use: "front", clear: 1, shape: "hay", outside: true, plural: "archery butts" },
+  /* castles part 2 (slice C): the gatehouse's winch room: a murder hole's iron grate in the floor (walked over), the portcullis winch and the
+     cauldron by the murder holes */
+  grate:     { tall: false, flat: true, walk: true, shape: "grate", plural: "murder-hole grates" },
+  winch:     { tall: false, shape: "winch", plural: "winches" },
+  cauldron:  { tall: false, shape: "cauldron", round: true, plural: "cauldrons" }
 };
 
 /** The catalogue entry of a piece (an unknown kind is a plain low box). */

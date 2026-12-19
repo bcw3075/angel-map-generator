@@ -46,9 +46,16 @@ export const ROOMS = {
   /* 0.9.0: a castle's wall (castle.mjs lays it out; these give the brief's checks their shapes): the curtain's solid stone, the gate
      passage, the stair's landing and the wall walk */
   curtain:  { zone: "wall", floor: "walltop", windows: 0, label: "the curtain wall" },
-  gate:     { zone: "public", floor: "stone", windows: 0, long: 99, label: "the gate passage" },
+  gate:     { zone: "public", floor: "stone", windows: 0, long: 99, small: true, label: "the gate passage" },   /* (castles part 2, slice C: two squares wide through a gatehouse) */
   landing:  { zone: "wall", floor: "stone", windows: 0, long: 99, label: "the stair's landing" },
   walk:     { zone: "wall", floor: "stone", windows: 0, long: 99, label: "the wall walk" },
+  /* castles part 2 (slice C): a wall tower's fighting room on the walk (a way through, so its bench and rack stand off the line between its
+     doors), the gatehouse's porter's lodge and winch room, and its open fighting platform over the gate (two squares wide between a great
+     castle's gate towers: `small`) */
+  towerwalk:    { zone: "wall", floor: "stone", windows: 0, long: 99, label: "the tower's fighting room" },
+  lodge:        { zone: "public", floor: "stone", windows: 0, long: 2, label: "the porter's lodge" },
+  winchroom:    { zone: "public", floor: "stone", windows: 0, long: 2.5, label: "the winch room" },
+  gateplatform: { zone: "wall", floor: "stone", windows: 0, long: 99, small: true, label: "the gatehouse's fighting platform" },
   /* 0.8.0: a site's outbuildings (site.mjs lays them out itself; these give the brief's checks their shapes) */
   barn:     { zone: "public",   floor: "earth", windows: 0, label: "the barn" },
   loft:     { zone: "private",  floor: "planks", windows: 0, label: "the hayloft" },
@@ -225,8 +232,11 @@ export const HIDDEN = {
     }
   }
 };
+/* castles part 2 (slice C): the works a bigger castle builds in its curtain wall (castle.mjs builds them itself; never built alone): a wall
+   tower and the gatehouse, each with one way in from the ward, so no back door */
+export const WORKS = { walltower: { label: "Wall tower", hidden: true, backDoor: false }, gatehouse: { label: "Gatehouse", hidden: true, backDoor: false } };
 /** A kind's table entry, a hidden one's too. */
-export const kindDef = k => BUILDINGS[k] ?? HIDDEN[k];
+export const kindDef = k => BUILDINGS[k] ?? HIDDEN[k] ?? WORKS[k];
 /** A castle's name words by size (castles part 2, slice B): the small one is the fort. */
 export const CASTLE_WORDS = { small: null, medium: { humble: "rough stone castle", comfortable: "stone castle", grand: "strong castle of dressed stone" }, large: { humble: "great rough stone castle", comfortable: "great stone castle", grand: "great castle of dressed stone" } };
 /* the keep of a bigger castle (castles part 2, slice B; design doc "Castles, part 2", the keep): about 10 by 10 at medium, 12 by 12 at
@@ -279,6 +289,9 @@ export function normalBrief(b = {}) {
     if (K.upper) out.upper = Math.max(K.upper[0], Math.min(K.upper[1], out.upper));
     if (K.cellar === false) out.cellar = false;
     if (CONDITIONS[out.condition].ruin) out.upper = 0;
+    /* castles part 2 (slice C): the gate's state, from the dialog: open (leaves open, portcullis up), shut (leaves shut, portcullis up) or
+       barred (both shut and locked); a fort's brief says it only when it isn't shut, so a fort is as it was */
+    if (K.castle) { const gate = ["open", "shut", "barred"].includes(b.gate) ? b.gate : "shut"; if (out.size !== "small" || gate !== "shut") out.gate = gate; }
     if (K.castle) { out.upper = 2; if (CONDITIONS[out.condition].ruin) out.condition = "abandoned"; out.frames = out.size !== "small" || !(b.frames === false || b.frames === "false" || b.frames === "off" || b.onepicture === true || b.onepicture === "on"); }   /* Fable review 21: building by building unless one picture a floor is asked; castles part 2 (slice B): a medium or large castle always (its whole ground's words run to 11,000 to 13,500 characters, past the bridge's 8,000) */
     if (K.power) out.power = b.power === "wind" ? "wind" : "water";
     /* the temple's faith: an id and its look, read in the dialog from the world's Faith list (never stored in this repo) */
@@ -817,7 +830,10 @@ function siteNames(brief) {
 function castleNames(brief) {
   const C = CONDITIONS[brief.condition], parts = (CASTLES[brief.size] ?? CASTLES.small).map(castlePartName);
   const list = `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`, kw = kindWordsOf(brief), words = `${brief.condition === "abandoned" ? "abandoned " : ""}${SIZES[brief.size].toLowerCase()} ${kw}`;
-  return { name: `${words[0].toUpperCase()}${words.slice(1)}: ${list} inside a curtain wall${brief.frames === false ? ", painted one picture a floor" : ""} (layout ${brief.seed})`, kind: `${kw} (${list} in a walled ward with a gate and a wall walk)`, condition: C.words };
+  /* castles part 2 (slice C): a bigger castle's wall has its towers and its gatehouse */
+  const towers = { medium: "four wall towers", large: "six wall towers" }[brief.size];
+  return { name: `${words[0].toUpperCase()}${words.slice(1)}: ${list} inside a curtain wall${towers ? ` with ${towers} and a gatehouse` : ""}${brief.frames === false ? ", painted one picture a floor" : ""} (layout ${brief.seed})`,
+    kind: `${kw} (${list} in a walled ward with ${towers ? `${towers}, a gatehouse` : "a gate"} and a wall walk)`, condition: C.words };
 }
 
 /** A crypt's name and the painter's words (0.7.0). */
