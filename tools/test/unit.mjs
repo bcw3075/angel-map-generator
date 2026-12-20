@@ -47,7 +47,10 @@ import { afterStairs } from "../../scripts/stairs.mjs";
 import { askKey, maskFields } from "../../scripts/store.mjs";
 import { fixJobs, recordWantsFix, fixNumbers, fixSummary, fixWords } from "../../scripts/bench.mjs";
 
-let n = 0; const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null; const t = (name, f) => { if (ONLY && !ONLY.test(name)) return; try { f(); n++; } catch (e) { console.error(`FAIL: ${name}`); throw e; } };
+/* KEEP=1 runs on past a failure and lists every failing id at the end (castles part 4, slice E) */
+let n = 0; const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null, KEEP = !!process.env.KEEP, failed = [];
+const failOf = (name, e) => { console.error(`FAIL: ${name}`); if (!KEEP) throw e; console.error(`  ${String(e?.message ?? e).split("\n")[0].slice(0, 400)}`); failed.push(name.split(" ")[0]); };
+const t = (name, f) => { if (ONLY && !ONLY.test(name)) return; try { f(); n++; } catch (e) { failOf(name, e); } };
 const dir = new URL("../../scripts/", import.meta.url);
 
 t("every script parses", () => { for (const f of readdirSync(dir)) if (f.endsWith(".mjs")) execFileSync(process.execPath, ["--check", new URL(f, dir).pathname]); });
@@ -2465,7 +2468,7 @@ t("cs-31 (castles part 2, Fable review 26) the gate guardroom holds its watch at
   }
 });
 /* ---------- 0.9.0 (cheaper painting): the store (store.mjs) ---------- */
-const ta = async (name, f) => { if (ONLY && !ONLY.test(name)) return; try { await f(); n++; } catch (e) { console.error(`FAIL: ${name}`); throw e; } };
+const ta = async (name, f) => { if (ONLY && !ONLY.test(name)) return; try { await f(); n++; } catch (e) { failOf(name, e); } };
 await ta("rs-1 a store key is stable for equal inputs and changes with any one field; the sidecar's name", async () => {
   const base = { bytes: new Uint8Array([1, 2, 3, 4]), prompt: "paint it", look: "count it", aspect: "4:3", size: "1K", attempt: 1, sample: 1, practice: false };
   const k = await keyOf(base);
@@ -3569,3 +3572,4 @@ await ta("fr-8 (castles part 3, run 4, review R4-4) joinFrame really draws the c
   } finally { Object.assign(globalThis, { document: was.d, Image: was.i, foundry: was.f, game: was.g }); }
 });
 console.log(`unit: ${n} passed`);
+if (failed.length) { console.log(`unit: ${failed.length} failed: ${failed.join(" ")}`); process.exitCode = 1; }
