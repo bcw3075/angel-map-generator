@@ -85,6 +85,8 @@ export function outbuildingShell(type, size, means, along, seed, { m = 3, loft =
        never in an end facing the next building a square away; a smithy's a pair of leaves (`wide`) */
     if (door === "e" || door === "w") { const l0 = door === "e" ? X1 : X0, t = Y0 + Math.floor((h - (T.wide ? 2 : 1)) / 2);
       if (T.wide) pair("v", l0, t, `${type}-front`, `${T.label}'s wide double doors`); else one("v", l0, t); }
+    /* castles part 4 (slice A): a range on a castle's gate wall has its door in the side facing the court (`door`: "n") */
+    else if (door === "n") { if (T.wide) pair("h", Y0, X0 + Math.floor((w - 2) / 2), `${type}-front`, `${T.label}'s wide double doors`); else one("h", Y0, X0 + Math.floor(w / 2)); }
     else if (T.wide) pair("h", Y1, X0 + Math.floor((w - 2) / 2), `${type}-front`, `${T.label}'s wide double doors`);
     else one("h", Y1, X0 + Math.floor(w / 2));
   }
