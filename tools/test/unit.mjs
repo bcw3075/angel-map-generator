@@ -3405,7 +3405,8 @@ t("cs-41 (castles part 3, run 5, ledger L31-1) the lived-in ward's counts: a sma
     else assert.ok(n < (size === "medium" ? 8 : 14), `${tag}: an abandoned ward with ${n}`);
     assert.equal(th.has("dovecote"), size === "large" && brief.means !== "humble" && !!th.get("dovecote"), tag);
     if (brief.means === "humble") assert.ok(!th.has("dovecote"), `${tag}: a humble dovecote`);
-    if (brief.means === "grand") assert.ok(th.has("garden-2"), `${tag}: the grand second garden`);
+    /* (castles part 4, slice D, L34-2: a court castle's garden only on a bare curtain stretch beside the chapel or the barracks; none fits) */
+    if (brief.means === "grand" && size === "large") assert.ok(th.has("garden-2"), `${tag}: the grand second garden`);
     if (c === "abandoned") for (const k of ["butt", "rail", "rack", "grindstone", "washing", "hens", "hounds"]) assert.ok(!th.has(k), `${tag}: ${k} in an abandoned ward`);
   }
   console.log(`  working things: ${Object.entries(seen).map(([k, v]) => `${k} ${Math.min(...v)}-${Math.max(...v)}`).join("; ")}`);
