@@ -64,7 +64,7 @@ export const OUTBUILDINGS = {
 
 /** One outbuilding as a shell of its own, its rooms YARD-style at (m, m): `along` "v" runs its long side up the map (its gable doors top and
     bottom), "h" across. Returns { cols, rows, floors, stairs }. */
-export function outbuildingShell(type, size, means, along, seed, { m = 3, loft = true, blind = [], door = null, windows = null, dims = null, courtDoor = false } = {}) {
+export function outbuildingShell(type, size, means, along, seed, { m = 3, loft = true, blind = [], door = null, windows = null, dims = null, courtDoor = false, doorEnd = null } = {}) {
   /* (and a grand house's coach house a square longer, for its coach and more horses) */
   /* (castles part 4, slice B: a castle range may ask for its own `dims`, [depth, length], to fit its wall) */
   const T = OUTBUILDINGS[type], [s, l0] = dims ?? T.sizes[size] ?? T.sizes.medium ?? Object.values(T.sizes)[0], l = l0 + (type === "coachhouse" && means === "grand" ? 1 : 0), w = along === "v" ? s : l, h = along === "v" ? l : s;
@@ -86,7 +86,9 @@ export function outbuildingShell(type, size, means, along, seed, { m = 3, loft =
     const one = (o, l0, t) => openings.push(o === "h" ? { kind: "door", a: [t, l0], b: [t + 1, l0], front: true, label: `the door of ${T.label}` } : { kind: "door", a: [l0, t], b: [l0, t + 1], front: true, label: `the door of ${T.label}` });
     /* castles part 2 (slice B): in a castle's side column the door is in the middle of the long side facing the ward (`door`: "e" or "w"),
        never in an end facing the next building a square away; a smithy's a pair of leaves (`wide`) */
-    if (door === "e" || door === "w") { const wide = T.wide || courtDoor, l0 = door === "e" ? X1 : X0, t = Y0 + Math.floor((h - (wide ? 2 : 1)) / 2);
+    /* (castles part 4, slice C, Fable C-3: a range smithy's door a square from its south end, `doorEnd` "s", so its forge, kept away from the
+       door, stands at the end away from the stable below it) */
+    if (door === "e" || door === "w") { const wide = T.wide || courtDoor, l0 = door === "e" ? X1 : X0, t = doorEnd === "s" ? Y1 - 1 - (wide ? 2 : 1) : Y0 + Math.floor((h - (wide ? 2 : 1)) / 2);
       if (wide) pair("v", l0, t, `${type}-front`, `${T.label}'s wide double doors`); else one("v", l0, t); }
     /* castles part 4 (slice A): a range on a castle's gate wall has its door in the side facing the court (`door`: "n") */
     else if (door === "n") { if (T.wide) pair("h", Y0, X0 + Math.floor((w - 2) / 2), `${type}-front`, `${T.label}'s wide double doors`); else one("h", Y0, X0 + Math.floor(w / 2)); }

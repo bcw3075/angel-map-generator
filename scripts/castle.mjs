@@ -40,6 +40,8 @@ function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1
 const fmix = h => { h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return h >>> 0; };
 const hashOf = str => fmix([...String(str)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7));
 const r3 = v => Math.round(v * 1000) / 1000;
+const PRIVY_GAP = 6;
+const edgeGap = (a, b) => Math.hypot(Math.max(0, b.x - a.x - a.w, a.x - b.x - b.w), Math.max(0, b.y - a.y - a.h, a.y - b.y - b.h));
 const overlap = (a, b, m = 0) => a.x < b.x + b.w + m && b.x < a.x + a.w + m && a.y < b.y + b.h + m && b.y < a.y + a.h + m;
 
 /** The buildings of each castle size: `kind` a building kind from brief.mjs, `out` an outbuilding (site.mjs), `along` how an outbuilding
@@ -141,7 +143,7 @@ export function castleShell(brief, { buildOne, words }) {
        a draw that leaves a fire unplaced it is built again at the next draws (at most four more) until it is furnished whole */
     if (part.kind) for (let k = 0; k < (Lay.ranges && part.at === "keep" ? 5 : 1); k++) { built[part.id] = buildOne({ kind: part.kind, size: part.size, means: brief.means, condition: brief.condition, seed: brief.seed + i * 101 + k * 7919, upper: 2, cellar: false, alone: true, blind: blindOf(part), ...(part.keep ? { keep: part.keep } : {}), ...more });
       if (!(built[part.id].furnished?.missed ?? []).length) break; }   /* castles part 2: the keep a storey above the curtain, its cells under it */
-    else { const sh = outbuildingShell(part.out, part.size, brief.means, part.along, brief.seed + i * 101, { loft: false, blind: blindOf(part), ...(Lay.ranges ? { door: { keepSide: otherSide, farSide: wallSide, gate: "n" }[part.side], ...(part.dims ? { dims: part.dims } : {}), ...(part.out === "smithy" ? { windows: 0 } : {}), ...(part.out === "stable" ? { courtDoor: true } : {}) } : colOf(part) && big ? { door: colOf(part) === "A" ? otherSide : wallSide } : {}) });
+    else { const sh = outbuildingShell(part.out, part.size, brief.means, part.along, brief.seed + i * 101, { loft: false, blind: blindOf(part), ...(Lay.ranges ? { door: { keepSide: otherSide, farSide: wallSide, gate: "n" }[part.side], ...(part.dims ? { dims: part.dims } : {}), ...(part.out === "smithy" ? { windows: 0, doorEnd: "s" } : {}), ...(part.out === "stable" ? { courtDoor: true } : {}) } : colOf(part) && big ? { door: colOf(part) === "A" ? otherSide : wallSide } : {}) });
       if (big) for (const r of sh.floors[0].rooms) Object.defineProperty(r, "blind", { value: [...blindOf(part), ...gapFaces(part)], enumerable: false, configurable: true });
       /* (castles part 4, slice B, Fable B-5: a range's back is its curtain face; a stable's stalls stand in one row along it, furnish.mjs) */
       if (Lay.ranges) for (const r of sh.floors[0].rooms) Object.defineProperty(r, "back", { value: blindOf(part)[0], enumerable: false, configurable: true });
@@ -445,7 +447,11 @@ export function dressCastle(place, land = null) {
     const stb = place.buildings.find(b => b.id === "stable")?.box, off = stb ? (stb.x + stb.w / 2 < gcx ? 1 : -1) : away;
     let nx = -(by - ay) / L, ny = (bx - ax) / L; if (Math.sign(nx || 1) !== off) { nx = -nx; ny = -ny; }
     const segD = (x, y) => { const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / (L * L))); return Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay)); };
-    return grid(1.4, 1.4, (ax + bx) / 2 + 4 * nx, (ay + by) / 2 + 4 * ny, 10).filter(sp => segD(sp.x + 0.7, sp.y + 0.7) >= 3 + 0.7); };
+    /* castles part 4, slice C (Fable C-4; real plans: the well near the kitchen or the hall): a court castle's well in the court before the
+       kitchen's end of the hall range, so the bare curtain by the barracks is left for the privy */
+    const kr = LAYOUT[place.brief?.size]?.ranges && g.rooms.find(r => r.bld === "hall" && r.purpose === "kitchen");
+    const c0 = kr ? [kr.x + kr.w / 2, kr.y + kr.h + 4] : [(ax + bx) / 2 + 4 * nx, (ay + by) / 2 + 4 * ny];
+    return grid(1.4, 1.4, c0[0], c0[1], 10).filter(sp => segD(sp.x + 0.7, sp.y + 0.7) >= 3 + 0.7); };
   put({ id: "yard-well", kind: "well", label: big ? worn("the castle's stone well with a wooden winch and a bucket", "the castle's old stone well, its winch rotted away") : worn("the fort's stone well with a wooden winch and a bucket", "the fort's old stone well, its winch rotted away"), w: 1.4, h: 1.4, z: 3, color: "#8a847a" }, big ? wellSpots() : grid(1.4, 1.4, cx, cy, 6));
   const st = place.buildings.find(b => b.id === "stable")?.box;
   if (st) {
@@ -494,7 +500,10 @@ export function dressCastle(place, land = null) {
   const well = g.pieces.find(p => p.kind === "well");
   const wins = g.openings.filter(o => o.kind === "window").map(o => [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2]);
   const okPrivy = sp => (!well || Math.hypot(sp.x + 0.6 - well.x - 0.7, sp.y + 0.6 - well.y - 0.7) >= 6) && wins.every(([wx, wy]) => Math.hypot(sp.x + 0.6 - wx, sp.y + 0.6 - wy) >= 4)   /* Fable review 21 (C2-15): 3 or more from its nearest edge */
-    && doors.every(d => Math.hypot(sp.x + 0.6 - d.x - 1, sp.y + 0.6 - d.y - 1) >= 3);
+    && doors.every(d => Math.hypot(sp.x + 0.6 - d.x - 1, sp.y + 0.6 - d.y - 1) >= 3)
+    /* castles part 4, slice C (Fable C-4): a court castle's privy six squares or more, edge to edge, from the well and the kitchen */
+    && (!rangesCastle || [well, kitchenRoom].filter(Boolean).every(b => edgeGap({ x: sp.x, y: sp.y, w: 1.2, h: 1.2 }, b) >= PRIVY_GAP));
+  const kitchenRoom = g.rooms.find(r => r.bld === "hall" && r.purpose === "kitchen"), rangesCastle = !!LAYOUT[place.brief?.size]?.ranges;
   const faceSpots = []; const m0 = 0.1;
   for (let x = I.x + m0; x + 1.2 <= I.x + I.w - m0; x += 0.5) faceSpots.push({ x, y: I.y + m0 });
   for (let y = I.y + m0; y + 1.2 <= I.y + I.h * 0.6; y += 0.5) faceSpots.push({ x: I.x + m0, y }, { x: I.x + I.w - 1.2 - m0, y });
