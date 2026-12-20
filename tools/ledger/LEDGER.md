@@ -2,7 +2,7 @@
 
 Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow is in README.md.
 
-329 findings, 38 rules (17 checked by the critic, 11 by a unit test, 10 by eye), 0 exceptions.
+349 findings, 41 rules (20 checked by the critic, 11 by a unit test, 10 by eye), 0 exceptions.
 
 ## Kinds of mistake
 
@@ -14,10 +14,10 @@ Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow
 | K4 | 7 | Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts. |
 | K5 | 50 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
 | K6 | 6 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
-| K7 | 30 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
+| K7 | 48 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
 | K8 | 27 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
 | K9 | 10 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
-| K10 | 83 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
+| K10 | 85 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
 | K11 | 30 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
 
 ## Rules
@@ -62,6 +62,9 @@ Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow
 | R-yard-one-owner | K5 | critic C34 | fail | Every outdoor piece of a castle's framed level (a yard piece of no building: the trough, the privy, the muck heap, the well) is painted by exactly one painting and laid whole: wholly in the solid zone of the one frame that draws it, or drawn by the ground painting with every frame's lay cut round it. |
 | R-yard-one-owner-other | K5 | critic C34 | warn | The same one-owner rule on every other kind that frames its ground (farms, inns, manors, mills, a lone building's upper floors): counted, not yet fixed (their paintings are approved; castles part 3, run 3). |
 | R-ward-lived-in | K7 | critic C35 | fail | A medium castle's ward holds at least 8 working things beyond the well, trough, privy, muck heap, butts and torches, a great castle's 14, each within 3 squares of a building or the curtain's inner face (kept and worn; an abandoned ward has fewer). |
+| R-castle-on-curtain | K1 | critic C36 | fail | Every ward building of a court castle (its buildings ranges), except a chapel, has its back on the curtain's inner face; no strip of ground 1 to 3 squares wide between a building and the curtain unless a door opens on it (the one-square lane to a corner tower's door). |
+| R-hall-order | K1 | critic C37 | fail | In a court castle the kitchen, the pantry, the great hall and the keep block touch in one row along the curtain opposite the gate, the kitchen and the pantry at the end away from the keep. |
+| R-castle-court | K3 | critic C38 | fail | A court castle's open court (the ground inside the curtain no building stands on) is between a quarter and two thirds of the ground inside the curtain. |
 
 ## The painter benchmark
 
@@ -206,3 +209,23 @@ Per case its latest line and the one before it, so a change shows (tools/ledger/
 - L28-1 (K1, deferred): Castle (live, test build 12, as Test Player on the practice great castle): a spiral's one Change Level question offers every level it serves, but its default choice is the highest level (Tower tops from the ground), not the next one up or d
 - L28-3 (K8, deferred): Castle (live, test build 13, the painted small fort's Tower tops): the stair turret on the tower top is painted as an open spiral stair, not a small turret with a door.
 - L30-1 (K10, deferred): Castle (painted great castle, large comfortable kept layout 1, test build 15): the ground painting shows dirt paths running through the two mid-wall towers and on outside the curtain, as if they were posterns; the towers have no outer door.
+- L32-1 (K7, accepted): Castle (research on real plans, medium): the inner ward is two to three times larger than real inner wards.
+- L32-2 (K7, accepted): Castle (research on real plans, medium): the buildings stand free of the curtain; real ones are ranges built against it.
+- L32-3 (K7, accepted): Castle (research on real plans, medium): the hall range has no order (kitchen, services, hall, chamber).
+- L32-4 (K7, accepted): Castle (slice A, medium): the keep s hearth and chimney reach into the chapel s sanctuary; on some seeds the keep s door lands against the chapel and its rooms cannot be reached. No fire, chimney or door of a range may sit on a party wall o
+- L32-5 (K7, accepted): Castle (slice A, medium): the hall range does not run corner to corner: a 2-square strip of lawn (privy and kitchen chimney in it) lies between the kitchen/pantry and the side curtain, a 1-square strip between the keep and the other side cu
+- L32-6 (K7, accepted): Castle (slice A, medium): the smithy stands under the hall s service end, its coal and barstock before the kitchen s back door. Service side order from the hall: storehouse, smithy, stable nearest the gate; the kitchen s back door opens to 
+- L32-7 (K7, accepted): Castle (slice A, medium): the court is still too long (inner ward 31 by 36, court about 14 by 28). The gate wall should carry a range each side of the gatehouse (barracks one side, the wall stair the other); target inner about 31 by 28.
+- L32-8 (K7, accepted): Castle (slice A, medium): the stable s stalls are scattered; stalls stand in one row along the back (curtain) wall, an aisle on the court side, groom s bed and tack at one end, hay at the other.
+- L32-9 (K7, accepted): Castle (slice A, medium): the hay rick and trough before the stable should stay within 1.5 squares of the stable s court face and off the line gate-to-hall-door.
+- L32-10 (K7, accepted): Castle (slice A, medium): the privy belongs against the curtain in the corner by the stable or the barracks, never by the kitchen, chapel or well.
+- L33-1 (K7, accepted): Castle (slice B, medium): strips of lawn between buildings and the curtain: the keep two squares short of its side curtain, the kitchen and pantry four short of the other; a range's back wall is the curtain's inner face and the hall range r
+- L33-2 (K7, accepted): Castle (slice B, medium): the court is a lawn with dirt paths; a castle's court is trodden ground: beaten earth inside the curtain, cobbled aprons before the doors, no separate dirt paths across it; grass only outside the curtain or in a ga
+- L33-3 (K7, accepted): Castle (slice B, medium): the forge stands on the wall the smithy shares with the stable, the hay just behind it; the forge and its chimney go on the smithy's wall away from the stable, no hay, stall or bin within three squares of the forge
+- L33-4 (K7, accepted): Castle (slice B, medium): the privy stands against the curtain on a bare stretch at least six squares from the kitchen and the well; the cart stands by the storehouse or the stable door.
+- L33-5 (K7, accepted): Castle (slice B, medium): garrison beds: a medium castle sleeps at least eight soldiers counting the barracks, the keep's guard bunk room, the gatehouse and the wall towers (cs-18 rewritten to count that way); if under eight, a longer barra
+- L33-6 (K10, accepted): Castle (slice B, medium): cs-17 pins the old 'smithy and stable in different columns'; rewrite it for the service side's order (storehouse, smithy, stable down one side curtain).
+- L34-1 (K7, accepted): Castle (slice C, medium): 12 of 72 medium castles have no privy (cs-18 fails); a castle always has one: when no free-standing spot on the curtain meets the rules, relax the window distance to 2, then build it as a garderobe, a 1 by 1 privy 
+- L34-2 (K7, accepted): Castle (slice C, medium): a fenced kitchen garden stands in the trodden court right before the great hall's door; in a court castle the garden goes on a bare curtain stretch beside the chapel or the barracks, never before the hall range's d
+- L34-3 (K7, accepted): Castle (slice C, medium): no cart; one cart by the storehouse's or the stable's door, off the cobbles of any door.
+- L34-4 (K10, accepted): Castle (slice C): the three critic rules R-castle-on-curtain, R-hall-order and R-castle-court were not written; write them with a unit test each (one failing fixture, one passing castle).
