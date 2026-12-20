@@ -15,7 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 FIELDS = {'id', 'round', 'date', 'source', 'severity', 'kind', 'said', 'verdict', 'status', 'build'}
 SEV = {'high', 'medium', 'low'}; VERDICT = {'true', 'part', 'not-a-fault', 'to-check'}
-STATUS = {'fixed', 'deferred', 'declined', 'accepted', 'not-a-fault'}; SOURCE = {'fable', 'owner', 'critic', 'live'}
+STATUS = {'fixed', 'deferred', 'declined', 'accepted', 'not-a-fault'}; SOURCE = {'fable', 'owner', 'critic', 'live', 'review'}
 
 def load():
     with open(os.path.join(HERE, 'rules.json')) as f: R = json.load(f)

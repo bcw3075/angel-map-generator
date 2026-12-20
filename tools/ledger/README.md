@@ -4,7 +4,7 @@ Every review finding is kept, sorted by the kind of mistake it was, and turned i
 
 | File | What it is |
 |---|---|
-| `findings.jsonl` | One line per finding, added at the end only, never rewritten: `id`, `round`, `date`, `source` (fable, owner, critic, live), `severity`, `kind` (K1 to K9), `said`, `verdict`, `status` (fixed, deferred, declined, accepted, not-a-fault), `build`, and where known `rule`, `reopens`, `fix`, `reason`. A correction is a new line that `reopens` the old one. |
+| `findings.jsonl` | One line per finding, added at the end only, never rewritten: `id`, `round`, `date`, `source` (fable, owner, critic, live, review: an independent reviewer of one run's diff), `severity`, `kind` (K1 to K9), `said`, `verdict`, `status` (fixed, deferred, declined, accepted, not-a-fault), `build`, and where known `rule`, `reopens`, `fix`, `reason`. A correction is a new line that `reopens` the old one. |
 | `rules.json` | The kinds of mistake (K1 to K9, each a one-line principle for planning a new kind of building) and one entry per rule: what it says, what guards it (`check.by`: `critic` with its check id, `unit` with a test id in `tools/test/unit.mjs`, or `eye`), `level` (fail or warn), `stage` (seen-once, automated, retired), `params` (every threshold and word list), `taught` (the findings behind it). |
 | `exceptions.json` | Accepted cases: rule, place key (`kind/size/means/condition/seed`), the measured value accepted, the finding that accepted it, the reason. |
 | `baseline.json` | The warn count per rule on the gate's sweep; the critic fails when one rises. |
