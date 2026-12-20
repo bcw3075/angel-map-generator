@@ -666,7 +666,7 @@ function dressWard(place, { g, I, G, boxes, doors, reserved, big, size }) {
      squares): failing its own walls, a thing stands against any range's court face or the curtain within twelve squares of where it was
      wanted (its building's middle when it had no point) */
   const forges = g.pieces.filter(q => q.kind === "forge"), hayOk = ps => ps.every(p => !/hay|straw/.test(`${p.kind} ${p.label ?? ""}`) || forges.every(f => gapOf(p, f) >= 3.5));
-  const layWide = (thing, parts, walls, opts) => { if (process.env.DBG) console.log("WIDE", thing); const own = walls.find(W => W.own)?.own, at0 = opts.near ?? (own ? mid(B(own).box) : null); if (!at0) return null;
+  const layWide = (thing, parts, walls, opts) => { const own = walls.find(W => W.own)?.own, at0 = opts.near ?? (own ? mid(B(own).box) : null); if (!at0) return null;
     return layOn(thing, parts, [...place.buildings.filter(b => b.type !== "walltower" && b.type !== "gatehouse").flatMap(b => sidesOf(b.box)), ...curtain], { ...opts, far: null, near: at0, max: 12, ok: ps => (opts.ok ?? (() => true))(ps) && hayOk(ps) }); };
   const layOn = (thing, parts, walls, { near = null, far = null, gap = 0.1, m = 0.1, windows = true, ok = () => true, max = Infinity } = {}) => {
     const len = span(parts), spots = [];
