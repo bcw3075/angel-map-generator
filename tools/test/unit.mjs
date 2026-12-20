@@ -27,7 +27,7 @@ import { copyTransform, laidOf } from "../../scripts/frame.mjs";
 import { yardOwners, laySharp, layOf, layAlpha, layOver, LAY_IN, LAY_SIGMA, SOLID_IN, SOLID_A, CLEAR_A, CUT_PAD, CUT_BLUR, FACE_SOLID, FRAME_REACH } from "../../scripts/frame.mjs";
 import { stairRegions } from "../../scripts/writer.mjs";
 import { briefs as idBriefs, hashOf as idHash, wardOf as idWard } from "../review/baseline.mjs";
-import { retryArgs, pending, stale } from "../../scripts/paint.mjs";
+import { retryArgs, pending, stale, joinFrame } from "../../scripts/paint.mjs";
 import { CASES, CASE_IDS, benchPlace, resolveCase, caseAsk, askText, promptHash, summarise, score, lookKinds, ledgerLine, stableJson, sameModel, verdictWords } from "../../scripts/bench.mjs";
 import { requestPaint } from "../../scripts/writer.mjs";
 import { STALE_MS, BATCH_STALE_MS } from "../../scripts/store.mjs";
@@ -3405,5 +3405,62 @@ t("fr-6 (castles part 3, run 3, ledger L28-2) the join's lay, read by the one-ow
     if (layOver(layOf(across, ga, { ...Q, cut: [] }), q).hi > CLEAR_A) { assert.ok(Q.cut.some(c => c.x === q.x && c.y === q.y), `cut out of ${Q.bld}'s lay`); cut++; } }
   assert.ok(cut >= 1, "cut out of the lay that reached it");
   assert.ok(yardOnly(ga, Ra).pieces.some(x => x.id === q.id), "drawn by the ground");
+  /* run 4 (review R4-1): the cut is a feather: the box and a tenth of a square round it the owner's (corners too), half the lay back on the
+     cut's own rectangle (CUT_PAD out), the lay whole again by about half a square out; overlapping cuts combine as the canvas lays them */
+  const base = (x, y) => layAlpha(L, x, y), cutAt = (x, y) => layAlpha(Lc, x, y) / base(x, y);
+  assert.ok(Math.abs(CUT_PAD - 0.4) < 1e-9 && Math.abs(CUT_BLUR - 0.15) < 1e-9);
+  for (const [x, y] of [[piece.x - 0.1, piece.y - 0.1], [piece.x + piece.w + 0.1, piece.y + piece.h + 0.1], [piece.x + piece.w + 0.1, piece.y + 0.4]]) assert.ok(cutAt(x, y) <= 1 - SOLID_A, `the owner's a tenth of a square round its box (${x}, ${y}: ${cutAt(x, y)})`);
+  assert.ok(Math.abs(cutAt(piece.x + piece.w + CUT_PAD, piece.y + 0.4) - 0.5) < 0.01, "half back on the cut's rectangle");
+  assert.ok(cutAt(piece.x + piece.w + 0.65, piece.y + 0.4) >= SOLID_A && cutAt(piece.x + piece.w + 0.3, piece.y + 0.4) < 0.5, "a ramp of about half a square, not a hard edge");
+  const pair = [piece, { x: 14.3, y: 7, w: 1, h: 0.8 }], L2 = { ...L, cut: pair }, b2 = (r, x, y) => { const P2 = z => { const t2 = 1 / (1 + 0.3275911 * Math.abs(z) / Math.SQRT2), v = 1 - (((((1.061405429 * t2 - 1.453152027) * t2) + 1.421413741) * t2 - 0.284496736) * t2 + 0.254829592) * t2 * Math.exp(-z * z / 2); return z >= 0 ? (1 + v) / 2 : (1 - v) / 2; };
+    const sg = CUT_BLUR, x0 = r.x - CUT_PAD, y0 = r.y - CUT_PAD, x1 = r.x + r.w + CUT_PAD, y1 = r.y + r.h + CUT_PAD; return (P2((x - x0) / sg) - P2((x - x1) / sg)) * (P2((y - y0) / sg) - P2((y - y1) / sg)); };
+  for (const x of [14.1, 14.2, 14.5]) assert.ok(Math.abs(layAlpha(L2, x, 7.4) - base(x, 7.4) * (1 - b2(pair[0], x, 7.4)) * (1 - b2(pair[1], x, 7.4))) < 1e-12, "overlapping cuts: the lay times the product of what each leaves (source-over, as the canvas lays them)");
+  /* run 4 (review R4-2): a frame's cut round a ground piece eats into a piece the frame owns: that piece goes to the ground and is cut too
+     (the stable's trough, a long ground piece set 0.1 beside it reaching past the stable's frame toward the keep's, where it can't grow) */
+  const eat = JSON.parse(JSON.stringify(fort)), ge = eat.floors[0];
+  ge.pieces.push({ ...tr, id: "yard-test-heap", x: tr.x + tr.w + 0.1, w: 3 });
+  const Re = framesOf(eat, ge), se = Re.find(Q => Q.bld === "stable"), tre = ge.pieces.find(x => x.id === tr.id);
+  assert.ok(layOver(layOf(eat, ge, { ...se, cut: [] }), tre).lo >= SOLID_A, "the trough in the stable's solid zone before any cut");
+  assert.ok(!se.own.includes(tr.id) && se.cut.some(c => c.x === tre.x && c.y === tre.y), "then eaten by the heap's cut: the ground's, cut out of the stable's lay");
+  for (const id of [tr.id, "yard-test-heap"]) { const o2 = yardOwners(eat, ge).find(x => x.id === id); assert.deepEqual(o2.by, ["ground"], id); assert.ok(o2.whole, id); }
+  /* run 4 (review R4-3): on a level laid on another's painting nothing is the ground's: a piece no frame owns goes to the frame whose lay
+     covers most of it, and nothing is cut round a piece nobody paints */
+  const up = JSON.parse(JSON.stringify(fort)), gu = up.floors[0]; gu.outside = "below";
+  const pu = gu.pieces.find(x => x.id === "yard-privy"); Object.assign(pu, { x: 8, y: 24.6 });
+  const Ru = framesOf(up, gu), su = Ru.find(Q => Q.bld === "stable");
+  assert.ok(layOver(layOf(up, gu, { ...su, cut: [] }), pu).lo < SOLID_A, "the privy only partly in the stable's lay");
+  assert.ok(su.own.includes(pu.id) && framed(up, gu, su).floor.pieces.some(x => x.id === pu.id), "the privy the stable's, drawn in its frame");
+  const nobody = gu.pieces.filter(x => !Ru.some(Q => Q.own.includes(x.id)));
+  assert.ok(nobody.some(x => x.id === tr.id) && layOver(layOf(up, gu, { ...su, cut: [] }), tr).hi > CLEAR_A, "the trough no frame's, though the stable's lay reaches it");
+  for (const Q of Ru) for (const x of nobody) assert.ok(!Q.cut.some(c => c.x === x.x && c.y === x.y), `${x.id} not cut out of ${Q.bld}'s lay with nobody to paint it`);
+});
+/* castles part 3, run 4 (review R4-4): the join really cuts */
+await ta("fr-8 (castles part 3, run 4, review R4-4) joinFrame really draws the cut: on a canvas mock, one cut mask with the blur CUT_BLUR at the join's scale and each rectangle of R.cut CUT_PAD round its box, laid destination-out on the master's layer after its lay mask and on every tower copy's layer after its own, before each layer is laid on the ground", async () => {
+  const was = { d: globalThis.document, i: globalThis.Image, f: globalThis.foundry, g: globalThis.game }, canvases = [];
+  const mkCtx = cv => new Proxy({ ops: cv.ops }, { get: (t, q) => (q in t ? t[q] : q === "getImageData" ? (x, y, w, h) => ({ data: new Uint8ClampedArray(Math.max(1, w * h) * 4) }) : (...a) => { cv.ops.push({ op: q, a, filter: t.filter ?? "none", gco: t.globalCompositeOperation ?? "source-over" }); }),
+    set: (t, q, v) => { t[q] = v; return true; } });
+  globalThis.document = { createElement: () => { const cv = { width: 0, height: 0, ops: [], toBlob: cb => cb(new Blob(["x"], { type: "image/jpeg" })) }; cv.ctx = mkCtx(cv); cv.getContext = () => cv.ctx; canvases.push(cv); return cv; } };
+  globalThis.Image = class { set src(u) { this.u = u; this.width = 400; this.height = 300; setTimeout(() => this.onload(), 0); } };
+  globalThis.foundry = { applications: { apps: { FilePicker: { implementation: { createDirectory: async () => {}, upload: async (s, d, f) => ({ path: `${d}/${f.name}` }) } } } } };
+  globalThis.game = { world: { id: "w" } };
+  try {
+    const model = { cols: 40, rows: 30 }, s = 10, cut = [{ x: 12.5, y: 7, w: 1.5, h: 0.8 }, { x: 18, y: 11.2, w: 1, h: 1.1 }];
+    const laid = [{ x: 11, y: 6, w: 10, h: 8 }], R = { x: 10, y: 5, w: 12, h: 10, m: 2, cut, laid, copies: [{ bld: "t2", R: { x: 26, y: 5, w: 12, h: 10 }, m: [0, -1, 1, 0], laid: [{ x: 27, y: 6, w: 10, h: 8 }] }, { bld: "t3", R: { x: 26, y: 17, w: 12, h: 10 }, m: [-1, 0, 0, -1], laid: [{ x: 27, y: 18, w: 10, h: 8 }] }] };
+    await joinFrame({ name: "t" }, model, { R, surround: "ground.jpg" }, "inner.jpg", 1);
+    const fills = cv => cv.ops.filter(o => o.op === "fillRect");
+    const cutCv = canvases.filter(cv => fills(cv).length && fills(cv).every(o => o.filter === `blur(${CUT_BLUR * s}px)`));
+    assert.equal(cutCv.length, 1, "one cut mask"); const C = cutCv[0], near = (a, b) => Math.abs(a - b) < 1e-9;
+    assert.equal(fills(C).length, cut.length, "a rectangle for each cut");
+    fills(C).forEach((o, i) => { const r = cut[i], want = [(r.x - CUT_PAD) * s, (r.y - CUT_PAD) * s, (r.w + 2 * CUT_PAD) * s, (r.h + 2 * CUT_PAD) * s]; assert.ok(o.a.every((v, k) => near(v, want[k])), `cut ${i} at ${o.a} not ${want}`); });
+    const out = canvases.filter(cv => cv.ops.some(o => o.op === "drawImage" && o.a[0] === C));
+    assert.equal(out.length, 1 + R.copies.length, "the cut laid on the master's layer and on each copy's");
+    const ground = canvases[0];
+    for (const L of out) {
+      const i = L.ops.findIndex(o => o.op === "drawImage" && o.a[0] === C), o = L.ops[i];
+      assert.equal(o.gco, "destination-out", "cut out"); assert.deepEqual(o.a.slice(1), [0, 0]);
+      assert.ok(L.ops.slice(0, i).some(q => q.op === "drawImage" && q.gco === "destination-in"), "after the layer's own lay mask");
+      assert.ok(ground.ops.some(q => q.op === "drawImage" && q.a[0] === L), "the cut layer laid on the ground");
+    }
+  } finally { Object.assign(globalThis, { document: was.d, Image: was.i, foundry: was.f, game: was.g }); }
 });
 console.log(`unit: ${n} passed`);

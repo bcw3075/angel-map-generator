@@ -561,7 +561,8 @@ export async function joinFrame(scene, model, fr, src, seq, { tight = false, dim
     qg.filter = `blur(${Math.max(1, LAID_BLUR * s)}px)`; qg.fillStyle = "#000"; for (const r of rects) qg.fillRect(r.x * s, r.y * s, r.w * s, r.h * s); return q; };
   if (R.laid) l.drawImage(laidMask(R.laid), 0, 0);
   /* castles part 3, run 3 (ledger L28-2): a piece another painting owns is cut out of this frame's lay (frame.mjs `ownYard`: CUT_PAD round
-     its box, blurred by CUT_BLUR), so the painting that draws it shows it whole */
+     its box, blurred by CUT_BLUR), so the painting that draws it shows it whole; run 4 (review R4-1): a feather of about half a square.
+     Each rectangle is blurred by itself and laid over the last (the canvas filters each draw), which frame.mjs `layAlpha` models exactly */
   const cutMask = () => { const q = document.createElement("canvas"); q.width = c.width; q.height = c.height; const qg = q.getContext("2d");
     qg.filter = `blur(${Math.max(1, CUT_BLUR * s)}px)`; qg.fillStyle = "#000"; for (const r of R.cut) qg.fillRect((r.x - CUT_PAD) * s, (r.y - CUT_PAD) * s, (r.w + 2 * CUT_PAD) * s, (r.h + 2 * CUT_PAD) * s); return q; };
   const cuts = R.cut?.length ? cutMask() : null;

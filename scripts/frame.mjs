@@ -112,13 +112,26 @@ const paintsYard = (place, R) => !(R.roof && !R.flat) && !R.set && !(place.castl
     frame its middle is in is that frame's (`R.own`, its ids: `framed` draws it, `yardOnly` leaves it out); any other is the ground
     painting's (drawn in the ground's photograph and words, left out of every frame's). Every frame's lay is then cut round each piece it
     doesn't own that it would cover (`R.cut`, the pieces' boxes: paint.mjs `joinFrame` cuts CUT_PAD round them), so each is laid whole by
-    its one painting. Sets `own` and `cut` on every frame of the list. Pure. */
+    its one painting. Run 4 (review R4-2): the owners are checked again with the cuts applied (a cut round a ground piece may reach into a
+    piece the same frame owns); a piece no longer laid whole by its owner goes to the ground and is cut too, until nothing changes (a few
+    passes; each pass only takes owners away, so it ends). Run 4 (review R4-3): on a level laid on another's painting (`outside` "below")
+    no ground painting draws anything, so a piece no frame owns goes to the frame whose lay covers most of it and is never cut, and an
+    owned piece is never taken away. Sets `own` and `cut` on every frame of the list. Pure. */
 function ownYard(place, floor, Rs) {
-  const lays = Rs.map(R => layOf(place, floor, { ...R, cut: [] }));
-  for (const R of Rs) { R.own = []; R.cut = []; }
-  const ps = floor.pieces.filter(p => outdoor(floor, p)), mine = new Map();
-  for (const p of ps) { const i = Rs.findIndex((R, k) => paintsYard(place, R) && insideH(R, p.x + p.w / 2, p.y + p.h / 2) && layOver(lays[k], p).lo >= SOLID_A); if (i >= 0) { Rs[i].own.push(p.id); mine.set(p, i); } }
-  Rs.forEach((R, i) => { for (const p of ps) if (mine.get(p) !== i && layOver(lays[i], p).hi > CLEAR_A) R.cut.push({ x: r3f(p.x), y: r3f(p.y), w: r3f(p.w), h: r3f(p.h) }); });
+  const lays = Rs.map(R => layOf(place, floor, { ...R, cut: [] })), below = floor.outside === "below";
+  const ps = floor.pieces.filter(p => outdoor(floor, p)), mine = new Map(), box = p => ({ x: r3f(p.x), y: r3f(p.y), w: r3f(p.w), h: r3f(p.h) });
+  for (const p of ps) { const i = Rs.findIndex((R, k) => paintsYard(place, R) && insideH(R, p.x + p.w / 2, p.y + p.h / 2) && layOver(lays[k], p).lo >= SOLID_A); if (i >= 0) mine.set(p, i); }
+  if (below) for (const p of ps) if (!mine.has(p)) {
+    let best = -1, most = CLEAR_A; Rs.forEach((R, k) => { if (!paintsYard(place, R)) return; const a = layMean(lays[k], p); if (a > most) { most = a; best = k; } });
+    if (best >= 0) mine.set(p, best);
+  }
+  for (let pass = 0; ; pass++) {
+    Rs.forEach((R, i) => { R.cut = ps.filter(p => mine.get(p) !== i && (mine.has(p) || !below) && layOver(lays[i], p).hi > CLEAR_A).map(box); });
+    const lost = below || pass >= 8 ? [] : [...mine].filter(([p, i]) => layOver(layOf(place, floor, Rs[i]), p).lo < SOLID_A).map(([p]) => p);
+    if (!lost.length) break;
+    for (const p of lost) mine.delete(p);
+  }
+  Rs.forEach((R, i) => { R.own = ps.filter(p => mine.get(p) === i).map(p => p.id); });
 }
 
 /** Castles part 3, run 2: the roofs of a floor laid from the place's roof sheet (roofsheet.mjs), each { x, y, w, h, bld, ridge, dim }: every
@@ -210,8 +223,11 @@ export const LAY_SIGMA = BLEND / 2;
 export const LAY_IN = 2.5 * LAY_SIGMA;
 /** Castles part 3: the half-width of the blur on the edge of a tower set's laid squares (squares). */
 export const LAID_BLUR = 0.12;
-/** Castles part 3, run 3: a piece another painting paints is cut out of a frame's lay this far round its box, with this blur. */
-export const CUT_PAD = 0.3, CUT_BLUR = 0.1;
+/** Castles part 3, run 3: a piece another painting paints is cut out of a frame's lay: a rectangle CUT_PAD round its box, blurred by
+    CUT_BLUR. Run 4 (review R4-1: at 0.3 and 0.1 the hole was nearly hard-edged, an off-tone rectangle of the other painting's ground round
+    the privy): a feather. The box and a tenth of a square round it stay the owner's (the cut 0.95 or more there, corners too), and the lay
+    comes back over about half a square (the cut 0.05 or less from 0.65 out). */
+export const CUT_PAD = 0.4, CUT_BLUR = 0.15;
 /** The laid share at or above which a point is in a frame's solid zone, and at or below which no frame's painting covers it. */
 export const SOLID_A = 0.95, CLEAR_A = 0.05;
 /** How far inside a blended side of a frame its solid zone begins (squares): the sharp rectangle and two blur widths. */
@@ -249,12 +265,14 @@ export function layOf(place, floor, R) {
 const Phi = z => { const t = 1 / (1 + 0.3275911 * Math.abs(z) / Math.SQRT2), y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-z * z / 2); return z >= 0 ? (1 + y) / 2 : (1 - y) / 2; };
 const blurred = (x0, y0, x1, y1, sg, x, y) => (x1 <= x0 || y1 <= y0 ? 0 : (Phi((x - x0) / sg) - Phi((x - x1) / sg)) * (Phi((y - y0) / sg) - Phi((y - y1) / sg)));
 /** The share of a frame's painting a layer of `layOf` lays at the point (x, y), 0 to 1: the blurred sharp rectangle, times the blurred laid
-    squares, less the blurred cuts (the largest; conservative where cuts overlap). Pure. */
+    squares, less the blurred cuts. Run 4 (review R4-2): the cuts combine as the canvas lays them: joinFrame draws each cut's rectangle on
+    one mask with the blur filter on, and a canvas filters each draw by itself and lays it over the last (source-over), so the mask is 1
+    less the product of (1 less each blurred cut), and `destination-out` leaves the lay times that product; exact, not a bound. Pure. */
 export function layAlpha(L, x, y) {
   if (x < L.F.x || x > L.F.x + L.F.w || y < L.F.y || y > L.F.y + L.F.h) return 0;
   let a = blurred(L.sharp.x0, L.sharp.y0, L.sharp.x1, L.sharp.y1, LAY_SIGMA, x, y);
   if (L.laid) a *= Math.min(1, L.laid.reduce((s, r) => s + blurred(r.x, r.y, r.x + r.w, r.y + r.h, LAID_BLUR, x, y), 0));
-  if (L.cut.length) a *= 1 - Math.min(1, Math.max(...L.cut.map(r => blurred(r.x - CUT_PAD, r.y - CUT_PAD, r.x + r.w + CUT_PAD, r.y + r.h + CUT_PAD, CUT_BLUR, x, y))));
+  for (const r of L.cut) a *= 1 - Math.min(1, blurred(r.x - CUT_PAD, r.y - CUT_PAD, r.x + r.w + CUT_PAD, r.y + r.h + CUT_PAD, CUT_BLUR, x, y));
   return a;
 }
 /* points over a piece's box (a 6 by 6 grid, a hair inside its edges) */
@@ -264,6 +282,8 @@ export function layOver(Ls, p) {
   let lo = 1, hi = 0; for (const [x, y] of samplesOf(p)) { const a = Math.max(...Ls.map(L => layAlpha(L, x, y))); lo = Math.min(lo, a); hi = Math.max(hi, a); }
   return { lo, hi };
 }
+/* the mean share a frame's lay gives over a piece's box (run 4, R4-3: which frame covers most of a piece on an upper level) */
+const layMean = (Ls, p) => { const xs = samplesOf(p); return xs.reduce((s, [x, y]) => s + Math.max(...Ls.map(L => layAlpha(L, x, y))), 0) / xs.length; };
 /** An outdoor piece, for the one-owner rule: a yard piece (`isYard`) that belongs to no building (the ward's or the yard's dressing: a
     trough, a privy, a well). A building's own pieces outside its rooms (its chimney stacks, a lone house's too) are painted with it. */
 export const outdoor = (floor, p) => p.bld == null && p.kind !== "chimney" && isYard(floor, p);
