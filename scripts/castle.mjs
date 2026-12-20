@@ -62,7 +62,7 @@ export const CASTLES = {
     /* castles part 4, slice B (Fable B-3): the service side from the hall's kitchen end toward the gate: the storehouse (it serves the
        kitchen), the smithy, the stable nearest the gate */
     { id: "store", out: "storehouse", size: "small", along: "v", side: "farSide" }, { id: "smithy", out: "smithy", size: "medium", along: "v", side: "farSide", dims: [6, 9] },
-    { id: "stable", out: "stable", size: "medium", along: "v", side: "farSide", dims: [6, 8] }],
+    { id: "stable", out: "stable", size: "medium", along: "v", side: "farSide", dims: [7, 8] }],
   large: [{ id: "keep", kind: "tower", size: "large", name: "keep", at: "keep", keep: "large" }, { id: "chapel", kind: "temple", size: "small", name: "chapel", at: "row" }, { id: "hall", kind: "hall", size: "large", name: "hall", at: "row" },
     /* Fable review 25 (B1-3: column A set the great ward's depth while column B had spare length): of every split that keeps the smithy and
        the stable apart, the bakehouse at the hall's kitchen end, the barracks and the stable nearest the gate, the one with the shortest ward:
