@@ -3377,6 +3377,77 @@ t("fr-5 (castles part 3, run 3, ledger L28-2) in all 216 castles every outdoor p
   }
   assert.equal(troughs, 216); assert.ok(privies >= 200, `${privies} privies`); assert.ok(pieces > 216 * 6, `${pieces} pieces`); assert.ok(cuts > 0, "some frame's lay is cut round a ground piece");
 });
+/* ---------- castles part 3, run 5: a lived-in ward (the owner's look, ledger L31-1) ---------- */
+/** The ward's working things of a castle: `yard-ward-<thing>` pieces, a thing's parts `~<part>`, by thing. */
+const wardThings = p => { const m = new Map(); for (const q of p.floors[0].pieces.filter(q => q.id?.startsWith("yard-ward-"))) { const k = q.id.split("~")[0].slice(10); (m.get(k) ?? m.set(k, []).get(k)).push(q); } return m; };
+const wardCount = p => [...wardThings(p)].filter(([, ps]) => ps.some(q => q.kind !== "fence")).length;
+t("cs-41 (castles part 3, run 5, ledger L31-1) the lived-in ward's counts: a small fort its kitchen garden (and water butt while lived in); a medium ward 8 to 12 working things kept or worn, a great one 14 to 20; an abandoned ward fewer; no dovecote at humble, a second garden at grand", () => {
+  const seen = {};
+  for (const { tag, p, brief } of ALLC()) {
+    const n = wardCount(p), th = wardThings(p), size = brief.size, c = brief.condition; (seen[`${size} ${c}`] ??= new Set()).add(n);
+    if (size === "small") { assert.ok(th.has("garden"), `${tag}: the fort's garden`); assert.equal(th.has("butt"), c !== "abandoned", `${tag}: the butt`); assert.ok(n <= 2, `${tag}: ${n}`); continue; }
+    if (c !== "abandoned") assert.ok(size === "medium" ? n >= 8 && n <= 12 : n >= 14 && n <= 20, `${tag}: ${n} working things`);
+    else assert.ok(n < (size === "medium" ? 8 : 14), `${tag}: an abandoned ward with ${n}`);
+    assert.equal(th.has("dovecote"), size === "large" && brief.means !== "humble" && !!th.get("dovecote"), tag);
+    if (brief.means === "humble") assert.ok(!th.has("dovecote"), `${tag}: a humble dovecote`);
+    if (brief.means === "grand") assert.ok(th.has("garden-2"), `${tag}: the grand second garden`);
+    if (c === "abandoned") for (const k of ["butt", "rail", "rack", "grindstone", "washing", "hens", "hounds"]) assert.ok(!th.has(k), `${tag}: ${k} in an abandoned ward`);
+  }
+  console.log(`  working things: ${Object.entries(seen).map(([k, v]) => `${k} ${Math.min(...v)}-${Math.max(...v)}`).join("; ")}`);
+});
+t("cs-42 (castles part 3, run 5) nothing of the lived-in ward in the reserved grounds: the muster ground, the drill yard, the gate's ward face, the inner corners, a path, the three squares before any building door, a wall stair; nothing on another piece or a building", () => {
+  for (const { tag, p, brief } of ALLC()) {
+    const g = p.floors[0], I = p.castle.inner, G = p.castle.gate, GH = p.castle.gatehouse, ps = g.pieces.filter(q => q.id?.startsWith("yard-ward-"));
+    const zones = [p.castle.muster, p.castle.drill?.ground, GH ? { x: GH.x, y: GH.y - 3, w: GH.w, h: 3 } : { x: G.x - 3, y: G.y - 3, w: G.w + 6, h: 3 },
+      ...(brief.size !== "small" ? [[I.x, I.y], [I.x + I.w - 4, I.y], [I.x, I.y + I.h - 4], [I.x + I.w - 4, I.y + I.h - 4]].map(([x, y]) => ({ x, y, w: 4, h: 4 })) : []), ...p.yard.paths,
+      ...g.rooms.filter(r => r.bld == null && /stair|landing/.test(r.id))].filter(Boolean);
+    for (const o of g.openings.filter(o => o.kind === "door" && o.bld)) { const b = p.buildings.find(x => x.id === o.bld).box, v = o.a[0] === o.b[0], lo = v ? Math.min(o.a[1], o.b[1]) : Math.min(o.a[0], o.b[0]), len = v ? Math.abs(o.a[1] - o.b[1]) : Math.abs(o.a[0] - o.b[0]);
+      const d = v ? (Math.abs(o.a[0] - b.x) < 0.01 ? -1 : 1) : (Math.abs(o.a[1] - b.y) < 0.01 ? -1 : 1);
+      zones.push(v ? { x: d < 0 ? o.a[0] - 3 : o.a[0], y: lo, w: 3, h: len } : { x: lo, y: d < 0 ? o.a[1] - 3 : o.a[1], w: len, h: 3 }); }
+    for (const q of ps) {
+      assert.ok(q.x >= I.x && q.y >= I.y && q.x + q.w <= I.x + I.w && q.y + q.h <= I.y + I.h, `${tag}: ${q.id} outside the ward`);
+      for (const z of zones) assert.ok(!hitsB(q, z), `${tag}: ${q.id} in ${JSON.stringify(z)}`);
+      assert.ok(!p.buildings.some(b => hitsB(q, b.box)), `${tag}: ${q.id} in a building`);
+      const thing = q.id.split("~")[0];
+      assert.ok(!g.pieces.some(x => x !== q && !x.id?.startsWith(thing) && !p.buildings.some(b => x.x >= b.box.x && x.x + x.w <= b.box.x + b.box.w && x.y >= b.box.y && x.y + x.h <= b.box.y + b.box.h) && hitsB(q, x, 0.3)), `${tag}: ${q.id} on another piece`);
+    }
+    assert.deepEqual(problems(p), [], `${tag}: the ground's problems`);
+  }
+});
+t("cs-43 (castles part 3, run 5) each working thing stands by what it serves: every piece within 3 squares of a building or the curtain's face; the garden and butt by the kitchen (great: within 12 of its door), the stores within 12 of the storehouse door, the cart within 14 of it or of the gate, the hay rick and rail by the stable, the bars, charcoal and grindstone by the smithy, the rack by the barracks, the washing place 3 or more from the well", () => {
+  for (const { tag, p } of ALLC()) {
+    const g = p.floors[0], I = p.castle.inner, th = wardThings(p), box = id => p.buildings.find(b => b.id === id)?.box;
+    const door = id => { const o = g.openings.find(o => o.kind === "door" && o.bld === id && /kitchen/.test(o.label ?? "")) ?? g.openings.find(o => o.kind === "door" && o.bld === id && o.front); return o && { x: (o.a[0] + o.b[0]) / 2, y: (o.a[1] + o.b[1]) / 2, w: 0, h: 0 }; };
+    for (const [k, ps] of th) for (const q of ps) { const d = Math.min(...p.buildings.map(b => gapB(q, b.box)), q.x - I.x, q.y - I.y, I.x + I.w - q.x - q.w, I.y + I.h - q.y - q.h); assert.ok(d <= 3, `${tag}: ${q.id} ${d.toFixed(1)} from any wall`); }
+    const near = (k, at, max) => { for (const q of th.get(k) ?? []) assert.ok(gapB(q, at) <= max, `${tag}: ${q.id} ${gapB(q, at).toFixed(1)} from its place (at most ${max})`); };
+    const kitchen = box("hall") ? "hall" : "keep";
+    near("garden", door(kitchen), 12); near("butt", box(kitchen), 0.2); near("stores", door("store"), 12); for (const q of th.get("cart") ?? []) assert.ok(Math.min(gapB(q, door("store")), gapB(q, p.castle.gate)) <= 14, `${tag}: the cart by neither the storehouse nor the gate`);
+    near("hayrick", box("stable"), 0.4); near("rail", box("stable"), 0.5); near("smith", box("smithy"), 0.2); near("grindstone", box("smithy"), 0.3); near("rack", box("barracks"), 0.2); near("bench", box("barracks"), 0.2);
+    near("woodpile", door(kitchen), 12); near("grain", door("granary"), 8); near("faggots", door("bakehouse"), 8); near("hounds", door("kennels"), 8);
+    if (g.pieces.some(q => q.bld === "smithy" && q.kind === "grindstone")) assert.ok(!th.has("grindstone"), `${tag}: a second grindstone`);
+    const well = g.pieces.find(q => q.id === "yard-well"); for (const q of th.get("washing") ?? []) assert.ok(gapB(q, well) >= 3, `${tag}: the washing place by the well`);
+    const muck = g.pieces.find(q => q.id === "yard-stable-muck"), hr = th.get("hayrick")?.[0]; if (hr && muck) assert.ok(gapB(hr, muck) >= 1, `${tag}: the hay rick on the muck heap`);
+  }
+});
+t("cs-44 (castles part 3, run 5) arrangement: each thing's parts in one row along its wall, one way round, evenly spaced (the garden's beds, the barrels), each long piece parallel to the wall it stands by", () => {
+  for (const { tag, p } of ALLC()) {
+    const I = p.castle.inner, th = wardThings(p);
+    for (const [k, ps] of th) {
+      const row = ps.filter(q => /^bed-|^barrel-/.test(q.id.split("~")[1] ?? "")); if (row.length >= 2) {
+        const alongX = new Set(row.map(q => q.y)).size === 1, alongY = new Set(row.map(q => q.x)).size === 1; assert.ok(alongX || alongY, `${tag}: ${k}'s row not in line`);
+        assert.equal(new Set(row.map(q => `${q.w}x${q.h}`)).size, 1, `${tag}: ${k}'s row one way round`);
+        const s = row.map(q => (alongX ? q.x : q.y)).sort((a, b) => a - b), d = s.slice(1).map((v, i) => v - s[i]); assert.ok(Math.max(...d) - Math.min(...d) < 0.01, `${tag}: ${k}'s row unevenly spaced ${d}`); }
+      /* (a garden's beds run out from the wall, side by side along it: the plot is the long thing) */
+      for (const q of ps.filter(q => Math.max(q.w, q.h) >= 1.5 * Math.min(q.w, q.h) && q.kind !== "fence" && q.kind !== "garden")) {
+        /* the nearest wall (a building's side or the curtain's face) runs along the piece's long side */
+        const walls = [...p.buildings.flatMap(({ box: b }) => [{ h: true, d: Math.max(0, Math.max(q.y - b.y - b.h, b.y - q.y - q.h)), o: Math.max(0, Math.max(q.x - b.x - b.w, b.x - q.x - q.w)) }, { h: false, d: Math.max(0, Math.max(q.x - b.x - b.w, b.x - q.x - q.w)), o: Math.max(0, Math.max(q.y - b.y - b.h, b.y - q.y - q.h)) }]),
+          { h: true, d: q.y - I.y, o: 0 }, { h: true, d: I.y + I.h - q.y - q.h, o: 0 }, { h: false, d: q.x - I.x, o: 0 }, { h: false, d: I.x + I.w - q.x - q.w, o: 0 }].filter(w => w.o === 0).sort((a, b) => a.d - b.d);
+        /* (in a corner, either wall it stands by) */
+        assert.ok(walls.filter(w => w.d <= walls[0].d + 0.5).some(w => w.h === q.w > q.h), `${tag}: ${q.id} (${q.w} by ${q.h}) across its wall`);
+      }
+    }
+  }
+});
 t("fr-6 (castles part 3, run 3, ledger L28-2) the join's lay, read by the one-owner rule from the join's own numbers: the sharp rectangle LAY_IN inside each blended side (outside on the map's edge), half on the sharp edge, solid SOLID_IN in, clear at the frame's edge and nothing past it; a castle building's line a blur inside the curtain's face; a cut leaves its piece clear; the first paid fort (humble, kept, layout 1): the trough the stable's and solid, the privy clear of every frame; a piece set across two frames goes to the ground, is left out of both frames' views and cut out of each lay that reaches it", () => {
   const P = { cols: 40, rows: 30 }, R = { x: 10, y: 5, w: 12, h: 10, m: 2 }, sh = laySharp(P, R);
   assert.deepEqual([sh.x0, sh.y0, sh.x1, sh.y1], [10 + LAY_IN, 5 + LAY_IN, 22 - LAY_IN, 15 - LAY_IN]);

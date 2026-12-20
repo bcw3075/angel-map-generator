@@ -133,7 +133,16 @@ const CHECKS = {
   /* C34: every outdoor piece of a framed level is painted by exactly one painting and laid whole (castles part 3, run 3, ledger L28-2: the
      first paid fort lost its trough in a frame's fading margin and its privy across two frames); frame.mjs `yardOwners`, the real code */
   C34: (place) => place.floors.flatMap(f => yardOwners(place, f).filter(q => !q.whole).map(q => ({ value: 0,
-    said: `${f.id}: ${q.id} (${q.kind}) ${q.by.length === 1 ? `painted by ${q.by[0]} but not laid whole` : q.by.length ? `painted by ${q.by.join(" and ")}` : "painted by nobody"}` })))
+    said: `${f.id}: ${q.id} (${q.kind}) ${q.by.length === 1 ? `painted by ${q.by[0]} but not laid whole` : q.by.length ? `painted by ${q.by.join(" and ")}` : "painted by nobody"}` }))),
+  /* C35: a bigger castle's ward is lived in (castles part 3, run 5, the owner's look: "it seems a bit sparse"): enough working things beyond
+     the well, trough, privy, muck heap, butts and torches (each `yard-ward-<thing>`, its parts one thing, a fence no thing), each within
+     reach of a building or the curtain's inner face */
+  C35: (place, P) => { const min = P.min[place.brief?.size]; if (!min || !place.castle) return []; const f = ground(place), I = place.castle.inner, out = [];
+    const ps = f.pieces.filter(q => q.id?.startsWith("yard-ward-") && q.kind !== "fence"), n = new Set(ps.map(q => q.id.split("~")[0])).size;
+    if (n < min) out.push({ value: n, said: `the ward holds ${n} working things (at least ${min})` });
+    for (const q of ps) { const d = Math.min(...place.buildings.map(b => boxGap(q, b.box)), q.x - I.x, q.y - I.y, I.x + I.w - q.x - q.w, I.y + I.h - q.y - q.h);
+      if (d > P.reach) out.push({ value: +d.toFixed(1), said: `${q.id} stands ${d.toFixed(1)} from any building or the curtain (at most ${P.reach})` }); }
+    return out; }
 };
 const overlapArea = (p, q) => Math.max(0, Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x)) * Math.max(0, Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y));
 const stemTwice = t => { const w = t.toLowerCase().match(/[a-z]+/g) ?? []; for (let i = 1; i < w.length; i++) { const a = w[i - 1], b = w[i]; if (a.length > 3 && b.length > 3 && (a.startsWith(b.slice(0, 4)) && b.startsWith(a.slice(0, 4)))) return true; } return false; };

@@ -751,6 +751,40 @@
    "taught": [
     "L28-2"
    ]
+  },
+  {
+   "id": "R-ward-lived-in",
+   "kind": "K7",
+   "says": "A medium castle's ward holds at least 8 working things beyond the well, trough, privy, muck heap, butts and torches, a great castle's 14, each within 3 squares of a building or the curtain's inner face (kept and worn; an abandoned ward has fewer).",
+   "check": {
+    "by": "critic",
+    "id": "C35"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "applies": {
+    "kinds": [
+     "castle"
+    ],
+    "sizes": [
+     "medium",
+     "large"
+    ],
+    "conditions": [
+     "kept",
+     "worn"
+    ]
+   },
+   "params": {
+    "min": {
+     "medium": 8,
+     "large": 14
+    },
+    "reach": 3
+   },
+   "taught": [
+    "L31-1"
+   ]
   }
  ]
 }

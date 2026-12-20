@@ -33,7 +33,9 @@ export function briefs() {
     keep's floors, and the paths. */
 export function wardOf(p) {
   const g = p.floors.find(f => f.id === "ground"), notKeep = x => x.bld !== "keep";
-  return { rooms: g.rooms.filter(notKeep), walls: g.walls.filter(notKeep), openings: g.openings.filter(notKeep), pieces: g.pieces.filter(notKeep), lights: g.lights.filter(notKeep),
+  /* (castles part 3, run 5: the lived-in ward's dressing, `yard-ward-*`, is left out, so the older copies still hold the rest of the ward;
+     the place's own hash still holds it) */
+  return { rooms: g.rooms.filter(notKeep), walls: g.walls.filter(notKeep), openings: g.openings.filter(notKeep), pieces: g.pieces.filter(q => notKeep(q) && !String(q.id ?? "").startsWith("yard-ward-")), lights: g.lights.filter(notKeep),
     buildings: p.buildings.map(b => ({ id: b.id, box: b.box })), paths: p.yard.paths, castle: p.castle };
 }
 

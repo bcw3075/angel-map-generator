@@ -2,7 +2,7 @@
 
 Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow is in README.md.
 
-327 findings, 37 rules (16 checked by the critic, 11 by a unit test, 10 by eye), 0 exceptions.
+329 findings, 38 rules (17 checked by the critic, 11 by a unit test, 10 by eye), 0 exceptions.
 
 ## Kinds of mistake
 
@@ -14,10 +14,10 @@ Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow
 | K4 | 7 | Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts. |
 | K5 | 50 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
 | K6 | 6 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
-| K7 | 29 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
+| K7 | 30 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
 | K8 | 27 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
 | K9 | 10 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
-| K10 | 82 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
+| K10 | 83 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
 | K11 | 30 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
 
 ## Rules
@@ -61,6 +61,7 @@ Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow
 | R-fire-off-floor | K8 | eye  | warn | An open fire above the ground floor burns in a brazier, a hearth or a stove, never in a fire pit in the floor; a cauldron heated up there stands on an iron trivet over a brazier, and is said so. |
 | R-yard-one-owner | K5 | critic C34 | fail | Every outdoor piece of a castle's framed level (a yard piece of no building: the trough, the privy, the muck heap, the well) is painted by exactly one painting and laid whole: wholly in the solid zone of the one frame that draws it, or drawn by the ground painting with every frame's lay cut round it. |
 | R-yard-one-owner-other | K5 | critic C34 | warn | The same one-owner rule on every other kind that frames its ground (farms, inns, manors, mills, a lone building's upper floors): counted, not yet fixed (their paintings are approved; castles part 3, run 3). |
+| R-ward-lived-in | K7 | critic C35 | fail | A medium castle's ward holds at least 8 working things beyond the well, trough, privy, muck heap, butts and torches, a great castle's 14, each within 3 squares of a building or the curtain's inner face (kept and worn; an abandoned ward has fewer). |
 
 ## The painter benchmark
 
@@ -204,3 +205,4 @@ Per case its latest line and the one before it, so a change shows (tools/ledger/
 - L27-1 (K8, deferred): Castle (live, test build 11, as Test Player): a spiral stair on a middle level stands in two Change Level regions at once (the storey below and the storey above), so stepping onto it opens two questions stacked on top of each other.
 - L28-1 (K1, deferred): Castle (live, test build 12, as Test Player on the practice great castle): a spiral's one Change Level question offers every level it serves, but its default choice is the highest level (Tower tops from the ground), not the next one up or d
 - L28-3 (K8, deferred): Castle (live, test build 13, the painted small fort's Tower tops): the stair turret on the tower top is painted as an open spiral stair, not a small turret with a door.
+- L30-1 (K10, deferred): Castle (painted great castle, large comfortable kept layout 1, test build 15): the ground painting shows dirt paths running through the two mid-wall towers and on outside the curtain, as if they were posterns; the towers have no outer door.
