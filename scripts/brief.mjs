@@ -463,7 +463,7 @@ function hallPieces(hall, brief) {
   const P = (id, kind, label, dx, y, w, h, z, color, extra = {}) => out.push({ id, kind, label, x: X(dx, w), y: r3b(G.y + y), w: r3b(w), h: r3b(h), z, color, keep: true, ...extra });
   /* (the chairs start half a square in from the table's end, so a token stands behind it there) */
   const n = brief.size === "large" ? 5 : 3, th = n + 1, a = Math.round((G.h - th) / 2);   /* (a chair a square, so no square behind the table is shut in between two chairs) */
-  P("dais", "dais", `the dais across the high end of the hall, a step up of ${grand ? "polished" : "worn"} stone`, 0, 1, 2.2, G.h - 2, 0.6, "#8a847a");
+  P("dais", "dais", `the dais across the high end of the hall, a step up of ${grand && !["abandoned", "crumbling", "fallen"].includes(brief.condition) ? "polished" : "worn"} stone`, 0, 1, 2.2, G.h - 2, 0.6, "#8a847a");
   P("high-table", "table", `the high table on the dais, ${grand ? "laid with a white cloth, silver cups and candlesticks" : "laid with pewter cups and a candlestick"}, its carved chairs behind it facing down the hall`, 1, a, 1, th, 3, "#7a5434", { surface: grand ? "a white cloth, silver cups and candlesticks" : "pewter cups and a candlestick", face: hi === "w" ? "e" : "w" });
   for (let i = 0; i < n; i++) P(`high-chair-${i + 1}`, "chair", i === Math.floor(n / 2) ? "the lord's great carved chair at the high table" : "a carved chair at the high table", 0.15, a + 1.175 + i, 0.65, 0.65, 3.5, "#6a3e2a", { part: "high-table", face: hi === "w" ? "e" : "w" });
   /* (the front strip's bench ends a square short of the hearth's floor, so a token reaches the fire along the front wall) */

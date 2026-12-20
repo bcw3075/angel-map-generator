@@ -785,6 +785,80 @@
    "taught": [
     "L31-1"
    ]
+  },
+  {
+   "id": "R-castle-on-curtain",
+   "kind": "K1",
+   "says": "Every ward building of a court castle (its buildings ranges), except a chapel, has its back on the curtain's inner face; no strip of ground 1 to 3 squares wide between a building and the curtain unless a door opens on it (the one-square lane to a corner tower's door).",
+   "check": {
+    "by": "critic",
+    "id": "C36"
+   },
+   "params": {
+    "strip": 3
+   },
+   "level": "fail",
+   "stage": "automated",
+   "applies": {
+    "kinds": [
+     "castle"
+    ],
+    "sizes": [
+     "medium"
+    ]
+   },
+   "taught": [
+    "L34-4"
+   ]
+  },
+  {
+   "id": "R-hall-order",
+   "kind": "K1",
+   "says": "In a court castle the kitchen, the pantry, the great hall and the keep block touch in one row along the curtain opposite the gate, the kitchen and the pantry at the end away from the keep.",
+   "check": {
+    "by": "critic",
+    "id": "C37"
+   },
+   "params": {},
+   "level": "fail",
+   "stage": "automated",
+   "applies": {
+    "kinds": [
+     "castle"
+    ],
+    "sizes": [
+     "medium"
+    ]
+   },
+   "taught": [
+    "L34-4"
+   ]
+  },
+  {
+   "id": "R-castle-court",
+   "kind": "K3",
+   "says": "A court castle's open court (the ground inside the curtain no building stands on) is between a quarter and two thirds of the ground inside the curtain.",
+   "check": {
+    "by": "critic",
+    "id": "C38"
+   },
+   "params": {
+    "min": 0.25,
+    "max": 0.667
+   },
+   "level": "fail",
+   "stage": "automated",
+   "applies": {
+    "kinds": [
+     "castle"
+    ],
+    "sizes": [
+     "medium"
+    ]
+   },
+   "taught": [
+    "L34-4"
+   ]
   }
  ]
 }

@@ -27,6 +27,7 @@ import { copyTransform, laidOf } from "../../scripts/frame.mjs";
 import { yardOwners, laySharp, layOf, layAlpha, layOver, LAY_IN, LAY_SIGMA, SOLID_IN, SOLID_A, CLEAR_A, CUT_PAD, CUT_BLUR, FACE_SOLID, FRAME_REACH } from "../../scripts/frame.mjs";
 import { stairRegions } from "../../scripts/writer.mjs";
 import { briefs as idBriefs, hashOf as idHash, wardOf as idWard } from "../review/baseline.mjs";
+import { castleOnCurtain, hallOrder, castleCourt } from "../critic/castle-rules.mjs";
 import { retryArgs, pending, stale, joinFrame } from "../../scripts/paint.mjs";
 import { CASES, CASE_IDS, benchPlace, resolveCase, caseAsk, askText, promptHash, summarise, score, lookKinds, ledgerLine, stableJson, sameModel, verdictWords } from "../../scripts/bench.mjs";
 import { requestPaint } from "../../scripts/writer.mjs";
@@ -3461,6 +3462,24 @@ t("cs-44 (castles part 3, run 5) arrangement: each thing's parts in one row alon
       }
     }
   }
+});
+/* ---------- castles part 4, slice D: the critic's court castle rules (ledger L34-4), each on one failing fixture and one built castle ---------- */
+const courtOf = (() => { let p = null; return () => structuredClone(p ??= placeFromBrief({ kind: "castle", size: "medium", means: "comfortable", condition: "kept", seed: 1 })); })();
+t("cs-45 (castles part 4, slice D, L34-4) R-castle-on-curtain: a built court castle passes; a storehouse moved two squares off its curtain fails (no back on the curtain, a strip leading to no door)", () => {
+  const p = courtOf(); assert.deepEqual(castleOnCurtain(p), [], "the built castle");
+  const st = p.buildings.find(b => b.id === "store"), I = p.castle.inner; st.box.x += st.box.x === I.x ? 2 : -2;
+  const hits = castleOnCurtain(p).map(h => h.said); assert.ok(hits.some(s => /store has no wall on the curtain/.test(s)), hits.join("; ")); assert.ok(hits.some(s => /strip 2 wide between store/.test(s)), hits.join("; "));
+});
+t("cs-46 (castles part 4, slice D, L34-4) R-hall-order: a built court castle passes; the hall range's kitchen and great hall swapped fails (the kitchen at the keep's end)", () => {
+  const p = courtOf(); assert.deepEqual(hallOrder(p), [], "the built castle");
+  const rs = p.floors[0].rooms.filter(r => r.bld === "hall"), gh = rs.find(r => r.purpose === "greathall"), kit = rs.find(r => r.purpose === "kitchen"); [gh.purpose, kit.purpose] = [kit.purpose, gh.purpose];
+  assert.ok(hallOrder(p).some(h => /kitchen is not at the hall range's end away from the keep/.test(h.said)));
+  const q = courtOf(); q.buildings.find(b => b.id === "hall").box.y += 3; assert.ok(hallOrder(q).some(h => /not both on the curtain opposite the gate/.test(h.said)));
+});
+t("cs-47 (castles part 4, slice D, L34-4) R-castle-court: a built court castle's open court is a quarter to two thirds of the ground inside the curtain; a keep grown over most of the court fails", () => {
+  const p = courtOf(); assert.deepEqual(castleCourt(p), [], "the built castle");
+  const k = p.buildings.find(b => b.id === "keep"), I = p.castle.inner; Object.assign(k.box, { x: I.x, y: I.y, w: I.w, h: Math.round(I.h * 0.8) });
+  assert.ok(castleCourt(p).some(h => /open court is/.test(h.said)));
 });
 t("fr-6 (castles part 3, run 3, ledger L28-2) the join's lay, read by the one-owner rule from the join's own numbers: the sharp rectangle LAY_IN inside each blended side (outside on the map's edge), half on the sharp edge, solid SOLID_IN in, clear at the frame's edge and nothing past it; a castle building's line a blur inside the curtain's face; a cut leaves its piece clear; the first paid fort (humble, kept, layout 1): the trough the stable's and solid, the privy clear of every frame; a piece set across two frames goes to the ground, is left out of both frames' views and cut out of each lay that reaches it", () => {
   const P = { cols: 40, rows: 30 }, R = { x: 10, y: 5, w: 12, h: 10, m: 2 }, sh = laySharp(P, R);

@@ -611,6 +611,8 @@ export function dressCastle(place, land = null) {
 function dressWard(place, { g, I, G, boxes, doors, reserved, big, size }) {
   const cond = place.brief?.condition ?? "kept", means = place.brief?.means ?? "comfortable", dead = !(place.lived ?? true), worn = cond === "worn";
   const L = (k, w, a) => (dead ? a : worn ? w : k), great = size === "large", humble = means === "humble", grand = means === "grand";
+  /* castles part 4, slice D (critic C35 on the court castle: its ward held 4 or 5 things, every wall beside a door crossed by a way no one sees): a court castle's ways are not drawn (slice C), so its things may stand on them; the squares before every door stay clear */
+  const courtWays = !!LAYOUT[size]?.ranges;
   const B = id => place.buildings.find(b => b.id === id), wins = g.openings.filter(o => o.kind === "window");
   /* the squares before every building door, three deep and a square past each side (the critic's R-doors-clear, wider) */
   const before = g.openings.filter(o => o.kind === "door" && o.bld).map(o => { const b = B(o.bld)?.box; if (!b) return null; const v = o.a[0] === o.b[0];
@@ -623,7 +625,7 @@ function dressWard(place, { g, I, G, boxes, doors, reserved, big, size }) {
   const gateZone = { x: G.x - 3, y: G.y - 3, w: G.w + 6, h: 3 }, free = g.rooms.filter(r => r.bld == null && r.x >= I.x - 0.01 && r.x + r.w <= I.x + I.w + 0.01 && r.y >= I.y - 0.01 && r.y + r.h <= I.y + I.h + 0.01);
   /* (a piece against its own building's wall may stand 0.1 off it; every other building keeps 0.6, as the well and trough do) */
   const fitsW = (r, own, m) => r.x >= I.x + m - 1e-6 && r.y >= I.y + m - 1e-6 && r.x + r.w <= I.x + I.w - m + 1e-6 && r.y + r.h <= I.y + I.h - m + 1e-6
-    && place.buildings.every(b => !overlap(r, b.box, b.id === own ? 0.1 : 0.6)) && !place.yard.paths.some(p => overlap(r, p, 0.1))
+    && place.buildings.every(b => !overlap(r, b.box, b.id === own ? 0.1 : 0.6)) && !place.yard.paths.some(p => !(courtWays && p.court) && overlap(r, p, 0.1))
     && !doors.some(d => overlap(r, d, 0)) && !before.some(z => overlap(r, z, -0.02)) && !overlap(r, gateZone, 0) && !free.some(q => overlap(r, q, 1))
     && !loose().some(p => overlap(r, p, 0.3)) && loose().every(p => useZones(p).every(z => !overlap(r, z, 0.05))) && useZones(r).every(z => !loose().some(p => overlap(z, p, 0.05)) && !boxes.some(b => overlap(z, b, 0)))
     && reserved.every(z => !overlap(r, z, 0));
@@ -648,7 +650,25 @@ function dressWard(place, { g, I, G, boxes, doors, reserved, big, size }) {
   const added = [];
   /* lays a thing: `walls` in order of preference, `near` a point it should stand nearest (or `far` one it should stand furthest from);
      `gap` off the wall; `zone` true keeps its whole box clear (a fenced plot: nothing inside) */
-  const lay = (thing, parts, walls, { near = null, far = null, gap = 0.1, m = 0.1, windows = true, ok = () => true, max = Infinity } = {}) => {
+  const lay = (thing, parts, walls, opts = {}) => layOn(thing, parts, walls, opts) || (courtWays && opts.wide !== false && thing !== "cart" ? layWide(thing, parts, walls, opts) || layFree(thing, parts, walls, opts) : null);
+  /* (and failing that, standing free in the court within three squares of its building, nearest where it was wanted, as the cart) */
+  const layFree = (thing, parts, walls, opts) => { const own = walls.find(W => W.own)?.own, at0 = opts.near ?? (own ? mid(B(own).box) : null); if (!at0 || !own) return null;
+    const base = parts.map(q => at({ ax: "y", c: 0, dir: 1, lo: 0, hi: 99, s: "s" }, 0, 0, q)), bb = bbox(base), cob = (place.yard.patches ?? []).filter(q => q.tex === "cobble"), spots = [];
+    for (let dy = -8; dy <= 8; dy += 0.25) for (let dx = -8; dx <= 8; dx += 0.25) spots.push({ dx: at0[0] + dx - bb.w / 2 - bb.x, dy: at0[1] + dy - bb.h / 2 - bb.y, s: Math.hypot(dx, dy) });
+    spots.sort((a, b) => a.s - b.s);
+    for (const { dx, dy } of spots) { const ps = base.map(q => ({ ...q, x: r3(q.x + dx), y: r3(q.y + dy) })), bx = bbox(ps);
+      if (gapOf(bx, B(own).box) > 2.5 || cob.some(z => overlap(bx, z, 0.1)) || !fitsW(bx, null, 0.5) || !hayOk(ps) || !(opts.ok ?? (() => true))(ps)) continue;
+      const out = ps.map((p, i) => ({ id: parts.length > 1 ? `yard-ward-${thing}~${parts[i].part ?? i + 1}` : `yard-ward-${thing}`, ...p }));
+      for (const p of out) delete p.part;
+      g.pieces.push(...out); added.push(...out); return out; }
+    return null; };
+  /* castles part 4, slice D (critic C35: a court castle's ward held 4 or 5 things, the ranges' own court faces taken by their doors'
+     squares): failing its own walls, a thing stands against any range's court face or the curtain within twelve squares of where it was
+     wanted (its building's middle when it had no point) */
+  const forges = g.pieces.filter(q => q.kind === "forge"), hayOk = ps => ps.every(p => !/hay|straw/.test(`${p.kind} ${p.label ?? ""}`) || forges.every(f => gapOf(p, f) >= 3.5));
+  const layWide = (thing, parts, walls, opts) => { if (process.env.DBG) console.log("WIDE", thing); const own = walls.find(W => W.own)?.own, at0 = opts.near ?? (own ? mid(B(own).box) : null); if (!at0) return null;
+    return layOn(thing, parts, [...place.buildings.filter(b => b.type !== "walltower" && b.type !== "gatehouse").flatMap(b => sidesOf(b.box)), ...curtain], { ...opts, far: null, near: at0, max: 12, ok: ps => (opts.ok ?? (() => true))(ps) && hayOk(ps) }); };
+  const layOn = (thing, parts, walls, { near = null, far = null, gap = 0.1, m = 0.1, windows = true, ok = () => true, max = Infinity } = {}) => {
     const len = span(parts), spots = [];
     walls.forEach((W, wi) => { for (let t = W.lo; t + len <= W.hi + 1e-6; t += 0.25) {
       const ps = parts.map(q => at(W, t, gap, q)), bx = bbox(ps), mx = bx.x + bx.w / 2, my = bx.y + bx.h / 2;
@@ -695,7 +715,7 @@ function dressWard(place, { g, I, G, boxes, doors, reserved, big, size }) {
         const clear = ps => { const bx = bbox(ps); return !hallDoors.some(z => overlap(bx, z, 0)) && !overlap(bx, road, 0); };
         for (const id of ["chapel", "barracks"]) { const b = B(id); if (!b) continue;
           const sideW = curtain.filter(W => W.ax === "x" && Math.abs(W.c - (W.dir > 0 ? b.box.x : b.box.x + b.box.w)) < 0.01);
-          const r = lay(k, pl(beds), [...sideW, ...curtain.filter(W => !sideW.includes(W))], { near: mid(b.box), windows: false, max: Math.max(b.box.w, b.box.h) / 2 + PL + 2, ok: clear });
+          const r = lay(k, pl(beds), [...sideW, ...curtain.filter(W => !sideW.includes(W))], { near: mid(b.box), windows: false, max: Math.max(b.box.w, b.box.h) / 2 + PL + 2, ok: clear, wide: false });
           if (r) return r; }
         return null; }
       return lay(k, pl(beds), wallsK, { near: kd, windows: false }); };
@@ -716,13 +736,16 @@ function dressWard(place, { g, I, G, boxes, doors, reserved, big, size }) {
   if (store) {
     const nb = humble ? 2 : 3, parts = Array.from({ length: nb }, (_, i) => ({ part: `barrel-${i + 1}`, u: i * 0.8, v: 0, w: 0.7, h: 0.7, kind: "barrel", z: 2.5, color: "#6b5034",
       label: L("a barrel of stores waiting by the storehouse door", "a barrel of stores by the storehouse door", "a broken, empty barrel by the old storehouse") }));
-    lay("stores", [...parts, { part: "crates", u: nb * 0.8 + 0.2, v: 0, w: 1.4, h: 0.8, kind: "crate", z: 2, color: "#7a5a3a", label: L("a stack of crates by the storehouse door", "a stack of crates by the storehouse door", "a heap of split, empty crates") }],
+    /* (castles part 4, slice D: a court castle's cart first, by the door, then its stores, which may stand free) */
+    const layStores = () => lay("stores", [...parts, { part: "crates", u: nb * 0.8 + 0.2, v: 0, w: 1.4, h: 0.8, kind: "crate", z: 2, color: "#7a5a3a", label: L("a stack of crates by the storehouse door", "a stack of crates by the storehouse door", "a heap of split, empty crates") }],
       /* (a column's storehouse has a path along its ward face: then against the curtain nearest its door) */
       [...sidesAll(store.box), ...curtain], { near: sd, max: 12 });
+    if (!courtWays) layStores();
     /* (by the storehouse, else against the front wall by the gate's inner side) */
     const cart = [{ u: 0, v: 0, w: 2.4, h: 1.2, kind: "cart", z: 3, color: "#7a5636", label: L("a two-wheeled cart parked against the wall, its shafts down", "a two-wheeled cart parked against the wall, its paint worn off", "a broken two-wheeled cart, one wheel off") }];
     lay("cart", cart, [...sidesAll(store.box), ...curtain], { near: sd, gap: 0.3, max: 10 }) || lay("cart", cart, curtain.filter(W => W.ax === "y" && W.dir < 0), { near: [G.x + G.w / 2, G.y], gap: 0.3, max: 14 })
       || (LAYOUT[size]?.ranges && courtCart(cart[0]));
+    if (courtWays) layStores();
   }
   /* castles part 4, slice D (Fable D-3, ledger L34-3: no cart in any court castle; no wall near the storehouse's door had room): standing
      free in the court by the storehouse's or the stable's door (two squares or less from its wall first), off the cobbles before every door, clear of the ward's ways (its paths
