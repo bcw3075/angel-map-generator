@@ -83,7 +83,7 @@ export const LAYOUT = {
   /* castles part 4, slice A: the medium castle's ranges (`ranges`): each range `corner` squares from a corner tower's ward corner (the tower's
      one square in the ward and one clear before its doors), the hall range `width` squares wide in all, the wall stair's foot `off` squares
      from the gate's edge (against the gatehouse's flank) on the keep's side */
-  medium: { colGap: 1, rowGap: 2, corner: 2, front: 4, keepSide: 4, open: OPEN + 2, band: 0, stair: "A", off: 5, wide: true, keepGap: 2, muster: [10, 8], ranges: true, width: 31, court: 2 },
+  medium: { colGap: 1, rowGap: 2, corner: 1, front: 4, keepSide: 4, open: OPEN + 2, band: 0, stair: "A", off: 5, wide: true, keepGap: 2, muster: [10, 8], ranges: true, width: 31, court: 2 },
   large: { colGap: 1, rowGap: 2, corner: 4, front: 4, keepSide: 4, open: OPEN + 2, band: 7, stair: "both", off: 8, wide: true, keepGap: 2, muster: [14, 10], drill: true }
 };
 /** What the castle's name and roofs call each building. */
@@ -136,7 +136,7 @@ export function castleShell(brief, { buildOne, words }) {
   for (const [i, part] of parts.entries()) {
     /* castles part 2 (slice B): a bigger castle's hall has its kitchen at the keep's end; its chapel is dressed for the brief's faith; no
        fire's stack against the curtain (`fireBlind`) */
-    const more = big ? { fireBlind: true, ...(part.kind === "hall" ? { lowEnd: otherSide } : {}), ...(part.kind === "temple" && brief.faith ? { faith: brief.faith, faithName: brief.faithName, faithLook: brief.faithLook } : {}), ...(part.kind === "temple" ? { chapel: true } : {}) } : {};   /* Fable review 25 (B1-1): a garrison chapel's size */
+    const more = big ? { fireBlind: true, ...(part.kind === "hall" ? { lowEnd: otherSide, ...(Lay.ranges ? { span: Lay.width - 2 * Lay.corner - boxOf2(built[parts[0].id].floors.find(f => f.id === "ground")).w } : {}) } : {}), ...(part.kind === "temple" && brief.faith ? { faith: brief.faith, faithName: brief.faithName, faithLook: brief.faithLook } : {}), ...(part.kind === "temple" ? { chapel: true } : {}) } : {};   /* Fable review 25 (B1-1): a garrison chapel's size */
     /* castles part 4, slice B: a range keep has one court face for its door and its fires (blind on the curtain and its party walls), so on
        a draw that leaves a fire unplaced it is built again at the next draws (at most four more) until it is furnished whole */
     if (part.kind) for (let k = 0; k < (Lay.ranges && part.at === "keep" ? 5 : 1); k++) { built[part.id] = buildOne({ kind: part.kind, size: part.size, means: brief.means, condition: brief.condition, seed: brief.seed + i * 101 + k * 7919, upper: 2, cellar: false, alone: true, blind: blindOf(part), ...(part.keep ? { keep: part.keep } : {}), ...more });
@@ -343,7 +343,27 @@ export function castleShell(brief, { buildOne, words }) {
      the lane's open end, where the archers stand) */
   if (drillAt != null) place.castle.drill = { face: otherSide, lane: { x: mx(xi1 - DRILL_LANE, DRILL_LANE), y: yi0 + drillAt, w: DRILL_LANE, h: DRILL_W }, ground: { x: mx(xi1 - DRILL_LANE - 2, DRILL_LANE + 2), y: yi0 + drillAt, w: DRILL_LANE + 2, h: DRILL_SLOT } };
   place.yard.paths = castlePaths(place);
+  /* castles part 4, slice C (Fable C-2: a castle's court is trodden ground, not a lawn): a court castle's ground inside the curtain is beaten
+     earth (`patches`, drawn under everything, render.mjs), cobbled before each building door and the gate's inner arch; the ward's paths are
+     kept for the dressing to stand clear of, but not drawn there (`court`); outside the curtain the grass and the road as before */
+  if (R) { const P = place.yard.paths, inW = r => r.x >= xi0 && r.y >= yi0 && r.x + r.w <= xi1 && r.y + r.h <= yi1;
+    for (const q of P) if (inW(q)) q.court = true;
+    const boxes = buildings.map(b => b.box), aprons = [];
+    const apron = (x, y, w, h) => { for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) {
+      const sq = { x: xx, y: yy, w: 1, h: 1 }; if (inW(sq) && !boxes.some(b => overlap(sq, b)) && !g.rooms.some(r => r.solid && overlap(sq, r)) && !aprons.some(a => overlap(sq, a))) aprons.push({ ...sq, tex: "cobble" }); } };
+    const works = new Set(buildings.filter(b => b.type === "walltower" || b.type === "gatehouse").map(b => b.id));
+    for (const d of doorSquares(place).filter(d => !works.has(d.o.bld))) { const h = d.o.a[1] === d.o.b[1], [x, y] = d.sq;
+      if (h) apron(x - 1, y < d.o.a[1] ? y - 1 : y, 3, 2); else apron(x < d.o.a[0] ? x - 1 : x, y - 1, 2, 3); }
+    const G = place.castle.gate; apron(G.x - 1, G.y - 2, G.w + 2, 2);
+    place.yard.patches = [{ ...inner, tex: "earth" }, ...joinRows(aprons)]; }
   return place;
+}
+/** Unit squares (each { x, y, w: 1, h: 1, tex }) joined into runs along each row. */
+function joinRows(sqs) {
+  const out = [], by = new Map(); for (const q of sqs) (by.get(`${q.y}|${q.tex}`) ?? by.set(`${q.y}|${q.tex}`, []).get(`${q.y}|${q.tex}`)).push(q);
+  for (const list of by.values()) { list.sort((a, b) => a.x - b.x); let cur = null;
+    for (const q of list) { if (cur && q.x === cur.x + cur.w) cur.w++; else { cur = { ...q }; out.push(cur); } } }
+  return out.sort((a, b) => a.y - b.y || a.x - b.x);
 }
 
 /** The squares just outside each building door in the ward, with the building. */
