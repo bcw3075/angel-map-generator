@@ -146,7 +146,7 @@ export function castleShell(brief, { buildOne, words }) {
   /* (a second layout draw, medium only: the storehouse against the gate wall beside the gatehouse, or at the gate end of the far side range) */
   /* (castles part 4, slice B: no second draw, the storehouse always heads the service side, B-3; the hall blind on its party wall with the keep, B-1) */
   const RANGE_BLIND = { hall: ["n", wallSide], keepSide: [wallSide], farSide: [otherSide], gate: ["s", otherSide], crossIn: ["s"], crossOut: ["n"] };
-  const blindOf = part => Lay.ranges ? (part.at === "keep" ? ["n", "w", "e"] : RANGE_BLIND[part.side]) : part.at === "keep" || part.at === "row" ? ["n"] : colOf(part) === "A" ? (part === colA[0] && !Lay.corner ? ["n", wallSide] : [wallSide]) : [otherSide];
+  const blindOf = part => Lay.ranges ? (part.at === "keep" ? (family === "keep" ? [] : ["n", "w", "e"]) : RANGE_BLIND[part.side]) : part.at === "keep" || part.at === "row" ? ["n"] : colOf(part) === "A" ? (part === colA[0] && !Lay.corner ? ["n", wallSide] : [wallSide]) : [otherSide];
   const big = brief.size !== "small" && CASTLES[brief.size];
   /* Fable review 25 (B1-5: the smithy's forge chimney stood in the one-square gap against the barracks): a column building's ends that face a
      neighbour a square away take no fire's stack (furnish.mjs reads the room's `blind` for a chimney step); the drill yard's slot is open
@@ -180,7 +180,9 @@ export function castleShell(brief, { buildOne, words }) {
   /* (castles part 4, slice F: a keep castle's keep stands free of the curtain, so its watch room has no door out onto the walk) */
   if (family === "keep") { const kp = parts.find(p => p.at === "keep"); built[kp.id] = { ...built[kp.id], floors: built[kp.id].floors.map(f => ({ ...f, openings: (f.openings ?? []).filter(o => !o.walk) })) }; }
   /* (castles part 4, slice I, ledger round 38: a range keep's sleeping rooms get back the windows its blind faces and its court stacks took) */
-  if (Lay.ranges) keepLights(built[parts.find(p => p.at === "keep").id], wallSide);
+  /* (castles part 4, slice J, ledger L39-3: a keep castle's keep stands free, its lane open all round, so it is blind on no face (`blindOf`):
+     its windows and fires go where the keep's own rule puts them, and a sleeping room still left without takes a court window on any face) */
+  if (Lay.ranges) keepLights(built[parts.find(p => p.at === "keep").id], wallSide, family === "keep");
   const box = Object.fromEntries(parts.map(p => [p.id, boxOf2(built[p.id].floors.find(f => f.id === "ground"))]));
   /* 2. the ward: column A against one side wall, back to front (the fort's: the storehouse in the back corner, the stable by the gate,
      GAP between them); the back row against the back wall from column A's side, the keep with four squares to the other side wall;
@@ -1128,13 +1130,14 @@ function outwardRuns(B, O) {
     the spiral or anything taller than a chair against it inside (a bed's or a bunk's head end only where no square is clear of one);
     nearest the middle of the room's stretch first. A room with no such
     square on any free wall is left without. (The first storey stands at the walk's own level, so a room there with no court wall takes an
-    arrow slit in the north face, looking along the wall walk: the large keep's bunk room of the lord's guard.) */
-function keepLights(shell, wallSide) {
+    arrow slit in the north face, looking along the wall walk: the large keep's bunk room of the lord's guard.) A keep castle's free keep
+    (`free4`, slice J, L39-3) has no walk against it: a room above the ground left without takes a window onto the court in any face. */
+function keepLights(shell, wallSide, free4 = false) {
   const B = boxOf2(shell.floors.find(f => f.id === "ground"));
   const FACE = { n: ["h", B.y, -1], s: ["h", B.y + B.h, 0], w: ["v", B.x, -1], e: ["v", B.x + B.w, 0] };
   const hit = (a, b) => a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01;
   for (const f of shell.floors) {
-    const free = f.id === "upper" ? [["s", false], ["n", true]] : f.id === "top" ? [["s", false], ["n", true], [wallSide, true]] : [];
+    const free = free4 ? (f.id === "ground" || f.id === "cellar" ? [] : [["s", false], ["n", false], ["w", false], ["e", false]]) : f.id === "upper" ? [["s", false], ["n", true]] : f.id === "top" ? [["s", false], ["n", true], [wallSide, true]] : [];
     for (const r of f.rooms.filter(r => r.purpose === "bedroom" || r.purpose === "bunkroom")) {
       const edge = o => { const h = o.a[1] === o.b[1], l = h ? o.a[1] : o.a[0], t = h ? Math.min(o.a[0], o.b[0]) : Math.min(o.a[1], o.b[1]);
         return h ? (l === r.y || l === r.y + r.h) && t >= r.x && t < r.x + r.w : (l === r.x || l === r.x + r.w) && t >= r.y && t < r.y + r.h; };
