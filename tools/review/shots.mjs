@@ -15,7 +15,9 @@
    solid zone (its lay at SOLID_A or more, frame.mjs `layAlpha`) tinted in the frame's colour and edged solid, its fading zone (between
    CLEAR_A and SOLID_A) tinted lighter and edged dashed, the frame's own rectangle dotted, cut holes left clear; each outdoor piece filled in
    its owner's colour (white: the ground painting) with "kind: owner", red and "NOT WHOLE" where the one-owner rule breaks; and
-   <out>/owners/<floor>.txt, frame.mjs `yardOwners` for the level. */
+   <out>/owners/<floor>.txt, frame.mjs `yardOwners` for the level.
+   Builder detail, slice 1: `--plain` writes each <out>/<floor>.png as the bare photograph, with nothing drawn over it and no level laid
+   under it: what the painter sees. */
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -26,7 +28,7 @@ import { yardOwners } from "../../scripts/frame.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
-const [briefArg, outArg, ...opts] = process.argv.slice(2), laid = opts.includes("--laid"), owners = opts.includes("--owners");
+const [briefArg, outArg, ...opts] = process.argv.slice(2), laid = opts.includes("--laid"), owners = opts.includes("--owners"), plain = opts.includes("--plain");
 if (!briefArg || !outArg) { console.log("usage: node tools/review/shots.mjs '<brief JSON>' <out folder>"); process.exit(2); }
 const brief = JSON.parse(briefArg), out = path.resolve(outArg), root = path.resolve(new URL("../..", import.meta.url).pathname);
 fs.mkdirSync(out, { recursive: true });
@@ -69,7 +71,7 @@ try {
   const page = await browser.newPage(), errors = [];
   page.on("pageerror", e => errors.push(e.message));
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
-  const shots = await page.evaluate(async ({ brief, ppsq, overlays, laid, owners }) => {
+  const shots = await page.evaluate(async ({ brief, ppsq, overlays, laid, owners, plain }) => {
     const B = await import("/scripts/brief.mjs"), { photograph } = await import("/scripts/render.mjs");
     const place = B.placeFromBrief(brief), got = [];
     const bms = {};
@@ -106,12 +108,13 @@ try {
       const c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height; const g = c.getContext("2d"), S = bm.width / place.cols;
       /* castles part 2 (Fable review 24, A1-1): a level laid on another's finished painting (`on`) is shown as the module lays it: that
          level's picture, dimmed here so the reviewer tells them apart, with only this level's own buildings (a box round each one's rooms) on it */
-      if (f.on && bms[f.on]) {
+      if (plain) g.drawImage(bm, 0, 0);
+      else if (f.on && bms[f.on]) {
         g.drawImage(bms[f.on], 0, 0); g.fillStyle = "rgba(0,0,0,0.45)"; g.fillRect(0, 0, c.width, c.height);
         for (const b of [...new Set(f.rooms.map(r => r.bld))]) { const rs = f.rooms.filter(r => r.bld === b), x0 = Math.min(...rs.map(r => r.x)), y0 = Math.min(...rs.map(r => r.y)), x1 = Math.max(...rs.map(r => r.x + r.w)), y1 = Math.max(...rs.map(r => r.y + r.h));
           const m = 0.5; g.drawImage(bm, (x0 - m) * S, (y0 - m) * S, (x1 - x0 + 2 * m) * S, (y1 - y0 + 2 * m) * S, (x0 - m) * S, (y0 - m) * S, (x1 - x0 + 2 * m) * S, (y1 - y0 + 2 * m) * S); }
       } else g.drawImage(bm, 0, 0);
-      over(g, S, f, o, "");
+      if (!plain) over(g, S, f, o, "");
       const blob = await new Promise(res => c.toBlob(res, "image/png")), buf = new Uint8Array(await blob.arrayBuffer());
       let s = ""; for (let i = 0; i < buf.length; i += 32768) s += String.fromCharCode(...buf.subarray(i, i + 32768));
       got.push({ id: f.id, b64: btoa(s), w: c.width, h: c.height });
@@ -177,7 +180,7 @@ try {
         got.push({ id: `owners/${f.id}`, b64: await b64(c), w: c.width, h: c.height });
       } }
     return got;
-  }, { brief, ppsq, overlays, laid, owners });
+  }, { brief, ppsq, overlays, laid, owners, plain });
   if (laid) fs.mkdirSync(path.join(out, "laid"), { recursive: true });
   for (const s of shots) { const file = path.join(out, `${s.id}.png`); fs.writeFileSync(file, Buffer.from(s.b64, "base64")); console.log(`shots: ${file} (${s.w}x${s.h})${s.id.startsWith("laid/") ? "" : ` and ${s.id}.txt`}`); }
   if (errors.length) { console.log(`page errors: ${errors.join("\n")}`); process.exitCode = 1; }

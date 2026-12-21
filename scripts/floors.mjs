@@ -94,11 +94,12 @@ const footprintOf = floor => { const x0 = Math.min(...floor.rooms.map(r => r.x))
 
 /** What an upper floor may cover, best first: [{ U, roof }]. The whole building; for a smithy the biggest whole-width strip or whole-depth
     column of the building clear of the workshop, which stays open to its roof (`roof`: the rest of the building, seen from above: the
-    workshop's roof, and the lower roof of any room beside it under no upper floor). */
+    workshop's roof, and the lower roof of any room beside it under no upper floor). Builder detail, slice 1: that roof is a lean-to against
+    the upper floor's wall (`form`; render.mjs finds the high edge where the floor's rooms meet it). */
 export function upperFootprint(ground) {
   const F = footprintOf(ground), shop = ground.rooms.find(r => r.purpose === "smithy");
   if (!shop) return [{ U: F, roof: null }];
-  const out = [], add = (U, R) => { if (U.w >= 4 && U.h >= 4) out.push({ U, roof: { ...R, label: R.w === shop.w && R.h === shop.h ? "the smithy's roof" : "the smithy's roof and the lower roof beside it" } }); };
+  const out = [], add = (U, R) => { if (U.w >= 4 && U.h >= 4) out.push({ U, roof: { ...R, form: "leanto", label: R.w === shop.w && R.h === shop.h ? "the smithy's roof" : "the smithy's roof and the lower roof beside it" } }); };
   /* beside the workshop (a column the whole depth) and behind or before it (a strip the whole width) */
   if (shop.x > F.x) add({ x: F.x, y: F.y, w: shop.x - F.x, h: F.h }, { x: shop.x, y: F.y, w: F.x + F.w - shop.x, h: F.h });
   if (shop.x + shop.w < F.x + F.w) add({ x: shop.x + shop.w, y: F.y, w: F.x + F.w - shop.x - shop.w, h: F.h }, { x: F.x, y: F.y, w: shop.x + shop.w - F.x, h: F.h });

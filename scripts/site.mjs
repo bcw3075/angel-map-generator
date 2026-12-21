@@ -239,7 +239,10 @@ export function siteShell(brief, { buildOne, words, ruin = false }) {
     if ((L.elev ?? 0) <= 0) { delete L.roofs; continue; }
     for (const bd of buildings) if (!bd.floors.includes(L.id)) {
       const top = Math.max(...bd.floors.map(id => levels[id]?.elev ?? 0).filter(e => e < L.elev));
-      L.roofs.push({ ...bd.box, label: `the roof of the ${partName(brief.kind, parts.find(p => p.id === bd.id))}`, below: Math.max(1, Math.round((L.elev - top) / 10)), bld: bd.id });
+      /* builder detail, slice 1: the roof's form (render.mjs models it): a manor's, and every building of a grand household's, hipped;
+         every other a gable along its longer side */
+      const part = parts.find(p => p.id === bd.id), form = part.kind === "manor" || brief.means === "grand" ? "hip" : "gable";
+      L.roofs.push({ ...bd.box, label: `the roof of the ${partName(brief.kind, part)}`, below: Math.max(1, Math.round((L.elev - top) / 10)), bld: bd.id, form });
     }
     if (!L.roofs.length) delete L.roofs;
   }

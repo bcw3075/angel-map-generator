@@ -438,14 +438,14 @@ export function castleShell(brief, { buildOne, words }) {
       /* castles part 3, run 2 (roofs from one sheet): the ridge along the roof's longer side (along x when square), by rule, never the painter's choice */
       /* (castles part 4, slice H: the inner gate tower's roof pitched and laid from the roof sheet as the ranges' are, so it asks no
          picture of its own: a flat top would be one more painting a castle) */
-      if (bd.id === "gatehouse-inner") { L.roofs.push({ ...bd.box, label: "the roof of the inner gate tower", below: Math.max(1, Math.round((L.elev - top) / 10)), bld: bd.id, ridge: ridgeOf(bd.box) }); continue; }
-      L.roofs.push({ ...bd.box, label: `the roof of the ${castlePartName(parts.find(p => p.id === bd.id))}`, below: Math.max(1, Math.round((L.elev - top) / 10)), bld: bd.id, ridge: ridgeOf(bd.box) });
+      if (bd.id === "gatehouse-inner") { L.roofs.push({ ...bd.box, label: "the roof of the inner gate tower", below: Math.max(1, Math.round((L.elev - top) / 10)), bld: bd.id, ridge: ridgeOf(bd.box), form: "gable" }); continue; }
+      L.roofs.push({ ...bd.box, label: `the roof of the ${castlePartName(parts.find(p => p.id === bd.id))}`, below: Math.max(1, Math.round((L.elev - top) / 10)), bld: bd.id, ridge: ridgeOf(bd.box), form: "gable" });   /* (form: builder detail, slice 1; render.mjs models it) */
     }
     /* Fable review 20 (C1-1): the wall's top over the gate passage, framed on its own on the levels above, so their pictures show the walk
        running across it and not the ground floor's open passage */
     /* on the walk's own level the frame runs three squares either side, over the walk's braziers, bell and bolts by the gate, so they are painted */
     const wide = L === t ? 3 : 0;
-    if (!big) L.roofs.push({ x: gx - wide, y: yi1, w: 2 + 2 * wide, h: T, label: wide ? `the wall walk over and beside the gate passage, its ${ww} flags running straight along the wall` : `the wall's top over the gate passage, its ${ww} flags running straight across from one side of the wall to the other`, below: 1, bld: "gate", flat: true });
+    if (!big) L.roofs.push({ x: gx - wide, y: yi1, w: 2 + 2 * wide, h: T, label: wide ? `the wall walk over and beside the gate passage, its ${ww} flags running straight along the wall` : `the wall's top over the gate passage, its ${ww} flags running straight across from one side of the wall to the other`, below: 1, bld: "gate", flat: true, form: "flat" });
   }
   delete g.roofs;
   const place = { schema: 2, site: "castle", castle: { T, inner, outer, gate: GH ? { x: gx, y: GH.y, w: 2, h: GH.h } : { x: gx, y: yi1, w: 2, h: T }, ...(GH ? { gatehouse: { ...GH }, towers: tSpecs.map(s => ({ id: s.id, ...s.box, set: s.set, master: s.master, m: s.m })) } : {}), stone: WALL_WORDS[brief.means] ?? WALL_WORDS.comfortable, ...(family === "keep" ? { family } : {}), ...(W2 ? { family, cross: { x: xi0, y: cy, w: Wi, h: T, gate: gx, ...(IG ? { tower: { ...IG } } : {}) }, wards: { inner: { x: xi0, y: yi0, w: Wi, h: W2.Din }, outer: { x: xi0, y: oy0, w: Wi, h: W2.Dout } },

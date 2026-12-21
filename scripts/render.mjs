@@ -151,12 +151,16 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       }
       border(shade(col, 0.55), n * 0.05); break; }
     case "stairwell": {
-      /* an open hole: the steps going down fade into the dark towards the far end from the head (p.face: the side you step off on) */
-      const steps = 6, alongX = W >= H, fromHead = { w: 1, e: -1, n: 1, s: -1 }[p.face ?? "w"], len = alongX ? W : H;
-      for (let i = 0; i < steps; i++) {
-        const k0 = fromHead > 0 ? (i * len) / steps : len - ((i + 1) * len) / steps, c = shade(col, 0.75 - (0.6 * i) / steps);
-        alongX ? rect(k0, 0, len / steps, H, c) : rect(0, k0, W, len / steps, c);
-      }
+      /* an open hole: the steps going down from the head (p.face: the side you step off on), a tread every ten inches or so, the head's own
+         square (a flight three squares long) the landing; the first three treads plain lit wood, each after darker than the last, a dark
+         nosing line under each, the far end near black (builder detail, slice 1) */
+      const alongX = W >= H, fromHead = { w: 1, e: -1, n: 1, s: -1 }[p.face ?? "w"], len = alongX ? W : H, land = len > 2.5 * n ? len - 2 * n : 0, steps = Math.max(4, Math.round(((len - land) / n) * 6));
+      const band = (k0, k1, c) => { const a = fromHead > 0 ? k0 : len - k1; alongX ? rect(a, 0, k1 - k0, H, c) : rect(0, a, W, k1 - k0, c); };
+      band(0, len, "#0c0a08"); if (land) band(0, land, shade(col, 3));   /* (shade works in linear light: 3 is about 1.65 times as bright to the eye) */
+      for (let i = 0; i < steps; i++) { const k0 = land + (i * (len - land)) / steps, k1 = k0 + (len - land) / steps;
+        band(k0, k1, shade(col, i < 3 ? 2.7 - 0.45 * i : Math.max(0.03, 1.3 * Math.pow(0.6, i - 3)))); band(k1 - n * 0.06, k1, shade(col, i < 3 ? 0.4 : 0.12)); }
+      band(len - n * 0.25, len, "#050403");
+      g.fillStyle = "rgba(0,0,0,.35)"; alongX ? (g.fillRect(0, 0, W, n * 0.06), g.fillRect(0, H - n * 0.06, W, n * 0.06)) : (g.fillRect(0, 0, n * 0.06, H), g.fillRect(W - n * 0.06, 0, n * 0.06, H));
       break; }
     case "casks": {
       /* casks lying on their sides in a timber cradle: each a rounded body with two iron hoops, ends towards the wall and the room */
@@ -199,12 +203,9 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       g.beginPath(); for (let i = 0; i <= 5; i++) { const a = -Math.PI / 2 + i * 4 * Math.PI / 5, R = Math.min(W, H) * 0.36; i ? g.lineTo(W / 2 + Math.cos(a) * R, H / 2 + Math.sin(a) * R) : g.moveTo(W / 2 + Math.cos(a) * R, H / 2 + Math.sin(a) * R); } g.stroke(); break; }
     /* 0.8.0: a farm (site.mjs) */
     case "stall": {
-      /* straw on the floor, low plank sides on three sides (open at its face), a manger at the back */
-      rect(0, 0, W, H, "#c9ad6a"); for (let i = 0; i < 40; i++) line(r() * W, r() * H, r() * W, r() * H, r() > .5 ? "#d8be78" : "#b0924e", n * 0.02);
-      const f = p.face ?? "s", t = n * 0.12, wood = shade(col, 1);
-      if (f !== "n") rect(0, 0, W, t, wood); if (f !== "s") rect(0, H - t, W, t, wood); if (f !== "w") rect(0, 0, t, H, wood); if (f !== "e") rect(W - t, 0, t, H, wood);
-      const back = { s: [0, 0, W, n * 0.35], n: [0, H - n * 0.35, W, n * 0.35], e: [0, 0, n * 0.35, H], w: [W - n * 0.35, 0, n * 0.35, H] }[f];
-      rect(back[0] + t, back[1] + t, Math.max(1, back[2] - 2 * t), Math.max(1, back[3] - 2 * t), shade(col, 0.7)); break; }
+      /* straw on the floor only: the plank sides, posts, manger and bucket are modelled (buildScene, builder detail slice 1) */
+      rect(0, 0, W, H, "#c9ad6a"); for (let i = 0; i < 90; i++) { const x0 = r() * W, y0 = r() * H, a = r() * Math.PI; line(x0, y0, x0 + Math.cos(a) * n * 0.3, y0 + Math.sin(a) * n * 0.3, r() > .5 ? "#dcc27c" : "#a8894a", n * 0.025); }
+      break; }
     case "hay": case "bales": {
       /* bales in rows (straw-gold blocks with dark twine), or loose hay heaped */
       rect(0, 0, W, H, shade(col, 0.85)); const bw = n * 0.7, bh = n * 0.4;
@@ -227,12 +228,15 @@ export function drawTop(p, g, W, H, n, extra = {}) {
     /* castles part 2 (slice A): a spiral stair from above, wedge steps round a newel post rising clockwise (darker as they go down), its
        open side (p.face) the way on; a straw pallet; an iron ring in a cell's wall */
     case "spiral": {
-      g.clearRect(0, 0, W, H); rect(0, 0, W, H, shade(col, 0.7)); const cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.48, steps = 12;
-      const start = { e: 0, s: Math.PI / 2, w: Math.PI, n: -Math.PI / 2 }[p.face ?? "s"];
-      for (let i = 0; i < steps; i++) { const a0 = start + (i * 2 * Math.PI) / steps, a1 = a0 + (2 * Math.PI) / steps;
-        g.fillStyle = shade(col, 1.25 - (0.65 * i) / steps); g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R, a0, a1); g.closePath(); g.fill();
-        line(cx, cy, cx + Math.cos(a0) * R, cy + Math.sin(a0) * R, shade(col, 0.45), n * 0.03); }
-      g.strokeStyle = shade(col, 0.5); g.lineWidth = n * 0.08; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke(); disc(cx, cy, R * 0.16, shade(col, 0.55)); break; }
+      /* builder detail, slice 1: wedge treads rising clockwise round the newel from the open side (p.face), each a little lighter than the
+         last, the highest the lightest; where the stair passes over its own foot a dark gap, so the turn reads */
+      g.clearRect(0, 0, W, H); rect(0, 0, W, H, shade(col, 0.6)); const cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.48, steps = 12, gap = 0.22;
+      const start = { e: 0, s: Math.PI / 2, w: Math.PI, n: -Math.PI / 2 }[p.face ?? "s"] + gap, sweep = (2 * Math.PI - gap) / steps;
+      g.fillStyle = "#0b0a09"; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R, start - gap - 0.02, start + 0.02); g.closePath(); g.fill();
+      for (let i = 0; i < steps; i++) { const a0 = start + i * sweep, a1 = a0 + sweep;
+        g.fillStyle = shade(col, 0.16 + (1.6 * i) / (steps - 1)); g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R, a0, a1); g.closePath(); g.fill();
+        line(cx, cy, cx + Math.cos(a0) * R, cy + Math.sin(a0) * R, shade(col, 0.12), n * 0.06); }   /* the nosing's shadow on the step below */
+      g.strokeStyle = shade(col, 0.45); g.lineWidth = n * 0.08; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke(); disc(cx, cy, R * 0.16, shade(col, 0.5)); disc(cx, cy, R * 0.1, shade(col, 0.8)); break; }
     case "straw": { rect(0, 0, W, H, "#c8a85a"); for (let i = 0; i < 70; i++) { const x0 = r() * W, y0 = r() * H, a = r() * Math.PI; line(x0, y0, x0 + Math.cos(a) * n * 0.25, y0 + Math.sin(a) * n * 0.25, r() > .5 ? "#a8883a" : "#e0c47a", n * 0.025); } break; }
     case "lantern": { rect(0, 0, W, H * 0.3, "#2e2e30"); if (p.lit !== false) { disc(W / 2, H * 0.62, Math.min(W, H) * 0.42, "#2e2e30"); disc(W / 2, H * 0.62, Math.min(W, H) * 0.26, "#ffcf70"); } break; }   /* Fable review 24 (A1-5) */
     case "ring": { rect(0, 0, W, H, "#4a4a4e"); g.strokeStyle = "#2a2a2e"; g.lineWidth = n * 0.05; g.beginPath(); g.arc(W / 2, H / 2, Math.min(W, H) * 0.35, 0, Math.PI * 2); g.stroke(); break; }
@@ -251,11 +255,62 @@ function topMaterial(p, doc, extra) {
   return mat("#ffffff", { map: t, transparent: kindOf(p).round || kindOf(p).shape === "candle", alphaTest: 0.5, ...(p.glow ? { emissive: new T.Color(p.glow), emissiveIntensity: 0.12, emissiveMap: t } : {}) });
 }
 
-/** The shingled top of a roof slab. */
-function roofTop(r, doc) {
-  const n = 64, W = Math.max(8, Math.round(r.w * n)), H = Math.max(8, Math.round(r.h * n)), c = doc.createElement("canvas"); c.width = W; c.height = H;
-  drawTop({ ...r, kind: "roof" }, c.getContext("2d"), W, H, n);
-  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return mat("#ffffff", { map: t });
+/* ---------- builder detail, slice 1: roofs modelled by their form ---------- */
+/** A flat face through 3 or 4 points (feet, [x, y, z], in order round it) with a texture corner `uv` each: the bundle has no BufferGeometry
+    of its own, so a 1-by-1 PlaneGeometry's corners are moved there, wound to face up (the camera's side). */
+function face(pts, uv, m) {
+  const g = new T.PlaneGeometry(1, 1, 1, 1), o = pts.length === 3 ? [0, 1, 2, 2] : [0, 1, 3, 2], pos = g.attributes.position, tex = g.attributes.uv;
+  o.forEach((j, i) => { pos.setXYZ(i, ...pts[j]); tex.setXY(i, ...uv[j]); });
+  const [a, b, c] = [0, 2, 1].map(i => [pos.getX(i), pos.getY(i), pos.getZ(i)]);
+  if ((c[0] - a[0]) * (b[2] - a[2]) - (c[2] - a[2]) * (b[0] - a[0]) < 0) g.index.array.set([0, 1, 2, 2, 1, 3]);
+  g.computeVertexNormals(); const mesh = new T.Mesh(g, m); mesh.castShadow = mesh.receiveShadow = true; return mesh;
+}
+/** One slope's texture, `L` feet along its eave by `D` up to the ridge: shingle courses parallel to the eave (and so to the ridge), the
+    joints staggered, darkening down the fall to a dark drip band at the eave, and the slope's other edges (`poly`, [s, t] feet, its first edge the eave) stroked dark:
+    the hips and verges. `tone` the slope's own: the sunny side lighter, the far side clearly darker (from straight overhead the light alone
+    hardly tells them apart). */
+function slopeTex(L, D, tone, poly, doc) {
+  const k = Math.min(12, 2048 / Math.max(L, D)), W = Math.max(8, Math.ceil(L * k)), H = Math.max(8, Math.ceil(D * k)), c = doc.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d"), col = shade(COLORS.roof, tone), Y = t => H - t * k, r = rng(hashOf(`${L}|${D}|${tone}`));
+  g.fillStyle = col; g.fillRect(0, 0, W, H);
+  for (let t = 0.6, i = 0; t < D; t += 1.1, i++) { g.fillStyle = shade(col, 0.68); g.fillRect(0, Y(t) - k * 0.07, W, k * 0.14);
+    for (let s = (i % 2) * 0.8; s < L; s += 1.6) { g.fillStyle = shade(col, 0.76 + r() * 0.12); g.fillRect(s * k, Y(t + 1.1), k * 0.08, k * 1.1); } }
+  const fall = g.createLinearGradient(0, 0, 0, H); fall.addColorStop(0, "rgba(255,240,220,.1)"); fall.addColorStop(1, "rgba(0,0,0,.28)"); g.fillStyle = fall; g.fillRect(0, 0, W, H);   /* darker down the fall */
+  g.fillStyle = shade(col, 0.5); g.fillRect(0, Y(0.6), W, k * 0.6);
+  g.strokeStyle = shade(col, 0.42); g.lineWidth = k * 0.4; g.beginPath(); poly.slice(1).forEach(([s, t], i) => i ? g.lineTo(s * k, Y(t)) : g.moveTo(s * k, Y(t))); g.lineTo(poly[0][0] * k, Y(poly[0][1])); g.stroke();
+  const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; return mat("#ffffff", { map: tx });
+}
+/** A pitched roof (`r.form`: gable, hip or leanto) as real faces in the roof's own rectangle, its ridge just under the old slab's top (a
+    storey down, `below`): a gable two slopes meeting at a ridge cap with its gable ends, a hip four faces, a lean-to one slope from its high
+    edge (where this floor's rooms stand against it: the taller wall) with the flashing along it. The ridge runs along `r.ridge` where the
+    builder set it (a castle's), else along the longer side. */
+function pitchedRoof(r, floor, scene, doc) {
+  const F = SQ_FT, x0 = r.x * F, z0 = r.y * F, top = -1.35 - 10 * ((r.below ?? 1) - 1), on = (x, y) => floor.rooms.some(q => x > q.x && x < q.x + q.w && y > q.y && y < q.y + q.h);
+  const high = r.form === "leanto" ? ["n", "s", "w", "e"].find(sd => [0.3, 0.7].some(f => { const [x, y] = { n: [r.x + r.w * f, r.y - 0.5], s: [r.x + r.w * f, r.y + r.h + 0.5], w: [r.x - 0.5, r.y + r.h * f], e: [r.x + r.w + 0.5, r.y + r.h * f] }[sd]; return on(x, y); })) : null;
+  const form = r.form === "leanto" && !high ? "gable" : r.form ?? "gable", along = high ? high === "n" || high === "s" : r.ridge ? r.ridge !== "y" : r.w >= r.h;
+  /* the roof's own frame: a along the ridge, b across it; P to the world (x, y, z) */
+  const La = (along ? r.w : r.h) * F, Lb = (along ? r.h : r.w) * F, P = (a, b, y) => (along ? [x0 + a, y, z0 + b] : [x0 + b, y, z0 + a]);
+  const D0 = form === "leanto" ? Lb : Math.min(Lb, La) / 2, rise = Math.min(4, D0 * (form === "leanto" ? 0.35 : 0.6)), eave = top - rise;
+  /* one slope: its eave from O along sd, rising along td for D feet to the ridge; its tone by how far it faces the sun (render's sun: east
+     and a little more south of overhead) */
+  const slope = (O, sd, td, L, D, poly) => {
+    const w = along ? [td[0], td[1]] : [td[1], td[0]], tone = 0.8 - 0.45 * (w[0] * 0.51 + w[1] * 0.86);
+    const at = ([s, t]) => P(O[0] + s * sd[0] + t * td[0], O[1] + s * sd[1] + t * td[1], eave + (rise * t) / D);
+    scene.add(face(poly.map(at), poly.map(([s, t]) => [s / L, t / D]), slopeTex(L, D, tone, poly, doc)));
+  };
+  const cap = (a0, a1, b) => { const [cx, , cz] = P((a0 + a1) / 2, b, 0), L = Math.max(0.6, a1 - a0);
+    scene.add(box(along ? L : 1.2, 0.3, along ? 1.2 : L, mat(shade(COLORS.roof, 0.3)), cx, top + 0.1, cz, { receive: false })); };
+  if (form === "leanto") {
+    const hiB = high === "n" || high === "w" ? 0 : Lb;
+    hiB ? slope([0, 0], [1, 0], [0, 1], La, Lb, [[0, 0], [La, 0], [La, Lb], [0, Lb]]) : slope([La, Lb], [-1, 0], [0, -1], La, Lb, [[0, 0], [La, 0], [La, Lb], [0, Lb]]);
+    cap(0, La, hiB ? Lb - 0.45 : 0.45); return;
+  }
+  const h = D0, end = form === "hip" ? h : 0;
+  slope([0, 0], [1, 0], [0, 1], La, h, [[0, 0], [La, 0], [La - end, h], [end, h]]);
+  slope([La, Lb], [-1, 0], [0, -1], La, h, [[0, 0], [La, 0], [La - end, h], [end, h]]);
+  if (form === "hip") { slope([0, Lb], [0, -1], [1, 0], Lb, h, [[0, 0], [Lb, 0], [Lb / 2, h]]); slope([La, 0], [0, 1], [-1, 0], Lb, h, [[0, 0], [Lb, 0], [Lb / 2, h]]); }
+  else for (const a of [0, La]) scene.add(face([P(a, 0, eave), P(a, Lb, eave), P(a, Lb / 2, top)], [[0, 0], [1, 0], [0.5, 1]], mat(shade(COLORS.roof, 0.55))));   /* the gable ends */
+  if (La - 2 * end > 0.01) cap(end, La - end, Lb / 2);
 }
 
 /** Castles part 3, run 2: the top of a gable roof seen from above (`r.ridge` "x" or "y": the ridge along the middle that way): two slopes of
@@ -296,13 +351,13 @@ export function buildScene(place, floor, doc = globalThis.document) {
     const m = new T.Mesh(new T.PlaneGeometry(p.w * F, p.h * F), mat(COLORS.path)); m.rotation.x = -Math.PI / 2;
     m.position.set((p.x + p.w / 2) * F, drop + 0.02, (p.y + p.h / 2) * F); m.receiveShadow = true; scene.add(m);
   }
-  /* the roof of the rooms below that no upper floor covers (a smithy's workshop): a shingled slab just under this floor's level */
+  /* the roof of the rooms below that no upper floor covers (a smithy's workshop), a building with no floor this high: just under this floor's
+     level. Builder detail, slice 1: modelled by its form (pitchedRoof); a flat one (a castle's walk over its gate: C1-1) or a stone slab is
+     the plain slab it was. The roof sheet's swatch (roofsheet.mjs, `bld` "sheet") keeps its drawn gable exactly: the painted sheet is cut
+     by the swatch's own geometry, so its photograph must not move */
   for (const r of floor.roofs ?? []) {
-    const rp = { id: `roof-${r.x}-${r.y}`, kind: "roof-slab", w: r.w, h: r.h, color: COLORS.roof };
-    /* castles part 3, run 2: a roof with a ridge (a castle's, and the roof sheet's swatch, roofsheet.mjs) is drawn as a gable: its ridge
-       along the middle, the courses parallel to it, the far slope a little darker; every other roof as before */
-    const top = r.ridge ? ridgeTop(r, doc) : roofTop(rp, doc);
-    const m = new T.Mesh(new T.BoxGeometry(r.w * F, 1, r.h * F), r.flat ? mat(COLORS.walltop) : [mat(shade(COLORS.roof, 0.7)), mat(shade(COLORS.roof, 0.7)), top, mat(shade(COLORS.roof, 0.7)), mat(shade(COLORS.roof, 0.7)), mat(shade(COLORS.roof, 0.7))]);   /* (a castle's walk over its gate: C1-1) */
+    if (r.bld !== "sheet" && !r.flat && r.form !== "slab") { pitchedRoof(r, floor, scene, doc); continue; }
+    const side = mat(shade(COLORS.roof, 0.7)), m = new T.Mesh(new T.BoxGeometry(r.w * F, 1, r.h * F), r.flat ? mat(COLORS.walltop) : r.form === "slab" ? mat(COLORS.stone) : [side, side, ridgeTop(r, doc), side, side, side]);
     m.position.set((r.x + r.w / 2) * F, -1.5 - 10 * ((r.below ?? 1) - 1), (r.y + r.h / 2) * F); m.receiveShadow = true; scene.add(m);   /* `below`: storeys down (review 6) */
   }
   /* floors of the rooms */
@@ -402,19 +457,59 @@ export function buildScene(place, floor, doc = globalThis.document) {
     const top = topMaterial(p, doc, extra), side = mat(shade(p.color ?? "#777", 0.7), p.glow ? { emissive: new T.Color(p.glow), emissiveIntensity: 0.15 } : {});
     const w = p.w * F, d = p.h * F, x = (p.x + p.w / 2) * F, z = (p.y + p.h / 2) * F, hgt = Math.max(0.05, p.z - base);
     if (k.shape === "stairs") {
-      /* six treads rising away from the foot to the floor above (only the first 9 ft show, the height of the walls) */
-      const steps = 6, alongX = p.w >= p.h, sgn = { w: 1, e: -1, n: 1, s: -1 }[p.face ?? "w"], L = alongX ? w : d, rise = Math.min(9, p.z) / steps;
-      for (let i = 0; i < steps; i++) {
-        const c = (i + 0.5) * L / steps - L / 2, hh = rise * (i + 1), tread = mat(shade(p.color ?? "#7b5634", 0.85 + (0.35 * i) / steps));
-        const m = new T.Mesh(new T.BoxGeometry(alongX ? L / steps : w, hh, alongX ? d : L / steps), tread);
-        m.position.set(x + (alongX ? sgn * c : 0), hh / 2, z + (alongX ? 0 : sgn * c)); m.castShadow = m.receiveShadow = true; scene.add(m);
+      /* builder detail, slice 1: a tread every ten inches or so of run rising away from the foot (p.face), each top a little lighter than the
+         one below with a dark nosing shadow at its riser, closed stringers both sides, the head's square (a flight three squares long) a plain
+         landing; a handrail with a newel post at the foot on each long side no wall stands against (none where the words say no rail). Only
+         the first 9 ft show, the walls' height */
+      const alongX = p.w >= p.h, sgn = { w: 1, e: -1, n: 1, s: -1 }[p.face ?? "w"], L = alongX ? w : d, A = alongX ? d : w, top = Math.min(9, p.z);
+      const land = L > 2.5 * F ? L - 2 * F : 0, run = L - land, steps = Math.max(4, Math.round(run / (10 / 12))), rise = top / (steps + (land ? 1 : 0)), sw = 0.35, col = p.color ?? "#7b5634";
+      /* a box from u0 to u1 along the flight (feet from the foot), v0 to v1 across it (from its middle), y0 to y1 high */
+      const part = (u0, u1, v0, v1, y0, y1, m, o) => scene.add(box(alongX ? u1 - u0 : v1 - v0, y1 - y0, alongX ? v1 - v0 : u1 - u0, m, x + (alongX ? sgn * ((u0 + u1) / 2 - L / 2) : (v0 + v1) / 2), (y0 + y1) / 2, z + (alongX ? (v0 + v1) / 2 : sgn * ((u0 + u1) / 2 - L / 2)), o));
+      const nose = mat("#140d07"), strM = mat(shade(col, 0.42));
+      for (let i = 0; i < steps; i++) { const u0 = (i * run) / steps, u1 = ((i + 1) * run) / steps, hh = rise * (i + 1);
+        part(u0, u1, -A / 2 + sw, A / 2 - sw, 0, hh, mat(shade(col, 0.45 + (1.05 * i) / steps)));   /* (linear light: about 0.7 to 1.2 to the eye) */
+        part(Math.max(0, u0 - 0.2), u0, -A / 2 + sw, A / 2 - sw, 0, hh - rise + 0.03, nose, { cast: false });   /* under the nosing, on the tread below */
+        for (const v of [-A / 2, A / 2 - sw]) part(u0, u1, v, v + sw, 0, hh + 0.3, strM); }
+      if (land) { part(run, L, -A / 2, A / 2, 0, top, mat(shade(col, 1.18))); part(run - 0.2, run, -A / 2 + sw, A / 2 - sw, 0, top - rise + 0.03, nose, { cast: false }); }
+      /* a long side is walled where a wall runs along it for most of the flight */
+      const walls = segments(floor).filter(q => q.type === "wall"), along0 = alongX ? p.x : p.y, along1 = along0 + (alongX ? p.w : p.h);
+      const walled = e => walls.some(q => { const hz = Math.abs(q.a[1] - q.b[1]) < 1e-6; if (hz !== alongX || Math.abs((hz ? q.a[1] : q.a[0]) - e) > 0.3) return false;
+        const [c0, c1] = hz ? [Math.min(q.a[0], q.b[0]), Math.max(q.a[0], q.b[0])] : [Math.min(q.a[1], q.b[1]), Math.max(q.a[1], q.b[1])]; return Math.min(c1, along1) - Math.max(c0, along0) > (along1 - along0) / 2; });
+      const railM = mat("#a8784a"), ang = Math.atan2(top - rise, run), slopeLen = Math.hypot(run, top - rise);
+      if (!/without a rail|no rail/.test(p.label ?? "")) for (const [v, e] of [[-A / 2 + sw / 2, alongX ? p.y : p.x], [A / 2 - sw / 2, alongX ? p.y + p.h : p.x + p.w]]) {
+        if (walled(e)) continue;
+        const rail = box(alongX ? slopeLen : 0.3, 0.22, alongX ? 0.3 : slopeLen, railM, x + (alongX ? sgn * (run / 2 - L / 2) : v), rise + (top - rise) / 2 + 3, z + (alongX ? v : sgn * (run / 2 - L / 2)));
+        alongX ? (rail.rotation.z = sgn * ang) : (rail.rotation.x = -sgn * ang); scene.add(rail);
+        part(0, 0.55, v - 0.28, v + 0.28, 0, rise + 3.4, mat(shade(col, 0.45)));   /* the newel post at the foot */
+        if (land) part(run, L, v - 0.15, v + 0.15, top + 3, top + 3.22, railM);
       }
+      continue;
+    }
+    if (k.shape === "stall") {
+      /* builder detail, slice 1: an open-fronted pen: straw on the floor (its drawing laid flat), low plank partitions 4 ft high on the three
+         sides but its face, posts at the corners, a short half-rail and a gate post each side of the opening, a manger of hay along the back
+         and a water bucket in the other back corner */
+      const straw = new T.Mesh(new T.PlaneGeometry(w, d), top); straw.rotation.x = -Math.PI / 2; straw.position.set(x, 0.07, z); straw.receiveShadow = true; scene.add(straw);
+      const f = p.face ?? "s", back = { n: "s", s: "n", e: "w", w: "e" }[f], col = p.color ?? "#7a5636", wood = mat(shade(col, 0.9)), dark = mat(shade(col, 0.55)), pt = 0.4, post = 0.6;
+      /* a box on side `sd`: u0 to u1 along it (from its west or north end), v0 to v1 in from it, y0 to y1 high */
+      const on = (sd, u0, u1, v0, v1, y0, y1, m) => { const hz = sd === "n" || sd === "s", into = sd === "n" || sd === "w" ? 1 : -1, ex = sd === "e" ? x + w / 2 : sd === "w" ? x - w / 2 : null, ez = sd === "s" ? z + d / 2 : sd === "n" ? z - d / 2 : null;
+        const a = (u0 + u1) / 2, b = into * (v0 + v1) / 2; scene.add(box(hz ? u1 - u0 : v1 - v0, y1 - y0, hz ? v1 - v0 : u1 - u0, m, hz ? x - w / 2 + a : ex + b, (y0 + y1) / 2, hz ? ez + b : z - d / 2 + a)); };
+      const len = sd => (sd === "n" || sd === "s" ? w : d);
+      for (const sd of ["n", "s", "e", "w"]) if (sd !== f) on(sd, 0, len(sd), 0, pt, 0, 4, wood);
+      for (const u of [0, len(f) - post]) { on(f, u, u + post, 0, post, 0, 4.6, dark); on(back, u, u + post, 0, post, 0, 4.6, dark); }
+      for (const [u0, u1] of [[post, post + 1.3], [len(f) - post - 1.3, len(f) - post]]) on(f, u0, u1, 0, pt, 0, 3.4, wood);
+      for (const u of [post + 1.3, len(f) - post - 1.8]) on(f, u, u + 0.5, 0, 0.5, 0, 4.6, dark);
+      const Lb = len(back), m1 = pt + Lb * 0.55, md = pt + 1.8, rim = 0.25;
+      on(back, pt, m1, pt, md, 0, 1.6, dark); on(back, pt, m1, md - rim, md, 1.6, 3, wood); on(back, pt, pt + rim, pt, md, 1.6, 3, wood); on(back, m1 - rim, m1, pt, md, 1.6, 3, wood);
+      on(back, pt + rim, m1 - rim, pt, md - rim, 1.6, 2.7, mat("#b8a24e"));   /* the hay in it, below the rim */
+      const [bx, bz] = (() => { const u = Lb - pt - 0.8, v = pt + 0.8; return back === "n" ? [x - w / 2 + u, z - d / 2 + v] : back === "s" ? [x - w / 2 + u, z + d / 2 - v] : back === "w" ? [x - w / 2 + v, z - d / 2 + u] : [x + w / 2 - v, z - d / 2 + u]; })();
+      for (const [rad, hh, c] of [[0.6, 1.5, "#6a4a2c"], [0.47, 1.52, "#2c4a56"]]) { const b = new T.Mesh(new T.CylinderGeometry(rad, rad * 0.85, hh, 20), mat(c)); b.position.set(bx, hh / 2, bz); b.castShadow = b.receiveShadow = true; scene.add(b); }
       continue;
     }
     if (k.shape === "stairwell") {
       /* the hole: its drawing laid flat, and a timber railing round its three sides that are not the head (where you step off) */
       const hole = new T.Mesh(new T.PlaneGeometry(w, d), top); hole.rotation.x = -Math.PI / 2; hole.position.set(x, 0.07, z); scene.add(hole);
-      const railM = mat("#8a5e34"), rh = 3, rt = 0.45;
+      const railM = mat("#5a3a20"), rh = 3, rt = 0.45;   /* (builder detail, slice 1: darker than the floor's planks, so it reads) */
       for (const side of ["n", "s", "e", "w"]) if (side !== p.face) {
         const hor = side === "n" || side === "s", len2 = hor ? w : d, rx = side === "e" ? x + w / 2 : side === "w" ? x - w / 2 : x, rz = side === "s" ? z + d / 2 : side === "n" ? z - d / 2 : z;
         scene.add(box(hor ? len2 : rt, 0.25, hor ? rt : len2, railM, rx, rh, rz));
