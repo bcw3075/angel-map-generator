@@ -3497,7 +3497,7 @@ t("cs-47 (castles part 4, slice D, L34-4) R-castle-court: a built court castle's
   assert.ok(castleCourt(p).some(h => /open court is/.test(h.said)));
 });
 /* ---------- castles part 4, slice E: the hall-side castle, the medium castle's second layout family ---------- */
-t("cs-48 (castles part 4, slice E) the hall-side castle: in the 72 medium castles the family by seed (1, 2, 7, 8 a court castle, 3, 4 a hall-side castle, 5, 6 a keep castle since slice F, each pair both mirrors) and said in the name; a hall-side castle's chapel on the keep's flank curtain within 2 squares of the keep; that flank bare curtain for 10 squares or more below the chapel; the garden on the grass strip; exactly one privy, one well and one cart; a garrison of 8 or more at two a bunk", () => {
+t("cs-48 (castles part 4, slice E) the hall-side castle: in the 72 medium castles the family by seed (1, 2, 7, 8 a court castle, 3, 4 a hall-side castle, 5, 6 a keep castle since slice F; a hall-side pair both mirrors, a court castle's mirror the draw's) and said in the name; a hall-side castle's chapel on the keep's flank curtain within 2 squares of the keep; that flank bare curtain for 10 squares or more below the chapel; the garden on the grass strip; exactly one privy, one well and one cart; a garrison of 8 or more at two a bunk", () => {
   const mirrors = {};
   for (const means of ["humble", "comfortable", "grand"]) for (const condition of ["kept", "worn", "abandoned"]) for (let seed = 1; seed <= 8; seed++) {
     const brief = { kind: "castle", size: "medium", means, condition, seed }, p = placeFromBrief(brief), tag = `${means} ${condition} ${seed}`, fam = castleFamily(brief);

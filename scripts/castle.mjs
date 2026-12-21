@@ -89,14 +89,15 @@ export const LAYOUT = {
   small: { colGap: GAP, rowGap: GAP, corner: 0, front: 6, keepSide: 4, open: OPEN, band: 0, stair: "away", off: GATE_CLEAR, wide: false },
   /* castles part 4, slice A: the medium castle's ranges (`ranges`): each range `corner` squares from a corner tower's ward corner (the tower's
      one square in the ward and one clear before its doors), the hall range `width` squares wide in all, the wall stair's foot `off` squares
-     from the gate's edge (against the gatehouse's flank) on the keep's side */
+     from the gate's edge (against the gatehouse's flank) on the side away from the keep and the barracks (slice J, L39-5) */
   medium: { colGap: 1, rowGap: 2, corner: 1, front: 4, keepSide: 4, open: OPEN + 2, band: 0, stair: "A", off: 5, wide: true, keepGap: 2, muster: [10, 8], ranges: true, width: 31, court: 2, families: ["court", "hallside", "keep"], bare: 10, strip: 4, chamber: 7, lane: 3, kitchenCourt: 4 },
   /* castles part 4, slice G: the great castle of two wards (`wards`: 2): ranges as the medium court castle, the ward `width` squares wide
      (more when the hall range needs it), the inner ward at least `inner` deep and the outer `outer`, the cross wall `T` thick between them;
      the wall stairs' feet against the gatehouse's flanks (`off`) */
   large: { colGap: 1, rowGap: 2, corner: 1, front: 4, keepSide: 4, open: OPEN + 2, band: 0, stair: "both", off: 6, wide: true, keepGap: 2, muster: [14, 10], drill: true, ranges: true, wards: 2, width: 38, court: 2, families: ["great"], inner: 22, outer: 22 }
 };
-/** Castles part 4, slice E: a medium castle's layout family, picked by the seed in pairs (the pair's two mirrors): seeds 1 and 2 the court
+/** Castles part 4, slice E: a medium castle's layout family, picked by the seed in pairs (a hall-side or keep pair its two mirrors; a court castle's mirror
+    is the random draw's, so a court pair may hold one mirror twice: slice J, L39-2): seeds 1 and 2 the court
     castle (`court`: ranges round the court), 3 and 4 the hall-side castle (`hallside`: the hall range across the far wall, the chapel below
     the keep, the service range down the other flank and the keep's flank below the chapel bare curtain with a grass strip before it), 5 and 6
     court again and so on; null for a size with one layout. Castles part 4, slice F: 5 and 6 the keep castle (`keep`: the keep standing free
@@ -134,7 +135,9 @@ function sides(R, kind, others = [], open = []) {
 export function castleShell(brief, { buildOne, words }) {
   const parts = CASTLES[brief.size] ?? CASTLES.small, rand = rng(hashOf(`castle|${brief.size}|${brief.means}|${brief.seed}`)), Lay = LAYOUT[brief.size] ?? LAYOUT.small;
   /* mirrored left to right by the layout number: the keep's side and the lean-tos' side swap */
-  /* (castles part 4, slice E: a hall-side castle mirrored by its seed, so each pair of seeds holds both mirrors; the draw is still made) */
+  /* (castles part 4, slice E: a hall-side castle mirrored by its seed, so each pair of its seeds holds both mirrors (the keep castle
+     and the great castle too); the draw is still made, and a court castle still takes its mirror from it, so a court pair may hold one mirror
+     twice: slice J, L39-2, court castles left as they are) */
   const family = castleFamily(brief), draw0 = rand() < 0.5, mirror = family === "hallside" || family === "keep" || family === "great" ? (brief.seed ?? 1) % 2 === 0 : draw0, wallSide = mirror ? "e" : "w", otherSide = mirror ? "w" : "e";
   const colOf = part => part.col ?? (part.at === "corner" || part.at === "gate" ? "A" : null);
   const colA = parts.filter(p => colOf(p) === "A"), colB = parts.filter(p => colOf(p) === "B"), row = [...parts.filter(p => p.at === "row"), parts.find(p => p.at === "keep")];
@@ -339,7 +342,8 @@ export function castleShell(brief, { buildOne, words }) {
   /* castles part 2 (slice B): a bigger castle's on column A's side (medium: the barracks'), or one each side of the gate (large), its foot
      `off` squares from the gate (clear of the gatehouse to come) */
   const gateP = R || W2 ? keepP : colA[colA.length - 1], away = (at[gateP.id].x + box[gateP.id].w / 2 < gx + 1) ? 1 : -1;
-  /* (castles part 4, slice A: the medium stair on the gate wall in the gap on the keep's side of the gatehouse, the storehouse's other side) */
+  /* (castles part 4, slice A: the medium stair on the gate wall on the side of the gatehouse away from the keep and the barracks, the storehouse's other side;
+     slice J, L39-5: the words had the keep's side) */
   const sidesOfStair = R ? [mirror ? -1 : 1] : Lay.stair === "both" ? [-away, away] : Lay.stair === "A" ? [-away] : [away], c = yi1 - 1;
   const stairSpecs = sidesOfStair.map((s, i) => { const footX = s > 0 ? gx + 1 + Lay.off : gx - Lay.off, sfx = i ? `-${i + 1}` : "";
     return { s, footX, sfx, ids: i ? [`wall-stair-${2 * i + 1}`, `wall-stair-${2 * i + 2}`] : ["wall-stair-1", "wall-stair-2"], baseX: s > 0 ? footX + 4 : footX - 7, lx0: s > 0 ? footX + 1 : footX - 7, bx0: s > 0 ? footX + 5 : footX - 8 }; });
@@ -743,7 +747,7 @@ export function dressCastle(place, land = null) {
     the smithy's bars and charcoal (a grindstone and a quench trough only when it has none inside), the barracks' bench and weapon rack; great adds the paddock, a
     dovecote, a washing place, a hen coop with its run, sacks by the granary, faggots by the bakehouse and the hounds' trough. Humble: fewer
     barrels and beds, no dovecote; grand a second
-    garden plot; abandoned (and a ruin): no butt, block, rail, rack, grindstone, washing place or hens, the rest decayed. */
+    garden plot at medium (the great castle has one: slice J, L39-4); abandoned (and a ruin): no butt, block, rail, rack, grindstone, washing place or hens, the rest decayed. */
 function dressWard(place, { g, I, G, boxes, doors, reserved, big, size }) {
   const cond = place.brief?.condition ?? "kept", means = place.brief?.means ?? "comfortable", dead = !(place.lived ?? true), worn = cond === "worn";
   const L = (k, w, a) => (dead ? a : worn ? w : k), great = size === "large", humble = means === "humble", grand = means === "grand";
