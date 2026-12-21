@@ -910,7 +910,10 @@ export function placeFromBrief(input, { land = null } = {}) {
     const place = shellFromBrief(brief); place.lived = CONDITIONS[brief.condition].lived;
     if (!place.lived) leftAlone(place);
     dressKeep(place, land);
-    return CONDITIONS[brief.condition].ruin ? ruinKeep(ruinPlace(place, CONDITIONS[brief.condition].ruin, brief.seed)) : place;
+    if (!CONDITIONS[brief.condition].ruin) return place;
+    /* (ruined as the small one, so a medium or large keep, the small tower house for now, falls the same way) */
+    const id = place.id; place.id = `brief-keep-small-${brief.means}-${brief.seed}`;
+    ruinKeep(ruinPlace(place, CONDITIONS[brief.condition].ruin, brief.seed)); place.id = id; return place;
   }
   /* 0.8.0: a site comes furnished from site.mjs, each building on its own */
   const site = !!kindDef(brief.kind).site || !!kindDef(brief.kind).castle, place = site ? shellFromBrief(brief) : carryChimneys(furnish(shellFromBrief(brief), { seed: brief.seed }));

@@ -13,7 +13,7 @@
    Pure logic, no Foundry globals: the tests run it over every means, condition and many layout numbers. The same brief gives the same
    keep: every choice comes from a generator seeded by the brief. */
 import { furnish } from "./furnish.mjs";
-import { openingSquares } from "./place.mjs";
+import { openingSquares, useZones } from "./place.mjs";
 import { flight, stairPieces, boxOf, spiralStair, spiralSquares, spiralFront, SPIRAL, SPIRAL_WORDS } from "./floors.mjs";
 import { landFits, landSpot, landTrees, groundOfLand, seasonOfLand, shrubOfLand } from "./yard.mjs";
 import { kindOf } from "./catalog.mjs";
@@ -70,7 +70,7 @@ const PLANS = {
     lobby: { at: [9, 5], out: "e", level: "ground" }, passes: [{ at: [9, 3], from: [8, 3], to: [10, 3], levels: ["upper", "top", "fourth"] }], murder: [9, 5],
     hearth: [4.0, 6.0], kitchen: [1.5, 4.0], table: { x: 2.0, y: 2.8, w: 1, h: 2.2, chairs: "w" },
     bar: { w: 20, h: 17, gate: 10, walk: "s", flight: 13 },
-    leanTos: [{ id: "stable", rect: [14, 1, 5, 7], door: "w" }, { id: "brewhouse", rect: [1, 8, 4, 3], door: "e" }, { id: "byre", rect: [1, 11, 7, 5], door: "n" }, { id: "bakehouse", rect: [15, 11, 4, 5], door: "w" }],
+    leanTos: [{ id: "stable", rect: [14, 1, 5, 7], door: "w" }, { id: "brewhouse", rect: [15, 8, 4, 3], door: "w" }, { id: "byre", rect: [1, 11, 7, 5], door: "n" }, { id: "bakehouse", rect: [15, 11, 4, 5], door: "w" }],
     levels: [
       { id: "ground", rooms: [{ id: "kitchen", purpose: "kitchen", kit: "thkitchen", rect: [1, 1, 4, 5], kitchen: true, label: "the vaulted kitchen" },
         { id: "vault", purpose: "cellar", kit: "thvault", rect: [5, 1, 4, 5], label: "the vaulted store at the stair's foot" },
@@ -92,9 +92,9 @@ const PLANS = {
     lobby: { at: [7, 7], out: "s", level: "ground" }, murder: [7, 7],
     passes: [{ at: [0, 1], from: [1, 1], to: [-1, 1], levels: ["upper", "top", "fourth"] }, { at: [9, 6], from: [8, 6], to: [10, 6], levels: ["ground", "upper", "top", "fourth"] }],
     hearth: [4.2, 7.0], bed: { x: 6.9, y: 1.1, w: 2, h: 2.3, head: "n", face: "w" }, kitchen: [1.6, 4.4], table: { x: 2.0, y: 2.6, w: 1, h: 3, chairs: "w" },
-    bar: { w: 22, h: 18, gate: 10, walk: "all", flight: 14, gateTower: true },
+    bar: { w: 22, h: 18, gate: 10, walk: "all", flight: 15, gateTower: true },
     leanTos: [{ id: "bakehouse", rect: [11, 1, 5, 3], door: "s" }, { id: "stable", rect: [16, 1, 5, 9], door: "w" }, { id: "brewhouse", rect: [1, 8, 4, 3], door: "e" },
-      { id: "smithy", rect: [16, 12, 5, 4], door: "w" }, { id: "byre", rect: [1, 11, 9, 5], door: "n" }],
+      { id: "smithy", rect: [16, 11, 5, 4], door: "n" }, { id: "byre", rect: [1, 11, 9, 5], door: "n" }],
     levels: [
       { id: "ground", rooms: [{ id: "kitchen", purpose: "kitchen", kit: "thkitchen", rect: [1, 1, 4, 6], kitchen: true, label: "the vaulted kitchen" },
         { id: "vault", purpose: "cellar", kit: "thwell", rect: [5, 1, 4, 3], label: "the vaulted store with the tower's well" },
@@ -164,7 +164,7 @@ export function keepShell(brief, { words }) {
     const op = (kind, o, l, t, extra = {}) => openings.push({ kind, ...(o === "h" ? { a: T(t, l), b: T(t + 1, l) } : { a: T(l, t), b: T(l, t + 1) }), ...extra });
     /* a one-square opening on side `d` of square (x, y) */
     const face = (kind, x, y, d, extra = {}) => d === "n" ? op(kind, "h", y, x, extra) : d === "s" ? op(kind, "h", y + 1, x, extra) : d === "w" ? op(kind, "v", x, y, extra) : op(kind, "v", x + 1, y, extra);
-    const used = new Set(), taken = new Set();   /* ring squares made into something, and inside squares a feature opens into */
+    const used = new Set(), taken = new Set(), loopSq = new Set();   /* ring squares made into something, and inside squares a feature opens into */
     if (L.walk) {
       /* ---- the top: the walk on the wall's thickness all round, the caphouse over the stair, the roof inside the walk ---- */
       const cap = { x: L.walk.cap[0], y: L.walk.cap[1], w: L.walk.cap[2], h: L.walk.cap[3] }, roofR = { x: L.walk.roof[0], y: L.walk.roof[1], w: L.walk.roof[2], h: L.walk.roof[3] };
@@ -276,19 +276,24 @@ export function keepShell(brief, { words }) {
         used.add(k2(c.x, c.y)); taken.add(k2(...c.s));
       }
       /* a closet's small window straight through the wall; the ground's arrow slits the same, narrow */
+      /* (each takes a run of three wall squares along its face for itself, the window mid-run, so no corner of the wall's runs holds it) */
+      const runOf = new Set(), loopRuns = [];
       const doorEnds = () => new Set(openings.filter(q => q.kind === "door" || q.kind === "portcullis").flatMap(q => [q.a, q.b].map(p => k2(p[0] - ox, p[1] - oy))));
       const touches = (c, ends) => [[c.x, c.y], [c.x + 1, c.y], [c.x, c.y + 1], [c.x + 1, c.y + 1]].some(p => ends.has(k2(...p)));   /* (both faces' ends are the square's corners) */
-      const loop = (rid, slit) => { const ends = doorEnds(), c = pick(cands(rid).filter(q => !touches(q, ends)).map(q => ({ ...q, score: 0 }))); if (!c) return;
+      const ringSet = new Set(ring.map(p => k2(...p))), sides = c => (c.d === "n" || c.d === "s" ? [[c.x - 1, c.y], [c.x + 1, c.y]] : [[c.x, c.y - 1], [c.x, c.y + 1]]).map(p => k2(...p));
+      /* (nor into a room two squares or less across on its south or east face: the inner window would stand at the room's corner) */
+      const narrowIn = q => (q.d === "s" || q.d === "e") && roomAt(...q.s).rect[q.d === "s" ? 2 : 3] <= 2;
+      const loop = (rid, slit) => { const ends = doorEnds(), c = pick(cands(rid).filter(q => !touches(q, ends) && !narrowIn(q) && sides(q).every(k => ringSet.has(k) && !used.has(k) && !runOf.has(k))).map(q => ({ ...q, score: 0 }))); if (!c) return;
+        const run = [k2(c.x, c.y), ...sides(c)]; for (const k of run) runOf.add(k); loopRuns.push(boxOfSet(new Set(run)));
         const back = { n: "s", s: "n", w: "e", e: "w" }[c.d], extra = slit ? { slit: true, label: "a narrow slit window splayed through the thick wall", bld: "tower" } : { label: "a small window deep in the thick wall", bld: "tower" };
-        face("window", c.x, c.y, c.d, extra); face("window", c.x, c.y, back, { ...extra, inner: true }); used.add(k2(c.x, c.y)); taken.add(k2(...c.s));
-        /* (the square it runs through stays solid wall, so both its faces are walls) */
-        room(`loop-${c.x}-${c.y}`, "wallstone", TR(c.x, c.y, 1, 1), `the tower's ${W.stone} wall, pierced by ${slit ? "a narrow slit" : "a small window"}`, { solid: true, floor: "walltop" }); };
+        /* (the square it runs through stays in the wall's solid run, so both its faces are walls and each window sits mid-run) */
+        face("window", c.x, c.y, c.d, extra); face("window", c.x, c.y, back, { ...extra, inner: true }); used.add(k2(c.x, c.y)); loopSq.add(k2(c.x, c.y)); taken.add(k2(...c.s)); };
       for (const [rid, n] of Object.entries(L.loops ?? {})) for (let i = 0; i < n; i++) loop(rid, false);
       for (const [rid, n] of Object.entries(L.slits ?? {})) for (let i = 0; i < n; i++) loop(rid, true);
       /* the ring's solid stone: what is left of it */
-      for (const R of decompose(ring.map(p => k2(...p)).filter(k => !used.has(k)))) room(`wall-${R.x}-${R.y}`, "wallstone", TR(R.x, R.y, R.w, R.h), `the tower's ${W.stone} wall, five feet thick, solid stone`, { solid: true, floor: "walltop" });
+      for (const R of [...loopRuns, ...decompose(ring.map(p => k2(...p)).filter(k => !used.has(k) && !runOf.has(k)))]) room(`wall-${R.x}-${R.y}`, "wallstone", TR(R.x, R.y, R.w, R.h), `the tower's ${W.stone} wall, five feet thick, solid stone`, { solid: true, floor: "walltop" });
       /* a ruin: one square of the wall breached to the footing, so the vault can be walked into */
-      if (ruin) breach(rooms, openings, rand, ox, oy, outline, inside, (x, y) => yardIn(x, y) && !leanTos.some(l => inR(l.R, x, y)) && !(gateBox && inR(gateBox, x, y)), new Set([...spiralAt, ...frontAt]));
+      if (ruin) breach(rooms, openings, rand, ox, oy, outline, inside, (x, y) => yardIn(x, y) && !leanTos.some(l => inR(l.R, x, y)) && !(gateBox && inR(gateBox, x, y)), new Set([...spiralAt, ...frontAt]), loopSq);
     }
     /* ---- the yard wall, its gate and its walk; the lean-tos; the humble tower's timber stair ---- */
     yardLevel({ L, li, elev, ground, rooms, openings, pieces, roofs, P, W, brief, BAR, inBar, yardIn, outline, gx, gateBox, leanTos, TR, T, ox, oy, stairs, levels, ruin });
@@ -308,10 +313,11 @@ export function keepShell(brief, { words }) {
     ...(gateBox ? [{ id: "gate", type: "gatehouse", kind: `small gate tower of ${W.stone}`, box: TR(gateBox.x, gateBox.y, gateBox.w, gateBox.h), floors: floors.filter(f => f.rooms.some(r => r.bld === "gate")).map(f => f.id), main: false }] : []),
     ...leanTos.map(l => ({ id: l.id, type: l.id, kind: l.words[brief.means], box: TR(l.R.x, l.R.y, l.R.w, l.R.h), floors: ["ground"], main: false }))];
   const shell = { schema: 2, site: "keep", keep: { bar: TR(0, 0, BAR.w, BAR.h), yard: TR(1, 1, BAR.w - 2, BAR.h - 2), tower: buildings[0].box, stone: W.stone, mirrored: false },
-    id: `brief-keep-${brief.size}-${brief.means}-${brief.seed}`, name: words.name, kind: words.kind, condition: words.condition, cols, rows, brief, buildings, stairs,
+    id: `brief-keep-small-${brief.means}-${brief.seed}`, name: words.name, kind: words.kind, condition: words.condition, cols, rows, brief, buildings, stairs,
     yard: { ground: "grass", paths: [] }, floors };
   /* furnished whole (each room's kit; the shell's own pieces stand for their steps), then every piece and light given its building */
-  const place = furnish(shell, { seed: brief.seed });
+  /* (furnished as the small one's id, so a medium or large keep, the small tower house for now, is the same layout; then its own id) */
+  const place = furnish(shell, { seed: brief.seed }); place.id = `brief-keep-${brief.size}-${brief.means}-${brief.seed}`;
   for (const f of place.floors) {
     const bldAt = p => { const cx = p.x + (p.w ?? 0) / 2, cy = p.y + (p.h ?? 0) / 2; return f.rooms.find(r => r.bld && cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h)?.bld; };
     for (const p of f.pieces) if (p.bld == null) { const b = p.kind === "chimney" ? "tower" : bldAt(p); if (b) p.bld = b; }
@@ -346,12 +352,12 @@ const boxOfSet = set => { const ps = [...set].map(k => k.split(",").map(Number))
   return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs) + 1, h: Math.max(...ys) - Math.min(...ys) + 1 }; };
 
 /** A ruin's breach: one square of the tower's wall on a yard face, walkable from the yard to the vault, made a gap at both faces. */
-function breach(rooms, openings, rand, ox, oy, outline, inside, open, stairSq) {
+function breach(rooms, openings, rand, ox, oy, outline, inside, open, stairSq, loopSq) {
   /* (through plain wall only, not a square a window runs through, and out onto open yard, not into a lean-to or the yard wall) */
-  const solid = rooms.filter(r => r.solid && r.bld === "tower" && !/^tower-loop-/.test(r.id)), cands = [];
+  const solid = rooms.filter(r => r.solid && r.bld === "tower"), cands = [];
   for (const r of solid) for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) {
     const lx = x - ox, ly = y - oy;
-    for (const d of ["s", "e"]) { const [dx, dy] = DIRS[d]; if (inside.has(k2(lx - dx, ly - dy)) && !outline.has(k2(lx + dx, ly + dy)) && open(lx + dx, ly + dy) && !stairSq.has(k2(lx - dx, ly - dy)) && !rooms.some(q => !q.solid && inR(q, x - dx, y - dy) && q.purpose === "pit")) cands.push({ r, x, y, d, s: rand() + (rooms.some(q => !q.solid && inR(q, x - dx, y - dy) && q.kit === "thvault") ? 1 : 0) }); }   /* (the store's walls kept for its cask rack where another room will do) */
+    for (const d of ["s", "e"]) { const [dx, dy] = DIRS[d]; if (inside.has(k2(lx - dx, ly - dy)) && !outline.has(k2(lx + dx, ly + dy)) && open(lx + dx, ly + dy) && !stairSq.has(k2(lx - dx, ly - dy)) && !loopSq.has(k2(lx, ly)) && !rooms.some(q => !q.solid && inR(q, x - dx, y - dy) && q.purpose === "pit")) cands.push({ r, x, y, d, s: rand() + (rooms.some(q => !q.solid && inR(q, x - dx, y - dy) && q.kit === "thvault") ? 1 : 0) }); }   /* (the store's walls kept for its cask rack where another room will do) */
   }
   /* (not beside another opening: the lobby's or a slit's squares) */
   const nearOp = c => openings.some(o => [o.a, o.b].some(p => Math.abs(p[0] - c.x - 0.5) <= 1.6 && Math.abs(p[1] - c.y - 0.5) <= 1.6));
@@ -397,10 +403,15 @@ function yardLevel(o) {
         ...(l.id === "stable" || l.id === "byre" ? { back: { n: "s", s: "n", w: "e", e: "w" }[l.door] } : {}) });   /* (the stalls along the back wall, the yard wall's, facing the door) */
       const R = l.R, d = l.door, t = d === "n" || d === "s" ? R.x + Math.floor((R.w - 1) / 2) : R.y + Math.floor((R.h - 1) / 2);
       const line = d === "n" ? { a: T(t, R.y), b: T(t + 1, R.y) } : d === "s" ? { a: T(t, R.y + R.h), b: T(t + 1, R.y + R.h) } : d === "w" ? { a: T(R.x, t), b: T(R.x, t + 1) } : { a: T(R.x + R.w, t), b: T(R.x + R.w, t + 1) };
-      openings.push({ kind: "door", ...line, front: true, label: `the door of ${l.label}`, bld: l.id });
-      /* a window in the yard face beside the door, unless it is a store's or the face is short */
+      /* (the smithy shed's a pair of leaves, wide enough to lead a horse in to be shod) */
+      if (l.id === "smithy") { const two = (u, i) => d === "n" || d === "s" ? { a: [u.a[0] + i, u.a[1]], b: [u.b[0] + i, u.b[1]] } : { a: [u.a[0], u.a[1] + i], b: [u.b[0], u.b[1] + i] };
+        for (const i of [0, 1]) openings.push({ kind: "door", ...two(line, i), front: true, label: `one of the pair of doors of ${l.label}`, bld: l.id }); }
+      else openings.push({ kind: "door", ...line, front: true, label: `the door of ${l.label}`, bld: l.id });
+      /* a window in the yard face beside the door, unless it is the byre's or the face is too short */
       const len = d === "n" || d === "s" ? R.w : R.h;
-      if (len >= 5 && l.id !== "byre") { const tw = t + 2 <= (d === "n" || d === "s" ? R.x + R.w - 2 : R.y + R.h - 2) ? t + 2 : t - 2;
+      /* (two squares off the door either side, never at the wall's end square) */
+      const lo = d === "n" || d === "s" ? R.x : R.y, tw = [t + 2, t - 2].find(v => v - lo >= 1 && v - lo <= len - 2);
+      if (l.id !== "byre" && tw != null) {
         openings.push({ kind: "window", ...(d === "n" ? { a: T(tw, R.y), b: T(tw + 1, R.y) } : d === "s" ? { a: T(tw, R.y + R.h), b: T(tw + 1, R.y + R.h) } : d === "w" ? { a: T(R.x, tw), b: T(R.x, tw + 1) } : { a: T(R.x + R.w, tw), b: T(R.x + R.w, tw + 1) }), label: "a small shuttered window", bld: l.id }); }
     }
     /* the humble tower's timber stair up its south wall to the first-floor door */
@@ -476,7 +487,9 @@ function mirrorPlace(place) {
     for (const r of f.rooms) r.x = fx(r.x, r.w);
     for (const w of f.walls) { w.a = fp(w.a); w.b = fp(w.b); }
     for (const o of f.openings) { o.a = fp(o.a); o.b = fp(o.b); }
-    for (const p of f.pieces) { p.x = fx(p.x, p.w); if (p.face) p.face = ff(p.face); }
+    for (const p of f.pieces) { p.x = fx(p.x, p.w); for (const k of ["face", "head", "headAt", "_wall"]) if (p[k]) p[k] = ff(p[k]); }
+    for (const r of f.rooms) if (r.back) r.back = ff(r.back);
+    for (const o of f.openings) if (o.side) o.side = ff(o.side);
     for (const l of f.lights) l.x = fx(l.x);
     for (const r of f.roofs ?? []) { r.x = fx(r.x, r.w); if (r.high) r.high = ff(r.high); }
   }
@@ -539,29 +552,35 @@ export function dressKeep(place, land = null) {
   const K = place.keep, Y = K.yard, inYard = r => r.x >= Y.x + 0.1 && r.y >= Y.y + 0.1 && r.x + r.w <= Y.x + Y.w - 0.1 && r.y + r.h <= Y.y + Y.h - 0.1;
   const doors = doorSquaresOut(place);
   const taken = [...place.yard.paths, ...place.buildings.map(b => ({ ...b.box })), ...g.rooms.map(r => ({ x: r.x, y: r.y, w: r.w, h: r.h })),
-    ...g.pieces.map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h })), ...g.pieces.filter(p => p.stair).map(p => ({ x: p.x - 1, y: p.y - 1, w: p.w + 2, h: p.h + 2 })),
+    ...g.pieces.map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h })), ...g.pieces.filter(p => p.stair).map(p => p.h > p.w ? { x: p.x, y: p.y - 1, w: p.w, h: p.h + 2 } : { x: p.x - 1, y: p.y, w: p.w + 2, h: p.h }),   /* (a flight's foot and head kept clear) */
     ...doors.map(d => ({ x: d.sq[0] - 0.5, y: d.sq[1] - 0.5, w: 2, h: 2 }))];
   /* (three squares clear before the stable's doors: nothing but the path there, critic C06) */
   for (const d of doors.filter(d => d.o?.bld === "stable")) { const o = d.o, v = o.a[0] === o.b[0], [sx, sy] = d.sq, dir = v ? Math.sign(sx + 0.5 - o.a[0]) : Math.sign(sy + 0.5 - o.a[1]);
     taken.push(v ? { x: dir > 0 ? o.a[0] : o.a[0] - 3, y: sy - 0.5, w: 3, h: 2 } : { x: sx - 0.5, y: dir > 0 ? o.a[1] : o.a[1] - 3, w: 2, h: 3 }); }
   const pieces = [];
-  const fits = (r, yard = true) => r.x >= 0.2 && r.y >= 0.2 && r.x + r.w <= cols - 0.2 && r.y + r.h <= rows - 0.2 && (yard ? inYard(r) : !overlap(r, K.bar, 0.3)) && !taken.some(t => overlap(r, t, 0.05));
-  const put = (p, spots, yard = true) => { for (const at of spots) { const q = { ...p, x: r3(at.x), y: r3(at.y) }; if (fits(q, yard)) { pieces.push(q); taken.push(q); return q; } } return null; };
+  const fits = (r, yard = true) => r.x >= 0.2 && r.y >= 0.2 && r.x + r.w <= cols - 0.2 && r.y + r.h <= rows - 0.2 && (yard ? inYard(r) : !overlap(r, K.bar, 0.3)) && !taken.some(t => overlap(r, t, -0.01));
+  /* (a piece's clear floor, a trough's or a well's side it is used from, kept free both ways) */
+  const solidAll = () => [...g.pieces, ...pieces].filter(q => standsUp(q) || q.stair);
+  const put = (p, spots, yard = true) => { for (const at of spots) { const q = { ...p, x: r3(at.x), y: r3(at.y) };
+    if (fits(q, yard) && !useZones(q).some(z => solidAll().some(o => overlap(z, o, -0.01)))) { pieces.push(q); taken.push(q, ...useZones(q)); return q; } } return null; };
   /* spots near a point, nearest first, on a quarter-square grid */
   const near = (cx, cy, w, h, R = 6) => { const out = []; for (let dx = -R; dx <= R; dx += 0.5) for (let dy = -R; dy <= R; dy += 0.5) out.push({ x: cx + dx - w / 2, y: cy + dy - h / 2, d: Math.hypot(dx, dy) }); return out.sort((a, b) => a.d - b.d || a.x - b.x || a.y - b.y); };
   const towerDoor = doors.find(d => d.o?.bld === "tower" && d.o.front) ?? doors.find(d => d.stair), td = towerDoor ? [towerDoor.sq[0] + 0.5, towerDoor.sq[1] + 0.5] : [K.tower.x + K.tower.w / 2, K.tower.y + K.tower.h + 1];
   const tb = K.tower, alongTower = (w, h) => near(td[0], td[1], w, h, 5).filter(s => Math.abs(s.y - (tb.y + tb.h + 0.1)) < 0.01 || Math.abs(s.x - (tb.x + tb.w + 0.1)) < 0.01 || Math.abs(s.x + w - (tb.x - 0.1)) < 0.01);
   /* by the tower's door: a stone bench against its wall, the woodpile for the kitchen's fire, the well */
   put({ id: "yard-bench", kind: "seat", label: worn(brief.means === "humble" ? "a rough stone bench against the tower's wall by the foot of the stair" : "a stone bench against the tower's wall beside the door", "a cracked stone bench against the tower's wall, grown with lichen"), w: 1.6, h: 0.5, z: 1.5, color: "#8a8478" }, [...alongTower(1.6, 0.5), ...near(td[0], td[1], 1.6, 0.5, 6)]);
-  put({ id: "yard-woodpile", kind: "woodpile", label: worn("a stack of split firewood for the kitchen's fire, against the wall", "a rotted heap of old firewood"), w: 2, h: 0.9, z: 3, color: "#7a5a3a" }, [...alongTower(2, 0.9), ...near(td[0], td[1], 2, 0.9, 7)]);
-  put({ id: "yard-well", kind: "well", label: worn("the yard's stone well with a wooden windlass and a bucket", "an old stone well, its windlass rotted away"), w: 1.4, h: 1.4, z: 3, color: "#8a847a" }, near(td[0] + 2, td[1] + 3, 1.4, 1.4, 8));
-  /* the kale yard on the kitchen's side of the tower, by its door */
-  put({ id: "yard-garden", kind: "garden", label: worn("the kale yard: dug beds of kale, leeks and onions", "an overgrown kale yard choked with weeds"), w: 3, h: 2, z: 0.4, color: "#5e4630" }, near(td[0], td[1] + 3, 3, 2, 9));
+  put({ id: "yard-woodpile", kind: "woodpile", label: worn("a stack of split firewood for the kitchen's fire, against the wall", "a rotted heap of old firewood"), w: 2, h: 0.9, z: 3, color: "#7a5a3a" }, [...alongTower(2, 0.9), ...near(td[0], td[1], 2, 0.9, 10)]);
   /* the muck heap by the byre's door, the trough by the stable's (beside the door, never before it) */
   for (const [bid, p] of [["byre", { id: "yard-muck", kind: "muck", label: worn("the muck heap from the byre, steaming in the cold", "an old muck heap, overgrown with nettles"), w: 1.6, h: 1.4, z: 1.5, color: "#5a4632" }],
     ["stable", { id: "yard-trough", kind: "trough", label: worn("a stone water trough for the horses", "a dry, cracked stone trough"), w: 1.6, h: 0.7, z: 2, color: "#8a847a" }]]) {
-    const d = doors.find(q => q.o?.bld === bid); if (!d) continue; put(p, near(d.sq[0] + 0.5, d.sq[1] + 0.5, p.w, p.h, 5));
+    const d = doors.find(q => q.o?.bld === bid); if (!d) continue; put(p, near(d.sq[0] + 0.5, d.sq[1] + 0.5, p.w, p.h, 8));
   }
+  /* the kale yard on the kitchen's side of the tower, by its door */
+  const garden = { id: "yard-garden", kind: "garden", label: worn("the kale yard: dug beds of kale, leeks and onions", "an overgrown kale yard choked with weeds"), w: 3, h: 2, z: 0.4, color: "#5e4630" };
+  put(garden, near(td[0], td[1] + 3, 3, 2, 9)) ?? put({ ...garden, w: 2, h: 3 }, near(td[0], td[1] + 3, 2, 3, 12)) ?? put({ ...garden, w: 2, h: 2 }, near(td[0], td[1] + 3, 2, 2, 16));   /* (turned end-on where the yard is narrow) */
+  /* the well near the tower's door, well away from the muck heap */
+  const muck = pieces.find(q => q.id === "yard-muck"), clean = s => !muck || Math.hypot(s.x + 0.7 - muck.x - muck.w / 2, s.y + 0.7 - muck.y - muck.h / 2) >= 6;
+  put({ id: "yard-well", kind: "well", label: worn("the yard's stone well with a wooden windlass and a bucket", "an old stone well, its windlass rotted away"), w: 1.4, h: 1.4, z: 3, color: "#8a847a" }, [...near(td[0] + 2, td[1] + 3, 1.4, 1.4, 10), ...near(td[0], td[1], 1.4, 1.4, 16)].filter(clean));
   /* planting at the map's corners, outside the wall; the land's trees outside the wall */
   [[0.5, 0.5], [cols - 1.5, 0.5], [0.5, rows - 1.5], [cols - 1.5, rows - 1.5]].forEach(([x, y], i) =>
     put({ id: `yard-shrub-${i + 1}`, kind: "shrub", label: worn(land ? shrubOfLand(land, ground.main) : "a gorse bush", land ? `${shrubOfLand(land, ground.main)}, wild and overgrown` : "a wild, overgrown gorse bush"), w: 1, h: 1, z: 3, color: "#4e6b34" }, [{ x, y }, { x: x + (x < 1 ? 1 : -1), y }, { x, y: y + (y < 1 ? 1 : -1) }], false));

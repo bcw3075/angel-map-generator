@@ -541,7 +541,8 @@ function slopeTex(L, D, tone, poly, doc) {
     builder set it (a castle's), else along the longer side. */
 function pitchedRoof(r, floor, scene, doc) {
   const F = SQ_FT, x0 = r.x * F, z0 = r.y * F, top = -1.35 - 10 * ((r.below ?? 1) - 1), on = (x, y) => floor.rooms.some(q => x > q.x && x < q.x + q.w && y > q.y && y < q.y + q.h);
-  const high = r.form === "leanto" ? ["n", "s", "w", "e"].find(sd => [0.3, 0.7].some(f => { const [x, y] = { n: [r.x + r.w * f, r.y - 0.5], s: [r.x + r.w * f, r.y + r.h + 0.5], w: [r.x - 0.5, r.y + r.h * f], e: [r.x + r.w + 0.5, r.y + r.h * f] }[sd]; return on(x, y); })) : null;
+  /* (a keep's lean-to names its own high side, `r.high`: the yard wall it leans on has no room on this floor) */
+  const high = r.form === "leanto" ? r.high ?? ["n", "s", "w", "e"].find(sd => [0.3, 0.7].some(f => { const [x, y] = { n: [r.x + r.w * f, r.y - 0.5], s: [r.x + r.w * f, r.y + r.h + 0.5], w: [r.x - 0.5, r.y + r.h * f], e: [r.x + r.w + 0.5, r.y + r.h * f] }[sd]; return on(x, y); })) : null;
   const form = r.form === "leanto" && !high ? "gable" : r.form ?? "gable", along = high ? high === "n" || high === "s" : r.ridge ? r.ridge !== "y" : r.w >= r.h;
   /* the roof's own frame: a along the ridge, b across it; P to the world (x, y, z) */
   const La = (along ? r.w : r.h) * F, Lb = (along ? r.h : r.w) * F, P = (a, b, y) => (along ? [x0 + a, y, z0 + b] : [x0 + b, y, z0 + a]);
