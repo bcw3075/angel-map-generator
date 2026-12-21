@@ -9,6 +9,8 @@ const overlapArea = (p, q) => Math.max(0, Math.min(p.x + p.w, q.x + q.w) - Math.
 const E = 0.01;
 const opMid = o => [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2];
 const inRect = ([x, y], r) => x >= r.x - E && x <= r.x + r.w + E && y >= r.y - E && y <= r.y + r.h + E;
+/* (castles part 4, slice G: a great castle of two wards is read ward by ward: the cross wall's faces are a ward's walls as the curtain's are) */
+const wardOf = (place, B) => { const W = place.castle.wards; if (!W) return place.castle.inner; const c = [B.x + B.w / 2, B.y + B.h / 2]; return inRect(c, W.inner) ? W.inner : W.outer; };
 
 /** C36 R-castle-on-curtain: every ward building but a chapel has its back on the curtain's inner face; a strip of ground 1 to
     `P.strip` squares wide between a building and the curtain fails unless a door opens on it (a lane to a corner tower's door). */
@@ -18,7 +20,7 @@ export function castleOnCurtain(place, P = { strip: 3 }) {
   const blds = place.buildings.filter(b => !works(b));
   /* (castles part 4, slice F: a keep castle's keep stands free, on no curtain: R-castle-court asks its lane) */
   const freeKeep = b => place.castle.family === "keep" && b.id === "keep";
-  for (const b of blds.filter(b => b.type !== "temple" && b.id !== "chapel" && !freeKeep(b))) { const B = b.box;
+  for (const b of blds.filter(b => b.type !== "temple" && b.id !== "chapel" && !freeKeep(b))) { const B = b.box, I = wardOf(place, B);
     const backs = [Math.abs(B.y - I.y) < E, Math.abs(B.y + B.h - I.y - I.h) < E, Math.abs(B.x - I.x) < E, Math.abs(B.x + B.w - I.x - I.w) < E];
     if (!backs.some(Boolean)) out.push({ value: 0, said: `${b.id} has no wall on the curtain's inner face` });
     /* the strips: between each face of the building and the curtain parallel to it */
@@ -40,7 +42,8 @@ export function castleOnCurtain(place, P = { strip: 3 }) {
     the chamber block its whole depth, the kitchen and pantry at the end away from it. */
 export function hallOrder(place) {
   if (!courtCastle(place)) return [];
-  const I = place.castle.inner, G = place.castle.gate, g = place.floors[0], out = [];
+  /* (castles part 4, slice G: a great castle's hall range in its inner ward, opposite the inner gate) */
+  const X = place.castle.cross, I = place.castle.wards?.inner ?? place.castle.inner, G = X ? { x: X.gate, y: X.y, w: 2, h: X.h } : place.castle.gate, g = place.floors[0], out = [];
   const hall0 = place.buildings.find(b => b.id === "hall")?.box;
   if (place.castle.family === "keep") {
     /* (the hall range less its chamber block, cut off at whichever end it stands) */
@@ -82,6 +85,9 @@ export function castleCourt(place, P0 = { min: 0.25, max: 2 / 3, lane: 3 }) {
       for (const q of place.floors[0].pieces.filter(q => q.bld == null && !/torch/.test(q.id ?? "") && overlapArea(q, L) > E)) lane.push({ value: 0, said: `${q.id} stands in the free keep's ${n}-square lane` }); } }
   /* (castles part 4, slice E: a hall-side castle, one flank bare curtain with open ground before it, may leave up to three quarters open) */
   const P = place.castle.family === "hallside" ? { ...P0, max: Math.max(P0.max, 3 / 4) } : P0;
-  const I = place.castle.inner, all = I.w * I.h, built = place.buildings.reduce((s, b) => s + overlapArea(b.box, I), 0), f = (all - built) / all;
+  /* (castles part 4, slice G: a great castle's inner ward a court as above; its outer ward at least `P.outer` open, the muster ground) */
+  const W = place.castle.wards, I = W?.inner ?? place.castle.inner, all = I.w * I.h, built = place.buildings.reduce((s, b) => s + overlapArea(b.box, I), 0), f = (all - built) / all;
+  if (W) { const O = W.outer, fo = (O.w * O.h - place.buildings.reduce((s, b) => s + overlapArea(b.box, O), 0)) / (O.w * O.h);
+    if (fo < (P.outer ?? 0.5) - 1e-9) lane.push({ value: +fo.toFixed(3), said: `the outer ward's open ground is ${(fo * 100).toFixed(0)}% of it (at least ${((P.outer ?? 0.5) * 100).toFixed(0)}%)` }); }
   return [...lane, ...(f < P.min - 1e-9 || f > P.max + 1e-9 ? [{ value: +f.toFixed(3), said: `the open court is ${(f * 100).toFixed(0)}% of the ground inside the curtain (${(P.min * 100).toFixed(0)}% to ${(P.max * 100).toFixed(0)}%)` }] : [])];
 }

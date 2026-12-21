@@ -4,7 +4,7 @@
    tools/ledger/baseline.json. Usage:
      node tools/critic/critic.mjs            the gate's sweep
      node tools/critic/critic.mjs --full     seeds 1 to 4, every condition (before a review round)
-     node tools/critic/critic.mjs --castles  only castles: 72 medium, 18 small, 18 large
+     node tools/critic/critic.mjs --castles  only castles: 72 medium, 72 large, 18 small
      node tools/critic/critic.mjs --baseline write the warn counts as the new baseline
      node tools/critic/critic.mjs --json out.json   also write every hit */
 import { readFileSync, writeFileSync } from "node:fs";
@@ -169,9 +169,9 @@ for (const kind of KINDS) for (const size of ["small", "medium", "large"]) for (
 for (const kind of KINDS) for (const condition of FULL ? ["worn", "abandoned", "crumbling", "fallen"] : ["abandoned", "crumbling", "fallen"])
   for (const size of FULL ? ["small", "medium", "large"] : ["medium"]) briefs.push({ kind, size, means: "comfortable", condition, seed: 1, upper: 1 });
 /* castles part 4, slice D: `--castles` sweeps only castles: the 72 medium (every means and condition, seeds 1 to 8) and 18 small and 18
-   large (seeds 1 and 2) */
+   large (seeds 1 and 2); slice G: the 72 large too */
 if (args.includes("--castles")) { briefs.length = 0; for (const size of ["small", "medium", "large"]) for (const means of ["humble", "comfortable", "grand"]) for (const condition of ["kept", "worn", "abandoned"])
-  for (const seed of size === "medium" ? [1, 2, 3, 4, 5, 6, 7, 8] : [1, 2]) briefs.push({ kind: "castle", size, means, condition, seed }); }
+  for (const seed of size !== "small" ? [1, 2, 3, 4, 5, 6, 7, 8] : [1, 2]) briefs.push({ kind: "castle", size, means, condition, seed }); }
 const keyOf = b => `${b.kind}/${b.size}/${b.means}/${b.condition}/${b.seed}`;
 const ruleOf = id => RULES.find(r => r.check.id === id);
 const applies = (r, b) => { const a = r.applies ?? {}; return (!a.kinds || a.kinds.includes(b.kind)) && (!a.sizes || a.sizes.includes(b.size)) && (!a.means || a.means.includes(b.means)) && (!a.conditions || a.conditions.includes(b.condition)); };
