@@ -1446,7 +1446,7 @@ t("si-3 a site's floor has one frame a building, none overlapping; each framed v
     if (f.id === "upper") { const rf = Rs.filter(R => R.roof); assert.ok(rf.length >= 1 && !y.roofs.length, tag); for (const R of rf) { const v = framed(p, f, R); assert.equal(v.floor.rooms.length, 0); assert.equal(v.floor.roofs.length, 1); assert.match(surroundPrompt(v.place, v.floor), /roof of/);
       /* 0.8.0 live: a roof frame's roof is never judged as bare grass (the repaint turned the stable's roof into lawn), and its words say it fills its outline, never as grass, and name no farm on another kind of site */
       const r0 = v.floor.roofs[0], sp = surroundPrompt(v.place, v.floor); assert.ok(!bareSquares(v.place, v.floor).some(q => q.x + 1 > r0.x - 1 && q.x < r0.x + r0.w + 1 && q.y + 1 > r0.y - 1 && q.y < r0.y + r0.h + 1), `${tag}: no bare square on the roof`);
-      assert.match(sp, /fills exactly the shape the render shows, edge to edge: both slopes, .*, and it is never grass/); assert.doesNotMatch(sp, /farmyard|of a farm/); } }
+      assert.match(sp, /fills exactly the shape the render shows, edge to edge: every slope, .*, and it is never grass/); assert.doesNotMatch(sp, /farmyard|of a farm/); } }
   }
 });
 t("si-4 frameAt: a 0.7.1 frame is frame 0 and the last; a site's list gives each frame over the last join", () => {

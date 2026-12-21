@@ -28,8 +28,8 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 |---|---|---|---|
 | bench | `docs/features/bench.md` | scripts/bench.mjs, tools/bench/cases.json, tools/bench/waivers.json | 10 |
 | brief | `docs/features/brief.md` | scripts/brief.mjs | 17 |
-| castle | `docs/features/castle.md` | scripts/castle.mjs, tools/review/baseline-before-castles-h.json, tools/review/baseline.mjs, tools/review/baseline-before-castles-a.json, tools/review/baseline-before-castles-b.json, tools/review/baseline-before-castles-c.json, tools/review/baseline-before-castles-e.json, tools/review/shots.mjs, tools/review/baseline-before-castles-f.json, tools/review/sheetshots.mjs, tools/review/baseline-before-castles-g.json | 49 |
-| check | `docs/features/check.md` | scripts/check.mjs | 12 |
+| castle | `docs/features/castle.md` | scripts/castle.mjs, tools/review/baseline-0.9.2.json, tools/review/baseline-before-castles-h.json, tools/review/baseline.mjs, tools/review/baseline-before-castles-a.json, tools/review/baseline-before-castles-b.json, tools/review/baseline-before-castles-c.json, tools/review/baseline-before-castles-e.json, tools/review/shots.mjs, tools/review/baseline-before-castles-f.json, tools/review/sheetshots.mjs, tools/review/baseline-before-castles-g.json | 49 |
+| check | `docs/features/check.md` | scripts/check.mjs | 14 |
 | clock | `docs/features/clock.md` | scripts/clock.mjs, scripts/lighting.mjs | 8 |
 | crypt | `docs/features/crypt.md` | scripts/crypt.mjs | 9 |
 | describe | `docs/features/describe.md` | scripts/describe.mjs | 3 |
@@ -37,14 +37,15 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | draft | `docs/features/draft.md` | 0 functions | 22 |
 | fight | `docs/features/fight.md` | scripts/fight.mjs | 8 |
 | floors | `docs/features/floors.md` | scripts/floors.mjs | 9 |
-| frame | `docs/features/frame.md` | scripts/frame.mjs, scripts/roofsheet.mjs | 8 |
+| frame | `docs/features/frame.md` | scripts/frame.mjs, scripts/roofsheet.mjs | 10 |
 | furnish | `docs/features/furnish.md` | scripts/furnish.mjs | 5 |
+| lived | `docs/features/lived.md` | scripts/lived.mjs | 5 |
 | mask | `docs/features/mask.md` | scripts/mask.mjs | 14 |
 | module | `docs/features/module.md` | scripts/main.mjs, scripts/ids.mjs, module.json, tools/test/unit.mjs, tools/setup/calendar-off.js | 4 |
 | paint | `docs/features/paint.md` | scripts/paint.mjs | 8 |
 | place | `docs/features/place.md` | scripts/place.mjs, scripts/catalog.mjs | 13 |
 | progress | `docs/features/progress.md` | scripts/progress.mjs | 4 |
-| render | `docs/features/render.md` | scripts/render.mjs, scripts/vendor/three.mjs, tools/test/render.mjs, tools/build-three.sh, tools/three-entry.mjs | 5 |
+| render | `docs/features/render.md` | scripts/render.mjs, scripts/vendor/three.mjs, tools/test/render.mjs, tools/build-three.sh, tools/three-entry.mjs | 7 |
 | ruin | `docs/features/ruin.md` | scripts/ruin.mjs | 8 |
 | site | `docs/features/site.md` | scripts/site.mjs | 8 |
 | spot | `docs/features/spot.md` | scripts/stand.mjs | 4 |

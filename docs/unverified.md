@@ -45,3 +45,5 @@ The gate counts the open ones; above the limit in `.modtools.json` a release mus
 - (u-38) [0.9.1] open: 0.9.1: a draft ask answered by a paid painter (an old bridge put back after one that paints drafts) is counted as paid and warned about (draftPaid): proved in Node only (dp-u10, dp-u11), since no such bridge is run live
 - (u-39) [0.9.1] open: 0.9.1: the PC's painter paused mid-build (pause.flag on the owner's PC): the waiting asks should come back as stand-ins, or painted once it resumes within the wait (dp-4); not run, no session on that PC
 - (u-40) [0.9.1] open: 0.9.1: a paid or practice painting laid over a draft's clears the floor's draft marks (checkOver): unit only (dp-u16); found and fixed after test build 1's live round
+- (u-41) [0.9.2] open: 0.9.2: whether the draft painter and the paid painter keep the roof form, the stall pens and the stairs' treads the photograph now models (seen in the photograph only; bd-L1 for the draft painter)
+- (u-42) [0.9.2] open: 0.9.2: whether the look and the count pass the small signs of use the words now ask for, and still name added furniture (told so in words, unit only; bd-L3)

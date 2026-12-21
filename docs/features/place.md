@@ -28,6 +28,7 @@ The place model: a built place as plain data, and everything derived from it (wa
 - **0.9.0, castles:** two wall kinds: `curtain` (the curtain's faces, thick and tall) and `edge` (a walk's or landing's open drop: stops movement only); a solid room (the curtain's stone) is exempt from reach and dead space; a wall stair's foot in the open ward opens onto no room. The prompt says a castle's slits and windows apart, its cut stone, identical room lines once, its upper floors as the keep's storey or the wall walk, and a castle's ward pieces by where they stand.
 - **0.9.0: a rack, a stand or a chest says its wall** (Fable review 22, C3-6: the armoury's spear rack painted free-standing, its armour stand a square and a half off its place, its bolt chest on the far wall): in the full prompt `roomInventory` adds "against the left / right / top / bottom wall" to a rack, statue or chest whose back is within 0.35 of a wall of its room (the wall its `face` turns from first).
 - **Castles part 2, slice C** (castle.md): opening kind `portcullis` (passable when open, in `PASSABLE` and `WAY`); `foundryWalls` writes it as a door that stops movement and lets sight, light and sound through, locked when barred, open when raised, with no animation picture; a door with `open` is written open; the prompt lists the portcullises ("Portcullises (n)") with each one's state; a castle work's frame is told it is the tower's or the gatehouse's storey or roof, never the keep's. catalog.mjs kinds `grate` (flat, walked on), `winch`, `cauldron` (round).
+- **0.9.2: the words say how the place is lived in** (the owner, 2026-12-21; lived.md): each room's line ends with its signs of use or neglect, and one standing sentence replaces the two lines on what may lie on top of the pieces. The list of a room's pieces is now said to be the whole list "of pieces", and bare floor is bare "but for wear and stains", so no line contradicts the signs.
 
 ## How it works
 - Units are grid squares (5 ft), the map's top-left at (0, 0). A place: `schema`, `id`, `name`, `kind`, `cols`, `rows`, `yard`, `floors`. A floor: `rooms` (`x, y, w, h`, `purpose`, `floor`), `walls` (`a`, `b`, `kind` outer or inner), `openings` (door or window, `a`, `b`, `front`), `pieces` (`id`, `kind` from the catalogue, `label`, `x, y, w, h`, `z` in feet, `face` the side used, `group` pieces that work together, `on` the piece it sits on, `part` named with another, `surface` the small things the painter may lay on it, `plural`), `lights` (`x, y`, `bright`, `dim` in feet, `color`, `fixture` its piece's id). Schema 2 since 0.1.1.
@@ -61,6 +62,11 @@ A **parapet** (a tower's roof, floors.md) is 3.5 ft in `WALL_H`, so `foundryWall
 ## How it works, 0.8.1
 - **Clear floor across walls.** An indoor piece's clear floor ends at its room's walls, and an outside piece (a chimney stack) stands in a room's clear floor only where it reaches past the wall's thickness (0.25) into that room; a stack out in the yard counts whole. The furnishing's own `illegal` counts stacks the same way (furnish.md, 0.8.1), so a table may stand against the inside of a wall a stack climbs.
 
+## How it works, 0.9.2
+- `paintPrompt` tries the long words, then the short ones, then the short ones without the list of what lies on which piece (nor the words on an open stairwell where the floor has none). In the last two the room up to `SIGN_ROOM` characters is filled with the rooms' clauses, biggest rooms first (lived.md).
+- An upper floor's line on the lower roofs in its picture names each one's form (`roofWords`, frame.md).
+- The longest prompt of a sweep of 2,132 is 7,987 characters (7,799 before), against the bridge's 8,000; 231 are short (202 before). Seeds 2 to 8 of the medium and large briefs (11,091 more prompts) stay under it too; the longest is always a great defiled crypt's.
+
 ## Checks
 - (pl-13) {unit} The medium comfortable house's upper-floor prompt says its landing archway is an open gap from above, with no stone, sill or beam drawn across it.
 - (pl-12) {unit} The medium comfortable house's top-floor prompt says its maid's pegs hang flat against the wall, and no line says it twice.
@@ -77,6 +83,7 @@ A **parapet** (a tower's roof, floors.md) is 3.5 ft in `WALL_H`, so `foundryWall
 - (pl-5) {live} Walls, doors and windows line up with the photograph's walls in PF2 Test (looked at as GM), and a token can't walk through a wall or a window but can through an opened door.
 
 ## Traps
+- The longest prompts are a great defiled crypt's, and they differ by layout number: a sweep of layouts 1 and 2 stayed under the bridge's 8,000 while layout 3 was 8,040 (0.9.2). After any change to the words, run cr-3 (layouts 1 to 3) as well as bd-6.
 
 ## Open items
 - Seen live 2026-12-06: Nano Banana 2.1 answered 1152 x 928 for 5:4 at 1K (1.241, not 1.25); stretched over 2000 x 1600 it is 0.7% off and the walls still met the painting. Bigger places with other ratios may drift more: check at 0.4.0.
