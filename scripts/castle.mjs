@@ -440,12 +440,12 @@ export function dressCastle(place, land = null) {
   /* castles part 2 (slice B): a bigger castle keeps ground out of the dressing: the muster ground, the drill yard's lane, the squares before
      the gate's ward face (the gatehouse to come) and the corners (its towers) */
   const Lay = LAYOUT[place.brief?.size] ?? LAYOUT.small, big = Lay !== LAYOUT.small, reserved = [];
-  const fits = (r, m = 1, gate = false, court = false) => r.x >= I.x + m && r.y >= I.y + m && r.x + r.w <= I.x + I.w - m && r.y + r.h <= I.y + I.h - m && !boxes.some(b => overlap(r, b, 0.6))
+  const fits = (r, m = 1, gate = false, court = false, own = null) => r.x >= I.x + m && r.y >= I.y + m && r.x + r.w <= I.x + I.w - m && r.y + r.h <= I.y + I.h - m && !boxes.some(b => overlap(r, b, b === own ? 0.05 : 0.6))
     && !place.yard.paths.some(p => !(court && p.court) && overlap(r, p, 0.1)) && !doors.some(d => overlap(r, d, 0)) && !g.pieces.some(p => overlap(r, p, 0.3))
     && g.pieces.every(p => useZones(p).every(z => !overlap(r, z, 0.05))) && useZones(r).every(z => !g.pieces.some(p => overlap(z, p, 0.05)))
     && reserved.every(z => (gate && z.gate) || !overlap(r, z, 0));
   if (big) dressBig(place, Lay, { g, I, G, boxes, doors, reserved, kept, worn });
-  const put = (p, spots, court = false) => { for (const sp of spots) { const q = { ...p, x: r3(sp.x), y: r3(sp.y) }; if (fits(q, 1, false, court)) { g.pieces.push(q); return q; } } return null; };
+  const put = (p, spots, court = false, own = null) => { for (const sp of spots) { const q = { ...p, x: r3(sp.x), y: r3(sp.y) }; if (fits(q, 1, false, court, own)) { g.pieces.push(q); return q; } } return null; };
   const grid = (w, h, cx, cy, R = 3) => { const out = []; for (let dy = -R; dy <= R; dy += 0.5) for (let dx = -R; dx <= R; dx += 0.5) out.push({ x: cx + dx - w / 2, y: cy + dy - h / 2, d: Math.hypot(dx, dy) }); return out.sort((a, b) => a.d - b.d); };
   /* the well: in the open ward, nearest its middle (between the buildings and the gate) */
   /* Fable review 20 (C1-13): off the line from the gate to the keep, a few squares to the side away from the wall stair */
@@ -492,8 +492,8 @@ export function dressCastle(place, land = null) {
     const cobT = (place.yard.patches ?? []).filter(q => q.tex === "cobble"), stD = g.openings.filter(o => o.bld === "stable" && o.kind === "door").map(o => ({ x: Math.min(o.a[0], o.b[0]), y: Math.min(o.a[1], o.b[1]), w: Math.abs(o.a[0] - o.b[0]), h: Math.abs(o.a[1] - o.b[1]) }));
     const gapT = (p, q) => Math.hypot(Math.max(0, q.x - p.x - p.w, p.x - q.x - q.w), Math.max(0, q.y - p.y - p.h, p.y - q.y - q.h));
     const byDoor = T => stD.flatMap(d => { const along = d.w === 0 ? T.h > T.w : T.w > T.h; if (!along) return [];
-      const out = []; for (let k = -18; k <= 18; k++) { const t = k / 4; for (const off of [0.6, 1.1, 1.6]) out.push(d.w === 0 ? { x: Math.abs(d.x - st.x) < 0.01 ? d.x - off - T.w : d.x + off, y: d.y + d.h / 2 - T.h / 2 + t, d: Math.abs(t) + off / 10 } : { x: d.x + d.w / 2 - T.w / 2 + t, y: Math.abs(d.y - st.y) < 0.01 ? d.y - off - T.h : d.y + off, d: Math.abs(t) + off / 10 }); }
-      return out.filter(sp => gapT({ ...sp, w: T.w, h: T.h }, d) <= 2 && place.buildings.every(b => b.id === "stable" || b.type === "walltower" || b.type === "gatehouse" || !overlap({ ...sp, w: T.w, h: T.h }, b.box, FRAME_REACH)) && !cobT.some(z => overlap({ ...sp, w: T.w, h: T.h }, z, 0.05)) && solid(sp, T.w, T.h) && clearDoors(sp, T.w, T.h)); }).sort((a, b) => a.d - b.d);
+      const out = []; for (let k = -45; k <= 45; k++) { const t = k / 10; for (const off of [0.6, 1.1, 1.6]) out.push(d.w === 0 ? { x: Math.abs(d.x - st.x) < 0.01 ? d.x - off - T.w : d.x + off, y: d.y + d.h / 2 - T.h / 2 + t, d: Math.abs(t) + off / 10 } : { x: d.x + d.w / 2 - T.w / 2 + t, y: Math.abs(d.y - st.y) < 0.01 ? d.y - off - T.h : d.y + off, d: Math.abs(t) + off / 10 }); }
+      return out.filter(sp => gapT({ ...sp, w: T.w, h: T.h }, d) <= 2 && place.buildings.every(b => b.id === "stable" || b.type === "walltower" || b.type === "gatehouse" || !overlap({ ...sp, w: T.w, h: T.h }, b.box, FRAME_REACH)) && !cobT.some(z => overlap({ ...sp, w: T.w, h: T.h }, z, -0.01)) && solid(sp, T.w, T.h) && clearDoors(sp, T.w, T.h)); }).sort((a, b) => a.d - b.d);
     (rangesCastle0 && (put(V, byDoor(V), true) || put(H, byDoor(H), true))) ||
     put(V, beside(sx).filter(sp => solid(sp, 0.8, 1.8))) || put(H, front(near).filter(sp => solid(sp, 1.8, 0.8))) || (framedGround && (put(H, front(all, 1.5).filter(sp => solid(sp, 1.8, 0.8) && clearDoors(sp, 1.8, 0.8))) || put(V, beside(other).filter(sp => solid(sp, 0.8, 1.8) && clearDoors(sp, 0.8, 1.8)))))
       || put(V, beside(sx)) || put(H, front(near));
@@ -504,7 +504,7 @@ export function dressCastle(place, land = null) {
        (in the pictures one stood two squares from it) */
     const well0 = g.pieces.find(p => p.kind === "well"), farWell = sp => !big || !well0 || Math.hypot(sp.x + 0.8 - well0.x - 0.7, sp.y + 0.7 - well0.y - 0.7) >= 6;
     const muckFront = I.y + I.h - (st.y + st.h) >= 3 ? (big ? Array.from({ length: Math.max(1, st.w - 1) }, (_, i) => st.x + 1 + i) : [st.x + 1, st.x + st.w - 1]) : [];
-    put({ id: "yard-stable-muck", kind: "muck", label: worn("a muck heap beside the stable", "an old, grassed-over muck heap beside the stable"), w: 1.6, h: 1.4, z: 1.5, color: "#5a4632" }, [...muckFront.flatMap(mx => grid(1.6, 1.4, mx, I.y + I.h - 1.2, 1.5)).filter(sp => !stDoors.some(z => overlap({ x: sp.x, y: sp.y, w: 1.6, h: 1.4 }, z, 0.3))), ...grid(1.6, 1.4, sx + side * 0.6, st.y + 2, 2.5), ...(big ? Array.from({ length: st.h + 4 }, (_, i) => st.y - 2 + i).flatMap(y => grid(1.6, 1.4, sx + side * 0.6, y, 1)) : [])].filter(farWell));
+    put({ id: "yard-stable-muck", kind: "muck", label: worn("a muck heap beside the stable", "an old, grassed-over muck heap beside the stable"), w: 1.6, h: 1.4, z: 1.5, color: "#5a4632" }, [...muckFront.flatMap(mx => grid(1.6, 1.4, mx, place.castle.strip ? st.y + st.h + 1.2 : I.y + I.h - 1.2, 1.5)).filter(sp => !stDoors.some(z => overlap({ x: sp.x, y: sp.y, w: 1.6, h: 1.4 }, z, 0.3))), ...grid(1.6, 1.4, sx + side * 0.6, st.y + 2, 2.5), ...(big ? Array.from({ length: st.h + 4 }, (_, i) => st.y - 2 + i).flatMap(y => grid(1.6, 1.4, sx + side * 0.6, y, 1)) : [])].filter(farWell));
   }
   if (!kept) { const gr = g.rooms.find(r => r.id === "gate"); if (gr) gr.label = "the gate passage through the curtain wall, its old drawbar lying rotted in the weeds by the leaves"; }   /* Fable review 21 (C2-16) */
   /* the torches: a post either side of the gate's inner arch, mirrored about the passage (Fable review 20, C1-13: one stood further out) */
@@ -830,7 +830,7 @@ function dressWard(place, { g, I, G, boxes, doors, reserved, big, size }) {
   const st = B("stable"), muck = g.pieces.find(p => p.id === "yard-stable-muck");
   if (st) {
     lay("hayrick", [{ u: 0, v: 0, w: 2, h: 2, kind: "haystack", z: 7, color: "#c8a85a", label: L("a round hay rick for the horses, thatched against the rain", "a round hay rick, its thatch thin", "a rotted, blackened old hay rick") }],
-      sidesAll(st.box), { far: muck ? mid(muck) : null, gap: 0.3 });
+      sidesAll(st.box), { far: muck ? mid(muck) : null, gap: 0.3, ok: ps => !muck || gapOf(bbox(ps), muck) >= 1.2 });   /* (castles part 4, slice E: never on the muck heap, cs-43) */
     if (!dead) { const sdr = doorOf("stable"), front = sidesOf(st.box).filter(W => sdr && (W.ax === "y" ? Math.abs(sdr[1] - W.c) < 0.01 : Math.abs(sdr[0] - W.c) < 0.01));
       const rail = [{ u: 0, v: 0, w: 1.6, h: 0.3, kind: "rail", z: 3.5, color: "#7a5636", label: L("a hitching rail along the stable's front", "a hitching rail along the stable's front, worn smooth", "") }];
       /* (its front first; where the corner's ground, the doors' squares and the path leave no room, along its ward side) */
