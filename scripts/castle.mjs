@@ -1118,13 +1118,14 @@ function outwardRuns(B, O) {
     A square is taken only clear of the keep's corners, of every other opening in that wall by a square, of a chimney outside it and of
     the spiral or anything taller than a chair against it inside (a bed's or a bunk's head end only where no square is clear of one);
     nearest the middle of the room's stretch first. A room with no such
-    square on any free wall is left without (the large keep's first-storey bunk room: curtain and hall only, so no free wall there). */
+    square on any free wall is left without. (The first storey stands at the walk's own level, so a room there with no court wall takes an
+    arrow slit in the north face, looking along the wall walk: the large keep's bunk room of the lord's guard.) */
 function keepLights(shell, wallSide) {
   const B = boxOf2(shell.floors.find(f => f.id === "ground"));
   const FACE = { n: ["h", B.y, -1], s: ["h", B.y + B.h, 0], w: ["v", B.x, -1], e: ["v", B.x + B.w, 0] };
   const hit = (a, b) => a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01;
   for (const f of shell.floors) {
-    const free = f.id === "upper" ? [["s", false]] : f.id === "top" ? [["s", false], ["n", true], [wallSide, true]] : [];
+    const free = f.id === "upper" ? [["s", false], ["n", true]] : f.id === "top" ? [["s", false], ["n", true], [wallSide, true]] : [];
     for (const r of f.rooms.filter(r => r.purpose === "bedroom" || r.purpose === "bunkroom")) {
       const edge = o => { const h = o.a[1] === o.b[1], l = h ? o.a[1] : o.a[0], t = h ? Math.min(o.a[0], o.b[0]) : Math.min(o.a[1], o.b[1]);
         return h ? (l === r.y || l === r.y + r.h) && t >= r.x && t < r.x + r.w : (l === r.x || l === r.x + r.w) && t >= r.y && t < r.y + r.h; };
