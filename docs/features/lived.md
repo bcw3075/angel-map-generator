@@ -35,4 +35,4 @@ The setting script as words: what a place's kind, means and condition say about 
 - A ruined castle's brief is built as an abandoned one: read the condition from the finished place's brief, never from the brief that was asked for.
 
 ## Open items
-- A place's kind words don't follow its condition: an abandoned smithy is still "a busy smithy" in the setting sentence, beside "abandoned for years". The kind is brief.mjs's and stands in the prompt's first line too.
+- A left or ruined place drops "busy" from its kind words in the setting sentence (0.9.2), but the prompt's first line still says the kind as brief.mjs words it ("the ruin of a busy smithy").

@@ -126,7 +126,8 @@ export function livedWords(room, floor, place) {
 /* the setting script in a few words: how the place's means and condition show in anything small the painter adds */
 const MEANS_WORDS = { humble: ["of humble means", "plain, home-made things"], comfortable: ["of comfortable means", "solid, everyday things"], grand: ["of rich means", "few, fine things"] };
 const STATE = { kept: "kept and lived in", worn: "worn, patched and lived in", tended: "tended and swept", abandoned: "abandoned for years", defiled: "broken open and defiled", crumbling: "a ruin for generations", fallen: "a ruin for generations" };
-const kindShort = place => String(place?.kind ?? "place").replace(/, dressed for .*$/, "").replace(/ \(.*$/, "");
+/* (0.9.2: nobody is busy in a place left empty: "a busy smithy, a ruin for generations" read as a contradiction) */
+const kindShort = place => { const k = String(place?.kind ?? "place").replace(/, dressed for .*$/, "").replace(/ \(.*$/, ""); return tierOf(place) === "lived" ? k : k.replace(/\bbusy /, ""); };
 /** What the place is, for the painter's own touches: its kind, condition and means. Pure. */
 export function settingOf(place) {
   const c = conditionOf(place), k = kindShort(place), [m, things] = MEANS_WORDS[meansOf(place)], lived = TIERS[c] === "lived";   /* (a tomb holds no household's things) */
