@@ -219,7 +219,10 @@ export function castleShell(brief, { buildOne, words }) {
   at[keepP.id] = { x: mx(xi1 - Lay.keepSide - K.w, K.w), y: yi0 };
   { let x = xi0 + cAW + Lay.rowGap; for (const p of row.filter(p => p !== keepP)) { at[p.id] = { x: mx(x, box[p.id].w), y: yi0 }; x += box[p.id].w + Lay.rowGap; } }
   /* the gate: two squares wide in the middle of the front wall (the bottom of the map, toward the approach) */
-  const gx = xi0 + Math.floor((Wi - 2) / 2);
+  /* (castles part 4, slice F, L36-1: a range castle's gate mirrored with the rest, so a mirrored layout is the exact image of its other
+     mirror; on an odd ward the unmirrored gate sat a square nearer the west wall, and the wall stair's bay at its head reached the
+     south-west tower's laid squares on the walk) */
+  const gx = xi0 + Math.floor((Wi - 2) / 2) + (R && mirror ? Wi % 2 : 0);
   /* (the ranges, unmirrored: the keep in the hall wall's west corner, the hall beside it, the keep's side range down the west wall, the far
      side range down the east wall below the hall's kitchen end, the storehouse against the gate wall east of the gatehouse; then mirrored) */
   if (R) { at[keepP.id] = { x: mx(xi0 + Lay.corner, K.w), y: yi0 }; at[R.hallP.id] = { x: mx(xi0 + Lay.corner + K.w, box[R.hallP.id].w), y: yi0 };
@@ -488,7 +491,8 @@ export function dressCastle(place, land = null) {
       return v ? { x: d < 0 ? o.a[0] - 3 : o.a[0], y: lo, w: 3, h: len } : { x: lo, y: d < 0 ? o.a[1] - 3 : o.a[1], w: len, h: 3 }; });
     const clearDoors = (sp, w, h) => before.every(z => !overlap({ x: sp.x, y: sp.y, w, h }, z, -0.05));
     /* castles part 4, slice E (Fable E-3, ledger L35-3: one court castle had no trough, its every spot on the court's undrawn way): a court
-       castle's trough within two squares of a stable door, off the cobbles, along the door's wall, in the stable frame's solid zone */
+       castle's trough within two squares of a stable door, off the cobbles, along the door's wall, in the stable frame's solid zone (slice F,
+       L36-2: or else whole in the ground's painting, clear of every frame's lay, the one-owner rule) */
     const cobT = (place.yard.patches ?? []).filter(q => q.tex === "cobble"), stD = g.openings.filter(o => o.bld === "stable" && o.kind === "door").map(o => ({ x: Math.min(o.a[0], o.b[0]), y: Math.min(o.a[1], o.b[1]), w: Math.abs(o.a[0] - o.b[0]), h: Math.abs(o.a[1] - o.b[1]) }));
     const gapT = (p, q) => Math.hypot(Math.max(0, q.x - p.x - p.w, p.x - q.x - q.w), Math.max(0, q.y - p.y - p.h, p.y - q.y - q.h));
     const byDoor = T => stD.flatMap(d => { const along = d.w === 0 ? T.h > T.w : T.w > T.h; if (!along) return [];
@@ -672,7 +676,7 @@ function dressWard(place, { g, I, G, boxes, doors, reserved, big, size }) {
   const added = [];
   /* lays a thing: `walls` in order of preference, `near` a point it should stand nearest (or `far` one it should stand furthest from);
      `gap` off the wall; `zone` true keeps its whole box clear (a fenced plot: nothing inside) */
-  const lay = (thing, parts, walls, opts = {}) => layOn(thing, parts, walls, opts) || (courtWays && opts.wide !== false && thing !== "cart" ? layWide(thing, parts, walls, opts) || layFree(thing, parts, walls, opts) : null);
+  const lay = (thing, parts, walls, opts = {}) => layOn(thing, parts, walls, opts) || (courtWays && opts.wide !== false && thing !== "cart" ? layWide(thing, parts, walls, opts) || (opts.free === false ? null : layFree(thing, parts, walls, opts)) : null);
   /* (and failing that, standing free in the court within three squares of its building, nearest where it was wanted, as the cart) */
   const layFree = (thing, parts, walls, opts) => { const own = walls.find(W => W.own)?.own, at0 = opts.near ?? (own ? mid(B(own).box) : null); if (!at0 || !own) return null;
     /* (castles part 4, slice E, Fable E-2: either way round, a long piece along the wall nearest it, never across it) */
@@ -795,9 +799,14 @@ function dressWard(place, { g, I, G, boxes, doors, reserved, big, size }) {
     const nb = humble ? 2 : 3, parts = Array.from({ length: nb }, (_, i) => ({ part: `barrel-${i + 1}`, u: i * 0.8, v: 0, w: 0.7, h: 0.7, kind: "barrel", z: 2.5, color: "#6b5034",
       label: L("a barrel of stores waiting by the storehouse door", "a barrel of stores by the storehouse door", "a broken, empty barrel by the old storehouse") }));
     /* (castles part 4, slice D: a court castle's cart first, by the door, then its stores, which may stand free) */
-    const layStores = () => lay("stores", [...parts, { part: "crates", u: nb * 0.8 + 0.2, v: 0, w: 1.4, h: 0.8, kind: "crate", z: 2, color: "#7a5a3a", label: L("a stack of crates by the storehouse door", "a stack of crates by the storehouse door", "a heap of split, empty crates") }],
+    const crate = { part: "crates", u: nb * 0.8 + 0.2, v: 0, w: 1.4, h: 0.8, kind: "crate", z: 2, color: "#7a5a3a", label: L("a stack of crates by the storehouse door", "a stack of crates by the storehouse door", "a heap of split, empty crates") };
+    /* (slice F: failing the whole row against a wall, the barrels alone, then two barrels, then the crates alone) */
+    const layStores = () => courtWays ? [[...parts, crate], parts, parts.slice(0, 2), [{ ...crate, u: 0 }]].some(ps => layStores1(ps, true)) : layStores1([...parts, crate], false);
+    const layStores1 = (ps, court) => lay("stores", ps,
       /* (a column's storehouse has a path along its ward face: then against the curtain nearest its door) */
-      [...sidesAll(store.box), ...curtain], { near: sd, max: 12 });
+      /* (castles part 4, slice F, L36-3: the stores stood free in the court beside the well: they go against a range's court face or the
+         curtain within twelve squares, two squares or more from the well, or are left out; never free in the court) */
+      [...sidesAll(store.box), ...curtain], { near: sd, max: 12, ...(court ? { free: false, ok: ps => { const wl = g.pieces.find(p => p.id === "yard-well"); return !wl || ps.every(p => gapOf(p, wl) >= 2); } } : {}) });
     if (!courtWays) layStores();
     /* (by the storehouse, else against the front wall by the gate's inner side) */
     const cart = [{ u: 0, v: 0, w: 2.4, h: 1.2, kind: "cart", z: 3, color: "#7a5636", label: L("a two-wheeled cart parked against the wall, its shafts down", "a two-wheeled cart parked against the wall, its paint worn off", "a broken two-wheeled cart, one wheel off") }];

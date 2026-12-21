@@ -3384,12 +3384,13 @@ t("fr-4 (castles part 3, run 2) the nine-slice of a roof from the sheet covers i
   assert.deepEqual(calls.filter(c => c[0] === "=fillStyle").map(c => c[1]), ["rgb(224,224,224)"], "one darkening, 0.88 for a roof a storey further down");
 });
 /* ---------- castles part 3, run 3 (ledger L28-2): one owner for every outdoor piece, laid whole ---------- */
-t("fr-5 (castles part 3, run 3, ledger L28-2) in all 216 castles every outdoor piece of every framed level has exactly one painting that draws it and is laid whole by it (frame.mjs yardOwners over the real framesOf, framed, yardOnly and the join's lay): a frame's piece in its solid zone with every other frame's lay clear of it, a ground piece clear of every frame's lay; every castle's trough the stable frame's, in its solid zone; every privy the ground's", () => {
+t("fr-5 (castles part 3, run 3, ledger L28-2) in all 216 castles every outdoor piece of every framed level has exactly one painting that draws it and is laid whole by it (frame.mjs yardOwners over the real framesOf, framed, yardOnly and the join's lay): a frame's piece in its solid zone with every other frame's lay clear of it, a ground piece clear of every frame's lay; every castle's trough whole in exactly one painting, the one that draws it (castles part 4, slice F, L36-2: a medium castle's trough stands off the stable's cobbles, by its door, and is the ground's in 48 of 72, whole there; the small fort's and the great castle's the stable frame's, in its solid zone); every privy the ground's", () => {
   let pieces = 0, troughs = 0, privies = 0, cuts = 0;
-  for (const { tag, p } of ALLC()) {
+  for (const { tag, p, brief } of ALLC()) {
     for (const f of p.floors) for (const q of yardOwners(p, f)) { pieces++; assert.ok(q.whole, `${tag} ${f.id}: ${q.id} painted by ${q.by.join(" and ") || "nobody"}, not laid whole ${JSON.stringify(q.lay)}`); }
     const g = p.floors[0], own = yardOwners(p, g), tr = own.find(q => q.id === "yard-stable-trough"), pv = own.find(q => q.id === "yard-privy");
-    assert.ok(tr, `${tag}: a trough by the stable`); assert.deepEqual(tr.by, ["stable"], `${tag}: the trough drawn by the stable's frame`); troughs++;
+    assert.ok(tr, `${tag}: a trough by the stable`); assert.equal(tr.by.length, 1, `${tag}: the trough drawn by ${tr.by.join(" and ") || "nobody"}`); assert.ok(tr.whole, `${tag}: the trough whole in its painting`);
+    if (brief.size !== "medium") assert.deepEqual(tr.by, ["stable"], `${tag}: the trough drawn by the stable's frame`); troughs++;
     if (pv) { assert.deepEqual(pv.by, ["ground"], `${tag}: the privy drawn by the ground`); privies++; }
     cuts += framesOf(p, g).reduce((n, R) => n + R.cut.length, 0);
   }
