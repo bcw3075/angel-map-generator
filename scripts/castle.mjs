@@ -176,6 +176,8 @@ export function castleShell(brief, { buildOne, words }) {
     built[kp.id] = { ...built[kp.id], ...mirrorShell(built[kp.id], 2 * kb.x + kb.w) }; }
   /* (castles part 4, slice F: a keep castle's keep stands free of the curtain, so its watch room has no door out onto the walk) */
   if (family === "keep") { const kp = parts.find(p => p.at === "keep"); built[kp.id] = { ...built[kp.id], floors: built[kp.id].floors.map(f => ({ ...f, openings: (f.openings ?? []).filter(o => !o.walk) })) }; }
+  /* (castles part 4, slice I, ledger round 38: a range keep's sleeping rooms get back the windows its blind faces and its court stacks took) */
+  if (Lay.ranges) keepLights(built[parts.find(p => p.at === "keep").id], wallSide);
   const box = Object.fromEntries(parts.map(p => [p.id, boxOf2(built[p.id].floors.find(f => f.id === "ground"))]));
   /* 2. the ward: column A against one side wall, back to front (the fort's: the storehouse in the back corner, the stable by the gate,
      GAP between them); the back row against the back wall from column A's side, the keep with four squares to the other side wall;
@@ -1107,6 +1109,42 @@ function outwardRuns(B, O) {
       if (!out(x, y)) { run = null; continue; } if (run && run.t1 === t) run.t1 = t + 1; else runs.push(run = { o, l, t0: t, t1: t + 1, B0: t0, B1: t1 }); }
   }
   return runs;
+}
+/** Castles part 4, slice I (ledger round 38, rule C12): a range keep (`shell`, laid out and mirrored as it will stand) is blind on its curtain
+    faces and its party wall with the hall range, and its fires' stacks all rise up its court face, so a bunk room or a bedchamber above
+    the ground could be left with no window. Each that has none gets one on a wall that is free at its level: a window onto the court in
+    the court face (south) on any storey; at the walk's level (`top`, above the curtain's top) an arrow slit in the curtain faces (north,
+    over the walk, and `wallSide`, over the strip beside the side curtain). Never in the hall's party wall (its roof stands against it).
+    A square is taken only clear of the keep's corners, of every other opening in that wall by a square, of a chimney outside it and of
+    the spiral or anything taller than a chair against it inside (a bed's or a bunk's head end only where no square is clear of one);
+    nearest the middle of the room's stretch first. A room with no such
+    square on any free wall is left without (the large keep's first-storey bunk room: curtain and hall only, so no free wall there). */
+function keepLights(shell, wallSide) {
+  const B = boxOf2(shell.floors.find(f => f.id === "ground"));
+  const FACE = { n: ["h", B.y, -1], s: ["h", B.y + B.h, 0], w: ["v", B.x, -1], e: ["v", B.x + B.w, 0] };
+  const hit = (a, b) => a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01;
+  for (const f of shell.floors) {
+    const free = f.id === "upper" ? [["s", false]] : f.id === "top" ? [["s", false], ["n", true], [wallSide, true]] : [];
+    for (const r of f.rooms.filter(r => r.purpose === "bedroom" || r.purpose === "bunkroom")) {
+      const edge = o => { const h = o.a[1] === o.b[1], l = h ? o.a[1] : o.a[0], t = h ? Math.min(o.a[0], o.b[0]) : Math.min(o.a[1], o.b[1]);
+        return h ? (l === r.y || l === r.y + r.h) && t >= r.x && t < r.x + r.w : (l === r.x || l === r.x + r.w) && t >= r.y && t < r.y + r.h; };
+      if (f.openings.some(o => o.kind === "window" && edge(o))) continue;
+      for (const [side, slit] of free) {
+        const [o, l, d] = FACE[side], [r0, r1] = o === "h" ? [r.x, r.x + r.w] : [r.y, r.y + r.h];
+        if ((o === "h" ? (side === "n" ? r.y : r.y + r.h) : (side === "w" ? r.x : r.x + r.w)) !== l) continue;
+        const [b0, b1] = o === "h" ? [B.x, B.x + B.w] : [B.y, B.y + B.h], mid = (r0 + r1) / 2, ts = [...Array(r1 - r0)].map((_, i) => r0 + i).filter(t => t > b0 && t < b1 - 1).sort((p, q) => Math.abs(p + 0.5 - mid) - Math.abs(q + 0.5 - mid) || p - q);
+        const ok = beds => t => {
+          if (f.openings.some(x => { const h = x.a[1] === x.b[1]; return (h ? "h" : "v") === o && (h ? x.a[1] : x.a[0]) === l && Math.abs((h ? Math.min(x.a[0], x.b[0]) : Math.min(x.a[1], x.b[1])) - t) < 2; })) return false;
+          const outS = o === "h" ? { x: t, y: l + d, w: 1, h: 1 } : { x: l + d, y: t, w: 1, h: 1 };
+          const inS = o === "h" ? { x: t, y: d ? l : l - 0.6, w: 1, h: 0.6 } : { x: d ? l : l - 0.6, y: t, w: 0.6, h: 1 };
+          return !f.pieces.some(q => (q.kind === "chimney" && hit(q, outS)) || ((q.kind === "spiral" || ((q.z ?? 0) > 3 && !(beds && /^(bed|bunk)$/.test(q.kind)))) && hit(q, inS))); };
+        const t = ts.find(ok(false)) ?? ts.find(ok(true));
+        if (t === undefined) continue;
+        f.openings.push({ kind: "window", ...unitOp(o, l, t), ...(slit ? { slit: true, label: "an arrow slit" } : { label: "a narrow window onto the court" }) });
+        break;
+      }
+    }
+  }
 }
 /** One arrow slit in a run of two squares or more: the square farthest from the box's corners, never one with a spiral stair's square
     behind it (`spiral`: a set of "x,y") or on `taken` ("o|l|t"). */

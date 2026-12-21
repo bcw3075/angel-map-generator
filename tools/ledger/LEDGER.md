@@ -2,7 +2,7 @@
 
 Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow is in README.md.
 
-359 findings, 42 rules (21 checked by the critic, 11 by a unit test, 10 by eye), 0 exceptions.
+360 findings, 42 rules (21 checked by the critic, 11 by a unit test, 10 by eye), 0 exceptions.
 
 ## Kinds of mistake
 
@@ -16,7 +16,7 @@ Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow
 | K6 | 7 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
 | K7 | 55 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
 | K8 | 29 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
-| K9 | 10 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
+| K9 | 11 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
 | K10 | 85 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
 | K11 | 30 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
 
@@ -240,3 +240,4 @@ Per case its latest line and the one before it, so a change shows (tools/ledger/
 - L37-1 (K6, accepted): Castle (slice G, large): the gate between the two wards is a bare arch in the cross wall; on real plans the gate into the inner ward is a gate tower or gatehouse, the castle's second strongest point: a gate through a defended wall has a tow
 - L37-2 (K8, accepted): Castle (slice F, medium keep castle): two rooms are named the lord's chamber (the keep's and the hall range's chamber block); the hall range's reads as the steward's chamber (the guest chamber at rich means).
 - L37-3 (K8, deferred): Castle (slice G, large): the cross wall's top says it has no walk on it but is drawn like a walk; left as is in slice H (no walk is built).
+- L38-1 (K9, accepted): Castle (part 4, medium and large; the gate, the critic ratchet): the critic plain run exits 1, R-sleep-window 24 against a baseline of 3: since part 4 the keep stands blind on its curtain faces and its party wall with the hall range, and it
