@@ -420,7 +420,7 @@ function yardLevel(o) {
       pieces.push(up); stairs.push({ id: "tower-stair", lower: "ground", upper: "upper", ...boxOfT(f, T), bld: "tower" }); }
     /* the yard wall's walk: a flight of stone steps up from the yard */
     if (walkS && !ruin) { const f = flight("v", P.bar.flight, BAR.h - 4, 1), Tf = { ...f, squares: f.squares.map(p => T(...p)), foot: T(...f.foot), head: T(...f.head) }, [up] = stairPieces(Tf, "yard-walk-stair", "ground", "upper", true);
-      up.label = "a flight of stone steps without a rail, up from the yard to the walk on the yard wall"; up.outdoor = true;
+      up.label = `a flight of ${["kept", "worn"].includes(brief.condition) ? "" : "cracked "}stone steps without a rail, up from the yard to the walk on the yard wall`; up.outdoor = true;
       pieces.push(up); stairs.push({ id: "yard-walk-stair", lower: "ground", upper: "upper", ...boxOfT(f, T) }); }
     return;
   }
