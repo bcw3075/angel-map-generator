@@ -3487,12 +3487,12 @@ t("cs-47 (castles part 4, slice D, L34-4) R-castle-court: a built court castle's
   assert.ok(castleCourt(p).some(h => /open court is/.test(h.said)));
 });
 /* ---------- castles part 4, slice E: the hall-side castle, the medium castle's second layout family ---------- */
-t("cs-48 (castles part 4, slice E) the hall-side castle: in the 72 medium castles the family by seed (1, 2, 5, 6 a court castle, 3, 4, 7, 8 a hall-side castle, each pair both mirrors) and said in the name; a hall-side castle's chapel on the keep's flank curtain within 2 squares of the keep; that flank bare curtain for 10 squares or more below the chapel; the garden on the grass strip; exactly one privy, one well and one cart; a garrison of 8 or more at two a bunk", () => {
+t("cs-48 (castles part 4, slice E) the hall-side castle: in the 72 medium castles the family by seed (1, 2, 7, 8 a court castle, 3, 4 a hall-side castle, 5, 6 a keep castle since slice F, each pair both mirrors) and said in the name; a hall-side castle's chapel on the keep's flank curtain within 2 squares of the keep; that flank bare curtain for 10 squares or more below the chapel; the garden on the grass strip; exactly one privy, one well and one cart; a garrison of 8 or more at two a bunk", () => {
   const mirrors = {};
   for (const means of ["humble", "comfortable", "grand"]) for (const condition of ["kept", "worn", "abandoned"]) for (let seed = 1; seed <= 8; seed++) {
     const brief = { kind: "castle", size: "medium", means, condition, seed }, p = placeFromBrief(brief), tag = `${means} ${condition} ${seed}`, fam = castleFamily(brief);
-    assert.equal(fam, [3, 4, 7, 8].includes(seed) ? "hallside" : "court", tag); assert.ok(p.name.includes(fam === "hallside" ? "a hall-side castle" : "a court castle"), `${tag}: ${p.name}`);
-    assert.equal(p.castle.family, fam === "hallside" ? "hallside" : undefined, `${tag}: place.castle.family`);
+    assert.equal(fam, [3, 4].includes(seed) ? "hallside" : [5, 6].includes(seed) ? "keep" : "court", tag); assert.ok(p.name.includes({ hallside: "a hall-side castle", keep: "a keep castle", court: "a court castle" }[fam]), `${tag}: ${p.name}`);
+    assert.equal(p.castle.family, fam === "court" ? undefined : fam, `${tag}: place.castle.family`);
     const g = p.floors[0], I = p.castle.inner, box = id => p.buildings.find(b => b.id === id).box, K = box("keep"), C = box("chapel");
     if (fam === "hallside") {
       const west = C.x === I.x; assert.ok(west || C.x + C.w === I.x + I.w, `${tag}: the chapel's back on a side curtain`); (mirrors[`${means} ${condition} ${Math.ceil(seed / 2)}`] ??= new Set()).add(west);
@@ -3509,6 +3509,40 @@ t("cs-48 (castles part 4, slice E) the hall-side castle: in the 72 medium castle
     const sleepers = p.floors.flatMap(f => f.pieces).filter(q => q.kind === "bunk").length * 2; assert.ok(sleepers >= 8, `${tag}: a garrison of ${sleepers}`);
   }
   for (const [k, v] of Object.entries(mirrors)) assert.equal(v.size, 2, `${k}: the pair's two mirrors`);
+});
+t("cs-49 (castles part 4, slice F) the keep castle: in the 72 medium castles seeds 5 and 6 (each pair both mirrors, and 11, 12 on) a keep castle, said in the name; its keep free in the middle of the ward's width and its back half, 3 squares of open court all round it (no building, no ward thing, the curtain no nearer), its front door in its face toward the gate; the hall range wall to wall along the far curtain, the chamber block (the lord's chamber, the range's whole depth), the great hall, the pantry and the kitchen in one row; the service range below the kitchen, the chapel on the other flank, the barracks by the gatehouse on the chapel's side; no grass inside the walls; exactly one privy, one well and one cart; a garrison of 8 or more at two a bunk; R-castle-on-curtain, R-hall-order and R-castle-court pass", () => {
+  const mirrors = {}; let n = 0;
+  for (const means of ["humble", "comfortable", "grand"]) for (const condition of ["kept", "worn", "abandoned"]) for (const seed of [5, 6, 11, 12]) {
+    const brief = { kind: "castle", size: "medium", means, condition, seed }, tag = `${means} ${condition} ${seed}`;
+    assert.equal(castleFamily(brief), "keep", tag); if (seed > 6) continue;
+    const p = placeFromBrief(brief), g = p.floors[0], I = p.castle.inner, box = id => p.buildings.find(b => b.id === id).box, K = box("keep"), H = box("hall"); n++;
+    assert.ok(p.name.includes("a keep castle"), `${tag}: ${p.name}`); assert.equal(p.castle.family, "keep", tag);
+    const L = { x: K.x - 3, y: K.y - 3, w: K.w + 6, h: K.h + 6 };
+    assert.ok(L.x >= I.x && L.y >= I.y && L.x + L.w <= I.x + I.w && L.y + L.h <= I.y + I.h, `${tag}: the keep's lane inside the ward`);
+    for (const b of p.buildings.filter(b => b.id !== "keep")) assert.ok(!hitsB(L, b.box), `${tag}: ${b.id} in the keep's lane`);
+    for (const q of g.pieces.filter(q => q.bld == null && !/torch/.test(q.id))) assert.ok(!hitsB(L, q), `${tag}: ${q.id} in the keep's lane`);
+    assert.ok(Math.abs(K.x + K.w / 2 - (I.x + I.w / 2)) <= 3, `${tag}: the keep near the middle of the width`); assert.ok(K.y + K.h / 2 <= I.y + I.h / 2, `${tag}: the keep in the back half`);
+    const kd = g.openings.find(o => o.bld === "keep" && o.kind === "door" && o.front); assert.ok(kd && kd.a[1] === kd.b[1] && kd.a[1] === K.y + K.h, `${tag}: the keep's door toward the gate`);
+    assert.ok(H.y === I.y && H.x <= I.x + 1 && H.x + H.w >= I.x + I.w - 1, `${tag}: the hall range wall to wall`);
+    const hr = g.rooms.filter(r => r.bld === "hall"), ch = hr.find(r => r.kit === "lordchamber"), gh = hr.find(r => r.purpose === "greathall"), kc = hr.find(r => r.purpose === "kitchen"), pn = hr.find(r => r.kit === "pantry");
+    assert.ok(ch && gh && kc && pn && ch.h === H.h, `${tag}: the chamber block the range's depth`);
+    const order = [ch, gh, pn, kc].map(r => r.x + r.w / 2); assert.ok(order.every((v, i) => !i || v > order[i - 1]) || order.every((v, i) => !i || v < order[i - 1]) || Math.abs(order[2] - order[3]) < 0.01 && (order[0] - order[1]) * (order[1] - order[2]) > 0, `${tag}: chamber block, hall, pantry, kitchen in one row`);
+    const kitE = kc.x + kc.w / 2 > I.x + I.w / 2, flank = id => { const b = box(id); return b.x === I.x ? "w" : b.x + b.w === I.x + I.w ? "e" : null; };
+    for (const id of ["store", "smithy", "stable"]) assert.equal(flank(id), kitE ? "e" : "w", `${tag}: ${id} below the kitchen`);
+    assert.equal(flank("chapel"), kitE ? "w" : "e", `${tag}: the chapel on the other flank`); const ba = box("barracks"); assert.equal(ba.x + ba.w / 2 < I.x + I.w / 2, kitE, `${tag}: the barracks on the chapel's side`);
+    (mirrors[`${means} ${condition}`] ??= new Set()).add(kitE);
+    assert.equal(p.yard.patches.filter(q => q.tex === "grass").length, 0, `${tag}: no grass inside the walls`);
+    assert.equal(g.pieces.filter(q => q.id === "yard-privy").length, 1, `${tag}: one privy`); assert.equal(g.pieces.filter(q => q.id === "yard-well").length, 1, `${tag}: one well`);
+    assert.equal(g.pieces.filter(q => q.id === "yard-ward-cart").length, 1, `${tag}: one cart`);
+    const sleepers = p.floors.flatMap(f => f.pieces).filter(q => q.kind === "bunk").length * 2; assert.ok(sleepers >= 8, `${tag}: a garrison of ${sleepers}`);
+    assert.deepEqual([...castleOnCurtain(p), ...hallOrder(p), ...castleCourt(p)], [], `${tag}: the court castle rules`);
+  }
+  for (const [k, v] of Object.entries(mirrors)) assert.equal(v.size, 2, `${k}: the pair's two mirrors`);
+  assert.equal(n, 18);
+  /* (the lane rule fails a keep with a thing in its lane) */
+  const p = placeFromBrief({ kind: "castle", size: "medium", means: "comfortable", condition: "kept", seed: 5 }), K = p.buildings.find(b => b.id === "keep").box;
+  const bad = { ...p, floors: [{ ...p.floors[0], pieces: [...p.floors[0].pieces, { id: "yard-ward-x", kind: "barrel", x: K.x + 1, y: K.y + K.h + 1, w: 0.7, h: 0.7 }] }, ...p.floors.slice(1)] };
+  assert.ok(castleCourt(bad).some(o => /lane/.test(o.said)), "a thing in the keep's lane fails R-castle-court");
 });
 t("fr-6 (castles part 3, run 3, ledger L28-2) the join's lay, read by the one-owner rule from the join's own numbers: the sharp rectangle LAY_IN inside each blended side (outside on the map's edge), half on the sharp edge, solid SOLID_IN in, clear at the frame's edge and nothing past it; a castle building's line a blur inside the curtain's face; a cut leaves its piece clear; the first paid fort (humble, kept, layout 1): the trough the stable's and solid, the privy clear of every frame; a piece set across two frames goes to the ground, is left out of both frames' views and cut out of each lay that reaches it", () => {
   const P = { cols: 40, rows: 30 }, R = { x: 10, y: 5, w: 12, h: 10, m: 2 }, sh = laySharp(P, R);

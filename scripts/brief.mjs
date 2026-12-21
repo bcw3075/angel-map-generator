@@ -429,7 +429,7 @@ const r3b = v => Math.round(v * 1000) / 1000;
     low end (the door comes into it, and two doorways in the screen into the hall), then the buttery and the pantry either side of the
     passage to the kitchen, and the kitchen wing at the end. Each room its depth or width by the means. Calls `mk(entry, x, y, w, h)` for
     each room; returns { W, D, great, arches, door, low }. */
-function hallLayout(R, brief, mk, X0, Y0, lowEnd, span) {
+function hallLayout(R, brief, mk, X0, Y0, lowEnd, span, chamber = 0) {
   const all = [...R.front, ...R.back.flat()], by = (p, kit) => all.filter(r => r.purpose === p && (!kit || r.kit === kit));
   const great = by("greathall")[0], kitchen = by("kitchen")[0], pantry = by("store", "pantry")[0], buttery = by("store", "buttery")[0];
   const screens = by("corridor").find(r => /screens/.test(r.label)), passage = by("corridor").find(r => !/screens/.test(r.label));
@@ -441,6 +441,9 @@ function hallLayout(R, brief, mk, X0, Y0, lowEnd, span) {
   /* castles part 4, slice C (Fable C-1: the hall range runs the whole width between the side curtains): a medium range hall `span` squares
      long in all, the squares past its own length shared between the kitchen's end (the larger half) and the great hall */
   if (span && brief.size !== "large" && span > Wh + 5) { const extra = span - Wh - 5; parts[1].w += Math.ceil(extra / 2); parts[0].w += Math.floor(extra / 2); }
+  /* castles part 4, slice F (the keep castle): a chamber block `chamber` squares long at the high end, the hall range's whole depth, the
+     lord's chamber on the ground, entered from the great hall's high end (the keep's kit `lordchamber`) */
+  if (chamber) parts.unshift({ w: chamber, rows: [[{ purpose: "bedroom", kit: "lordchamber", zone: "private", label: "the lord's chamber, the chamber block at the hall's high end" }, 0, D]] });
   const W = parts.reduce((a, q) => a + q.w, 0), made = new Map();
   let x = lowEnd === "e" ? X0 : X0 + W;
   for (const q of parts) { const x0 = lowEnd === "e" ? x : x - q.w; for (const [e, y, h] of q.rows) made.set(e, mk(e, x0, Y0 + y, q.w, h)); x = lowEnd === "e" ? x + q.w : x - q.w; }
@@ -601,7 +604,7 @@ export function shellFromBrief(input) {
     W = temple.W; D = temple.D;
   } else if (B0.layout === "hall") {
     /* castles part 2 (slice B): a castle's hall on one axis, its kitchen at the low end: see `hallLayout` */
-    hall = hallLayout(R, brief, mk, X0, Y0, input.lowEnd === "w" ? "w" : "e", input.span); W = hall.W; D = hall.D;
+    hall = hallLayout(R, brief, mk, X0, Y0, input.lowEnd === "w" ? "w" : "e", input.span, input.chamber); W = hall.W; D = hall.D;
   } else {
     const fp = footprint(R, rand);
     if (!fp) throw new Error(`No layout fits a ${brief.size} ${B0.words[brief.means]}.`);
