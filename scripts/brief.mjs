@@ -54,6 +54,10 @@ export const ROOMS = {
      castle's gate towers: `small`) */
   towerwalk:    { zone: "wall", floor: "stone", windows: 0, long: 99, label: "the tower's fighting room" },
   lodge:        { zone: "public", floor: "stone", windows: 0, long: 2, label: "the porter's lodge" },
+  /* castles part 4, slice H: the great castle's inner gate tower: its guard room two or three squares wide beside the passage, round its
+     spiral, and the one-square solid flank on the passage's other side */
+  gatenook:     { zone: "public", floor: "stone", windows: 0, long: 3, small: true, label: "the inner gate's guard room" },
+  wallstone:    { zone: "wall", floor: "walltop", windows: 0, long: 99, small: true, label: "solid stone" },
   winchroom:    { zone: "public", floor: "stone", windows: 0, long: 2.5, label: "the winch room" },
   gateplatform: { zone: "wall", floor: "stone", windows: 0, long: 99, small: true, label: "the gatehouse's fighting platform" },
   /* 0.8.0: a site's outbuildings (site.mjs lays them out itself; these give the brief's checks their shapes) */
@@ -209,7 +213,7 @@ export const BUILDINGS = {
     /* (the medium and large words: `CASTLE_WORDS`, a castle of that size is no fort) */
     rooms: { small: "a fort: a keep, a stable and a storehouse in a walled ward with a gate, a well, and a wall walk reached by stone steps",
       medium: "a castle: a keep (guardroom, armoury, store and well; the lord's hall-chamber, guard and chamber above; cells below), a great hall with its kitchen, a chapel, a barracks, a smithy, a storehouse and a stable in a walled ward with a gate, a well, and a wall walk reached by stone steps",
-      large: "a great castle: a bigger keep (two stores, a solar, the captain's room, six cells), a great hall with its screens passage, buttery, pantry and kitchen, a chapel, a big barracks, a smithy, a storehouse, a granary, a bakehouse, kennels, a stable and a drill yard in a walled ward with a gate, a well, and a wall walk reached by two stone stairs" }
+      large: "a great castle: a bigger keep (two stores, a solar, the captain's room, six cells), a great hall with its screens passage, buttery, pantry and kitchen, a chapel, a big barracks, a smithy, a storehouse, a granary, a bakehouse, kennels, a stable and a drill yard in two walled wards parted by a cross wall with a gate, a well, and a wall walk reached by two stone stairs; unless humble, the inner gate a gate tower (its guard room below, the guard chamber over the passage)" }
   },
   /* 0.7.0 (crypt.mjs): underground; its own layout, not strips. `crypt` marks it; `rooms` says what each size holds, for "describe it" */
   crypt: {
@@ -445,7 +449,8 @@ function hallLayout(R, brief, mk, X0, Y0, lowEnd, span, chamber = 0) {
   if (span && brief.size === "large" && span > Wh + 12) parts[0].w += span - Wh - 12;
   /* castles part 4, slice F (the keep castle): a chamber block `chamber` squares long at the high end, the hall range's whole depth, the
      lord's chamber on the ground, entered from the great hall's high end (the keep's kit `lordchamber`) */
-  if (chamber) parts.unshift({ w: chamber, rows: [[{ purpose: "bedroom", kit: "lordchamber", zone: "private", label: "the lord's chamber, the chamber block at the hall's high end" }, 0, D]] });
+  /* (castles part 4, slice H, ledger L37-2: the keep holds the lord's chamber, so this one is the steward's, at grand the guest chamber) */
+  if (chamber) parts.unshift({ w: chamber, rows: [[{ purpose: "bedroom", kit: "lordchamber", zone: "private", label: `${brief.means === "grand" ? "the guest chamber" : "the steward's chamber"}, the chamber block at the hall's high end` }, 0, D]] });
   const W = parts.reduce((a, q) => a + q.w, 0), made = new Map();
   let x = lowEnd === "e" ? X0 : X0 + W;
   for (const q of parts) { const x0 = lowEnd === "e" ? x : x - q.w; for (const [e, y, h] of q.rows) made.set(e, mk(e, x0, Y0 + y, q.w, h)); x = lowEnd === "e" ? x + q.w : x - q.w; }
@@ -838,9 +843,10 @@ function siteNames(brief) {
 function castleNames(brief) {
   const C = CONDITIONS[brief.condition], parts = (CASTLES[brief.size] ?? CASTLES.small).map(castlePartName);
   const list = `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`, kw = kindWordsOf(brief), words = `${brief.condition === "abandoned" ? "abandoned " : ""}${SIZES[brief.size].toLowerCase()} ${kw}`;
-  /* castles part 2 (slice C): a bigger castle's wall has its towers and its gatehouse */
+  /* castles part 2 (slice C): a bigger castle's wall has its towers and its gatehouse (castles part 4, slice H: a great castle's inner gate tower
+     said after its family, unless humble) */
   const towers = { medium: "four wall towers", large: "six wall towers" }[brief.size];
-  return { name: `${words[0].toUpperCase()}${words.slice(1)}: ${list} inside a curtain wall${towers ? ` with ${towers} and a gatehouse` : ""}${castleFamily(brief) ? `, ${FAMILY_WORDS[castleFamily(brief)]}` : ""}${brief.frames === false ? ", painted one picture a floor" : ""} (layout ${brief.seed})`,
+  return { name: `${words[0].toUpperCase()}${words.slice(1)}: ${list} inside a curtain wall${towers ? ` with ${towers} and a gatehouse` : ""}${castleFamily(brief) ? `, ${FAMILY_WORDS[castleFamily(brief)]}${castleFamily(brief) === "great" && brief.means !== "humble" ? " with an inner gate tower" : ""}` : ""}${brief.frames === false ? ", painted one picture a floor" : ""} (layout ${brief.seed})`,
     kind: `${kw} (${list} in a walled ward with ${towers ? `${towers}, a gatehouse` : "a gate"} and a wall walk)`, condition: C.words };
 }
 

@@ -1590,6 +1590,15 @@ PURPOSES.porter = {
   fill: [{ kind: "barrel", label: "a water barrel", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", once: true }, { kind: "bench", label: "a bench by the wall for those waiting at the gate", w: 1.4, h: 0.5, z: 1.8, color: "#8a5e38", at: "wall", once: true },
     { kind: "crate", label: "a crate of torches and lantern oil", w: 0.8, h: 0.8, z: 2, color: "#8a6a44", once: true }]
 };
+/* castles part 4, slice H: the great castle's inner gate tower's guard room, two or three squares wide beside the passage round its spiral:
+   the gate's keys on a peg by the door, the watch's lantern, a small table and a stool (no cot: the porter sleeps at the main gate) */
+PURPOSES.innergate = {
+  anchor: [{ id: "ig-keys", kind: "pegs", label: "the inner gate's keys hung on a peg by the door, with a horn", at: "hung", w: 1, h: 0.2, z: 5, color: "#4f5a3a", want: { near: ["door", 1.5] } }],
+  groups: [{ id: "ig-lantern", ...SCONCE, label: "the gate watch's lantern hung on an iron bracket on the wall", optional: true },
+    { id: "ig-table", kind: "desk", label: "the gate watch's small table with a candle stub and a dice cup", at: "wall", w: 1, h: 0.7, z: 2.5, color: "#8a5e38" }],
+  storage: [{ id: "ig-stool", kind: "stool", label: "the gate watch's stool", at: "wall", w: 0.5, h: 0.5, z: 1.5, color: "#6e4a2c", want: { near: ["ig-table", 1] } }],
+  fill: [{ kind: "bench", label: "a narrow bench along the wall for the watch", w: 1.2, h: 0.45, z: 1.8, color: "#8a5e38", at: "wall", once: true }, { kind: "barrel", label: "a water barrel", w: 0.7, h: 0.7, z: 3, color: "#6b4a2b", once: true }]
+};
 PURPOSES.gatearms = {
   anchor: [{ id: "ga-rack", kind: "rack", label: "a rack of spare spears and crossbows", at: "wall", w: 1.6, h: 0.5, z: 6, color: "#5b4129", want: { door: "away" } }],
   groups: [],

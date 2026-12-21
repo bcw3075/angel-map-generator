@@ -859,6 +859,34 @@
    "taught": [
     "L34-4"
    ]
+  },
+  {
+   "id": "R-inner-gate-tower",
+   "kind": "K6",
+   "says": "At a great castle of two wards of comfortable or rich means, the inner gate's passage through the cross wall lies inside a building with a room on the storey above it (the inner gate tower); a poor castle keeps the plain arch.",
+   "check": {
+    "by": "critic",
+    "id": "C39"
+   },
+   "params": {
+    "means": [
+     "comfortable",
+     "grand"
+    ]
+   },
+   "level": "fail",
+   "stage": "automated",
+   "applies": {
+    "kinds": [
+     "castle"
+    ],
+    "sizes": [
+     "large"
+    ]
+   },
+   "taught": [
+    "L37-1"
+   ]
   }
  ]
 }

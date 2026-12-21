@@ -10,7 +10,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { placeFromBrief, BUILDINGS } from "../../scripts/brief.mjs";
 import { yardOwners } from "../../scripts/frame.mjs";
-import { castleOnCurtain, hallOrder, castleCourt } from "./castle-rules.mjs";
+import { castleOnCurtain, hallOrder, castleCourt, innerGateTower } from "./castle-rules.mjs";
 
 const ROOT = new URL("../../", import.meta.url).pathname;
 const read = p => JSON.parse(readFileSync(ROOT + p, "utf8"));
@@ -149,7 +149,9 @@ const CHECKS = {
   /* C36 to C38: the court castle (castles part 4, slice D, ledger L34-4; castle-rules.mjs) */
   C36: (place, P) => castleOnCurtain(place, P),
   C37: (place) => hallOrder(place),
-  C38: (place, P) => castleCourt(place, P)
+  C38: (place, P) => castleCourt(place, P),
+  /* C39: the great castle's inner gate tower (castles part 4, slice H, ledger L37-1; castle-rules.mjs) */
+  C39: (place, P) => innerGateTower(place, P)
 };
 const overlapArea = (p, q) => Math.max(0, Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x)) * Math.max(0, Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y));
 const stemTwice = t => { const w = t.toLowerCase().match(/[a-z]+/g) ?? []; for (let i = 1; i < w.length; i++) { const a = w[i - 1], b = w[i]; if (a.length > 3 && b.length > 3 && (a.startsWith(b.slice(0, 4)) && b.startsWith(a.slice(0, 4)))) return true; } return false; };

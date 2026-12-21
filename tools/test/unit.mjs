@@ -27,7 +27,7 @@ import { copyTransform, laidOf } from "../../scripts/frame.mjs";
 import { yardOwners, laySharp, layOf, layAlpha, layOver, LAY_IN, LAY_SIGMA, SOLID_IN, SOLID_A, CLEAR_A, CUT_PAD, CUT_BLUR, FACE_SOLID, FRAME_REACH } from "../../scripts/frame.mjs";
 import { stairRegions } from "../../scripts/writer.mjs";
 import { briefs as idBriefs, hashOf as idHash, wardOf as idWard } from "../review/baseline.mjs";
-import { castleOnCurtain, hallOrder, castleCourt } from "../critic/castle-rules.mjs";
+import { castleOnCurtain, hallOrder, castleCourt, innerGateTower } from "../critic/castle-rules.mjs";
 import { retryArgs, pending, stale, joinFrame } from "../../scripts/paint.mjs";
 import { CASES, CASE_IDS, benchPlace, resolveCase, caseAsk, askText, promptHash, summarise, score, lookKinds, ledgerLine, stableJson, sameModel, verdictWords } from "../../scripts/bench.mjs";
 import { requestPaint } from "../../scripts/writer.mjs";
@@ -3549,7 +3549,7 @@ t("cs-49 (castles part 4, slice F) the keep castle: in the 72 medium castles see
   const bad = { ...p, floors: [{ ...p.floors[0], pieces: [...p.floors[0].pieces, { id: "yard-ward-x", kind: "barrel", x: K.x + 1, y: K.y + K.h + 1, w: 0.7, h: 0.7 }] }, ...p.floors.slice(1)] };
   assert.ok(castleCourt(bad).some(o => /lane/.test(o.said)), "a thing in the keep's lane fails R-castle-court");
 });
-t("cs-50 (castles part 4, slice G) the great castle of two wards: in the 72 great castles (every means and condition, seeds 1 to 8) the name says so, both mirrors; the cross wall curtain to curtain, two squares thick, solid on the ground and the first storey, beside the mid-wall towers, with one inner gate two squares wide on the main gate's line (two leaves on its outer face, an arch on its inner); every building of each ward against the curtain or the cross wall; the hall range wall to wall in the inner ward (keep, great hall, pantry, kitchen in one row); the muster ground in the outer ward between the gates, clear; the drill yard in the outer ward; exactly one well (in the inner ward), one privy (in the outer), one cart; a garrison of 16 or more at two a bunk; every room reached through the inner gate; the inner ward 34 to 42 wide and 22 to 30 deep, the outer 22 to 28 deep; R-castle-on-curtain, R-hall-order and R-castle-court pass", () => {
+t("cs-50 (castles part 4, slice G) the great castle of two wards: in the 72 great castles (every means and condition, seeds 1 to 8) the name says so, both mirrors; the cross wall curtain to curtain, two squares thick, solid on the ground and the first storey, beside the mid-wall towers, with one inner gate two squares wide on the main gate's line (two leaves on its outer face, an arch on its inner), at comfortable and grand through a gate tower of two storeys standing on the cross wall and three squares proud of it into the outer ward (slice H; humble the plain arch); every building of each ward against the curtain or the cross wall; the hall range wall to wall in the inner ward (keep, great hall, pantry, kitchen in one row); the muster ground in the outer ward between the gates, clear; the drill yard in the outer ward; exactly one well (in the inner ward), one privy (in the outer), one cart; a garrison of 16 or more at two a bunk; every room reached through the inner gate; the inner ward 34 to 42 wide and 22 to 30 deep, the outer 22 to 28 deep; R-castle-on-curtain, R-hall-order and R-castle-court pass", () => {
   const mirrors = new Set(), sizes = new Set();
   for (const { tag, p, size, brief } of BIGS().filter(c => c.size === "large")) {
     const g = p.floors[0], up = p.floors.find(f => f.id === "upper"), I = p.castle.inner, X = p.castle.cross, W = p.castle.wards, G = p.castle.gate;
@@ -3559,8 +3559,18 @@ t("cs-50 (castles part 4, slice G) the great castle of two wards: in the 72 grea
     assert.ok(X && X.x === I.x && X.w === I.w && X.h === CURTAIN_T && X.gate === G.x, `${tag}: the cross wall curtain to curtain on the gate's line`);
     assert.ok(W.inner.y === I.y && W.inner.h === X.y - I.y && W.outer.y === X.y + X.h && W.outer.y + W.outer.h === I.y + I.h, `${tag}: the wards either side of it`);
     const solidAt = (f, x, y) => f.rooms.some(r => r.solid && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
-    for (let x = X.x; x < X.x + X.w; x++) for (let y = X.y; y < X.y + X.h; y++) { assert.equal(solidAt(g, x + 0.5, y + 0.5), x < X.gate || x >= X.gate + 2, `${tag}: the cross wall at ${x},${y}`); assert.ok(solidAt(up, x + 0.5, y + 0.5), `${tag}: the cross wall upstairs`); }
-    const leaves = g.openings.filter(o => o.pair === "inner-gate"); assert.equal(leaves.length, 2, tag); assert.ok(leaves.every(o => o.a[1] === X.y + X.h && o.b[1] === X.y + X.h), `${tag}: the leaves on the outer face`);
+    /* (castles part 4, slice H: at comfortable and grand the inner gate is a gate tower standing on the cross wall and proud of its outer
+       face, two storeys, the cross wall stopping at its flanks; humble keeps the arch) */
+    const XT = X.tower, gt = p.buildings.find(b => b.id === "gatehouse-inner"), inT = (x, y) => !!XT && x >= XT.x && x < XT.x + XT.w && y >= XT.y && y < XT.y + XT.h;
+    assert.equal(!!gt, brief.means !== "humble", `${tag}: the inner gate tower at ${brief.means}`); assert.equal(!!XT, !!gt, tag);
+    if (gt) { assert.deepEqual(gt.box, XT, tag); assert.deepEqual(gt.floors, ["ground", "upper"], `${tag}: two storeys`);
+      assert.ok(XT.y === X.y && XT.h === X.h + 3 && XT.x < X.gate && XT.x + XT.w > X.gate + 2 && XT.w >= 5 && XT.w <= 7, `${tag}: the gate tower on the cross wall, proud into the outer ward`);
+      assert.ok(up.rooms.some(r => r.bld === gt.id && r.x <= X.gate && r.x + r.w >= X.gate + 2 && r.y <= X.y && r.y + r.h >= XT.y + XT.h), `${tag}: the guard chamber over the passage`);
+      const pass = g.rooms.find(r => r.bld === gt.id && r.purpose === "gate"); assert.ok(pass && pass.x === X.gate && pass.w === 2 && pass.y === XT.y && pass.h === XT.h, `${tag}: the passage through its middle`);
+      assert.equal(g.openings.some(o => o.kind === "portcullis" && o.bld === gt.id), brief.means === "grand", `${tag}: a portcullis at grand`);
+      assert.equal(p.floors.flatMap(f => f.pieces).filter(q => q.bld === gt.id && q.spiral).length, 2, `${tag}: its spiral`); }
+    for (let x = X.x; x < X.x + X.w; x++) for (let y = X.y; y < X.y + X.h; y++) { if (inT(x, y)) continue; assert.equal(solidAt(g, x + 0.5, y + 0.5), x < X.gate || x >= X.gate + 2, `${tag}: the cross wall at ${x},${y}`); assert.ok(solidAt(up, x + 0.5, y + 0.5), `${tag}: the cross wall upstairs`); }
+    const yL = XT ? XT.y + XT.h : X.y + X.h, leaves = g.openings.filter(o => /(^|-)inner-gate$/.test(o.pair ?? "")); assert.equal(leaves.length, 2, `${tag}: two leaves`); assert.ok(leaves.every(o => o.a[1] === yL && o.b[1] === yL), `${tag}: the leaves on the outer face`);
     assert.ok(g.openings.some(o => o.kind === "gap" && o.a[1] === X.y && o.a[0] === X.gate && o.b[0] === X.gate + 2), `${tag}: the inner arch`);
     for (const t of p.castle.towers.filter(t => /^tower-[we]$/.test(t.id))) assert.equal(t.y, X.y + X.h, `${tag}: ${t.id} beside the cross wall`);
     /* every building against a wall of its ward */
@@ -3586,6 +3596,16 @@ t("cs-50 (castles part 4, slice G) the great castle of two wards: in the 72 grea
   }
   assert.deepEqual([...mirrors].sort(), ["e", "w"]);
   console.log(`  great castles: ${[...sizes].join(", ")}`);
+});
+t("cs-51 (castles part 4, slice H, ledger L37-1) R-inner-gate-tower: in the 72 great castles the inner gate's passage lies inside a building with a room on the first storey over it at comfortable and grand (48 castles), the rule asks nothing of a humble one (24, the plain arch) nor of a medium castle; a great castle whose gate tower lost its first storey fails it; the gate tower's guard room and guard chamber are reached, and its door opens off the passage", () => {
+  let n = 0;
+  for (const { tag, p, brief } of BIGS()) { const r = innerGateTower(p); assert.deepEqual(r, [], `${tag}: ${r[0]?.said}`); if (brief.size !== "large" || brief.means === "humble") continue; n++;
+    const gt = p.buildings.find(b => b.id === "gatehouse-inner"), g = p.floors[0], guard = g.rooms.find(r => r.bld === gt.id && r.kit === "innergate"), pass = g.rooms.find(r => r.bld === gt.id && r.purpose === "gate");
+    const d = g.openings.find(o => o.kind === "door" && o.bld === gt.id && !o.pair); assert.ok(guard && d && d.a[0] === d.b[0] && (d.a[0] === pass.x || d.a[0] === pass.x + pass.w), `${tag}: the guard room's door off the passage`); }
+  assert.equal(n, 48);
+  const p = BIGS().find(c => c.tag === "large comfortable kept 1").p, bad = { ...p, floors: p.floors.map(f => f.id === "upper" ? { ...f, rooms: f.rooms.filter(r => r.bld !== "gatehouse-inner") } : f) };
+  assert.ok(innerGateTower(bad).length === 1 && /no room/.test(innerGateTower(bad)[0].said), "a gate tower with no first storey fails");
+  const bare = { ...p, buildings: p.buildings.filter(b => b.id !== "gatehouse-inner") }; assert.ok(/under no building/.test(innerGateTower(bare)[0]?.said ?? ""), "a bare arch fails at comfortable");
 });
 t("fr-6 (castles part 3, run 3, ledger L28-2) the join's lay, read by the one-owner rule from the join's own numbers: the sharp rectangle LAY_IN inside each blended side (outside on the map's edge), half on the sharp edge, solid SOLID_IN in, clear at the frame's edge and nothing past it; a castle building's line a blur inside the curtain's face; a cut leaves its piece clear; the first paid fort (humble, kept, layout 1): the trough the stable's and solid, the privy clear of every frame; a piece set across two frames goes to the ground, is left out of both frames' views and cut out of each lay that reaches it", () => {
   const P = { cols: 40, rows: 30 }, R = { x: 10, y: 5, w: 12, h: 10, m: 2 }, sh = laySharp(P, R);

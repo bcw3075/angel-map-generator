@@ -91,3 +91,16 @@ export function castleCourt(place, P0 = { min: 0.25, max: 2 / 3, lane: 3 }) {
     if (fo < (P.outer ?? 0.5) - 1e-9) lane.push({ value: +fo.toFixed(3), said: `the outer ward's open ground is ${(fo * 100).toFixed(0)}% of it (at least ${((P.outer ?? 0.5) * 100).toFixed(0)}%)` }); }
   return [...lane, ...(f < P.min - 1e-9 || f > P.max + 1e-9 ? [{ value: +f.toFixed(3), said: `the open court is ${(f * 100).toFixed(0)}% of the ground inside the curtain (${(P.min * 100).toFixed(0)}% to ${(P.max * 100).toFixed(0)}%)` }] : [])];
 }
+
+/** C39, R-inner-gate-tower (castles part 4, slice H, ledger L37-1: a gate through a defended wall has a tower over it): at a great castle
+    of two wards of comfortable or grand means, every square of the inner gate's passage through the cross wall lies inside one building
+    that has a room on the first storey over it. */
+export function innerGateTower(place, P = { means: ["comfortable", "grand"] }) {
+  const X = place.castle?.cross; if (!X || !place.castle.wards || !(P.means ?? ["comfortable", "grand"]).includes(place.brief?.means)) return [];
+  const up = place.floors.find(f => f.id === "upper"), out = [];
+  for (let y = X.y; y < X.y + X.h; y++) for (let x = X.gate; x < X.gate + 2; x++) { const c = [x + 0.5, y + 0.5];
+    const b = place.buildings.find(b => inRect(c, b.box) && b.floors?.includes("upper"));
+    if (!b) { out.push({ value: 0, said: `the inner gate's passage at ${x},${y} is under no building with a storey above it` }); continue; }
+    if (!(up?.rooms ?? []).some(r => r.bld === b.id && !r.solid && inRect(c, r))) out.push({ value: 0, said: `the inner gate's passage at ${x},${y} has no room of the ${b.id} over it` }); }
+  return out.length ? [{ value: 0, said: out[0].said + (out.length > 1 ? ` (and ${out.length - 1} more squares)` : "") }] : [];
+}
