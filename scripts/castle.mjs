@@ -1338,7 +1338,7 @@ function innerGateShell(IG, gx, mirror, brief) {
   const S = { x: G.x + G.w - SPIRAL, y: yS - SPIRAL, face: "n" }, sp = new Set(spiralSquares(S).map(p => k2c(...p))), state = brief.gate ?? "shut";
   const room = (id, purpose, kit, zone, label, R, floor = "stone") => ({ id, purpose, ...(kit ? { kit } : {}), zone, label, ...R, floor });
   const g = lvl("ground", 0, [{ id: "flank", purpose: "wallstone", zone: "wall", solid: true, label: "the solid stone of the inner gate tower's flank", x: IG.x, y: IG.y, w: 1, h: IG.h, floor: "walltop" },
-    room("passage", "gate", null, "public", "the inner gate's passage through the gate tower, its vault dark overhead", { x: px, y: IG.y, w: 2, h: IG.h }), room("guard", "gatenook", "innergate", "public", "the inner gate's guard room", G)],
+    room("passage", "gate", null, "public", "the inner gate's passage through the gate tower, its vault dark overhead", { x: px, y: IG.y, w: 2, h: IG.h }), room("guard", "gatenook", "innergate", "service", "the inner gate's guard room", G)],
     [...sides(IG, "outer"), { a: [px, IG.y], b: [px, yS], kind: "outer" }, { a: [px + 2, IG.y], b: [px + 2, yS], kind: "outer" }, ...(brief.means === "grand" ? [{ a: [px, yS - 1], b: [px + 2, yS - 1], kind: "inner" }] : [])],
     [...[0, 1].map(k => ({ kind: "door", a: [px + k, yS], b: [px + k + 1, yS], pair: "inner-gate", label: "the inner gate's leaves, at the gate tower's outer face", leaf: st.leaf, stats: { ...st.gate }, ...(state === "open" ? { open: true } : {}) })),
       { kind: "gap", a: [px, IG.y], b: [px + 2, IG.y], label: "the inner gate tower's arch, open to the inner ward" },

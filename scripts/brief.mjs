@@ -56,7 +56,7 @@ export const ROOMS = {
   lodge:        { zone: "public", floor: "stone", windows: 0, long: 2, label: "the porter's lodge" },
   /* castles part 4, slice H: the great castle's inner gate tower: its guard room two or three squares wide beside the passage, round its
      spiral, and the one-square solid flank on the passage's other side */
-  gatenook:     { zone: "public", floor: "stone", windows: 0, long: 3, small: true, label: "the inner gate's guard room" },
+  gatenook:     { zone: "service", floor: "stone", windows: 0, long: 3, small: true, label: "the inner gate's guard room" },
   wallstone:    { zone: "wall", floor: "walltop", windows: 0, long: 99, small: true, label: "solid stone" },
   winchroom:    { zone: "public", floor: "stone", windows: 0, long: 2.5, label: "the winch room" },
   gateplatform: { zone: "wall", floor: "stone", windows: 0, long: 99, small: true, label: "the gatehouse's fighting platform" },

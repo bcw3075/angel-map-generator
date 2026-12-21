@@ -443,7 +443,8 @@ t("br-3 rooms by purpose: zones, doors by privacy, the back door, windows on out
       /* (castles part 2, slice B: in a castle each room keeps its own building's rules: the great hall's way in is the screens passage) */
       const def = p.castle ? ({ ...BKINDS, ...BHIDDEN })[p.buildings.find(x => x.id === r.bld)?.type] ?? {} : BKINDS[b.kind];
       /* (slice C: a wall tower's or the gatehouse's room is entered from the ward by a plain door; the gate's leaves are the gatehouse's front) */
-      if (r.zone === "public" && !def.entry) assert.ok(BWORKS[p.buildings?.find(x => x.id === r.bld)?.type] ? out.length > 0 || r.purpose === "gate" : out.some(o => o.front), `${tag}: ${r.label} has its own way in`);
+      /* (castles part 4, slice G: the great castle's plain inner gate is an arch in the cross wall, no building's room: its leaves and its open end are its way through) */
+      if (r.zone === "public" && !def.entry && !(p.castle && !r.bld && r.purpose === "gate")) assert.ok(BWORKS[p.buildings?.find(x => x.id === r.bld)?.type] ? out.length > 0 || r.purpose === "gate" : out.some(o => o.front), `${tag}: ${r.label} has its own way in`);
       /* 0.8.0 (Fable review 1): a kind with one way in (inn, manor, temple, tower) has its front door on that room only */
       const entry = BKINDS[b.kind].entry, entryId = entry && (typeof entry === "string" ? entry : entry[b.size]);
       if (entryId && (!p.buildings || r.bld === p.buildings[0].id)) assert.equal(out.filter(o => o.front).length > 0, r.purpose === entryId, `${tag}: only the ${entryId} has a front door (${r.label})`);
@@ -2572,9 +2573,9 @@ t("rs-4 a resend keeps the mode; the bridge is never handed a stored or practice
 /* each case's prompt and look hashed (SHA-256, first 16 hex) from the real requestPaint on a scene laid out as a painted build, and the
    stairs' words as requestStairs composed them, BEFORE the composer (writer.mjs `askWords`, stairs.mjs `stairsWords`) was taken out of them:
    the refactor must leave every byte as it was. From now on pb-gate guards them. (Castles part 3, run 3, ledger L28-2: fort-stable's frame
-   grows round its trough, so its words' positions moved: re-pinned, with a waiver in tools/bench/waivers.json.) */
+   grows round its trough, so its words' positions moved: re-pinned, with a waiver in tools/bench/waivers.json. Castles part 3, run 5: the fort keep's frame takes in the ward's garden beds and water butt beside it, so its frame grew and its positions moved: re-pinned, with a waiver.) */
 const PINNED = { "smithy-ground": ["ddc7f8c8a628a3ee", "fc442c0ff712aba1"], "house-upper": ["9e6482fa6d68c8f8", "af0ca6bf075f1d55"], "house-stairs": ["747cc868e2637ae0", null], "farm-ground": ["6478c804dbbf3a5d", null],
-  "fort-keep": ["513d4d3f4de7534f", "8bc5eeda2830fa6b"], "fort-stable": ["ed85c5c9bcbad96b", "bfb697895e6fb6f1"], "fort-guardroom": ["3e956f736b128d8f", "5d75b48c7d961d4c"], "crypt": ["f9e78afdb3728fa5", "543a5d5136090c98"], "inn-roof": ["abff3083b3e62ea4", null] };
+  "fort-keep": ["93a7f02d30d35430", "f0d0ef676957c669"], "fort-stable": ["ed85c5c9bcbad96b", "bfb697895e6fb6f1"], "fort-guardroom": ["3e956f736b128d8f", "5d75b48c7d961d4c"], "crypt": ["f9e78afdb3728fa5", "543a5d5136090c98"], "inn-roof": ["abff3083b3e62ea4", null] };
 const benchAsks = (() => { const m = new Map(); return id => { if (!m.has(id)) { const c = CASES.find(x => x.id === id), place = benchPlace(c.brief); m.set(id, { c, place, a: caseAsk(place, c) }); } return m.get(id); }; })();
 await ta("pb-1 all nine cases resolve on today's code and compose an ask: a look exactly for the checked asks, none for the ground, a roof or a flight", async () => {
   assert.equal(CASES.length, 9); assert.equal(new Set(CASE_IDS).size, 9);
