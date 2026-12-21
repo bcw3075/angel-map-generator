@@ -20,6 +20,7 @@ The draft painter: a third painter beside Paid and Practice, free and painted on
 - **0.9.1:** how the PC's painter stands is kept in the world setting `draftSeen` (`{ state, round, at }`), written by `api.paint.draft.seen` on the bridge's page only when the state or the round changed (the bridge says it at most once a minute; a write a minute would touch every client), so every GM page reads it for the dialog.
 
 ## How it works
+- A paid or practice painting laid over a draft's on the same floor clears the floor's draft marks (`checkOver`, store.mjs): a scene update merges objects, so without it the floor's check kept `draft` and still read as a draft (found live on test build 1: a paid ask after a draft left `check.draft` behind).
 - `sendAsk` (store.mjs), for a draft: refuses a round 2, a fix, a second try or a benchmark's fix case; sets `paintModel` to `DRAFT_MODEL`, forces `batch` off and `way` plain; deletes `look`, `lookSrc`, `batch`, `contain`, `mask` (`wouldLook` marks an ask a paid one would have looked at, for the benchmark); sets `draft` (`askFacts`: the scene's place flag, the ask's floor, part, frame `fi` or flight, through frame.mjs `draftFacts`), `draftRound` (the `round` of `draftSeen`, or null) and, when the world's `draftWaitS` is 1 to 3600, `draftWaitS`. Its key (`askKey`, `draftKey`) adds the round; it reads and keeps the draft sidecars (`storeKind`).
 - `pending` withholds drafts while `draftKnown()` is false (`expireAsks` then words the expiry so); otherwise it hands the bridge a draft ask's `draft`, `model: "local-klein"` and its `draftWaitS` when set, and never a look, a batch or a mask. `staleAfter` gives a draft 45 minutes, or its `draftWaitS` and 12 minutes more when that is longer; a withheld one 15 (`stale` passes `known: draftKnown()`).
 - `answer` (paint.mjs) runs a draft's result through `draftResult`: any look is dropped; a painted one not by `DRAFT_MODEL` at no cost (and no store hit) is `draftPaid` with its own model, cost and costFrom (`noticePaint` warns, permanent: `draftPaidWords`); a free painted one keeps `draft: { round }` (a number, a short string, or `{ again: true }`) and `costFrom: "draft"`, cost 0; `failed` with `draft.away` becomes the stand-in (the ask's `src` without its `?v=`, model "stand-in (the photograph itself)", `standIn: { why, state }`), laid and checked as practice's photograph is; any other failure is as it came.
@@ -89,9 +90,11 @@ So a script that must be paid passes `practice: false` (nothing of draft); one t
 - (dp-u13) {unit} L3: `expireAsks` words a known draft's expiry (the bridge's draft painter, the helper on the owner's PC, nothing paid); withheld and paid as before.
 - (dp-u14) {unit} L6: `draftPicture` over the paint flag (any floor, raw answer), a draft-checked floor, practice and paid.
 - (dp-u15) {unit} L5: a benchmark stand-in sample out of `summarise`, `score` and `ledgerLine`, counted as `standIns`.
+- (dp-u16) {unit} A paid check written over a draft's clears `draft`, `standIn` and `draftPaid`; any other check is written as it is.
 - (dp-u9) {unit} `staleAfter`: a draft 45 minutes at least, or its `draftWaitS` and 12 minutes more; withheld 15; paid, batch, masked and practice as before. dp-u3 checks a sent draft's is 45 minutes.
 
 ## Traps
+- Check ids are shared by every feature doc: `dr-` is the doors', so these are `dp-`.
 - A draft's key carries the round seen when the ask was SENT; the painting's own round comes back in the answer. They differ when the PC's painter moves on mid-build: that painting is shown but not stored (`draftStorable`), never stored under the old round's key.
 - The bridge's look is refused for a draft, and a look is paid: nothing may ever put `look` on a draft ask, and `requestLook` refuses a draft floor (it reads the paint flag and the floor's check, not the picture).
 - A stand-in is the photograph: storing it would answer a later draft with no painting at all, so it is never stored.

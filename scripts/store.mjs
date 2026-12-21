@@ -254,6 +254,14 @@ export function entryOf(p, at = Date.now()) {
    (and the painter's state, `standInState`); neither is paid, and neither field is there until one is counted */
 /* independent review (M1): a draft ask a paid painter answered (`draftPaid`) is paid: counted with the paid ones, its dollars too, and
    named (`draftPaid`) so the build's words say so */
+/** 0.9.1 (live test build 1): a floor's check as it is written over the one kept (`was`): a scene update merges objects, so a paid or practice
+    painting laid over a draft's would keep the old check's `draft`, `standIn` and `draftPaid`, and the floor would still read as a draft
+    (its words, and the look refused). The marks the new check doesn't carry are written as null; a check over one with no such marks is
+    the check itself, unchanged. Pure. */
+export function checkOver(was, check) {
+  const gone = ["draft", "standIn", "draftPaid"].filter(k => was?.[k] != null && check?.[k] == null);
+  return gone.length ? { ...check, ...Object.fromEntries(gone.map(k => [k, null])) } : check;
+}
 export const freeDraft = p => !!(p?.draftMode && !p.practice && !p.draftPaid);
 export function tallyAdd(t, p) {
   const o = { paid: 0, reused: 0, practice: 0, looks: 0, dollars: 0, ...(t ?? {}) }, paid = !p.reused && !p.practice && !freeDraft(p);

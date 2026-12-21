@@ -47,7 +47,7 @@ import { afterStairs } from "../../scripts/stairs.mjs";
 import { askKey, maskFields } from "../../scripts/store.mjs";
 import { draftFacts, draftFloor, DRAFT_FLOORS } from "../../scripts/frame.mjs";
 import { answer as paintAnswer, draftResult, draftPaidWords, draftPicture, expireAsks } from "../../scripts/paint.mjs";
-import { freeDraft } from "../../scripts/store.mjs";
+import { freeDraft, checkOver } from "../../scripts/store.mjs";
 import { DRAFT_MODEL, storeKind, draftKey, draftStorable, sendAsk, askFacts, staleAfter, draftSeenSet, draftSeenNow, draftSeenOf, draftChanged, draftWords, storeIdle, tallyOf } from "../../scripts/store.mjs";
 import { fixJobs, recordWantsFix, fixNumbers, fixSummary, fixWords } from "../../scripts/bench.mjs";
 
@@ -4031,6 +4031,16 @@ await ta("dp-u13 expireAsks: a draft a draft-painting bridge knew about but neve
       else assert.match(writes[0][1], /^No bridge that paints drafts/);
     }
   } finally { globalThis.game = was; }
+});
+t("dp-u16 a paid check written over a draft's clears the draft's marks, and any other check is written as it is", () => {
+  const paid = { round: 2, runs: 0, kept: "this" };
+  assert.deepEqual(checkOver({ draft: { round: 7 }, runs: 3 }, paid), { ...paid, draft: null });
+  assert.deepEqual(checkOver({ draft: { round: null }, standIn: { state: "away" }, draftPaid: { model: "x" } }, paid), { ...paid, draft: null, standIn: null, draftPaid: null });
+  assert.equal(checkOver({ runs: 4 }, paid), paid);
+  assert.equal(checkOver(undefined, paid), paid);
+  const draft = { draft: { round: 8 }, runs: 1 };
+  assert.equal(checkOver({ draft: { round: 7 } }, draft), draft);
+  assert.deepEqual(checkOver({ draft: { round: 7 }, standIn: { state: "away" } }, draft), { ...draft, standIn: null });
 });
 t("dp-u14 a look is refused for any picture a draft's anywhere on the scene: the paint flag's (any floor, its raw answer) or a floor whose check is a draft's", () => {
   const st = { floors: { ground: { painted: "w/g.png", check: { draft: { round: 7 }, path: "w/g.png" } }, upper: { painted: "w/u.png", check: { round: 1 } } } };

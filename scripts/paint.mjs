@@ -11,7 +11,7 @@ import { requestStairs, afterStairs, layBest, layPhoto, TRIES, spillWords } from
 import { framed, matchTone, roofHome, copyTransform, sheetRoofs, laySharp, LAY_SIGMA, LAY_IN, LAID_BLUR, CUT_PAD, CUT_BLUR } from "./frame.mjs";
 import { layRoofs, swatchPlace, sheetFor, sheetOfPlace } from "./roofsheet.mjs";
 import { YARD } from "./brief.mjs";
-import { modeOf, forBridge, recordDone, tallyOf, tallyWords, answerLeftover, staleAfter, tallyCopies, tallySheet, DRAFT_MODEL, roundOf, DRAFT_STATES, draftSeenNow } from "./store.mjs";
+import { checkOver, modeOf, forBridge, recordDone, tallyOf, tallyWords, answerLeftover, staleAfter, tallyCopies, tallySheet, DRAFT_MODEL, roundOf, DRAFT_STATES, draftSeenNow } from "./store.mjs";
 import { containAnswer, lookOfHeld, MASK_MODEL } from "./mask.mjs";
 import { loadCropped, judgePixels, needsRepaint, fixSpots, LIMITS, judgeLook, lookSpots, countPrompt, changedPieces, CHANGE } from "./check.mjs";
 
@@ -454,7 +454,7 @@ export async function afterPaint(scene) {
       } catch (e) { check.repaintFailed = String(e.message).slice(0, 200); }
     }
     /* 0.8.2: a copy on the floor too, since a building's stairs ask replaces the paint flag whole and its check went with it (live, the smithy) */
-    await scene.update({ [`flags.${ID}.paint.check`]: check, [`flags.${ID}.${FLAG}.floors.${p.floor}.check`]: check, [`flags.${ID}.${FLAG}.floors.${p.floor}.painted`]: joined?.path ?? keep, ...(fr ? { [`flags.${ID}.${FLAG}.floors.${p.floor}.frame.painted`]: keep, [`flags.${ID}.${FLAG}.floors.${p.floor}.frame.base`]: joined?.path ?? fr.surround ?? null } : {}) });
+    await scene.update({ [`flags.${ID}.paint.check`]: check, [`flags.${ID}.${FLAG}.floors.${p.floor}.check`]: checkOver(st?.floors?.[p.floor]?.check, check), [`flags.${ID}.${FLAG}.floors.${p.floor}.painted`]: joined?.path ?? keep, ...(fr ? { [`flags.${ID}.${FLAG}.floors.${p.floor}.frame.painted`]: keep, [`flags.${ID}.${FLAG}.floors.${p.floor}.frame.base`]: joined?.path ?? fr.surround ?? null } : {}) });
     /* castles part 3: the copies of a tower set laid with the master's kept painting, in the scene's tally (no ask, no cost) */
     if (check.copies) tallyCopies(scene, check.copies);
     /* castles part 3, run 2: and the roofs laid from the roof sheet (no ask, no cost) */
