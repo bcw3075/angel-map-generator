@@ -2,7 +2,7 @@
 
 Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow is in README.md.
 
-360 findings, 42 rules (21 checked by the critic, 11 by a unit test, 10 by eye), 0 exceptions.
+366 findings, 42 rules (21 checked by the critic, 11 by a unit test, 10 by eye), 0 exceptions.
 
 ## Kinds of mistake
 
@@ -13,9 +13,9 @@ Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow
 | K3 | 36 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
 | K4 | 7 | Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts. |
 | K5 | 50 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
-| K6 | 7 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
+| K6 | 9 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
 | K7 | 55 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
-| K8 | 29 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
+| K8 | 33 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
 | K9 | 11 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
 | K10 | 85 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
 | K11 | 30 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
@@ -241,3 +241,9 @@ Per case its latest line and the one before it, so a change shows (tools/ledger/
 - L37-2 (K8, accepted): Castle (slice F, medium keep castle): two rooms are named the lord's chamber (the keep's and the hall range's chamber block); the hall range's reads as the steward's chamber (the guest chamber at rich means).
 - L37-3 (K8, deferred): Castle (slice G, large): the cross wall's top says it has no walk on it but is drawn like a walk; left as is in slice H (no walk is built).
 - L38-1 (K9, accepted): Castle (part 4, medium and large; the gate, the critic ratchet): the critic plain run exits 1, R-sleep-window 24 against a baseline of 3: since part 4 the keep stands blind on its curtain faces and its party wall with the hall range, and it
+- L39-1 (K6, accepted): Castle (part 4, large, two wards): the drill yard's ground (the 12-square lane and the 2 squares where the archers stand) runs into the inner gate: at comfortable and grand it overlaps the inner gate tower's solid flank, at humble it ends i
+- L39-2 (K8, accepted): Castle (part 4, medium): the castleFamily comment, castle.md and cs-48's title say each seed pair has both mirrors; the court family still takes its mirror from the random draw.
+- L39-3 (K6, accepted): Castle (part 4, medium keep castle): the free-standing keep is built blind on n, w and e as if in a curtain corner though it has open court all round; its windows and fires all end on the south face and keepLights labels slits over a walk t
+- L39-4 (K8, accepted): Castle (part 4): the dressWard docstring promises a second garden plot at grand for a big castle; the two-ward branch has one.
+- L39-5 (K8, accepted): Castle (part 4, medium): two comments put the wall stair's foot on the keep's side of the gatehouse; the code puts it on the side away from the keep and the barracks.
+- L39-6 (K8, accepted): Castle (part 4, medium keep castle): the hall range's chamber label (the chamber block at the hall's high end) ends up inside door labels.
