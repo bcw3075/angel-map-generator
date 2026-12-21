@@ -17,7 +17,8 @@
    its owner's colour (white: the ground painting) with "kind: owner", red and "NOT WHOLE" where the one-owner rule breaks; and
    <out>/owners/<floor>.txt, frame.mjs `yardOwners` for the level.
    Builder detail, slice 1: `--plain` writes each <out>/<floor>.png as the bare photograph, with nothing drawn over it and no level laid
-   under it: what the painter sees. */
+   under it: what the painter sees. Slice 2: `--ppsq=N` photographs at N pixels a square (about 70 to 100 is the painting's own scale), for
+   close-ups. */
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -49,7 +50,7 @@ function dump(place, f) {
   return L.join("\n") + "\n";
 }
 
-const place = placeFromBrief(brief), ppsq = Math.max(16, Math.floor(1600 / Math.max(place.cols, place.rows)));
+const place = placeFromBrief(brief), ppsq = +(opts.find(o => o.startsWith("--ppsq="))?.slice(7) ?? 0) || Math.max(16, Math.floor(1600 / Math.max(place.cols, place.rows)));
 const overlays = place.floors.map(f => ({ id: f.id,
   segs: segments(f).map(s => ({ a: s.a, b: s.b, type: s.type, kind: s.kind, locked: !!s.opening?.locked, bars: !!s.opening?.bars, open: !!s.opening?.open })),
   rooms: f.rooms.map(r => ({ x: r.x, y: r.y, w: r.w, h: r.h, label: r.label, solid: !!r.solid })),

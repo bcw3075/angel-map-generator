@@ -38,6 +38,247 @@ function floorTexture(kind, seed, doc) {
 
 /* ---------- the pieces' tops: each drawn so it reads as what it is from straight above ---------- */
 const shade = (hex, f) => { const c = new T.Color(hex); c.multiplyScalar(f); return `#${c.getHexString()}`; };
+
+/* ---------- builder detail, slice 2: a piece shows what its label says ---------- */
+/* The furnishing writes what a piece holds into its label ("a rack of spears and halberds"); the painter follows the photograph, so these
+   words pick what is drawn on it: [the kinds a word is drawn on, the words, the goods]. */
+const GOODS = [["rack", /halberd/, "halberd"], ["rack", /spear|pike/, "spear"], ["rack", /crossbow/, "crossbow"], ["rack", /sword/, "sword"], ["rack pegs", /shield/, "shield"],
+  ["rack", /saddle/, "saddle"], ["rack pegs", /bridle|harness|halter|tack|leash|collar|strap/, "strap"], ["rack", /tongs|hammer/, "smith"],
+  ["rack", /broom|rake|spade|hoe|scythe|fork|\baxe|\bsaw\b|\bbills?\b|pick|peel|cog/, "tool"], ["rack", /wine|bottle/, "bottle"], ["rack pegs", /herb|hops|onion/, "herbs"],
+  ["rack", /scale|chain/, "scale"], ["rack woodbox", /bedstead|timber|plank|ladder/, "planks"], ["woodbox", /shaft/, "shafts"],
+  ["shelves table desk", /book|scroll|ledger|\blog\b|tally|\bmaps?\b|paper/, "book"], ["shelves", /cheese/, "cheese"], ["shelves", /bread|loaves/, "loaf"],
+  ["shelves pegs", /meat|\bhams?\b/, "meat"], ["shelves", /apple|pear/, "apple"], ["shelves", /crock|jar|preserve|kitchen/, "jar"],
+  ["shelves", /pewter|plate|china|jug|cup|flagon|dresser|cabinet/, "plate"], ["shelves", /sheet|blanket|linen/, "linen"], ["shelves pegs", /candle|incense|sconce|votive|\blamps?\b/, "candle"],
+  ["shelves", /goods|storeroom/, "box"], ["pegs", /cloak|coat|dress|apron|smock|\bcaps?\b|belt/, "cloak"], ["pegs", /mail/, "mail"], ["pegs", /\bkeys?\b/, "key"],
+  ["pegs", /lantern/, "lantern"], ["pegs", /tapestry|hanging|banner|painting/, "hanging"], ["pegs", /\bhorn\b/, "horn"], ["statue", /stand|armour|mail|helm/, "armour"]];
+/** What piece `p` holds by its label: `what` its goods in the label's order, `state` full, old (spoiled, rusted, dusty), empty or wreck, and
+    `left` how many an empty one still holds ("one rotted cloak still hanging"). The texture and the meshes both read it. */
+export function goodsOf(p) {
+  const L = String(p.label ?? "").toLowerCase(), found = GOODS.filter(([k, re]) => k.split(" ").includes(p.kind) && re.test(L));
+  const state = /wreck|broken/.test(L) ? "wreck" : /\bempty\b|once held|\bbare\b|long gone|nothing left/.test(L) ? "empty" : /spoil|rott|mould|soured|rust|stagnant|cobweb|dust/.test(L) ? "old" : "full";
+  return { what: found.sort((a, b) => L.search(a[1]) - L.search(b[1])).map(x => x[2]), state, L,
+    left: state !== "empty" ? 99 : /\b(one|few)\b[^,]*\b(left|still)|rag\b/.test(L) ? (/few/.test(L) ? 2 : 1) : 0 };
+}
+/** Turns 2D context `g` so u runs along a piece's back and v out from the back to its face (p.face, the side it is used from); returns
+    [L, A], its length and depth in pixels. The meshes' `partOf` uses the same frame. */
+function orient(p, g, W, H) {
+  const f = p.face ?? (W >= H ? "s" : "e");
+  g.setTransform(...{ s: [1, 0, 0, 1, 0, 0], n: [1, 0, 0, -1, 0, H], e: [0, 1, 1, 0, 0, 0], w: [0, 1, -1, 0, W, 0] }[f]);
+  return f === "s" || f === "n" ? [W, H] : [H, W];
+}
+const PAINT = ["#8a2a24", "#2a4a7a", "#b8902a", "#3a5a2a", "#6a3a6a"], CLOTH = ["#4f5a3a", "#5a3a2a", "#3d4a5a", "#6a3a32", "#5e5446"];
+/** The goods' drawing of a piece (builder detail, slice 2), few bold shapes in its own colours; false where nothing in its label is drawn,
+    so drawTop's own drawing stands. */
+function drawGoods(p, g, W, H, n, r) {
+  const k = kindOf(p).shape, { what, state, L: lab, left } = goodsOf(p), col = p.color ?? "#777", ft = n / SQ_FT, pick = a => a[Math.floor(r() * a.length)];
+  const rect = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); }, line = (x0, y0, x1, y1, c, wd) => { g.strokeStyle = c; g.lineWidth = wd; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
+  const ell = (x, y, rx, ry, c, a = 0) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, Math.max(0.5, rx), Math.max(0.5, ry), a, 0, Math.PI * 2); g.fill(); }, disc = (x, y, rr, c) => ell(x, y, rr, rr, c);
+  const ring = (x, y, rr, c, wd) => { g.strokeStyle = c; g.lineWidth = wd; g.beginPath(); g.arc(x, y, Math.max(0.5, rr), 0, Math.PI * 2); g.stroke(); };
+  const edge = (c = "#26282c", wd = 2.5) => { g.strokeStyle = c; g.lineWidth = wd; g.stroke(); };   /* outlines the last shape: steel on grey stone */
+  const poly = (c, ...pts) => { g.fillStyle = c; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); };
+  const stick = (x0, y0, x1, y1, c, wd) => { line(x0, y0, x1, y1, "#2a1a0e", wd * 1.7); line(x0, y0, x1, y1, c, wd); };   /* a dark edge so thin things read on any floor */
+  const shield = (x, y, R) => { disc(x, y, R, "#2a1e14"); const c = pick(PAINT); disc(x, y, R * 0.86, c); r() > .5 ? (rect(x - R * 0.86, y - R * 0.16, R * 1.72, R * 0.32, "#e8dcc0"), rect(x - R * 0.16, y - R * 0.86, R * 0.32, R * 1.72, "#e8dcc0")) : ring(x, y, R * 0.6, "#e8dcc0", R * 0.16); disc(x, y, R * 0.24, "#9a9ca0"); };
+  const herbs = (x, y, s) => { for (let i = 0; i < 6; i++) disc(x + (r() - .5) * s, y + r() * s * 0.9, s * 0.3, /onion/.test(lab) && i % 2 ? "#b88a3a" : pick(["#5a7a3a", "#7a8a4a", "#8a9a5a"])); disc(x, y, s * 0.12, "#3a2a1a"); };
+  const strap = (x, y, s) => { g.strokeStyle = "#4a2e16"; g.lineWidth = ft * 0.2; g.beginPath(); g.ellipse(x, y, s * 0.28, s * 0.5, 0, 0, Math.PI * 2); g.stroke(); ring(x, y + s * 0.5, s * 0.1, "#9a9ca0", ft * 0.1); };
+  const old = () => { if (/spoil|rott|mould|soured|rust|stagnant|dust/.test(lab)) for (let i = 0; i < 14; i++) disc(r() * W * 2, r() * H * 2, n * 0.08, "rgba(70,78,52,.35)"); };   /* spoiled, rotted or dusty by its label: greyed blotches */
+  const end = v => (g.setTransform(1, 0, 0, 1, 0, 0), v);
+  /* goods cycling along a run: each kind of good its share of the length, drawn by `one(good, u0, u1)` */
+  const share = (L, list, one) => list.forEach((w, i) => one(w, (L * i) / list.length, (L * (i + 1)) / list.length));
+  if (k === "rack" && (what.length || state === "empty" || state === "wreck")) {
+    /* the frame is modelled (buildScene); here the goods on a clear sheet: long things lying along the rack, heads all one way, the rest hung across it */
+    g.clearRect(0, 0, W, H); const [L, A] = orient(p, g, W, H);
+    if (state === "wreck") { for (let i = 0; i < 4; i++) stick(L * (0.1 + r() * 0.6), A * r(), L * (0.3 + r() * 0.6), A * r(), shade(col, 1.2), ft * 0.25); return end(true); }
+    const list = state === "empty" ? what.slice(0, left ? 1 : 0) : what;
+    if (/cobweb/.test(lab)) for (const u of [ft * 0.4, L - ft * 0.4]) for (let i = 0; i < 4; i++) line(u, 0, u + (u < L / 2 ? 1 : -1) * ft * (0.4 + i * 0.25), A * (0.3 + i * 0.2), "rgba(235,235,230,.7)", 1.5);
+    /* the long things share rows along the whole rack (a spear, a halberd, a spear...); each other good its own stretch */
+    const LONG = ["spear", "halberd", "tool", "planks", "sword"], groups = [list.filter(w => LONG.includes(w)), ...list.filter(w => !LONG.includes(w)).map(w => [w])].filter(x => x.length);
+    share(L, groups, (grp, u0, u1) => { const s = u1 - u0, lim = left < 99 ? left : 99, w = grp[0];
+      if (LONG.includes(w)) {
+        const tools = lab.match(/broom|rake|fork|spade|hoe|scythe|axe|saw|bill|pick|peel|cog/g) ?? ["x"], rows = grp.every(x => x === "tool") && tools.length < 3 ? [0.3, 0.74] : [0.24, 0.54, 0.84];
+        rows.slice(0, lim).forEach((f, j) => { const v = A * f, a = u0 + ft * 0.4, b = u1 - ft * 0.3, w = grp[j % grp.length];
+          if (w === "sword") { for (let c = a; c + ft * 3 <= b + 1; c += ft * 3.4) { rect(c, v - ft * 0.12, ft * 2.2, ft * 0.24, "#d0d3d8"); line(c, v, c + ft * 2.1, v, "#6a6e74", 1.5); rect(c + ft * 2.2, v - ft * 0.4, ft * 0.16, ft * 0.8, "#4a4030"); rect(c + ft * 2.36, v - ft * 0.1, ft * 0.6, ft * 0.2, "#5a3a22"); disc(c + ft * 3, v, ft * 0.14, "#8a7a4a"); } return; }
+          if (w === "planks") { rect(a, v - ft * 0.3, b - a - j * ft * 0.8, ft * 0.6, shade("#9a7a52", 0.9 + 0.15 * j)); line(a, v - ft * 0.3, b - j * ft * 0.8, v - ft * 0.3, "#4a3420", 1.5); return; }
+          stick(a, v, b - ft * 0.8, v, "#a87a4a", ft * 0.3);
+          if (w === "tool") { const t = tools[j % tools.length], h = b - ft * 0.8;
+            if (/broom/.test(t)) poly("#c8a85a", [h, v - ft * 0.15], [b, v - ft * 0.45], [b, v + ft * 0.45], [h, v + ft * 0.15]);
+            else if (/rake|fork|cog/.test(t)) { rect(h, v - ft * 0.4, ft * 0.15, ft * 0.8, "#6a5a48"); for (let q = -2; q <= 2; q++) line(h, v + q * ft * 0.18, b, v + q * ft * 0.18, "#5d6064", 2); }
+            else if (/scythe/.test(t)) { g.beginPath(); g.arc(h + ft * 0.6, v + ft * 1.5, ft * 1.5, -Math.PI / 2 - 0.9, -Math.PI / 2); edge("#26282c", ft * 0.4); edge("#c4c8ce", ft * 0.26); }
+            else if (/spade|hoe|peel/.test(t)) { g.beginPath(); g.rect(h - ft * 0.1, v - ft * 0.42, ft * 1.1, ft * 0.84); g.fillStyle = /peel/.test(t) ? "#c8a070" : "#9a9ea4"; g.fill(); edge(); }
+            else poly("#8a8e94", [h, v - ft * 0.5], [h + ft * 0.3, v - ft * 0.5], [h + ft * 0.25, v + ft * 0.15], [h + ft * 0.05, v + ft * 0.15]); return; }
+          poly("#d4d7dc", [b - ft * 1.1, v - ft * 0.3], [b, v], [b - ft * 1.1, v + ft * 0.3]); edge(); line(b - ft * 0.85, v, b - ft * 0.1, v, "#5a5e64", 1.5);   /* the steel head */
+          if (w === "halberd") { poly("#c4c8ce", [b - ft * 1.8, v], [b - ft * 1.1, v], [b - ft * 1, v - ft * 0.8], [b - ft * 1.9, v - ft * 0.7]); edge(); } });
+        return; }
+      /* hung across the rack in slots */
+      const slot = { crossbow: ft * 2.2, shield: Math.min(A * 0.95, ft * 2.4), saddle: ft * 3, strap: ft * 1.4, smith: ft * 1.3, bottle: ft * 0.7, herbs: ft * 1.1, scale: s }[w] ?? ft * 1.5, m = Math.min(lim, Math.max(1, Math.floor(s / slot)));
+      if (w === "herbs") stick(u0, A * 0.35, u1, A * 0.35, "#8a6a44", ft * 0.15);
+      for (let i = 0; i < m; i++) { const c = u0 + (s * (i + 0.5)) / m;
+        if (w === "crossbow") { stick(c, A * 0.1, c, A * 0.95, "#7a5434", ft * 0.3); g.strokeStyle = "#3e4146"; g.lineWidth = ft * 0.2; g.beginPath(); g.moveTo(c - ft * 0.95, A * 0.6); g.quadraticCurveTo(c, A * 0.95, c + ft * 0.95, A * 0.6); g.stroke(); line(c - ft * 0.95, A * 0.6, c, A * 0.45, "#e0d8c0", 1.5); line(c + ft * 0.95, A * 0.6, c, A * 0.45, "#e0d8c0", 1.5); }
+        else if (w === "shield") shield(c, A * 0.52, slot * 0.46);
+        else if (w === "saddle") { ell(c, A * 0.5, ft * 1.1, A * 0.46, "#5a3218"); ell(c, A * 0.5, ft * 0.75, A * 0.34, "#8a5a30"); ell(c, A * 0.2, ft * 0.5, A * 0.1, "#3a2210"); for (const d of [-1, 1]) { line(c + d * ft * 1.15, A * 0.4, c + d * ft * 1.15, A * 0.85, "#3a2210", ft * 0.15); rect(c + d * ft * 1.15 - ft * 0.2, A * 0.82, ft * 0.4, ft * 0.2, "#9a9ca0"); } }
+        else if (w === "strap") strap(c, A * 0.45, Math.min(A * 0.8, ft * 1.6));
+        else if (w === "smith") { i % 2 ? (stick(c, A * 0.1, c, A * 0.85, "#8a6a44", ft * 0.15), rect(c - ft * 0.4, A * 0.78, ft * 0.8, ft * 0.35, "#2c2d30")) : (line(c - ft * 0.15, A * 0.1, c + ft * 0.1, A * 0.95, "#2c2d30", ft * 0.15), line(c + ft * 0.15, A * 0.1, c - ft * 0.1, A * 0.95, "#2c2d30", ft * 0.15), disc(c, A * 0.6, ft * 0.13, "#55585e")); }
+        else if (w === "bottle") { rect(c - ft * 0.06, A * 0.08, ft * 0.12, A * 0.3, "#1e3020"); ell(c, A * 0.62, ft * 0.26, A * 0.32, "#2f4a32"); line(c - ft * 0.08, A * 0.4, c - ft * 0.08, A * 0.85, "#6a8a6a", 1.5); }
+        else if (w === "herbs") herbs(c, A * 0.4, Math.min(A * 0.5, ft * 0.8));
+        else if (w === "scale") { stick(u0 + ft * 0.6, A * 0.45, u1 - ft * 0.6, A * 0.45, "#3a3a3c", ft * 0.15); for (const e of [u0 + ft * 0.9, u1 - ft * 0.9]) { disc(e, A * 0.5, Math.min(A * 0.4, ft * 0.8), "#8a6a2a"); disc(e, A * 0.5, Math.min(A * 0.3, ft * 0.6), "#b08a3a"); }
+          for (let q = 0; q < 3; q++) disc(c - ft * 0.5 + q * ft * 0.5, A * 0.75, ft * (0.12 + q * 0.05), "#2c2d30"); if (/chain/.test(lab)) for (let q = u0 + ft; q < u1 - ft; q += ft * 0.35) ring(q, A * 0.2, ft * 0.13, "#4a4a4e", 2); } } });
+    return end(true);
+  }
+  if (k === "shelves" && (what.length || state === "wreck")) {
+    /* boards seen from above: a dark carcase, the top board in bays between uprights, the goods on it, a glazed front where the label says */
+    const [L, A] = orient(p, g, W, H), bays = Math.max(1, Math.round(L / (n * 0.7))), list = what.length ? what : ["box"], wreck = state === "wreck";
+    rect(0, 0, L, A, shade(col, 0.55)); rect(0, 0, L, A * 0.1, shade(col, 0.4));
+    for (let i = 0; i < bays; i++) { const a = (i * L) / bays, b = ((i + 1) * L) / bays, s = b - a, c = (a + b) / 2, v = A * 0.55, d = A * 0.36;
+      rect(a + ft * 0.15, A * 0.1, s - ft * 0.3, A * 0.86, shade(col, 1.15)); line(a + ft * 0.15, A * 0.96, b - ft * 0.15, A * 0.96, shade(col, 0.5), ft * 0.12);
+      if (wreck) { if (i % 2) line(a, A * 0.2, b, A * 0.9, shade(col, 0.4), ft * 0.25); if (i % 3) continue; }
+      const w = list[i % list.length];
+      if (w === "book") { for (let u = a + ft * 0.25; u < b - ft * 0.4; u += ft * (0.3 + r() * 0.2)) rect(u, v - d * (0.7 + r() * 0.3), ft * 0.24, d * (1.4 + r() * 0.3), pick(["#7a2e2a", "#2f4a6a", "#4a5a2e", "#6a4a2a", "#8a6a3a", "#3a3030"])); }
+      else if (w === "cheese") { disc(c - s * 0.2, v, d * 0.95, "#b8923a"); disc(c - s * 0.2, v, d * 0.8, "#e6c866"); disc(c + s * 0.25, v, d * 0.75, "#b8923a"); disc(c + s * 0.25, v, d * 0.6, "#e6c866"); poly("#c8a050", [c + s * 0.25, v], [c + s * 0.25 + d * 0.6, v - d * 0.3], [c + s * 0.25 + d * 0.6, v + d * 0.3]); }
+      else if (w === "loaf") for (const f of [-0.28, 0.02, 0.3]) { ell(c + s * f, v, s * 0.13, d * 0.85, "#8a5224"); ell(c + s * f, v, s * 0.1, d * 0.7, "#c08048"); line(c + s * f - s * 0.06, v, c + s * f + s * 0.06, v, "#7a4a20", 2); }
+      else if (w === "meat") for (const f of [-0.22, 0.22]) { ell(c + s * f, v + d * 0.2, s * 0.16, d * 0.8, "#7a2e24"); ell(c + s * f, v - d * 0.25, s * 0.1, d * 0.3, "#e8d8c0"); line(c + s * f, A * 0.1, c + s * f, v - d * 0.5, "#3a2a1a", 2); }
+      else if (w === "apple") { for (let u = a + ft * 0.3; u < b - ft * 0.2; u += ft * 0.32) for (let q = A * 0.22; q < A * 0.92; q += ft * 0.32) disc(u, q, ft * 0.15, pick(["#a8302a", "#8a3a24", "#a8a03a", "#c04a2a"])); }
+      else if (w === "plate") { for (const f of [-0.25, 0.22]) { disc(c + s * f, v, d * 0.9, "#7e8286"); disc(c + s * f, v, d * 0.6, "#b4b8bc"); } disc(c, v - d * 0.6, d * 0.32, "#5e6266"); disc(c, v - d * 0.6, d * 0.18, "#2a2a2c"); }
+      else if (w === "linen") for (const f of [-0.24, 0.22]) { rect(c + s * f - s * 0.2, v - d, s * 0.4, d * 2, pick(["#e8e2d2", "#d8d0bc", "#c8d0d8"])); line(c + s * f - s * 0.2, v, c + s * f + s * 0.2, v, "#a8a090", 2); line(c + s * f - s * 0.2, v - d * 0.5, c + s * f + s * 0.2, v - d * 0.5, "#b8b0a0", 1.5); }
+      else if (w === "candle") for (let u = a + ft * 0.4; u < b - ft * 0.3; u += ft * 0.45) { disc(u, v, ft * 0.17, "#efe6cf"); disc(u, v, ft * 0.05, "#3a2a1a"); }
+      else for (const f of [-0.23, 0.23]) { const kind2 = w === "jar" ? (/kitchen/.test(lab) && r() > .5 ? "pot" : "jar") : pick(["box", "bundle", "jar"]), x0 = c + s * f, rr = Math.min(s * 0.19, d * 0.95);
+        if (kind2 === "jar") { disc(x0, v, rr, pick(["#8a5a32", "#a87a3a", "#6a5a4a"])); ring(x0, v, rr * 0.62, "#3a2a1a", 2); disc(x0, v, rr * 0.25, "#d8c8a0"); }
+        else if (kind2 === "pot") { disc(x0, v, rr, "#2e2e30"); disc(x0, v, rr * 0.7, "#48484c"); line(x0 + rr, v, x0 + rr * 1.6, v, "#2e2e30", ft * 0.12); }
+        else if (kind2 === "box") { rect(x0 - rr, v - rr, rr * 2, rr * 2, "#8a6a44"); line(x0 - rr, v, x0 + rr, v, "#4a3420", 2); }
+        else { ell(x0, v, rr, rr * 0.85, "#b8a888"); line(x0 - rr, v, x0 + rr, v, "#6a5a3a", 2); line(x0, v - rr * 0.85, x0, v + rr * 0.85, "#6a5a3a", 2); } }
+    }
+    if (/glass/.test(lab)) rect(0, A * 0.9, L, A * 0.06, "rgba(200,225,240,.85)");
+    old(); return end(true);
+  }
+  if (k === "pegs" && (what.length || state === "empty")) {
+    /* a dark rail on the wall with pegs, and what hangs off it drawn out from the wall */
+    const [L, A] = orient(p, g, W, H), list = state === "empty" ? (left ? [what[0] ?? "rag"] : []) : what, s = Math.min(A, ft * 1.6);
+    if (what[0] === "hanging") { rect(0, 0, L, A, "#3a2a1a"); const c = /banner|arms/.test(lab) ? pick(["#7a2224", "#24406a"]) : /painting/.test(lab) ? "#c8a040" : pick(["#6a4a3a", "#4a5a4a", "#5a3a4a"]);
+      rect(L * 0.03, A * 0.15, L * 0.94, A * 0.75, c); rect(L * 0.09, A * 0.3, L * 0.82, A * 0.45, /painting/.test(lab) ? "#4a3a2a" : shade(c, 1.6)); if (/banner|arms|symbol/.test(lab)) poly(shade(c, 0.5), [L * 0.5, A * 0.3], [L * 0.56, A * 0.52], [L * 0.5, A * 0.75], [L * 0.44, A * 0.52]); return end(true); }
+    if (what[0] === "lantern" || what[0] === "candle") { g.clearRect(0, 0, W, H); line(L / 2, 0, L / 2, A * 0.6, "#2e2e30", ft * 0.25);
+      for (const c of what[0] === "lantern" ? [L / 2] : /pair/.test(lab) ? [L * 0.25, L * 0.75] : /row/.test(lab) ? [L * 0.2, L * 0.5, L * 0.8] : [L / 2]) { if (state === "empty") continue;
+        disc(c, A * 0.6, Math.min(L * 0.3, A * 0.4), "#2e2e30"); disc(c, A * 0.6, Math.min(L * 0.18, A * 0.25), p.lit === false ? "#5a5650" : "#ffcf70"); }
+      return end(true); }
+    rect(0, 0, L, A * 0.35, "#3e2a18"); for (let u = ft * 0.6; u < L; u += ft * 1.4) disc(u, A * 0.18, ft * 0.12, "#a8845a");
+    const lim = left < 99 ? left : 99; let i = 0;
+    share(L, list, (w, u0, u1) => { const slot = w === "shield" ? s * 1.05 : w === "key" ? ft * 1.4 : ft * 1.6, m = Math.max(1, Math.floor((u1 - u0) / slot));
+      for (let j = 0; j < m && i < lim; j++, i++) { const c = u0 + ((u1 - u0) * (j + 0.5)) / m;
+        if (w === "shield") shield(c, A * 0.5, s * 0.48);
+        else if (w === "cloak" || w === "mail" || w === "rag") { const cc = w === "mail" ? "#7e8288" : w === "rag" ? "#6a6250" : pick(CLOTH); ell(c, A * 0.55, slot * (w === "rag" ? 0.2 : 0.42), A * 0.45, cc); ell(c, A * 0.25, slot * 0.18, A * 0.16, shade(cc, 0.6));
+          if (w === "mail") for (let q = 0; q < 10; q++) disc(c + (r() - .5) * slot * 0.6, A * (0.3 + r() * 0.5), ft * 0.06, "#4a4e54"); else line(c, A * 0.35, c - slot * 0.12, A * 0.95, shade(cc, 0.6), ft * 0.08); }
+        else if (w === "key") { ring(c, A * 0.45, Math.min(A * 0.3, ft * 0.4), "#3a3a3e", ft * 0.12); for (const d of [-1, 0, 1]) stick(c + d * ft * 0.25, A * 0.55, c + d * ft * 0.35, A * 0.98, "#6a6a70", ft * 0.1); }
+        else if (w === "herbs") herbs(c, A * 0.4, s * 0.5);
+        else if (w === "meat") { ell(c, A * 0.6, slot * 0.3, A * 0.38, "#7a2e24"); ell(c, A * 0.35, slot * 0.18, A * 0.12, "#e8d8c0"); }
+        else if (w === "strap") strap(c, A * 0.5, s);
+        else if (w === "horn") { g.strokeStyle = "#e0d0a8"; g.lineWidth = ft * 0.25; g.beginPath(); g.arc(c, A * 0.2, Math.min(A * 0.6, ft), 0.3, Math.PI - 0.3); g.stroke(); } } });
+    return end(true);
+  }
+  if (k === "chest") {
+    const [L, A] = orient(p, g, W, H), iron = /iron|strong|alms|foot/.test(lab);
+    if (/luggage/.test(lab)) { g.clearRect(0, 0, W, H); for (let u = 0; u < L; u += ft * 0.5) rect(u, 0, ft * 0.3, A, "#7a5a3a"); ell(L * 0.45, A * 0.5, L * 0.32, A * 0.4, "#6a5236"); ell(L * 0.45, A * 0.32, L * 0.25, A * 0.14, "#4e3a24"); for (const f of [0.32, 0.58]) line(L * f, A * 0.15, L * f, A * 0.88, "#3a2a18", ft * 0.15); rect(L * 0.8, A * 0.15, L * 0.14, A * 0.7, "#5a6a7a"); return end(true); }
+    rect(0, 0, L, A, shade(col, 0.6));
+    if (/open/.test(lab) || state === "wreck") { rect(ft * 0.25, ft * 0.25, L - ft * 0.5, A - ft * 0.5, "#24180e"); rect(0, 0, L, A * 0.18, shade(col, 1.2)); if (!/nothing|empty/.test(lab) && /linen/.test(lab)) rect(ft * 0.5, A * 0.35, L - ft, A * 0.45, "#c8c0a8"); return end(true); }
+    rect(ft * 0.12, ft * 0.12, L - ft * 0.24, A - ft * 0.24, col); for (let q = 1; q < 4; q++) line(ft * 0.12, (A * q) / 4, L - ft * 0.12, (A * q) / 4, shade(col, 0.5), ft * 0.08);   /* the lid's boards */
+    for (const f of [0.2, 0.8]) { rect(L * f - ft * 0.16, 0, ft * 0.32, A, "#33302d"); for (const v of [A * 0.2, A * 0.8]) disc(L * f, v, ft * 0.06, "#8a8a8e"); }
+    if (iron) for (const [x0, y0] of [[0, 0], [L - ft * 0.5, 0], [0, A - ft * 0.5], [L - ft * 0.5, A - ft * 0.5]]) rect(x0, y0, ft * 0.5, ft * 0.5, "#33302d");
+    rect(L / 2 - ft * 0.35, A - ft * 0.65, ft * 0.7, ft * 0.6, "#9a9a9e"); rect(L / 2 - ft * 0.06, A - ft * 0.5, ft * 0.12, ft * 0.3, "#1a1a1a"); return end(true);
+  }
+  if (k === "crate") {
+    /* a plank lid with battens round it and an X brace; open, what is in it; a stack, two or three crates */
+    const long = W >= H, m = /stack/.test(lab) ? Math.max(1, Math.round((long ? W : H) / (n * 0.8))) : 1, open = /open|apple|onion|turnip|bottle|nail|horseshoe|empty|split/.test(lab);
+    for (let i = 0; i < m; i++) { const x0 = long ? (W * i) / m : 0, y0 = long ? 0 : (H * i) / m, w = long ? W / m : W, h = long ? H : H / m, b = ft * 0.35;
+      rect(x0, y0, w, h, shade(col, 0.55)); rect(x0 + 2, y0 + 2, w - 4, h - 4, col);
+      if (open) { rect(x0 + b, y0 + b, w - 2 * b, h - 2 * b, /bottle/.test(lab) ? "#c8a85a" : "#2e2216");
+        if (!/empty/.test(lab)) for (let q = 0; q < 26; q++) { const x = x0 + b * 1.4 + r() * (w - b * 2.8), y = y0 + b * 1.4 + r() * (h - b * 2.8);
+          /bottle/.test(lab) ? (disc(x, y, ft * 0.2, "#2f4a32"), disc(x, y, ft * 0.07, "#c8b088")) : /nail|horseshoe/.test(lab) ? (g.strokeStyle = "#8a8e94", g.lineWidth = ft * 0.1, g.beginPath(), g.arc(x, y, ft * 0.22, 0, Math.PI * 1.3), g.stroke()) : disc(x, y, ft * 0.22, /apple/.test(lab) ? pick(["#a8302a", "#8a3a24", "#a8a03a"]) : pick(["#c8a050", "#e0d8c8", "#8a4a6a"])); }
+        old(); continue; }
+      for (let q = 1; q < 4; q++) long ? line(x0, y0 + (h * q) / 4, x0 + w, y0 + (h * q) / 4, shade(col, 0.6), 2) : line(x0 + (w * q) / 4, y0, x0 + (w * q) / 4, y0 + h, shade(col, 0.6), 2);
+      g.strokeStyle = shade(col, 0.45); g.lineWidth = b * 0.6; g.strokeRect(x0 + b * 0.3, y0 + b * 0.3, w - b * 0.6, h - b * 0.6);
+      line(x0 + b, y0 + b, x0 + w - b, y0 + h - b, shade(col, 0.45), b * 0.5); line(x0 + w - b, y0 + b, x0 + b, y0 + h - b, shade(col, 0.45), b * 0.5);
+      for (const [cx, cy] of [[x0, y0], [x0 + w - b, y0], [x0, y0 + h - b], [x0 + w - b, y0 + h - b]]) rect(cx, cy, b, b, shade(col, 0.35)); }
+    return true;
+  }
+  if (k === "barrel") {
+    /* closed: the head's boards, the chime hoop and a bung; open (water, bolts, brooms, scrap...): what is in it */
+    const cx = W / 2, cy = H / 2, R = W / 2 - n * 0.06, dry = state !== "full" && !/scrap/.test(lab);
+    if (/empty|dried|broken|wreck/.test(lab)) { disc(cx, cy, R, "#2a1e14"); disc(cx - R * 0.2, cy - R * 0.2, R * 0.5, "#3a2a1c"); return true; }
+    if (/water|rain|tub|butt/.test(lab)) { disc(cx, cy, R, shade(col, 0.5)); disc(cx, cy, R * 0.85, dry ? "#4a5a3a" : "#34505c"); g.strokeStyle = "rgba(220,235,240,.5)"; g.lineWidth = n * 0.03; g.beginPath(); g.arc(cx, cy, R * 0.6, 3.6, 4.6); g.stroke(); return true; }
+    if (/bolt|arrow|broom|stick|scrap|apple/.test(lab)) { disc(cx, cy, R, shade(col, 0.5)); disc(cx, cy, R * 0.85, "#1e1610");
+      for (let i = 0; i < 40; i++) { const a = r() * Math.PI * 2, d = Math.sqrt(r()) * R * 0.75, x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
+        /bolt|arrow/.test(lab) ? (line(x - n * 0.04, y - n * 0.04, x + n * 0.04, y + n * 0.04, i % 3 ? "#e8e0d0" : "#a83a2a", n * 0.03), line(x + n * 0.04, y - n * 0.04, x - n * 0.04, y + n * 0.04, "#d8d0c0", n * 0.03))
+          : /broom/.test(lab) ? disc(x, y, n * 0.07, i % 4 ? "#c8a85a" : "#8a6a44") : /apple/.test(lab) ? disc(x, y, n * 0.08, pick(["#a8302a", "#8a3a24", "#a8a03a"])) : rect(x, y, n * 0.12, n * 0.05, pick(["#5d6064", "#3a3a3c", "#7a5a3a"])); }
+      return true; }
+    disc(cx, cy, R, shade(col, 1.05)); for (let i = -2; i <= 2; i++) { const y = cy + i * R * 0.38, hw = Math.sqrt(Math.max(0, R * R - (i * R * 0.38) ** 2)); line(cx - hw, y, cx + hw, y, shade(col, 0.55), n * 0.025); }
+    ring(cx, cy, R * 0.95, "#2d2a26", n * 0.06); disc(cx + R * 0.45, cy + R * 0.2, n * 0.06, "#2a1e14"); return true;
+  }
+  if (k === "bin") {
+    const long = W >= H, b = n * 0.1;
+    if (/cistern/.test(lab)) { rect(0, 0, W, H, "#8a847a"); g.strokeStyle = "#5e5a52"; g.lineWidth = 2; g.strokeRect(b / 2, b / 2, W - b, H - b); rect(b * 1.5, b * 1.5, W - 3 * b, H - 3 * b, state === "full" ? "#2f4f5c" : "#4a5a2a");
+      const lw = long ? W * 0.5 : W, lh = long ? H : H * 0.5; rect(0, 0, lw, lh, "#6a4a2c"); for (let i = 1; i < 4; i++) long ? line((lw * i) / 4, 0, (lw * i) / 4, lh, "#3a2a18", 2) : line(0, (lh * i) / 4, lw, (lh * i) / 4, "#3a2a18", 2);
+      if (state === "full") { disc(lw / 2, lh / 2, Math.min(lw, lh) * 0.3, "#5a3a20"); disc(lw / 2, lh / 2, Math.min(lw, lh) * 0.22, "#34505c"); line(lw / 2 - Math.min(lw, lh) * 0.3, lh / 2, lw / 2 + Math.min(lw, lh) * 0.3, lh / 2, "#2a2a2a", 3); }
+      else for (let i = 0; i < 5; i++) line(lw * r(), lh * r(), lw * r(), lh * r(), "#4a3420", n * 0.04);
+      return true; }
+    rect(0, 0, W, H, shade(col, 0.6));
+    if (/lidded|lid split/.test(lab)) { rect(b * 0.5, b * 0.5, W - b, H - b, col); for (let i = 1; i < 4; i++) long ? line(0, (H * i) / 4, W, (H * i) / 4, shade(col, 0.6), 2) : line((W * i) / 4, 0, (W * i) / 4, H, shade(col, 0.6), 2);
+      if (/split/.test(lab)) line(W * 0.1, H * 0.2, W * 0.9, H * 0.7, "#1a1208", n * 0.03); else rect(W / 2 - n * 0.12, H / 2 - n * 0.04, n * 0.24, n * 0.08, "#3a2a18"); return true; }
+    if (/empty/.test(lab)) { rect(b, b, W - 2 * b, H - 2 * b, "#2e2216"); for (let i = 0; i < 12; i++) disc(b + r() * (W - 2 * b), b + r() * (H - 2 * b), n * 0.015, "#0e0a06"); return true; }
+    const grain = /charcoal/.test(lab) ? ["#1e1e1e", "#3a3a3a"] : /meal|flour/.test(lab) ? ["#e6dcc4", "#cfc2a4"] : /wheat|barley/.test(lab) ? ["#d8b85a", "#b8983a"] : ["#cdb57a", "#a8904a"];
+    rect(b, b, W - 2 * b, H - 2 * b, grain[0]); for (let i = 0; i < 60; i++) disc(b + r() * (W - 2 * b), b + r() * (H - 2 * b), n * (/charcoal/.test(lab) ? 0.06 : 0.02), grain[1]);
+    disc(W * 0.7, H * 0.45, n * 0.1, "#8a6a44"); line(W * 0.7, H * 0.45, W * 0.7 + n * 0.25, H * 0.45 + n * 0.12, "#8a6a44", n * 0.05);   /* the scoop */
+    old(); return true;
+  }
+  if (k === "woodbox") {
+    /* split logs end on in neat rows (old: grey); timber: planks and a ladder; spear shafts: tied bundles */
+    if (what.includes("planks") || what.includes("shafts")) { g.clearRect(0, 0, W, H); const [L, A] = orient(p, g, W, H);
+      if (what.includes("shafts")) { for (let v = A * 0.15; v < A * 0.9; v += ft * 0.3) stick(ft * 0.2, v, L - ft * 0.2, v, "#a8804a", ft * 0.12); for (const f of [0.25, 0.75]) rect(L * f, A * 0.05, ft * 0.25, A * 0.9, "#3a2a18"); return end(true); }
+      for (let j = 0; j < 3; j++) rect(ft * 0.2 * j, A * (0.08 + j * 0.16), L - ft * 0.5 * j, A * 0.14, shade("#9a7a52", 0.85 + 0.12 * j));
+      if (/ladder/.test(lab)) { stick(0, A * 0.62, L, A * 0.62, "#8a6a44", ft * 0.2); stick(0, A * 0.92, L, A * 0.92, "#8a6a44", ft * 0.2); for (let u = ft * 0.5; u < L; u += ft) line(u, A * 0.62, u, A * 0.92, "#8a6a44", ft * 0.15); }
+      return end(true); }
+    if (/box/.test(lab)) rect(0, 0, W, H, shade(col, 0.5)); else g.clearRect(0, 0, W, H);
+    const c = ft * 0.95, grey = state !== "full", bx = /box/.test(lab) ? ft * 0.2 : 0;
+    for (let y = bx + c / 2; y < H - bx - c * 0.3; y += c * 0.9) for (let x = bx + c / 2 + ((Math.round(y / c) % 2) * c) / 2; x < W - bx - c * 0.3; x += c) {
+      const R = c * (0.42 + r() * 0.08), a = r() * Math.PI * 2; disc(x, y, R, grey ? "#6a665e" : "#5a3e24"); disc(x, y, R * 0.8, grey ? "#9a948a" : "#c8a070");
+      ring(x, y, R * 0.4, grey ? "#8a847a" : "#a8804a", 1.5); if (r() > .45) line(x - Math.cos(a) * R, y - Math.sin(a) * R, x + Math.cos(a) * R, y + Math.sin(a) * R, grey ? "#5a564e" : "#6a4a2a", ft * 0.12); }   /* a split */
+    return true;
+  }
+  if (k === "bed") {
+    /* the frame's edge, a headboard and footboard, the pillow at the head, the sheet turned back over the blanket in a fold; a canopy's
+       posts and curtains; mouldered bedding grey-green */
+    const head = p.head ?? (W >= H ? "w" : "n"), along = head === "w" || head === "e", Lb = along ? W : H, A = along ? H : W, mould = /moulder|wreck/.test(lab);
+    g.setTransform(...{ w: [1, 0, 0, 1, 0, 0], e: [-1, 0, 0, 1, W, 0], n: [0, 1, 1, 0, 0, 0], s: [0, -1, 1, 0, 0, H] }[head]);
+    const fw = ft * 0.35, sheet = mould ? "#9a9478" : "#d8ceb4", blanket = mould ? "#5e6250" : /horse/.test(lab) ? "#7a4a2a" : /quilt/.test(lab) ? "#7a3a4a" : pick(["#5d6f8a", "#6a3a32", "#4f5a3a", "#5e5446", "#3d4a5a"]);
+    rect(0, 0, Lb, A, "#4e3420"); rect(0, 0, ft * 0.5, A, "#3a2614"); rect(Lb - ft * 0.35, 0, ft * 0.35, A, "#3a2614"); rect(ft * 0.5, fw, Lb - ft * 0.85, A - 2 * fw, sheet);
+    rect(ft * 0.75, fw + ft * 0.3, ft * 1.6, A - 2 * fw - ft * 0.6, mould ? "#a8a288" : "#fdfcf8"); g.strokeStyle = mould ? "#6a6650" : "#9a9284"; g.lineWidth = ft * 0.1; g.strokeRect(ft * 0.75, fw + ft * 0.3, ft * 1.6, A - 2 * fw - ft * 0.6); line(ft * 1.55, fw + ft * 0.45, ft * 1.55, A - fw - ft * 0.45, mould ? "#8a866e" : "#d8d2c0", ft * 0.1);
+    const b0 = ft * 2.9; rect(b0, fw, Lb - ft * 0.35 - b0, A - 2 * fw, blanket); rect(b0, fw, ft * 0.8, A - 2 * fw, mould ? "#8a8a72" : "#efe6d0"); line(b0 + ft * 0.8, fw, b0 + ft * 0.8, A - fw, shade(blanket, 0.45), ft * 0.2);   /* the turned-back fold */
+    if (/horse|quilt/.test(lab)) for (let u = b0 + ft * 1.6; u < Lb - ft; u += ft * 0.9) line(u, fw, u, A - fw, shade(blanket, 1.35), ft * 0.12);
+    if (mould) for (let i = 0; i < 10; i++) disc(b0 + r() * (Lb - b0 - ft), fw + r() * (A - 2 * fw), ft * 0.3, "rgba(50,60,40,.35)");
+    if (/wreck/.test(lab)) line(0, 0, Lb, A, "#2a1a0e", ft * 0.4);
+    if (/canop|curtain/.test(lab)) { for (const v of [0, A - fw]) rect(ft * 0.5, v, Lb - ft * 0.85, fw, "#6a2a2a"); for (const [u, v] of [[0, 0], [Lb - ft * 0.6, 0], [0, A - ft * 0.6], [Lb - ft * 0.6, A - ft * 0.6]]) rect(u, v, ft * 0.6, ft * 0.6, "#2a1a0e"); }
+    if (p.kind === "bunk") rect(ft * 0.5, A - fw, Lb - ft * 0.85, fw, "#3a2614");   /* the upper bunk's guard rail */
+    return end(true);
+  }
+  if (k === "straw") {
+    /* a straw-filled tick on the floor, straw poking out round it, a rough blanket folded at its foot */
+    const long = W >= H, Lb = long ? W : H, A = long ? H : W; if (!long) g.setTransform(0, 1, 1, 0, 0, 0);
+    rect(0, 0, Lb, A, "#c8a85a"); for (let i = 0; i < 50; i++) { const x0 = r() * Lb, y0 = r() < .5 ? r() * ft * 0.5 : A - r() * ft * 0.5, a = r() * Math.PI; line(x0, y0, x0 + Math.cos(a) * ft, y0 + Math.sin(a) * ft, r() > .5 ? "#a8883a" : "#e0c47a", 2); }
+    rect(ft * 0.3, ft * 0.35, Lb - ft * 0.6, A - ft * 0.7, "#d6c496"); for (let u = ft * 1.2; u < Lb - ft * 0.5; u += ft * 1.2) line(u, ft * 0.35, u, A - ft * 0.35, "#b8a474", 2);
+    rect(Lb * 0.7, ft * 0.35, Lb * 0.3 - ft * 0.3, A - ft * 0.7, "#6a5440"); line(Lb * 0.7 + ft * 0.4, ft * 0.35, Lb * 0.7 + ft * 0.4, A - ft * 0.35, "#4a3a2a", ft * 0.12);
+    return end(true);
+  }
+  if (k === "table") {
+    /* boards along the top with dark joints, a cleat across each end; a desk's ledger, papers or map where its label names them (the painter lays any smaller things) */
+    const long = W >= H, Lb = long ? W : H, A = long ? H : W; if (!long) g.setTransform(0, 1, 1, 0, 0, 0);
+    const boards = Math.max(2, Math.round(A / (ft * 1.1))); for (let i = 0; i < boards; i++) rect(0, (A * i) / boards, Lb, A / boards, shade(col, 0.92 + 0.16 * r()));
+    for (let i = 1; i < boards; i++) line(0, (A * i) / boards, Lb, (A * i) / boards, shade(col, 0.45), ft * 0.08);
+    for (const u of [0, Lb - ft * 0.4]) rect(u, 0, ft * 0.4, A, shade(col, 0.7)); g.strokeStyle = shade(col, 0.5); g.lineWidth = ft * 0.15; g.strokeRect(ft * 0.07, ft * 0.07, Lb - ft * 0.15, A - ft * 0.15);
+    if (state === "wreck") line(0, A * 0.2, Lb, A * 0.85, "#2a1a0e", ft * 0.3);
+    else if (what.includes("book")) { const c = Lb / 2, v = A / 2;
+      if (/map/.test(lab)) { rect(c - ft * 2.2, v - ft * 1.3, ft * 2.4, ft * 1.9, "#d8c89a"); for (let i = 0; i < 4; i++) line(c - ft * 2 + r() * ft, v - ft + r() * ft, c - ft * 0.2, v - ft + r() * ft * 1.5, "#8a6a3a", 2); }
+      if (/tally/.test(lab)) for (let i = 0; i < 4; i++) line(c - ft + i * ft * 0.4, v - ft * 0.6, c - ft * 0.8 + i * ft * 0.4, v + ft * 0.7, "#d8c08a", ft * 0.15);
+      else { rect(c - ft * 0.2, v - ft * 0.7, ft * 1.1, ft * 1.4, "#eee4c8"); rect(c + ft * 0.9, v - ft * 0.7, ft * 1.1, ft * 1.4, "#e6dcc0"); line(c + ft * 0.9, v - ft * 0.7, c + ft * 0.9, v + ft * 0.7, "#6a4a2a", ft * 0.12);
+        for (let i = 0; i < 4; i++) line(c, v - ft * 0.4 + i * ft * 0.3, c + ft * 0.7, v - ft * 0.4 + i * ft * 0.3, "#8a8070", 1.5); disc(c + ft * 2.4, v - ft * 0.3, ft * 0.18, "#141414"); line(c + ft * 2.4, v - ft * 0.3, c + ft * 2.9, v + ft * 0.5, "#f0ece0", 2); } }
+    old(); return end(true);
+  }
+  return false;
+}
 /** Draws a piece's top in a 2D canvas (canvas x = map x, canvas y = map y), `n` pixels a square. Exported for the render test. */
 export function drawTop(p, g, W, H, n, extra = {}) {
   const k = kindOf(p), col = p.color ?? "#777", dark = shade(col, 0.6), light = shade(col, 1.25), r = rng(hashOf(p.id ?? p.kind));
@@ -48,6 +289,7 @@ export function drawTop(p, g, W, H, n, extra = {}) {
   const border = (c = dark, wd = Math.max(2, n * 0.05)) => { g.strokeStyle = c; g.lineWidth = wd; g.strokeRect(wd / 2, wd / 2, W - wd, H - wd); };
   const long = W >= H;
   rect(0, 0, W, H, col);
+  if (drawGoods(p, g, W, H, n, r)) return;
   switch (k.shape) {
     case "bed": {
       const head = p.head ?? (long ? "w" : "n"), fw = n * 0.08;
@@ -234,8 +476,8 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       const start = { e: 0, s: Math.PI / 2, w: Math.PI, n: -Math.PI / 2 }[p.face ?? "s"] + gap, sweep = (2 * Math.PI - gap) / steps;
       g.fillStyle = "#0b0a09"; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R, start - gap - 0.02, start + 0.02); g.closePath(); g.fill();
       for (let i = 0; i < steps; i++) { const a0 = start + i * sweep, a1 = a0 + sweep;
-        g.fillStyle = shade(col, 0.16 + (1.6 * i) / (steps - 1)); g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R, a0, a1); g.closePath(); g.fill();
-        line(cx, cy, cx + Math.cos(a0) * R, cy + Math.sin(a0) * R, shade(col, 0.12), n * 0.06); }   /* the nosing's shadow on the step below */
+        g.fillStyle = shade(col, Math.pow(0.42 + (0.62 * i) / (steps - 1), 2.2));   /* (slice 2, B1-3: even to the eye, the top wedges apart too) */ g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R, a0, a1); g.closePath(); g.fill();
+        line(cx, cy, cx + Math.cos(a0) * R, cy + Math.sin(a0) * R, shade(col, 0.12), n * 0.04); }   /* the nosing's shadow on the step below */
       g.strokeStyle = shade(col, 0.45); g.lineWidth = n * 0.08; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke(); disc(cx, cy, R * 0.16, shade(col, 0.5)); disc(cx, cy, R * 0.1, shade(col, 0.8)); break; }
     case "straw": { rect(0, 0, W, H, "#c8a85a"); for (let i = 0; i < 70; i++) { const x0 = r() * W, y0 = r() * H, a = r() * Math.PI; line(x0, y0, x0 + Math.cos(a) * n * 0.25, y0 + Math.sin(a) * n * 0.25, r() > .5 ? "#a8883a" : "#e0c47a", n * 0.025); } break; }
     case "lantern": { rect(0, 0, W, H * 0.3, "#2e2e30"); if (p.lit !== false) { disc(W / 2, H * 0.62, Math.min(W, H) * 0.42, "#2e2e30"); disc(W / 2, H * 0.62, Math.min(W, H) * 0.26, "#ffcf70"); } break; }   /* Fable review 24 (A1-5) */
@@ -247,6 +489,19 @@ export function drawTop(p, g, W, H, n, extra = {}) {
 const mat = (color, extra = {}) => new T.MeshStandardMaterial({ color: new T.Color(color), roughness: 0.9, metalness: 0, ...extra });
 function box(w, h, d, m, x, y, z, { cast = true, receive = true } = {}) {
   const mesh = new T.Mesh(new T.BoxGeometry(w, h, d), m); mesh.position.set(x, y, z); mesh.castShadow = cast; mesh.receiveShadow = receive; return mesh;
+}
+/** Builder detail, slice 2: piece `p`'s own frame in feet, as `orient` draws it: L along its back, A out to its face; `part` adds a box u0..u1
+    along, v0..v1 out, y0..y1 high (always inside the piece); `at` the world x, z of a point; `ns` whether v runs along the map's y. */
+function partOf(p, scene) {
+  const F = SQ_FT, f = p.face ?? (p.w >= p.h ? "s" : "e"), ns = f === "s" || f === "n", x0 = p.x * F, z0 = p.y * F, w = p.w * F, d = p.h * F;
+  const at = (u, v) => ns ? [x0 + u, f === "s" ? z0 + v : z0 + d - v] : [f === "e" ? x0 + v : x0 + w - v, z0 + u];
+  const part = (u0, u1, v0, v1, y0, y1, m, o) => { const [X, Z] = at((u0 + u1) / 2, (v0 + v1) / 2); scene.add(box(ns ? u1 - u0 : v1 - v0, y1 - y0, ns ? v1 - v0 : u1 - u0, m, X, (y0 + y1) / 2, Z, o)); };
+  return { L: ns ? w : d, A: ns ? d : w, part, at, ns };
+}
+/** A small canvas texture drawn by `draw(g, size)`, for the modelled goods' surfaces (hay, staves, mail) */
+function canvasMat(doc, draw, extra = {}) {
+  const c = doc.createElement("canvas"); c.width = c.height = 128; draw(c.getContext("2d"), 128, rng(5));
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return mat("#ffffff", { map: t, ...extra });
 }
 function topMaterial(p, doc, extra) {
   const n = 128, W = Math.max(8, Math.round(p.w * n)), H = Math.max(8, Math.round(p.h * n)), c = doc.createElement("canvas"); c.width = W; c.height = H;
@@ -294,7 +549,7 @@ function pitchedRoof(r, floor, scene, doc) {
   /* one slope: its eave from O along sd, rising along td for D feet to the ridge; its tone by how far it faces the sun (render's sun: east
      and a little more south of overhead) */
   const slope = (O, sd, td, L, D, poly) => {
-    const w = along ? [td[0], td[1]] : [td[1], td[0]], tone = 0.8 - 0.45 * (w[0] * 0.51 + w[1] * 0.86);
+    const w = along ? [td[0], td[1]] : [td[1], td[0]], tone = 0.85 - 0.3 * Math.sign(w[0] * 0.51 + w[1] * 0.86);   /* (slice 2, B1-2: whichever way it faces, the shaded slope about two thirds as bright to the eye, not a pit) */
     const at = ([s, t]) => P(O[0] + s * sd[0] + t * td[0], O[1] + s * sd[1] + t * td[1], eave + (rise * t) / D);
     scene.add(face(poly.map(at), poly.map(([s, t]) => [s / L, t / D]), slopeTex(L, D, tone, poly, doc)));
   };
@@ -451,6 +706,7 @@ export function buildScene(place, floor, doc = globalThis.document) {
   }
   /* the pieces, shaped and drawn */
   const byId = new Map(floor.pieces.filter(p => p.id).map(p => [p.id, p]));
+  let hay, mailM;   /* (slice 2: shared textures, made when first needed) */
   for (const p of floor.pieces) {
     const k = kindOf(p), host = p.on ? byId.get(p.on) : null, base = host ? host.z : 0;
     const extra = p.part && byId.get(p.part) ? { awayFrom: [byId.get(p.part).x + byId.get(p.part).w / 2, byId.get(p.part).y + byId.get(p.part).h / 2] } : {};
@@ -465,12 +721,15 @@ export function buildScene(place, floor, doc = globalThis.document) {
       const land = L > 2.5 * F ? L - 2 * F : 0, run = L - land, steps = Math.max(4, Math.round(run / (10 / 12))), rise = top / (steps + (land ? 1 : 0)), sw = 0.35, col = p.color ?? "#7b5634";
       /* a box from u0 to u1 along the flight (feet from the foot), v0 to v1 across it (from its middle), y0 to y1 high */
       const part = (u0, u1, v0, v1, y0, y1, m, o) => scene.add(box(alongX ? u1 - u0 : v1 - v0, y1 - y0, alongX ? v1 - v0 : u1 - u0, m, x + (alongX ? sgn * ((u0 + u1) / 2 - L / 2) : (v0 + v1) / 2), (y0 + y1) / 2, z + (alongX ? (v0 + v1) / 2 : sgn * ((u0 + u1) / 2 - L / 2)), o));
-      const nose = mat("#140d07"), strM = mat(shade(col, 0.42));
+      /* slice 2 (round 1, B1-1: dark gaps as wide as the treads read as a ladder or a grate): the treads touch, a nosing shadow a tenth of a
+         tread between them, not black; the treads brighten evenly from the foot (still plainly wood or stone) to the head, a little lighter
+         than the floor it arrives at (to the eye 0.7 to 1.14: shade works in linear light) */
+      const nose = mat(shade(col, 0.28)), strM = mat(shade(col, 0.42)), tone = i => Math.pow(0.7 + (0.44 * i) / Math.max(1, steps - 1), 2.2);
       for (let i = 0; i < steps; i++) { const u0 = (i * run) / steps, u1 = ((i + 1) * run) / steps, hh = rise * (i + 1);
-        part(u0, u1, -A / 2 + sw, A / 2 - sw, 0, hh, mat(shade(col, 0.45 + (1.05 * i) / steps)));   /* (linear light: about 0.7 to 1.2 to the eye) */
-        part(Math.max(0, u0 - 0.2), u0, -A / 2 + sw, A / 2 - sw, 0, hh - rise + 0.03, nose, { cast: false });   /* under the nosing, on the tread below */
+        part(u0, u1, -A / 2 + sw, A / 2 - sw, 0, hh, mat(shade(col, tone(i))));
+        part(Math.max(0, u0 - 0.06), u0, -A / 2 + sw, A / 2 - sw, 0, hh - rise + 0.03, nose, { cast: false });   /* under the nosing, on the tread below */
         for (const v of [-A / 2, A / 2 - sw]) part(u0, u1, v, v + sw, 0, hh + 0.3, strM); }
-      if (land) { part(run, L, -A / 2, A / 2, 0, top, mat(shade(col, 1.18))); part(run - 0.2, run, -A / 2 + sw, A / 2 - sw, 0, top - rise + 0.03, nose, { cast: false }); }
+      if (land) { part(run, L, -A / 2, A / 2, 0, top, mat(shade(col, tone(steps)))); part(run - 0.06, run, -A / 2 + sw, A / 2 - sw, 0, top - rise + 0.03, nose, { cast: false }); }
       /* a long side is walled where a wall runs along it for most of the flight */
       const walls = segments(floor).filter(q => q.type === "wall"), along0 = alongX ? p.x : p.y, along1 = along0 + (alongX ? p.w : p.h);
       const walled = e => walls.some(q => { const hz = Math.abs(q.a[1] - q.b[1]) < 1e-6; if (hz !== alongX || Math.abs((hz ? q.a[1] : q.a[0]) - e) > 0.3) return false;
@@ -480,7 +739,7 @@ export function buildScene(place, floor, doc = globalThis.document) {
         if (walled(e)) continue;
         const rail = box(alongX ? slopeLen : 0.3, 0.22, alongX ? 0.3 : slopeLen, railM, x + (alongX ? sgn * (run / 2 - L / 2) : v), rise + (top - rise) / 2 + 3, z + (alongX ? v : sgn * (run / 2 - L / 2)));
         alongX ? (rail.rotation.z = sgn * ang) : (rail.rotation.x = -sgn * ang); scene.add(rail);
-        part(0, 0.55, v - 0.28, v + 0.28, 0, rise + 3.4, mat(shade(col, 0.45)));   /* the newel post at the foot */
+        const nv = v < 0 ? -A / 2 + 0.35 : A / 2 - 0.35; part(0, 0.7, nv - 0.35, nv + 0.35, 0, rise + 3.4, mat(shade(col, 0.16)));   /* the newel post at the foot, a dark square inside the flight's edge */
         if (land) part(run, L, v - 0.15, v + 0.15, top + 3, top + 3.22, railM);
       }
       continue;
@@ -490,7 +749,8 @@ export function buildScene(place, floor, doc = globalThis.document) {
          sides but its face, posts at the corners, a short half-rail and a gate post each side of the opening, a manger of hay along the back
          and a water bucket in the other back corner */
       const straw = new T.Mesh(new T.PlaneGeometry(w, d), top); straw.rotation.x = -Math.PI / 2; straw.position.set(x, 0.07, z); straw.receiveShadow = true; scene.add(straw);
-      const f = p.face ?? "s", back = { n: "s", s: "n", e: "w", w: "e" }[f], col = p.color ?? "#7a5636", wood = mat(shade(col, 0.9)), dark = mat(shade(col, 0.55)), pt = 0.4, post = 0.6;
+      /* (slice 2, B1-4: partitions thicker and darker than the straw, so the pen's outline reads; the manger a trough with a rim all round and hay in it) */
+      const f = p.face ?? "s", back = { n: "s", s: "n", e: "w", w: "e" }[f], col = p.color ?? "#7a5636", wood = mat(shade(col, 0.5)), dark = mat(shade(col, 0.3)), pt = 0.6, post = 0.7;
       /* a box on side `sd`: u0 to u1 along it (from its west or north end), v0 to v1 in from it, y0 to y1 high */
       const on = (sd, u0, u1, v0, v1, y0, y1, m) => { const hz = sd === "n" || sd === "s", into = sd === "n" || sd === "w" ? 1 : -1, ex = sd === "e" ? x + w / 2 : sd === "w" ? x - w / 2 : null, ez = sd === "s" ? z + d / 2 : sd === "n" ? z - d / 2 : null;
         const a = (u0 + u1) / 2, b = into * (v0 + v1) / 2; scene.add(box(hz ? u1 - u0 : v1 - v0, y1 - y0, hz ? v1 - v0 : u1 - u0, m, hz ? x - w / 2 + a : ex + b, (y0 + y1) / 2, hz ? ez + b : z - d / 2 + a)); };
@@ -500,8 +760,9 @@ export function buildScene(place, floor, doc = globalThis.document) {
       for (const [u0, u1] of [[post, post + 1.3], [len(f) - post - 1.3, len(f) - post]]) on(f, u0, u1, 0, pt, 0, 3.4, wood);
       for (const u of [post + 1.3, len(f) - post - 1.8]) on(f, u, u + 0.5, 0, 0.5, 0, 4.6, dark);
       const Lb = len(back), m1 = pt + Lb * 0.55, md = pt + 1.8, rim = 0.25;
-      on(back, pt, m1, pt, md, 0, 1.6, dark); on(back, pt, m1, md - rim, md, 1.6, 3, wood); on(back, pt, pt + rim, pt, md, 1.6, 3, wood); on(back, m1 - rim, m1, pt, md, 1.6, 3, wood);
-      on(back, pt + rim, m1 - rim, pt, md - rim, 1.6, 2.7, mat("#b8a24e"));   /* the hay in it, below the rim */
+      const rimM = mat("#5a3a1e"); on(back, pt, m1, pt, md, 0, 1.6, dark); for (const [u0, u1, v0, v1] of [[pt, m1, md - rim, md], [pt, m1, pt, pt + rim], [pt, pt + rim, pt, md], [m1 - rim, m1, pt, md]]) on(back, u0, u1, v0, v1, 1.6, 3, rimM);
+      hay ??= canvasMat(doc, (g, S, r) => { g.fillStyle = "#c8a85a"; g.fillRect(0, 0, S, S); for (let i = 0; i < 45; i++) { const x0 = r() * S, y0 = r() * S, a = r() * Math.PI; g.strokeStyle = r() > .5 ? "#8a6a2a" : "#ecd48a"; g.lineWidth = 3; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + Math.cos(a) * 40, y0 + Math.sin(a) * 40); g.stroke(); } });
+      on(back, pt + rim, m1 - rim, pt + rim, md - rim, 1.6, 2.7, hay);   /* the hay in it, below the rim */
       const [bx, bz] = (() => { const u = Lb - pt - 0.8, v = pt + 0.8; return back === "n" ? [x - w / 2 + u, z - d / 2 + v] : back === "s" ? [x - w / 2 + u, z + d / 2 - v] : back === "w" ? [x - w / 2 + v, z - d / 2 + u] : [x + w / 2 - v, z - d / 2 + u]; })();
       for (const [rad, hh, c] of [[0.6, 1.5, "#6a4a2c"], [0.47, 1.52, "#2c4a56"]]) { const b = new T.Mesh(new T.CylinderGeometry(rad, rad * 0.85, hh, 20), mat(c)); b.position.set(bx, hh / 2, bz); b.castShadow = b.receiveShadow = true; scene.add(b); }
       continue;
@@ -517,13 +778,60 @@ export function buildScene(place, floor, doc = globalThis.document) {
       }
       continue;
     }
+    /* ---- builder detail, slice 2: pieces modelled so their goods have a silhouette, all inside the piece's own box ---- */
+    const gd = goodsOf(p);
+    if (k.shape === "rack" && (gd.what.length || gd.state === "empty" || gd.state === "wreck")) {
+      /* an open timber frame (an end board at each end, a rail along the back at the top and one low down, a middle upright on a long rack)
+         and its goods drawn on a clear sheet two thirds up it, so the floor shows between them (a wreck: one end fallen, no rails) */
+      const { L, A, part } = partOf(p, scene), fm = mat(shade(p.color ?? "#5b4129", 0.75)), et = 0.3, wreck = gd.state === "wreck";
+      part(0, et, 0, A, base, base + hgt * (wreck ? 0.35 : 1), fm); part(L - et, L, 0, A, base, base + hgt, fm);
+      if (!wreck) { part(et, L - et, 0, 0.3, base + hgt - 0.3, base + hgt, fm); part(et, L - et, 0, 0.3, base + hgt * 0.3, base + hgt * 0.3 + 0.25, fm); if (L > 7) part(L / 2 - 0.15, L / 2 + 0.15, 0, 0.3, base, base + hgt, fm); }
+      const sheet = new T.Mesh(new T.PlaneGeometry(w, d), top); sheet.rotation.x = -Math.PI / 2; sheet.position.set(x, base + hgt * (wreck ? 0.05 : 0.6), z); sheet.receiveShadow = true; scene.add(sheet);
+      continue;
+    }
+    if (k.shape === "statue" && gd.what.includes("armour")) {
+      /* an armour stand: crossed feet, a post and a shoulder bar in dark wood; dressed, a mail shirt's shoulders over the bar and a steel helm
+         with a ridge on top (empty: the bare stand; a wreck: its post broken off) */
+      const { L, A, part, at, ns } = partOf(p, scene), wood = mat("#4a3020"), u = L / 2, v = A / 2, Y = base + hgt, dressed = gd.state === "full" || gd.state === "old";
+      part(u - L * 0.4, u + L * 0.4, v - 0.2, v + 0.2, base, base + 0.35, wood); part(u - 0.2, u + 0.2, v - A * 0.4, v + A * 0.4, base, base + 0.35, wood);
+      part(u - 0.2, u + 0.2, v - 0.2, v + 0.2, base, gd.state === "wreck" ? base + 2 : Y - 0.9, wood); if (gd.state !== "wreck") part(u - L * 0.42, u + L * 0.42, v - 0.18, v + 0.18, Y - 1.75, Y - 1.45, wood);
+      if (dressed) { const [X, Z] = at(u, v);
+        mailM ??= canvasMat(doc, (g, S) => { g.fillStyle = "#a4a8ae"; g.fillRect(0, 0, S, S); g.strokeStyle = "#5a5e64"; g.lineWidth = 2; for (let y = 4; y < S; y += 8) for (let x = (y % 16) / 2; x < S; x += 8) { g.beginPath(); g.arc(x, y, 3, 0, Math.PI * 2); g.stroke(); } }, { metalness: 0.3, roughness: 0.55 });
+        const shirt = new T.Mesh(new T.SphereGeometry(0.5, 20, 12), mailM); shirt.scale.set(ns ? L * 0.62 : A * 0.5, 2.6, ns ? A * 0.5 : L * 0.62); shirt.position.set(X, Y - 2.4, Z); shirt.castShadow = shirt.receiveShadow = true; scene.add(shirt);
+        const helm = new T.Mesh(new T.SphereGeometry(0.5, 20, 12), mat("#c2c6cc", { metalness: 0.25, roughness: 0.35 })); helm.position.set(X, Y - 0.55, Z); helm.castShadow = true; scene.add(helm);
+        part(u - 0.07, u + 0.07, v - 0.45, v + 0.45, Y - 0.2, Y - 0.02, mat("#5d6064")); }
+      continue;
+    }
+    if (k.shape === "casks") {
+      /* casks lying on their sides on a stillage (two rails along it), their heads toward the face, staves and iron hoops round them; a tap
+         in the middle cask's head (in every one behind a bar); a wreck has lost every other cask */
+      const { L, A, part, at, ns } = partOf(p, scene), m = Math.max(1, Math.round(L / (0.95 * F))), cs = L / m, R = Math.min(cs * 0.46, (hgt - 0.35) / 2), len = A - 0.45, cy = base + 0.35 + R;
+      const rail = mat("#4a3220"); for (const v of [A * 0.25, A * 0.75]) part(0.1, L - 0.1, v - 0.2, v + 0.2, base, base + 0.45, rail);
+      const staves = canvasMat(doc, (g, S) => { g.fillStyle = shade(p.color ?? "#6b4a2b", 1.15); g.fillRect(0, 0, S, S); for (let x = 0; x < S; x += 11) { g.fillStyle = "#3a2614"; g.fillRect(x, 0, 2, S); } for (const y of [0.1, 0.28, 0.72, 0.9]) { g.fillStyle = gd.state === "full" ? "#2e2e30" : "#5a3a22"; g.fillRect(0, y * S - 4, S, 8); } });
+      const head = mat(shade(p.color ?? "#6b4a2b", 0.9));
+      for (let i = 0; i < m; i++) { if (gd.state === "wreck" && i % 2) continue; const u = cs * (i + 0.5), [X, Z] = at(u, 0.1 + len / 2), c = new T.Mesh(new T.CylinderGeometry(R, R, len, 24), [staves, head, head]);
+        ns ? (c.rotation.x = Math.PI / 2) : (c.rotation.z = Math.PI / 2); c.position.set(X, cy, Z); c.castShadow = c.receiveShadow = true; scene.add(c);
+        if (i === Math.floor(m / 2) || /bar/.test(gd.L)) part(u - 0.12, u + 0.12, 0.1 + len, A - 0.02, cy - R * 0.55, cy - R * 0.35, mat("#8a6a2a")); }
+      continue;
+    }
+    if (k.shape === "barrel" && /barrels\b/.test(gd.L) && p.w >= 1 && p.h >= 1) {
+      /* barrels (plural) on a big square: four barrels, each with its own head, not one barrel six feet across */
+      for (let i = 0; i < 4; i++) { const q = { ...p, id: `${p.id}-${i}`, w: p.w / 2, h: p.h / 2 }, c = new T.Mesh(new T.CylinderGeometry(w / 4 - 0.1, w / 4 - 0.1, hgt, 24), [side, topMaterial(q, doc, {}), side]);
+        c.position.set(x + ((i % 2) - 0.5) * w / 2, base + hgt / 2, z + (Math.floor(i / 2) - 0.5) * d / 2); c.castShadow = c.receiveShadow = true; scene.add(c); }
+      continue;
+    }
     if (k.round || k.shape === "candle") {
       const c = new T.Mesh(new T.CylinderGeometry(w / 2, w / 2, hgt, 28), [side, top, side]); c.position.set(x, base + hgt / 2, z); c.castShadow = c.receiveShadow = !k.flat; scene.add(c);
     } else if (k.shape === "sack") {
       /* one squashed ball per bag, along the piece's long side */
       const long = p.w >= p.h, m = Math.max(1, Math.round((long ? p.w : p.h) / 0.55)), cloth = mat(p.color ?? "#b49a6a", { roughness: 0.95 });
-      for (let i = 0; i < m; i++) { const b = new T.Mesh(new T.SphereGeometry(0.5, 18, 12), cloth), bw = long ? w / m : w, bd = long ? d : d / m;
-        b.scale.set(bw * 0.95, hgt, bd * 0.95); b.position.set(x - w / 2 + (long ? bw * (i + 0.5) : w / 2), base + hgt / 2, z - d / 2 + (long ? d / 2 : bd * (i + 0.5))); b.castShadow = b.receiveShadow = true; scene.add(b); }
+      /* slice 2: each with its neck tied off on top (an open sack: its grain showing instead) */
+      const open = /\bopen\b/.test(gd.L), neck = mat(shade(p.color ?? "#b49a6a", 0.6)), tie = mat("#3a2a18");
+      for (let i = 0; i < m; i++) { const b = new T.Mesh(new T.SphereGeometry(0.5, 18, 12), cloth), bw = long ? w / m : w, bd = long ? d : d / m, bx = x - w / 2 + (long ? bw * (i + 0.5) : w / 2), bz = z - d / 2 + (long ? d / 2 : bd * (i + 0.5));
+        b.scale.set(bw * 0.95, hgt * 0.84, bd * 0.95); b.position.set(bx, base + hgt * 0.42, bz); b.castShadow = b.receiveShadow = true; scene.add(b);
+        const r0 = Math.min(bw, bd) * (open ? 0.3 : 0.17), nk = new T.Mesh(new T.CylinderGeometry(r0 * (open ? 1 : 0.7), r0, open ? 0.05 : hgt * 0.2, 14), open ? mat("#c8a850") : neck);
+        nk.position.set(bx, base + (open ? hgt * 0.84 : hgt * 0.9), bz); nk.castShadow = true; scene.add(nk);
+        if (!open) { const t = new T.Mesh(new T.CylinderGeometry(r0 * 0.85, r0 * 0.85, 0.12, 14), tie); t.position.set(bx, base + hgt * 0.86, bz); scene.add(t); } }
     } else if (k.shape === "anvil") {
       /* a body and a horn, dark iron */
       const iron = mat("#2e3033", { roughness: 0.5, metalness: 0.3 }), long = p.w >= p.h;
