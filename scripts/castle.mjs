@@ -449,7 +449,12 @@ export function castleShell(brief, { buildOne, words }) {
      the lane's open end, where the archers stand) */
   /* (castles part 4, slice G: the great castle's drill yard against the cross wall's outer face on the keep's side, the lane from past the
      mid-wall tower's door squares toward the inner gate, its butts at the tower's end; the pells' row below it) */
-  if (W2) place.castle.drill = { face: wallSide, lane: { x: mx(xi0 + 4, DRILL_LANE), y: oy0, w: DRILL_LANE, h: DRILL_W }, ground: { x: mx(xi0 + 4, DRILL_LANE + 2), y: oy0, w: DRILL_LANE + 2, h: DRILL_SLOT } };
+  /* (castles part 4, slice J, ledger L39-1: the ground runs from the mid-wall tower's door squares to one square short of the inner gate
+     tower, or at humble of the inner gate's reserved approach (a square either side of the arch and one more on the far side); the lane
+     whatever is left once the archers' two squares are kept, ten squares at every width so far) */
+  if (W2) { const stop = mirror ? (IG ? IG.x + IG.w : gx + 3) + 1 : (IG ? IG.x : gx - 1) - 1, x0 = mirror ? stop : xi0 + 4, x1 = mirror ? xi1 - 4 : stop, lw = x1 - x0 - 2;
+    if (lw < 8) throw new Error(`The great castle's drill yard has no room for its lane (${lw} squares); try another layout number.`);
+    place.castle.drill = { face: wallSide, lane: { x: mirror ? x1 - lw : x0, y: oy0, w: lw, h: DRILL_W }, ground: { x: x0, y: oy0, w: x1 - x0, h: DRILL_SLOT } }; }
   else if (drillAt != null) place.castle.drill = { face: otherSide, lane: { x: mx(xi1 - DRILL_LANE, DRILL_LANE), y: yi0 + drillAt, w: DRILL_LANE, h: DRILL_W }, ground: { x: mx(xi1 - DRILL_LANE - 2, DRILL_LANE + 2), y: yi0 + drillAt, w: DRILL_LANE + 2, h: DRILL_SLOT } };
   place.yard.paths = castlePaths(place);
   /* castles part 4, slice C (Fable C-2: a castle's court is trodden ground, not a lawn): a court castle's ground inside the curtain is beaten

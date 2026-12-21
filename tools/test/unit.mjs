@@ -2199,7 +2199,7 @@ t("cs-18 (castles part 2, B) the garrison and the ward's dressing: the barracks'
     assert.equal(butts.length, 2, tag); assert.equal(pells.length, 3, tag);
     const lane = p.castle.drill.lane;
     /* (castles part 4, slice G: a great castle's butts at the lane's end by the mid-wall tower, the lane against the cross wall) */
-    for (const b of butts) assert.ok(p.castle.wards ? Math.min(Math.abs(b.x - lane.x), Math.abs(lane.x + lane.w - b.x - b.w)) < 0.1 && lane.y === p.castle.cross.y + p.castle.cross.h : Math.min(b.x - I.x, I.x + I.w - b.x - b.w) < 0.1, `${tag}: a butt off the wall`); assert.equal(Math.max(lane.w, lane.h), 12, tag);
+    for (const b of butts) assert.ok(p.castle.wards ? Math.min(Math.abs(b.x - lane.x), Math.abs(lane.x + lane.w - b.x - b.w)) < 0.1 && lane.y === p.castle.cross.y + p.castle.cross.h : Math.min(b.x - I.x, I.x + I.w - b.x - b.w) < 0.1, `${tag}: a butt off the wall`); assert.equal(Math.max(lane.w, lane.h), p.castle.wards ? 10 : 12, tag);   /* (castles part 4, slice J, L39-1: the great castle's lane ten squares, so its ground stops short of the inner gate) */
     assert.ok(!standing(g).some(x => x.kind !== "butt" && hitsB(x, lane)) && !p.buildings.some(b => hitsB(b.box, lane)) && !p.yard.paths.some(r => hitsB(r, lane)), `${tag}: the lane clear`);
     assert.ok(new Set(pells.map(q => q.x)).size === 1 || new Set(pells.map(q => q.y)).size === 1, `${tag}: the pells in a row`);
   }
@@ -3590,6 +3590,11 @@ t("cs-50 (castles part 4, slice G) the great castle of two wards: in the 72 grea
     const M = p.castle.muster; assert.ok(M && inR(M, W.outer) && M.x <= G.x && M.x + M.w >= G.x + G.w, `${tag}: the muster ground between the gates`);
     assert.ok(!p.buildings.some(b => hitsB(b.box, M)) && !standing(g).some(x => hitsB(x, M)), `${tag}: the muster ground clear`);
     assert.ok(inR(p.castle.drill.lane, W.outer) && inR(p.castle.drill.ground, W.outer), `${tag}: the drill yard in the outer ward`);
+    /* (castles part 4, slice J, L39-1: the drill yard's ground, the butts and the archers' stand, a square or more clear of the inner gate
+       tower and, at humble, of the inner gate's reserved approach) */
+    { const D = p.castle.drill.ground, near = XT ?? { x: X.gate - 1, y: X.y - 3, w: 4, h: X.h + 6 }, pad = { x: near.x - 1, y: near.y - 1, w: near.w + 2, h: near.h + 2 };
+      assert.ok(!hitsB(D, pad), `${tag}: the drill yard's ground ${D.x}+${D.w} within a square of the inner gate ${near.x}+${near.w}`);
+      for (const q of g.pieces.filter(q => q.kind === "butt" || q.kind === "pell")) assert.ok(!hitsB(q, pad) && !p.buildings.some(b => hitsB(b.box, q)), `${tag}: ${q.id} not on open ground`); }
     const wells = g.pieces.filter(q => q.kind === "well" && !q.bld), privies = g.pieces.filter(q => q.kind === "privy"), carts = g.pieces.filter(q => /^yard-ward-cart/.test(q.id ?? ""));
     assert.equal(wells.length, 1, tag); assert.ok(inR(wells[0], W.inner), `${tag}: the well in the inner ward`); assert.equal(privies.length, 1, tag); assert.ok(inR(privies[0], W.outer), `${tag}: the privy in the outer ward`); assert.equal(carts.length, 1, tag);
     const works = new Set(["barracks", "keep", ...p.buildings.filter(b => b.type === "walltower" || b.type === "gatehouse").map(b => b.id)]);

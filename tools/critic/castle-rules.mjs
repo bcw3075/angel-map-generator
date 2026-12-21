@@ -73,7 +73,7 @@ export function hallOrder(place) {
   return out;
 }
 
-/** C38 R-castle-court: the open court (the ground inside the curtain no building stands on) is between `P.min` and `P.max` of it (a hall-side castle's `max` at least three quarters). A keep castle's free keep (castles part 4, slice F) has `P.lane` squares of open court all round it: no building, no thing of the ward (the gate's torches aside), the curtain no nearer. */
+/** C38 R-castle-court: the open court (the ground inside the curtain no building stands on) is between `P.min` and `P.max` of it (a hall-side castle's `max` at least three quarters). A keep castle's free keep (castles part 4, slice F) has `P.lane` squares of open court all round it: no building, no thing of the ward (the gate's torches aside), the curtain no nearer. A great castle's drill yard ground stands a square or more clear of the inner gate tower or, at humble, of the inner gate's approach (slice J). */
 export function castleCourt(place, P0 = { min: 0.25, max: 2 / 3, lane: 3 }) {
   if (!courtCastle(place)) return [];
   const lane = [];
@@ -88,7 +88,11 @@ export function castleCourt(place, P0 = { min: 0.25, max: 2 / 3, lane: 3 }) {
   /* (castles part 4, slice G: a great castle's inner ward a court as above; its outer ward at least `P.outer` open, the muster ground) */
   const W = place.castle.wards, I = W?.inner ?? place.castle.inner, all = I.w * I.h, built = place.buildings.reduce((s, b) => s + overlapArea(b.box, I), 0), f = (all - built) / all;
   if (W) { const O = W.outer, fo = (O.w * O.h - place.buildings.reduce((s, b) => s + overlapArea(b.box, O), 0)) / (O.w * O.h);
-    if (fo < (P.outer ?? 0.5) - 1e-9) lane.push({ value: +fo.toFixed(3), said: `the outer ward's open ground is ${(fo * 100).toFixed(0)}% of it (at least ${((P.outer ?? 0.5) * 100).toFixed(0)}%)` }); }
+    if (fo < (P.outer ?? 0.5) - 1e-9) lane.push({ value: +fo.toFixed(3), said: `the outer ward's open ground is ${(fo * 100).toFixed(0)}% of it (at least ${((P.outer ?? 0.5) * 100).toFixed(0)}%)` });
+    /* (castles part 4, slice J, ledger L39-1: the drill yard's ground, its butts and the archers' stand, a square or more clear of the inner
+       gate tower, or at humble of the inner gate's reserved approach) */
+    const X = place.castle.cross, D = place.castle.drill?.ground, N = X?.tower ?? (X && { x: X.gate - 1, y: X.y - 3, w: 4, h: X.h + 6 });
+    if (D && N && D.x < N.x + N.w + 1 && N.x - 1 < D.x + D.w && D.y < N.y + N.h + 1 && N.y - 1 < D.y + D.h) lane.push({ value: 0, said: `the drill yard's ground (x ${D.x} to ${D.x + D.w}) comes within a square of the inner gate${X.tower ? " tower" : "'s approach"} (x ${N.x} to ${N.x + N.w})` }); }
   return [...lane, ...(f < P.min - 1e-9 || f > P.max + 1e-9 ? [{ value: +f.toFixed(3), said: `the open court is ${(f * 100).toFixed(0)}% of the ground inside the curtain (${(P.min * 100).toFixed(0)}% to ${(P.max * 100).toFixed(0)}%)` }] : [])];
 }
 
