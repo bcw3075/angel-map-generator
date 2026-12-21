@@ -436,6 +436,8 @@ function yardLevel(o) {
       for (const R of decompose(walkSq.map(p => k2(...p)))) rooms.push({ id: `yardwalk-${R.x}-${R.y}`, purpose: "walk", zone: "wall", label: `the walk along the top of the yard wall: ${W.stone} flags behind a parapet, open to the yard on its inner side`, ...TR(R.x, R.y, R.w, R.h), floor: "stone", open: true });
       const f = flight("v", P.bar.flight, BAR.h - 4, 1), [, down] = stairPieces({ ...f, squares: f.squares.map(p => T(...p)), foot: T(...f.foot), head: T(...f.head) }, "yard-walk-stair", "ground", "upper", true);
       down.label = "the head of the stone steps down from the walk into the yard"; pieces.push(down);
+      /* (its squares a landing of the walk's own, so the walk is entered from them) */
+      { const B = boxOfSet(new Set(f.squares.map(p => k2(...p)))); rooms.push({ id: "yardwalk-stairhead", purpose: "walk", zone: "wall", label: "the head of the steps up from the yard, at the inner side of the walk", ...TR(B.x, B.y, B.w, B.h), floor: "stone", open: true }); }
       if (gateBox) {
         rooms.push({ id: "gate-chamber", purpose: "gatechamber", kit: "thgate", zone: "public", label: "the gate chamber over the passage", ...TR(gateBox.x, gateBox.y, gateBox.w, gateBox.h), floor: "planks", bld: "gate" });
         for (const [x, d] of [[gateBox.x, "w"], [gateBox.x + gateBox.w, "e"]]) openings.push({ kind: "door", a: T(x, BAR.h - 1), b: T(x, BAR.h), label: `the gate chamber's door out onto the walk`, bld: "gate", side: d });
