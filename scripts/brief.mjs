@@ -449,8 +449,9 @@ function hallLayout(R, brief, mk, X0, Y0, lowEnd, span, chamber = 0) {
   if (span && brief.size === "large" && span > Wh + 12) parts[0].w += span - Wh - 12;
   /* castles part 4, slice F (the keep castle): a chamber block `chamber` squares long at the high end, the hall range's whole depth, the
      lord's chamber on the ground, entered from the great hall's high end (the keep's kit `lordchamber`) */
-  /* (castles part 4, slice H, ledger L37-2: the keep holds the lord's chamber, so this one is the steward's, at grand the guest chamber) */
-  if (chamber) parts.unshift({ w: chamber, rows: [[{ purpose: "bedroom", kit: "lordchamber", zone: "private", label: `${brief.means === "grand" ? "the guest chamber" : "the steward's chamber"}, the chamber block at the hall's high end` }, 0, D]] });
+  /* (castles part 4, slice H, ledger L37-2: the keep holds the lord's chamber, so this one is the steward's, at grand the guest chamber; slice J, L39-6:
+     the label short, as door labels reuse it; where it stands is the plan's to show) */
+  if (chamber) parts.unshift({ w: chamber, rows: [[{ purpose: "bedroom", kit: "lordchamber", zone: "private", label: brief.means === "grand" ? "the guest chamber" : "the steward's chamber" }, 0, D]] });
   const W = parts.reduce((a, q) => a + q.w, 0), made = new Map();
   let x = lowEnd === "e" ? X0 : X0 + W;
   for (const q of parts) { const x0 = lowEnd === "e" ? x : x - q.w; for (const [e, y, h] of q.rows) made.set(e, mk(e, x0, Y0 + y, q.w, h)); x = lowEnd === "e" ? x + q.w : x - q.w; }
