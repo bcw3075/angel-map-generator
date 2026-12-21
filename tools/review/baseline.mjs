@@ -6,6 +6,7 @@
    dressing, the paths), so the fort's ward is shown unchanged while its keep grows.
      node tools/review/baseline.mjs write FILE   writes the hashes
      node tools/review/baseline.mjs check FILE   compares with FILE; prints each brief that differs, exits 1 when any non-castle place does
+   (a kind FILE has no brief of at all, a new kind of place, is counted apart as new, not as a difference: keeps, 2026-12)
 */
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -56,14 +57,17 @@ if (mode === "write" || mode === "check") {
   for (const b of briefs()) all[keyOf(b)] = hashOf(b);
   if (mode === "write") { writeFileSync(file, `${JSON.stringify(all, null, 0).replace(/\},"/g, "},\n\"")}\n`); console.log(`${Object.keys(all).length} briefs written in ${((Date.now() - t0) / 1000).toFixed(0)} s`); }
   else {
-    const old = JSON.parse(readFileSync(file, "utf8")); let bad = 0, castles = 0, wards = 0, same = 0;
+    const old = JSON.parse(readFileSync(file, "utf8")); let bad = 0, castles = 0, wards = 0, same = 0, fresh = 0;
+    /* (a kind the old file never had, as a new kind of place, is new, not different: counted apart; a missing brief of an old kind still fails) */
+    const oldKinds = new Set(Object.keys(old).map(k => JSON.parse(k).kind));
     for (const [k, h] of Object.entries(all)) {
       const o = old[k], b = JSON.parse(k);
+      if (!o && !oldKinds.has(b.kind)) { fresh++; continue; }
       if (!o) { console.log(`new brief ${k}`); bad++; continue; }
       if (b.kind === "castle") { castles++; if (o.ward !== h.ward || o.error !== h.error) { wards++; console.log(`castle ward differs: ${k}`); } continue; }
       if (o.place !== h.place || o.prompts !== h.prompts || o.error !== h.error) { bad++; console.log(`differs: ${k}`); } else same++;
     }
-    console.log(`${same} non-castle places identical, ${bad} differ; ${castles} castles, ${wards} wards differ (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+    console.log(`${same} non-castle places identical, ${bad} differ; ${castles} castles, ${wards} wards differ; ${fresh} briefs of new kinds (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
     process.exit(bad || wards ? 1 : 0);
   }
 }

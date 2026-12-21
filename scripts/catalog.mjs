@@ -128,6 +128,8 @@ export const KINDS = {
   /* castles part 2 (slice C): the gatehouse's winch room: a murder hole's iron grate in the floor (walked over), the portcullis winch and the
      cauldron by the murder holes */
   grate:     { tall: false, flat: true, walk: true, shape: "grate", plural: "murder-hole grates" },
+  /* keeps: a stone seat along the side of a window's recess in a tower's thick wall (flat and walked over: the recess is the way to the window) */
+  windowseat:{ tall: false, flat: true, walk: true, shape: "bench", plural: "window seats" },
   winch:     { tall: false, shape: "winch", plural: "winches" },
   cauldron:  { tall: false, shape: "cauldron", round: true, plural: "cauldrons" }
 };
@@ -136,4 +138,4 @@ export const KINDS = {
 export const kindOf = p => KINDS[p.kind] ?? { tall: (p.z ?? 0) > 3, shape: "box" };
 
 /** The share of a room's squares kept fully clear for a fight: two fifths (Rhea, 2026-12-06, 4:19 PM, card "Two-fifths clear"), a third in store rooms. */
-export const clearShare = r => /store|pantry|cellar|shed|granary|stable|vestry|sidechapel/.test(r.purpose) || r.purpose === "tomb" ? 1 / 3 : 2 / 5;   /* a cellar is a store (0.4.0); 0.8.0: a shed and a granary are too */
+export const clearShare = r => /store|pantry|cellar|shed|granary|stable|byre|vestry|sidechapel/.test(r.purpose) || r.purpose === "tomb" ? 1 / 3 : 2 / 5;   /* a cellar is a store (0.4.0); 0.8.0: a shed and a granary are too; a keep's byre a stable */

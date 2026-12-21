@@ -181,7 +181,8 @@ export function problems(place, floor = place.floors[0]) {
   const seen = new Set(), queue = [];
   /* start outside: every square of the map not in a room is outside, and outside is one open space */
   if (ground) { for (let x = 0; x < place.cols; x++) for (let y = 0; y < place.rows; y++) if (!roomAt(x, y)) { seen.add(key(x, y)); queue.push([x, y]); } }
-  else for (const p of floor.pieces.filter(q => q.stair || q.entry)) for (let x = Math.floor(p.x); x < p.x + p.w - 0.02; x++) for (let y = Math.floor(p.y); y < p.y + p.h - 0.02; y++) { seen.add(key(x, y)); queue.push([x, y]); }
+  /* (a keep's ground store is reached only down its spiral, a pit prison only through its hatch: a ground piece marked `entry` is a way in too) */
+  for (const p of floor.pieces.filter(q => ground ? q.entry : q.stair || q.entry)) for (let x = Math.floor(p.x); x < p.x + p.w - 0.02; x++) for (let y = Math.floor(p.y); y < p.y + p.h - 0.02; y++) { seen.add(key(x, y)); queue.push([x, y]); }
   if (!ground && !queue.length) bad.push(`${floor.name ?? "This floor"} has no stairs to it.`);
   while (queue.length) {
     const [x, y] = queue.pop();
@@ -273,7 +274,8 @@ export function placementProblems(place, floor = place.floors[0]) {
 export function deadSpace(floor) {
   /* 0.7.0: a ruin (its furniture mostly gone) and a crypt (bare stone chambers) are sparse by nature: no dead space to fill */
   if (floor.sparse) return [];
-  const bad = [], any = floor.pieces.filter(p => !kindOf(p).flat && !p.on), doors = floor.openings.filter(o => o.kind === "door");
+  /* (a keep's yett, an iron grille standing open inside its door, is a doorway too: the corner beside it is the way in) */
+  const bad = [], any = floor.pieces.filter(p => !kindOf(p).flat && !p.on), doors = floor.openings.filter(o => o.kind === "door" || o.kind === "portcullis");
   for (const r of floor.rooms) {
     if (r.purpose === "corridor") continue;   /* a hallway is for walking (0.3.0): its bare walls are not dead space */
     if (r.purpose === "rooftop") continue;   /* an open fighting roof: the parapet is where the defenders stand (0.8.0) */

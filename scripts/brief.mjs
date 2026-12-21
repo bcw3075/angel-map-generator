@@ -12,6 +12,7 @@ import { ruinPlace, RUIN } from "./ruin.mjs";
 import { cryptFromBrief, cryptShell } from "./crypt.mjs";
 import { siteShell, dressSite, SITES, OUTBUILDINGS, partName } from "./site.mjs";
 import { castleShell, dressCastle, CASTLES, castlePartName, castleFamily, FAMILY_WORDS } from "./castle.mjs";
+import { keepShell, dressKeep, ruinKeep } from "./keep.mjs";
 /* a crypt's words by means, and its ways in (0.7.0; crypt.mjs re-exports them) */
 export const CRYPT_WORDS = { humble: "family tomb", comfortable: "village catacomb", grand: "noble family's crypt" };
 export const ENTRANCES = { house: "A tomb house above it (a chapel when grand)", none: "Just the crypt: steps up to the surface" };
@@ -90,7 +91,23 @@ export const ROOMS = {
   stonefloor: { zone: "public", floor: "planks", windows: 3, minWindows: 3, label: "the stone floor" },
   binfloor:   { zone: "public", floor: "planks", windows: 3, minWindows: 3, label: "the bin floor" },
   /* 0.8.0 (Fable review 1): a manor's one way in, a hall in the middle of the front with the stairs in or beside it */
-  entrance:   { zone: "corridor", area: [15, 24], min: 3, long: 3, floor: "stone", windows: 0, label: "the entrance hall" }
+  entrance:   { zone: "corridor", area: [15, 24], min: 3, long: 3, floor: "stone", windows: 0, label: "the entrance hall" },
+  /* keeps (keep.mjs lays them out itself; these give the brief's checks their shapes): the tower house's rooms in its thick wall (a window
+     seat, the murder hole over the lobby, a passage into a wing, a garderobe, the lobby), its wing's and corner towers' closets, the pit
+     prison, the wall walk and leads on top, the caphouse, the outside stair's landing; the yard's byre and brewhouse, the gate chamber */
+  embrasure:  { zone: "wall", floor: "stone", windows: 0, long: 99, small: true, label: "a window seat" },
+  murderhole: { zone: "wall", floor: "stone", windows: 0, long: 99, small: true, label: "the murder hole" },
+  wallpass:   { zone: "corridor", floor: "stone", windows: 0, long: 99, small: true, label: "a passage through the wall" },
+  garderobe:  { zone: "private", floor: "stone", windows: 0, long: 99, small: true, dead: true, label: "the garderobe" },
+  lobby:      { zone: "public", floor: "stone", windows: 0, long: 99, small: true, label: "the entrance lobby" },
+  closet:     { zone: "private", floor: "planks", windows: 1, long: 99, small: true, label: "a closet" },
+  pit:        { zone: "private", floor: "earth", windows: 0, long: 99, small: true, dead: true, label: "the pit prison" },
+  thwalk:     { zone: "wall", floor: "stone", windows: 0, long: 99, small: true, label: "the tower's wall walk" },
+  caphouse:   { zone: "wall", floor: "stone", windows: 0, long: 99, small: true, label: "the caphouse" },
+  stairhead:  { zone: "wall", floor: "planks", windows: 0, long: 99, small: true, label: "the stair's landing" },
+  byre:       { zone: "public", floor: "earth", windows: 0, label: "the byre" },
+  brewhouse:  { zone: "public", floor: "stone", windows: 0, long: 99, label: "the brewhouse" },
+  gatechamber:{ zone: "public", floor: "planks", windows: 0, long: 99, label: "the gate chamber" }
 };
 
 /* ---------- the kinds of building, as data ----------
@@ -214,6 +231,15 @@ export const BUILDINGS = {
     rooms: { small: "a fort: a keep, a stable and a storehouse in a walled ward with a gate, a well, and a wall walk reached by stone steps",
       medium: "a castle: a keep (guardroom, armoury, store and well; the lord's hall-chamber, guard and chamber above; cells below), a great hall with its kitchen, a chapel, a barracks, a smithy, a storehouse and a stable in a walled ward with a gate, a well, and a wall walk reached by stone steps",
       large: "a great castle: a bigger keep (two stores, a solar, the captain's room, six cells), a great hall with its screens passage, buttery, pantry and kitchen, a chapel, a big barracks, a smithy, a storehouse, a granary, a bakehouse, kennels, a stable and a drill yard in two walled wards parted by a cross wall with a gate, a well, and a wall walk reached by two stone stairs; unless humble, the inner gate a gate tower (its guard room below, the guard chamber over the passage)" }
+  },
+  /* keeps (keep.mjs): a tower house in the corner of its walled yard, its lean-tos against the yard wall; `keep` marks it. Its own levels
+     (four at humble, five above), so no upper floors or cellar to pick; one way in, the lobby. Small only for now: medium and large are
+     built as the small one (keep.mjs) */
+  keep: {
+    label: "Keep (a tower house in its walled yard)", site: true, keep: true, upper: [0, 0], cellar: false, backDoor: false, entry: "lobby",
+    words: { humble: "rough stone tower house", comfortable: "stone tower house with a wing", grand: "great tower house with two corner towers" },
+    rooms: { small: "a tower house in the corner of its walled yard: the vaulted store (and the kitchen, unless humble), the hall, the lord's chamber, two more chambers unless humble, a wall walk round its roof, one spiral stair; a byre and a stable in the yard, a brewhouse and a bakehouse unless humble, a smithy when grand",
+      medium: "as small for now (built as the small tower house)", large: "as small for now (built as the small tower house)" }
   },
   /* 0.7.0 (crypt.mjs): underground; its own layout, not strips. `crypt` marks it; `rooms` says what each size holds, for "describe it" */
   crypt: {
@@ -595,6 +621,8 @@ export function shellFromBrief(input) {
   if (kindDef(brief.kind).crypt) return Object.assign(cryptShell(brief), cryptNames(brief));
   /* 0.8.0: a site: each building laid out and furnished on its own (as a lone building is), then set down in one yard (site.mjs) */
   /* 0.9.0: a castle: its buildings built as a site's, set down inside the curtain wall (castle.mjs) */
+  /* keeps: the tower house and its yard (keep.mjs), furnished there */
+  if (kindDef(brief.kind).keep) return keepShell(brief, { words: keepNames(brief) });
   if (kindDef(brief.kind).castle) return castleShell(brief, { words: castleNames(brief),
     buildOne: b => carryChimneys(furnish(shellFromBrief(b), { seed: b.seed })) });
   if (kindDef(brief.kind).site && !input.alone) return siteShell(brief, { words: siteNames(brief), ruin: !!CONDITIONS[brief.condition].ruin,
@@ -851,6 +879,16 @@ function castleNames(brief) {
     kind: `${kw} (${list} in a walled ward with ${towers ? `${towers}, a gatehouse` : "a gate"} and a wall walk)`, condition: C.words };
 }
 
+/** A keep's name and the painter's words: "Small grey stone tower house in its walled yard: byre, stable, brewhouse and bakehouse (layout 1)". */
+function keepNames(brief) {
+  const C = CONDITIONS[brief.condition], kw = kindWordsOf(brief), size = SIZES[brief.size].toLowerCase();
+  const leans = { humble: ["a byre", "a stable"], comfortable: ["a byre", "a stable", "a brewhouse", "a bakehouse"], grand: ["a byre", "a stable", "a brewhouse", "a bakehouse", "a smithy shed"] }[brief.means] ?? ["a byre", "a stable"];
+  const list = `${leans.slice(0, -1).join(", ")} and ${leans[leans.length - 1]}`, core = `${size} ${kw}`, words = C.ruin ? `${C.ruin} ruin of a ${core}` : `${brief.condition === "abandoned" ? "abandoned " : ""}${core}`;
+  const later = brief.size !== "small" ? ", laid out as the small one for now" : "";
+  return { name: `${words[0].toUpperCase()}${words.slice(1)} in its walled yard with ${list}${later} (layout ${brief.seed})`,
+    kind: `${kw} (a tower house standing in the corner of its walled yard, the barmkin, with ${list} as lean-tos against the yard wall)`, condition: C.words };
+}
+
 /** A crypt's name and the painter's words (0.7.0). */
 function cryptNames(brief) {
   const what = `${SIZES[brief.size].toLowerCase()} ${CRYPT_WORDS[brief.means]}`, state = brief.condition === "abandoned" ? "abandoned" : brief.condition;
@@ -867,10 +905,26 @@ export function placeFromBrief(input, { land = null } = {}) {
     const place = cryptFromBrief(brief, cryptNames(brief));
     return place.yard ? dressYard(place, land) : place;
   }
+  /* keeps: furnished in keep.mjs; dark and cold when not lived in, as any; its own yard; a ruin's breaches kept out of solid stone */
+  if (kindDef(brief.kind).keep) {
+    const place = shellFromBrief(brief); place.lived = CONDITIONS[brief.condition].lived;
+    if (!place.lived) leftAlone(place);
+    dressKeep(place, land);
+    return CONDITIONS[brief.condition].ruin ? ruinKeep(ruinPlace(place, CONDITIONS[brief.condition].ruin, brief.seed)) : place;
+  }
   /* 0.8.0: a site comes furnished from site.mjs, each building on its own */
   const site = !!kindDef(brief.kind).site || !!kindDef(brief.kind).castle, place = site ? shellFromBrief(brief) : carryChimneys(furnish(shellFromBrief(brief), { seed: brief.seed }));
   place.lived = CONDITIONS[brief.condition].lived;
-  if (!CONDITIONS[brief.condition].lived) for (const f of place.floors) {
+  if (!CONDITIONS[brief.condition].lived) leftAlone(place);
+  /* 0.5.1: the yard round it (an abandoned one's pieces broken and overgrown, its lanterns dark); 0.5.2: tied to a spot, it matches
+     Survey Sheet's read of the land there (`land`, the place's own size, centred on it) */
+  if (place.castle) dressCastle(place, land); else if (site) dressSite(place, land); else dressYard(place, land);
+  return CONDITIONS[brief.condition].ruin ? ruinPlace(place, CONDITIONS[brief.condition].ruin, brief.seed) : place;
+}
+
+/** A place left for years (not lived in): its lights out, its fires cold, its food rotted, its front door weathered. In place. */
+function leftAlone(place) {
+  for (const f of place.floors) {
     f.lights = [];
     for (const p of f.pieces) if (p.glow) { delete p.glow; p.label = `${p.label.replace(/ with .*$/, "")}, cold`; }
     f.pieces = f.pieces.filter(p => p.kind !== "candle");
@@ -882,10 +936,6 @@ export function placeFromBrief(input, { land = null } = {}) {
     /* Fable review 7: the front door aged too, not left as new */
     for (const o of f.openings ?? []) if (o.kind === "door" && o.front && o.label && !/weathered/.test(o.label)) o.label = `${o.label}, weathered grey, ${/doors\b|leaves\b|gateway/.test(o.label) ? "their" : "its"} iron rusted`;
   }
-  /* 0.5.1: the yard round it (an abandoned one's pieces broken and overgrown, its lanterns dark); 0.5.2: tied to a spot, it matches
-     Survey Sheet's read of the land there (`land`, the place's own size, centred on it) */
-  if (place.castle) dressCastle(place, land); else if (site) dressSite(place, land); else dressYard(place, land);
-  return CONDITIONS[brief.condition].ruin ? ruinPlace(place, CONDITIONS[brief.condition].ruin, brief.seed) : place;
 }
 
 /** What years left alone do to a piece beyond its food (0.8.0, Fable review 1: an abandoned tower's bunks, racks and barrels read as
