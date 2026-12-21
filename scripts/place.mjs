@@ -478,7 +478,8 @@ function sameOnce(lines) {
   return [...n.entries()].map(([l, k]) => (k > 1 && l.startsWith("- ") ? `- ${count(k)} alike: ${l.slice(2)}` : l));
 }
 /* 0.9.2: the rooms' own small signs (lived.mjs) only take what room is left, so they are the first to go when the words run long, then the
-   long lists (`short`), last what lies on which top; the setting sentence always stays */
+   long lists (`short`), last (`tops` false: a great defiled crypt's, 8,040 characters without it) what lies on which top and, where the floor
+   has no stairwell, the words on one; the setting sentence always stays */
 const SIGN_ROOM = PROMPT_MAX - 200;
 export function paintPrompt(place, floor = place.floors[0], opts = {}) {
   let o = opts, t = promptText(place, floor, o);
@@ -625,7 +626,7 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     ...(chimneyLine ? [chimneyLine] : []),
     ...(onesLine ? [onesLine] : []),
     ...(laterLine ? [laterLine] : []),
-    ...(stairs ? ["Stairs: a staircase is painted as steps rising from its foot, each tread higher than the last (the lighter treads in the render are the higher ones). An open stairwell is a hole in the floor showing the steps going down into shadow, with a wooden railing round it except on the side where you step off."] : []),
+    ...(stairs ? [`Stairs: a staircase is painted as steps rising from its foot, each tread higher than the last (the lighter treads in the render are the higher ones).${tops || floor.pieces.some(p => kindOf(p).shape === "stairwell") ? " An open stairwell is a hole in the floor showing the steps going down into shadow, with a wooden railing round it except on the side where you step off." : ""}`] : []),
     `Bare floor in the render is bare floor, and bare ${under ? "earth is bare earth" : "grass is bare grass"}, but for wear and stains: no extra furniture, cabinets, crates, barrels or sacks. The only shadows are the small soft ones right under the listed pieces.`,
     ...(bare.length ? [`Last time something was painted on bare floor. These spots are bare floor with nothing on them: ${bare.join("; ")}.`] : []),
     /* 0.7.0: a ruin's floor is overgrown and littered (flat ground cover only); a crypt's state shows on its floor */

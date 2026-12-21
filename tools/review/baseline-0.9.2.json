@@ -1021,6 +1021,6 @@
 "{\"kind\":\"crypt\",\"size\":\"large\",\"means\":\"grand\",\"condition\":\"tended\",\"seed\":2,\"entrance\":\"house\"}":{"place":"8d40d98221010a8c35fa590b","prompts":"41bd11ff4930fc77f7f7ead9"},
 "{\"kind\":\"crypt\",\"size\":\"large\",\"means\":\"grand\",\"condition\":\"tended\",\"seed\":2,\"entrance\":\"none\"}":{"place":"19ebf79b126ce272c31c5f2f","prompts":"b42a810f020ddded987aee3f"},
 "{\"kind\":\"crypt\",\"size\":\"large\",\"means\":\"grand\",\"condition\":\"defiled\",\"seed\":2,\"entrance\":\"house\"}":{"place":"c593c4c7b5b05f07eb13c512","prompts":"ffbc21d13b2d03871e161531"},
-"{\"kind\":\"crypt\",\"size\":\"large\",\"means\":\"grand\",\"condition\":\"defiled\",\"seed\":2,\"entrance\":\"none\"}":{"place":"accfa6007f0527f388d4f3e8","prompts":"bba1edd942e246f5a52578b0"},
+"{\"kind\":\"crypt\",\"size\":\"large\",\"means\":\"grand\",\"condition\":\"defiled\",\"seed\":2,\"entrance\":\"none\"}":{"place":"accfa6007f0527f388d4f3e8","prompts":"da3f314c506fa29450aa1237"},
 "{\"kind\":\"crypt\",\"size\":\"large\",\"means\":\"grand\",\"condition\":\"abandoned\",\"seed\":2,\"entrance\":\"house\"}":{"place":"03a31531c863d218df254118","prompts":"d84d7eeef7fd4123f2ea7ee7"},
 "{\"kind\":\"crypt\",\"size\":\"large\",\"means\":\"grand\",\"condition\":\"abandoned\",\"seed\":2,\"entrance\":\"none\"}":{"place":"9638f67fec55699543fa5668","prompts":"e4d1726e2fb961e430f34bb3"}}
