@@ -4,11 +4,13 @@
    tools/ledger/baseline.json. Usage:
      node tools/critic/critic.mjs            the gate's sweep
      node tools/critic/critic.mjs --full     seeds 1 to 4, every condition (before a review round)
+     node tools/critic/critic.mjs --castles  only castles: 72 medium, 72 large, 18 small
      node tools/critic/critic.mjs --baseline write the warn counts as the new baseline
      node tools/critic/critic.mjs --json out.json   also write every hit */
 import { readFileSync, writeFileSync } from "node:fs";
 import { placeFromBrief, BUILDINGS } from "../../scripts/brief.mjs";
 import { yardOwners } from "../../scripts/frame.mjs";
+import { castleOnCurtain, hallOrder, castleCourt, innerGateTower } from "./castle-rules.mjs";
 
 const ROOT = new URL("../../", import.meta.url).pathname;
 const read = p => JSON.parse(readFileSync(ROOT + p, "utf8"));
@@ -133,7 +135,23 @@ const CHECKS = {
   /* C34: every outdoor piece of a framed level is painted by exactly one painting and laid whole (castles part 3, run 3, ledger L28-2: the
      first paid fort lost its trough in a frame's fading margin and its privy across two frames); frame.mjs `yardOwners`, the real code */
   C34: (place) => place.floors.flatMap(f => yardOwners(place, f).filter(q => !q.whole).map(q => ({ value: 0,
-    said: `${f.id}: ${q.id} (${q.kind}) ${q.by.length === 1 ? `painted by ${q.by[0]} but not laid whole` : q.by.length ? `painted by ${q.by.join(" and ")}` : "painted by nobody"}` })))
+    said: `${f.id}: ${q.id} (${q.kind}) ${q.by.length === 1 ? `painted by ${q.by[0]} but not laid whole` : q.by.length ? `painted by ${q.by.join(" and ")}` : "painted by nobody"}` }))),
+  /* C35: a bigger castle's ward is lived in (castles part 3, run 5, the owner's look: "it seems a bit sparse"): enough working things beyond
+     the well, trough, privy, muck heap, butts and torches (each `yard-ward-<thing>`, its parts one thing, a fence no thing), each within
+     reach of a building or the curtain's inner face */
+  C35: (place, P) => { const min = P.min[place.brief?.size]; if (!min || !place.castle) return []; const f = ground(place), I = place.castle.inner, out = [];
+    const ps = f.pieces.filter(q => q.id?.startsWith("yard-ward-") && q.kind !== "fence"), n = new Set(ps.map(q => q.id.split("~")[0])).size;
+    if (n < min) out.push({ value: n, said: `the ward holds ${n} working things (at least ${min})` });
+    /* (castles part 4, slice G: a great castle's cross wall is a wall as the curtain is) */
+    for (const q of ps) { const d = Math.min(...place.buildings.map(b => boxGap(q, b.box)), ...(place.castle.cross ? [boxGap(q, place.castle.cross)] : []), q.x - I.x, q.y - I.y, I.x + I.w - q.x - q.w, I.y + I.h - q.y - q.h);
+      if (d > P.reach) out.push({ value: +d.toFixed(1), said: `${q.id} stands ${d.toFixed(1)} from any building or the curtain (at most ${P.reach})` }); }
+    return out; },
+  /* C36 to C38: the court castle (castles part 4, slice D, ledger L34-4; castle-rules.mjs) */
+  C36: (place, P) => castleOnCurtain(place, P),
+  C37: (place) => hallOrder(place),
+  C38: (place, P) => castleCourt(place, P),
+  /* C39: the great castle's inner gate tower (castles part 4, slice H, ledger L37-1; castle-rules.mjs) */
+  C39: (place, P) => innerGateTower(place, P)
 };
 const overlapArea = (p, q) => Math.max(0, Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x)) * Math.max(0, Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y));
 const stemTwice = t => { const w = t.toLowerCase().match(/[a-z]+/g) ?? []; for (let i = 1; i < w.length; i++) { const a = w[i - 1], b = w[i]; if (a.length > 3 && b.length > 3 && (a.startsWith(b.slice(0, 4)) && b.startsWith(a.slice(0, 4)))) return true; } return false; };
@@ -153,6 +171,10 @@ for (const kind of KINDS) for (const size of ["small", "medium", "large"]) for (
   for (const seed of FULL ? [1, 2, 3, 4] : [1, 2]) briefs.push({ kind, size, means, condition: "kept", seed, upper: 1 });
 for (const kind of KINDS) for (const condition of FULL ? ["worn", "abandoned", "crumbling", "fallen"] : ["abandoned", "crumbling", "fallen"])
   for (const size of FULL ? ["small", "medium", "large"] : ["medium"]) briefs.push({ kind, size, means: "comfortable", condition, seed: 1, upper: 1 });
+/* castles part 4, slice D: `--castles` sweeps only castles: the 72 medium (every means and condition, seeds 1 to 8) and 18 small and 18
+   large (seeds 1 and 2); slice G: the 72 large too */
+if (args.includes("--castles")) { briefs.length = 0; for (const size of ["small", "medium", "large"]) for (const means of ["humble", "comfortable", "grand"]) for (const condition of ["kept", "worn", "abandoned"])
+  for (const seed of size !== "small" ? [1, 2, 3, 4, 5, 6, 7, 8] : [1, 2]) briefs.push({ kind: "castle", size, means, condition, seed }); }
 const keyOf = b => `${b.kind}/${b.size}/${b.means}/${b.condition}/${b.seed}`;
 const ruleOf = id => RULES.find(r => r.check.id === id);
 const applies = (r, b) => { const a = r.applies ?? {}; return (!a.kinds || a.kinds.includes(b.kind)) && (!a.sizes || a.sizes.includes(b.size)) && (!a.means || a.means.includes(b.means)) && (!a.conditions || a.conditions.includes(b.condition)); };
@@ -172,7 +194,7 @@ const line = h => `${h.check ?? h.rule} ${h.level} ${h.key}: ${h.said}${h.taught
 if (JSON_OUT) writeFileSync(JSON_OUT, JSON.stringify({ when: new Date().toISOString(), places: briefs.length, hits }, null, 1));
 if (BASE) { writeFileSync(ROOT + "tools/ledger/baseline.json", JSON.stringify({ note: "warn counts per rule on the gate's sweep; the critic fails if one rises", sweep: FULL ? "full" : "gate", counts }, null, 1) + "\n"); console.log("baseline written", counts); }
 const base = BASE ? counts : (() => { try { return read("tools/ledger/baseline.json").counts; } catch { return {}; } })();
-const rose = Object.entries(counts).filter(([k, v]) => v > (base[k] ?? 0) && !FULL);
+const rose = Object.entries(counts).filter(([k, v]) => v > (base[k] ?? 0) && !FULL && !args.includes("--castles"));
 for (const h of fails) console.log(line(h));
 for (const [k, v] of rose) { console.log(`${k} warnings rose: ${v}, baseline ${base[k] ?? 0}`); for (const h of warns.filter(h => h.rule === k)) console.log("  " + line(h)); }
 console.log(`critic: ${briefs.length} places, ${RULES.length} rules, ${fails.length} failing, ${warns.length} warnings (${Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(", ") || "none"}) in ${((Date.now() - t0) / 1000).toFixed(0)} s`);

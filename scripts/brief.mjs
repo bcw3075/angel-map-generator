@@ -11,7 +11,7 @@ import { dressYard } from "./yard.mjs";
 import { ruinPlace, RUIN } from "./ruin.mjs";
 import { cryptFromBrief, cryptShell } from "./crypt.mjs";
 import { siteShell, dressSite, SITES, OUTBUILDINGS, partName } from "./site.mjs";
-import { castleShell, dressCastle, CASTLES, castlePartName } from "./castle.mjs";
+import { castleShell, dressCastle, CASTLES, castlePartName, castleFamily, FAMILY_WORDS } from "./castle.mjs";
 /* a crypt's words by means, and its ways in (0.7.0; crypt.mjs re-exports them) */
 export const CRYPT_WORDS = { humble: "family tomb", comfortable: "village catacomb", grand: "noble family's crypt" };
 export const ENTRANCES = { house: "A tomb house above it (a chapel when grand)", none: "Just the crypt: steps up to the surface" };
@@ -54,6 +54,10 @@ export const ROOMS = {
      castle's gate towers: `small`) */
   towerwalk:    { zone: "wall", floor: "stone", windows: 0, long: 99, label: "the tower's fighting room" },
   lodge:        { zone: "public", floor: "stone", windows: 0, long: 2, label: "the porter's lodge" },
+  /* castles part 4, slice H: the great castle's inner gate tower: its guard room two or three squares wide beside the passage, round its
+     spiral, and the one-square solid flank on the passage's other side */
+  gatenook:     { zone: "service", floor: "stone", windows: 0, long: 3, small: true, label: "the inner gate's guard room" },
+  wallstone:    { zone: "wall", floor: "walltop", windows: 0, long: 99, small: true, label: "solid stone" },
   winchroom:    { zone: "public", floor: "stone", windows: 0, long: 2.5, label: "the winch room" },
   gateplatform: { zone: "wall", floor: "stone", windows: 0, long: 99, small: true, label: "the gatehouse's fighting platform" },
   /* 0.8.0: a site's outbuildings (site.mjs lays them out itself; these give the brief's checks their shapes) */
@@ -209,7 +213,7 @@ export const BUILDINGS = {
     /* (the medium and large words: `CASTLE_WORDS`, a castle of that size is no fort) */
     rooms: { small: "a fort: a keep, a stable and a storehouse in a walled ward with a gate, a well, and a wall walk reached by stone steps",
       medium: "a castle: a keep (guardroom, armoury, store and well; the lord's hall-chamber, guard and chamber above; cells below), a great hall with its kitchen, a chapel, a barracks, a smithy, a storehouse and a stable in a walled ward with a gate, a well, and a wall walk reached by stone steps",
-      large: "a great castle: a bigger keep (two stores, a solar, the captain's room, six cells), a great hall with its screens passage, buttery, pantry and kitchen, a chapel, a big barracks, a smithy, a storehouse, a granary, a bakehouse, kennels, a stable and a drill yard in a walled ward with a gate, a well, and a wall walk reached by two stone stairs" }
+      large: "a great castle: a bigger keep (two stores, a solar, the captain's room, six cells), a great hall with its screens passage, buttery, pantry and kitchen, a chapel, a big barracks, a smithy, a storehouse, a granary, a bakehouse, kennels, a stable and a drill yard in two walled wards parted by a cross wall with a gate, a well, and a wall walk reached by two stone stairs; unless humble, the inner gate a gate tower (its guard room below, the guard chamber over the passage)" }
   },
   /* 0.7.0 (crypt.mjs): underground; its own layout, not strips. `crypt` marks it; `rooms` says what each size holds, for "describe it" */
   crypt: {
@@ -429,7 +433,7 @@ const r3b = v => Math.round(v * 1000) / 1000;
     low end (the door comes into it, and two doorways in the screen into the hall), then the buttery and the pantry either side of the
     passage to the kitchen, and the kitchen wing at the end. Each room its depth or width by the means. Calls `mk(entry, x, y, w, h)` for
     each room; returns { W, D, great, arches, door, low }. */
-function hallLayout(R, brief, mk, X0, Y0, lowEnd) {
+function hallLayout(R, brief, mk, X0, Y0, lowEnd, span, chamber = 0) {
   const all = [...R.front, ...R.back.flat()], by = (p, kit) => all.filter(r => r.purpose === p && (!kit || r.kit === kit));
   const great = by("greathall")[0], kitchen = by("kitchen")[0], pantry = by("store", "pantry")[0], buttery = by("store", "buttery")[0];
   const screens = by("corridor").find(r => /screens/.test(r.label)), passage = by("corridor").find(r => !/screens/.test(r.label));
@@ -438,6 +442,16 @@ function hallLayout(R, brief, mk, X0, Y0, lowEnd) {
   const parts = brief.size === "large"
     ? [{ w: Wh, rows: [[great, 0, D]] }, { w: 2, rows: [[screens, 0, D]] }, { w: 4, rows: [[pantry, 0, 3], [passage, 3, 2], [buttery, 5, 3]] }, { w: 6, rows: [[kitchen, 0, D]] }]
     : [{ w: Wh, rows: [[great, 0, D]] }, { w: 5, rows: [[pantry, 0, 3], [kitchen, 3, 5]] }];
+  /* castles part 4, slice C (Fable C-1: the hall range runs the whole width between the side curtains): a medium range hall `span` squares
+     long in all, the squares past its own length shared between the kitchen's end (the larger half) and the great hall */
+  if (span && brief.size !== "large" && span > Wh + 5) { const extra = span - Wh - 5; parts[1].w += Math.ceil(extra / 2); parts[0].w += Math.floor(extra / 2); }
+  /* (castles part 4, slice G: a great castle's hall range wall to wall in its inner ward, the squares past its own length the great hall's) */
+  if (span && brief.size === "large" && span > Wh + 12) parts[0].w += span - Wh - 12;
+  /* castles part 4, slice F (the keep castle): a chamber block `chamber` squares long at the high end, the hall range's whole depth, the
+     lord's chamber on the ground, entered from the great hall's high end (the keep's kit `lordchamber`) */
+  /* (castles part 4, slice H, ledger L37-2: the keep holds the lord's chamber, so this one is the steward's, at grand the guest chamber; slice J, L39-6:
+     the label short, as door labels reuse it; where it stands is the plan's to show) */
+  if (chamber) parts.unshift({ w: chamber, rows: [[{ purpose: "bedroom", kit: "lordchamber", zone: "private", label: brief.means === "grand" ? "the guest chamber" : "the steward's chamber" }, 0, D]] });
   const W = parts.reduce((a, q) => a + q.w, 0), made = new Map();
   let x = lowEnd === "e" ? X0 : X0 + W;
   for (const q of parts) { const x0 = lowEnd === "e" ? x : x - q.w; for (const [e, y, h] of q.rows) made.set(e, mk(e, x0, Y0 + y, q.w, h)); x = lowEnd === "e" ? x + q.w : x - q.w; }
@@ -460,7 +474,7 @@ function hallPieces(hall, brief) {
   const P = (id, kind, label, dx, y, w, h, z, color, extra = {}) => out.push({ id, kind, label, x: X(dx, w), y: r3b(G.y + y), w: r3b(w), h: r3b(h), z, color, keep: true, ...extra });
   /* (the chairs start half a square in from the table's end, so a token stands behind it there) */
   const n = brief.size === "large" ? 5 : 3, th = n + 1, a = Math.round((G.h - th) / 2);   /* (a chair a square, so no square behind the table is shut in between two chairs) */
-  P("dais", "dais", `the dais across the high end of the hall, a step up of ${grand ? "polished" : "worn"} stone`, 0, 1, 2.2, G.h - 2, 0.6, "#8a847a");
+  P("dais", "dais", `the dais across the high end of the hall, a step up of ${grand && !["abandoned", "crumbling", "fallen"].includes(brief.condition) ? "polished" : "worn"} stone`, 0, 1, 2.2, G.h - 2, 0.6, "#8a847a");
   P("high-table", "table", `the high table on the dais, ${grand ? "laid with a white cloth, silver cups and candlesticks" : "laid with pewter cups and a candlestick"}, its carved chairs behind it facing down the hall`, 1, a, 1, th, 3, "#7a5434", { surface: grand ? "a white cloth, silver cups and candlesticks" : "pewter cups and a candlestick", face: hi === "w" ? "e" : "w" });
   for (let i = 0; i < n; i++) P(`high-chair-${i + 1}`, "chair", i === Math.floor(n / 2) ? "the lord's great carved chair at the high table" : "a carved chair at the high table", 0.15, a + 1.175 + i, 0.65, 0.65, 3.5, "#6a3e2a", { part: "high-table", face: hi === "w" ? "e" : "w" });
   /* (the front strip's bench ends a square short of the hearth's floor, so a token reaches the fire along the front wall) */
@@ -598,7 +612,7 @@ export function shellFromBrief(input) {
     W = temple.W; D = temple.D;
   } else if (B0.layout === "hall") {
     /* castles part 2 (slice B): a castle's hall on one axis, its kitchen at the low end: see `hallLayout` */
-    hall = hallLayout(R, brief, mk, X0, Y0, input.lowEnd === "w" ? "w" : "e"); W = hall.W; D = hall.D;
+    hall = hallLayout(R, brief, mk, X0, Y0, input.lowEnd === "w" ? "w" : "e", input.span, input.chamber); W = hall.W; D = hall.D;
   } else {
     const fp = footprint(R, rand);
     if (!fp) throw new Error(`No layout fits a ${brief.size} ${B0.words[brief.means]}.`);
@@ -830,9 +844,10 @@ function siteNames(brief) {
 function castleNames(brief) {
   const C = CONDITIONS[brief.condition], parts = (CASTLES[brief.size] ?? CASTLES.small).map(castlePartName);
   const list = `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`, kw = kindWordsOf(brief), words = `${brief.condition === "abandoned" ? "abandoned " : ""}${SIZES[brief.size].toLowerCase()} ${kw}`;
-  /* castles part 2 (slice C): a bigger castle's wall has its towers and its gatehouse */
+  /* castles part 2 (slice C): a bigger castle's wall has its towers and its gatehouse (castles part 4, slice H: a great castle's inner gate tower
+     said after its family, unless humble) */
   const towers = { medium: "four wall towers", large: "six wall towers" }[brief.size];
-  return { name: `${words[0].toUpperCase()}${words.slice(1)}: ${list} inside a curtain wall${towers ? ` with ${towers} and a gatehouse` : ""}${brief.frames === false ? ", painted one picture a floor" : ""} (layout ${brief.seed})`,
+  return { name: `${words[0].toUpperCase()}${words.slice(1)}: ${list} inside a curtain wall${towers ? ` with ${towers} and a gatehouse` : ""}${castleFamily(brief) ? `, ${FAMILY_WORDS[castleFamily(brief)]}${castleFamily(brief) === "great" && brief.means !== "humble" ? " with an inner gate tower" : ""}` : ""}${brief.frames === false ? ", painted one picture a floor" : ""} (layout ${brief.seed})`,
     kind: `${kw} (${list} in a walled ward with ${towers ? `${towers}, a gatehouse` : "a gate"} and a wall walk)`, condition: C.words };
 }
 

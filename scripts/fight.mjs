@@ -31,7 +31,9 @@ export const ROLES = {
      well and a dog pen's low wall are climbed over */
   garderobe: "block", oven: "block", pell: "block", butt: "block", tablebench: "slow", wellhead: "slow", kennel: "slow",
   /* castles part 2 (slice C): the portcullis winch's frame and the murder holes' cauldron are climbed round (a murder hole's grate is walked on) */
-  winch: "slow", cauldron: "slow"
+  winch: "slow", cauldron: "slow",
+  /* castles part 3, run 5: a great ward's dovecote is a stone tower to go round */
+  dovecote: "block"
 };
 /* low pieces whose cover is lesser whatever their size: a loose heap of rubble (design doc, "Any kind of place", Angel's rules calls) */
 const LESSER = new Set(["rubble"]);

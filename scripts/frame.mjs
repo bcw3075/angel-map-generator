@@ -353,7 +353,7 @@ export function framed(place, floor, R) {
   /* 0.8.2: a flight's place kept bare for its close-up (place.mjs `forPainter`), in the frame's own squares, only the frame's own flights */
   if (f.later) f.later = home ? [] : f.later.filter(b => inside(R, b.x + b.w / 2, b.y + b.h / 2)).map(b => ({ ...b, x: b.x - R.x, y: b.y - R.y }));
   if (f.roofs) f.roofs = f.roofs.map(r => clip(R, r)).filter(Boolean);
-  const yard = place.yard ? { ...place.yard, paths: (place.yard.paths ?? []).map(p => clip(R, p)).filter(Boolean) } : place.yard;
+  const yard = place.yard ? { ...place.yard, paths: (place.yard.paths ?? []).map(p => clip(R, p)).filter(Boolean), ...(place.yard.patches ? { patches: place.yard.patches.map(p => clip(R, p)).filter(Boolean) } : {}) } : place.yard;
   const stairs = (place.stairs ?? []).filter(s => R.bld == null || s.bld === R.bld).map(s => ({ ...s, x: s.x - R.x, y: s.y - R.y }));
   const words = B ? { kind: B.kind, site: null, buildings: [B] } : {};
   return { place: { ...JSON.parse(JSON.stringify({ ...place, floors: [] })), cols: R.w, rows: R.h, floors: [f], yard, stairs, ...words }, floor: f };
@@ -482,7 +482,7 @@ export function surroundPrompt(place, floor) {
   const season = sw ? ` The season is ${sw}.` : "";
   return [
     `Repaint this top-down render of open ground${place.castle ? " round a walled fort" : ""} as a finished, realistic painted fantasy battle map, seen straight from above with no perspective and no tilt.`,
-    `It is only the ground: ${place.yard?.groundWords ?? "grass"}, with the dirt paths exactly where the render shows them${outside.length ? `, and ${outside.join(", ")}, each once where the render shows it${place.castle ? " and exactly the size it shows" : ""}` : ""}.${season}`,
+    `It is only the ground: ${place.yard?.groundWords ?? "grass"}, with the dirt paths exactly where the render shows them${place.yard?.patches?.length ? `; inside the curtain wall the court is beaten earth, trodden hard, with cobbles before the doors and the gate passage${place.castle?.strip ? ", and a strip of short grass along one side wall" : ""} exactly where the render shows them` : ""}${outside.length ? `, and ${outside.join(", ")}, each once where the render shows it${place.castle ? " and exactly the size it shows" : ""}` : ""}.${season}`,
     ...(place.castle && floor.rooms.some(r => r.zone === "wall") ? [
       `And the fort's curtain wall round the ward, ${place.castle.stone}, seen from straight above as its top: level flagstones with a crenellated parapet along its outer edge, filling exactly the grey band the render shows, never wider or narrower, with no steps on it; the gate passage through it where the render shows the gap, its floor worn flagstones (the game draws the gate's leaves: paint no gate or door); and the flight of stone steps against the wall's inner face, on its solid stone base, exactly where the render shows them.`,
       `Inside the wall the ward is ${place.lived === false ? "rank grass and weeds over old trodden earth" : "trampled bare earth and worn, patchy grass"}, with no shrubs, bushes or trees. There is NO other building in this picture: where the render shows plain ground, inside or outside the wall, paint plain ground: no other walls, no roof, no floor, no shed, no fence and no foundations.`] : [
