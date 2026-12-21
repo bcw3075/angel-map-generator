@@ -29,37 +29,38 @@ const GROUP = new Map(Object.entries(IN).flatMap(([g, ks]) => ks.split(" ").map(
 export const EXCUSED = new Set(["corridor", "cellpassage", "stairway", "landing", "curtain", "walk", "wallstone"]);
 export const groupOf = r => GROUP.get(String(r?.kit ?? "").toLowerCase()) ?? GROUP.get(String(r?.purpose ?? "").toLowerCase()) ?? null;
 
-/* A sign: [the piece kinds it needs in the room (any of them; "" none), its words, one string or one a means]. A room says its first sign
+/* A sign: [the piece kinds it needs in the room (any of them; "" none), its words, one string or one a means, and where the kind alone
+   doesn't say enough what that piece's label must hold (a loft's fleeces are bales, but no hay)]. A room says its first sign
    whose piece it has and one more, picked by the room's id, so eight bedrooms aren't all untidy the same way. */
 const FIRE = ["hearth oven", "soot on the stone above the fire and ash on the hearthstone"];
 /** The signs by tier (or, where one condition differs, by the condition) and group. */
 export const SIGNS = {
   lived: {
     smithy: [["anvil stump", "black scale and cinders round the anvil"], ["forge", "scorch marks and coal dust on the floor before the forge"], ["trough", "a splashed wet patch by the trough"], ["bench", "iron filings along the workbench"]],
-    kitchen: [["table desk", { humble: "flour and vegetable peelings on the scarred table", comfortable: "flour and vegetable peelings on the table", grand: "a dusting of flour and a few herb stalks on the scrubbed table" }], FIRE,
+    kitchen: [["table desk", { humble: "flour and vegetable peelings on the scarred table", comfortable: "flour and vegetable peelings on the table", grand: "a dusting of flour and a few herb stalks on the scrubbed table" }, /table/i], FIRE,
       ["hearth oven", "the floor greasy and darkened before the fire"], ["", "the floor worn pale from the door to the fire"]],
     bakehouse: [["trough", "flour caked on the kneading trough and dusted over the floor"], FIRE],
     hall: [["table tablebench", { humble: "a few wooden cups and crusts left on the smoke-darkened tables", comfortable: "a few cups and trenchers left on the tables", grand: "a few pewter cups and a dish of fruit left on the waxed tables" }],
       ["", { humble: "the floor worn pale and uneven from the door to the tables", comfortable: "the floor worn pale from the door to the tables", grand: "clean strewn rushes trodden flat between door and tables" }], FIRE, ["bar casks", "wet rings and a dribble of ale by the casks"]],
-    parlour: [["table desk sideboard", { humble: "mending and a spool of thread left on the table", comfortable: "a book left open and a cup on the table", grand: "a book left open and a small vase of dried flowers on the table" }], FIRE, ["rug", "the rug worn thin in the middle"], ["bench chair", "a creased cushion on a seat"]],
-    entrance: [["", "a little dried mud inside the door and the floor worn pale beyond it"]],
+    parlour: [["table desk", { humble: "mending and a spool of thread left on the table", comfortable: "a book left open and a cup on the table", grand: "a book left open and a small vase of dried flowers on the table" }, /table/i], ["desk", "a half-written letter and a quill on the desk", /desk/i], ["sideboard", "a cup and a few crumbs on the sideboard"], FIRE, ["rug", "the rug worn thin in the middle"], ["bench chair", "a creased cushion on a seat"]],
+    entrance: [["", "a little dried mud on the floor and a path worn pale down the middle"]],
     study: [["desk", { humble: "ink spots and loose papers on the desk", comfortable: "ink spots, a quill and loose papers on the desk", grand: "ink spots, a quill, a wax seal and loose papers on the desk" }], ["shelves", "a gap and a leaning book on the shelves"], FIRE],
     bed: [["bed", { humble: "patched blankets a little rumpled", comfortable: "the blankets a little rumpled", grand: "the fine coverlet turned back and a little creased" }], ["bed", "a cloak thrown across the foot of the bed"], ["washstand", "a damp cloth and water drops on the washstand"], ["nightstand", "drips of candle wax on the bedside table"], ["", "the floor worn smooth between bed and door"], FIRE],
-    guest: [["bed", "the bedding a little rumpled"], ["bed", "a traveller's cloak thrown across a bed"], ["bed", "a satchel lying on a bed"], ["washstand", "a damp cloth and water drops on the washstand"], ["", "scuffs of boots inside the door"]],
+    guest: [["bed", "the bedding a little rumpled"], ["bed", "a traveller's cloak thrown across a bed"], ["bed", "a satchel lying on a bed"], ["washstand", "a damp cloth and water drops on the washstand"], ["", "boot scuffs across the floor"]],
     plainbed: [["bed", "patched blankets a little rumpled"], ["bed", "a folded smock on a bed"], ["chest", "a comb and a candle stub on a chest"], ["", "the bare floor scuffed between bed and door"]],
     bunks: [["bunk", "blankets rumpled on some bunks and folded on others"], ["table", "dice and a mug left on the table"], ["bunk", "a cloak thrown over the end of a bunk"], ["", "boot scuffs down the middle of the floor"]],
-    guard: [["table desk", "a helm and a few dice left on the table"], ["rack", "a whetstone and oil stains by the rack"], ["brazier", "ash and small burns round the brazier"], ["", "boot scuffs from the door across the floor"], FIRE],
+    guard: [["table desk", "a helm and a few dice left on the table", /table/i], ["rack", "a whetstone and oil stains by the rack"], ["brazier", "ash and small burns round the brazier"], ["", "boot scuffs from the door across the floor"], FIRE],
     arms: [["rack", "oil stains and metal dust under the rack"], ["bench", "an oily rag and a whetstone on the bench"], ["chest crate barrel", "scuffs where the stores are dragged out"], ["", "the floor scuffed by boots"]],
-    store: [["sack bin", "a sack part used and a thin spill of grain"], ["barrel casks", "scuffed tracks where casks are rolled"], ["shelves", "clean rings in the dust where jars have been taken down"], ["", "scuffs from the door to the stores"]],
-    loft: [["hay bales", "loose wisps of hay over the boards"], ["", "chaff between the boards"]],
+    store: [["sack bin", "a thin spill of grain on the floor", /grain|flour|wheat|barley|oats|meal/i], ["barrel casks", "scuffed tracks where casks are rolled"], ["sack", "drag marks where the sacks are pulled out"], ["shelves", "clean rings on the shelves where jars have been taken down", /jar|crock|preserve/i], ["", "scuffs from the door to the stores"]],
+    loft: [["hay bales", "loose wisps of hay over the boards", /\bhay\b/i], ["", "dust and chaff between the boards"]],
     attic: [["chest shelves crate", "finger marks in the light dust on the lids and shelves"], ["", "a path worn through the light dust on the floor"]],
-    coal: [["", "coal dust trodden across the floor and black hand marks by the door"]],
+    coal: [["", "coal dust trodden across the floor and black hand marks on the wall"]],
     stable: [["stall", "trodden straw and droppings in the stalls"], ["hay bales", "wisps of hay strewn on the floor"], ["trough", "a wet patch by the trough"], ["", "hoof scrapes from the door to the stalls"]],
     kennels: [["kennel", "flattened straw and a gnawed bone in the kennels"], ["", "claw scratches on the floor"]],
     shop: [["counter", { humble: "the floor worn hollow before the counter", comfortable: "the floor worn pale before the counter", grand: "the clean-swept floor worn smooth before the counter" }], ["counter", "a few coins and a ball of twine on the counter"], ["table", "goods turned over on the tables by many hands"]],
     shed: [["bench", "wood shavings and sawdust under the workbench"], ["", "dried mud trodden in from the yard"]],
-    mill: [["", "a film of pale flour over everything, with footprints through it"], ["sack bin", "small spills of meal by the sacks"], ["millstones", "a ring of meal round the millstones"]],
-    chapel: [["candle altar brazier", { humble: "wax drips under the candles", comfortable: "wax drips under the candles", grand: "wax drips under the tall candles and a sprig of evergreen on the altar" }], ["altar", "the flags worn hollow before the altar"], ["pew bench", "the seats worn smooth"], ["", "the floor worn pale from the door"]],
+    mill: [["", "a film of pale flour over everything, with footprints through it"], ["sack", "small spills of meal by the sacks"], ["millstones", "a ring of meal round the millstones"]],
+    chapel: [["candle altar pegs", "wax drips under the candles", /candle/i], ["altar", { humble: "the flags worn hollow before the altar", comfortable: "the flags worn hollow before the altar", grand: "a sprig of evergreen on the altar and the flags worn hollow before it" }], ["pew bench", "the seats worn smooth"], ["", "the floor worn pale from the door"]],
     vestry: [["desk chest wardrobe", "a folded stole and candle ends on the desk or chest"], ["", "a scuffed path from the door"]],
     tomb: [["candle brazier", "wax drips and a little soot by the flames"], ["sarcophagus altar", "a few dried flower petals on the stone"], ["", "the flags worn down the middle by mourners"]],
     cell: [["straw", "flattened straw and scratched tally marks low on the wall"]],
@@ -70,23 +71,23 @@ export const SIGNS = {
   /* what the prompt says already for an abandoned place is general (dust, cobwebs, cold hearths, no lamps); these are the room's own */
   left: {
     smithy: [["forge", "dead cinders and rust stains round the forge"], ["bench", "rusted scraps on the workbench"]],
-    kitchen: [["hearth oven", "cold grey ash spilled on the hearthstone"], ["table desk", "a cracked bowl on its side on the table"], ["", "mouse droppings along the walls"]],
+    kitchen: [["hearth oven", "cold grey ash spilled on the hearthstone"], ["table desk", "a cracked bowl on its side on the table", /table/i], ["", "mouse droppings along the walls"]],
     bakehouse: [["hearth oven", "cold grey ash spilled before the ovens"], ["", "mouse droppings along the walls"]],
-    hall: [["table tablebench", "a cup on its side and a cracked trencher under the dust on a table"], ["hearth", "cold grey ash spilled on the hearthstone"], ["", "dead leaves blown in at the door"]],
+    hall: [["table tablebench", "a cup on its side and a cracked trencher under the dust on a table"], ["hearth", "cold grey ash spilled on the hearthstone"], ["", "a few dead leaves blown across the floor"]],
     parlour: [["hearth", "cold grey ash spilled on the hearthstone"], ["rug", "the rug moth-eaten to holes"], ["", "water stains on the floor"]],
-    entrance: [["", "dead leaves blown in at the door"]],
+    entrance: [["", "a few dead leaves blown across the floor"]],
     study: [["desk", "yellowed papers and a dried-out inkwell on the desk"], ["shelves", "mildewed books slumped on the shelves"]],
-    bed: [["bed", "moth holes and mouse nests in what is left of the bedding"], ["washstand", "a cracked basin on the washstand"], ["", "water stains on the floor"]],
+    bed: [["bed", "moth holes and mouse nests in what is left of the bedding"], ["washstand", "dust and a dead moth in the washstand's basin"], ["", "water stains on the floor"]],
     guest: [["bed", "mouse nests in what is left of the bedding"], ["", "water stains on the floor"]],
     plainbed: [["bed", "mouse nests in what is left of the bedding"], ["", "damp stains on the floor"]],
     bunks: [["bunk", "torn straw ticking spilling over the bunks"], ["table", "a cracked mug under the dust on the table"]],
-    guard: [["table desk", "a dented, rusty helm under the dust on the table"], ["hearth brazier", "cold ash spilled round the dead fire"], ["", "dead leaves in the corners"]],
+    guard: [["table desk", "a dented, rusty helm under the dust on the table", /table/i], ["hearth brazier", "cold ash spilled round the dead fire"], ["", "dead leaves in the corners"]],
     arms: [["rack", "rust stains on the floor under the rack"], ["", "damp stains down the walls"]],
-    store: [["sack bin", "gnawed holes and mouse droppings by the sacks"], ["barrel casks", "old dark stains under the casks"], ["shelves", "a broken crock on the shelves"], ["", "damp stains on the floor"]],
-    loft: [["hay bales", "the hay grey and matted, bird droppings over it"], ["", "bird droppings on the boards"]],
+    store: [["sack", "gnawed holes and mouse droppings by the sacks"], ["barrel casks", "old dark stains under the casks"], ["shelves", "a broken crock on the shelves", /jar|crock|preserve/i], ["", "damp stains on the floor"]],
+    loft: [["hay bales", "the hay grey and matted, bird droppings over it", /\bhay\b/i], ["", "bird droppings on the boards"]],
     attic: [["", "bird droppings and water stains on the boards"]],
     coal: [["", "damp black stains creeping over the floor"]],
-    stable: [["stall", "old straw rotted to black mats in the stalls"], ["", "dead leaves blown in at the doors"]],
+    stable: [["stall", "old straw rotted to black mats in the stalls"], ["", "dead leaves blown across the floor"]],
     kennels: [["", "rotted straw and old bones in the kennels"]],
     shop: [["counter", "a broken pair of scales under the dust on the counter"], ["shelves", "gaps and rat droppings on the shelves"]],
     shed: [["", "dead leaves and rust stains on the floor"]],
@@ -118,16 +119,17 @@ const own = (r, p) => { const x = p.x + p.w / 2, y = p.y + p.h / 2; return x >= 
     for a room in no group, an excused one, or a tier that has nothing to add. The same room always gives the same words. Pure. */
 export function livedWords(room, floor, place) {
   const g = groupOf(room), list = SIGNS[conditionOf(place)]?.[g] ?? SIGNS[tierOf(place)][g]; if (!list) return "";
-  const kinds = new Set((floor?.pieces ?? []).filter(p => own(room, p)).map(p => p.kind)), means = meansOf(place);
-  const fit = list.filter(([need]) => !need || need.split(" ").some(k => kinds.has(k))).map(([, w]) => (typeof w === "string" ? w : w[means])); if (!fit.length) return "";
+  const pieces = (floor?.pieces ?? []).filter(p => own(room, p)), means = meansOf(place);
+  const fit = list.filter(([need, , holds]) => !need || pieces.some(p => need.split(" ").includes(p.kind) && (!holds || holds.test(p.label ?? "")))).map(([, w]) => (typeof w === "string" ? w : w[means])); if (!fit.length) return "";
   const rest = fit.slice(1); return [fit[0], ...(rest.length ? [rest[hashOf(room.id) % rest.length]] : [])].join("; ");
 }
 
 /* the setting script in a few words: how the place's means and condition show in anything small the painter adds */
 const MEANS_WORDS = { humble: ["of humble means", "plain, home-made things"], comfortable: ["of comfortable means", "solid, everyday things"], grand: ["of rich means", "few, fine things"] };
 const STATE = { kept: "kept and lived in", worn: "worn, patched and lived in", tended: "tended and swept", abandoned: "abandoned for years", defiled: "broken open and defiled", crumbling: "a ruin for generations", fallen: "a ruin for generations" };
+/** A place's kind without whom it is dressed for (a campaign's own names stay out of what else is told). Pure. */
 /* (0.9.2: nobody is busy in a place left empty: "a busy smithy, a ruin for generations" read as a contradiction) */
-const kindShort = place => { const k = String(place?.kind ?? "place").replace(/, dressed for .*$/, "").replace(/ \(.*$/, ""); return tierOf(place) === "lived" ? k : k.replace(/\bbusy /, ""); };
+export const kindShort = place => { const k = String(place?.kind ?? "place").replace(/, dressed for .*$/, "").replace(/ \(.*$/, ""); return tierOf(place) === "lived" ? k : k.replace(/\bbusy /, ""); };
 /** What the place is, for the painter's own touches: its kind, condition and means. Pure. */
 export function settingOf(place) {
   const c = conditionOf(place), k = kindShort(place), [m, things] = MEANS_WORDS[meansOf(place)], lived = TIERS[c] === "lived";   /* (a tomb holds no household's things) */
@@ -138,10 +140,10 @@ export const SETTING_HEAD = "The setting, for anything small you add:";
 /** The one standing sentence about what the painter may add to a floor. `named` whether the rooms' lines carry their own signs; `tops`
     what the model says lies on which piece; `fires` the pieces with a fire. A ruin's furniture is wrecks: nothing is laid on them. Pure. */
 export function settingWords(place, { named = false, tops = [], fires = [] } = {}) {
-  const tier = tierOf(place), wear = { lived: "stains, wear, scuffs, crumbs", left: "dust, stains, cracks, litter lying flat", ruin: "stains, cracks, moss, litter lying flat" }[tier];
+  const tier = tierOf(place), wear = conditionOf(place) === "tended" ? "wear, wax drips, smooth-worn stone" : { lived: "stains, wear, scuffs, crumbs", left: "dust, stains, cracks, litter lying flat", ruin: "stains, cracks, moss, litter lying flat" }[tier];
   return `${SETTING_HEAD} ${settingOf(place)}. ${named ? "Paint the signs named with the rooms; other small ones" : "Small signs"} that fit it are welcome: ${wear}${fires.length && tier === "lived" ? `, soot near ${fires.join(" and ")}` : ""}${tier === "ruin" ? "" : `, and small things lying on top of tables, benches, shelves and beds${tops.length ? ` (${tops.join("; ")})` : ""}`}. Nothing that stands on the floor or the ground, and no new, moved or missing furniture, door, window or stair.`;
 }
 /** The same for the open ground round a place (frame.mjs `surroundPrompt`). Pure. */
-export const groundSetting = place => `${SETTING_HEAD} the ground round ${settingOf(place)}. Small signs that fit it are welcome: trodden patches, mud, ${tierOf(place) === "lived" ? "a few scattered leaves or wisps of straw" : "dead leaves and weeds, no path kept clear by use"}. Nothing that stands up, and no new building, fence, door or stair.`;
+export const groundSetting = place => `${SETTING_HEAD} the ground round ${settingOf(place)}. Small signs that fit it are welcome: ${tierOf(place) === "lived" ? "trodden patches, mud, a few scattered leaves or wisps of straw" : "weeds creeping over the old paths, dead leaves, no ground kept clear by use"}. Nothing that stands up, and no new building, fence, door or stair.`;
 /** The same for a flight's close-up sheet (stairs.mjs `stairsPrompt`): only the staircase itself is painted there. Pure. */
 export const stairSetting = place => `${SETTING_HEAD} ${settingOf(place)}. Small signs that fit it are welcome on the staircase itself: ${tierOf(place) === "lived" ? "treads worn in the middle, scuffs, a little dust in the corners" : "thick dust, stains and cracked nosings"}. Nothing lies or stands on it, and nothing changes outside the two rectangles.`;

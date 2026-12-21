@@ -12,7 +12,7 @@ import { kindOf } from "./catalog.mjs";
 import { SEASON_WORDS } from "./yard.mjs";
 import { SITE_MARGIN } from "./site.mjs";
 import { sheetOfPlace, roofShape, roofWords } from "./roofsheet.mjs";
-import { groundSetting, conditionOf, meansOf } from "./lived.mjs";
+import { groundSetting, kindShort, conditionOf, meansOf } from "./lived.mjs";
 
 /** The share of the map a building's frame may cover and still be painted whole in one ask. */
 export const FRAME_SHARE = 0.6;
@@ -582,7 +582,7 @@ const OPEN_TOPS = new Set(["rooftop", "gateplatform"]);
     them can tell the painter, one that doesn't drops them. Pure. */
 export function draftFacts(place, floor, opts = {}) {
   const bld = opts.frame?.bld ?? (typeof opts.flight === "string" ? place?.stairs?.find(s => s.id === opts.flight) : opts.flight)?.bld, B = bld != null ? place?.buildings?.find(b => b.id === bld) : null;
-  return { ...pictureFacts(place, floor, opts), kind: String(B?.kind ?? place?.kind ?? "building"), means: meansOf(place), condition: conditionOf(place) };
+  return { ...pictureFacts(place, floor, opts), kind: kindShort(B ? { ...place, kind: B.kind ?? place.kind } : { ...place, kind: place?.kind ?? "building" }), means: meansOf(place), condition: conditionOf(place) };
 }
 /* what the picture shows, in the trainer's words */
 function pictureFacts(place, floor, { part = null, flight = null, frame = null } = {}) {

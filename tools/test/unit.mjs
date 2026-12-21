@@ -50,9 +50,9 @@ import { answer as paintAnswer, draftResult, draftPaidWords, draftPicture, expir
 import { freeDraft, checkOver } from "../../scripts/store.mjs";
 import { DRAFT_MODEL, storeKind, draftKey, draftStorable, sendAsk, askFacts, staleAfter, draftSeenSet, draftSeenNow, draftSeenOf, draftChanged, draftWords, storeIdle, tallyOf } from "../../scripts/store.mjs";
 import { fixJobs, recordWantsFix, fixNumbers, fixSummary, fixWords } from "../../scripts/bench.mjs";
-import { goodsOf } from "../../scripts/render.mjs";
+import { goodsOf, flatHeap } from "../../scripts/render.mjs";
 import { roofShape, roofWords } from "../../scripts/roofsheet.mjs";
-import { SIGNS, TIERS, EXCUSED, SETTING_HEAD, livedWords, groupOf, tierOf } from "../../scripts/lived.mjs";
+import { SIGNS, TIERS, EXCUSED, SETTING_HEAD, livedWords, groupOf, tierOf, kindShort, settingWords, groundSetting } from "../../scripts/lived.mjs";
 import { stairsWords } from "../../scripts/stairs.mjs";
 
 /* KEEP=1 runs on past a failure and lists every failing id at the end (castles part 4, slice E) */
@@ -2586,8 +2586,8 @@ t("rs-4 a resend keeps the mode; the bridge is never handed a stored or practice
    stairs' words as requestStairs composed them, BEFORE the composer (writer.mjs `askWords`, stairs.mjs `stairsWords`) was taken out of them:
    the refactor must leave every byte as it was. From now on pb-gate guards them. (Castles part 3, run 3, ledger L28-2: fort-stable's frame
    grows round its trough, so its words' positions moved: re-pinned, with a waiver in tools/bench/waivers.json. Castles part 3, run 5: the fort keep's frame takes in the ward's garden beds and water butt beside it, so its frame grew and its positions moved: re-pinned, with a waiver. 0.9.2: every case's words name the setting and its signs of use and each roof's form: all nine re-pinned, a waiver each.) */
-const PINNED = { "smithy-ground": ["7936487a2b3d74bc", "646d0be5e9e95d59"], "house-upper": ["15e88b5a3a0a911a", "b44a4f8b713cd6b4"], "house-stairs": ["370d2f1b71ab4f8b", null], "farm-ground": ["e691115f4893ae65", null],
-  "fort-keep": ["c1d4855eabffeba7", "3648c4d49345dbcf"], "fort-stable": ["21e10004fa7c11c4", "1cfafb4614b0ba83"], "fort-guardroom": ["5e976fb9c94b06ad", "87b5e0f7bcfb9f4d"], "crypt": ["155fbf42b53f7237", "9a07b47009a4c940"], "inn-roof": ["09d62625579ba8aa", null] };
+const PINNED = { "smithy-ground": ["7936487a2b3d74bc", "528973fb3479c65a"], "house-upper": ["15e88b5a3a0a911a", "a2ca37aa8b858f8e"], "house-stairs": ["370d2f1b71ab4f8b", null], "farm-ground": ["e691115f4893ae65", null],
+  "fort-keep": ["baeb87ad78d0cb06", "ecd79c02bd5e87ed"], "fort-stable": ["21e10004fa7c11c4", "f4c25459f4f4f3fd"], "fort-guardroom": ["5e976fb9c94b06ad", "6f4db16a49ec21ec"], "crypt": ["61a2af451bad631c", "a8f6c2432fe32836"], "inn-roof": ["09d62625579ba8aa", null] };
 const benchAsks = (() => { const m = new Map(); return id => { if (!m.has(id)) { const c = CASES.find(x => x.id === id), place = benchPlace(c.brief); m.set(id, { c, place, a: caseAsk(place, c) }); } return m.get(id); }; })();
 await ta("pb-1 all nine cases resolve on today's code and compose an ask: a look exactly for the checked asks, none for the ground, a roof or a flight", async () => {
   assert.equal(CASES.length, 9); assert.equal(new Set(CASE_IDS).size, 9);
@@ -4137,14 +4137,33 @@ t("bd-7 the look and the count are told the same rule (small signs are no pieces
   const h = placeFromBrief({ kind: "house", size: "medium", means: "comfortable", seed: 1 }), look = lookPrompt(h), count = countPrompt(h);
   assert.match(paintPrompt(h), /Signs of use: /); for (const x of [look, count]) assert.doesNotMatch(x, /Signs of use|rumpled/);
   assert.match(look, /small signs of use or neglect on a floor or wall: soot, ash/); assert.match(look, /Added furniture, however small, still counts/); assert.match(look, /\{"added": \[\{"what": "a short name", "x": 0, "y": 0, "w": 0, "h": 0, "furniture": true, "beside"/);
-  assert.match(count, /small signs of use or neglect on the floor or on a piece/); assert.match(count, /A piece of furniture picture 1 does not have is always listed/); assert.match(count, /\{"zones": \[\{"zone": "1", "pieces": \[\{"kind": "bed", "box_2d": \[120, 80, 260, 150\]\}\]\}\]/);
+  assert.match(count, /small signs of use or neglect on the floor or on a piece/); assert.match(count, /Apart from the seats round a table, a piece of furniture picture 1 does not have is always listed/); assert.match(count, /\{"zones": \[\{"zone": "1", "pieces": \[\{"kind": "bed", "box_2d": \[120, 80, 260, 150\]\}\]\}\]/);
 });
 t("bd-8 the flights' sheets say the setting once, on the staircase alone; the draft painter's facts carry the place's kind (a frame's own building's), means and condition", () => {
   const h = placeFromBrief({ kind: "house", size: "medium", means: "grand", condition: "abandoned", upper: 1, seed: 1 }), w = stairsWords(h, h.stairs[0]);
   assert.equal(w.split(SETTING_HEAD).length, 2); assert.match(w, /abandoned for years, once of rich means\. Small signs that fit it are welcome on the staircase itself: thick dust/); assert.match(w, /nothing changes outside the two rectangles/);
   const farm = benchAsks("farm-ground").place, g = farm.floors[0], R = framesOf(farm, g).find(x => x.bld === "barn"), x = draftFactsOf(farm, g, { part: "frame", frame: R });
-  assert.equal(x.kind, farm.buildings.find(b => b.id === "barn").kind); assert.equal(x.means, farm.brief.means); assert.equal(x.condition, farm.brief.condition); assert.equal(draftFactsOf(farm, g, { part: "surround" }).kind, farm.kind);
+  assert.equal(x.kind, kindShort({ kind: farm.buildings.find(b => b.id === "barn").kind })); assert.equal(x.means, farm.brief.means); assert.equal(x.condition, farm.brief.condition); assert.equal(draftFactsOf(farm, g, { part: "surround" }).kind, "humble farm");
   assert.deepEqual([draftFactsOf(h, "ground", { flight: h.stairs[0] }).means, draftFactsOf(h, "ground", { flight: h.stairs[0].id }).condition], ["grand", "abandoned"]);
+});
+t("bd-9 (review of 0.9.2) a sign is only said of what its piece holds, in every room of the sweep; broken crates and slack sacks lie flat; a left place's ground and a tended crypt's floor say nothing that contradicts them; no faith's words in the draft painter's facts", () => {
+  let n = 0;
+  for (const { p, tag } of BD()) for (const f of p.floors) for (const r of f.rooms) { const w = livedWords(r, f, p); if (!w) continue; n++;
+    const has = (kinds, re) => f.pieces.some(x => kinds.includes(x.kind) && x.x + x.w / 2 >= r.x && x.x + x.w / 2 < r.x + r.w && x.y + x.h / 2 >= r.y && x.y + x.h / 2 < r.y + r.h && re.test(x.label)), at = `${tag} ${r.label}: ${w}`;
+    if (/\bhay\b/.test(w)) assert.ok(has(["hay", "bales"], /./), at); if (/\bhay\b/.test(w) && groupOf(r) === "loft") assert.ok(has(["hay", "bales"], /\bhay\b/i), at);
+    if (/spill of grain/.test(w)) assert.ok(has(["sack", "bin"], /grain|flour|wheat|barley|oats|meal/i), at); if (/\bjars\b|broken crock/.test(w)) assert.ok(has(["shelves"], /jar|crock|preserve/i), at);
+    if (/the altar/.test(w)) assert.ok(has(["altar", "candle", "pegs"], /./), at); if (/on the altar|before the altar/.test(w)) assert.ok(has(["altar"], /./), at); if (/on (the|a) (scarred |scrubbed )?table/.test(w)) assert.ok(has(["table", "desk", "tablebench"], /table/i), at); if (/sacks/.test(w)) assert.ok(has(["sack"], /./), at); }
+  assert.ok(n > 3000, `${n} rooms`);
+  const h = (kind, label) => flatHeap({ kind, label });
+  assert.deepEqual([h("crate", "the rotted, broken wreck of a crate of apples"), h("crate", "crates of crossbow bolts, the wood split and mouldy"), h("crate", "an empty, split crate"), h("bin", "the rotted, broken wreck of a feed bin"), h("barrel", "a rain barrel"), h("sack", "sacks of grain"), h("sack", "rotted, split sacks"), h("sack", "a pile of empty folded sacks"), h("sack", "a heap of loose straw"), h("table", "the rotted, broken wreck of a table")],
+    ["boards", null, null, "boards", null, null, "slack", "folded", "straw", null]);
+  const left = { kind: "house", brief: { condition: "abandoned" } }; assert.doesNotMatch(groundSetting(left), /trodden|mud/); assert.match(groundSetting({ kind: "house", brief: { condition: "kept" } }), /trodden patches, mud/);
+  assert.doesNotMatch(settingWords({ kind: "crypt", crypt: "tended", brief: { condition: "tended" } }), /crumbs|scuffs/);
+  assert.equal(kindShort({ kind: "small chapel, dressed for some faith and its signs (two rooms)" }), "small chapel");
+});
+t("bd-10 (review of 0.9.2) a repaint's long list of bare spots never pushes the words past the bridge's length", () => {
+  const p = placeFromBrief({ kind: "crypt", size: "large", means: "grand", condition: "defiled", seed: 1 }), bare = Array.from({ length: 40 }, (_, i) => `the middle of the ${i}th stretch of empty floor by the wall`);
+  for (const f of p.floors) assert.ok(paintPrompt(p, f, { bare }).length <= PROMPT_MAX, f.id);
 });
 console.log(`unit: ${n} passed`);
 if (failed.length) { console.log(`unit: ${failed.length} failed: ${failed.join(" ")}`); process.exitCode = 1; }

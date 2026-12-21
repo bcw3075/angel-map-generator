@@ -484,7 +484,10 @@ const SIGN_ROOM = PROMPT_MAX - 200;
 export function paintPrompt(place, floor = place.floors[0], opts = {}) {
   let o = opts, t = promptText(place, floor, o);
   if (t.length > SIGN_ROOM) { o = { ...opts, short: true }; t = promptText(place, floor, o); }
-  if (t.length > PROMPT_MAX) return promptText(place, floor, { ...o, tops: false });
+  if (t.length > PROMPT_MAX) {
+    /* past even that, a repaint's list of bare spots is cut from its end */
+    for (let bare = opts.bare ?? []; ; bare = bare.slice(0, -1)) { t = promptText(place, floor, { ...o, tops: false, bare }); if (t.length <= PROMPT_MAX || !bare.length) return t; }
+  }
   const room = SIGN_ROOM - t.length - 45;   /* (the setting sentence's own words about named signs) */
   return room > 0 ? promptText(place, floor, { ...o, signs: room }) : t;
 }

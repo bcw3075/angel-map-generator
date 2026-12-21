@@ -68,9 +68,34 @@ function orient(p, g, W, H) {
   return f === "s" || f === "n" ? [W, H] : [H, W];
 }
 const PAINT = ["#8a2a24", "#2a4a7a", "#b8902a", "#3a5a2a", "#6a3a6a"], CLOTH = ["#4f5a3a", "#5a3a2a", "#3d4a5a", "#6a3a32", "#5e5446"];
+/** What lies flat instead of standing: a wrecked crate, bin or barrel (its broken boards, over what spilled out), wrecked, empty or split
+    sacks (slack cloth, folded in a pile where they are kept so) and a heap of loose straw; null for any piece that still stands. */
+export function flatHeap(p) {
+  const shape = kindOf(p).shape, { state, L } = goodsOf(p);
+  if (["crate", "bin", "barrel"].includes(shape) && state === "wreck") return "boards";
+  if (shape !== "sack") return null;
+  return /loose straw/.test(L) ? "straw" : state === "empty" ? "folded" : state === "wreck" || /\bsplit\b/.test(L) ? "slack" : null;
+}
+/** Draws that heap on a clear canvas, `n` pixels a square. */
+export function drawHeap(p, how, g, W, H, n) {
+  const r = rng(hashOf(p.id ?? p.kind)), ft = n / SQ_FT, col = p.color ?? "#9a7b4f", pick = a => a[Math.floor(r() * a.length)]; g.clearRect(0, 0, W, H);
+  const blob = (x, y, rx, ry, a, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, rx, ry, a, 0, Math.PI * 2); g.fill(); }, bar = (x, y, l, a, c, w) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x - Math.cos(a) * l, y - Math.sin(a) * l); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); };
+  const S = Math.min(W, H), cells = Math.max(1, Math.round((W * H) / (S * S))), at = (i, m) => { const c = i % cells, u = (c + 0.5) / cells, j = () => (r() - 0.5) * S * m; return W >= H ? [W * u + j(), H / 2 + j()] : [W / 2 + j(), H * u + j()]; };
+  if (how === "boards") {
+    for (let i = 0; i < cells; i++) { const [x, y] = at(i, 0.1); blob(x, y, S * 0.36, S * 0.3, r() * 3, "#33281c"); }
+    for (let i = 0; i < 11 * cells; i++) { const [x, y] = at(i, 0.45), a = r() * Math.PI, l = S * (0.16 + 0.12 * r()); bar(x, y, l, a, "#1c140c", ft * 0.62); bar(x, y, l * 0.97, a, shade(col, pick([0.7, 0.9, 1.1])), ft * 0.44); }
+  } else if (how === "straw") {
+    for (let i = 0; i < cells; i++) { const [x, y] = at(i, 0); blob(x, y, S * 0.44, S * 0.38, 0, "#a08438"); }
+    for (let i = 0; i < 90 * cells; i++) { const [x, y] = at(i, 0.75); bar(x, y, ft * 0.5, r() * Math.PI, pick(["#d8bc66", "#c4a24a", "#8a6e2c", "#e4cc80"]), ft * 0.12); }
+  } else if (how === "folded") {
+    for (let i = 0; i < 4 * cells; i++) { const c = i % cells, k = Math.floor(i / cells), o = k * ft * 0.16, [x, y] = W >= H ? [W * (c + 0.5) / cells, H / 2] : [W / 2, H * (c + 0.5) / cells], w = S * 0.66, h = S * 0.5;
+      g.fillStyle = shade(col, 0.5); g.fillRect(x - w / 2 + o, y - h / 2 + o, w, h); g.fillStyle = shade(col, 0.85 + 0.08 * k); g.fillRect(x - w / 2 + o, y - h / 2 + o, w - ft * 0.15, h - ft * 0.15); bar(x + o, y + o, h * 0.36, Math.PI / 2, shade(col, 0.6), ft * 0.12); }
+  } else for (let i = 0; i < 4 * cells; i++) { const [x, y] = at(i, 0.4), a = r() * Math.PI, rx = S * (0.22 + 0.08 * r()), ry = rx * 0.6, c = shade(col, pick([0.65, 0.8, 0.95]));
+    blob(x, y, rx, ry, a, shade(c, 0.5)); blob(x, y, rx * 0.93, ry * 0.88, a, c); bar(x, y, rx * 0.6, a + 0.3, shade(c, 0.6), ft * 0.12); }
+}
 /** The goods' drawing of a piece (builder detail, slice 2), few bold shapes in its own colours; false where nothing in its label is drawn,
     so drawTop's own drawing stands. */
-function drawGoods(p, g, W, H, n, r) {
+function drawGoods(p, g, W, H, n, r, { dark: unlit = false } = {}) {
   const k = kindOf(p).shape, { what, state, L: lab, left } = goodsOf(p), col = p.color ?? "#777", ft = n / SQ_FT, pick = a => a[Math.floor(r() * a.length)];
   const rect = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); }, line = (x0, y0, x1, y1, c, wd) => { g.strokeStyle = c; g.lineWidth = wd; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
   const ell = (x, y, rx, ry, c, a = 0) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, Math.max(0.5, rx), Math.max(0.5, ry), a, 0, Math.PI * 2); g.fill(); }, disc = (x, y, rr, c) => ell(x, y, rr, rr, c);
@@ -156,7 +181,7 @@ function drawGoods(p, g, W, H, n, r) {
       rect(L * 0.03, A * 0.15, L * 0.94, A * 0.75, c); rect(L * 0.09, A * 0.3, L * 0.82, A * 0.45, /painting/.test(lab) ? "#4a3a2a" : shade(c, 1.6)); if (/banner|arms|symbol/.test(lab)) poly(shade(c, 0.5), [L * 0.5, A * 0.3], [L * 0.56, A * 0.52], [L * 0.5, A * 0.75], [L * 0.44, A * 0.52]); return end(true); }
     if (what[0] === "lantern" || what[0] === "candle") { g.clearRect(0, 0, W, H); line(L / 2, 0, L / 2, A * 0.6, "#2e2e30", ft * 0.25);
       for (const c of what[0] === "lantern" ? [L / 2] : /pair/.test(lab) ? [L * 0.25, L * 0.75] : /row/.test(lab) ? [L * 0.2, L * 0.5, L * 0.8] : [L / 2]) { if (state === "empty") continue;
-        disc(c, A * 0.6, Math.min(L * 0.3, A * 0.4), "#2e2e30"); disc(c, A * 0.6, Math.min(L * 0.18, A * 0.25), p.lit === false ? "#5a5650" : "#ffcf70"); }
+        disc(c, A * 0.6, Math.min(L * 0.3, A * 0.4), "#2e2e30"); disc(c, A * 0.6, Math.min(L * 0.18, A * 0.25), p.lit === false || unlit ? "#5a5650" : "#ffcf70"); }
       return end(true); }
     rect(0, 0, L, A * 0.35, "#3e2a18"); for (let u = ft * 0.6; u < L; u += ft * 1.4) disc(u, A * 0.18, ft * 0.12, "#a8845a");
     const lim = left < 99 ? left : 99; let i = 0;
@@ -173,10 +198,10 @@ function drawGoods(p, g, W, H, n, r) {
     return end(true);
   }
   if (k === "chest") {
-    const [L, A] = orient(p, g, W, H), iron = /iron|strong|alms|foot/.test(lab);
+    const [L, A] = orient(p, g, W, H), iron = /iron|strong|alms|footlocker/.test(lab);
     if (/luggage/.test(lab)) { g.clearRect(0, 0, W, H); for (let u = 0; u < L; u += ft * 0.5) rect(u, 0, ft * 0.3, A, "#7a5a3a"); ell(L * 0.45, A * 0.5, L * 0.32, A * 0.4, "#6a5236"); ell(L * 0.45, A * 0.32, L * 0.25, A * 0.14, "#4e3a24"); for (const f of [0.32, 0.58]) line(L * f, A * 0.15, L * f, A * 0.88, "#3a2a18", ft * 0.15); rect(L * 0.8, A * 0.15, L * 0.14, A * 0.7, "#5a6a7a"); return end(true); }
     rect(0, 0, L, A, shade(col, 0.6));
-    if (/open/.test(lab) || state === "wreck") { rect(ft * 0.25, ft * 0.25, L - ft * 0.5, A - ft * 0.5, "#24180e"); rect(0, 0, L, A * 0.18, shade(col, 1.2)); if (!/nothing|empty/.test(lab) && /linen/.test(lab)) rect(ft * 0.5, A * 0.35, L - ft, A * 0.45, "#c8c0a8"); return end(true); }
+    if (/open|forced|nothing inside/.test(lab) || state === "wreck") { rect(ft * 0.25, ft * 0.25, L - ft * 0.5, A - ft * 0.5, "#24180e"); rect(0, 0, L, A * 0.18, shade(col, 1.2)); if (!/nothing|empty/.test(lab) && /linen/.test(lab)) rect(ft * 0.5, A * 0.35, L - ft, A * 0.45, "#c8c0a8"); return end(true); }
     rect(ft * 0.12, ft * 0.12, L - ft * 0.24, A - ft * 0.24, col); for (let q = 1; q < 4; q++) line(ft * 0.12, (A * q) / 4, L - ft * 0.12, (A * q) / 4, shade(col, 0.5), ft * 0.08);   /* the lid's boards */
     for (const f of [0.2, 0.8]) { rect(L * f - ft * 0.16, 0, ft * 0.32, A, "#33302d"); for (const v of [A * 0.2, A * 0.8]) disc(L * f, v, ft * 0.06, "#8a8a8e"); }
     if (iron) for (const [x0, y0] of [[0, 0], [L - ft * 0.5, 0], [0, A - ft * 0.5], [L - ft * 0.5, A - ft * 0.5]]) rect(x0, y0, ft * 0.5, ft * 0.5, "#33302d");
@@ -184,24 +209,27 @@ function drawGoods(p, g, W, H, n, r) {
   }
   if (k === "crate") {
     /* a plank lid with battens round it and an X brace; open, what is in it; a stack, two or three crates */
-    const long = W >= H, m = /stack/.test(lab) ? Math.max(1, Math.round((long ? W : H) / (n * 0.8))) : 1, open = /open|apple|onion|turnip|bottle|nail|horseshoe|empty|split/.test(lab);
+    const long = W >= H, m = /stack/.test(lab) ? Math.max(1, Math.round((long ? W : H) / (n * 0.8))) : 1, inside = /apple|onion|turnip|bottle|nail|horseshoe/.test(lab), open = /open/.test(lab) || inside || state === "empty", cracked = /split/.test(lab);
+    if (!/crate|box/.test(lab) && lab) return false;   /* (a cradle, a sack barrow: no crate) */
     for (let i = 0; i < m; i++) { const x0 = long ? (W * i) / m : 0, y0 = long ? 0 : (H * i) / m, w = long ? W / m : W, h = long ? H : H / m, b = ft * 0.35;
       rect(x0, y0, w, h, shade(col, 0.55)); rect(x0 + 2, y0 + 2, w - 4, h - 4, col);
       if (open) { rect(x0 + b, y0 + b, w - 2 * b, h - 2 * b, /bottle/.test(lab) ? "#c8a85a" : "#2e2216");
-        if (!/empty/.test(lab)) for (let q = 0; q < 26; q++) { const x = x0 + b * 1.4 + r() * (w - b * 2.8), y = y0 + b * 1.4 + r() * (h - b * 2.8);
-          /bottle/.test(lab) ? (disc(x, y, ft * 0.2, "#2f4a32"), disc(x, y, ft * 0.07, "#c8b088")) : /nail|horseshoe/.test(lab) ? (g.strokeStyle = "#8a8e94", g.lineWidth = ft * 0.1, g.beginPath(), g.arc(x, y, ft * 0.22, 0, Math.PI * 1.3), g.stroke()) : disc(x, y, ft * 0.22, /apple/.test(lab) ? pick(["#a8302a", "#8a3a24", "#a8a03a"]) : pick(["#c8a050", "#e0d8c8", "#8a4a6a"])); }
+        if (state !== "empty" || /bottle/.test(lab)) for (let q = 0; q < 26; q++) { const x = x0 + b * 1.4 + r() * (w - b * 2.8), y = y0 + b * 1.4 + r() * (h - b * 2.8);
+          /bottle/.test(lab) ? (disc(x, y, ft * 0.2, "#2f4a32"), disc(x, y, ft * 0.07, "#c8b088")) : /nail|horseshoe/.test(lab) ? (g.strokeStyle = "#8a8e94", g.lineWidth = ft * 0.1, g.beginPath(), g.arc(x, y, ft * 0.22, 0, Math.PI * 1.3), g.stroke()) : disc(x, y, ft * 0.22, /apple/.test(lab) ? pick(["#a8302a", "#8a3a24", "#a8a03a"]) : pick(inside ? ["#c8a050", "#e0d8c8", "#8a4a6a"] : ["#5a4a36", "#6e5c44", "#44382a"])); }
         old(); continue; }
       for (let q = 1; q < 4; q++) long ? line(x0, y0 + (h * q) / 4, x0 + w, y0 + (h * q) / 4, shade(col, 0.6), 2) : line(x0 + (w * q) / 4, y0, x0 + (w * q) / 4, y0 + h, shade(col, 0.6), 2);
       g.strokeStyle = shade(col, 0.45); g.lineWidth = b * 0.6; g.strokeRect(x0 + b * 0.3, y0 + b * 0.3, w - b * 0.6, h - b * 0.6);
       line(x0 + b, y0 + b, x0 + w - b, y0 + h - b, shade(col, 0.45), b * 0.5); line(x0 + w - b, y0 + b, x0 + b, y0 + h - b, shade(col, 0.45), b * 0.5);
-      for (const [cx, cy] of [[x0, y0], [x0 + w - b, y0], [x0, y0 + h - b], [x0 + w - b, y0 + h - b]]) rect(cx, cy, b, b, shade(col, 0.35)); }
-    return true;
+      for (const [cx, cy] of [[x0, y0], [x0 + w - b, y0], [x0, y0 + h - b], [x0 + w - b, y0 + h - b]]) rect(cx, cy, b, b, shade(col, 0.35));
+      if (cracked) { line(x0 + w * 0.12, y0 + h * 0.3, x0 + w * 0.5, y0 + h * 0.42, "#140d06", ft * 0.22); line(x0 + w * 0.5, y0 + h * 0.42, x0 + w * 0.9, y0 + h * 0.36, "#140d06", ft * 0.16); } }
+    return end(true);
   }
   if (k === "barrel") {
     /* closed: the head's boards, the chime hoop and a bung; open (water, bolts, brooms, scrap...): what is in it */
     const cx = W / 2, cy = H / 2, R = W / 2 - n * 0.06, dry = state !== "full" && !/scrap/.test(lab);
     if (/empty|dried|broken|wreck/.test(lab)) { disc(cx, cy, R, "#2a1e14"); disc(cx - R * 0.2, cy - R * 0.2, R * 0.5, "#3a2a1c"); return true; }
-    if (/water|rain|tub|butt/.test(lab)) { disc(cx, cy, R, shade(col, 0.5)); disc(cx, cy, R * 0.85, dry ? "#4a5a3a" : "#34505c"); g.strokeStyle = "rgba(220,235,240,.5)"; g.lineWidth = n * 0.03; g.beginPath(); g.arc(cx, cy, R * 0.6, 3.6, 4.6); g.stroke(); return true; }
+    if (/\bgrain\b|\bmalt\b/.test(lab)) { disc(cx, cy, R, shade(col, 0.5)); disc(cx, cy, R * 0.85, state === "old" ? "#8a8a5a" : "#cdb57a"); for (let i = 0; i < 60; i++) { const a = r() * Math.PI * 2, d = Math.sqrt(r()) * R * 0.8; disc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, n * 0.02, state === "old" ? pick(["#5a6a3a", "#6e6a4a"]) : "#a8904a"); } return true; }
+    if (/water|\brain\b|\btub\b|\bbutt\b/.test(lab)) { disc(cx, cy, R, shade(col, 0.5)); disc(cx, cy, R * 0.85, dry ? "#4a5a3a" : "#34505c"); g.strokeStyle = "rgba(220,235,240,.5)"; g.lineWidth = n * 0.03; g.beginPath(); g.arc(cx, cy, R * 0.6, 3.6, 4.6); g.stroke(); return true; }
     if (/bolt|arrow|broom|stick|scrap|apple/.test(lab)) { disc(cx, cy, R, shade(col, 0.5)); disc(cx, cy, R * 0.85, "#1e1610");
       for (let i = 0; i < 40; i++) { const a = r() * Math.PI * 2, d = Math.sqrt(r()) * R * 0.75, x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
         /bolt|arrow/.test(lab) ? (line(x - n * 0.04, y - n * 0.04, x + n * 0.04, y + n * 0.04, i % 3 ? "#e8e0d0" : "#a83a2a", n * 0.03), line(x + n * 0.04, y - n * 0.04, x - n * 0.04, y + n * 0.04, "#d8d0c0", n * 0.03))
@@ -290,7 +318,7 @@ export function drawTop(p, g, W, H, n, extra = {}) {
   const border = (c = dark, wd = Math.max(2, n * 0.05)) => { g.strokeStyle = c; g.lineWidth = wd; g.strokeRect(wd / 2, wd / 2, W - wd, H - wd); };
   const long = W >= H;
   rect(0, 0, W, H, col);
-  if (drawGoods(p, g, W, H, n, r)) return;
+  if (drawGoods(p, g, W, H, n, r, extra)) return;
   switch (k.shape) {
     case "bed": {
       const head = p.head ?? (long ? "w" : "n"), fw = n * 0.08;
@@ -708,7 +736,7 @@ export function buildScene(place, floor, doc = globalThis.document) {
   let hay, mailM;   /* (slice 2: shared textures, made when first needed) */
   for (const p of floor.pieces) {
     const k = kindOf(p), host = p.on ? byId.get(p.on) : null, base = host ? host.z : 0;
-    const extra = p.part && byId.get(p.part) ? { awayFrom: [byId.get(p.part).x + byId.get(p.part).w / 2, byId.get(p.part).y + byId.get(p.part).h / 2] } : {};
+    const extra = p.part && byId.get(p.part) ? { awayFrom: [byId.get(p.part).x + byId.get(p.part).w / 2, byId.get(p.part).y + byId.get(p.part).h / 2] } : {}; if (place.lived === false) extra.dark = true;   /* (nothing burns in a place left empty) */
     const top = topMaterial(p, doc, extra), side = mat(shade(p.color ?? "#777", 0.7), p.glow ? { emissive: new T.Color(p.glow), emissiveIntensity: 0.15 } : {});
     const w = p.w * F, d = p.h * F, x = (p.x + p.w / 2) * F, z = (p.y + p.h / 2) * F, hgt = Math.max(0.05, p.z - base);
     if (k.shape === "stairs") {
@@ -813,13 +841,18 @@ export function buildScene(place, floor, doc = globalThis.document) {
         if (i === Math.floor(m / 2) || /bar/.test(gd.L)) part(u - 0.12, u + 0.12, 0.1 + len, A - 0.02, cy - R * 0.55, cy - R * 0.35, mat("#8a6a2a")); }
       continue;
     }
-    if (k.shape === "barrel" && /barrels\b/.test(gd.L) && p.w >= 1 && p.h >= 1) {
+    if (k.shape === "barrel" && gd.state !== "wreck" && /barrels\b/.test(gd.L) && p.w >= 1 && p.h >= 1) {
       /* barrels (plural) on a big square: four barrels, each with its own head, not one barrel six feet across */
       for (let i = 0; i < 4; i++) { const q = { ...p, id: `${p.id}-${i}`, w: p.w / 2, h: p.h / 2 }, c = new T.Mesh(new T.CylinderGeometry(w / 4 - 0.1, w / 4 - 0.1, hgt, 24), [side, topMaterial(q, doc, {}), side]);
         c.position.set(x + ((i % 2) - 0.5) * w / 2, base + hgt / 2, z + (Math.floor(i / 2) - 0.5) * d / 2); c.castShadow = c.receiveShadow = true; scene.add(c); }
       continue;
     }
-    if (k.round || k.shape === "candle") {
+    const heap = flatHeap(p);
+    if (heap) {
+      const cv = doc.createElement("canvas"); cv.width = Math.round(p.w * 128); cv.height = Math.round(p.h * 128); drawHeap(p, heap, cv.getContext("2d"), cv.width, cv.height, 128);
+      const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace;
+      const m = new T.Mesh(new T.PlaneGeometry(w, d), mat("#ffffff", { map: tx, transparent: true, alphaTest: 0.4 })); m.rotation.x = -Math.PI / 2; m.position.set(x, base + 0.3, z); m.castShadow = m.receiveShadow = true; scene.add(m);
+    } else if (k.round || k.shape === "candle") {
       const c = new T.Mesh(new T.CylinderGeometry(w / 2, w / 2, hgt, 28), [side, top, side]); c.position.set(x, base + hgt / 2, z); c.castShadow = c.receiveShadow = !k.flat; scene.add(c);
     } else if (k.shape === "sack") {
       /* one squashed ball per bag, along the piece's long side */
