@@ -2264,7 +2264,8 @@ t("cs-22 (castles part 2, Fable review 25; part 4, slice C) the garrison chapel 
 const ALLC = () => [...FORTS().map(c => ({ ...c, size: "small" })), ...BIGS()];
 const GATES = (() => { let all = null; return () => all ??= ["medium", "large"].flatMap(size => ["open", "barred"].flatMap(gate => [...[1, 2, 3].map(seed => ({ means: "comfortable", seed })), { means: "humble", seed: 1 }, { means: "grand", seed: 1 }]
   .map(({ means, seed }) => ({ tag: `${size} ${means} gate ${gate} ${seed}`, size, gate, brief: { kind: "castle", size, means, condition: "kept", seed, gate }, p: placeFromBrief({ kind: "castle", size, means, condition: "kept", seed, gate }) })))); })();
-const worksOf = p => p.buildings.filter(b => b.type === "walltower" || b.type === "gatehouse");
+/* (castles part 4, slice H: the great castle's inner gate tower stands on the cross wall, not the curtain: not one of the curtain's works; cs-50 reads it) */
+const worksOf = p => p.buildings.filter(b => (b.type === "walltower" || b.type === "gatehouse") && b.id !== "gatehouse-inner");
 const inB = (B, x, y) => x >= B.x && x < B.x + B.w && y >= B.y && y < B.y + B.h;
 t("cs-23 (castles part 2, C) the bigger castles' towers and gatehouse: four towers at medium, six at large, five squares each, two out past the wall, its two, one into the ward; the gatehouse ten by five (Fable review 26; large twelve by six) over the gate; the map five open squares past them; every place sound and every room on every level, the cells, the tower tops and the platform too, reached on foot from outside the gate with the gate open", () => {
   for (const { tag, p, size } of [...BIGS(), ...GATES()]) {
@@ -2377,18 +2378,20 @@ t("cs-27 (castles part 2, C) the gate: the leaves at the gatehouse's outer face,
   const ws = f => foundryWalls(f, { px: 100, ox: 0, oy: 0, S, scope: "amg", gen: f.id });
   for (const { tag, p, size, brief } of [...BIGS().filter(c => c.brief.condition === "kept" && c.brief.seed <= 3), ...GATES()]) {
     const g = p.floors[0], GH = p.castle.gatehouse, G = p.castle.gate, yOut = GH.y + GH.h, state = brief.gate ?? "shut";
-    const leaves = g.openings.filter(o => o.pair === "gatehouse-gate"), ports = g.openings.filter(o => o.kind === "portcullis").sort((a, b) => b.a[1] - a.a[1]);
+    const leaves = g.openings.filter(o => o.pair === "gatehouse-gate"), ports = g.openings.filter(o => o.kind === "portcullis" && o.bld !== "gatehouse-inner").sort((a, b) => b.a[1] - a.a[1]);
+    /* (castles part 4, slice H: the inner gate tower's leaves and its portcullis at grand are cs-50's; counted here in the fight's numbers) */
+    const inner = g.openings.filter(o => o.bld === "gatehouse-inner"), iPorts = inner.filter(o => o.kind === "portcullis").length, iGate = inner.some(o => o.pair) ? 1 : 0;
     assert.equal(leaves.length, 2, tag); assert.ok(leaves.every(o => o.a[1] === yOut && o.front), `${tag}: the leaves at the outer face`);
     assert.equal(ports.length, size === "large" ? 2 : 1, tag); assert.equal(ports[0].a[1], yOut - 1, `${tag}: a square behind the leaves`);
     if (size === "large") assert.equal(ports[1].a[1], GH.y + 1, `${tag}: the inner portcullis a square before the arch`);
     for (const o of ports) assert.ok(Math.min(o.a[0], o.b[0]) === G.x && Math.abs(o.a[0] - o.b[0]) === 2, `${tag}: across the passage`);
     const walls = ws(g), pw = walls.filter(w => w.flags.amg.part === "portcullis"), lw = walls.filter(w => w.flags.amg.part === "door" && leaves.some(o => Math.round(Math.min(o.a[0], o.b[0]) * 100) === Math.min(w.c[0], w.c[2]) && o.a[1] * 100 === w.c[1]));
-    assert.equal(pw.length, ports.length, tag); assert.equal(lw.length, 2, tag);
+    assert.equal(pw.length, ports.length + iPorts, tag); assert.equal(lw.length, 2, tag);
     for (const w of pw) { assert.ok(w.door === 1 && w.move === 20 && w.sight === 0 && w.light === 0, `${tag}: the portcullis stops movement, seen through`); assert.equal(w.ds, state === "barred" ? 2 : 1, `${tag}: the portcullis ${state}`); }
     for (const w of lw) assert.equal(w.ds, state === "open" ? 1 : state === "barred" ? 2 : 0, `${tag}: the leaves ${state}`);
     /* the numbers for the fight */
     const read = wallsInAFight(g), st = GATE_STATS[brief.means];
-    assert.equal(read.gates.filter(x => x.kind === "portcullis").length, ports.length, tag); assert.equal(read.gates.filter(x => x.kind === "gate").length, 1, tag);
+    assert.equal(read.gates.filter(x => x.kind === "portcullis").length, ports.length + iPorts, tag); assert.equal(read.gates.filter(x => x.kind === "gate").length, 1 + iGate, tag);
     for (const x of read.gates.filter(x => x.kind === "portcullis")) assert.ok(x.hardness === st.portcullis.hardness && x.hp === st.portcullis.hp && x.liftDC === (brief.means === "grand" ? 30 : 20) && x.climbDC === 10, tag);
     /* the winch room */
     const u = p.floors.find(f => f.id === "upper"), grates = u.pieces.filter(q => q.kind === "grate" && q.bld === "gatehouse"), winches = u.pieces.filter(q => q.kind === "winch");
@@ -3017,7 +3020,7 @@ t("cs-34 (castles part 2, D) the count before the build: least and most for each
   assert.ok(c.medium.least < 45, `medium ${c.medium.least}`); assert.ok(c.large.least < 65, `large ${c.large.least}`);
   assert.ok(c.small.least < c.medium.least && c.medium.least < c.large.least);
   for (const [k, v] of Object.entries(c)) { assert.equal(v.checked + v.plain + v.flights, v.least, k); assert.ok(v.most >= v.least && v.most <= 2 * v.least + 2 * v.flights, k); }
-  assert.deepEqual(Object.fromEntries(Object.entries(c).map(([k, v]) => [k, [v.least, v.most]])), { small: [14, 27], medium: [23, 45], large: [33, 67] });   /* (castles part 3, run 2: the roofs from one sheet, one ask; castles part 3: small 15 to 30, medium 28 to 56, large 41 to 84; before, medium 40 to 80, large 57 to 116) */
+  assert.deepEqual(Object.fromEntries(Object.entries(c).map(([k, v]) => [k, [v.least, v.most]])), { small: [14, 27], medium: [23, 45], large: [35, 71] });   /* (castles part 4, slice H: the inner gate tower's ground and first storey at comfortable, large 33 to 67 before; castles part 3, run 2: the roofs from one sheet, one ask; castles part 3: small 15 to 30, medium 28 to 56, large 41 to 84; before, medium 40 to 80, large 57 to 116) */
 });
 await ta("pa-7 (castles part 2, D) the build's queue walks a medium castle's five levels to the end with the practice painter answering every ask at once (in Node, with Foundry, the canvas and the file store faked): every level painted, nothing left waiting or queued; castles part 3, run 2: the roof sheet asked once and every roof laid from it with its darkening", async () => {
   const keep = { game: globalThis.game, ui: globalThis.ui, foundry: globalThis.foundry, fetch: globalThis.fetch, Image: globalThis.Image, document: globalThis.document, warn: console.warn, info: console.info, error: console.error };
@@ -3332,8 +3335,9 @@ t("cs-40 (castles part 3, run 2) in all 216 castles (small, medium, large; three
     (counts[size] ??= new Set()).add(`${c.least}-${c.most}`);
   }
   assert.ok(roofs > 216 * 4, `${roofs} roofs`);
-  /* the count at every means and condition, as cs-34 for one: small 14 to 27, medium 23 to 45, large 33 to 67 */
-  assert.deepEqual(Object.fromEntries(Object.entries(counts).map(([k, v]) => [k, [...v]])), { small: ["14-27"], medium: ["23-45"], large: ["33-67"] });
+  /* the count at every means and condition, as cs-34 for one: small 14 to 27, medium 23 to 45, large 33 to 67 (humble) and 35 to 71
+     (comfortable and grand: the inner gate tower's two paintings, castles part 4, slice H) */
+  assert.deepEqual(Object.fromEntries(Object.entries(counts).map(([k, v]) => [k, [...v].sort()])), { small: ["14-27"], medium: ["23-45"], large: ["33-67", "35-71"] });
 });
 t("fr-4 (castles part 3, run 2) the nine-slice of a roof from the sheet covers its whole rectangle once, with no gap and no stretch: on a synthetic sheet of coordinates at scale 1, every laid pixel comes from the right band (the gables at the ends, the eaves along the eaves, the ridge strip along the middle, each slope from its own field), tiled by wrapping from the roof's own offset; a roof whose ridge runs along y is the same slice turned a quarter", () => {
   const P = sheetParts(), k = 20, near = (a, b, e = 1e-9) => Math.abs(a - b) <= e;
@@ -3571,7 +3575,7 @@ t("cs-50 (castles part 4, slice G) the great castle of two wards: in the 72 grea
       assert.equal(p.floors.flatMap(f => f.pieces).filter(q => q.bld === gt.id && q.spiral).length, 2, `${tag}: its spiral`); }
     for (let x = X.x; x < X.x + X.w; x++) for (let y = X.y; y < X.y + X.h; y++) { if (inT(x, y)) continue; assert.equal(solidAt(g, x + 0.5, y + 0.5), x < X.gate || x >= X.gate + 2, `${tag}: the cross wall at ${x},${y}`); assert.ok(solidAt(up, x + 0.5, y + 0.5), `${tag}: the cross wall upstairs`); }
     const yL = XT ? XT.y + XT.h : X.y + X.h, leaves = g.openings.filter(o => /(^|-)inner-gate$/.test(o.pair ?? "")); assert.equal(leaves.length, 2, `${tag}: two leaves`); assert.ok(leaves.every(o => o.a[1] === yL && o.b[1] === yL), `${tag}: the leaves on the outer face`);
-    assert.ok(g.openings.some(o => o.kind === "gap" && o.a[1] === X.y && o.a[0] === X.gate && o.b[0] === X.gate + 2), `${tag}: the inner arch`);
+    assert.ok(g.openings.some(o => o.kind === "gap" && o.a[1] === X.y && o.b[1] === X.y && Math.min(o.a[0], o.b[0]) === X.gate && Math.abs(o.a[0] - o.b[0]) === 2), `${tag}: the inner arch`);
     for (const t of p.castle.towers.filter(t => /^tower-[we]$/.test(t.id))) assert.equal(t.y, X.y + X.h, `${tag}: ${t.id} beside the cross wall`);
     /* every building against a wall of its ward */
     const inR = (b, R) => b.x >= R.x - 1e-6 && b.y >= R.y - 1e-6 && b.x + b.w <= R.x + R.w + 1e-6 && b.y + b.h <= R.y + R.h + 1e-6;
