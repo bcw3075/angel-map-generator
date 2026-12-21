@@ -11,7 +11,7 @@ import { dressYard } from "./yard.mjs";
 import { ruinPlace, RUIN } from "./ruin.mjs";
 import { cryptFromBrief, cryptShell } from "./crypt.mjs";
 import { siteShell, dressSite, SITES, OUTBUILDINGS, partName } from "./site.mjs";
-import { castleShell, dressCastle, CASTLES, castlePartName } from "./castle.mjs";
+import { castleShell, dressCastle, CASTLES, castlePartName, castleFamily, FAMILY_WORDS } from "./castle.mjs";
 /* a crypt's words by means, and its ways in (0.7.0; crypt.mjs re-exports them) */
 export const CRYPT_WORDS = { humble: "family tomb", comfortable: "village catacomb", grand: "noble family's crypt" };
 export const ENTRANCES = { house: "A tomb house above it (a chapel when grand)", none: "Just the crypt: steps up to the surface" };
@@ -835,7 +835,7 @@ function castleNames(brief) {
   const list = `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`, kw = kindWordsOf(brief), words = `${brief.condition === "abandoned" ? "abandoned " : ""}${SIZES[brief.size].toLowerCase()} ${kw}`;
   /* castles part 2 (slice C): a bigger castle's wall has its towers and its gatehouse */
   const towers = { medium: "four wall towers", large: "six wall towers" }[brief.size];
-  return { name: `${words[0].toUpperCase()}${words.slice(1)}: ${list} inside a curtain wall${towers ? ` with ${towers} and a gatehouse` : ""}${brief.frames === false ? ", painted one picture a floor" : ""} (layout ${brief.seed})`,
+  return { name: `${words[0].toUpperCase()}${words.slice(1)}: ${list} inside a curtain wall${towers ? ` with ${towers} and a gatehouse` : ""}${castleFamily(brief) ? `, ${FAMILY_WORDS[castleFamily(brief)]}` : ""}${brief.frames === false ? ", painted one picture a floor" : ""} (layout ${brief.seed})`,
     kind: `${kw} (${list} in a walled ward with ${towers ? `${towers}, a gatehouse` : "a gate"} and a wall walk)`, condition: C.words };
 }
 

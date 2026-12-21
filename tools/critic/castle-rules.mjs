@@ -52,9 +52,11 @@ export function hallOrder(place) {
   return out;
 }
 
-/** C38 R-castle-court: the open court (the ground inside the curtain no building stands on) is between `P.min` and `P.max` of it. */
-export function castleCourt(place, P = { min: 0.25, max: 2 / 3 }) {
+/** C38 R-castle-court: the open court (the ground inside the curtain no building stands on) is between `P.min` and `P.max` of it (a hall-side castle's `max` at least three quarters). */
+export function castleCourt(place, P0 = { min: 0.25, max: 2 / 3 }) {
   if (!courtCastle(place)) return [];
+  /* (castles part 4, slice E: a hall-side castle, one flank bare curtain with open ground before it, may leave up to three quarters open) */
+  const P = place.castle.family === "hallside" ? { ...P0, max: Math.max(P0.max, 3 / 4) } : P0;
   const I = place.castle.inner, all = I.w * I.h, built = place.buildings.reduce((s, b) => s + overlapArea(b.box, I), 0), f = (all - built) / all;
   return f < P.min - 1e-9 || f > P.max + 1e-9 ? [{ value: +f.toFixed(3), said: `the open court is ${(f * 100).toFixed(0)}% of the ground inside the curtain (${(P.min * 100).toFixed(0)}% to ${(P.max * 100).toFixed(0)}%)` }] : [];
 }

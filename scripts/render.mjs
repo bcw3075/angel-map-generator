@@ -290,7 +290,7 @@ export function buildScene(place, floor, doc = globalThis.document) {
   /* castles part 4, slice C: a court castle's ground inside the curtain (beaten earth, cobbles before the doors), under the paths */
   if (out !== "earth" && out !== "rock") for (const p of place.yard?.patches ?? []) {
     const m = new T.Mesh(new T.PlaneGeometry(p.w * F, p.h * F), mat(COLORS[p.tex] ?? COLORS.earth)); m.rotation.x = -Math.PI / 2;
-    m.position.set((p.x + p.w / 2) * F, drop + (p.tex === "earth" ? 0.01 : 0.015), (p.y + p.h / 2) * F); m.receiveShadow = true; scene.add(m);
+    m.position.set((p.x + p.w / 2) * F, drop + (p.tex === "earth" ? 0.01 : p.tex === "grass" ? 0.0125 : 0.015), (p.y + p.h / 2) * F); m.receiveShadow = true; scene.add(m);
   }
   if (out !== "earth" && out !== "rock") for (const p of (place.yard?.paths ?? []).filter(p => !p.court)) {
     const m = new T.Mesh(new T.PlaneGeometry(p.w * F, p.h * F), mat(COLORS.path)); m.rotation.x = -Math.PI / 2;
