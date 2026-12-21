@@ -3708,7 +3708,7 @@ await ta("fr-8 (castles part 3, run 4, review R4-4) joinFrame really draws the c
   } finally { Object.assign(globalThis, { document: was.d, Image: was.i, foundry: was.f, game: was.g }); }
 });
 /* ---------- 0.9.1 (the draft painter): the third mode, a free painter on the owner's PC through the bridge (draft.md) ---------- */
-await ta("dr-u1 draftFacts over the fixed sample places: a smithy, a farm, a crypt, a fort, an inn roof, a stairs sheet", async () => {
+await ta("dp-u1 draftFacts over the fixed sample places: a smithy, a farm, a crypt, a fort, an inn roof, a stairs sheet", async () => {
   const facts = id => { const { place, a } = benchAsks(id), f = place.floors.find(x => x.id === (a.floor ?? "ground")), R = a.fi != null ? framesOf(place, f)[a.fi] : null;
     return { place, f, x: draftFacts(place, f, { part: a.only ?? (R ? "frame" : null), flight: a.flight ?? null, frame: R }) }; };
   /* the smithy's floor is planks, stone and earth with none at 60%: mixed, so neither walls nor floor (they go together or not at all) */
@@ -3765,7 +3765,7 @@ await ta("dr-u1 draftFacts over the fixed sample places: a smithy, a farm, a cry
     assert.equal("walls" in x, "floor" in x, `${id}: walls and floor together`); if (x.walls) assert.ok(["stone", "timber"].includes(x.walls) && ["stone", "wood", "dirt"].includes(x.floor), id); }
   assert.deepEqual([DRAFT_FLOORS.planks, DRAFT_FLOORS.boards, DRAFT_FLOORS.flagstones, DRAFT_FLOORS.cobbles, DRAFT_FLOORS.tiles, DRAFT_FLOORS.earth, DRAFT_FLOORS.straw, DRAFT_FLOORS.walltop], ["wood", "wood", "stone", "stone", "stone", "dirt", "dirt", undefined]);
 });
-t("dr-u9 staleAfter: a draft waits 45 minutes at least, and its draftWaitS and 12 minutes more; withheld (no draft bridge yet) 15; paid, batch and masked as before", () => {
+t("dp-u9 staleAfter: a draft waits 45 minutes at least, and its draftWaitS and 12 minutes more; withheld (no draft bridge yet) 15; paid, batch and masked as before", () => {
   assert.equal(staleAfter({ draftMode: true }), BATCH_STALE_MS, "the bridge's own wait (420 s), the painting and a queue: 45 minutes");
   assert.equal(staleAfter({ draftMode: true, draftWaitS: 900 }), BATCH_STALE_MS);
   assert.equal(staleAfter({ draftMode: true, draftWaitS: 3600 }), (3600 + 720) * 1e3, "a long wait, the painting and five minutes more");
@@ -3773,7 +3773,7 @@ t("dr-u9 staleAfter: a draft waits 45 minutes at least, and its draftWaitS and 1
   assert.equal(staleAfter({}), STALE_MS); assert.equal(staleAfter({}, { known: false }), STALE_MS); assert.equal(staleAfter({ batch: true }), BATCH_STALE_MS); assert.equal(staleAfter({ batch: true, mask: "m.png" }), STALE_MS);
   assert.equal(staleAfter({ draftMode: true, practice: true }), STALE_MS, "practice wins");
 });
-await ta("dr-u2 the store keys: paid and practice keys as before, a draft's another, by round; its sidecar's name; only a draft painted by its key's round is stored", async () => {
+await ta("dp-u2 the store keys: paid and practice keys as before, a draft's another, by round; its sidecar's name; only a draft painted by its key's round is stored", async () => {
   const base = { bytes: new Uint8Array([1, 2, 3, 4]), prompt: "paint it", look: "count it", aspect: "4:3", size: "1K", attempt: 1, sample: 1, practice: false };
   assert.equal(await keyOf(base), "5c78ffdd9731c220a78522d52b7d26d9ed9365701c786174500b1f0344e8961e", "the paid key pinned before");
   assert.equal(await keyOf({ ...base, attempt: 2, sample: 3, practice: true, size: "2K" }), "0d281c3841135463dd5284c0cf8fcaecebb9d925dab5ae3e5ea582cf8f295d28", "the practice key pinned before");
@@ -3804,7 +3804,7 @@ await ta("dr-u2 the store keys: paid and practice keys as before, a draft's anot
   assert.equal(stageOf({ state: "waiting", draftMode: true, at: 0 }, { server: 0, local: 0 }).text.startsWith("The PC's draft painter is painting the map"), true);
   assert.match(doneWords({ draft: { round: 7 }, runs: 2 }), /^A draft painting \(free, round 7\); never repainted/);
 });
-await ta("dr-u3 sendAsk shapes a draft ask: the PC painter's model, the facts, the round seen, no look, no batch, no mask; never a repaint; practice wins; a paid chain is never a draft", async () => {
+await ta("dp-u3 sendAsk shapes a draft ask: the PC painter's model, the facts, the round seen, no look, no batch, no mask; never a repaint; practice wins; a paid chain is never a draft", async () => {
   const sm = benchAsks("smithy-ground").place, pad = padTo(sm), st = { model: sm, floors: { ground: { photo: "p.jpg", pad } } };
   let ask = null, writes = 0; const scene = { id: "S", getFlag: (_, k) => (k === "place" ? st : null), update: async u => { writes++; ask = u["flags.angel-map-generator.paint"]; } };
   const was = globalThis.game, wf = globalThis.fetch, wfo = globalThis.foundry, ww = console.warn;
@@ -3833,7 +3833,7 @@ await ta("dr-u3 sendAsk shapes a draft ask: the PC painter's model, the facts, t
     assert.deepEqual(askFacts({ getFlag: (_, k) => (k === "place" ? hst : null) }, { floor: "upper", part: "roofsheet" }), { setting: "roof" });
   } finally { globalThis.game = was; globalThis.fetch = wf; globalThis.foundry = wfo; console.warn = ww; }
 });
-t("dr-u4 pending hands the bridge a draft ask's facts, its model and its wait; never a look, a batch or a mask; paid and practice asks as before", () => {
+t("dp-u4 pending hands the bridge a draft ask's facts, its model and its wait; never a look, a batch or a mask; paid and practice asks as before", () => {
   const ask = (seq, x = {}) => ({ state: "waiting", seq, at: 1000 + seq, launch: "L", src: `s${seq}`, prompt: "p", ...x });
   const scene = (id, p) => ({ id, getFlag: (_, f) => (f === "paint" ? p : null) });
   const was = globalThis.game;
@@ -3851,7 +3851,7 @@ t("dr-u4 pending hands the bridge a draft ask's facts, its model and its wait; n
     seen = {}; assert.equal(pending().sceneId, "c", "drafts withheld, a paid ask as before"); assert.equal(pending(["c|3"]), null);
   } finally { globalThis.game = was; }
 });
-await ta("dr-u5 seen() keeps the PC painter's state only when its state or round changed; its words", async () => {
+await ta("dp-u5 seen() keeps the PC painter's state only when its state or round changed; its words", async () => {
   const was = globalThis.game; let kept = {}, sets = 0;
   globalThis.game = { user: { isGM: true }, settings: { get: (m, k) => (k === "draftSeen" ? kept : null), set: async (m, k, v) => { sets++; kept = v; } } };
   try {
@@ -3926,7 +3926,7 @@ async function draftWalk(brief, { mode = "draft", policy = () => null, seen = { 
   } finally { Object.assign(globalThis, { game: keep.game, ui: keep.ui, foundry: keep.foundry, fetch: keep.fetch, Image: keep.Image, document: keep.document }); console.warn = keep.warn; console.info = keep.info; console.error = keep.error; }
 }
 const HOUSE_BRIEF = { kind: "house", size: "small", means: "humble", condition: "kept", seed: 1, upper: 1 };
-await ta("dr-u6 a draft build of a house with stairs, the PC's painter ready: every ask is a draft the bridge paints (no look, no batch, no mask), nothing is repainted or asked again although the check finds doubtful squares, the stairs are laid, the paintings are stored by round, and the tally counts drafts", async () => {
+await ta("dp-u6 a draft build of a house with stairs, the PC's painter ready: every ask is a draft the bridge paints (no look, no batch, no mask), nothing is repainted or asked again although the check finds doubtful squares, the stairs are laid, the paintings are stored by round, and the tally counts drafts", async () => {
   /* the control: the same walk in practice, where the bright corner earns repaints, so the draft walk's none is the gate's doing */
   const ctl = await draftWalk(HOUSE_BRIEF, { mode: "practice" });
   assert.ok(ctl.asks.some(a => (a.round ?? 1) >= 2), `the practice control repaints: ${ctl.asks.map(a => `${a.floor}/${a.part ?? ""}/${a.round ?? ""}`).join(" ")}; ${ctl.notes.filter(x => /WARN|ERROR|CONSOLE/.test(x)).slice(0, 3).join(" / ")}`);
@@ -3949,7 +3949,7 @@ await ta("dr-u6 a draft build of a house with stairs, the PC's painter ready: ev
   assert.ok(w.notes.some(x => /painting is finished: paid 0, reused 0, \d+ draft paintings \(free, round 7\)/.test(x)), w.notes.filter(x => /finished/.test(x)).join(" / "));
   assert.ok(!w.notes.some(x => /Asking the painter to fix|once more/.test(x)));
 });
-await ta("dr-u7 the PC's painter away: each picture is laid as its own photograph (a stand-in, never stored), the build goes on to the end, one notice for the build; a plain failure stops it as before", async () => {
+await ta("dp-u7 the PC's painter away: each picture is laid as its own photograph (a stand-in, never stored), the build goes on to the end, one notice for the build; a plain failure stops it as before", async () => {
   const w = await draftWalk(HOUSE_BRIEF, { seen: { state: "away" }, policy: q => ({ failed: "The PC is off.", model: "local-klein", seconds: 420, draft: { away: true, state: "away" } }) });
   assert.deepEqual(w.notes.filter(x => /^ERROR|CONSOLE/.test(x)), []);
   assert.equal(w.queue, undefined, "the build finished"); assert.equal(w.now.state, "done");
@@ -3965,7 +3965,7 @@ await ta("dr-u7 the PC's painter away: each picture is laid as its own photograp
   assert.equal(f.asks.length, 1, "one ask, never asked again or of the paid painter"); assert.equal(f.now.state, "failed"); assert.equal(f.now.standIn, undefined);
   assert.ok(f.notes.some(x => /the painting failed\. The draft door is off\./.test(x)) && f.notes.some(x => /were waiting to be painted and are not sent/.test(x)));
 });
-t("dr-u8 a draft's answer as answer() takes it: no look, the round kept, away a stand-in of its own photograph, any other failure as it came; a draft benchmark sample is never fixed", () => {
+t("dp-u8 a draft's answer as answer() takes it: no look, the round kept, away a stand-in of its own photograph, any other failure as it came; a draft benchmark sample is never fixed", () => {
   const p = { src: "worlds/w/angel-map-generator/S-ground-model.jpg?v=3" };
   assert.deepEqual(draftResult(p, { path: "a.png", model: "local-klein", cost: 0, costFrom: "draft", seconds: 2, draft: { round: 7 }, look: { text: "x" } }), { path: "a.png", model: "local-klein", cost: 0, costFrom: "draft", seconds: 2, draft: { round: 7 } });
   assert.deepEqual(draftResult(p, { path: "a.png", model: DRAFT_MODEL, draft: { round: { again: true } } }).draft, { round: { again: true } }); assert.deepEqual(draftResult(p, { path: "a.png", model: DRAFT_MODEL, cost: 0, costFrom: "draft", draft: { again: true } }).draft, { round: { again: true } }, "the bridge's own shape"); assert.deepEqual(draftResult(p, { path: "a.png", model: DRAFT_MODEL }).draft, { round: null });
@@ -3979,7 +3979,7 @@ t("dr-u8 a draft's answer as answer() takes it: no look, the round kept, away a 
   assert.deepEqual(fixJobs({ "smithy-ground": [rec(1, { draft: true })], "house-stairs": [{ case: "house-stairs", sample: 1, draft: true, spill: { worst: 30 } }] }), [], "no fix job from a draft run");
 });
 /* the draft painter's independent review */
-t("dr-u10 a draft ask a paid painter answered (draftPaid): kept as paid with its model and cost, counted and said as paid, never stored as a draft; a draft painter's, a store hit's and a stand-in's answer free", () => {
+t("dp-u10 a draft ask a paid painter answered (draftPaid): kept as paid with its model and cost, counted and said as paid, never stored as a draft; a draft painter's, a store hit's and a stand-in's answer free", () => {
   const p = { src: "worlds/w/angel-map-generator/S-ground-model.jpg?v=3" };
   assert.deepEqual(draftResult(p, { path: "a.png", model: "gemini-image", cost: 0.039, costFrom: "google", seconds: 9, look: { text: "x", cost: 0.01 } }), { path: "a.png", model: "gemini-image", cost: 0.039, costFrom: "google", seconds: 9, draftPaid: true }, "another model: paid, the look still dropped");
   assert.equal(draftResult(p, { path: "a.png", model: DRAFT_MODEL, cost: 0.02, draft: { round: 7 } }).draftPaid, true, "the draft model at a cost");
@@ -3999,7 +3999,7 @@ t("dr-u10 a draft ask a paid painter answered (draftPaid): kept as paid with its
   assert.match(doneWords({ draft: { round: null }, draftPaid: true, model: "gemini-image", cost: 0.039, runs: 2 }), /^Painted by the paid painter on a draft ask \(gemini-image, about \$0\.039; check the bridge\); never repainted/);
   assert.match(stageOf({ state: "done", part: "roofsheet", draftMode: true, draftPaid: true, model: "m", cost: 0.04 }, { server: 0, local: 0 }).text, /paid painter on a draft ask \(m, about \$0\.040/);
 });
-await ta("dr-u11 the walk with a paid painter answering the drafts: each answer kept as paid, a permanent warning each, nothing repainted, looked at or stored, the tally paid with its dollars", async () => {
+await ta("dp-u11 the walk with a paid painter answering the drafts: each answer kept as paid, a permanent warning each, nothing repainted, looked at or stored, the tally paid with its dollars", async () => {
   const w = await draftWalk(HOUSE_BRIEF, { policy: () => ({ path: true, model: "gemini-image", cost: 0.039, costFrom: "google", seconds: 9 }) });
   assert.deepEqual(w.notes.filter(x => /^ERROR|CONSOLE/.test(x)), []);
   assert.equal(w.queue, undefined, "the build finished"); assert.equal(w.now.state, "done"); assert.equal(w.now.draftPaid, true); assert.equal(w.now.model, "gemini-image"); assert.equal(w.now.cost, 0.039); assert.equal(w.now.costFrom, "google");
@@ -4009,7 +4009,7 @@ await ta("dr-u11 the walk with a paid painter answering the drafts: each answer 
   assert.equal(w.notes.filter(x => /^WARN .*a draft was painted by the PAID painter \(gemini-image/.test(x)).length, w.answered.length, "one permanent warning a picture");
   for (const f of w.up) assert.equal(w.st.floors[f.id].check?.draftPaid, true);
 });
-t("dr-u12 the panel: a draft held back for want of a draft-painting bridge says so; one whose painter isn't ready waits for it; a ready one is painting; an expired draft's words", () => {
+t("dp-u12 the panel: a draft held back for want of a draft-painting bridge says so; one whose painter isn't ready waits for it; a ready one is painting; an expired draft's words", () => {
   const now = { server: 0, local: 0 }, d = { state: "waiting", draftMode: true, at: 0 };
   assert.match(stageOf(d, now, { seen: {} }).text, /^A draft of the map waits for a bridge that paints drafts \(0\.16\.0 or later\)/);
   assert.match(stageOf({ ...d, stairs: "s" }, now, { seen: { state: "busy" } }).text, /^A draft of the stairs close up waits for the PC's painter \(busy;/);
@@ -4017,7 +4017,7 @@ t("dr-u12 the panel: a draft held back for want of a draft-painting bridge says 
   assert.match(stageOf(d, now, { seen: { state: "ready", round: 7 } }).text, /^The PC's draft painter is painting the map/);
   assert.match(stageOf({ state: "waiting", at: 0 }, now, { seen: {} }).text, /^Google is painting/, "a paid ask as before");
 });
-await ta("dr-u13 expireAsks: a draft a draft-painting bridge knew about but never answered says the bridge's draft painter didn't answer and nothing was paid; withheld and paid as before", async () => {
+await ta("dp-u13 expireAsks: a draft a draft-painting bridge knew about but never answered says the bridge's draft painter didn't answer and nothing was paid; withheld and paid as before", async () => {
   const was = globalThis.game, writes = [];
   const sc = (id, p) => ({ id, getFlag: (m, k) => (k === "paint" ? p : null), update: async u => writes.push([id, u[`flags.angel-map-generator.paint`]?.reason]) });
   try {
@@ -4032,7 +4032,7 @@ await ta("dr-u13 expireAsks: a draft a draft-painting bridge knew about but neve
     }
   } finally { globalThis.game = was; }
 });
-t("dr-u14 a look is refused for any picture a draft's anywhere on the scene: the paint flag's (any floor, its raw answer) or a floor whose check is a draft's", () => {
+t("dp-u14 a look is refused for any picture a draft's anywhere on the scene: the paint flag's (any floor, its raw answer) or a floor whose check is a draft's", () => {
   const st = { floors: { ground: { painted: "w/g.png", check: { draft: { round: 7 }, path: "w/g.png" } }, upper: { painted: "w/u.png", check: { round: 1 } } } };
   assert.ok(draftPicture(st, null, "w/g.png?v=3"), "a floor's draft, by its picture");
   assert.ok(draftPicture({ floors: {} }, { draftMode: true, floor: "upper", path: "w/x.png" }, "w/x.png"), "the paint flag's draft, any floor");
@@ -4040,7 +4040,7 @@ t("dr-u14 a look is refused for any picture a draft's anywhere on the scene: the
   assert.ok(!draftPicture(st, { draftMode: true, practice: true, path: "w/u.png" }, "w/u.png"), "practice is no draft");
   assert.ok(!draftPicture(st, { path: "w/u.png" }, "w/u.png") && !draftPicture(st, null, "") && !draftPicture(null, null, "w/g.png"));
 });
-t("dr-u15 the benchmark: a stand-in sample is no painting: out of every number and the scores, counted apart (standIns), on the ledger line too", () => {
+t("dp-u15 the benchmark: a stand-in sample is no painting: out of every number and the scores, counted apart (standIns), on the ledger line too", () => {
   const rec = (sample, x = {}) => ({ case: "smithy-ground", run: "r1", sample, model: "local-klein", draft: true, runs: 2, repaint: false, look: { none: "no look" }, promptHash: "0123456789abcdef", cost: 0, ...x });
   const si = { standIn: { why: "off", state: "away" }, model: "stand-in (the photograph itself)", runs: 30, repaint: true };
   const s = summarise([rec(1), rec(2, si), rec(3, si)]);
