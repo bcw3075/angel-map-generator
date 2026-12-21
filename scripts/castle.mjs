@@ -588,11 +588,11 @@ export function dressCastle(place, land = null) {
     /* castles part 4, slice E (Fable E-3, ledger L35-3: one court castle had no trough, its every spot on the court's undrawn way): a court
        castle's trough within two squares of a stable door, off the cobbles, along the door's wall, in the stable frame's solid zone (slice F,
        L36-2: or else whole in the ground's painting, clear of every frame's lay, the one-owner rule) */
-    const cobT = (place.yard.patches ?? []).filter(q => q.tex === "cobble"), stD = g.openings.filter(o => o.bld === "stable" && o.kind === "door").map(o => ({ x: Math.min(o.a[0], o.b[0]), y: Math.min(o.a[1], o.b[1]), w: Math.abs(o.a[0] - o.b[0]), h: Math.abs(o.a[1] - o.b[1]) }));
+    const cblT = (place.yard.patches ?? []).filter(q => q.tex === "cobble"), stD = g.openings.filter(o => o.bld === "stable" && o.kind === "door").map(o => ({ x: Math.min(o.a[0], o.b[0]), y: Math.min(o.a[1], o.b[1]), w: Math.abs(o.a[0] - o.b[0]), h: Math.abs(o.a[1] - o.b[1]) }));
     const gapT = (p, q) => Math.hypot(Math.max(0, q.x - p.x - p.w, p.x - q.x - q.w), Math.max(0, q.y - p.y - p.h, p.y - q.y - q.h));
     const byDoor = T => stD.flatMap(d => { const along = d.w === 0 ? T.h > T.w : T.w > T.h; if (!along) return [];
       const out = []; for (let k = -45; k <= 45; k++) { const t = k / 10; for (const off of [0.6, 1.1, 1.6]) out.push(d.w === 0 ? { x: Math.abs(d.x - st.x) < 0.01 ? d.x - off - T.w : d.x + off, y: d.y + d.h / 2 - T.h / 2 + t, d: Math.abs(t) + off / 10 } : { x: d.x + d.w / 2 - T.w / 2 + t, y: Math.abs(d.y - st.y) < 0.01 ? d.y - off - T.h : d.y + off, d: Math.abs(t) + off / 10 }); }
-      return out.filter(sp => gapT({ ...sp, w: T.w, h: T.h }, d) <= 2 && place.buildings.every(b => b.id === "stable" || b.type === "walltower" || b.type === "gatehouse" || !overlap({ ...sp, w: T.w, h: T.h }, b.box, FRAME_REACH)) && !cobT.some(z => overlap({ ...sp, w: T.w, h: T.h }, z, -0.01)) && solid(sp, T.w, T.h) && clearDoors(sp, T.w, T.h)); }).sort((a, b) => a.d - b.d);
+      return out.filter(sp => gapT({ ...sp, w: T.w, h: T.h }, d) <= 2 && place.buildings.every(b => b.id === "stable" || b.type === "walltower" || b.type === "gatehouse" || !overlap({ ...sp, w: T.w, h: T.h }, b.box, FRAME_REACH)) && !cblT.some(z => overlap({ ...sp, w: T.w, h: T.h }, z, -0.01)) && solid(sp, T.w, T.h) && clearDoors(sp, T.w, T.h)); }).sort((a, b) => a.d - b.d);
     (rangesCastle0 && (put(V, byDoor(V), true) || put(H, byDoor(H), true))) ||
     put(V, beside(sx).filter(sp => solid(sp, 0.8, 1.8))) || put(H, front(near).filter(sp => solid(sp, 1.8, 0.8))) || (framedGround && (put(H, front(all, 1.5).filter(sp => solid(sp, 1.8, 0.8) && clearDoors(sp, 1.8, 0.8))) || put(V, beside(other).filter(sp => solid(sp, 0.8, 1.8) && clearDoors(sp, 0.8, 1.8)))))
       || put(V, beside(sx)) || put(H, front(near));
@@ -785,11 +785,11 @@ function dressWard(place, { g, I, G, boxes, doors, reserved, big, size }) {
   /* (and failing that, standing free in the court within three squares of its building, nearest where it was wanted, as the cart) */
   const layFree = (thing, parts, walls, opts) => { const own = walls.find(W => W.own)?.own, at0 = opts.near ?? (own ? mid(B(own).box) : null); if (!at0 || !own) return null;
     /* (castles part 4, slice E, Fable E-2: either way round, a long piece along the wall nearest it, never across it) */
-    const ways = [{ ax: "y", c: 0, dir: 1, lo: 0, hi: 99, s: "s" }, { ax: "x", c: 0, dir: 1, lo: 0, hi: 99, s: "e" }].map(W => parts.map(q => at(W, 0, 0, q))), cob = (place.yard.patches ?? []).filter(q => q.tex === "cobble"), spots = [];
+    const ways = [{ ax: "y", c: 0, dir: 1, lo: 0, hi: 99, s: "s" }, { ax: "x", c: 0, dir: 1, lo: 0, hi: 99, s: "e" }].map(W => parts.map(q => at(W, 0, 0, q))), cbl = (place.yard.patches ?? []).filter(q => q.tex === "cobble"), spots = [];
     for (const base of ways) { const bb = bbox(base); for (let dy = -8; dy <= 8; dy += 0.25) for (let dx = -8; dx <= 8; dx += 0.25) spots.push({ base, dx: at0[0] + dx - bb.w / 2 - bb.x, dy: at0[1] + dy - bb.h / 2 - bb.y, s: Math.hypot(dx, dy) }); }
     spots.sort((a, b) => a.s - b.s);
     for (const { base, dx, dy } of spots) { const ps = base.map(q => ({ ...q, x: r3(q.x + dx), y: r3(q.y + dy) })), bx = bbox(ps);
-      if (gapOf(bx, B(own).box) > 2.5 || ps.some(p => Math.min(...place.buildings.map(b => gapOf(p, b.box)), p.x - I.x, p.y - I.y, I.x + I.w - p.x - p.w, I.y + I.h - p.y - p.h) > 2.9) || cob.some(z => overlap(bx, z, 0.1)) || !fitsW(bx, null, 0.5) || !hayOk(ps) || !alongOk(ps) || !(opts.ok ?? (() => true))(ps)) continue;
+      if (gapOf(bx, B(own).box) > 2.5 || ps.some(p => Math.min(...place.buildings.map(b => gapOf(p, b.box)), p.x - I.x, p.y - I.y, I.x + I.w - p.x - p.w, I.y + I.h - p.y - p.h) > 2.9) || cbl.some(z => overlap(bx, z, 0.1)) || !fitsW(bx, null, 0.5) || !hayOk(ps) || !alongOk(ps) || !(opts.ok ?? (() => true))(ps)) continue;
       const out = ps.map((p, i) => ({ id: parts.length > 1 ? `yard-ward-${thing}~${parts[i].part ?? i + 1}` : `yard-ward-${thing}`, ...p }));
       for (const p of out) delete p.part;
       g.pieces.push(...out); added.push(...out); return out; }
@@ -882,19 +882,19 @@ function dressWard(place, { g, I, G, boxes, doors, reserved, big, size }) {
     /* castles part 4, slice E (Fable E-4, ledger L35-4: the woodpile and its stump stood free in the court before the great hall): a court
        castle's woodpile stacked against a wall, the kitchen's court face first, else the storehouse's, else the curtain; its stump a square
        and a half off it; neither on the cobbles nor before a door */
-    const cobW = (place.yard.patches ?? []).filter(q => q.tex === "cobble"), offCob = ps => ps.every(p => !cobW.some(z => overlap(p, z, 0.05)));
+    const cblW = (place.yard.patches ?? []).filter(q => q.tex === "cobble"), offCbl = ps => ps.every(p => !cblW.some(z => overlap(p, z, 0.05)));
     /* (castles part 4, slice G: a great castle's storehouse is in the outer ward, so its woodpile goes by the bakehouse, else the curtain
        within twelve squares of the kitchen door) */
     const kRoom = courtWays && g.rooms.find(r => r.bld === "hall" && r.purpose === "kitchen"), stW = place.castle?.wards ? B("bakehouse") : B("store");
     if (big && courtWays) { const pile = [woodParts[0]], wk = { near: kd, gap: 0.1, wide: false, windows: false };
-      const got = lay("woodpile", pile, sidesAll(kitchen.box), { ...wk, ok: ps => offCob(ps) && (!kRoom || (b => b.x >= kRoom.x - 0.5 && b.x + b.w <= kRoom.x + kRoom.w + 0.5)(bbox(ps))) })
-        || (place.castle?.wards && lay("woodpile", pile, sidesAll(kitchen.box), { ...wk, ok: offCob, max: 12 }))
-        || (stW && lay("woodpile", pile, sidesAll(stW.box), { ...wk, near: place.castle?.wards ? kd : sd0(), ok: offCob, ...(place.castle?.wards ? { max: 12 } : {}) })) || lay("woodpile", pile, curtain, { ...wk, ok: offCob, ...(place.castle?.wards ? { max: 12 } : {}) });
+      const got = lay("woodpile", pile, sidesAll(kitchen.box), { ...wk, ok: ps => offCbl(ps) && (!kRoom || (b => b.x >= kRoom.x - 0.5 && b.x + b.w <= kRoom.x + kRoom.w + 0.5)(bbox(ps))) })
+        || (place.castle?.wards && lay("woodpile", pile, sidesAll(kitchen.box), { ...wk, ok: offCbl, max: 12 }))
+        || (stW && lay("woodpile", pile, sidesAll(stW.box), { ...wk, near: place.castle?.wards ? kd : sd0(), ok: offCbl, ...(place.castle?.wards ? { max: 12 } : {}) })) || lay("woodpile", pile, curtain, { ...wk, ok: offCbl, ...(place.castle?.wards ? { max: 12 } : {}) });
       /* (the stump on its own, within two squares of the pile, off the cobbles) */
       if (got) { got[0].id = "yard-ward-woodpile~pile"; const P = got[0], blk = woodParts[1];
         if (blk) { const spots = []; for (let dy = -2.6; dy <= 2.6; dy += 0.25) for (let dx = -2.6; dx <= 2.6; dx += 0.25) spots.push({ x: r3(P.x + P.w / 2 + dx - 0.3), y: r3(P.y + P.h / 2 + dy - 0.3), s: Math.hypot(dx, dy) });
           spots.sort((a, b) => a.s - b.s);
-          const sp = spots.find(q => { const r = { x: q.x, y: q.y, w: 0.6, h: 0.6 }; return gapOf(r, P) >= 0.3 && gapOf(r, P) <= 2 && offCob([r]) && fitsW(r, null, 0.3); });
+          const sp = spots.find(q => { const r = { x: q.x, y: q.y, w: 0.6, h: 0.6 }; return gapOf(r, P) >= 0.3 && gapOf(r, P) <= 2 && offCbl([r]) && fitsW(r, null, 0.3); });
           if (sp) { const { u, v, part, ...rest } = blk, out = { id: "yard-ward-woodpile~block", ...rest, x: sp.x, y: sp.y }; g.pieces.push(out); added.push(out); } } } }
     if (!dead) lay("butt", [{ u: 0, v: 0, w: 0.7, h: 0.7, kind: "barrel", z: 2.5, color: "#6b5034", label: L("a water butt at the kitchen's corner, catching the rain off the roof", "a water butt at the kitchen's corner, its staves green with moss", "") }],
       sidesAll(kitchen.box), { near: kd, gap: 0.1 });
@@ -936,14 +936,14 @@ function dressWard(place, { g, I, G, boxes, doors, reserved, big, size }) {
      free in the court by the storehouse's or the stable's door (two squares or less from its wall first), off the cobbles before every door, clear of the ward's ways (its paths
      first; else only the drawn ones: a court's are not drawn) and of every other thing; nearest the door first, either way round */
   function courtCart(c) {
-    const cob = (place.yard.patches ?? []).filter(q => q.tex === "cobble"), spots = [];
+    const cbl = (place.yard.patches ?? []).filter(q => q.tex === "cobble"), spots = [];
     for (const id of ["store", "stable"]) { const d = doorOf(id); if (!d) continue;
       for (let dy = -5; dy <= 5; dy += 0.25) for (let dx = -5; dx <= 5; dx += 0.25) for (const [w, h] of [[c.w, c.h], [c.h, c.w]]) {
         const q = { x: r3(d[0] + dx - w / 2), y: r3(d[1] + dy - h / 2), w, h }; spots.push({ q, s: Math.hypot(dx, dy) + (id === "stable" ? 0.01 : 0), far: gapOf(q, B(id).box) > 2 }); } }
     spots.sort((a, b) => a.s - b.s);
     for (const [far, strict] of [[false, true], [false, false], [true, true], [true, false]]) for (const { q } of spots.filter(sp => sp.far === far)) {
       if (q.x < I.x + 0.5 || q.y < I.y + 0.5 || q.x + q.w > I.x + I.w - 0.5 || q.y + q.h > I.y + I.h - 0.5) continue;
-      if (place.buildings.some(b => overlap(q, b.box, 0.4)) || cob.some(z => overlap(q, z, 0.1)) || doors.some(d => overlap(q, d, 0)) || before.some(z => overlap(q, z, -0.02))) continue;
+      if (place.buildings.some(b => overlap(q, b.box, 0.4)) || cbl.some(z => overlap(q, z, 0.1)) || doors.some(d => overlap(q, d, 0)) || before.some(z => overlap(q, z, -0.02))) continue;
       if (place.yard.paths.some(p => (strict || !p.court) && overlap(q, p, 0.1)) || overlap(q, gateZone, 0) || free.some(z => overlap(q, z, 1)) || reserved.some(z => overlap(q, z, 0))) continue;
       if (loose().some(p => overlap(q, p, 0.4)) || loose().some(p => useZones(p).some(z => overlap(q, z, 0.05))) || !alongOk([q])) continue;
       const out = { id: "yard-ward-cart", ...c, ...q }; delete out.u; delete out.v; g.pieces.push(out); added.push(out); return [out];
