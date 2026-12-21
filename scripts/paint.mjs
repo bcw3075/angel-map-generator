@@ -15,10 +15,11 @@ import { modeOf, forBridge, recordDone, tallyOf, tallyWords, answerLeftover, sta
 import { containAnswer, lookOfHeld, MASK_MODEL } from "./mask.mjs";
 import { loadCropped, judgePixels, needsRepaint, fixSpots, LIMITS, judgeLook, lookSpots, countPrompt, changedPieces, CHANGE } from "./check.mjs";
 
-/** Whether an ask is past answering: older than its wait (store.mjs `staleAfter`: 15 minutes, 45 for a batch ask) on the server's clock,
-    or from an earlier launch of the world (the server's clock restarts with each launch). */
+/** Whether an ask is past answering: older than its wait (store.mjs `staleAfter`: 15 minutes, 45 for a batch ask or a draft, 15 for a
+    draft no draft-painting bridge has spoken for) on the server's clock, or from an earlier launch of the world (the server's clock
+    restarts with each launch). */
 export function stale(p) {
-  return (p.launch ?? null) !== (game.world.lastPlayed ?? null) || game.time.serverTime - p.at > staleAfter(p) || p.at > game.time.serverTime + 60000;
+  return (p.launch ?? null) !== (game.world.lastPlayed ?? null) || game.time.serverTime - p.at > staleAfter(p, { known: !p.draftMode || draftKnown() }) || p.at > game.time.serverTime + 60000;
 }
 
 /** The oldest waiting ask the bridge hasn't taken yet (`skip`: "sceneId|seq" keys it has), or null. Read by the bridge on its own page; writes nothing.

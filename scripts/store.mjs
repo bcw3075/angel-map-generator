@@ -114,9 +114,14 @@ export const modeFields = ({ fresh = false, sample = 1, practice = false, draft 
   ...(way && way !== "plain" ? { way: String(way) } : {}), ...(model ? { paintModel: String(model) } : {}) });
 
 /** How long an ask may wait for its painting before it is past answering (paint.mjs `stale`, `expireAsks`): 15 minutes, and 45 for a
-    batch ask (0.9.0, cheaper painting: Google's Batch usually answers in minutes but may queue). */
-export const STALE_MS = 15 * 60e3, BATCH_STALE_MS = 45 * 60e3;
-export const staleAfter = p => (p?.draftMode && +p.draftWaitS > 0 ? Math.max(STALE_MS, (+p.draftWaitS + 300) * 1e3)   /* 0.9.1: a draft that may wait longer for the PC (`draftWaitS`), and five minutes more */
+    batch ask (0.9.0, cheaper painting: Google's Batch usually answers in minutes but may queue). 0.9.1 (the draft painter, review 1 M2): a
+    draft costs nothing and the bridge always answers one in the end (painted, or `away` for a stand-in), but it may hold it for its wait
+    (`draftWaitS`, or its own default, 420 s, a server setting the module can't read), the painting (up to 420 s), and longer while it works
+    through a queue of drafts (bridge 0.16.1; a benchmark sends many at once): so a draft waits DRAFT_STALE_PAD more than its `draftWaitS`,
+    and 45 minutes at least. A draft no bridge that paints drafts has spoken for (`known` false: `pending` withholds it) keeps 15 minutes,
+    so a world with no such bridge fails it soon with words saying so. Pure. */
+export const STALE_MS = 15 * 60e3, BATCH_STALE_MS = 45 * 60e3, DRAFT_STALE_PAD = 720;
+export const staleAfter = (p, { known = true } = {}) => (p?.draftMode && !p?.practice ? (!known ? STALE_MS : Math.max(BATCH_STALE_MS, +p.draftWaitS > 0 ? (+p.draftWaitS + DRAFT_STALE_PAD) * 1e3 : 0))
   : p?.batch && !p?.mask ? BATCH_STALE_MS : STALE_MS);   /* 0.9.0 (slice C): the bridge never batches a masked ask */
 
 /** Whether the bridge may be handed an ask: one answered from the store, or a practice one, is never the bridge's (both are answered on

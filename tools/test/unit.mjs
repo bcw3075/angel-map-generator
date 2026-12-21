@@ -3725,15 +3725,52 @@ await ta("dr-u1 draftFacts over the fixed sample places: a smithy, a farm, a cry
   const fort = benchAsks("fort-keep").place, farm = benchAsks("farm-ground").place;
   assert.deepEqual(draftFacts(fort, "ground", { part: "roofsheet" }), { setting: "roof" });
   assert.deepEqual(draftFacts(fort, "cellar"), { setting: "under", walls: "stone", floor: "stone" });
-  assert.deepEqual(draftFacts(fort, "fourth"), { setting: "roof" }, "the keep's open roof");
+  const keepTop = framesOf(fort, fort.floors.find(f => f.id === "fourth")).find(R => R.bld === "keep");
+  assert.deepEqual(draftFacts(fort, "fourth", { part: "frame", frame: keepTop }), { setting: "roof" }, "the keep's open roof");
   const barn = framesOf(farm, farm.floors[0]).find(R => R.bld === "barn");
   assert.deepEqual(draftFacts(farm, farm.floors[0], { part: "frame", frame: barn }), { setting: "indoor", walls: "timber", floor: "dirt" });
   assert.deepEqual(draftFacts(farm, { id: "x", outside: "yard", rooms: [] }), { setting: "yard" }, "no building floor in it");
+  /* review 1 (M3): a flight whose lower floor is underground is under, stone, with stairs (a house's cellar stair) */
+  const cel = placeFromBrief({ kind: "house", size: "large", means: "comfortable", condition: "kept", seed: 1, upper: 1, cellar: true }), cf = cel.stairs.find(s => s.lower === "cellar");
+  assert.deepEqual(draftFacts(cel, "cellar", { flight: cf }), { setting: "under", stairs: true, walls: "stone", floor: "stone" });
+  assert.deepEqual(draftFacts(cel, "cellar", { flight: cf.id }), { setting: "under", stairs: true, walls: "stone", floor: "stone" }, "by its id too");
+  assert.deepEqual(draftFacts(cel, "ground", { flight: cel.stairs.find(s => s.lower === "ground") }), { setting: "indoor", stairs: true, walls: "timber", floor: "wood" }, "the stair up as before");
+  /* review 1 (M4): every kind of castle picture. A castle's whole floor (one picture a floor) is its open ward; its open stone steps up the
+     curtain are the yard's, with stairs; a wall tower's fighting room on the walk (zone "wall") is indoor, its open top a roof; a
+     gatehouse's fighting platform alone a roof; the flat walk over the gate a roof */
+  const one = placeFromBrief({ kind: "castle", size: "small", means: "comfortable", condition: "kept", seed: 2, onepicture: true });
+  assert.equal(framesOf(one, one.floors[0]).length, 0); assert.deepEqual(draftFacts(one, one.floors[0]), { setting: "yard" }, "the ward in one picture");
+  assert.deepEqual(draftFacts(fort, "ground", { part: "surround" }), { setting: "yard" });
+  for (const F of fort.stairs.filter(s => s.bld == null && !s.spiral)) assert.deepEqual(draftFacts(fort, F.lower, { flight: F }), { setting: "yard", stairs: true }, F.id);
+  const flatGate = fort.floors.flatMap(f => framesOf(fort, f)).find(R => R.flat); assert.ok(flatGate, "the walk over the gate is framed");
+  assert.deepEqual(draftFacts(fort, "top", { part: "frame", frame: flatGate }), { setting: "roof" });
+  const court = courtOf(), at = id => court.floors.find(f => f.id === id), fr = (id, t) => framesOf(court, at(id)).find(R => court.buildings.find(b => b.id === R.bld)?.type === t);
+  assert.ok(fr("top", "walltower")?.wall && fr("top", "gatehouse")?.wall, "the wall tower and gatehouse frames on the walk");
+  assert.deepEqual(draftFacts(court, "top", { part: "frame", frame: fr("top", "walltower") }), { setting: "indoor", walls: "stone", floor: "stone" }, "the tower's fighting room on the walk");
+  assert.deepEqual(draftFacts(court, "upper", { part: "frame", frame: fr("upper", "walltower") }), { setting: "indoor", walls: "stone", floor: "stone" });
+  assert.deepEqual(draftFacts(court, "fourth", { part: "frame", frame: fr("fourth", "walltower") }), { setting: "roof" }, "the tower's open top");
+  const gTop = fr("top", "gatehouse"), gRooms = at("top").rooms.filter(r => r.bld === gTop.bld);
+  assert.deepEqual(draftFacts(court, "top", { part: "frame", frame: gTop }), gRooms.every(r => r.purpose === "gateplatform") ? { setting: "roof" } : { setting: "indoor", walls: "stone", floor: "stone" }, "the gatehouse on the walk");
+  assert.deepEqual(draftFacts(court, "ground", { part: "frame", frame: fr("ground", "gatehouse") }), { setting: "indoor", walls: "stone", floor: "stone" });
+  for (const F of court.stairs.filter(s => s.bld != null && s.lower === "top")) assert.equal("walls" in draftFacts(court, "top", { flight: F }), true, `${F.id}: the tower's walk room read`);
   /* every answer is only the fields the bridge passes, each a short word, walls and floor together or neither */
+  const allowed = (x, id) => { assert.ok(Object.keys(x).every(k => ["setting", "walls", "floor", "stairs"].includes(k)), id); assert.ok(["indoor", "roof", "yard", "under"].includes(x.setting), id);
+    assert.equal("walls" in x, "floor" in x, `${id}: walls and floor together`); if (x.walls) assert.ok(["stone", "timber"].includes(x.walls) && ["stone", "wood", "dirt"].includes(x.floor), id); if ("stairs" in x) assert.equal(x.stairs, true, id); };
+  for (const P of [fort, court, one, cel, farm]) { for (const f of P.floors) { allowed(draftFacts(P, f), `${P.kind} ${f.id}`); allowed(draftFacts(P, f, { part: "surround" }), `${P.kind} ${f.id} surround`);
+    for (const R of framesOf(P, f)) allowed(draftFacts(P, f, { part: "frame", frame: R }), `${P.kind} ${f.id} ${R.bld}`); }
+    for (const F of P.stairs ?? []) allowed(draftFacts(P, F.lower, { flight: F }), `${P.kind} ${F.id}`); }
   for (const id of CASE_IDS) { const { x } = facts(id);
     assert.ok(Object.keys(x).every(k => ["setting", "walls", "floor", "stairs"].includes(k)), id); assert.ok(["indoor", "roof", "yard", "under"].includes(x.setting), id);
     assert.equal("walls" in x, "floor" in x, `${id}: walls and floor together`); if (x.walls) assert.ok(["stone", "timber"].includes(x.walls) && ["stone", "wood", "dirt"].includes(x.floor), id); }
   assert.deepEqual([DRAFT_FLOORS.planks, DRAFT_FLOORS.boards, DRAFT_FLOORS.flagstones, DRAFT_FLOORS.cobbles, DRAFT_FLOORS.tiles, DRAFT_FLOORS.earth, DRAFT_FLOORS.straw, DRAFT_FLOORS.walltop], ["wood", "wood", "stone", "stone", "stone", "dirt", "dirt", undefined]);
+});
+t("dr-u9 staleAfter: a draft waits 45 minutes at least, and its draftWaitS and 12 minutes more; withheld (no draft bridge yet) 15; paid, batch and masked as before", () => {
+  assert.equal(staleAfter({ draftMode: true }), BATCH_STALE_MS, "the bridge's own wait (420 s), the painting and a queue: 45 minutes");
+  assert.equal(staleAfter({ draftMode: true, draftWaitS: 900 }), BATCH_STALE_MS);
+  assert.equal(staleAfter({ draftMode: true, draftWaitS: 3600 }), (3600 + 720) * 1e3, "a long wait, the painting and five minutes more");
+  assert.equal(staleAfter({ draftMode: true, draftWaitS: 3600 }, { known: false }), STALE_MS, "no draft-painting bridge has spoken: it fails soon, saying so");
+  assert.equal(staleAfter({}), STALE_MS); assert.equal(staleAfter({}, { known: false }), STALE_MS); assert.equal(staleAfter({ batch: true }), BATCH_STALE_MS); assert.equal(staleAfter({ batch: true, mask: "m.png" }), STALE_MS);
+  assert.equal(staleAfter({ draftMode: true, practice: true }), STALE_MS, "practice wins");
 });
 await ta("dr-u2 the store keys: paid and practice keys as before, a draft's another, by round; its sidecar's name; only a draft painted by its key's round is stored", async () => {
   const base = { bytes: new Uint8Array([1, 2, 3, 4]), prompt: "paint it", look: "count it", aspect: "4:3", size: "1K", attempt: 1, sample: 1, practice: false };
@@ -3779,7 +3816,7 @@ await ta("dr-u3 sendAsk shapes a draft ask: the PC painter's model, the facts, t
     assert.deepEqual(ask.draft, draftFacts(sm, sm.floors[0])); assert.equal(ask.draftRound, 7); assert.equal(ask.draftWaitS, 900);
     for (const k of ["look", "lookSrc", "batch", "mask", "contain", "maskModel", "practice"]) assert.equal(ask[k], undefined, k);
     assert.equal(ask.way, undefined, "a draft is asked plain"); assert.equal(ask.wouldLook, true, "a paid ask would have looked");
-    assert.equal(staleAfter(ask), (900 + 300) * 1e3, "it may wait as long as the world lets it, and five minutes more");
+    assert.equal(staleAfter(ask), BATCH_STALE_MS, "a draft waits 45 minutes at least (review 1 M2: the bridge may queue it, and always answers it)");
     await assert.rejects(requestPaint(scene, "ground", { round: 2, fix: { src: "first.jpg", spots: [], missing: [] } }), /A draft is a first painting only/);
     await assert.rejects(sendAsk(scene, { floor: "ground", seq: 9, src: "s.jpg", prompt: "p", attempt: 2, stairs: "s" }, { draft: true }), /first painting only/, "never a second try");
     /* practice wins; a chain that says practice: false and nothing of draft is paid, whatever the setting */
