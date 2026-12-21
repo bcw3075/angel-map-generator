@@ -177,7 +177,7 @@ async function shrunk(img, sh = SHEET) {
 }
 
 /** Cuts the flight's sheet from its two floors' pictures, uploads it and asks the bridge to paint it. Returns the ask's seq. */
-export async function requestStairs(scene, flightId, { size = "1K", queue = null, attempt = 1, best = null, fresh = false, sample = 1, practice = null, batch = false, bench = null, way = "plain", model = null } = {}) {
+export async function requestStairs(scene, flightId, { size = "1K", queue = null, attempt = 1, best = null, fresh = false, sample = 1, practice = null, draft = null, batch = false, bench = null, way = "plain", model = null } = {}) {
   const st = scene.getFlag(ID, FLAG), place = st?.model, flight = place?.stairs?.find(f => f.id === flightId);
   if (!flight) throw new Error(`That scene has no flight of stairs "${flightId}".`);
   /* castles part 2 (slice A): a spiral stair is painted in its floor's own picture, as a named piece: it has no close-up sheet */
@@ -216,7 +216,7 @@ export async function requestStairs(scene, flightId, { size = "1K", queue = null
     /* (`w`, `h`: the sheet's canvas is made at exactly sh.w by sh.h above and uploaded as it is, review C8) */
     ...(rects.length ? { contain: { rects, feather: SHEET_FEATHER, w: sh.w, h: sh.h } } : {}) };
   /* 0.9.0 (cheaper painting): the floors' asks' own way (store.mjs `sendAsk`): from the store, in practice, or by the bridge */
-  return sendAsk(scene, ask, { fresh, sample, practice, batch, bench, way, model });   /* (castles part 3, run 2: the chain's chosen painter model) */
+  return sendAsk(scene, ask, { fresh, sample, practice, draft, batch, bench, way, model });   /* (castles part 3, run 2: the chain's chosen painter model; 0.9.1: and the draft painter) */
 }
 
 /** How far a painted sheet (`p.path`, or the picture `painted` already loaded) strays outside its placeholders against the sheet as sent
@@ -251,7 +251,8 @@ export async function afterStairs(scene) {
     if (best) {
       /* a sheet found long after (a page away) isn't paid for again; both clocks must say it is new (the answering page's and the server's) */
       const age = game.time.serverTime - (p.doneAt ?? 0), fresh = Date.now() - (p.done ?? 0) < 3600e3 && age >= 0 && age < 3600e3;
-      if (best.worst > SPILL.limit && attempt < TRIES && fresh) {
+      /* 0.9.1 (the draft painter): a draft's sheet is never asked again: the best (only) try is laid */
+      if (best.worst > SPILL.limit && attempt < TRIES && fresh && !p.draftMode) {
         if (!still()) return null;
         /* an ask that can't be sent doesn't lose the flight: the best sheet so far is laid on */
         try { await requestStairs(scene, flight.id, { size: p.size, queue: p.queue ?? null, attempt: attempt + 1, best, ...modeOf(p) }); return { again: true, attempt: attempt + 1, worst: best.worst }; }

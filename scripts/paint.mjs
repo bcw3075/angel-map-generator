@@ -11,25 +11,33 @@ import { requestStairs, afterStairs, layBest, layPhoto, TRIES, spillWords } from
 import { framed, matchTone, roofHome, copyTransform, sheetRoofs, laySharp, LAY_SIGMA, LAY_IN, LAID_BLUR, CUT_PAD, CUT_BLUR } from "./frame.mjs";
 import { layRoofs, swatchPlace, sheetFor, sheetOfPlace } from "./roofsheet.mjs";
 import { YARD } from "./brief.mjs";
-import { modeOf, forBridge, recordDone, tallyOf, tallyWords, answerLeftover, staleAfter, tallyCopies, tallySheet } from "./store.mjs";
+import { checkOver, modeOf, forBridge, recordDone, tallyOf, tallyWords, answerLeftover, staleAfter, tallyCopies, tallySheet, DRAFT_MODEL, roundOf, DRAFT_STATES, draftSeenNow } from "./store.mjs";
 import { containAnswer, lookOfHeld, MASK_MODEL } from "./mask.mjs";
 import { loadCropped, judgePixels, needsRepaint, fixSpots, LIMITS, judgeLook, lookSpots, countPrompt, changedPieces, CHANGE } from "./check.mjs";
 
-/** Whether an ask is past answering: older than its wait (store.mjs `staleAfter`: 15 minutes, 45 for a batch ask) on the server's clock,
-    or from an earlier launch of the world (the server's clock restarts with each launch). */
+/** Whether an ask is past answering: older than its wait (store.mjs `staleAfter`: 15 minutes, 45 for a batch ask or a draft, 15 for a
+    draft no draft-painting bridge has spoken for) on the server's clock, or from an earlier launch of the world (the server's clock
+    restarts with each launch). */
 export function stale(p) {
-  return (p.launch ?? null) !== (game.world.lastPlayed ?? null) || game.time.serverTime - p.at > staleAfter(p) || p.at > game.time.serverTime + 60000;
+  return (p.launch ?? null) !== (game.world.lastPlayed ?? null) || game.time.serverTime - p.at > staleAfter(p, { known: !p.draftMode || draftKnown() }) || p.at > game.time.serverTime + 60000;
 }
 
 /** The oldest waiting ask the bridge hasn't taken yet (`skip`: "sceneId|seq" keys it has), or null. Read by the bridge on its own page; writes nothing.
     `kinds`: what the bridge can do (bridge 0.8.0 on: ["paint", "look"]); an older bridge passes none and gets paint asks only. */
 export function pending(skip = [], { kinds = ["paint"] } = {}) {
   const skipped = new Set(skip), flags = kinds.includes("look") ? ["paint", "look"] : ["paint"];
+  /* 0.9.1 (the draft painter): a draft is handed out only once a bridge that paints drafts (0.16.0 on) has said how the PC's painter stands
+     (`draftSeen`): an older bridge would paint it with Google, on the paid painter (`draftKnown`) */
+  const drafts = draftKnown();
   const asks = game.scenes.contents.flatMap(s => flags.map(f => ({ s, f, p: s.getFlag(ID, f) })))
-    .filter(({ s, f, p }) => p?.state === "waiting" && !stale(p) && !skipped.has(`${s.id}|${p.seq}`) && (f !== "paint" || forBridge(p))).sort((a, b) => a.p.at - b.p.at);   /* 0.9.0 (cheaper painting): a stored or practice ask is answered on the asking page, never painted */
+    .filter(({ s, f, p }) => p?.state === "waiting" && !stale(p) && !skipped.has(`${s.id}|${p.seq}`) && (f !== "paint" || (forBridge(p) && (drafts || !p.draftMode)))).sort((a, b) => a.p.at - b.p.at);   /* 0.9.0 (cheaper painting): a stored or practice ask is answered on the asking page, never painted */
   const first = asks[0]; if (!first) return null;
   const { s, f, p } = first, dir = `worlds/${game.world.id}/${ID}`;
   if (f === "look") return { kind: "look", sceneId: s.id, seq: p.seq, floor: p.floor, src: p.src, painted: p.painted, prompt: p.prompt, world: game.world.id, dir };
+  /* 0.9.1 (the draft painter): a draft ask (bridge 0.16.0) carries its facts and the PC painter's model, and how long it may wait for the PC
+     when the world says (`draftWaitS`); never a look, a batch or a mask */
+  if (p.draftMode && !p.practice) return { kind: "paint", sceneId: s.id, seq: p.seq, floor: p.floor, src: p.src, prompt: p.prompt, aspect: p.aspect, size: p.size, world: game.world.id, dir,
+    grant: liveGrant(), draft: { ...(p.draft ?? {}) }, model: DRAFT_MODEL, ...(+p.draftWaitS >= 1 ? { draftWaitS: Math.min(3600, Math.round(+p.draftWaitS)) } : {}) };
   /* 0.9.0 (cheaper painting): bridge 0.14.0 sends a `batch` ask through Google's Batch (half the price, about 4 minutes) */
   return { kind: "paint", sceneId: s.id, seq: p.seq, floor: p.floor, src: p.src, prompt: p.prompt, aspect: p.aspect, size: p.size, world: game.world.id, dir,
     grant: liveGrant(), ...(p.look ? { look: p.look, lookSrc: p.lookSrc ?? p.src } : {}), ...(p.batch && !p.mask ? { batch: true } : {}),
@@ -38,6 +46,9 @@ export function pending(skip = [], { kinds = ["paint"] } = {}) {
     ...(p.mask ? { model: p.maskModel ?? MASK_MODEL, mask: p.mask } : p.paintModel ? { model: String(p.paintModel) } : {}) };
 }
 
+/** 0.9.1 (the draft painter): whether a bridge that paints drafts has ever said how the PC's painter stands (the world's `draftSeen`). */
+export const draftKnown = () => DRAFT_STATES.includes(draftSeenNow().state);
+
 /* ---------- a look on its own (0.2.0): the vision model judges a painting already made, without painting (tests, a GM's second opinion) ---------- */
 /** Asks the bridge to look at the floor's latest painting beside its photograph. Its answer lands on the scene's flag `look`. */
 export async function requestLook(scene, floorId = null, { painted = null } = {}) {
@@ -45,6 +56,8 @@ export async function requestLook(scene, floorId = null, { painted = null } = {}
   const place = st?.model, fl = place?.floors.find(f => f.id === floor), photo = st?.floors?.[floor]?.photo;
   const pic = painted ?? (p?.floor === floor ? p.path : null);
   if (!fl || !photo || !pic) throw new Error("That scene has no painted floor to look at.");
+  /* 0.9.1 (the draft painter): a draft is never looked at (the bridge refuses it, and a look is paid) */
+  if (st?.floors?.[floor]?.check?.draft || draftPicture(st, p, pic)) throw new Error("That floor's painting is a draft: a draft is never looked at. Paint it in Paid mode first.");
   const pad = st.floors[floor].pad ?? padTo(place), seq = Date.now();
   await scene.update({ [`flags.${ID}.look`]: foundry.data.operators.ForcedReplacement.create({ floor, seq, state: "waiting", src: photo, painted: pic, prompt: countPrompt(place, fl, pad),
     at: game.time.serverTime, launch: game.world.lastPlayed ?? null, by: game.user.id }) });
@@ -134,17 +147,31 @@ async function offerMore(scene, p) {
   return resend(scene, now?.state === "failed" && now.limit === "hour" ? now : p);
 }
 
+/** Independent review (L6): whether the picture `pic` is a draft's anywhere on the scene: the paint flag's (its picture or raw answer, any
+    floor) when that ask is a draft, or a floor whose check is a draft's and whose picture (painted, check's path) it is. Pure. */
+export function draftPicture(st, p, pic) {
+  const bare = x => String(x ?? "").split("?")[0], want = bare(pic); if (!want) return false;
+  if (p?.draftMode && !p.practice && [p.path, p.raw].some(x => x && bare(x) === want)) return true;
+  return Object.values(st?.floors ?? {}).some(f => f?.check?.draft && [f.painted, f.check.path].some(x => x && bare(x) === want));
+}
 /** The bridge's answer: `{ path, model, cost, seconds }` when painted, `{ failed: "<words>" }` when not. 0.9.0 (cheaper painting): the
     store's answer (store.mjs `sendAsk`) also carries `reused: { cost, at }`, what the painting cost when it was first painted. */
+/* 0.9.1 (the draft painter): a draft's answer is `{ path, model: "local-klein", cost: 0, costFrom: "draft", seconds, draft: { round } }`, never
+   a look (one sent is dropped); a draft the PC couldn't paint (`failed` with `draft.away`) is answered with its own photograph as a stand-in
+   (`standIn: { why, state }`, what practice lays, never stored) and the build goes on; any other failure is a failure as before. A draft
+   never falls back to the paid painter. */
 export async function answer(sceneId, seq, result = {}) {
   if (!game.user.isGM) throw new Error("Only a GM page can take a painting.");
   const scene = game.scenes.get(sceneId), p = scene?.getFlag(ID, "paint");
   if (!p || p.seq !== seq) return { state: "ignored", why: "no such ask" };
   if (p.state !== "waiting") return { state: "ignored", why: `the ask is ${p.state}` };
+  if (p.draftMode && !p.practice) result = draftResult(p, result);
   const meta = { model: String(result.model ?? ""), cost: +result.cost || 0, seconds: +result.seconds || 0,
     /* 0.2.0: the vision model's words about the painting (bridge 0.8.0 on), read by the check (afterPaint) */
     ...(result.reused ? { reused: { cost: +result.reused.cost || 0, at: +result.reused.at || 0 } } : {}),
     ...(result.look ? { look: result.look.failed ? { failed: String(result.look.failed).slice(0, 300), model: String(result.look.model ?? "") } : { text: String(result.look.text ?? "").slice(0, 20000), model: String(result.look.model ?? ""), cost: +result.look.cost || 0 } } : {}) };
+  if (p.draftMode && !p.practice && result.draftPaid) Object.assign(meta, { draftPaid: true, ...(result.costFrom ? { costFrom: String(result.costFrom).slice(0, 40) } : {}) });
+  else if (p.draftMode && !p.practice) Object.assign(meta, { costFrom: "draft", cost: 0, ...(result.draft ? { draft: result.draft } : {}), ...(result.standIn ? { standIn: result.standIn } : {}) });
   if (result.failed || !result.path) {
     await scene.update({ [`flags.${ID}.paint`]: { ...p, state: "failed", reason: String(result.failed ?? "no picture came back").slice(0, 300), ...(result.limit === "hour" ? { limit: "hour" } : {}), ...meta, done: Date.now() } });
     return { state: "failed" };
@@ -166,6 +193,26 @@ export async function answer(sceneId, seq, result = {}) {
   return { state: "painted" };
 }
 
+/** 0.9.1 (the draft painter): a draft ask's answer as `answer` takes it: no look; a painted one's `draft.round` kept (a number or short
+    string, or `{ again: true }` for a picture handed in again); one the PC couldn't paint (`draft.away`) becomes the stand-in, the ask's own
+    photograph (`standIn: { why, state }`); one painted by another model than the draft painter's, or at a cost, `draftPaid: true` with its
+    own model and cost (independent review, M1). Pure. */
+export function draftResult(p, result = {}) {
+  const { look, ...r } = result ?? {}, d = r.draft && typeof r.draft === "object" ? r.draft : null;
+  if ((r.failed || !r.path) && d?.away) {
+    const state = DRAFT_STATES.includes(d.state) ? d.state : "away";
+    return { path: String(p.src).split("?")[0], model: "stand-in (the photograph itself)", cost: 0, seconds: +r.seconds || 0, standIn: { why: String(r.failed ?? "the PC's painter didn't answer").slice(0, 300), state } };
+  }
+  if (r.failed || !r.path) return r;
+  /* independent review (M1): a painting is free only when the draft painter made it (its model, no cost) or the store gave it; one a paid
+     painter made (an older bridge put back after `draftSeen` was written) keeps its model, cost and costFrom, is marked `draftPaid`, and is
+     counted and said as paid; it is still never repainted or looked at, and never stored */
+  if (!r.reused && (String(r.model ?? "") !== DRAFT_MODEL || +r.cost > 0)) return { ...r, draftPaid: true };
+  /* (the bridge hands a picture already on disk in again as `draft: { again: true }`) */
+  const round = d?.again || (d?.round && typeof d.round === "object" && d.round.again) ? { again: true } : roundOf(d?.round);
+  return { ...r, draft: { round } };
+}
+
 /** Asks nobody answered in time become failed, with words, so the GM learns it. Run by the active GM's page. */
 export async function expireAsks() {
   if (!game.users.activeGM?.isSelf) return 0;
@@ -174,7 +221,11 @@ export async function expireAsks() {
     const p = s.getFlag(ID, "paint"), l = s.getFlag(ID, "look");
     if (l?.state === "waiting" && stale(l)) { await s.update({ [`flags.${ID}.look.state`]: "failed", [`flags.${ID}.look.reason`]: "No bridge answered the look in 15 minutes (looks need bridge 0.8.0 or later).", [`flags.${ID}.look.done`]: Date.now() }); n++; }
     if (p?.state !== "waiting" || !stale(p)) continue;
-    await s.update({ [`flags.${ID}.paint`]: { ...p, state: "failed", reason: `No painter answered in ${Math.round(staleAfter(p) / 60e3)} minutes. Is the Foundry bridge running, with the painter's key on the server?`, expired: true, done: Date.now() } }); n++;
+    /* 0.9.1 (the draft painter): a draft no bridge that paints drafts ever took says so (nothing was handed out, nothing paid) */
+    const why = p.draftMode && !p.practice && !draftKnown() ? `No bridge that paints drafts (0.16.0 or later, with the PC's painter on) has said so yet, so the draft was never handed out and nothing was paid. Update the bridge, or build in Practice or Paid.`
+      : p.draftMode && !p.practice ? `The bridge's draft painter didn't answer in ${Math.round(staleAfter(p) / 60e3)} minutes. Is the bridge running, and the helper on the owner's PC? Nothing was paid.`
+      : `No painter answered in ${Math.round(staleAfter(p) / 60e3)} minutes. Is the Foundry bridge running, with the painter's key on the server?`;
+    await s.update({ [`flags.${ID}.paint`]: { ...p, state: "failed", reason: why, expired: true, done: Date.now() } }); n++;
   }
   return n;
 }
@@ -188,6 +239,8 @@ export function noticePaint(scene, changed) {
   /* 0.9.0 (cheaper painting): the asking page counts it (the scene's tally, the world's paid counts) and keeps it in the store; never in the
      check's way */
   if (p.state === "done" && now.state === "done" && now.by === game.user.id) { try { recordDone(scene, now); } catch (e) { console.warn(`${ID} | counting the painting`, e); } }
+  /* independent review (M1): a draft the paid painter painted is said at once, kept on screen, on every GM page */
+  if (p.state === "done" && now.state === "done" && now.draftPaid) ui.notifications.warn(draftPaidWords(scene.name, now), { permanent: true });
   /* 0.9.0 (cheaper painting, slice C): a contained fix (a floor's repaint, a flight's sheet, a benchmark's fix case) is held to its asked
      area before anything judges or lays it: the one place every kind passes through; then the same notice runs on the contained picture */
   if (p.state === "done" && now.state === "done" && now.contain && !now.contained && now.by === game.user.id) {
@@ -238,7 +291,11 @@ export function noticePaint(scene, changed) {
       paintNext(scene).catch(err => ui.notifications.warn(`${scene.name}: the next floor couldn't be sent to the painter (${err.message}).`)); });
   } else if (p.state === "done") {
     /* 0.9.0 (cheaper painting): a painting from the store or a practice one says so, and what it didn't cost */
-    const how = now.reused ? `painting taken from the store (no cost; first painted for $${(now.reused.cost || 0).toFixed(3)})` : now.practice ? "practice painting (the photograph itself, no cost)"
+    /* 0.9.1 (the draft painter): a draft or its stand-in says so */
+    /* independent review (L2): a stored draft is free, whatever its first painting "cost" */
+    const how = now.reused && now.draftMode && !now.practice ? "draft taken from the store (free)" : now.reused ? `painting taken from the store (no cost; first painted for $${(now.reused.cost || 0).toFixed(3)})` : now.practice ? "practice painting (the photograph itself, no cost)"
+      : now.draftPaid ? `a draft ask painted by the PAID painter (${now.model || "image model"}, about $${(now.cost || 0).toFixed(3)}, ${Math.round(now.seconds || 0)} s)`
+      : now.draftMode && now.standIn ? `stand-in (the PC's draft painter is ${now.standIn.state}: the unpainted photograph, no cost)` : now.draftMode ? `draft painting (free${draftRoundWords(now)})`
       : `painted (${now.model || "image model"}, about $${(now.cost || 0).toFixed(3)}, ${Math.round(now.seconds || 0)} s)`;
     ui.notifications.info(`${scene.name}: ${how}.${now.by === game.user.id ? " Checking it against the model..." : ""}`);
     /* the panel's check step ends with the check's own flag write; a check this page didn't run (not its ask, or already running) leaves it to that one */
@@ -282,7 +339,7 @@ export function judgeBoth(place, floor, px, p, pad) {
   let lk = null;
   if (p.look?.text) { try { lk = judgeLook(place, floor, p.look.text, pad ?? padTo(place)); } catch (e) { lk = { added: [], missing: [], major: 0, error: `couldn't be read (${e.message})` }; } }
   const looked = !!lk && !lk.error, major = looked ? lk.major : 0;
-  const none = looked ? null : lk?.error ? `the look's answer ${lk.error.replace(/^The look's answer /, "")}` : p.look?.failed ? `the look failed: ${String(p.look.failed).slice(0, 200)}` : "no look (a bridge before 0.8.0)";
+  const none = looked ? null : lk?.error ? `the look's answer ${lk.error.replace(/^The look's answer /, "")}` : p.look?.failed ? `the look failed: ${String(p.look.failed).slice(0, 200)}` : p.draftMode ? "no look (a draft is never looked at)" : "no look (a bridge before 0.8.0)";
   return { j, lk, looked, major, none };
 }
 
@@ -349,7 +406,8 @@ export async function afterPaint(scene) {
        them the picture is the first painting, whose own look speaks there (mask.mjs `heldLook`) */
     const lk = lookOfHeld(p, raw, looked), major = lk === raw ? rawMajor : lk.major;
     /* 0.9.0 (cheaper painting, slice C): the kinds of finding that earn a repaint (REPAINT_FOR); all of them, today's rule */
-    const again = wantsRepaint(j, lk, looked) && round < 2 && fresh;
+    /* 0.9.1 (the draft painter): a draft is never repainted: free, for test runs, never a final */
+    const again = wantsRepaint(j, lk, looked) && round < 2 && fresh && !p.draftMode;
     /* after the repaint, the better of the two is kept: a counted piece weighs as much as four doubtful squares */
     const score = j.runs + 4 * major;   /* compared by the look only when both paintings had one (keepsFirst) */
     /* 0.2.0 live: the repaint wiped four listed pieces it wasn't asked to touch, and the look on it saw only one. So the repaint is also
@@ -369,7 +427,7 @@ export async function afterPaint(scene) {
     const keepFirst = round >= 2 && p.first?.path && keepsFirst(p.first, { runs: j.runs, score, looked, counted: !!lk?.counted, lost: lost.length }), keep = keepFirst ? p.first.path : path;
     /* castles part 3, run 2: the level's roofs laid from the roof sheet, once its last frame is joined (`roofLay`) */
     const roofs = fr?.last ? roofLay(st, model, whole) : null;
-    const check = { ...(fr?.R?.copies?.length ? { copies: fr.R.copies.length } : {}), ...(roofs?.list.length ? { sheetRoofs: roofs.list.length } : {}), round, flagged: j.flagged.length, runs: j.runs, allowed: LIMITS.allowed, likeWall: j.likeWall, squares: j.squares, path, kept: keepFirst ? "first" : "this", at: Date.now(),
+    const check = { ...(p.draftMode && !p.practice ? { draft: { round: p.draft?.round ?? null }, ...(p.standIn ? { standIn: p.standIn } : {}), ...(p.draftPaid ? { draftPaid: true, cost: +p.cost || 0, model: p.model ?? "" } : {}) } : {}), ...(fr?.R?.copies?.length ? { copies: fr.R.copies.length } : {}), ...(roofs?.list.length ? { sheetRoofs: roofs.list.length } : {}), round, flagged: j.flagged.length, runs: j.runs, allowed: LIMITS.allowed, likeWall: j.likeWall, squares: j.squares, path, kept: keepFirst ? "first" : "this", at: Date.now(),
       spots: j.flagged.slice(0, 40).map(q => [q.x, q.y]), score,
       look: looked ? { major, added: lk.added.map(x => ({ what: x.what, zone: x.zone, area: x.area, furniture: x.furniture, major: x.major, same: x.same, pct: x.pct, ...(x.drift ? { drift: x.drift } : {}), ...(x.piece ? { piece: x.piece, moved: !!x.moved } : {}) })), missing: lk.missing, cost: p.look.cost ?? 0, ...(lk.held ? { held: lk.held } : {}) }
         : { none },
@@ -396,7 +454,7 @@ export async function afterPaint(scene) {
       } catch (e) { check.repaintFailed = String(e.message).slice(0, 200); }
     }
     /* 0.8.2: a copy on the floor too, since a building's stairs ask replaces the paint flag whole and its check went with it (live, the smithy) */
-    await scene.update({ [`flags.${ID}.paint.check`]: check, [`flags.${ID}.${FLAG}.floors.${p.floor}.check`]: check, [`flags.${ID}.${FLAG}.floors.${p.floor}.painted`]: joined?.path ?? keep, ...(fr ? { [`flags.${ID}.${FLAG}.floors.${p.floor}.frame.painted`]: keep, [`flags.${ID}.${FLAG}.floors.${p.floor}.frame.base`]: joined?.path ?? fr.surround ?? null } : {}) });
+    await scene.update({ [`flags.${ID}.paint.check`]: check, [`flags.${ID}.${FLAG}.floors.${p.floor}.check`]: checkOver(st?.floors?.[p.floor]?.check, check), [`flags.${ID}.${FLAG}.floors.${p.floor}.painted`]: joined?.path ?? keep, ...(fr ? { [`flags.${ID}.${FLAG}.floors.${p.floor}.frame.painted`]: keep, [`flags.${ID}.${FLAG}.floors.${p.floor}.frame.base`]: joined?.path ?? fr.surround ?? null } : {}) });
     /* castles part 3: the copies of a tower set laid with the master's kept painting, in the scene's tally (no ask, no cost) */
     if (check.copies) tallyCopies(scene, check.copies);
     /* castles part 3, run 2: and the roofs laid from the roof sheet (no ask, no cost) */
@@ -417,7 +475,8 @@ export async function afterPaint(scene) {
     if (check.repaintFailed) { ui.notifications.warn(`${scene.name}: ${j.runs} doubtful squares${major ? ` and ${major} piece(s) added or moved` : ""}, and the repaint couldn't be asked (${check.repaintFailed}); this painting is kept.${doors}`); return check; }
     const lookWords = looked ? (major ? ` The look found ${major} piece(s) added or moved.` : " The look found nothing added or moved.") : ` (${check.look.none}.)`;
     const lostWords = lost.length ? ` It changed ${lost.map(x => x.label).join(", ")} without being asked, each counted as ${CHANGE.lost / 4} pieces lost.` : compared?.error ? ` (The repaint couldn't be compared with the first painting: ${compared.error}.)` : "";
-    if (round >= 2) ui.notifications[lost.length || keepFirst ? "warn" : "info"](`${scene.name}: the repaint has ${j.runs} doubtful squares and ${major} piece(s) added, moved or missing, against ${p.first?.runs ?? "?"} squares before.${lostWords} Kept the ${keepFirst ? "first" : "second"} painting.${doors}`);
+    if (p.draftMode && !p.practice) ui.notifications.info(`${scene.name}: the ${p.standIn ? "stand-in" : p.draftPaid ? "painting (a draft ask the paid painter painted)" : "draft"} is kept (${j.runs} doubtful squares${needsRepaint(j) ? `, over the ${LIMITS.allowed} allowed` : ""}); a draft is never repainted.${doors}`);
+    else if (round >= 2) ui.notifications[lost.length || keepFirst ? "warn" : "info"](`${scene.name}: the repaint has ${j.runs} doubtful squares and ${major} piece(s) added, moved or missing, against ${p.first?.runs ?? "?"} squares before.${lostWords} Kept the ${keepFirst ? "first" : "second"} painting.${doors}`);
     else if (needsRepaint(j) || major) ui.notifications.warn(`${scene.name}: ${j.runs} doubtful squares.${lookWords} This painting came back over an hour ago, so it is kept without a repaint (paint it again from the API if you want).${doors}`);
     else ui.notifications.info(`${scene.name}: the painting matches the model (${j.runs} doubtful squares, up to ${LIMITS.allowed} allowed).${lookWords}${doors}`);
     return check;
@@ -442,7 +501,7 @@ export async function afterSheet(scene) {
   try {
     const was = scene.getFlag(ID, FLAG)?.sheets?.[p.sheet];
     if (was?.painted !== p.path) await scene.update({ [`flags.${ID}.${FLAG}.sheets.${p.sheet}.painted`]: p.path, [`flags.${ID}.${FLAG}.sheets.${p.sheet}.key`]: p.key ?? null, [`flags.${ID}.${FLAG}.sheets.${p.sheet}.seq`]: p.seq });
-    const how = p.reused ? "taken from the store" : p.practice ? "a practice stand-in" : "painted";
+    const how = p.reused ? "taken from the store" : p.practice ? "a practice stand-in" : p.standIn ? "a stand-in (the PC's draft painter didn't paint it)" : p.draftPaid ? "painted by the paid painter (a draft ask)" : p.draftMode ? "a draft" : "painted";
     if (p.alone) { ui.notifications.info(`${scene.name}: the roof sheet is ${how}: ${p.path}`); return { path: p.path }; }
     ui.notifications.info(`${scene.name}: the roof sheet is ${how}; every roof of the castle is laid from it at no cost.`);
     await requestPaint(scene, p.floor, { size: p.size, queue: p.queue ?? null, ...modeOf(p) });
@@ -461,18 +520,18 @@ async function sheetFailed(scene, p) {
     it again in place of the stored one (the only way: a castle's "Paint fresh" never repaints the shared sheet); `size`, `practice`,
     `batch`, `model` as a build's. Waits for the answer (`wait`, up to 50 minutes) and returns { sheet, scene, path, key, from } (`from`
     "store", "practice" or "painted"), or the ask's seq without `wait`. */
-export async function roofSheetAlone({ means = "comfortable", condition = "kept", size = null, fresh = false, practice = null, batch = false, model = null, wait = true } = {}) {
+export async function roofSheetAlone({ means = "comfortable", condition = "kept", size = null, fresh = false, practice = null, draft = null, batch = false, model = null, wait = true } = {}) {
   const sheet = sheetFor(means, condition), scene = await sheetScene(sheet), busy = scene.getFlag(ID, "paint");
   if (busy?.state === "waiting" && !stale(busy)) throw new Error("A roof sheet is still being painted; wait for it to finish.");
   const { worldModel } = await import("./store.mjs");
-  const seq = await requestSheet(scene, sheet.id, { size: size ?? game.settings.get(ID, "paintSize"), fresh, practice, batch, model: model ?? worldModel(), alone: true });
+  const seq = await requestSheet(scene, sheet.id, { size: size ?? game.settings.get(ID, "paintSize"), fresh, practice, draft, batch, model: model ?? worldModel(), alone: true });
   if (!wait) return { sheet: sheet.id, scene: scene.id, seq };
   const t0 = Date.now();
   for (;;) {
     const p = scene.getFlag(ID, "paint");
     if (p?.seq === seq && p.state === "failed" && p.limit !== "hour") throw new Error(`The roof sheet failed: ${p.reason ?? "no picture"}`);
     const e = scene.getFlag(ID, FLAG)?.sheets?.[sheet.id];
-    if (p?.seq === seq && p.state === "done" && e?.painted === p.path) return { sheet: sheet.id, scene: scene.id, path: p.path, key: p.key ?? null, from: p.reused ? "store" : p.practice ? "practice" : "painted", cost: p.cost ?? 0, model: p.model ?? "" };
+    if (p?.seq === seq && p.state === "done" && e?.painted === p.path) return { sheet: sheet.id, scene: scene.id, path: p.path, key: p.key ?? null, from: p.reused ? "store" : p.practice ? "practice" : p.standIn ? "stand-in" : p.draftPaid ? "paid-draft" : p.draftMode ? "draft" : "painted", cost: p.cost ?? 0, model: p.model ?? "" };
     if (Date.now() - t0 > 50 * 60e3) throw new Error("No roof sheet came back in 50 minutes.");
     await new Promise(r => setTimeout(r, 1000));
   }
@@ -515,7 +574,8 @@ export async function afterSurround(scene) {
     const blob = await new Promise((ok, no) => canvas.toBlob(b => b ? ok(b) : no(new Error("The browser couldn't crop the painting.")), "image/jpeg", 0.92));
     const path = await upload(blob, `${scene.id}-${p.floor}-around-${p.seq}.jpg`);
     await scene.update({ [`flags.${ID}.${FLAG}.floors.${p.floor}.frame.surround`]: path });
-    ui.notifications.info(`${scene.name}: the ground round the building is painted; now the building itself.`);
+    /* independent review (L2): a draft's ground is drafted; a stand-in is the photograph */
+    ui.notifications.info(`${scene.name}: ${p.standIn ? "the photograph stands in for the ground round the building (the PC's draft painter didn't paint it)" : p.draftMode && !p.practice && !p.draftPaid ? "the ground round the building is drafted" : "the ground round the building is painted"}; now the building itself.`);
     await requestPaint(scene, p.floor, { size: p.size, queue: p.queue ?? null, ...modeOf(p) });
     return { path };
   } finally { surrounding.delete(k); }
@@ -602,7 +662,8 @@ async function stairsFailed(scene, now, { again = true } = {}) {
     if (laid) return ui.notifications.info(`${scene.name}: the ${words} are painted on both floors from an earlier try.`);
     /* another run on this page laid it, or a newer ask took the scene (review): nothing more to do here */
     const cur = scene.getFlag(ID, "paint"); if (cur?.seq !== now.seq || cur.placed) return;
-    if (again && !now.best && (now.attempt ?? 1) < 2 && !now.expired && scene.getFlag(ID, "paint")?.seq === now.seq) {
+    /* 0.9.1 (the draft painter): a draft's flight is never asked again */
+    if (again && !now.draftMode && !now.best && (now.attempt ?? 1) < 2 && !now.expired && scene.getFlag(ID, "paint")?.seq === now.seq) {
       try { await requestStairs(scene, now.stairs, { size: now.size, queue: now.queue ?? null, attempt: 2, ...modeOf(now) }); return ui.notifications.info(`${scene.name}: asking for the ${words} once more.`); }
       catch (e) { console.warn(`${ID} | the stairs asked again`, e); }
     }
@@ -650,8 +711,15 @@ export async function paintNext(scene, { force = false } = {}) {
 const told = new Map();
 function ended(scene) {
   tallyOf(scene).then(t => { if (!t) return; const w = tallyWords(t); if (told.get(scene.id) === w) return; told.set(scene.id, w);
-    ui.notifications.info(`${scene.name}: the painting is finished: ${w}.`); }).catch(e => console.warn(`${ID} | the painting's tally`, e));
+    ui.notifications.info(`${scene.name}: the painting is finished: ${w}.`);
+    /* 0.9.1 (the draft painter): the stand-ins said once a build, here, not once a picture */
+    if (t.standIn) ui.notifications.warn(`${scene.name}: the PC's draft painter is ${t.standInState ?? "away"}: ${t.standIn} picture${t.standIn > 1 ? "s show" : " shows"} the unpainted photograph instead.`, { permanent: true }); }).catch(e => console.warn(`${ID} | the painting's tally`, e));
 }
+
+/** Independent review (M1): the GM's warning when a draft ask came back painted by the paid painter (`draftPaid`). Pure. */
+export const draftPaidWords = (name, p) => `${name}: a draft was painted by the PAID painter (${p.model || "an unnamed model"}, about $${(+p.cost || 0).toFixed(3)}), not the PC's free draft painter. It is counted as paid, never stored as a draft, never repainted or looked at. Check the bridge: one before 0.16.0 paints a draft on its paid model.`;
+/** 0.9.1: ", round 7" for a draft's notice, or nothing when no round came back. */
+const draftRoundWords = p => { const r = p.draft?.round; return r?.again ? ", handed in again" : r != null ? `, round ${r}` : ""; };
 
 /** "stairs up to the upper floor", from a flight's id, for notices. */
 function stairWords(scene, id) {

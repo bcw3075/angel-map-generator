@@ -542,3 +542,56 @@ export function paintCount(place) {
   const sheets = place.floors.some(f => sheetRoofs(place, f).length) ? 1 : 0; least += sheets; most += sheets; plain += sheets;
   return { checked, plain, flights: st, least, most, ...(sheets ? { sheets } : {}) };
 }
+
+/* ---------- 0.9.1 (the draft painter): what the PC's free painter is told about a picture (draft.md) ---------- */
+/** A room floor's word for the draft painter: planks and boards are wood; flagstones, cobbles and tiles stone; packed earth, straw and
+    dirt dirt; anything else (a wall top) unknown. */
+export const DRAFT_FLOORS = { planks: "wood", boards: "wood", wood: "wood", stone: "stone", flagstones: "stone", cobbles: "stone", tiles: "stone", earth: "dirt", dirt: "dirt", straw: "dirt" };
+/** The share of a view's room area one floor word must cover to be its main floor; below it the floor is mixed and neither is said. */
+export const DRAFT_MAIN = 0.6;
+/** The walls the draft painter is told for a view of `floor` (`R` its frame, if any): "stone" underground, in a ruin, in a castle, or when
+    the building's own words say stone; "timber" when they say timber, and for the plain fieldstone-and-timber building every prompt
+    paints (place.mjs `paintPrompt`). Pure. */
+export function draftWalls(place, floor, R = null) {
+  const out = floor?.outside ?? "yard", B = R?.bld != null ? place.buildings?.find(b => b.id === R.bld) : null, words = String(B?.kind ?? place.kind ?? "");
+  if (out === "rock" || out === "earth" || floor?.ruin || place.castle) return "stone";
+  return /\bstone\b/i.test(words) && !/\btimber\b/i.test(words) ? "stone" : "timber";
+}
+/** The main floor of some rooms for the draft painter ("stone", "wood" or "dirt"): the word covering DRAFT_MAIN of their area, or null
+    when mixed or unknown. Pure. */
+export function draftFloor(rooms = []) {
+  const by = new Map(); let all = 0;
+  for (const r of rooms) { const a = (r.w ?? 0) * (r.h ?? 0), k = DRAFT_FLOORS[r.floor] ?? null; all += a; if (k) by.set(k, (by.get(k) ?? 0) + a); }
+  const [best, a] = [...by.entries()].sort((x, y) => y[1] - x[1])[0] ?? [null, 0];
+  return all > 0 && a / all >= DRAFT_MAIN ? best : null;
+}
+/** Rooms whose tops are open to the sky, seen from above (a tower's roof, a gatehouse's fighting platform): a view of only these is a roof. */
+const OPEN_TOPS = new Set(["rooftop", "gateplatform"]);
+/** The facts a draft ask carries for the bridge (bridge 0.16.0 passes `setting`, `walls`, `floor`, `stairs` and drops the rest): `floor`
+    the floor (or its id), `part` the ask's ("surround", "frame", "roofsheet", or none for a whole floor), `flight` a stairs sheet's flight
+    (or its id), `frame` the frame's R. A flight's sheet has stairs: under (stone) when its lower floor is underground, the yard for a
+    castle's open stair against the curtain (no building), indoor otherwise; a roof frame (pitched or flat) or the roof sheet a roof (so is
+    a view of open tops only: a tower's roof, a gatehouse's platform); a crypt or any underground level stone under; the ground round the
+    frames, a castle's whole floor (its open ward) or a view with no building floor in it, the yard; a building's floor indoor. A building's
+    frame (`bld`, a castle's wall tower and gatehouse too) reads all its own rooms but solid ones (a tower's fighting room on the walk is
+    zone "wall" and still indoor); a view of no one building reads the floor's rooms off the curtain (zone "wall") and its solid stone.
+    `walls` and `floor` go together or not at all (the painter's trainer's rule). Table: draft.md. Pure. */
+export function draftFacts(place, floor, { part = null, flight = null, frame = null } = {}) {
+  const fl = typeof floor === "string" ? place?.floors?.find(f => f.id === floor) : floor;
+  const known = (f, rooms, R = null) => { const w = draftWalls(place, f, R), m = draftFloor(rooms); return w && m ? { walls: w, floor: m } : {}; };
+  const under = f => f?.outside === "rock" || f?.outside === "earth";
+  const roomsOf = (f, bld) => (f?.rooms ?? []).filter(r => !r.solid && (bld != null ? r.bld === bld : r.zone !== "wall"));
+  if (flight) {
+    const F = typeof flight === "string" ? place?.stairs?.find(s => s.id === flight) : flight, low = place?.floors?.find(f => f.id === F?.lower) ?? fl;
+    if (under(low)) return { setting: "under", stairs: true, walls: "stone", floor: "stone" };
+    if (place?.castle && F?.bld == null) return { setting: "yard", stairs: true };   /* a castle's stone steps up the curtain's inner face, in the open ward */
+    return { setting: "indoor", stairs: true, ...(low ? known(low, roomsOf(low, F?.bld), F?.bld != null ? { bld: F.bld } : null) : {}) };
+  }
+  if (part === "roofsheet" || frame?.roof) return { setting: "roof" };
+  if (under(fl)) return { setting: "under", walls: "stone", floor: "stone" };
+  if (part === "surround" || (place?.castle && !frame)) return { setting: "yard" };
+  const rooms = roomsOf(fl, frame?.bld);
+  if (!rooms.length) return { setting: "yard" };
+  if (rooms.every(r => OPEN_TOPS.has(r.purpose))) return { setting: "roof" };
+  return { setting: "indoor", ...known(fl, rooms, frame) };
+}

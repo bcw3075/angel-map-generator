@@ -12,7 +12,7 @@ import { requestStairs, afterStairs } from "./stairs.mjs";
 import { pending, answer, noticePaint, showPhoto, expireAsks, afterPaint, checkLeftovers, grantMore, liveGrant, requestLook, lookAnswer, paintNext, roofSheetAlone, roofMock } from "./paint.mjs";
 import { sheetFor } from "./roofsheet.mjs";
 import { judgePixels, bareSquares, judgeLook } from "./check.mjs";
-import { askKey, storeGet, estimate, STATS0, worldModel } from "./store.mjs";
+import { askKey, storeGet, storeKind, estimate, STATS0, worldModel, draftSeenSet, draftSeenNow, draftWords } from "./store.mjs";
 import { checkWay, worldWay } from "./mask.mjs";
 import { CASE_IDS, setup as benchSetup, run as benchRun, fixes as benchFixes, status as benchStatus, sheet as benchSheet, scoreRun, summary as benchSummary, lines as benchLines } from "./bench.mjs";
 import { registerClock, syncClock, syncAll, calendarNow, momentFor } from "./lighting.mjs";
@@ -29,8 +29,13 @@ Hooks.once("init", () => {
   game.settings.register(ID, "paintSize", { name: "Painting size", hint: "How big the image model paints each floor. 2K is sharper and costs more (about 3 cents a floor at 1K, 5 cents at 2K, on Google's prices of 2026-12).",
     scope: "world", config: true, type: String, choices: { "1K": "1K (cheaper)", "2K": "2K (sharper)" }, default: "1K" });
   /* 0.9.0 (cheaper painting): paid paintings, or practice ones (the photograph stands in, nothing is paid); the build dialog sets it too */
-  game.settings.register(ID, "paintMode", { name: "Painter", hint: "Paid: the bridge's painter paints each picture (paintings already in the store are reused at no cost). Practice: nothing is painted or paid for; each floor's photograph stands in for its painting, so a whole build, its checks and its stairs can be tried for free.",
-    scope: "world", config: true, type: String, choices: { paid: "Paid: the bridge's painter", practice: "Practice: no cost, the photograph stands in for the painting" }, default: "paid" });
+  /* 0.9.1 (the draft painter): and draft, the owner's PC's free painter through the bridge (0.16.0), for test runs */
+  game.settings.register(ID, "paintMode", { name: "Painter", hint: "Paid: the bridge's painter paints each picture (paintings already in the store are reused at no cost). Practice: nothing is painted or paid for; each floor's photograph stands in for its painting, so a whole build, its checks and its stairs can be tried for free. Draft: painted free on the owner's PC through the bridge, for test runs only (never a final, never repainted).",
+    scope: "world", config: true, type: String, choices: { paid: "Paid: the bridge's painter", practice: "Practice: no cost, the photograph stands in for the painting", draft: "Draft: free, painted on the owner's PC; for test runs, never a final" }, default: "paid" });
+  /* 0.9.1 (the draft painter): how the PC's painter stands, as the bridge last said when it changed (store.mjs `draftSeenSet`), so every GM
+     page reads it; and how long a draft may wait for the PC (seconds, 1 to 3600; 0 the bridge's own, 420). Neither in the settings window */
+  game.settings.register(ID, "draftSeen", { scope: "world", config: false, type: Object, default: {} });
+  game.settings.register(ID, "draftWaitS", { scope: "world", config: false, type: Number, default: 0 });
   /* 0.9.0: running counts of the paid paintings only, written by the asking GM's page (store.mjs `statsAdd`), for the build's estimate */
   /* 0.9.0 (cheaper painting, slice C): how a repaint and a flight's sheet are held to their asked area: "plain" (today's), "contain" (the
      answer laid over the sent picture inside the fix's rectangles only) or "mask" (the same, painted with a mask, bridge 0.15.0); read once at
@@ -87,8 +92,19 @@ const faiths = () => (game.settings.get(ID, "faiths") ?? []).filter(f => f && f.
 /* 0.7.0: the conditions in two groups, a building's and a crypt's (abandoned fits both) */
 const conditionOptions = at => [["building", "For a building"], ["crypt", "For a crypt"]].map(([k, l]) => `<optgroup label="${l}">${opt(Object.fromEntries(Object.entries(CONDITIONS).filter(([, v]) => v.for === k || (v.for === "both" && k === "building"))), at)}</optgroup>`).join("");
 const opt = (table, at, lab = v => v.label ?? v) => Object.entries(table).map(([k, v]) => `<option value="${k}"${k === at ? " selected" : ""}>${lab(v)}</option>`).join("");
+/** 0.9.1 (the draft painter): the dialog's line when Draft is picked and the PC's painter isn't ready: the build still starts. */
+const draftNote = s => `The PC's painter is ${draftWords(s)}: the build still starts; each picture waits for it${s?.state === "away" || !s?.state ? ", and shows its unpainted photograph if it doesn't come" : ""}.`;
+/* the dialog's draft line follows the Painter choice */
+function wireDraft(el, seen) {
+  const sel = el?.querySelector("select[name=painter]"), note = el?.querySelector("[data-amg-draftnote]"), free = el?.querySelector("[data-amg-draftfree]");
+  if (!sel || !note || sel.dataset.wiredDraft) return;
+  sel.dataset.wiredDraft = "1";
+  /* independent review (L2): the paint tick's cents are the paid painter's; a draft says it is free */
+  sel.addEventListener("change", () => { note.style.display = sel.value === "draft" && seen?.state !== "ready" ? "" : "none"; if (free) free.style.display = sel.value === "draft" ? "" : "none"; });
+}
 async function buildDialog() {
-  const ss = surveySheet(), size = game.settings.get(ID, "paintSize"), mode = game.settings.get(ID, "paintMode") === "practice" ? "practice" : "paid", cents = size === "2K" ? 5 : 3.4, L = lastBrief, row = "display:flex;gap:.5em;align-items:center;margin:.3em 0";
+  const seen = draftSeenNow();   /* 0.9.1: how the PC's painter stands, as the bridge last said */
+  const ss = surveySheet(), size = game.settings.get(ID, "paintSize"), mode = ["practice", "draft"].includes(game.settings.get(ID, "paintMode")) ? game.settings.get(ID, "paintMode") : "paid", cents = size === "2K" ? 5 : 3.4, L = lastBrief, row = "display:flex;gap:.5em;align-items:center;margin:.3em 0";
   const data = await foundry.applications.api.DialogV2.input({
     window: { title: "Angel's Map Generator" }, position: { width: 520 },
     content: `<p>Build a building as a new scene in the "Angel's Map Generator" folder: the rooms, doors and windows, the furniture, the 3D photograph, walls and lights.</p>
@@ -111,14 +127,18 @@ async function buildDialog() {
       <p style="opacity:.7;margin:.3em 0">On a spot, the yard takes the land's ground, trees, plants and season from the overland sheet, and the clock its latitude. With "a spot I click", press Build and then click the spot.</p>` : ""}
       <label style="${row}">Layout number <input type="number" name="seed" value="${L.seed}" min="1" step="1" style="width:5em"> <span style="opacity:.7">(the same choices and number always give the same building; another number gives another sensible layout)</span></label>
       <label style="${row}"><input type="checkbox" name="paint"${L.paint ? " checked" : ""}> Paint it in the finished style (about ${cents} cents a floor, through the bridge, ${size}; each floor in turn; the painting is checked against the model, and painted once more if something was added)</label>
-      <label style="${row}">Painter <select name="painter">${opt({ paid: "Paid", practice: "Practice (no cost)" }, mode)}</select> <span style="opacity:.7">(practice: the photograph stands in for each painting)</span></label>
+      <label style="${row}">Painter <select name="painter">${opt({ paid: "Paid", practice: "Practice (no cost)", draft: "Draft (free, the PC's painter)" }, mode)}</select> <span style="opacity:.7">(practice: the photograph stands in for each painting)</span></label>
+      <p data-amg-draftfree style="margin:.3em 0;${mode === "draft" ? "" : "display:none"}">Draft: free (nothing is paid; the cents above are the paid painter's).</p>
+      <p style="opacity:.7;margin:.3em 0">PC painter: ${foundry.utils.escapeHTML(draftWords(seen))}. A draft is for test runs only: painted free, never repainted, never a final.</p>
+      <p data-amg-draftnote style="margin:.3em 0;${mode === "draft" && seen.state !== "ready" ? "" : "display:none"}">${foundry.utils.escapeHTML(draftNote(seen))}</p>
       <label style="${row}"><input type="checkbox" name="fresh"> Paint fresh (don't reuse stored paintings)</label>
       <p style="opacity:.7;margin:.3em 0">Size, means, condition and floors don't change the fixed test buildings. A ruin has no upper floors (they fell in); a crypt has none and no cellar. An inn and a manor have at least one upper floor, a mill at least one, a guard tower always two (its top an open roof); a temple, tower and mill have no cellar.</p>`,
-    ok: { label: "Build" }, rejectClose: false, render: (event, dialog) => wireDescribe(dialog.element) });
+    ok: { label: "Build" }, rejectClose: false, render: (event, dialog) => { wireDescribe(dialog.element); wireDraft(dialog.element, seen); } });
   if (!data) return;
   /* 0.9.0 (cheaper painting): the painter picked here is the world's setting from now on; "fresh" is never remembered (a paid surprise otherwise) */
-  const practice = data.painter === "practice", fresh = !!data.fresh;
-  if ((practice ? "practice" : "paid") !== mode) await game.settings.set(ID, "paintMode", practice ? "practice" : "paid");
+  /* 0.9.1 (the draft painter): draft is the third choice */
+  const painter = ["practice", "draft"].includes(data.painter) ? data.painter : "paid", practice = painter === "practice", draft = painter === "draft", fresh = !!data.fresh;
+  if (painter !== mode) await game.settings.set(ID, "paintMode", painter);
   const seed = Math.max(1, Math.round(Number(data.seed) || 1));
   const upper = Math.max(0, Math.min(2, Math.round(Number(data.upper) || 0))), cellar = !!data.cellar;
   lastBrief = { kind: data.kind, size: data.size, means: data.means, condition: data.condition, entrance: data.entrance, seed, upper, cellar, paint: !!data.paint, onepicture: !!data.onepicture, words: String(data.words ?? ""), stand: ss && STANDS[data.stand] ? data.stand : (lastBrief.stand ?? "none"), power: data.power === "wind" ? "wind" : "water", faith: String(data.faith ?? ""), gate: ["open", "barred"].includes(data.gate) ? data.gate : "shut" };
@@ -158,12 +178,13 @@ async function buildDialog() {
   /* 0.9.0: how many paintings, about what they cost and how long, before it starts (the castles design) */
   /* 0.9.0 (cheaper painting): about how many, from this world's own paid paintings once there are enough (store.mjs `estimate`) */
   if (data.paint && practice) ui.notifications.info("Practice run: no paintings are paid for.");
+  else if (data.paint && draft) ui.notifications.info(`Draft run: painted on the PC's painter (${draftWords(draftSeenNow())}), at no cost ($0.00); never repainted, for test runs only.`);
   else if (data.paint) { const e = estimate(paintCount(place), game.settings.get(ID, "paintStats"), size);
     ui.notifications.info(`This place needs about ${e.pictures} paintings (about $${e.dollars.toFixed(2)}; at most ${e.most}, about $${e.mostDollars.toFixed(2)}). ${e.measured ? `From the ${e.paid} paintings paid for in this world so far.` : "From earlier builds' averages."} Pictures already in the store are reused and cost nothing. About ${Math.ceil(e.pictures * 0.75)} minutes.${e.pictures > 30 ? " That is more than the bridge's 30 an hour: the build waits for the limit and goes on by itself." : ""}`, { permanent: e.pictures > 15 }); }
   ui.notifications.info(`Building ${what[0].toLowerCase()}${what.slice(1)}...`);
   /* the panel shows the build until the paint ask takes over (progress.mjs) */
   const end = local(what, "Building the 3D model and its photograph, then uploading it");
-  let r; try { r = await buildPlace(place, { paint: !!data.paint, size, fresh, practice }); end(); } catch (e) { end(e); throw e; }
+  let r; try { r = await buildPlace(place, { paint: !!data.paint, size, fresh, practice, draft }); end(); } catch (e) { end(e); throw e; }
   ui.notifications.info(`Built "${r.name}": ${r.floors.length > 1 ? `${r.floors.length} floors, ${r.regions} ${r.regions === 1 ? "flight" : "flights"} of stairs, ` : ""}${r.walls} walls (${r.furniture?.walls ?? 0} of them round furniture), ${r.lights} lights${r.furniture?.slowSquares ? `, ${r.furniture.slowSquares} squares of furniture to climb over` : ""}.${data.paint ? " The painting is on its way: the panel at the top shows each step until it is done." : ""}`);
 }
 
@@ -212,7 +233,7 @@ Hooks.once("ready", () => {
     /* "describe it": the GM's words read by the bridge's API worker into the form's choices (bridge 0.9.0) */
     describe: { ask: describe, pending: describePending, answer: describeAnswer, system: describeSystem, read: readAnswer },
     furnish, furnishProblems, shells: { smithy: () => smithyShell(testSmithy()), house: houseShell, shop: shopShell }, buildings: Object.fromEntries(Object.entries(BUILDINGS).map(([k, b]) => [k, b.make])),
-    build: (place = testSmithy(), opts = {}) => buildPlace(place, opts),
+    build: (place = testSmithy(), opts = {}) => buildPlace(place, opts),   /* opts: paint, size, fresh, practice, draft (0.9.1), batch, way, model */
     paint: {
       /* 0.4.0: `floor` names any floor ("cellar", "ground", "upper", "top"); `next` sends the next floor waiting in a build's queue */
       next: s => paintNext(typeof s === "string" ? game.scenes.get(s) : s, { force: true }),
@@ -226,8 +247,12 @@ Hooks.once("ready", () => {
       fix: { get: fixWay, set: async w => { await game.settings.set(ID, "paintFix", checkWay(w)); return w; } },
       placeStairs: s => afterStairs(typeof s === "string" ? game.scenes.get(s) : s),
       /* 0.9.0 (cheaper painting), for the live tests: the key of a scene's current ask, a stored painting, the world's paid counts, a scene's tally */
+      /* (0.9.1: `get(key, "draft")` reads a draft's sidecar; a draft ask's key carries its round) */
       store: { key: s => { const p = (typeof s === "string" ? game.scenes.get(s) : s)?.getFlag(ID, "paint"); return p ? askKey(p, { sample: p.sample ?? 1, practice: !!p.practice }) : Promise.resolve(null); },
-        get: storeGet, stats: () => game.settings.get(ID, "paintStats"), tally: s => (typeof s === "string" ? game.scenes.get(s) : s)?.getFlag(ID, FLAG)?.tally ?? null }
+        get: storeGet, kind: storeKind, stats: () => game.settings.get(ID, "paintStats"), tally: s => (typeof s === "string" ? game.scenes.get(s) : s)?.getFlag(ID, FLAG)?.tally ?? null },
+      /* 0.9.1 (the draft painter): the bridge says how the PC's painter stands (`seen({ state, round, at })`, kept only when it changed);
+         `get()` reads it. `request`, `stairs`, `api.build` and `api.roof.sheet` take `draft: true` beside `practice` */
+      draft: { seen: draftSeenSet, get: draftSeenNow }
     },
     /* 0.9.0 (cheaper painting): the painter benchmark (bench.mjs): fixed cases painted n times each, the checks' verdicts per sample */
     bench: { cases: CASE_IDS, setup: benchSetup, run: benchRun, fixes: benchFixes, status: benchStatus, sheet: benchSheet, score: (labels, run = null) => scoreRun(labels, run), summary: (run = null) => benchSummary(run), lines: benchLines },
