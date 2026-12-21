@@ -151,7 +151,15 @@ const CHECKS = {
   C37: (place) => hallOrder(place),
   C38: (place, P) => castleCourt(place, P),
   /* C39: the great castle's inner gate tower (castles part 4, slice H, ledger L37-1; castle-rules.mjs) */
-  C39: (place, P) => innerGateTower(place, P)
+  C39: (place, P) => innerGateTower(place, P),
+  /* C40: every roof has a form that agrees with its marks, and no building's own roof is flat (0.9.2, ledger O40-1; a castle's walk over its
+     gate is no building's) */
+  C40: (place, P) => { const out = [];
+    for (const f of place.floors) for (const r of f.roofs ?? []) { const flat = r.form === "flat", bad = !P.forms.includes(r.form) ? `has no known form (${r.form})`
+        : flat !== !!r.flat ? `is said ${r.form} but ${r.flat ? "" : "not "}marked flat` : r.ridge && (flat || r.form === "leanto" || !["x", "y"].includes(r.ridge)) ? `has a ridge "${r.ridge}" its form ${r.form} has none for`
+        : flat && (!r.bld || (place.buildings ?? []).some(b => b.id === r.bld)) ? "is a building's and flat" : null;
+      if (bad) out.push({ value: 0, said: `${r.label} (${f.id}) ${bad}` }); }
+    return out; }
 };
 const overlapArea = (p, q) => Math.max(0, Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x)) * Math.max(0, Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y));
 const stemTwice = t => { const w = t.toLowerCase().match(/[a-z]+/g) ?? []; for (let i = 1; i < w.length; i++) { const a = w[i - 1], b = w[i]; if (a.length > 3 && b.length > 3 && (a.startsWith(b.slice(0, 4)) && b.startsWith(a.slice(0, 4)))) return true; } return false; };

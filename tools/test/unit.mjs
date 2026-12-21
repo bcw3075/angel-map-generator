@@ -45,11 +45,15 @@ import { WAYS, MASK_MODEL, GROW, SHEET_MARGIN, clampRects, rectsOfSpots, rectsOf
 import { REPAINT_FOR, wantsRepaint, repaintKinds, fixOf, keepsFirst, afterPaint, noticePaint } from "../../scripts/paint.mjs";
 import { afterStairs } from "../../scripts/stairs.mjs";
 import { askKey, maskFields } from "../../scripts/store.mjs";
-import { draftFacts, draftFloor, DRAFT_FLOORS } from "../../scripts/frame.mjs";
+import { draftFacts as draftFactsOf, draftFloor, DRAFT_FLOORS } from "../../scripts/frame.mjs";
 import { answer as paintAnswer, draftResult, draftPaidWords, draftPicture, expireAsks } from "../../scripts/paint.mjs";
 import { freeDraft, checkOver } from "../../scripts/store.mjs";
 import { DRAFT_MODEL, storeKind, draftKey, draftStorable, sendAsk, askFacts, staleAfter, draftSeenSet, draftSeenNow, draftSeenOf, draftChanged, draftWords, storeIdle, tallyOf } from "../../scripts/store.mjs";
 import { fixJobs, recordWantsFix, fixNumbers, fixSummary, fixWords } from "../../scripts/bench.mjs";
+import { goodsOf } from "../../scripts/render.mjs";
+import { roofShape, roofWords } from "../../scripts/roofsheet.mjs";
+import { SIGNS, TIERS, EXCUSED, SETTING_HEAD, livedWords, groupOf, tierOf } from "../../scripts/lived.mjs";
+import { stairsWords } from "../../scripts/stairs.mjs";
 
 /* KEEP=1 runs on past a failure and lists every failing id at the end (castles part 4, slice E) */
 let n = 0; const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null, KEEP = !!process.env.KEEP, failed = [];
@@ -133,7 +137,7 @@ t("pl-4 the paint prompt names every piece, room by room, and says bare stays ba
   assert.match(p, /a wooden table with four chairs at about \d+% across/); assert.equal(p.match(/a barrel of scrap iron at about/g).length, 2, "each piece once, with its place");
   assert.match(p, /- the bedroom \(floor of worn wooden planks\): a bed at about 84% across and 77% down/); assert.match(p, /a candle on the wooden table/);
   assert.match(p, /Doorways \(four\)/); assert.match(p, /double front doorway in the bottom wall of the smithy[^;]*, two squares wide/); assert.match(p, /paint NO door anywhere/); assert.doesNotMatch(p, /leaves/); assert.match(p, /Windows \(eleven/);
-  assert.match(p, /Bare floor in the render is bare floor/); assert.match(p, /Small things may lie only on top of these surfaces/);
+  assert.match(p, /Bare floor in the render is bare floor/); assert.match(p, /\nThe setting, for anything small you add: /);
   assert.match(p, /no drawn lines and no black ink outlines/); assert.match(p, /straight from above/); assert.doesNotMatch(p, /Last time/);
   assert.match(paintPrompt(place, floor, { bare: ["the floor in the top-right corner of the bedroom"] }), /These spots are bare floor with nothing on them: the floor in the top-right corner of the bedroom/);
   assert.ok(p.length < 8000, `${p.length} characters: the bridge cuts at 8000`);
@@ -2094,6 +2098,9 @@ t("cs-12 (castles part 2, A) the culling floors with the taller keep: the keep a
 });
 t("cs-13 (castles part 2, A) the fifth level touches nothing else: every other kind's places byte for byte as before (a sample of the identity sweep's baseline; the whole sweep is tools/review/baseline.mjs check), and the small fort's ward in the same places (painted building by building, all but its trough and privy: castles part 3, run 3)", () => {
   const base = JSON.parse(readFileSync(new URL("../review/baseline-before-castles-a.json", import.meta.url), "utf8"));
+  /* (0.9.2: a roof names its form and every prompt its setting and signs of use, by design, so the other kinds are held to a baseline
+     written from 0.9.2; the sweep that joins the two found every place and frame the same as in 0.9.1 once `form` is left out) */
+  const now = JSON.parse(readFileSync(new URL("../review/baseline-0.9.2.json", import.meta.url), "utf8"));
   let same = 0, wards = 0;
   /* (castles part 2, slice B: the medium and large castles are built now, so only the small fort's ward is held to the baseline) */
   for (const b of idBriefs().filter(b => (b.kind === "castle" && b.size === "small") || (b.kind !== "castle" && b.seed === 1 && ["kept", "tended"].includes(b.condition)))) {
@@ -2104,7 +2111,7 @@ t("cs-13 (castles part 2, A) the fifth level touches nothing else: every other k
       assert.equal(idHash({ ...b, frames: false }).ward, o.ward, `${k}: the fort's ward (lean-tos, gate, wall stair, dressing, paths) moved`);
       const strip = p => { const w = idWard(p); return JSON.stringify({ ...w, pieces: w.pieces.filter(q => !moved.has(q.id)) }); };
       assert.equal(strip(two), strip(one), `${k}: the framed fort's ward differs from the one-picture fort's in more than the trough and the privy`); wards++; continue; }
-    assert.deepEqual(h, o, `${k}: changed`); same++;
+    assert.deepEqual(h, now[k], `${k}: changed`); same++;
   }
   assert.ok(same > 150 && wards >= 18, `${same} places, ${wards} wards`);
 });
@@ -2439,13 +2446,14 @@ t("cs-28 (castles part 2, C) culling, frames and painting: every tower and the g
 });
 t("cs-29 (castles part 2, C) slice C touches nothing else: every other kind's places and the small forts byte for byte as before it (a sample of the identity sweep's baseline from before slice C; the whole sweep is tools/review/baseline.mjs check)", () => {
   const base = JSON.parse(readFileSync(new URL("../review/baseline-before-castles-c.json", import.meta.url), "utf8"));
+  const now = JSON.parse(readFileSync(new URL("../review/baseline-0.9.2.json", import.meta.url), "utf8"));   /* (0.9.2: see cs-13) */
   let same = 0, forts = 0;
   for (const b of idBriefs().filter(b => (b.kind === "castle" && b.size === "small") || (b.kind !== "castle" && b.seed === 1 && ["kept", "tended"].includes(b.condition)))) {
     const k = JSON.stringify(b), o = base[k]; assert.ok(o, k);
     /* castles part 3, run 2 changed every castle's roofs (laid from the roof sheet) and so its place and prompts, by design: a small fort's ward and culling floors still as before slice C (the run's own sweep is against baseline-before-castles-f.json) */
     /* (castles part 3, run 3: held as the one-picture fort, which places its trough and privy as before; cs-13 holds the framed fort's ward
        to it but for those two) */
-    if (b.kind === "castle") { const h = idHash({ ...b, frames: false }); assert.deepEqual({ ward: h.ward, culling: h.culling }, { ward: o.ward, culling: o.culling }, `${k}: changed`); forts++; } else { assert.deepEqual(idHash(b), o, `${k}: changed`); same++; }
+    if (b.kind === "castle") { const h = idHash({ ...b, frames: false }); assert.deepEqual({ ward: h.ward, culling: h.culling }, { ward: o.ward, culling: o.culling }, `${k}: changed`); forts++; } else { assert.deepEqual(idHash(b), now[k], `${k}: changed`); same++; }
   }
   assert.ok(same > 150 && forts >= 18, `${same} places, ${forts} forts`);
 });
@@ -2577,9 +2585,9 @@ t("rs-4 a resend keeps the mode; the bridge is never handed a stored or practice
 /* each case's prompt and look hashed (SHA-256, first 16 hex) from the real requestPaint on a scene laid out as a painted build, and the
    stairs' words as requestStairs composed them, BEFORE the composer (writer.mjs `askWords`, stairs.mjs `stairsWords`) was taken out of them:
    the refactor must leave every byte as it was. From now on pb-gate guards them. (Castles part 3, run 3, ledger L28-2: fort-stable's frame
-   grows round its trough, so its words' positions moved: re-pinned, with a waiver in tools/bench/waivers.json. Castles part 3, run 5: the fort keep's frame takes in the ward's garden beds and water butt beside it, so its frame grew and its positions moved: re-pinned, with a waiver.) */
-const PINNED = { "smithy-ground": ["ddc7f8c8a628a3ee", "fc442c0ff712aba1"], "house-upper": ["9e6482fa6d68c8f8", "af0ca6bf075f1d55"], "house-stairs": ["747cc868e2637ae0", null], "farm-ground": ["6478c804dbbf3a5d", null],
-  "fort-keep": ["93a7f02d30d35430", "f0d0ef676957c669"], "fort-stable": ["ed85c5c9bcbad96b", "bfb697895e6fb6f1"], "fort-guardroom": ["3e956f736b128d8f", "5d75b48c7d961d4c"], "crypt": ["f9e78afdb3728fa5", "543a5d5136090c98"], "inn-roof": ["abff3083b3e62ea4", null] };
+   grows round its trough, so its words' positions moved: re-pinned, with a waiver in tools/bench/waivers.json. Castles part 3, run 5: the fort keep's frame takes in the ward's garden beds and water butt beside it, so its frame grew and its positions moved: re-pinned, with a waiver. 0.9.2: every case's words name the setting and its signs of use and each roof's form: all nine re-pinned, a waiver each.) */
+const PINNED = { "smithy-ground": ["7936487a2b3d74bc", "646d0be5e9e95d59"], "house-upper": ["15e88b5a3a0a911a", "b44a4f8b713cd6b4"], "house-stairs": ["370d2f1b71ab4f8b", null], "farm-ground": ["e691115f4893ae65", null],
+  "fort-keep": ["c1d4855eabffeba7", "3648c4d49345dbcf"], "fort-stable": ["21e10004fa7c11c4", "1cfafb4614b0ba83"], "fort-guardroom": ["5e976fb9c94b06ad", "87b5e0f7bcfb9f4d"], "crypt": ["155fbf42b53f7237", "9a07b47009a4c940"], "inn-roof": ["09d62625579ba8aa", null] };
 const benchAsks = (() => { const m = new Map(); return id => { if (!m.has(id)) { const c = CASES.find(x => x.id === id), place = benchPlace(c.brief); m.set(id, { c, place, a: caseAsk(place, c) }); } return m.get(id); }; })();
 await ta("pb-1 all nine cases resolve on today's code and compose an ask: a look exactly for the checked asks, none for the ground, a roof or a flight", async () => {
   assert.equal(CASES.length, 9); assert.equal(new Set(CASE_IDS).size, 9);
@@ -3708,6 +3716,8 @@ await ta("fr-8 (castles part 3, run 4, review R4-4) joinFrame really draws the c
   } finally { Object.assign(globalThis, { document: was.d, Image: was.i, foundry: was.f, game: was.g }); }
 });
 /* ---------- 0.9.1 (the draft painter): the third mode, a free painter on the owner's PC through the bridge (draft.md) ---------- */
+/* 0.9.2: every ask's facts also carry the place's setting script (kind, means, condition: bd-8 holds them); these tests hold the trainer's words */
+const draftFacts = (...a) => { const { kind, means, condition, ...rest } = draftFactsOf(...a); assert.ok(kind && means && condition, "the setting script"); return rest; };
 await ta("dp-u1 draftFacts over the fixed sample places: a smithy, a farm, a crypt, a fort, an inn roof, a stairs sheet", async () => {
   const facts = id => { const { place, a } = benchAsks(id), f = place.floors.find(x => x.id === (a.floor ?? "ground")), R = a.fi != null ? framesOf(place, f)[a.fi] : null;
     return { place, f, x: draftFacts(place, f, { part: a.only ?? (R ? "frame" : null), flight: a.flight ?? null, frame: R }) }; };
@@ -3814,7 +3824,7 @@ await ta("dp-u3 sendAsk shapes a draft ask: the PC painter's model, the facts, t
   try {
     await requestPaint(scene, "ground", { batch: true, way: "contain", model: "gemini-nano-banana-3" });
     assert.equal(ask.draftMode, true); assert.equal(ask.paintModel, DRAFT_MODEL); assert.equal(DRAFT_MODEL, "local-klein");
-    assert.deepEqual(ask.draft, draftFacts(sm, sm.floors[0])); assert.equal(ask.draftRound, 7); assert.equal(ask.draftWaitS, 900);
+    assert.deepEqual(ask.draft, draftFactsOf(sm, sm.floors[0])); assert.equal(ask.draftRound, 7); assert.equal(ask.draftWaitS, 900);
     for (const k of ["look", "lookSrc", "batch", "mask", "contain", "maskModel", "practice"]) assert.equal(ask[k], undefined, k);
     assert.equal(ask.way, undefined, "a draft is asked plain"); assert.equal(ask.wouldLook, true, "a paid ask would have looked");
     assert.equal(staleAfter(ask), BATCH_STALE_MS, "a draft waits 45 minutes at least (review 1 M2: the bridge may queue it, and always answers it)");
@@ -3829,8 +3839,8 @@ await ta("dp-u3 sendAsk shapes a draft ask: the PC painter's model, the facts, t
     await requestPaint(scene, "ground", { draft: true, practice: false }); assert.equal(ask.draftMode, true, "a chain carrying draft");
     /* a stairs sheet's facts, a frame's, the roof sheet's */
     const h = benchAsks("house-stairs").place, hst = { model: h, floors: Object.fromEntries(h.floors.map(f => [f.id, { photo: "p.jpg", pad: padTo(h) }])) };
-    assert.deepEqual(askFacts({ getFlag: (_, k) => (k === "place" ? hst : null) }, { floor: "ground", stairs: "stair-upper" }), { setting: "indoor", stairs: true, walls: "timber", floor: "wood" });
-    assert.deepEqual(askFacts({ getFlag: (_, k) => (k === "place" ? hst : null) }, { floor: "upper", part: "roofsheet" }), { setting: "roof" });
+    assert.deepEqual(askFacts({ getFlag: (_, k) => (k === "place" ? hst : null) }, { floor: "ground", stairs: "stair-upper" }), { setting: "indoor", stairs: true, walls: "timber", floor: "wood", kind: "humble village house", means: "humble", condition: "kept" });
+    assert.deepEqual(askFacts({ getFlag: (_, k) => (k === "place" ? hst : null) }, { floor: "upper", part: "roofsheet" }), { setting: "roof", kind: "humble village house", means: "humble", condition: "kept" });
   } finally { globalThis.game = was; globalThis.fetch = wf; globalThis.foundry = wfo; console.warn = ww; }
 });
 t("dp-u4 pending hands the bridge a draft ask's facts, its model and its wait; never a look, a batch or a mask; paid and practice asks as before", () => {
@@ -4059,6 +4069,82 @@ t("dp-u15 the benchmark: a stand-in sample is no painting: out of every number a
   const sc = score([rec(1), rec(2, si)], { "smithy-ground/1": { bad: false }, "smithy-ground/2": { bad: true } }); assert.equal(sc.labelled, 1); assert.equal(sc.unlabelled, 0);
   const L = ledgerLine("smithy-ground", [rec(1), rec(2, si)], { date: "2026-12-21", build: "0.9.1", run: "r1" });
   assert.equal(L.n, 1); assert.equal(L.standIns, 1); assert.equal(L.model, "local-klein"); assert.equal(L.repaint, 0);
+});
+/* ---------- 0.9.2 (what the builder shows): roofs with a form, goods from labels, the setting script (render.md, lived.md) ---------- */
+/** Every kind, size, means and condition at layout 1, and a few worn ones, each with the asks the bridge would get, built once: { b, p, asks:
+    [{ f, R, view, prompt, look, part }] }. */
+const BD = (() => { let out = null; return () => out ??= [...idBriefs().filter(b => b.seed === 1), ...["house", "inn", "castle"].map(kind => ({ kind, size: "medium", means: "humble", condition: "worn", seed: 1 }))].flatMap(b => {
+  let p; try { p = placeFromBrief(b); } catch (e) { assert.match(e.message, /has no room for two upper floors/); return []; }
+  return [{ b, tag: `${b.kind}/${b.size}/${b.means}/${b.condition}/${b.upper ?? ""}`, p, asks: p.floors.flatMap(f => { const Rs = framesOf(p, f);
+    const one = (R, part = null) => ({ f, R, part, view: part ? null : R ? framed(p, f, R) : { place: p, floor: f }, ...askWords(p, f.id, { R, Rs, part, stairsFree: true }) });
+    return Rs.length ? [...(f.outside === "below" ? [] : [one(p.site ? null : Rs[0], "surround")]), ...Rs.map(R => one(R))] : [one(null)]; }) }]; }); })();
+t("bd-1 goodsOf: what a piece's label says it holds, in the label's order, and its state (full, old, empty, a wreck)", () => {
+  const g = (kind, label) => { const x = goodsOf({ kind, label }); return [x.what.join(" "), x.state, x.left]; };
+  for (const [kind, label, what, state = "full", left = 99] of [
+    ["rack", "a rack of spears and halberds", "spear halberd"], ["rack", "a rack of saddles, bridles and harness", "saddle strap"], ["rack", "a tall rack of tongs and hammers", "smith"], ["rack", "a rack of crossbows", "crossbow"],
+    ["rack", "an empty rack that once held spears and halberds, cobwebbed", "spear halberd", "empty", 0], ["pegs", "wall pegs with cloaks", "cloak"], ["pegs", "round wooden shields hung on the wall", "shield"],
+    ["rack", "an empty tack rack, a few cracked, mouldered straps still hanging", "strap", "empty", 2], ["shelves", "shelves of crocks and jars of preserves", "jar"], ["shelves", "shelves of crocks and jars of spoiled preserves", "jar", "old"],
+    ["shelves", "tall storeroom shelves", "box"], ["shelves", "a small shelf of a few books and keepsakes", "book"], ["statue", "an armour stand with a mail shirt and helm", "armour"], ["rack", "the rotted, broken wreck of a tall rack of tongs and hammers", "smith", "wreck"],
+    ["table", "a wooden table with four chairs", ""]]) assert.deepEqual(g(kind, label), [what, state, left], label);
+  assert.equal(goodsOf({ kind: "rack", label: "a rack of finished tools: scythes, hoes and a pitchfork" }).what[0], "tool"); assert.deepEqual(goodsOf({ kind: "rack" }).what, [], "no label, no goods");
+});
+t("bd-2 every roof of every kind has a form from the known set that agrees with its flat mark; a building's own is never flat; a manor's and a grand site's hipped, a castle's gabled", () => {
+  const forms = {}; let n = 0;
+  for (const { p, b, tag } of BD()) for (const f of p.floors) for (const r of f.roofs ?? []) { n++; const w = `${tag} ${f.id} ${r.label}`; forms[r.form] = (forms[r.form] ?? 0) + 1;
+    assert.ok(["gable", "hip", "leanto", "flat"].includes(r.form), w); assert.equal(r.form === "flat", !!r.flat, w); if (p.buildings?.some(x => x.id === r.bld)) assert.notEqual(r.form, "flat", w);
+    if (p.castle) assert.equal(r.form, r.flat ? "flat" : "gable", w); else if (p.site) assert.equal(r.form, b.means === "grand" || p.buildings.find(x => x.id === r.bld)?.type === "manor" ? "hip" : "gable", w); else assert.equal(r.form, "leanto", w);
+    assert.equal(!roofWords(r, f), !!r.flat, w); }
+  assert.ok(n > 200 && Object.keys(forms).length === 4, JSON.stringify(forms));
+});
+t("bd-3 a lean-to's high side is where the floor's rooms stand against it, on every side and on every smithy; with nothing to lean on it is a gable; each form in the picture's own words", () => {
+  const roof = { x: 10, y: 10, w: 6, h: 4, form: "leanto" }, by = { n: { x: 10, y: 5, w: 6, h: 5 }, s: { x: 10, y: 14, w: 6, h: 5 }, w: { x: 5, y: 10, w: 5, h: 4 }, e: { x: 16, y: 10, w: 5, h: 4 } }, edge = { n: "top", s: "bottom", w: "left", e: "right" };
+  for (const k of "nswe") { const f = { rooms: [by[k]] }, sh = roofShape(roof, f); assert.deepEqual([sh.form, sh.high, sh.along], ["leanto", k, k === "n" || k === "s"]); assert.equal(roofWords(roof, f), `a lean-to roof, high against the wall along its ${edge[k]} edge and sloping down away from it`); }
+  assert.equal(roofShape(roof, { rooms: [] }).form, "gable");
+  assert.equal(roofWords({ x: 0, y: 0, w: 6, h: 4, form: "gable" }, null), "a gabled roof, its ridge running left to right"); assert.equal(roofWords({ x: 0, y: 0, w: 4, h: 6, form: "gable" }, null), "a gabled roof, its ridge running top to bottom");
+  assert.equal(roofWords({ x: 0, y: 0, w: 6, h: 4, form: "gable", ridge: "y" }, null), "a gabled roof, its ridge running top to bottom", "the builder's ridge wins"); assert.equal(roofWords({ x: 0, y: 0, w: 4, h: 7, form: "hip" }, null), "a hipped roof, its short ridge running top to bottom");
+  assert.equal(roofWords({ x: 0, y: 0, w: 5, h: 5, form: "hip" }, null), "a hipped roof, its four slopes meeting at a point"); assert.equal(roofWords({ x: 0, y: 0, w: 5, h: 5, flat: true, form: "flat" }, null), "");
+  let seen = 0;
+  for (const { p, asks, tag } of BD()) for (const a of asks) for (const r of a.view?.floor.roofs ?? []) { if (a.part || r.flat || (p.castle && !a.R?.roof)) continue; assert.ok(a.prompt.includes(roofWords(r, a.view.floor)), `${tag} ${a.f.id}: ${r.label}`); if (r.form === "leanto") { assert.ok(roofShape(r, a.view.floor).high, tag); seen++; } }
+  assert.ok(seen > 20, `${seen} lean-tos`);
+});
+const wordsIn = SIGN => Object.values(SIGN ?? {}).flatMap(l => l.flatMap(([, w]) => (typeof w === "string" ? [w] : Object.values(w))));
+t("bd-4 the setting script (R-setting-script): every room line's signs are lived.mjs's own for that room's group and the place's condition; no abandoned or ruined place says a lived-in sign, nor its own a fresh, polished or lit word", () => {
+  const lived = wordsIn(SIGNS.lived), bad = new RegExp(`\\b(${JSON.parse(readFileSync(new URL("../ledger/rules.json", import.meta.url), "utf8")).rules.find(r => r.id === "R-condition-words").params.words.abandoned.join("|")})\\b`, "i"); let n = 0;
+  for (const w of [...wordsIn(SIGNS.left), ...wordsIn(SIGNS.ruin), ...wordsIn(SIGNS.defiled)]) { assert.doesNotMatch(w, bad); assert.ok(!lived.includes(w), w); }
+  for (const [g, l] of Object.entries(SIGNS.lived)) for (const [, w] of l) if (typeof w !== "string") assert.doesNotMatch(w.humble, /carved|polished|waxed|tapestr|china|pewter|\bfine\b/, g);
+  for (const { p, asks, tag } of BD()) { const cond = p.brief.condition, tier = TIERS[cond]; assert.equal(tierOf(p), tier, tag);   /* (a ruined castle is built abandoned) */
+    for (const a of asks) { if (tier !== "lived") for (const w of lived) assert.ok(!a.prompt.includes(w), `${tag} ${a.f.id}: "${w}"`);
+      for (const line of a.prompt.split("\n")) { const m = line.match(/ Signs of (use|neglect): (.*)\.$/); if (!m) continue; n++;
+        assert.equal(m[1], tier === "lived" ? "use" : "neglect", tag); const label = line.replace(/^- (\w+ alike: )?/, ""), rooms = a.view.floor.rooms.filter(r => label.startsWith(r.label)); assert.ok(rooms.length, line);
+        for (const w of m[2].split("; ")) assert.ok(rooms.some(r => wordsIn({ g: SIGNS[cond]?.[groupOf(r)] ?? SIGNS[tier][groupOf(r)] ?? [] }).includes(w)), `${tag} ${a.f.id}: "${w}" on ${line.slice(0, 80)}`); } } }
+  assert.ok(n > 3000, `${n} rooms with their signs`);
+});
+t("bd-5 the lived words cover every purpose: every room of a lived-in place has a clause but the excused ones (ways through, stairs, the curtain's stone), every kit a group; the same room says the same words", () => {
+  for (const k of Object.keys(PURPOSES)) assert.ok(groupOf({ kit: k }) || EXCUSED.has(k), `the kit ${k}`);
+  for (const g of Object.keys(SIGNS.lived)) assert.ok(SIGNS.left[g], `${g}: left`);
+  for (const { p, tag } of BD()) for (const f of p.floors) for (const r of f.rooms) { const w = livedWords(r, f, p), ex = !groupOf(r) && EXCUSED.has(r.purpose);
+    assert.ok(groupOf(r) || ex, `${tag}: ${r.purpose}/${r.kit}`); if (ex) assert.equal(w, ""); else if (tierOf(p) !== "ruin") assert.ok(w, `${tag} ${f.id} ${r.label}`);
+    assert.equal(livedWords(r, f, p), w); assert.ok(w.length <= 160 && !/\.$/.test(w), w); }
+});
+t("bd-6 over the sweep no prompt passes the bridge's length, and the setting sentence stands exactly once in every floor's, frame's and open ground's prompt, with nothing left that says otherwise", () => {
+  let n = 0;
+  for (const { b, asks, tag } of BD()) for (const a of asks) { const w = `${tag} ${a.f.id} ${a.R?.bld ?? a.part ?? ""}`; assert.ok(a.prompt.length <= PROMPT_MAX, `${w}: ${a.prompt.length}`);
+    const rock = a.part && ["rock", "earth"].includes(a.f.outside); assert.equal(a.prompt.split(SETTING_HEAD).length - 1, a.R?.roof || rock ? 0 : 1, w); if (a.R?.roof || rock) continue; n++;
+    assert.doesNotMatch(a.prompt, /may lie only|Nothing lies on top/, w); assert.ok(a.prompt.includes({ humble: "of humble means", comfortable: "of comfortable means", grand: "of rich means" }[b.means]), w); if (!a.part) assert.match(a.prompt, /Nothing that stands on the floor or the ground, and no new, moved or missing furniture, door, window or stair\./, w); }
+  assert.ok(n > 1500, `${n}`);
+});
+t("bd-7 the look and the count are told the same rule (small signs are no pieces, added furniture still is) and never list a room's signs as pieces; the answers' shapes as before", () => {
+  const h = placeFromBrief({ kind: "house", size: "medium", means: "comfortable", seed: 1 }), look = lookPrompt(h), count = countPrompt(h);
+  assert.match(paintPrompt(h), /Signs of use: /); for (const x of [look, count]) assert.doesNotMatch(x, /Signs of use|rumpled/);
+  assert.match(look, /small signs of use or neglect on a floor or wall: soot, ash/); assert.match(look, /Added furniture, however small, still counts/); assert.match(look, /\{"added": \[\{"what": "a short name", "x": 0, "y": 0, "w": 0, "h": 0, "furniture": true, "beside"/);
+  assert.match(count, /small signs of use or neglect on the floor or on a piece/); assert.match(count, /A piece of furniture picture 1 does not have is always listed/); assert.match(count, /\{"zones": \[\{"zone": "1", "pieces": \[\{"kind": "bed", "box_2d": \[120, 80, 260, 150\]\}\]\}\]/);
+});
+t("bd-8 the flights' sheets say the setting once, on the staircase alone; the draft painter's facts carry the place's kind (a frame's own building's), means and condition", () => {
+  const h = placeFromBrief({ kind: "house", size: "medium", means: "grand", condition: "abandoned", upper: 1, seed: 1 }), w = stairsWords(h, h.stairs[0]);
+  assert.equal(w.split(SETTING_HEAD).length, 2); assert.match(w, /abandoned for years, once of rich means\. Small signs that fit it are welcome on the staircase itself: thick dust/); assert.match(w, /nothing changes outside the two rectangles/);
+  const farm = benchAsks("farm-ground").place, g = farm.floors[0], R = framesOf(farm, g).find(x => x.bld === "barn"), x = draftFactsOf(farm, g, { part: "frame", frame: R });
+  assert.equal(x.kind, farm.buildings.find(b => b.id === "barn").kind); assert.equal(x.means, farm.brief.means); assert.equal(x.condition, farm.brief.condition); assert.equal(draftFactsOf(farm, g, { part: "surround" }).kind, farm.kind);
+  assert.deepEqual([draftFactsOf(h, "ground", { flight: h.stairs[0] }).means, draftFactsOf(h, "ground", { flight: h.stairs[0].id }).condition], ["grand", "abandoned"]);
 });
 console.log(`unit: ${n} passed`);
 if (failed.length) { console.log(`unit: ${failed.length} failed: ${failed.join(" ")}`); process.exitCode = 1; }

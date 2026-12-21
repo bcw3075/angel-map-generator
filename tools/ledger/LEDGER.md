@@ -2,7 +2,7 @@
 
 Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow is in README.md.
 
-366 findings, 42 rules (21 checked by the critic, 11 by a unit test, 10 by eye), 0 exceptions.
+376 findings, 46 rules (22 checked by the critic, 12 by a unit test, 12 by eye), 0 exceptions.
 
 ## Kinds of mistake
 
@@ -15,9 +15,9 @@ Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow
 | K5 | 50 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
 | K6 | 9 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
 | K7 | 55 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
-| K8 | 33 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
+| K8 | 34 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
 | K9 | 11 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
-| K10 | 85 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
+| K10 | 94 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
 | K11 | 30 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
 
 ## Rules
@@ -66,6 +66,10 @@ Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow
 | R-hall-order | K1 | critic C37 | fail | In a court castle the kitchen, the pantry, the great hall and the keep block touch in one row along the curtain opposite the gate, the kitchen and the pantry at the end away from the keep. |
 | R-castle-court | K3 | critic C38 | fail | A court castle's open court (the ground inside the curtain no building stands on) is between a quarter and two thirds of the ground inside the curtain. |
 | R-inner-gate-tower | K6 | critic C39 | fail | At a great castle of two wards of comfortable or rich means, the inner gate's passage through the cross wall lies inside a building with a room on the storey above it (the inner gate tower); a poor castle keeps the plain arch. |
+| R-roof-form | K10 | critic C40 | fail | Every roof entry has a form from the known set (gable, hip, leanto, flat) that agrees with its flat mark and its ridge; a building's own roof (a house, inn, barn, stable, shop, mill, chapel or any other) is never flat. |
+| R-stairs-read | K10 | eye  | warn | A flight, a stairwell and a spiral read as steps from straight above in the photograph: treads that touch, a thin nosing each, an even ramp of light from foot to head. |
+| R-piece-shape | K10 | eye  | warn | A piece is drawn in the photograph as what its label says: a stall is a pen, a rack shows its arms, shelves their goods, an empty one stands empty. |
+| R-setting-script | K8 | unit bd-4 | fail | What the painter adds of its own is small and fits the place's kind, means and condition: signs of use where someone lives, signs of neglect where nobody does, on surfaces and floors only, never a piece, door, window or stair. |
 
 ## The painter benchmark
 
@@ -247,3 +251,8 @@ Per case its latest line and the one before it, so a change shows (tools/ledger/
 - L39-4 (K8, accepted): Castle (part 4): the dressWard docstring promises a second garden plot at grand for a big castle; the two-ward branch has one.
 - L39-5 (K8, accepted): Castle (part 4, medium): two comments put the wall stair's foot on the keep's side of the gatehouse; the code puts it on the side away from the keep and the barracks.
 - L39-6 (K8, accepted): Castle (part 4, medium keep castle): the hall range's chamber label (the chamber block at the hall's high end) ends up inside door labels.
+- R41-1 (K10, deferred): What hangs on wall pegs is tiny in the photograph.
+- R41-2 (K10, deferred): The armour stand is small in the photograph.
+- R41-3 (K10, deferred): Halberd heads are faint on a grey stone floor.
+- R41-4 (K8, deferred): A shop's shelves of goods are drawn generic (boxes, bundles, jars).
+- R41-5 (K10, deferred): A rack's goods cast no shadow.

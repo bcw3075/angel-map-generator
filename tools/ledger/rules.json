@@ -887,6 +887,71 @@
    "taught": [
     "L37-1"
    ]
+  },
+  {
+   "id": "R-roof-form",
+   "kind": "K10",
+   "says": "Every roof entry has a form from the known set (gable, hip, leanto, flat) that agrees with its flat mark and its ridge; a building's own roof (a house, inn, barn, stable, shop, mill, chapel or any other) is never flat.",
+   "check": {
+    "by": "critic",
+    "id": "C40"
+   },
+   "params": {
+    "forms": [
+     "gable",
+     "hip",
+     "leanto",
+     "flat"
+    ]
+   },
+   "level": "fail",
+   "stage": "automated",
+   "taught": [
+    "O40-1",
+    "R40-B1-2"
+   ]
+  },
+  {
+   "id": "R-stairs-read",
+   "kind": "K10",
+   "says": "A flight, a stairwell and a spiral read as steps from straight above in the photograph: treads that touch, a thin nosing each, an even ramp of light from foot to head.",
+   "check": {
+    "by": "eye"
+   },
+   "level": "warn",
+   "stage": "seen-once",
+   "taught": [
+    "R40-B1-1",
+    "R40-B1-3"
+   ]
+  },
+  {
+   "id": "R-piece-shape",
+   "kind": "K10",
+   "says": "A piece is drawn in the photograph as what its label says: a stall is a pen, a rack shows its arms, shelves their goods, an empty one stands empty.",
+   "check": {
+    "by": "eye"
+   },
+   "level": "warn",
+   "stage": "seen-once",
+   "taught": [
+    "O40-1",
+    "R40-B1-4"
+   ]
+  },
+  {
+   "id": "R-setting-script",
+   "kind": "K8",
+   "says": "What the painter adds of its own is small and fits the place's kind, means and condition: signs of use where someone lives, signs of neglect where nobody does, on surfaces and floors only, never a piece, door, window or stair.",
+   "check": {
+    "by": "unit",
+    "id": "bd-4"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "taught": [
+    "O40-1"
+   ]
   }
  ]
 }

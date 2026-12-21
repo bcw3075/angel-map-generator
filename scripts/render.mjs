@@ -58,7 +58,7 @@ export function goodsOf(p) {
   const L = String(p.label ?? "").toLowerCase(), found = GOODS.filter(([k, re]) => k.split(" ").includes(p.kind) && re.test(L));
   const state = /wreck|broken/.test(L) ? "wreck" : /\bempty\b|once held|\bbare\b|long gone|nothing left/.test(L) ? "empty" : /spoil|rott|mould|soured|rust|stagnant|cobweb|dust/.test(L) ? "old" : "full";
   return { what: found.sort((a, b) => L.search(a[1]) - L.search(b[1])).map(x => x[2]), state, L,
-    left: state !== "empty" ? 99 : /\b(one|few)\b[^,]*\b(left|still)|rag\b/.test(L) ? (/few/.test(L) ? 2 : 1) : 0 };
+    left: state !== "empty" ? 99 : /\b(one|few)\b.*\b(left|still)|rag\b/.test(L) ? (/few/.test(L) ? 2 : 1) : 0 };
 }
 /** Turns 2D context `g` so u runs along a piece's back and v out from the back to its face (p.face, the side it is used from); returns
     [L, A], its length and depth in pixels. The meshes' `partOf` uses the same frame. */
