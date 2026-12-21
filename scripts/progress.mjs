@@ -19,6 +19,9 @@ export function stageOf(p, now, { old = false } = {}) {
   if (!p?.state) return null;
   if (p.state === "waiting") {
     if (old) return null;
+    /* 0.9.1 (the draft painter): a draft is painted on the owner's PC, not by Google, and never repainted */
+    if (p.draftMode && !p.practice) return { kind: "active", step: "paint", since: p.at, clock: "server", expect: EXPECT.paint,
+      text: `The PC's draft painter is painting ${p.part === "roofsheet" ? "the roof sheet" : p.stairs ? "the stairs close up" : "the map"} (free, a draft; it waits for the PC, then the photograph stands in)` };
     /* 0.4.1: a flight's close-ups (stairs.mjs) */
     /* castles part 3, run 2: the roof sheet every roof of a castle is laid from */
     if (p.part === "roofsheet") return { kind: "active", step: "paint", since: p.at, clock: "server", expect: EXPECT.paint, text: "Google is painting the roof sheet: one plain shingled roof, from which every roof of the castle is laid at no cost" };
@@ -31,6 +34,7 @@ export function stageOf(p, now, { old = false } = {}) {
   if (p.state !== "done") return null;
   /* 0.9.0 (cheaper painting): a painter benchmark's sample is judged, never laid or checked as a build's (bench.mjs) */
   if (p.bench) return { kind: "done", text: p.check ? "A painter benchmark sample, judged." : "A painter benchmark sample came back." };
+  if (p.part === "roofsheet" && p.draftMode && !p.practice) return { kind: "done", text: `The roof sheet is ${p.standIn ? "its unpainted photograph (the PC's draft painter didn't paint it)" : p.reused ? "a stored draft" : "a draft"}; the castle's roofs are laid from it at no cost.` };   /* 0.9.1 */
   if (p.part === "roofsheet") return { kind: "done", text: p.reused ? "The roof sheet came from the store; the castle's roofs are laid from it at no cost." : "The roof sheet is painted; the castle's roofs are laid from it at no cost." };
   /* asks from before 0.1.1 carry no round and are never checked */
   if (p.stairs) {
@@ -54,6 +58,8 @@ export function stageOf(p, now, { old = false } = {}) {
 
 /** Plain words for a finished check (`paint.check`). */
 export function doneWords(c) {
+  /* 0.9.1 (the draft painter): a draft's check says it is a draft (or its stand-in), never repainted */
+  if (c.draft && !c.error) return `${c.standIn ? `A stand-in: the PC's draft painter was ${c.standIn.state ?? "away"}, so the unpainted photograph shows` : `A draft painting (free${c.draft.round != null && typeof c.draft.round !== "object" ? `, round ${c.draft.round}` : ""})`}; never repainted (${c.runs ?? 0} doubtful square(s)).${c.copies ? ` Laid on ${c.copies} matching tower${c.copies > 1 ? "s" : ""} too, at no cost.` : ""}${c.sheetRoofs ? ` ${c.sheetRoofs} roof${c.sheetRoofs > 1 ? "s" : ""} laid from the roof sheet at no cost.` : ""}`;
   /* castles part 3: a tower set's painting is laid on its other towers too, at no cost; they never wait for a painting of their own */
   if (c.copies) return `${doneWords({ ...c, copies: 0 })} Laid on ${c.copies} matching tower${c.copies > 1 ? "s" : ""} too, at no cost.`;
   /* castles part 3, run 2: the level's roofs, laid from the roof sheet */

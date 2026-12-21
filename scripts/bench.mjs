@@ -162,7 +162,7 @@ export function ledgerLine(caseId, samples, { date, build, run, batch = false, l
 /** Whether a judged sample's record earns the build's repaint (paint.mjs `wantsRepaint` on what the record keeps: the pixel check's
     `repaint` and the look's findings by sort, under REPAINT_FOR). Pure. */
 export function recordWantsFix(rec, R = REPAINT_FOR) {
-  if (!rec || rec.failed || rec.way || !Number.isFinite(rec.runs)) return false;
+  if (!rec || rec.failed || rec.way || rec.draft || !Number.isFinite(rec.runs)) return false;   /* 0.9.1: a draft is never fixed */
   const k = rec.look && !rec.look.none ? lookKinds(rec.look) : { added: 0, doubled: 0, moved: 0, missing: 0 };
   return !!((R.squares && rec.repaint) || (R.added && k.added + k.doubled > 0) || (R.moved && k.moved > 0) || (R.missing && k.missing > 0));
 }
@@ -173,7 +173,7 @@ export function fixJobs(results = {}, ways = WAYS) {
   const out = [];
   for (const [id, recs] of Object.entries(results ?? {})) {
     const c = CASES.find(x => x.id === id); if (!c || !Array.isArray(recs)) continue;
-    if (c.flight) { if (recs.some(r => !r.failed && !r.way)) for (const way of ways) out.push({ case: id, of: 1, way, flight: true }); continue; }
+    if (c.flight) { if (recs.some(r => !r.failed && !r.way && !r.draft)) for (const way of ways) out.push({ case: id, of: 1, way, flight: true }); continue; }
     for (const r of recs) if (recordWantsFix(r)) for (const way of ways) out.push({ case: id, of: r.sample ?? 1, way });
   }
   return out;
@@ -300,7 +300,9 @@ const runId = () => new Date().toISOString().slice(0, 19).replace(/[-:]/g, "").r
 /* castles part 3, run 2: `model` paints the run on a painter model chosen for it (each ask's `paintModel`, in its store key); none is the
    bridge's own. Each record keeps it as `asked` beside the answering `model`, and the line too (`ledgerLine`), so pb-gate holds only the
    lines of the bridge's own model */
-export async function run({ cases = CASE_IDS, n = 5, batch = false, model = null, run: id = runId() } = {}) {
+/* 0.9.1 (the draft painter): `draft` paints the run on the PC's free draft painter (never batched, no look), so a round can be compared on
+   the fixed cases for free; each record says `draft: true` and the painter's `round` */
+export async function run({ cases = CASE_IDS, n = 5, batch = false, model = null, draft = false, run: id = runId() } = {}) {
   gm();
   if (RUN && !RUN.finished) throw new Error(`The benchmark run ${RUN.run} is still going (api.bench.status()).`);
   const list = [...new Set(cases)].map(caseOf), k = Math.round(+n);
@@ -313,7 +315,7 @@ export async function run({ cases = CASE_IDS, n = 5, batch = false, model = null
     if (busy?.state === "waiting" && !stale(busy)) throw new Error(`${scene.name} is still being painted; wait for it to finish.`);
     return { c, scene, a: caseAsk(benchPlace(c.brief), c) };
   });
-  RUN = { run: String(id), cases: list.map(c => c.id), n: k, batch: !!batch, ...(model ? { model: String(model) } : {}), total: list.length * k, done: 0, finished: false, waiting: new Map(), started: Date.now(),
+  RUN = { run: String(id), cases: list.map(c => c.id), n: k, batch: !!batch && !draft, ...(model && !draft ? { model: String(model) } : {}), ...(draft ? { draft: true } : {}), total: list.length * k, done: 0, finished: false, waiting: new Map(), started: Date.now(),
     results: Object.fromEntries(list.map(c => [c.id, []])) };
   const R = RUN, byScene = new Map();
   for (const j of jobs) byScene.set(j.scene.id, [...(byScene.get(j.scene.id) ?? []), j]);
@@ -332,13 +334,15 @@ export async function run({ cases = CASE_IDS, n = 5, batch = false, model = null
   return { run: R.run, cases: R.cases, n: k };
 }
 
+/** 0.9.1: a draft run's asks are drafts (never practice, whatever the world's mode); any other run's as before. */
+const benchDraft = R => (R.draft ? { practice: false, draft: true } : {});
 /** One sample of one case: its ask sent, then waited for until it is judged (afterBench) or fails. */
 async function sample(R, { c, scene, a }, i) {
   const bench = { case: c.id, run: R.run }, size = game.settings.get(ID, "paintSize");
   R.waiting.set(scene.id, { case: c.id, sample: i, sceneId: scene.id, since: Date.now() });
   try {
-    if (a.flight) await requestStairs(scene, a.flight, { size, sample: i, bench, batch: R.batch, model: R.model ?? null });
-    else await requestPaint(scene, a.floor, { size, fi: a.fi ?? 0, ...(a.only ? { only: a.only } : {}), sample: i, bench, batch: R.batch, model: R.model ?? null });
+    if (a.flight) await requestStairs(scene, a.flight, { size, sample: i, bench, batch: R.batch, model: R.model ?? null, ...benchDraft(R) });
+    else await requestPaint(scene, a.floor, { size, fi: a.fi ?? 0, ...(a.only ? { only: a.only } : {}), sample: i, bench, batch: R.batch, model: R.model ?? null, ...benchDraft(R) });
     const mine = p => p?.bench?.run === R.run && p.bench.case === c.id && (p.sample ?? 1) === i;
     /* a refusal for the hourly limit is asked again by paint.mjs `offerMore`, with the same bench and sample: waited through */
     const s = await waitFor(scene.id, x => { const p = x.getFlag(ID, "paint"); return mine(p) && ((p.state === "failed" && p.limit !== "hour") || (p.state === "done" && !!p.check)); },
@@ -395,6 +399,8 @@ export async function fixes({ run: id = runId(), from, ways = WAYS, batch = fals
    kept falls back to the setting's size and paid. Review C6: a contain way sends what its plain way sent (the same key), so it waits for
    that answer to reach the store and is answered from it at no cost: plain and contain are judged on the very same draw */
 async function fixSample(R, { c, scene, a, rec, base, of, way }) {
+  /* 0.9.1 (the draft painter): a draft painting is never fixed (fixJobs leaves it out; this is the last guard) */
+  if (base?.draft) throw new Error(`sample ${of} is a draft painting: a draft is never fixed`);
   const bench = { case: c.id, run: R.run, fix: { of, way } }, size = base?.size ?? game.settings.get(ID, "paintSize"), practice = !!base?.practice, batch = R.batch && way !== "mask";
   if (way === "contain") await storeIdle();
   R.waiting.set(scene.id, { case: c.id, of, way, sceneId: scene.id, since: Date.now() });
@@ -425,7 +431,7 @@ async function fixSample(R, { c, scene, a, rec, base, of, way }) {
 
 async function finish(R, err = null) {
   R.finished = true; R.ended = Date.now(); if (err) R.error = String(err.message ?? err);
-  const out = { run: R.run, build: game.modules.get(ID)?.version ?? "", cases: R.cases, n: R.n, batch: R.batch, ...(R.model ? { model: R.model } : {}), ...(R.from ? { from: R.from, ways: R.ways } : {}), started: R.started, ended: R.ended, ...(R.error ? { error: R.error } : {}),
+  const out = { run: R.run, build: game.modules.get(ID)?.version ?? "", cases: R.cases, n: R.n, batch: R.batch, ...(R.model ? { model: R.model } : {}), ...(R.draft ? { draft: true } : {}), ...(R.from ? { from: R.from, ways: R.ways } : {}), started: R.started, ended: R.ended, ...(R.error ? { error: R.error } : {}),
     summary: Object.fromEntries(Object.entries(R.results).map(([k, v]) => [k, summarise(v)])), results: R.results };
   try { R.file = await upload(new Blob([JSON.stringify(out, null, 1)], { type: "application/json" }), `bench-run-${R.run}.json`); }
   catch (e) { console.warn(`${ID} | the benchmark's results`, e); ui.notifications.warn(`Painter benchmark ${R.run}: the results couldn't be uploaded (${e.message}); api.bench.status() still has them on this page.`); }
@@ -436,7 +442,7 @@ async function finish(R, err = null) {
 /** The run on this page: `{ run, done, total, finished, waiting, results }`. */
 export function status() {
   if (!RUN) return { run: null, done: 0, total: 0, finished: true, waiting: [], results: {} };
-  return { run: RUN.run, done: RUN.done, total: RUN.total, finished: RUN.finished, batch: RUN.batch, ...(RUN.model ? { model: RUN.model } : {}), ...(RUN.from ? { from: RUN.from, ways: RUN.ways } : {}), waiting: [...RUN.waiting.values()], results: RUN.results, ...(RUN.file ? { file: RUN.file } : {}), ...(RUN.error ? { error: RUN.error } : {}) };
+  return { run: RUN.run, done: RUN.done, total: RUN.total, finished: RUN.finished, batch: RUN.batch, ...(RUN.model ? { model: RUN.model } : {}), ...(RUN.draft ? { draft: true } : {}), ...(RUN.from ? { from: RUN.from, ways: RUN.ways } : {}), waiting: [...RUN.waiting.values()], results: RUN.results, ...(RUN.file ? { file: RUN.file } : {}), ...(RUN.error ? { error: RUN.error } : {}) };
 }
 /** A run's results by case: this page's run, or one uploaded earlier (`bench-run-<run>.json` in the module's world folder). */
 async function resultsOf(id = null) {
@@ -473,6 +479,7 @@ export async function afterBench(scene) {
   judging.add(k);
   try {
     let rec = { case: p.bench.case, run: p.bench.run, sample: p.sample ?? 1, seq: p.seq, key: p.key ?? null, path: p.path, src: plain(p.src), promptHash: p.words ?? null, ...(p.practice ? { practice: true } : {}),
+      ...(p.draftMode && !p.practice ? { draft: true, round: p.draft?.round ?? null, ...(p.standIn ? { standIn: p.standIn } : {}) } : {}),   /* 0.9.1 (the draft painter) */
       model: p.model ?? "", ...(p.paintModel ? { asked: String(p.paintModel) } : {}), size: p.size ?? "1K", cost: +p.cost || 0, lookCost: +p.look?.cost || 0, reused: !!p.reused, seconds: +p.seconds || 0, batch: !!p.batch && !p.mask, ...(p.reused ? { firstCost: +p.reused.cost || 0 } : {}),
       /* 0.9.0 (slice C): a fix case's way, the first painting it fixes, its rectangles and its raw answer */
       ...(p.bench.fix ? { way: p.bench.fix.way, of: p.bench.fix.of, ...(p.contain ? { rects: p.contain.rects } : {}), ...(p.mask ? { mask: true } : {}), ...(p.raw ? { raw: p.raw } : {}), ...(p.contained?.error ? { containError: p.contained.error } : {}),
@@ -486,7 +493,7 @@ export async function afterBench(scene) {
         /* review C7: a fix case's sheet also measured as it came back (`spillRaw`), since a contained one's spill is next to nothing by
            construction; a plain one's raw is the sheet itself */
         if (p.bench.fix) { const sr = p.raw ? await sheetSpill({ ...p, path: p.raw }, flight) : sp; rec.spillRaw = { worst: sr.worst, limit: SPILL.limit, over: sr.worst > SPILL.limit }; }
-      } else if (p.round != null && p.part !== "surround" && p.look) {
+      } else if (p.round != null && p.part !== "surround" && (p.look || p.wouldLook)) {   /* 0.9.1: a draft carries no look; `wouldLook` marks the asks a paid one looks at */
         const v = paintView(st, p); if (!v) throw new Error("the scene has no such floor");
         const { px } = await loadCropped(p.path, v.place, v.pad), { j, lk: raw, looked, major: rawMajor, none } = judgeBoth(v.place, v.floor, px, p, v.pad);
         /* 0.9.0 (slice C, review C2): a contained fix's look, as afterPaint takes it (mask.mjs `lookOfHeld`) */

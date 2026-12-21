@@ -44,6 +44,9 @@ import { WAYS, MASK_MODEL, GROW, SHEET_MARGIN, clampRects, rectsOfSpots, rectsOf
 import { REPAINT_FOR, wantsRepaint, repaintKinds, fixOf, keepsFirst, afterPaint, noticePaint } from "../../scripts/paint.mjs";
 import { afterStairs } from "../../scripts/stairs.mjs";
 import { askKey, maskFields } from "../../scripts/store.mjs";
+import { draftFacts, draftFloor, DRAFT_FLOORS } from "../../scripts/frame.mjs";
+import { answer as paintAnswer, draftResult } from "../../scripts/paint.mjs";
+import { DRAFT_MODEL, storeKind, draftKey, draftStorable, sendAsk, askFacts, staleAfter, draftSeenSet, draftSeenNow, draftSeenOf, draftChanged, draftWords, storeIdle, tallyOf } from "../../scripts/store.mjs";
 import { fixJobs, recordWantsFix, fixNumbers, fixSummary, fixWords } from "../../scripts/bench.mjs";
 
 let n = 0; const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null; const t = (name, f) => { if (ONLY && !ONLY.test(name)) return; try { f(); n++; } catch (e) { console.error(`FAIL: ${name}`); throw e; } };
@@ -3257,7 +3260,7 @@ await ta("rs-8 (castles part 3, run 2) a painter model chosen for an ask: no key
   } finally { globalThis.game = was; }
   /* requestStairs passes it to the one sender (read from the code: the sheet is cut on a canvas the unit tests have no browser for) */
   const stairsSrc = readFileSync(new URL("stairs.mjs", dir), "utf8");
-  assert.match(stairsSrc, /bench = null, way = "plain", model = null \} = \{\}\) \{/); assert.match(stairsSrc, /return sendAsk\(scene, ask, \{ fresh, sample, practice, batch, bench, way, model \}\);/);
+  assert.match(stairsSrc, /bench = null, way = "plain", model = null \} = \{\}\) \{/); assert.match(stairsSrc, /return sendAsk\(scene, ask, \{ fresh, sample, practice, draft, batch, bench, way, model \}\);/);   /* (0.9.1: the third mode, draft, in the list) */
 });
 await ta("pb-9 (castles part 3, run 2) a benchmark run on a chosen painter model: each sample and its line say so (`asked`), ledger.py takes the field, and pb-gate holds only the lines of the bridge's own model", async () => {
   const rec = (i, x = {}) => ({ case: "crypt", run: "r", sample: i, promptHash: "0123456789abcdef", model: "gemini-nano-banana-3", asked: "gemini-nano-banana-3", cost: 0.03, lookCost: 0.01, reused: false, runs: 2, repaint: false, look: { major: 0 }, ...x });
@@ -3269,7 +3272,7 @@ await ta("pb-9 (castles part 3, run 2) a benchmark run on a chosen painter model
   /* pb-gate's filter, as the test above applies it */
   const gateSrc = readFileSync(new URL(import.meta.url), "utf8"); assert.match(gateSrc, /lines\.filter\(l => l\.case === id && !l\.way && !l\.asked\)/);
   const benchSrc = readFileSync(new URL("bench.mjs", dir), "utf8");
-  assert.match(benchSrc, /requestPaint\(scene, a\.floor, \{ size, fi: a\.fi \?\? 0, \.\.\.\(a\.only \? \{ only: a\.only \} : \{\}\), sample: i, bench, batch: R\.batch, model: R\.model \?\? null \}\)/, "the run's model on each ask");
+  assert.match(benchSrc, /requestPaint\(scene, a\.floor, \{ size, fi: a\.fi \?\? 0, \.\.\.\(a\.only \? \{ only: a\.only \} : \{\}\), sample: i, bench, batch: R\.batch, model: R\.model \?\? null, \.\.\.benchDraft\(R\) \}\)/, "the run's model on each ask");   /* (0.9.1: and the third mode, draft) */
   assert.match(benchSrc, /\.\.\.\(p\.paintModel \? \{ asked: String\(p\.paintModel\) \} : \{\}\)/, "each sample's record keeps the asked model");
 });
 await ta("cs-39 (castles part 3, run 2) the roof sheet's photograph (its swatch place) and words are the same for every castle of the same means and condition, whatever its seed, layout or size (one key through the real key code, a fake photograph of the swatch's bytes): one sheet a condition look, shingles at every means", async () => {
@@ -3462,5 +3465,239 @@ await ta("fr-8 (castles part 3, run 4, review R4-4) joinFrame really draws the c
       assert.ok(ground.ops.some(q => q.op === "drawImage" && q.a[0] === L), "the cut layer laid on the ground");
     }
   } finally { Object.assign(globalThis, { document: was.d, Image: was.i, foundry: was.f, game: was.g }); }
+});
+/* ---------- 0.9.1 (the draft painter): the third mode, a free painter on the owner's PC through the bridge (draft.md) ---------- */
+await ta("dr-u1 draftFacts over the fixed sample places: a smithy, a farm, a crypt, a fort, an inn roof, a stairs sheet", async () => {
+  const facts = id => { const { place, a } = benchAsks(id), f = place.floors.find(x => x.id === (a.floor ?? "ground")), R = a.fi != null ? framesOf(place, f)[a.fi] : null;
+    return { place, f, x: draftFacts(place, f, { part: a.only ?? (R ? "frame" : null), flight: a.flight ?? null, frame: R }) }; };
+  /* the smithy's floor is planks, stone and earth with none at 60%: mixed, so neither walls nor floor (they go together or not at all) */
+  assert.deepEqual(facts("smithy-ground").x, { setting: "indoor" });
+  assert.equal(draftFloor(benchAsks("smithy-ground").place.floors[0].rooms), null);
+  assert.deepEqual(facts("farm-ground").x, { setting: "yard" }, "the ground round a site's buildings");
+  assert.deepEqual(facts("crypt").x, { setting: "under", walls: "stone", floor: "stone" });
+  assert.deepEqual(facts("fort-keep").x, { setting: "indoor", walls: "stone", floor: "stone" });
+  assert.deepEqual(facts("fort-stable").x, { setting: "indoor", walls: "stone", floor: "dirt" }, "a castle's stable: stone walls, an earth floor");
+  assert.deepEqual(facts("fort-guardroom").x, { setting: "indoor", walls: "stone", floor: "wood" });
+  assert.deepEqual(facts("inn-roof").x, { setting: "roof" });
+  assert.deepEqual(facts("house-stairs").x, { setting: "indoor", stairs: true, walls: "timber", floor: "wood" });
+  assert.deepEqual(facts("house-upper").x, { setting: "indoor", walls: "timber", floor: "wood" });
+  /* the roof sheet, a cellar, a floor of open roof tops, the farm's barn by itself (its words say timber) */
+  const fort = benchAsks("fort-keep").place, farm = benchAsks("farm-ground").place;
+  assert.deepEqual(draftFacts(fort, "ground", { part: "roofsheet" }), { setting: "roof" });
+  assert.deepEqual(draftFacts(fort, "cellar"), { setting: "under", walls: "stone", floor: "stone" });
+  assert.deepEqual(draftFacts(fort, "fourth"), { setting: "roof" }, "the keep's open roof");
+  const barn = framesOf(farm, farm.floors[0]).find(R => R.bld === "barn");
+  assert.deepEqual(draftFacts(farm, farm.floors[0], { part: "frame", frame: barn }), { setting: "indoor", walls: "timber", floor: "dirt" });
+  assert.deepEqual(draftFacts(farm, { id: "x", outside: "yard", rooms: [] }), { setting: "yard" }, "no building floor in it");
+  /* every answer is only the fields the bridge passes, each a short word, walls and floor together or neither */
+  for (const id of CASE_IDS) { const { x } = facts(id);
+    assert.ok(Object.keys(x).every(k => ["setting", "walls", "floor", "stairs"].includes(k)), id); assert.ok(["indoor", "roof", "yard", "under"].includes(x.setting), id);
+    assert.equal("walls" in x, "floor" in x, `${id}: walls and floor together`); if (x.walls) assert.ok(["stone", "timber"].includes(x.walls) && ["stone", "wood", "dirt"].includes(x.floor), id); }
+  assert.deepEqual([DRAFT_FLOORS.planks, DRAFT_FLOORS.boards, DRAFT_FLOORS.flagstones, DRAFT_FLOORS.cobbles, DRAFT_FLOORS.tiles, DRAFT_FLOORS.earth, DRAFT_FLOORS.straw, DRAFT_FLOORS.walltop], ["wood", "wood", "stone", "stone", "stone", "dirt", "dirt", undefined]);
+});
+await ta("dr-u2 the store keys: paid and practice keys as before, a draft's another, by round; its sidecar's name; only a draft painted by its key's round is stored", async () => {
+  const base = { bytes: new Uint8Array([1, 2, 3, 4]), prompt: "paint it", look: "count it", aspect: "4:3", size: "1K", attempt: 1, sample: 1, practice: false };
+  assert.equal(await keyOf(base), "5c78ffdd9731c220a78522d52b7d26d9ed9365701c786174500b1f0344e8961e", "the paid key pinned before");
+  assert.equal(await keyOf({ ...base, attempt: 2, sample: 3, practice: true, size: "2K" }), "0d281c3841135463dd5284c0cf8fcaecebb9d925dab5ae3e5ea582cf8f295d28", "the practice key pinned before");
+  assert.equal(await keyOf({ ...base, draft: null }), await keyOf(base));
+  const d7 = await keyOf({ ...base, draft: "7" }), d8 = await keyOf({ ...base, draft: "8" }), d0 = await keyOf({ ...base, draft: "" });
+  assert.equal(new Set([await keyOf(base), await keyOf({ ...base, practice: true }), d7, d8, d0]).size, 5, "paid, practice and each round its own key");
+  assert.equal(await keyOf({ ...base, practice: true, draft: "7" }), await keyOf({ ...base, practice: true }), "practice wins");
+  assert.equal(storeName("k", false), "store-k.json"); assert.equal(storeName("k", true), "store-practice-k.json"); assert.equal(storeName("k", "draft"), "store-draft-k.json");
+  assert.deepEqual([storeKind({}), storeKind({ practice: true }), storeKind({ draftMode: true }), storeKind({ draftMode: true, practice: true })], [false, true, "draft", true]);
+  assert.equal(draftKey({ draftMode: true, draftRound: 7 }), "7"); assert.equal(draftKey({ draftMode: true }), ""); assert.equal(draftKey({}), null); assert.equal(draftKey({ draftMode: true, practice: true }), null);
+  let got = null; const k = "a".repeat(64), dir = "worlds/w/angel-map-generator/";
+  await storePut(entryOf({ key: k, draftMode: true, draft: { round: 7 }, path: `${dir}a.png`, src: `${dir}p.jpg`, model: "local-klein" }, 5), async (blob, name) => { got = { name, body: JSON.parse(await blob.text()) }; return name; });
+  assert.equal(got.name, `store-draft-${k}.json`); assert.equal(got.body.draft, true); assert.equal(got.body.round, 7); assert.equal(got.body.practice, false);
+  assert.equal("draft" in entryOf({ key: k, path: "p" }), false, "a paid entry as before");
+  assert.ok(draftStorable({}) && draftStorable({ practice: true }), "any other ask as before");
+  assert.ok(draftStorable({ draftMode: true, draftRound: 7, draft: { round: 7 } }) && draftStorable({ draftMode: true, draftRound: "r7", draft: { round: "r7" } }));
+  assert.ok(!draftStorable({ draftMode: true, draftRound: 7, draft: { round: 8 } }), "painted by another round than its key's");
+  assert.ok(!draftStorable({ draftMode: true, draftRound: null, draft: { round: 7 } }) && !draftStorable({ draftMode: true, draftRound: 7, draft: { round: { again: true } } }));
+  assert.ok(!draftStorable({ draftMode: true, draftRound: 7, draft: { round: 7 }, standIn: { why: "x", state: "away" } }), "a stand-in is never stored");
+  /* the mode rides the chain only when set; practice wins; the tally and the world's paid counts */
+  assert.deepEqual(modeOf({ draftMode: true }), { fresh: false, sample: 1, practice: false, batch: false, bench: null, draft: true });
+  assert.deepEqual(modeOf({ draftMode: true, practice: true }), modeOf({ practice: true })); assert.deepEqual(modeFields({ draft: true }), { draftMode: true }); assert.deepEqual(modeFields({ draft: true, practice: true }), { practice: true });
+  assert.equal(retryArgs({ floor: "ground", draftMode: true, seq: 1 }).opts.draft, true); assert.equal(retryArgs({ stairs: "s", draftMode: true }).opts.draft, true); assert.equal(retryArgs({ floor: "ground" }).opts.draft, undefined);
+  let tl = tallyAdd(null, { draftMode: true, draft: { round: 7 } }); tl = tallyAdd(tl, { draftMode: true, standIn: { state: "busy" } }); tl = tallyAdd(tl, { draftMode: true, reused: { cost: 0 } });
+  assert.deepEqual(tl, { paid: 0, reused: 1, practice: 0, looks: 0, dollars: 0, draft: 1, draftRound: 7, standIn: 1, standInState: "busy" });
+  assert.equal(tallyWords(tl), "paid 0, reused 1, 1 draft painting (free, round 7), 1 stand-in (the unpainted photograph: the PC's draft painter was busy), about $0.00");
+  assert.deepEqual(statsAdd(null, { draftMode: true, look: "count", round: 1 }), STATS0, "a draft is in no rate");
+  assert.equal(stageOf({ state: "waiting", draftMode: true, at: 0 }, { server: 0, local: 0 }).text.startsWith("The PC's draft painter is painting the map"), true);
+  assert.match(doneWords({ draft: { round: 7 }, runs: 2 }), /^A draft painting \(free, round 7\); never repainted/);
+});
+await ta("dr-u3 sendAsk shapes a draft ask: the PC painter's model, the facts, the round seen, no look, no batch, no mask; never a repaint; practice wins; a paid chain is never a draft", async () => {
+  const sm = benchAsks("smithy-ground").place, pad = padTo(sm), st = { model: sm, floors: { ground: { photo: "p.jpg", pad } } };
+  let ask = null, writes = 0; const scene = { id: "S", getFlag: (_, k) => (k === "place" ? st : null), update: async u => { writes++; ask = u["flags.angel-map-generator.paint"]; } };
+  const was = globalThis.game, wf = globalThis.fetch, wfo = globalThis.foundry, ww = console.warn;
+  let mode = "draft";
+  globalThis.game = { settings: { get: (m, k) => ({ paintMode: mode, draftSeen: { state: "ready", round: 7, at: "2026-12-20T10:00:00Z" }, draftWaitS: 900 })[k] ?? null }, time: { serverTime: 1 }, world: { lastPlayed: "L", id: "w" }, user: { id: "u" } };
+  globalThis.fetch = async () => { throw new Error("offline"); }; globalThis.foundry = { data: { operators: { ForcedReplacement: { create: v => v } } } }; console.warn = () => {};
+  try {
+    await requestPaint(scene, "ground", { batch: true, way: "contain", model: "gemini-nano-banana-3" });
+    assert.equal(ask.draftMode, true); assert.equal(ask.paintModel, DRAFT_MODEL); assert.equal(DRAFT_MODEL, "local-klein");
+    assert.deepEqual(ask.draft, draftFacts(sm, sm.floors[0])); assert.equal(ask.draftRound, 7); assert.equal(ask.draftWaitS, 900);
+    for (const k of ["look", "lookSrc", "batch", "mask", "contain", "maskModel", "practice"]) assert.equal(ask[k], undefined, k);
+    assert.equal(ask.way, undefined, "a draft is asked plain"); assert.equal(ask.wouldLook, true, "a paid ask would have looked");
+    assert.equal(staleAfter(ask), (900 + 300) * 1e3, "it may wait as long as the world lets it, and five minutes more");
+    await assert.rejects(requestPaint(scene, "ground", { round: 2, fix: { src: "first.jpg", spots: [], missing: [] } }), /A draft is a first painting only/);
+    await assert.rejects(sendAsk(scene, { floor: "ground", seq: 9, src: "s.jpg", prompt: "p", attempt: 2, stairs: "s" }, { draft: true }), /first painting only/, "never a second try");
+    /* practice wins; a chain that says practice: false and nothing of draft is paid, whatever the setting */
+    const wu = globalThis.ui; globalThis.ui = { notifications: { warn: () => {}, info: () => {} } };
+    try { await requestPaint(scene, "ground", { practice: true, draft: true }); await new Promise(r => setTimeout(r, 50)); } finally { globalThis.ui = wu; }   /* (practice answers itself on the next turn: let it, on the fakes) */
+    assert.equal(ask.practice, true); assert.equal(ask.draftMode, undefined); assert.equal(ask.draft, undefined); assert.ok(ask.look);
+    await requestPaint(scene, "ground", { practice: false }); assert.equal(ask.draftMode, undefined); assert.ok(ask.look, "a paid chain's ask"); assert.equal(ask.paintModel, undefined);
+    mode = "paid"; await requestPaint(scene, "ground", {}); assert.equal(ask.draftMode, undefined); assert.ok(ask.look);
+    await requestPaint(scene, "ground", { draft: true, practice: false }); assert.equal(ask.draftMode, true, "a chain carrying draft");
+    /* a stairs sheet's facts, a frame's, the roof sheet's */
+    const h = benchAsks("house-stairs").place, hst = { model: h, floors: Object.fromEntries(h.floors.map(f => [f.id, { photo: "p.jpg", pad: padTo(h) }])) };
+    assert.deepEqual(askFacts({ getFlag: (_, k) => (k === "place" ? hst : null) }, { floor: "ground", stairs: "stair-upper" }), { setting: "indoor", stairs: true, walls: "timber", floor: "wood" });
+    assert.deepEqual(askFacts({ getFlag: (_, k) => (k === "place" ? hst : null) }, { floor: "upper", part: "roofsheet" }), { setting: "roof" });
+  } finally { globalThis.game = was; globalThis.fetch = wf; globalThis.foundry = wfo; console.warn = ww; }
+});
+t("dr-u4 pending hands the bridge a draft ask's facts, its model and its wait; never a look, a batch or a mask; paid and practice asks as before", () => {
+  const ask = (seq, x = {}) => ({ state: "waiting", seq, at: 1000 + seq, launch: "L", src: `s${seq}`, prompt: "p", ...x });
+  const scene = (id, p) => ({ id, getFlag: (_, f) => (f === "paint" ? p : null) });
+  const was = globalThis.game;
+  let seen = { state: "away" };
+  globalThis.game = { world: { id: "w", lastPlayed: "L" }, time: { serverTime: 5000 }, settings: { get: (m, k) => (k === "draftSeen" ? seen : ({})) },
+    scenes: { contents: [scene("a", ask(1, { draftMode: true, paintModel: DRAFT_MODEL, draft: { setting: "indoor", walls: "stone", floor: "wood" }, draftRound: 7, draftWaitS: 900, look: "stray", batch: true, mask: "m.png" })), scene("b", ask(2, { draftMode: true, draft: { setting: "yard" } })), scene("c", ask(3, { look: "count", lookSrc: "s3" })), scene("d", ask(4, { practice: true, draftMode: true }))] } };
+  try {
+    const a = pending(["x|0"], { kinds: ["paint", "look"] });
+    assert.equal(a.sceneId, "a"); assert.deepEqual(a.draft, { setting: "indoor", walls: "stone", floor: "wood" }); assert.equal(a.model, "local-klein"); assert.equal(a.draftWaitS, 900);
+    for (const k of ["look", "lookSrc", "batch", "mask"]) assert.equal(k in a, false, k);
+    const b = pending(["a|1"]); assert.equal(b.sceneId, "b"); assert.equal(b.model, "local-klein"); assert.equal("draftWaitS" in b, false, "the bridge's own wait");
+    const c = pending(["a|1", "b|2"]); assert.equal(c.sceneId, "c"); assert.equal("draft" in c, false); assert.equal(c.look, "count"); assert.equal("model" in c, false, "a paid ask as before");
+    assert.equal(pending(["a|1", "b|2", "c|3"]), null, "a practice ask is never the bridge's, draft or not");
+    /* no bridge that paints drafts has ever said how the PC's painter stands: an older bridge would paint a draft on the paid painter, so none is handed out */
+    seen = {}; assert.equal(pending().sceneId, "c", "drafts withheld, a paid ask as before"); assert.equal(pending(["c|3"]), null);
+  } finally { globalThis.game = was; }
+});
+await ta("dr-u5 seen() keeps the PC painter's state only when its state or round changed; its words", async () => {
+  const was = globalThis.game; let kept = {}, sets = 0;
+  globalThis.game = { user: { isGM: true }, settings: { get: (m, k) => (k === "draftSeen" ? kept : null), set: async (m, k, v) => { sets++; kept = v; } } };
+  try {
+    assert.equal(draftWords(draftSeenNow()), "not seen yet");
+    assert.equal((await draftSeenSet({ state: "ready", round: 7, at: "2026-12-20T10:00:00Z" })).written, true); assert.deepEqual(kept, { state: "ready", round: 7, at: "2026-12-20T10:00:00Z" });
+    assert.equal((await draftSeenSet({ state: "ready", round: 7, at: "2026-12-20T10:01:00Z" })).written, false, "the same state a minute later"); assert.equal(sets, 1); assert.equal(kept.at, "2026-12-20T10:00:00Z");
+    assert.equal((await draftSeenSet({ state: "ready", round: 8, at: "2026-12-20T10:02:00Z" })).written, true, "a new round"); assert.equal((await draftSeenSet({ state: "busy", round: 8, at: "2026-12-20T10:03:00Z" })).written, true, "a new state"); assert.equal(sets, 3);
+    assert.equal(draftWords(kept), "busy"); assert.equal(draftWords({ state: "ready", round: 7 }), "ready (round 7)"); assert.equal(draftWords({ state: "paused" }), "paused"); assert.equal(draftWords({ state: "away", round: 3 }), "away");
+    await assert.rejects(draftSeenSet({ state: "asleep" }), /one of ready, busy, paused, away/); await assert.rejects(draftSeenSet(null), /one of/);
+    assert.deepEqual(draftSeenOf({ state: "ready", round: { x: 1 }, at: "nonsense", extra: 1 }), { state: "ready", round: null, at: null });
+    assert.ok(!draftChanged({ state: "ready", round: 7 }, { state: "ready", round: "7" }), "a round said as a number or a string is the same round");
+    globalThis.game.user.isGM = false; await assert.rejects(draftSeenSet({ state: "away", round: 8 }), /Only a GM page/); assert.equal((await draftSeenSet({ state: "busy", round: 8 })).written, false, "nothing to write needs no GM");
+  } finally { globalThis.game = was; }
+});
+/* a whole build walked in Node, as pa-7 walks a castle, with the bridge's draft painter faked on the same page: it reads pending() and
+   answers each ask through answer() by `policy`. The fake canvas reads every picture light with a dark block in its top-left corner, so the
+   pixel check finds doubtful squares and a checked painting earns a repaint (the practice control below proves it does) */
+async function draftWalk(brief, { mode = "draft", policy = () => null, seen = { state: "ready", round: 7 } } = {}) {
+  const keep = { game: globalThis.game, ui: globalThis.ui, foundry: globalThis.foundry, fetch: globalThis.fetch, Image: globalThis.Image, document: globalThis.document, warn: console.warn, info: console.info, error: console.error };
+  const W = "worlds/w/angel-map-generator", files = new Map(), asks = [], notes = [], handed = [], answered = [];
+  class Del {} class Rep { constructor(v) { this.v = v; } }
+  const plainObj = v => v && typeof v === "object" && !Array.isArray(v);
+  const merge = (a, b) => { for (const [k, v] of Object.entries(b)) { if (plainObj(v) && plainObj(a[k])) merge(a[k], v); else a[k] = v === undefined ? v : JSON.parse(JSON.stringify(v)); } };
+  const setPath = (o, path, v) => { const ks = path.split("."); let c = o; for (const k of ks.slice(0, -1)) c = plainObj(c[k]) ? c[k] : (c[k] = {});
+    const last = ks.at(-1); if (v instanceof Del) delete c[last]; else if (v instanceof Rep) c[last] = JSON.parse(JSON.stringify(v.v)); else if (plainObj(v) && plainObj(c[last])) merge(c[last], v); else c[last] = v === undefined ? v : JSON.parse(JSON.stringify(v)); };
+  const any = new Proxy(function () {}, { get: () => any, apply: () => any });
+  const canvas = () => { const c = { width: 1, height: 1, toBlob: cb => cb(new Blob([new Uint8Array(8)], { type: "image/jpeg" })), toDataURL: () => "data:," }, o = {};
+    const g = new Proxy(o, { get: (t, k) => k === "getImageData" ? (x, y, w, h) => { const ww = Math.max(1, Math.round(w)), hh = Math.max(1, Math.round(h)), d = new Uint8ClampedArray(ww * hh * 4);
+      for (let j = 0; j < hh; j++) for (let i = 0; i < ww; i++) { const q = (j * ww + i) * 4, v = i < ww * 0.3 && j < hh * 0.3 ? 20 : 200; d[q] = d[q + 1] = d[q + 2] = v; d[q + 3] = 255; }
+      return { width: ww, height: hh, data: d }; } : k === "canvas" ? c : k in t ? t[k] : any, set: (t, k, v) => { t[k] = v; return true; } });
+    c.getContext = () => g; return c; };
+  let scene = null, stats = null, last = Date.now(), n = 0;
+  try {
+    globalThis.document = { createElement: () => canvas() };
+    globalThis.Image = class { constructor() { this.width = this.naturalWidth = 320; this.height = this.naturalHeight = 256; } set src(v) { this._src = v; setTimeout(() => this.onload?.(), 0); } get src() { return this._src; } decode() { return Promise.resolve(); } };
+    globalThis.fetch = async (url, o = {}) => { const b = files.get(String(url).split("?")[0]); return b ? { ok: true, status: 200, arrayBuffer: async () => b.slice().buffer, json: async () => JSON.parse(new TextDecoder().decode(b)) } : { ok: false, status: 404 }; };
+    globalThis.foundry = { data: { operators: { ForcedReplacement: { create: v => new Rep(v) }, ForcedDeletion: { create: () => new Del() } } }, utils: { escapeHTML: x => x },
+      applications: { apps: { FilePicker: { implementation: { createDirectory: async () => {}, upload: async (src, dir, file) => { const path = `${dir}/${file.name}`; files.set(path, new Uint8Array(await file.arrayBuffer())); return { path }; } } } } } };
+    globalThis.game = { user: { id: "gm", isGM: true }, users: { activeGM: { isSelf: true } }, scenes: { get: id => (id === "S" ? scene : undefined), get contents() { return [scene]; } }, world: { id: "w", lastPlayed: "L" }, time: { get serverTime() { return Date.now(); } },
+      settings: { get: (m, k) => ({ paintMode: mode, paintFix: "contain", paintStats: stats, draftSeen: seen, draftWaitS: 0, paintGrant: {} })[k] ?? null, set: async (m, k, v) => { if (k === "paintStats") stats = v; } } };
+    globalThis.ui = { notifications: { info: m => notes.push(m), warn: m => notes.push(`WARN ${m}`), error: m => notes.push(`ERROR ${m}`) } };
+    console.warn = console.info = () => {}; console.error = (...a) => notes.push(`CONSOLE ${a.map(String).join(" ")}`);
+    const p = placeFromBrief(brief), up = floorsUp(p), rev = Date.now().toString(36);
+    const put = (path, data) => { files.set(path, new TextEncoder().encode(typeof data === "string" ? data : JSON.stringify(data))); return path; };
+    const levels = new Map(up.map(f => [`L-${f.id}`, { id: `L-${f.id}`, background: { src: "" }, toObject() { return { background: { ...this.background } }; }, async update(u) { Object.assign(this.background, u.background ?? {}); } }]));
+    const floors = {};
+    for (const f of up) {
+      floors[f.id] = { photo: put(`${W}/S-${f.id}-model.jpg`, { f: f.id, place: p.name }), mapPhoto: `${W}/S-${f.id}-model.jpg`, painted: null, pad: padTo(p), level: `L-${f.id}` };
+      if (forPainter(f) !== f) floors[f.id].paintPhoto = put(`${W}/S-${f.id}-nostairs.jpg`, { f: f.id, bare: true });
+      const Rs = framesOf(p, f); if (!Rs.length) continue;
+      const list = Rs.map((R, i) => { const v = framed(p, forPainter(f), R); return { R, photo: put(`${W}/S-${f.id}-frame-${i}.jpg`, v), pad: padTo(v.place) }; });
+      floors[f.id].frame = { ...list[0], list, around: put(`${W}/S-${f.id}-around.jpg`, yardOnly(f, Rs)), aroundPad: padTo(p) };
+    }
+    /* the bridge's draft painter on this page: the oldest ask it may take, answered by the policy (null: never answered) */
+    const bridge = () => { const q = pending(handed.map(h => `${h.sceneId}|${h.seq}`), { kinds: ["paint", "look"] }); if (!q) return; handed.push(q);
+      const r = policy(q, n++); if (!r) return; const res = r.path === true ? { ...r, path: put(`${W}/S-painted-${q.seq}-${n}.jpg`, { painted: q.seq }) } : r;
+      answered.push(res); paintAnswer(q.sceneId, q.seq, res).catch(e => notes.push(`CONSOLE answer ${e.message}`)); };
+    scene = { id: "S", name: "the walked place", flags: { "angel-map-generator": { place: { schema: p.schema, model: p, rev, floors } } }, levels: { get: id => levels.get(id), contents: [...levels.values()] },
+      walls: [], dimensions: { sceneWidth: p.cols * 100, sceneHeight: p.rows * 100, sceneX: 0, sceneY: 0 },
+      async updateEmbeddedDocuments(type, ups) { if (type === "Level") for (const u of ups) await levels.get(u._id)?.update(u); return ups; },
+      getFlag(scope, k) { return this.flags[scope]?.[k]; },
+      async update(u) { const changed = {}; last = Date.now();
+        for (const [k, v] of Object.entries(u)) { setPath(this, k, v); setPath(changed, k, v instanceof Rep ? v.v : v instanceof Del ? null : v); }
+        const a = u["flags.angel-map-generator.paint"]; if (a instanceof Rep) asks.push(JSON.parse(JSON.stringify(a.v)));
+        setTimeout(() => { noticePaint(this, changed); if (a instanceof Rep) bridge(); }, 0); return this; } };
+    const order = ["ground", ...up.map(f => f.id).filter(id => id !== "ground")], m = mode === "draft" ? { draft: true } : mode === "practice" ? { practice: true } : {};
+    if (order.length > 1) await scene.update({ "flags.angel-map-generator.queue": { floors: order.slice(1), stairs: (p.stairs ?? []).filter(s => !s.spiral).map(s => s.id), size: "1K", by: "gm", rev, ...modeFields(m) } });
+    await requestPaint(scene, "ground", { size: "1K", queue: order.length > 1 ? rev : null, ...m });
+    const t0 = Date.now(); while (Date.now() - last < 3000 && Date.now() - t0 < 240e3) await new Promise(r => setTimeout(r, 100));
+    await storeIdle(); await tallyOf(scene); await new Promise(r => setTimeout(r, 200));
+    return { p, up, asks, notes, handed, answered, files, scene, st: scene.getFlag("angel-map-generator", "place"), now: scene.getFlag("angel-map-generator", "paint"), queue: scene.getFlag("angel-map-generator", "queue"), levels };
+  } finally { Object.assign(globalThis, { game: keep.game, ui: keep.ui, foundry: keep.foundry, fetch: keep.fetch, Image: keep.Image, document: keep.document }); console.warn = keep.warn; console.info = keep.info; console.error = keep.error; }
+}
+const HOUSE_BRIEF = { kind: "house", size: "small", means: "humble", condition: "kept", seed: 1, upper: 1 };
+await ta("dr-u6 a draft build of a house with stairs, the PC's painter ready: every ask is a draft the bridge paints (no look, no batch, no mask), nothing is repainted or asked again although the check finds doubtful squares, the stairs are laid, the paintings are stored by round, and the tally counts drafts", async () => {
+  /* the control: the same walk in practice, where the bright corner earns repaints, so the draft walk's none is the gate's doing */
+  const ctl = await draftWalk(HOUSE_BRIEF, { mode: "practice" });
+  assert.ok(ctl.asks.some(a => (a.round ?? 1) >= 2), `the practice control repaints: ${ctl.asks.map(a => `${a.floor}/${a.part ?? ""}/${a.round ?? ""}`).join(" ")}; ${ctl.notes.filter(x => /WARN|ERROR|CONSOLE/.test(x)).slice(0, 3).join(" / ")}`);
+  const w = await draftWalk(HOUSE_BRIEF, { policy: q => ({ path: true, model: "local-klein", cost: 0, costFrom: "draft", seconds: 3, draft: { round: 7 },
+    look: { text: '{"rooms":[]}', model: "x", cost: 0.01 } }) });   /* a look sent back anyway is dropped */
+  const bad = w.notes.filter(x => /^ERROR|CONSOLE/.test(x)); assert.deepEqual(bad, [], "no error");
+  assert.equal(w.queue, undefined, "the queue walked to its end"); assert.equal(w.now.state, "done");
+  for (const f of w.up) assert.ok(w.st.floors[f.id].painted && w.levels.get(`L-${f.id}`).background.src, `the ${f.id} is painted and shown`);
+  assert.ok(w.asks.length >= 3 && w.asks.every(a => a.draftMode && a.paintModel === "local-klein" && a.draft?.setting && a.draftRound === 7), "every ask a draft");
+  assert.ok(w.asks.every(a => (a.round ?? 1) === 1 && !a.fixAsk && (a.attempt ?? 1) === 1), `nothing repainted or asked again: ${w.asks.map(a => `${a.floor}/${a.part ?? ""}/${a.round ?? ""}`).join(" ")}`);
+  assert.ok(w.asks.every(a => !("look" in a) && !("batch" in a) && !("mask" in a) && !("contain" in a)));
+  assert.ok(w.handed.every(q => q.model === "local-klein" && q.draft && !("look" in q) && !("batch" in q) && !("mask" in q)), "the bridge never sees a look, a batch or a mask");
+  assert.ok(w.asks.some(a => a.stairs) && w.st.floors.ground.stairs && w.st.floors.upper.stairs, "the stairs laid on both floors");
+  assert.ok(w.asks.find(a => a.stairs).draft.stairs, "the stairs sheet says stairs");
+  const checks = w.up.map(f => w.st.floors[f.id].check); assert.ok(checks.every(c => c?.draft?.round === 7 && c.kept === "this"), JSON.stringify(checks));
+  assert.ok(checks.some(c => c.runs > LIMITS.allowed), "the check found more doubtful squares than allowed (a paid painting would be repainted)");
+  assert.ok(!checks.some(c => c.look && !c.look.none), "no look"); assert.ok(checks.every(c => /draft/.test(c.look.none)));
+  const stored = [...w.files.keys()].filter(k => /store-/.test(k)); assert.ok(stored.length >= 3 && stored.every(k => /\/store-draft-[0-9a-f]{64}\.json$/.test(k)), stored.join(" "));
+  const t = w.st.tally; assert.equal(t.paid, 0); assert.equal(t.draft, w.answered.length); assert.equal(t.draftRound, 7); assert.equal(t.dollars, 0); assert.equal(t.standIn, undefined);
+  assert.ok(w.notes.some(x => /painting is finished: paid 0, reused 0, \d+ draft paintings \(free, round 7\)/.test(x)), w.notes.filter(x => /finished/.test(x)).join(" / "));
+  assert.ok(!w.notes.some(x => /Asking the painter to fix|once more/.test(x)));
+});
+await ta("dr-u7 the PC's painter away: each picture is laid as its own photograph (a stand-in, never stored), the build goes on to the end, one notice for the build; a plain failure stops it as before", async () => {
+  const w = await draftWalk(HOUSE_BRIEF, { seen: { state: "away" }, policy: q => ({ failed: "The PC is off.", model: "local-klein", seconds: 420, draft: { away: true, state: "away" } }) });
+  assert.deepEqual(w.notes.filter(x => /^ERROR|CONSOLE/.test(x)), []);
+  assert.equal(w.queue, undefined, "the build finished"); assert.equal(w.now.state, "done");
+  assert.ok(w.asks.length >= 3 && w.asks.every(a => a.draftMode && (a.round ?? 1) === 1), "no repaint, no paid ask");
+  assert.ok(w.asks.some(a => a.stairs), "the stairs were asked and laid");
+  assert.equal(w.st.tally.standIn, w.handed.length); assert.equal(w.st.tally.standInState, "away"); assert.equal(w.st.tally.draft, undefined); assert.equal(w.st.tally.paid, 0);
+  assert.deepEqual([...w.files.keys()].filter(k => /store-/.test(k)), [], "a stand-in is never stored");
+  for (const f of w.up) assert.ok(w.st.floors[f.id].check?.standIn?.state === "away", `${f.id}: its check says stand-in`);
+  const once = w.notes.filter(x => /the PC's draft painter is away: \d+ pictures show the unpainted photograph instead/.test(x)); assert.equal(once.length, 1, "one notice for the build");
+  assert.match(once[0], new RegExp(`: ${w.handed.length} pictures show`));
+  /* a failure without draft.away (the door off): the build stops as it always did, and nothing falls back to the paid painter */
+  const f = await draftWalk(HOUSE_BRIEF, { policy: () => ({ failed: "The draft door is off." }) });
+  assert.equal(f.asks.length, 1, "one ask, never asked again or of the paid painter"); assert.equal(f.now.state, "failed"); assert.equal(f.now.standIn, undefined);
+  assert.ok(f.notes.some(x => /the painting failed\. The draft door is off\./.test(x)) && f.notes.some(x => /were waiting to be painted and are not sent/.test(x)));
+});
+t("dr-u8 a draft's answer as answer() takes it: no look, the round kept, away a stand-in of its own photograph, any other failure as it came; a draft benchmark sample is never fixed", () => {
+  const p = { src: "worlds/w/angel-map-generator/S-ground-model.jpg?v=3" };
+  assert.deepEqual(draftResult(p, { path: "a.png", model: "local-klein", cost: 0, costFrom: "draft", seconds: 2, draft: { round: 7 }, look: { text: "x" } }), { path: "a.png", model: "local-klein", cost: 0, costFrom: "draft", seconds: 2, draft: { round: 7 } });
+  assert.deepEqual(draftResult(p, { path: "a.png", draft: { round: { again: true } } }).draft, { round: { again: true } }); assert.deepEqual(draftResult(p, { path: "a.png", costFrom: "draft", draft: { again: true } }).draft, { round: { again: true } }, "the bridge's own shape"); assert.deepEqual(draftResult(p, { path: "a.png" }).draft, { round: null });
+  assert.deepEqual(draftResult(p, { failed: "The PC took too long.", model: "local-klein", seconds: 420, draft: { away: true, state: "busy" } }),
+    { path: "worlds/w/angel-map-generator/S-ground-model.jpg", model: "stand-in (the photograph itself)", cost: 0, seconds: 420, standIn: { why: "The PC took too long.", state: "busy" } });
+  assert.equal(draftResult(p, { failed: "x", draft: { away: true, state: "odd" } }).standIn.state, "away");
+  assert.deepEqual(draftResult(p, { failed: "The draft door is off." }), { failed: "The draft door is off." }, "a plain failure as it came");
+  assert.deepEqual(draftResult(p, { failed: "bad", draft: { away: false } }), { failed: "bad", draft: { away: false } });
+  const rec = (sample, x = {}) => ({ case: "smithy-ground", run: "r1", sample, runs: 9, repaint: true, look: { none: "no look (a draft is never looked at)" }, ...x });
+  assert.ok(recordWantsFix(rec(1)) && !recordWantsFix(rec(1, { draft: true, round: 7 })));
+  assert.deepEqual(fixJobs({ "smithy-ground": [rec(1, { draft: true })], "house-stairs": [{ case: "house-stairs", sample: 1, draft: true, spill: { worst: 30 } }] }), [], "no fix job from a draft run");
 });
 console.log(`unit: ${n} passed`);
