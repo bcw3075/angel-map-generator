@@ -16,6 +16,8 @@ The painter benchmark: fixed cases each painted several times, the checks' verdi
 - **0.9.0 (cheaper painting):** the guardroom (with the weapon rack the painter doubled) is on the small fort keep's ground floor, the same frame as `fort-keep`, so `fort-guardroom` is the keep's frame on the next floor up (with the rack in the captain's room).
 
 - **0.9.0 (cheaper painting, slice C):** a fix is measured the same way: `fixes` sends, for every floor sample of a finished run the build would repaint, the very round-2 ask the build would send for that first painting, once a way (plain, contain, mask), and the flight's sheet once a way; the numbers by way (major before and after, the pieces lost, which the build keeps, cost) choose `paintFix` and later `REPAINT_FOR`. "The build would repaint" is the build's own rule on the record (`recordWantsFix`: the pixel check's `repaint`, or the look's findings under `REPAINT_FOR`), not `repaint` alone: a sample the look sends back is repainted by a build too.
+- **0.9.2: all nine cases re-pinned, a waiver each**: every case's words changed on purpose (the rooms' signs, the setting sentence, the roof's form). The benchmark lines on the paid painter are for the older words until its next measured run.
+
 ## How it works
 - The cases (`CASES`, ids also in `tools/bench/cases.json`, kept equal by `pb-5`): `smithy-ground`, `house-upper` and `house-stairs` (one painted house), `farm-ground` (the ground round its frames alone), `fort-keep`, `fort-stable`, `fort-guardroom` (one small fort, building by building), `crypt` (the crypt level under its chapel), `inn-roof` (a roof's frame on the inn's upper floor). Each names its floor, frame and flight by a test on the built place (`resolveCase`), never by position, and throws with words when the place no longer has it.
 - `caseAsk(place, case)` composes the case's ask with the very functions the build uses: writer.mjs `askWords` (now the one composer `requestPaint` uses) and stairs.mjs `stairsWords` (the one `requestStairs` uses), on the place as a painted build records it. `promptHash` is the first 16 hex characters of the SHA-256 of `[prompt, look]`. `pb-1` pins every case's hashes as they were before the composer was taken out of `requestPaint`.
@@ -31,6 +33,9 @@ The painter benchmark: fixed cases each painted several times, the checks' verdi
 
 ## How it works, castles part 3, run 2
 `run({ cases, n, batch, model })`: `model` paints the run on a chosen painter model (each ask's `paintModel`, in its store key); each sample's record keeps it as `asked` beside the answering `model`, and the line too (`ledgerLine`: the samples' common `asked`, left out for the bridge's own model). ledger.py takes `asked` (a model's name) as an optional field, LEDGER.md shows it in brackets; `pb-gate` holds only the lines without a way and without `asked`, so a run on another model is never read as the case's default-model line.
+
+## How it works, 0.9.1 (the draft painter)
+`run({ cases, n, draft: true })` paints the cases on the PC's free draft painter (draft.md): never batched or practice, no chosen model; each record has `draft: true` and the painter's `round`; a draft sample is never fixed (`recordWantsFix`, `fixJobs`, `fixSample`). A stand-in sample (the PC's painter didn't paint it) is no painting: `summarise`, `score` and `ledgerLine` leave it out of every number (`n` too) and count it as `standIns`, a field ledger.py takes; a sample a paid painter answered carries `draftPaid` and its cost.
 
 ## Checks
 - (pb-9) {unit} A run on a chosen model: its samples' line carries `asked` (none for the bridge's own), ledger.py takes it and refuses an empty one, pb-gate leaves such lines out, and `run` puts the model on each ask.

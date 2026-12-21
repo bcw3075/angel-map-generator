@@ -45,7 +45,15 @@ import { WAYS, MASK_MODEL, GROW, SHEET_MARGIN, clampRects, rectsOfSpots, rectsOf
 import { REPAINT_FOR, wantsRepaint, repaintKinds, fixOf, keepsFirst, afterPaint, noticePaint } from "../../scripts/paint.mjs";
 import { afterStairs } from "../../scripts/stairs.mjs";
 import { askKey, maskFields } from "../../scripts/store.mjs";
+import { draftFacts as draftFactsOf, draftFloor, DRAFT_FLOORS } from "../../scripts/frame.mjs";
+import { answer as paintAnswer, draftResult, draftPaidWords, draftPicture, expireAsks } from "../../scripts/paint.mjs";
+import { freeDraft, checkOver } from "../../scripts/store.mjs";
+import { DRAFT_MODEL, storeKind, draftKey, draftStorable, sendAsk, askFacts, staleAfter, draftSeenSet, draftSeenNow, draftSeenOf, draftChanged, draftWords, storeIdle, tallyOf } from "../../scripts/store.mjs";
 import { fixJobs, recordWantsFix, fixNumbers, fixSummary, fixWords } from "../../scripts/bench.mjs";
+import { goodsOf, flatHeap } from "../../scripts/render.mjs";
+import { roofShape, roofWords } from "../../scripts/roofsheet.mjs";
+import { SIGNS, TIERS, EXCUSED, SETTING_HEAD, livedWords, groupOf, tierOf, kindShort, settingWords, groundSetting } from "../../scripts/lived.mjs";
+import { stairsWords } from "../../scripts/stairs.mjs";
 
 /* KEEP=1 runs on past a failure and lists every failing id at the end (castles part 4, slice E) */
 let n = 0; const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null, KEEP = !!process.env.KEEP, failed = [];
@@ -129,7 +137,7 @@ t("pl-4 the paint prompt names every piece, room by room, and says bare stays ba
   assert.match(p, /a wooden table with four chairs at about \d+% across/); assert.equal(p.match(/a barrel of scrap iron at about/g).length, 2, "each piece once, with its place");
   assert.match(p, /- the bedroom \(floor of worn wooden planks\): a bed at about 84% across and 77% down/); assert.match(p, /a candle on the wooden table/);
   assert.match(p, /Doorways \(four\)/); assert.match(p, /double front doorway in the bottom wall of the smithy[^;]*, two squares wide/); assert.match(p, /paint NO door anywhere/); assert.doesNotMatch(p, /leaves/); assert.match(p, /Windows \(eleven/);
-  assert.match(p, /Bare floor in the render is bare floor/); assert.match(p, /Small things may lie only on top of these surfaces/);
+  assert.match(p, /Bare floor in the render is bare floor/); assert.match(p, /\nThe setting, for anything small you add: /);
   assert.match(p, /no drawn lines and no black ink outlines/); assert.match(p, /straight from above/); assert.doesNotMatch(p, /Last time/);
   assert.match(paintPrompt(place, floor, { bare: ["the floor in the top-right corner of the bedroom"] }), /These spots are bare floor with nothing on them: the floor in the top-right corner of the bedroom/);
   assert.ok(p.length < 8000, `${p.length} characters: the bridge cuts at 8000`);
@@ -1438,7 +1446,7 @@ t("si-3 a site's floor has one frame a building, none overlapping; each framed v
     if (f.id === "upper") { const rf = Rs.filter(R => R.roof); assert.ok(rf.length >= 1 && !y.roofs.length, tag); for (const R of rf) { const v = framed(p, f, R); assert.equal(v.floor.rooms.length, 0); assert.equal(v.floor.roofs.length, 1); assert.match(surroundPrompt(v.place, v.floor), /roof of/);
       /* 0.8.0 live: a roof frame's roof is never judged as bare grass (the repaint turned the stable's roof into lawn), and its words say it fills its outline, never as grass, and name no farm on another kind of site */
       const r0 = v.floor.roofs[0], sp = surroundPrompt(v.place, v.floor); assert.ok(!bareSquares(v.place, v.floor).some(q => q.x + 1 > r0.x - 1 && q.x < r0.x + r0.w + 1 && q.y + 1 > r0.y - 1 && q.y < r0.y + r0.h + 1), `${tag}: no bare square on the roof`);
-      assert.match(sp, /fills exactly the shape the render shows, edge to edge: both slopes, .*, and it is never grass/); assert.doesNotMatch(sp, /farmyard|of a farm/); } }
+      assert.match(sp, /fills exactly the shape the render shows, edge to edge: every slope, .*, and it is never grass/); assert.doesNotMatch(sp, /farmyard|of a farm/); } }
   }
 });
 t("si-4 frameAt: a 0.7.1 frame is frame 0 and the last; a site's list gives each frame over the last join", () => {
@@ -2090,6 +2098,9 @@ t("cs-12 (castles part 2, A) the culling floors with the taller keep: the keep a
 });
 t("cs-13 (castles part 2, A) the fifth level touches nothing else: every other kind's places byte for byte as before (a sample of the identity sweep's baseline; the whole sweep is tools/review/baseline.mjs check), and the small fort's ward in the same places (painted building by building, all but its trough and privy: castles part 3, run 3)", () => {
   const base = JSON.parse(readFileSync(new URL("../review/baseline-before-castles-a.json", import.meta.url), "utf8"));
+  /* (0.9.2: a roof names its form and every prompt its setting and signs of use, by design, so the other kinds are held to a baseline
+     written from 0.9.2; the sweep that joins the two found every place and frame the same as in 0.9.1 once `form` is left out) */
+  const now = JSON.parse(readFileSync(new URL("../review/baseline-0.9.2.json", import.meta.url), "utf8"));
   let same = 0, wards = 0;
   /* (castles part 2, slice B: the medium and large castles are built now, so only the small fort's ward is held to the baseline) */
   for (const b of idBriefs().filter(b => (b.kind === "castle" && b.size === "small") || (b.kind !== "castle" && b.seed === 1 && ["kept", "tended"].includes(b.condition)))) {
@@ -2100,7 +2111,7 @@ t("cs-13 (castles part 2, A) the fifth level touches nothing else: every other k
       assert.equal(idHash({ ...b, frames: false }).ward, o.ward, `${k}: the fort's ward (lean-tos, gate, wall stair, dressing, paths) moved`);
       const strip = p => { const w = idWard(p); return JSON.stringify({ ...w, pieces: w.pieces.filter(q => !moved.has(q.id)) }); };
       assert.equal(strip(two), strip(one), `${k}: the framed fort's ward differs from the one-picture fort's in more than the trough and the privy`); wards++; continue; }
-    assert.deepEqual(h, o, `${k}: changed`); same++;
+    assert.deepEqual(h, now[k], `${k}: changed`); same++;
   }
   assert.ok(same > 150 && wards >= 18, `${same} places, ${wards} wards`);
 });
@@ -2435,13 +2446,14 @@ t("cs-28 (castles part 2, C) culling, frames and painting: every tower and the g
 });
 t("cs-29 (castles part 2, C) slice C touches nothing else: every other kind's places and the small forts byte for byte as before it (a sample of the identity sweep's baseline from before slice C; the whole sweep is tools/review/baseline.mjs check)", () => {
   const base = JSON.parse(readFileSync(new URL("../review/baseline-before-castles-c.json", import.meta.url), "utf8"));
+  const now = JSON.parse(readFileSync(new URL("../review/baseline-0.9.2.json", import.meta.url), "utf8"));   /* (0.9.2: see cs-13) */
   let same = 0, forts = 0;
   for (const b of idBriefs().filter(b => (b.kind === "castle" && b.size === "small") || (b.kind !== "castle" && b.seed === 1 && ["kept", "tended"].includes(b.condition)))) {
     const k = JSON.stringify(b), o = base[k]; assert.ok(o, k);
     /* castles part 3, run 2 changed every castle's roofs (laid from the roof sheet) and so its place and prompts, by design: a small fort's ward and culling floors still as before slice C (the run's own sweep is against baseline-before-castles-f.json) */
     /* (castles part 3, run 3: held as the one-picture fort, which places its trough and privy as before; cs-13 holds the framed fort's ward
        to it but for those two) */
-    if (b.kind === "castle") { const h = idHash({ ...b, frames: false }); assert.deepEqual({ ward: h.ward, culling: h.culling }, { ward: o.ward, culling: o.culling }, `${k}: changed`); forts++; } else { assert.deepEqual(idHash(b), o, `${k}: changed`); same++; }
+    if (b.kind === "castle") { const h = idHash({ ...b, frames: false }); assert.deepEqual({ ward: h.ward, culling: h.culling }, { ward: o.ward, culling: o.culling }, `${k}: changed`); forts++; } else { assert.deepEqual(idHash(b), now[k], `${k}: changed`); same++; }
   }
   assert.ok(same > 150 && forts >= 18, `${same} places, ${forts} forts`);
 });
@@ -2573,9 +2585,9 @@ t("rs-4 a resend keeps the mode; the bridge is never handed a stored or practice
 /* each case's prompt and look hashed (SHA-256, first 16 hex) from the real requestPaint on a scene laid out as a painted build, and the
    stairs' words as requestStairs composed them, BEFORE the composer (writer.mjs `askWords`, stairs.mjs `stairsWords`) was taken out of them:
    the refactor must leave every byte as it was. From now on pb-gate guards them. (Castles part 3, run 3, ledger L28-2: fort-stable's frame
-   grows round its trough, so its words' positions moved: re-pinned, with a waiver in tools/bench/waivers.json. Castles part 3, run 5: the fort keep's frame takes in the ward's garden beds and water butt beside it, so its frame grew and its positions moved: re-pinned, with a waiver.) */
-const PINNED = { "smithy-ground": ["ddc7f8c8a628a3ee", "fc442c0ff712aba1"], "house-upper": ["9e6482fa6d68c8f8", "af0ca6bf075f1d55"], "house-stairs": ["747cc868e2637ae0", null], "farm-ground": ["6478c804dbbf3a5d", null],
-  "fort-keep": ["93a7f02d30d35430", "f0d0ef676957c669"], "fort-stable": ["ed85c5c9bcbad96b", "bfb697895e6fb6f1"], "fort-guardroom": ["3e956f736b128d8f", "5d75b48c7d961d4c"], "crypt": ["f9e78afdb3728fa5", "543a5d5136090c98"], "inn-roof": ["abff3083b3e62ea4", null] };
+   grows round its trough, so its words' positions moved: re-pinned, with a waiver in tools/bench/waivers.json. Castles part 3, run 5: the fort keep's frame takes in the ward's garden beds and water butt beside it, so its frame grew and its positions moved: re-pinned, with a waiver. 0.9.2: every case's words name the setting and its signs of use and each roof's form: all nine re-pinned, a waiver each.) */
+const PINNED = { "smithy-ground": ["7936487a2b3d74bc", "528973fb3479c65a"], "house-upper": ["15e88b5a3a0a911a", "a2ca37aa8b858f8e"], "house-stairs": ["370d2f1b71ab4f8b", null], "farm-ground": ["e691115f4893ae65", null],
+  "fort-keep": ["baeb87ad78d0cb06", "ecd79c02bd5e87ed"], "fort-stable": ["21e10004fa7c11c4", "f4c25459f4f4f3fd"], "fort-guardroom": ["5e976fb9c94b06ad", "6f4db16a49ec21ec"], "crypt": ["61a2af451bad631c", "a8f6c2432fe32836"], "inn-roof": ["09d62625579ba8aa", null] };
 const benchAsks = (() => { const m = new Map(); return id => { if (!m.has(id)) { const c = CASES.find(x => x.id === id), place = benchPlace(c.brief); m.set(id, { c, place, a: caseAsk(place, c) }); } return m.get(id); }; })();
 await ta("pb-1 all nine cases resolve on today's code and compose an ask: a look exactly for the checked asks, none for the ground, a roof or a flight", async () => {
   assert.equal(CASES.length, 9); assert.equal(new Set(CASE_IDS).size, 9);
@@ -3282,7 +3294,7 @@ await ta("rs-8 (castles part 3, run 2) a painter model chosen for an ask: no key
   } finally { globalThis.game = was; }
   /* requestStairs passes it to the one sender (read from the code: the sheet is cut on a canvas the unit tests have no browser for) */
   const stairsSrc = readFileSync(new URL("stairs.mjs", dir), "utf8");
-  assert.match(stairsSrc, /bench = null, way = "plain", model = null \} = \{\}\) \{/); assert.match(stairsSrc, /return sendAsk\(scene, ask, \{ fresh, sample, practice, batch, bench, way, model \}\);/);
+  assert.match(stairsSrc, /bench = null, way = "plain", model = null \} = \{\}\) \{/); assert.match(stairsSrc, /return sendAsk\(scene, ask, \{ fresh, sample, practice, draft, batch, bench, way, model \}\);/);   /* (0.9.1: the third mode, draft, in the list) */
 });
 await ta("pb-9 (castles part 3, run 2) a benchmark run on a chosen painter model: each sample and its line say so (`asked`), ledger.py takes the field, and pb-gate holds only the lines of the bridge's own model", async () => {
   const rec = (i, x = {}) => ({ case: "crypt", run: "r", sample: i, promptHash: "0123456789abcdef", model: "gemini-nano-banana-3", asked: "gemini-nano-banana-3", cost: 0.03, lookCost: 0.01, reused: false, runs: 2, repaint: false, look: { major: 0 }, ...x });
@@ -3294,7 +3306,7 @@ await ta("pb-9 (castles part 3, run 2) a benchmark run on a chosen painter model
   /* pb-gate's filter, as the test above applies it */
   const gateSrc = readFileSync(new URL(import.meta.url), "utf8"); assert.match(gateSrc, /lines\.filter\(l => l\.case === id && !l\.way && !l\.asked\)/);
   const benchSrc = readFileSync(new URL("bench.mjs", dir), "utf8");
-  assert.match(benchSrc, /requestPaint\(scene, a\.floor, \{ size, fi: a\.fi \?\? 0, \.\.\.\(a\.only \? \{ only: a\.only \} : \{\}\), sample: i, bench, batch: R\.batch, model: R\.model \?\? null \}\)/, "the run's model on each ask");
+  assert.match(benchSrc, /requestPaint\(scene, a\.floor, \{ size, fi: a\.fi \?\? 0, \.\.\.\(a\.only \? \{ only: a\.only \} : \{\}\), sample: i, bench, batch: R\.batch, model: R\.model \?\? null, \.\.\.benchDraft\(R\) \}\)/, "the run's model on each ask");   /* (0.9.1: and the third mode, draft) */
   assert.match(benchSrc, /\.\.\.\(p\.paintModel \? \{ asked: String\(p\.paintModel\) \} : \{\}\)/, "each sample's record keeps the asked model");
 });
 await ta("cs-39 (castles part 3, run 2) the roof sheet's photograph (its swatch place) and words are the same for every castle of the same means and condition, whatever its seed, layout or size (one key through the real key code, a fake photograph of the swatch's bytes): one sheet a condition look, shingles at every means", async () => {
@@ -3702,6 +3714,456 @@ await ta("fr-8 (castles part 3, run 4, review R4-4) joinFrame really draws the c
       assert.ok(ground.ops.some(q => q.op === "drawImage" && q.a[0] === L), "the cut layer laid on the ground");
     }
   } finally { Object.assign(globalThis, { document: was.d, Image: was.i, foundry: was.f, game: was.g }); }
+});
+/* ---------- 0.9.1 (the draft painter): the third mode, a free painter on the owner's PC through the bridge (draft.md) ---------- */
+/* 0.9.2: every ask's facts also carry the place's setting script (kind, means, condition: bd-8 holds them); these tests hold the trainer's words */
+const draftFacts = (...a) => { const { kind, means, condition, ...rest } = draftFactsOf(...a); assert.ok(kind && means && condition, "the setting script"); return rest; };
+await ta("dp-u1 draftFacts over the fixed sample places: a smithy, a farm, a crypt, a fort, an inn roof, a stairs sheet", async () => {
+  const facts = id => { const { place, a } = benchAsks(id), f = place.floors.find(x => x.id === (a.floor ?? "ground")), R = a.fi != null ? framesOf(place, f)[a.fi] : null;
+    return { place, f, x: draftFacts(place, f, { part: a.only ?? (R ? "frame" : null), flight: a.flight ?? null, frame: R }) }; };
+  /* the smithy's floor is planks, stone and earth with none at 60%: mixed, so neither walls nor floor (they go together or not at all) */
+  assert.deepEqual(facts("smithy-ground").x, { setting: "indoor" });
+  assert.equal(draftFloor(benchAsks("smithy-ground").place.floors[0].rooms), null);
+  assert.deepEqual(facts("farm-ground").x, { setting: "yard" }, "the ground round a site's buildings");
+  assert.deepEqual(facts("crypt").x, { setting: "under", walls: "stone", floor: "stone" });
+  assert.deepEqual(facts("fort-keep").x, { setting: "indoor", walls: "stone", floor: "stone" });
+  assert.deepEqual(facts("fort-stable").x, { setting: "indoor", walls: "stone", floor: "dirt" }, "a castle's stable: stone walls, an earth floor");
+  assert.deepEqual(facts("fort-guardroom").x, { setting: "indoor", walls: "stone", floor: "wood" });
+  assert.deepEqual(facts("inn-roof").x, { setting: "roof" });
+  assert.deepEqual(facts("house-stairs").x, { setting: "indoor", stairs: true, walls: "timber", floor: "wood" });
+  assert.deepEqual(facts("house-upper").x, { setting: "indoor", walls: "timber", floor: "wood" });
+  /* the roof sheet, a cellar, a floor of open roof tops, the farm's barn by itself (its words say timber) */
+  const fort = benchAsks("fort-keep").place, farm = benchAsks("farm-ground").place;
+  assert.deepEqual(draftFacts(fort, "ground", { part: "roofsheet" }), { setting: "roof" });
+  assert.deepEqual(draftFacts(fort, "cellar"), { setting: "under", walls: "stone", floor: "stone" });
+  const keepTop = framesOf(fort, fort.floors.find(f => f.id === "fourth")).find(R => R.bld === "keep");
+  assert.deepEqual(draftFacts(fort, "fourth", { part: "frame", frame: keepTop }), { setting: "roof" }, "the keep's open roof");
+  const barn = framesOf(farm, farm.floors[0]).find(R => R.bld === "barn");
+  assert.deepEqual(draftFacts(farm, farm.floors[0], { part: "frame", frame: barn }), { setting: "indoor", walls: "timber", floor: "dirt" });
+  assert.deepEqual(draftFacts(farm, { id: "x", outside: "yard", rooms: [] }), { setting: "yard" }, "no building floor in it");
+  /* review 1 (M3): a flight whose lower floor is underground is under, stone, with stairs (a house's cellar stair) */
+  const cel = placeFromBrief({ kind: "house", size: "large", means: "comfortable", condition: "kept", seed: 1, upper: 1, cellar: true }), cf = cel.stairs.find(s => s.lower === "cellar");
+  assert.deepEqual(draftFacts(cel, "cellar", { flight: cf }), { setting: "under", stairs: true, walls: "stone", floor: "stone" });
+  assert.deepEqual(draftFacts(cel, "cellar", { flight: cf.id }), { setting: "under", stairs: true, walls: "stone", floor: "stone" }, "by its id too");
+  assert.deepEqual(draftFacts(cel, "ground", { flight: cel.stairs.find(s => s.lower === "ground") }), { setting: "indoor", stairs: true, walls: "timber", floor: "wood" }, "the stair up as before");
+  /* review 1 (M4): every kind of castle picture. A castle's whole floor (one picture a floor) is its open ward; its open stone steps up the
+     curtain are the yard's, with stairs; a wall tower's fighting room on the walk (zone "wall") is indoor, its open top a roof; a
+     gatehouse's fighting platform alone a roof; the flat walk over the gate a roof */
+  const one = placeFromBrief({ kind: "castle", size: "small", means: "comfortable", condition: "kept", seed: 2, onepicture: true });
+  assert.equal(framesOf(one, one.floors[0]).length, 0); assert.deepEqual(draftFacts(one, one.floors[0]), { setting: "yard" }, "the ward in one picture");
+  assert.deepEqual(draftFacts(fort, "ground", { part: "surround" }), { setting: "yard" });
+  for (const F of fort.stairs.filter(s => s.bld == null && !s.spiral)) assert.deepEqual(draftFacts(fort, F.lower, { flight: F }), { setting: "yard", stairs: true }, F.id);
+  const flatGate = fort.floors.flatMap(f => framesOf(fort, f)).find(R => R.flat); assert.ok(flatGate, "the walk over the gate is framed");
+  assert.deepEqual(draftFacts(fort, "top", { part: "frame", frame: flatGate }), { setting: "roof" });
+  const court = courtOf(), at = id => court.floors.find(f => f.id === id), fr = (id, t) => framesOf(court, at(id)).find(R => court.buildings.find(b => b.id === R.bld)?.type === t);
+  assert.ok(fr("top", "walltower")?.wall && fr("top", "gatehouse")?.wall, "the wall tower and gatehouse frames on the walk");
+  assert.deepEqual(draftFacts(court, "top", { part: "frame", frame: fr("top", "walltower") }), { setting: "indoor", walls: "stone", floor: "stone" }, "the tower's fighting room on the walk");
+  assert.deepEqual(draftFacts(court, "upper", { part: "frame", frame: fr("upper", "walltower") }), { setting: "indoor", walls: "stone", floor: "stone" });
+  assert.deepEqual(draftFacts(court, "fourth", { part: "frame", frame: fr("fourth", "walltower") }), { setting: "roof" }, "the tower's open top");
+  const gTop = fr("top", "gatehouse"), gRooms = at("top").rooms.filter(r => r.bld === gTop.bld);
+  assert.deepEqual(draftFacts(court, "top", { part: "frame", frame: gTop }), gRooms.every(r => r.purpose === "gateplatform") ? { setting: "roof" } : { setting: "indoor", walls: "stone", floor: "stone" }, "the gatehouse on the walk");
+  assert.deepEqual(draftFacts(court, "ground", { part: "frame", frame: fr("ground", "gatehouse") }), { setting: "indoor", walls: "stone", floor: "stone" });
+  for (const F of court.stairs.filter(s => s.bld != null && s.lower === "top")) assert.equal("walls" in draftFacts(court, "top", { flight: F }), true, `${F.id}: the tower's walk room read`);
+  /* every answer is only the fields the bridge passes, each a short word, walls and floor together or neither */
+  const allowed = (x, id) => { assert.ok(Object.keys(x).every(k => ["setting", "walls", "floor", "stairs"].includes(k)), id); assert.ok(["indoor", "roof", "yard", "under"].includes(x.setting), id);
+    assert.equal("walls" in x, "floor" in x, `${id}: walls and floor together`); if (x.walls) assert.ok(["stone", "timber"].includes(x.walls) && ["stone", "wood", "dirt"].includes(x.floor), id); if ("stairs" in x) assert.equal(x.stairs, true, id); };
+  for (const P of [fort, court, one, cel, farm]) { for (const f of P.floors) { allowed(draftFacts(P, f), `${P.kind} ${f.id}`); allowed(draftFacts(P, f, { part: "surround" }), `${P.kind} ${f.id} surround`);
+    for (const R of framesOf(P, f)) allowed(draftFacts(P, f, { part: "frame", frame: R }), `${P.kind} ${f.id} ${R.bld}`); }
+    for (const F of P.stairs ?? []) allowed(draftFacts(P, F.lower, { flight: F }), `${P.kind} ${F.id}`); }
+  for (const id of CASE_IDS) { const { x } = facts(id);
+    assert.ok(Object.keys(x).every(k => ["setting", "walls", "floor", "stairs"].includes(k)), id); assert.ok(["indoor", "roof", "yard", "under"].includes(x.setting), id);
+    assert.equal("walls" in x, "floor" in x, `${id}: walls and floor together`); if (x.walls) assert.ok(["stone", "timber"].includes(x.walls) && ["stone", "wood", "dirt"].includes(x.floor), id); }
+  assert.deepEqual([DRAFT_FLOORS.planks, DRAFT_FLOORS.boards, DRAFT_FLOORS.flagstones, DRAFT_FLOORS.cobbles, DRAFT_FLOORS.tiles, DRAFT_FLOORS.earth, DRAFT_FLOORS.straw, DRAFT_FLOORS.walltop], ["wood", "wood", "stone", "stone", "stone", "dirt", "dirt", undefined]);
+});
+t("dp-u9 staleAfter: a draft waits 45 minutes at least, and its draftWaitS and 12 minutes more; withheld (no draft bridge yet) 15; paid, batch and masked as before", () => {
+  assert.equal(staleAfter({ draftMode: true }), BATCH_STALE_MS, "the bridge's own wait (420 s), the painting and a queue: 45 minutes");
+  assert.equal(staleAfter({ draftMode: true, draftWaitS: 900 }), BATCH_STALE_MS);
+  assert.equal(staleAfter({ draftMode: true, draftWaitS: 3600 }), (3600 + 720) * 1e3, "a long wait, the painting and five minutes more");
+  assert.equal(staleAfter({ draftMode: true, draftWaitS: 3600 }, { known: false }), STALE_MS, "no draft-painting bridge has spoken: it fails soon, saying so");
+  assert.equal(staleAfter({}), STALE_MS); assert.equal(staleAfter({}, { known: false }), STALE_MS); assert.equal(staleAfter({ batch: true }), BATCH_STALE_MS); assert.equal(staleAfter({ batch: true, mask: "m.png" }), STALE_MS);
+  assert.equal(staleAfter({ draftMode: true, practice: true }), STALE_MS, "practice wins");
+});
+await ta("dp-u2 the store keys: paid and practice keys as before, a draft's another, by round; its sidecar's name; only a draft painted by its key's round is stored", async () => {
+  const base = { bytes: new Uint8Array([1, 2, 3, 4]), prompt: "paint it", look: "count it", aspect: "4:3", size: "1K", attempt: 1, sample: 1, practice: false };
+  assert.equal(await keyOf(base), "5c78ffdd9731c220a78522d52b7d26d9ed9365701c786174500b1f0344e8961e", "the paid key pinned before");
+  assert.equal(await keyOf({ ...base, attempt: 2, sample: 3, practice: true, size: "2K" }), "0d281c3841135463dd5284c0cf8fcaecebb9d925dab5ae3e5ea582cf8f295d28", "the practice key pinned before");
+  assert.equal(await keyOf({ ...base, draft: null }), await keyOf(base));
+  const d7 = await keyOf({ ...base, draft: "7" }), d8 = await keyOf({ ...base, draft: "8" }), d0 = await keyOf({ ...base, draft: "" });
+  assert.equal(new Set([await keyOf(base), await keyOf({ ...base, practice: true }), d7, d8, d0]).size, 5, "paid, practice and each round its own key");
+  assert.equal(await keyOf({ ...base, practice: true, draft: "7" }), await keyOf({ ...base, practice: true }), "practice wins");
+  assert.equal(storeName("k", false), "store-k.json"); assert.equal(storeName("k", true), "store-practice-k.json"); assert.equal(storeName("k", "draft"), "store-draft-k.json");
+  assert.deepEqual([storeKind({}), storeKind({ practice: true }), storeKind({ draftMode: true }), storeKind({ draftMode: true, practice: true })], [false, true, "draft", true]);
+  assert.equal(draftKey({ draftMode: true, draftRound: 7 }), "7"); assert.equal(draftKey({ draftMode: true }), ""); assert.equal(draftKey({}), null); assert.equal(draftKey({ draftMode: true, practice: true }), null);
+  let got = null; const k = "a".repeat(64), dir = "worlds/w/angel-map-generator/";
+  await storePut(entryOf({ key: k, draftMode: true, draft: { round: 7 }, path: `${dir}a.png`, src: `${dir}p.jpg`, model: "local-klein" }, 5), async (blob, name) => { got = { name, body: JSON.parse(await blob.text()) }; return name; });
+  assert.equal(got.name, `store-draft-${k}.json`); assert.equal(got.body.draft, true); assert.equal(got.body.round, 7); assert.equal(got.body.practice, false);
+  assert.equal("draft" in entryOf({ key: k, path: "p" }), false, "a paid entry as before");
+  assert.ok(draftStorable({}) && draftStorable({ practice: true }), "any other ask as before");
+  assert.ok(draftStorable({ draftMode: true, draftRound: 7, draft: { round: 7 } }) && draftStorable({ draftMode: true, draftRound: "r7", draft: { round: "r7" } }));
+  assert.ok(!draftStorable({ draftMode: true, draftRound: 7, draft: { round: 8 } }), "painted by another round than its key's");
+  assert.ok(!draftStorable({ draftMode: true, draftRound: null, draft: { round: 7 } }) && !draftStorable({ draftMode: true, draftRound: 7, draft: { round: { again: true } } }));
+  assert.ok(!draftStorable({ draftMode: true, draftRound: 7, draft: { round: 7 }, standIn: { why: "x", state: "away" } }), "a stand-in is never stored");
+  /* the mode rides the chain only when set; practice wins; the tally and the world's paid counts */
+  assert.deepEqual(modeOf({ draftMode: true }), { fresh: false, sample: 1, practice: false, batch: false, bench: null, draft: true });
+  assert.deepEqual(modeOf({ draftMode: true, practice: true }), modeOf({ practice: true })); assert.deepEqual(modeFields({ draft: true }), { draftMode: true }); assert.deepEqual(modeFields({ draft: true, practice: true }), { practice: true });
+  assert.equal(retryArgs({ floor: "ground", draftMode: true, seq: 1 }).opts.draft, true); assert.equal(retryArgs({ stairs: "s", draftMode: true }).opts.draft, true); assert.equal(retryArgs({ floor: "ground" }).opts.draft, undefined);
+  let tl = tallyAdd(null, { draftMode: true, draft: { round: 7 } }); tl = tallyAdd(tl, { draftMode: true, standIn: { state: "busy" } }); tl = tallyAdd(tl, { draftMode: true, reused: { cost: 0 } });
+  assert.deepEqual(tl, { paid: 0, reused: 1, practice: 0, looks: 0, dollars: 0, draft: 1, draftRound: 7, standIn: 1, standInState: "busy" });
+  assert.equal(tallyWords(tl), "paid 0, reused 1, 1 draft painting (free, round 7), 1 stand-in (the unpainted photograph: the PC's draft painter was busy), about $0.00");
+  assert.deepEqual(statsAdd(null, { draftMode: true, look: "count", round: 1 }), STATS0, "a draft is in no rate");
+  assert.equal(stageOf({ state: "waiting", draftMode: true, at: 0 }, { server: 0, local: 0 }).text.startsWith("The PC's draft painter is painting the map"), true);
+  assert.match(doneWords({ draft: { round: 7 }, runs: 2 }), /^A draft painting \(free, round 7\); never repainted/);
+});
+await ta("dp-u3 sendAsk shapes a draft ask: the PC painter's model, the facts, the round seen, no look, no batch, no mask; never a repaint; practice wins; a paid chain is never a draft", async () => {
+  const sm = benchAsks("smithy-ground").place, pad = padTo(sm), st = { model: sm, floors: { ground: { photo: "p.jpg", pad } } };
+  let ask = null, writes = 0; const scene = { id: "S", getFlag: (_, k) => (k === "place" ? st : null), update: async u => { writes++; ask = u["flags.angel-map-generator.paint"]; } };
+  const was = globalThis.game, wf = globalThis.fetch, wfo = globalThis.foundry, ww = console.warn;
+  let mode = "draft";
+  globalThis.game = { settings: { get: (m, k) => ({ paintMode: mode, draftSeen: { state: "ready", round: 7, at: "2026-12-20T10:00:00Z" }, draftWaitS: 900 })[k] ?? null }, time: { serverTime: 1 }, world: { lastPlayed: "L", id: "w" }, user: { id: "u" } };
+  globalThis.fetch = async () => { throw new Error("offline"); }; globalThis.foundry = { data: { operators: { ForcedReplacement: { create: v => v } } } }; console.warn = () => {};
+  try {
+    await requestPaint(scene, "ground", { batch: true, way: "contain", model: "gemini-nano-banana-3" });
+    assert.equal(ask.draftMode, true); assert.equal(ask.paintModel, DRAFT_MODEL); assert.equal(DRAFT_MODEL, "local-klein");
+    assert.deepEqual(ask.draft, draftFactsOf(sm, sm.floors[0])); assert.equal(ask.draftRound, 7); assert.equal(ask.draftWaitS, 900);
+    for (const k of ["look", "lookSrc", "batch", "mask", "contain", "maskModel", "practice"]) assert.equal(ask[k], undefined, k);
+    assert.equal(ask.way, undefined, "a draft is asked plain"); assert.equal(ask.wouldLook, true, "a paid ask would have looked");
+    assert.equal(staleAfter(ask), BATCH_STALE_MS, "a draft waits 45 minutes at least (review 1 M2: the bridge may queue it, and always answers it)");
+    await assert.rejects(requestPaint(scene, "ground", { round: 2, fix: { src: "first.jpg", spots: [], missing: [] } }), /A draft is a first painting only/);
+    await assert.rejects(sendAsk(scene, { floor: "ground", seq: 9, src: "s.jpg", prompt: "p", attempt: 2, stairs: "s" }, { draft: true }), /first painting only/, "never a second try");
+    /* practice wins; a chain that says practice: false and nothing of draft is paid, whatever the setting */
+    const wu = globalThis.ui; globalThis.ui = { notifications: { warn: () => {}, info: () => {} } };
+    try { await requestPaint(scene, "ground", { practice: true, draft: true }); await new Promise(r => setTimeout(r, 50)); } finally { globalThis.ui = wu; }   /* (practice answers itself on the next turn: let it, on the fakes) */
+    assert.equal(ask.practice, true); assert.equal(ask.draftMode, undefined); assert.equal(ask.draft, undefined); assert.ok(ask.look);
+    await requestPaint(scene, "ground", { practice: false }); assert.equal(ask.draftMode, undefined); assert.ok(ask.look, "a paid chain's ask"); assert.equal(ask.paintModel, undefined);
+    mode = "paid"; await requestPaint(scene, "ground", {}); assert.equal(ask.draftMode, undefined); assert.ok(ask.look);
+    await requestPaint(scene, "ground", { draft: true, practice: false }); assert.equal(ask.draftMode, true, "a chain carrying draft");
+    /* a stairs sheet's facts, a frame's, the roof sheet's */
+    const h = benchAsks("house-stairs").place, hst = { model: h, floors: Object.fromEntries(h.floors.map(f => [f.id, { photo: "p.jpg", pad: padTo(h) }])) };
+    assert.deepEqual(askFacts({ getFlag: (_, k) => (k === "place" ? hst : null) }, { floor: "ground", stairs: "stair-upper" }), { setting: "indoor", stairs: true, walls: "timber", floor: "wood", kind: "humble village house", means: "humble", condition: "kept" });
+    assert.deepEqual(askFacts({ getFlag: (_, k) => (k === "place" ? hst : null) }, { floor: "upper", part: "roofsheet" }), { setting: "roof", kind: "humble village house", means: "humble", condition: "kept" });
+  } finally { globalThis.game = was; globalThis.fetch = wf; globalThis.foundry = wfo; console.warn = ww; }
+});
+t("dp-u4 pending hands the bridge a draft ask's facts, its model and its wait; never a look, a batch or a mask; paid and practice asks as before", () => {
+  const ask = (seq, x = {}) => ({ state: "waiting", seq, at: 1000 + seq, launch: "L", src: `s${seq}`, prompt: "p", ...x });
+  const scene = (id, p) => ({ id, getFlag: (_, f) => (f === "paint" ? p : null) });
+  const was = globalThis.game;
+  let seen = { state: "away" };
+  globalThis.game = { world: { id: "w", lastPlayed: "L" }, time: { serverTime: 5000 }, settings: { get: (m, k) => (k === "draftSeen" ? seen : ({})) },
+    scenes: { contents: [scene("a", ask(1, { draftMode: true, paintModel: DRAFT_MODEL, draft: { setting: "indoor", walls: "stone", floor: "wood" }, draftRound: 7, draftWaitS: 900, look: "stray", batch: true, mask: "m.png" })), scene("b", ask(2, { draftMode: true, draft: { setting: "yard" } })), scene("c", ask(3, { look: "count", lookSrc: "s3" })), scene("d", ask(4, { practice: true, draftMode: true }))] } };
+  try {
+    const a = pending(["x|0"], { kinds: ["paint", "look"] });
+    assert.equal(a.sceneId, "a"); assert.deepEqual(a.draft, { setting: "indoor", walls: "stone", floor: "wood" }); assert.equal(a.model, "local-klein"); assert.equal(a.draftWaitS, 900);
+    for (const k of ["look", "lookSrc", "batch", "mask"]) assert.equal(k in a, false, k);
+    const b = pending(["a|1"]); assert.equal(b.sceneId, "b"); assert.equal(b.model, "local-klein"); assert.equal("draftWaitS" in b, false, "the bridge's own wait");
+    const c = pending(["a|1", "b|2"]); assert.equal(c.sceneId, "c"); assert.equal("draft" in c, false); assert.equal(c.look, "count"); assert.equal("model" in c, false, "a paid ask as before");
+    assert.equal(pending(["a|1", "b|2", "c|3"]), null, "a practice ask is never the bridge's, draft or not");
+    /* no bridge that paints drafts has ever said how the PC's painter stands: an older bridge would paint a draft on the paid painter, so none is handed out */
+    seen = {}; assert.equal(pending().sceneId, "c", "drafts withheld, a paid ask as before"); assert.equal(pending(["c|3"]), null);
+  } finally { globalThis.game = was; }
+});
+await ta("dp-u5 seen() keeps the PC painter's state only when its state or round changed; its words", async () => {
+  const was = globalThis.game; let kept = {}, sets = 0;
+  globalThis.game = { user: { isGM: true }, settings: { get: (m, k) => (k === "draftSeen" ? kept : null), set: async (m, k, v) => { sets++; kept = v; } } };
+  try {
+    assert.equal(draftWords(draftSeenNow()), "not seen yet");
+    assert.equal((await draftSeenSet({ state: "ready", round: 7, at: "2026-12-20T10:00:00Z" })).written, true); assert.deepEqual(kept, { state: "ready", round: 7, at: "2026-12-20T10:00:00Z" });
+    assert.equal((await draftSeenSet({ state: "ready", round: 7, at: "2026-12-20T10:01:00Z" })).written, false, "the same state a minute later"); assert.equal(sets, 1); assert.equal(kept.at, "2026-12-20T10:00:00Z");
+    assert.equal((await draftSeenSet({ state: "ready", round: 8, at: "2026-12-20T10:02:00Z" })).written, true, "a new round"); assert.equal((await draftSeenSet({ state: "busy", round: 8, at: "2026-12-20T10:03:00Z" })).written, true, "a new state"); assert.equal(sets, 3);
+    assert.equal(draftWords(kept), "busy"); assert.equal(draftWords({ state: "ready", round: 7 }), "ready (round 7)"); assert.equal(draftWords({ state: "paused" }), "paused"); assert.equal(draftWords({ state: "away", round: 3 }), "away");
+    await assert.rejects(draftSeenSet({ state: "asleep" }), /one of ready, busy, paused, away/); await assert.rejects(draftSeenSet(null), /one of/);
+    assert.deepEqual(draftSeenOf({ state: "ready", round: { x: 1 }, at: "nonsense", extra: 1 }), { state: "ready", round: null, at: null });
+    assert.ok(!draftChanged({ state: "ready", round: 7 }, { state: "ready", round: "7" }), "a round said as a number or a string is the same round");
+    globalThis.game.user.isGM = false; await assert.rejects(draftSeenSet({ state: "away", round: 8 }), /Only a GM page/); assert.equal((await draftSeenSet({ state: "busy", round: 8 })).written, false, "nothing to write needs no GM");
+  } finally { globalThis.game = was; }
+});
+/* a whole build walked in Node, as pa-7 walks a castle, with the bridge's draft painter faked on the same page: it reads pending() and
+   answers each ask through answer() by `policy`. The fake canvas reads every picture light with a dark block in its top-left corner, so the
+   pixel check finds doubtful squares and a checked painting earns a repaint (the practice control below proves it does) */
+async function draftWalk(brief, { mode = "draft", policy = () => null, seen = { state: "ready", round: 7 } } = {}) {
+  const keep = { game: globalThis.game, ui: globalThis.ui, foundry: globalThis.foundry, fetch: globalThis.fetch, Image: globalThis.Image, document: globalThis.document, warn: console.warn, info: console.info, error: console.error };
+  const W = "worlds/w/angel-map-generator", files = new Map(), asks = [], notes = [], handed = [], answered = [];
+  class Del {} class Rep { constructor(v) { this.v = v; } }
+  const plainObj = v => v && typeof v === "object" && !Array.isArray(v);
+  const merge = (a, b) => { for (const [k, v] of Object.entries(b)) { if (plainObj(v) && plainObj(a[k])) merge(a[k], v); else a[k] = v === undefined ? v : JSON.parse(JSON.stringify(v)); } };
+  const setPath = (o, path, v) => { const ks = path.split("."); let c = o; for (const k of ks.slice(0, -1)) c = plainObj(c[k]) ? c[k] : (c[k] = {});
+    const last = ks.at(-1); if (v instanceof Del) delete c[last]; else if (v instanceof Rep) c[last] = JSON.parse(JSON.stringify(v.v)); else if (plainObj(v) && plainObj(c[last])) merge(c[last], v); else c[last] = v === undefined ? v : JSON.parse(JSON.stringify(v)); };
+  const any = new Proxy(function () {}, { get: () => any, apply: () => any });
+  const canvas = () => { const c = { width: 1, height: 1, toBlob: cb => cb(new Blob([new Uint8Array(8)], { type: "image/jpeg" })), toDataURL: () => "data:," }, o = {};
+    const g = new Proxy(o, { get: (t, k) => k === "getImageData" ? (x, y, w, h) => { const ww = Math.max(1, Math.round(w)), hh = Math.max(1, Math.round(h)), d = new Uint8ClampedArray(ww * hh * 4);
+      for (let j = 0; j < hh; j++) for (let i = 0; i < ww; i++) { const q = (j * ww + i) * 4, v = i < ww * 0.3 && j < hh * 0.3 ? 20 : 200; d[q] = d[q + 1] = d[q + 2] = v; d[q + 3] = 255; }
+      return { width: ww, height: hh, data: d }; } : k === "canvas" ? c : k in t ? t[k] : any, set: (t, k, v) => { t[k] = v; return true; } });
+    c.getContext = () => g; return c; };
+  let scene = null, stats = null, last = Date.now(), n = 0;
+  try {
+    globalThis.document = { createElement: () => canvas() };
+    globalThis.Image = class { constructor() { this.width = this.naturalWidth = 320; this.height = this.naturalHeight = 256; } set src(v) { this._src = v; setTimeout(() => this.onload?.(), 0); } get src() { return this._src; } decode() { return Promise.resolve(); } };
+    globalThis.fetch = async (url, o = {}) => { const b = files.get(String(url).split("?")[0]); return b ? { ok: true, status: 200, arrayBuffer: async () => b.slice().buffer, json: async () => JSON.parse(new TextDecoder().decode(b)) } : { ok: false, status: 404 }; };
+    globalThis.foundry = { data: { operators: { ForcedReplacement: { create: v => new Rep(v) }, ForcedDeletion: { create: () => new Del() } } }, utils: { escapeHTML: x => x },
+      applications: { apps: { FilePicker: { implementation: { createDirectory: async () => {}, upload: async (src, dir, file) => { const path = `${dir}/${file.name}`; files.set(path, new Uint8Array(await file.arrayBuffer())); return { path }; } } } } } };
+    globalThis.game = { user: { id: "gm", isGM: true }, users: { activeGM: { isSelf: true } }, scenes: { get: id => (id === "S" ? scene : undefined), get contents() { return [scene]; } }, world: { id: "w", lastPlayed: "L" }, time: { get serverTime() { return Date.now(); } },
+      settings: { get: (m, k) => ({ paintMode: mode, paintFix: "contain", paintStats: stats, draftSeen: seen, draftWaitS: 0, paintGrant: {} })[k] ?? null, set: async (m, k, v) => { if (k === "paintStats") stats = v; } } };
+    globalThis.ui = { notifications: { info: m => notes.push(m), warn: m => notes.push(`WARN ${m}`), error: m => notes.push(`ERROR ${m}`) } };
+    console.warn = console.info = () => {}; console.error = (...a) => notes.push(`CONSOLE ${a.map(String).join(" ")}`);
+    const p = placeFromBrief(brief), up = floorsUp(p), rev = Date.now().toString(36);
+    const put = (path, data) => { files.set(path, new TextEncoder().encode(typeof data === "string" ? data : JSON.stringify(data))); return path; };
+    const levels = new Map(up.map(f => [`L-${f.id}`, { id: `L-${f.id}`, background: { src: "" }, toObject() { return { background: { ...this.background } }; }, async update(u) { Object.assign(this.background, u.background ?? {}); } }]));
+    const floors = {};
+    for (const f of up) {
+      floors[f.id] = { photo: put(`${W}/S-${f.id}-model.jpg`, { f: f.id, place: p.name }), mapPhoto: `${W}/S-${f.id}-model.jpg`, painted: null, pad: padTo(p), level: `L-${f.id}` };
+      if (forPainter(f) !== f) floors[f.id].paintPhoto = put(`${W}/S-${f.id}-nostairs.jpg`, { f: f.id, bare: true });
+      const Rs = framesOf(p, f); if (!Rs.length) continue;
+      const list = Rs.map((R, i) => { const v = framed(p, forPainter(f), R); return { R, photo: put(`${W}/S-${f.id}-frame-${i}.jpg`, v), pad: padTo(v.place) }; });
+      floors[f.id].frame = { ...list[0], list, around: put(`${W}/S-${f.id}-around.jpg`, yardOnly(f, Rs)), aroundPad: padTo(p) };
+    }
+    /* the bridge's draft painter on this page: the oldest ask it may take, answered by the policy (null: never answered) */
+    const bridge = () => { const q = pending(handed.map(h => `${h.sceneId}|${h.seq}`), { kinds: ["paint", "look"] }); if (!q) return; handed.push(q);
+      const r = policy(q, n++); if (!r) return; const res = r.path === true ? { ...r, path: put(`${W}/S-painted-${q.seq}-${n}.jpg`, { painted: q.seq }) } : r;
+      answered.push(res); paintAnswer(q.sceneId, q.seq, res).catch(e => notes.push(`CONSOLE answer ${e.message}`)); };
+    scene = { id: "S", name: "the walked place", flags: { "angel-map-generator": { place: { schema: p.schema, model: p, rev, floors } } }, levels: { get: id => levels.get(id), contents: [...levels.values()] },
+      walls: [], dimensions: { sceneWidth: p.cols * 100, sceneHeight: p.rows * 100, sceneX: 0, sceneY: 0 },
+      async updateEmbeddedDocuments(type, ups) { if (type === "Level") for (const u of ups) await levels.get(u._id)?.update(u); return ups; },
+      getFlag(scope, k) { return this.flags[scope]?.[k]; },
+      async update(u) { const changed = {}; last = Date.now();
+        for (const [k, v] of Object.entries(u)) { setPath(this, k, v); setPath(changed, k, v instanceof Rep ? v.v : v instanceof Del ? null : v); }
+        const a = u["flags.angel-map-generator.paint"]; if (a instanceof Rep) asks.push(JSON.parse(JSON.stringify(a.v)));
+        setTimeout(() => { noticePaint(this, changed); if (a instanceof Rep) bridge(); }, 0); return this; } };
+    const order = ["ground", ...up.map(f => f.id).filter(id => id !== "ground")], m = mode === "draft" ? { draft: true } : mode === "practice" ? { practice: true } : {};
+    if (order.length > 1) await scene.update({ "flags.angel-map-generator.queue": { floors: order.slice(1), stairs: (p.stairs ?? []).filter(s => !s.spiral).map(s => s.id), size: "1K", by: "gm", rev, ...modeFields(m) } });
+    await requestPaint(scene, "ground", { size: "1K", queue: order.length > 1 ? rev : null, ...m });
+    const t0 = Date.now(); while (Date.now() - last < 3000 && Date.now() - t0 < 240e3) await new Promise(r => setTimeout(r, 100));
+    await storeIdle(); await tallyOf(scene); await new Promise(r => setTimeout(r, 200));
+    return { p, up, asks, notes, handed, answered, files, scene, st: scene.getFlag("angel-map-generator", "place"), now: scene.getFlag("angel-map-generator", "paint"), queue: scene.getFlag("angel-map-generator", "queue"), levels };
+  } finally { Object.assign(globalThis, { game: keep.game, ui: keep.ui, foundry: keep.foundry, fetch: keep.fetch, Image: keep.Image, document: keep.document }); console.warn = keep.warn; console.info = keep.info; console.error = keep.error; }
+}
+const HOUSE_BRIEF = { kind: "house", size: "small", means: "humble", condition: "kept", seed: 1, upper: 1 };
+await ta("dp-u6 a draft build of a house with stairs, the PC's painter ready: every ask is a draft the bridge paints (no look, no batch, no mask), nothing is repainted or asked again although the check finds doubtful squares, the stairs are laid, the paintings are stored by round, and the tally counts drafts", async () => {
+  /* the control: the same walk in practice, where the bright corner earns repaints, so the draft walk's none is the gate's doing */
+  const ctl = await draftWalk(HOUSE_BRIEF, { mode: "practice" });
+  assert.ok(ctl.asks.some(a => (a.round ?? 1) >= 2), `the practice control repaints: ${ctl.asks.map(a => `${a.floor}/${a.part ?? ""}/${a.round ?? ""}`).join(" ")}; ${ctl.notes.filter(x => /WARN|ERROR|CONSOLE/.test(x)).slice(0, 3).join(" / ")}`);
+  const w = await draftWalk(HOUSE_BRIEF, { policy: q => ({ path: true, model: "local-klein", cost: 0, costFrom: "draft", seconds: 3, draft: { round: 7 },
+    look: { text: '{"rooms":[]}', model: "x", cost: 0.01 } }) });   /* a look sent back anyway is dropped */
+  const bad = w.notes.filter(x => /^ERROR|CONSOLE/.test(x)); assert.deepEqual(bad, [], "no error");
+  assert.equal(w.queue, undefined, "the queue walked to its end"); assert.equal(w.now.state, "done");
+  for (const f of w.up) assert.ok(w.st.floors[f.id].painted && w.levels.get(`L-${f.id}`).background.src, `the ${f.id} is painted and shown`);
+  assert.ok(w.asks.length >= 3 && w.asks.every(a => a.draftMode && a.paintModel === "local-klein" && a.draft?.setting && a.draftRound === 7), "every ask a draft");
+  assert.ok(w.asks.every(a => (a.round ?? 1) === 1 && !a.fixAsk && (a.attempt ?? 1) === 1), `nothing repainted or asked again: ${w.asks.map(a => `${a.floor}/${a.part ?? ""}/${a.round ?? ""}`).join(" ")}`);
+  assert.ok(w.asks.every(a => !("look" in a) && !("batch" in a) && !("mask" in a) && !("contain" in a)));
+  assert.ok(w.handed.every(q => q.model === "local-klein" && q.draft && !("look" in q) && !("batch" in q) && !("mask" in q)), "the bridge never sees a look, a batch or a mask");
+  assert.ok(w.asks.some(a => a.stairs) && w.st.floors.ground.stairs && w.st.floors.upper.stairs, "the stairs laid on both floors");
+  assert.ok(w.asks.find(a => a.stairs).draft.stairs, "the stairs sheet says stairs");
+  const checks = w.up.map(f => w.st.floors[f.id].check); assert.ok(checks.every(c => c?.draft?.round === 7 && c.kept === "this"), JSON.stringify(checks));
+  assert.ok(checks.some(c => c.runs > LIMITS.allowed), "the check found more doubtful squares than allowed (a paid painting would be repainted)");
+  assert.ok(!checks.some(c => c.look && !c.look.none), "no look"); assert.ok(checks.every(c => /draft/.test(c.look.none)));
+  const stored = [...w.files.keys()].filter(k => /store-/.test(k)); assert.ok(stored.length >= 3 && stored.every(k => /\/store-draft-[0-9a-f]{64}\.json$/.test(k)), stored.join(" "));
+  const t = w.st.tally; assert.equal(t.paid, 0); assert.equal(t.draft, w.answered.length); assert.equal(t.draftRound, 7); assert.equal(t.dollars, 0); assert.equal(t.standIn, undefined);
+  assert.ok(w.notes.some(x => /painting is finished: paid 0, reused 0, \d+ draft paintings \(free, round 7\)/.test(x)), w.notes.filter(x => /finished/.test(x)).join(" / "));
+  assert.ok(!w.notes.some(x => /Asking the painter to fix|once more/.test(x)));
+});
+await ta("dp-u7 the PC's painter away: each picture is laid as its own photograph (a stand-in, never stored), the build goes on to the end, one notice for the build; a plain failure stops it as before", async () => {
+  const w = await draftWalk(HOUSE_BRIEF, { seen: { state: "away" }, policy: q => ({ failed: "The PC is off.", model: "local-klein", seconds: 420, draft: { away: true, state: "away" } }) });
+  assert.deepEqual(w.notes.filter(x => /^ERROR|CONSOLE/.test(x)), []);
+  assert.equal(w.queue, undefined, "the build finished"); assert.equal(w.now.state, "done");
+  assert.ok(w.asks.length >= 3 && w.asks.every(a => a.draftMode && (a.round ?? 1) === 1), "no repaint, no paid ask");
+  assert.ok(w.asks.some(a => a.stairs), "the stairs were asked and laid");
+  assert.equal(w.st.tally.standIn, w.handed.length); assert.equal(w.st.tally.standInState, "away"); assert.equal(w.st.tally.draft, undefined); assert.equal(w.st.tally.paid, 0);
+  assert.deepEqual([...w.files.keys()].filter(k => /store-/.test(k)), [], "a stand-in is never stored");
+  for (const f of w.up) assert.ok(w.st.floors[f.id].check?.standIn?.state === "away", `${f.id}: its check says stand-in`);
+  const once = w.notes.filter(x => /the PC's draft painter is away: \d+ pictures show the unpainted photograph instead/.test(x)); assert.equal(once.length, 1, "one notice for the build");
+  assert.match(once[0], new RegExp(`: ${w.handed.length} pictures show`));
+  /* a failure without draft.away (the door off): the build stops as it always did, and nothing falls back to the paid painter */
+  const f = await draftWalk(HOUSE_BRIEF, { policy: () => ({ failed: "The draft door is off." }) });
+  assert.equal(f.asks.length, 1, "one ask, never asked again or of the paid painter"); assert.equal(f.now.state, "failed"); assert.equal(f.now.standIn, undefined);
+  assert.ok(f.notes.some(x => /the painting failed\. The draft door is off\./.test(x)) && f.notes.some(x => /were waiting to be painted and are not sent/.test(x)));
+});
+t("dp-u8 a draft's answer as answer() takes it: no look, the round kept, away a stand-in of its own photograph, any other failure as it came; a draft benchmark sample is never fixed", () => {
+  const p = { src: "worlds/w/angel-map-generator/S-ground-model.jpg?v=3" };
+  assert.deepEqual(draftResult(p, { path: "a.png", model: "local-klein", cost: 0, costFrom: "draft", seconds: 2, draft: { round: 7 }, look: { text: "x" } }), { path: "a.png", model: "local-klein", cost: 0, costFrom: "draft", seconds: 2, draft: { round: 7 } });
+  assert.deepEqual(draftResult(p, { path: "a.png", model: DRAFT_MODEL, draft: { round: { again: true } } }).draft, { round: { again: true } }); assert.deepEqual(draftResult(p, { path: "a.png", model: DRAFT_MODEL, cost: 0, costFrom: "draft", draft: { again: true } }).draft, { round: { again: true } }, "the bridge's own shape"); assert.deepEqual(draftResult(p, { path: "a.png", model: DRAFT_MODEL }).draft, { round: null });
+  assert.deepEqual(draftResult(p, { failed: "The PC took too long.", model: "local-klein", seconds: 420, draft: { away: true, state: "busy" } }),
+    { path: "worlds/w/angel-map-generator/S-ground-model.jpg", model: "stand-in (the photograph itself)", cost: 0, seconds: 420, standIn: { why: "The PC took too long.", state: "busy" } });
+  assert.equal(draftResult(p, { failed: "x", draft: { away: true, state: "odd" } }).standIn.state, "away");
+  assert.deepEqual(draftResult(p, { failed: "The draft door is off." }), { failed: "The draft door is off." }, "a plain failure as it came");
+  assert.deepEqual(draftResult(p, { failed: "bad", draft: { away: false } }), { failed: "bad", draft: { away: false } });
+  const rec = (sample, x = {}) => ({ case: "smithy-ground", run: "r1", sample, runs: 9, repaint: true, look: { none: "no look (a draft is never looked at)" }, ...x });
+  assert.ok(recordWantsFix(rec(1)) && !recordWantsFix(rec(1, { draft: true, round: 7 })));
+  assert.deepEqual(fixJobs({ "smithy-ground": [rec(1, { draft: true })], "house-stairs": [{ case: "house-stairs", sample: 1, draft: true, spill: { worst: 30 } }] }), [], "no fix job from a draft run");
+});
+/* the draft painter's independent review */
+t("dp-u10 a draft ask a paid painter answered (draftPaid): kept as paid with its model and cost, counted and said as paid, never stored as a draft; a draft painter's, a store hit's and a stand-in's answer free", () => {
+  const p = { src: "worlds/w/angel-map-generator/S-ground-model.jpg?v=3" };
+  assert.deepEqual(draftResult(p, { path: "a.png", model: "gemini-image", cost: 0.039, costFrom: "google", seconds: 9, look: { text: "x", cost: 0.01 } }), { path: "a.png", model: "gemini-image", cost: 0.039, costFrom: "google", seconds: 9, draftPaid: true }, "another model: paid, the look still dropped");
+  assert.equal(draftResult(p, { path: "a.png", model: DRAFT_MODEL, cost: 0.02, draft: { round: 7 } }).draftPaid, true, "the draft model at a cost");
+  assert.equal(draftResult(p, { path: "a.png", draft: { round: 7 } }).draftPaid, true, "no model named: not the draft painter's");
+  assert.equal(draftResult(p, { path: "a.png", model: DRAFT_MODEL, cost: 0, draft: { round: 7 } }).draftPaid, undefined, "the draft painter's: free");
+  assert.equal(draftResult(p, { path: "a.png", model: DRAFT_MODEL, cost: 0, reused: { cost: 0, at: 1 }, draft: { round: 7 } }).draftPaid, undefined, "a store hit: free");
+  assert.equal(draftResult(p, { path: "a.png", model: "old", cost: 0, reused: { cost: 0, at: 1 } }).draftPaid, undefined, "a store hit of any model: free");
+  assert.equal(draftResult(p, { failed: "off", model: "gemini-image", cost: 0.04, draft: { away: true } }).standIn.state, "away", "a stand-in: free");
+  const dp = { draftMode: true, draftPaid: true, model: "gemini-image", cost: 0.039, draftRound: 7 };
+  assert.ok(freeDraft({ draftMode: true }) && !freeDraft(dp) && !freeDraft({ draftMode: true, practice: true }) && !freeDraft({}));
+  const tl = tallyAdd(tallyAdd(null, { draftMode: true, draft: { round: 7 } }), dp);
+  assert.deepEqual(tl, { paid: 1, reused: 0, practice: 0, looks: 0, dollars: 0.039, draft: 1, draftRound: 7, draftPaid: 1 });
+  assert.match(tallyWords(tl), /^paid 1, reused 0, 1 of them a draft ask painted by the paid painter \(check the bridge\), 1 draft painting \(free, round 7\), about \$0\.04$/);
+  assert.deepEqual(statsAdd(null, dp), { ...STATS0, pictures: 1, dollars: 0.039, sizes: { "1K": { pictures: 1, dollars: 0.039 } } }, "its dollars in the world's paid counts");
+  assert.ok(!draftStorable({ ...dp, draft: { round: 7 } }), "never stored as a draft");
+  assert.match(draftPaidWords("Inn", dp), /^Inn: a draft was painted by the PAID painter \(gemini-image, about \$0\.039\).*Check the bridge/);
+  assert.match(doneWords({ draft: { round: null }, draftPaid: true, model: "gemini-image", cost: 0.039, runs: 2 }), /^Painted by the paid painter on a draft ask \(gemini-image, about \$0\.039; check the bridge\); never repainted/);
+  assert.match(stageOf({ state: "done", part: "roofsheet", draftMode: true, draftPaid: true, model: "m", cost: 0.04 }, { server: 0, local: 0 }).text, /paid painter on a draft ask \(m, about \$0\.040/);
+});
+await ta("dp-u11 the walk with a paid painter answering the drafts: each answer kept as paid, a permanent warning each, nothing repainted, looked at or stored, the tally paid with its dollars", async () => {
+  const w = await draftWalk(HOUSE_BRIEF, { policy: () => ({ path: true, model: "gemini-image", cost: 0.039, costFrom: "google", seconds: 9 }) });
+  assert.deepEqual(w.notes.filter(x => /^ERROR|CONSOLE/.test(x)), []);
+  assert.equal(w.queue, undefined, "the build finished"); assert.equal(w.now.state, "done"); assert.equal(w.now.draftPaid, true); assert.equal(w.now.model, "gemini-image"); assert.equal(w.now.cost, 0.039); assert.equal(w.now.costFrom, "google");
+  assert.ok(w.asks.every(a => a.draftMode && (a.round ?? 1) === 1 && (a.attempt ?? 1) === 1 && !("look" in a)), "never repainted, asked again or looked at");
+  assert.deepEqual([...w.files.keys()].filter(k => /store-/.test(k)), [], "never stored");
+  const t = w.st.tally; assert.equal(t.paid, w.answered.length); assert.equal(t.draftPaid, w.answered.length); assert.equal(t.draft, undefined); assert.equal(t.dollars, Math.round(w.answered.length * 0.039 * 1e4) / 1e4);
+  assert.equal(w.notes.filter(x => /^WARN .*a draft was painted by the PAID painter \(gemini-image/.test(x)).length, w.answered.length, "one permanent warning a picture");
+  for (const f of w.up) assert.equal(w.st.floors[f.id].check?.draftPaid, true);
+});
+t("dp-u12 the panel: a draft held back for want of a draft-painting bridge says so; one whose painter isn't ready waits for it; a ready one is painting; an expired draft's words", () => {
+  const now = { server: 0, local: 0 }, d = { state: "waiting", draftMode: true, at: 0 };
+  assert.match(stageOf(d, now, { seen: {} }).text, /^A draft of the map waits for a bridge that paints drafts \(0\.16\.0 or later\)/);
+  assert.match(stageOf({ ...d, stairs: "s" }, now, { seen: { state: "busy" } }).text, /^A draft of the stairs close up waits for the PC's painter \(busy;/);
+  assert.match(stageOf(d, now, { seen: { state: "away" } }).text, /waits for the PC's painter \(away/);
+  assert.match(stageOf(d, now, { seen: { state: "ready", round: 7 } }).text, /^The PC's draft painter is painting the map/);
+  assert.match(stageOf({ state: "waiting", at: 0 }, now, { seen: {} }).text, /^Google is painting/, "a paid ask as before");
+});
+await ta("dp-u13 expireAsks: a draft a draft-painting bridge knew about but never answered says the bridge's draft painter didn't answer and nothing was paid; withheld and paid as before", async () => {
+  const was = globalThis.game, writes = [];
+  const sc = (id, p) => ({ id, getFlag: (m, k) => (k === "paint" ? p : null), update: async u => writes.push([id, u[`flags.angel-map-generator.paint`]?.reason]) });
+  try {
+    for (const [seen, ids] of [[{ state: "ready" }, ["d", "p"]], [{}, ["d"]]]) {
+      writes.length = 0;
+      globalThis.game = { user: { isGM: true }, users: { activeGM: { isSelf: true } }, world: { lastPlayed: "L" }, time: { serverTime: 10 * 3600e3 }, settings: { get: (m, k) => (k === "draftSeen" ? seen : null) },
+        scenes: { contents: [sc("d", { state: "waiting", draftMode: true, at: 0, launch: "L" }), sc("p", { state: "waiting", at: 0, launch: "L" })].filter(x => ids.includes(x.id)) } };
+      await expireAsks();
+      if (seen.state) { assert.match(writes.find(w => w[0] === "d")[1], /^The bridge's draft painter didn't answer in 45 minutes\. Is the bridge running, and the helper on the owner's PC\? Nothing was paid\./);
+        assert.match(writes.find(w => w[0] === "p")[1], /Is the Foundry bridge running, with the painter's key/); }
+      else assert.match(writes[0][1], /^No bridge that paints drafts/);
+    }
+  } finally { globalThis.game = was; }
+});
+t("dp-u16 a paid check written over a draft's clears the draft's marks, and any other check is written as it is", () => {
+  const paid = { round: 2, runs: 0, kept: "this" };
+  assert.deepEqual(checkOver({ draft: { round: 7 }, runs: 3 }, paid), { ...paid, draft: null });
+  assert.deepEqual(checkOver({ draft: { round: null }, standIn: { state: "away" }, draftPaid: { model: "x" } }, paid), { ...paid, draft: null, standIn: null, draftPaid: null });
+  assert.equal(checkOver({ runs: 4 }, paid), paid);
+  assert.equal(checkOver(undefined, paid), paid);
+  const draft = { draft: { round: 8 }, runs: 1 };
+  assert.equal(checkOver({ draft: { round: 7 } }, draft), draft);
+  assert.deepEqual(checkOver({ draft: { round: 7 }, standIn: { state: "away" } }, draft), { ...draft, standIn: null });
+});
+t("dp-u14 a look is refused for any picture a draft's anywhere on the scene: the paint flag's (any floor, its raw answer) or a floor whose check is a draft's", () => {
+  const st = { floors: { ground: { painted: "w/g.png", check: { draft: { round: 7 }, path: "w/g.png" } }, upper: { painted: "w/u.png", check: { round: 1 } } } };
+  assert.ok(draftPicture(st, null, "w/g.png?v=3"), "a floor's draft, by its picture");
+  assert.ok(draftPicture({ floors: {} }, { draftMode: true, floor: "upper", path: "w/x.png" }, "w/x.png"), "the paint flag's draft, any floor");
+  assert.ok(draftPicture({ floors: {} }, { draftMode: true, raw: "w/raw.png", path: "w/x.png" }, "w/raw.png"));
+  assert.ok(!draftPicture(st, { draftMode: true, practice: true, path: "w/u.png" }, "w/u.png"), "practice is no draft");
+  assert.ok(!draftPicture(st, { path: "w/u.png" }, "w/u.png") && !draftPicture(st, null, "") && !draftPicture(null, null, "w/g.png"));
+});
+t("dp-u15 the benchmark: a stand-in sample is no painting: out of every number and the scores, counted apart (standIns), on the ledger line too", () => {
+  const rec = (sample, x = {}) => ({ case: "smithy-ground", run: "r1", sample, model: "local-klein", draft: true, runs: 2, repaint: false, look: { none: "no look" }, promptHash: "0123456789abcdef", cost: 0, ...x });
+  const si = { standIn: { why: "off", state: "away" }, model: "stand-in (the photograph itself)", runs: 30, repaint: true };
+  const s = summarise([rec(1), rec(2, si), rec(3, si)]);
+  assert.equal(s.n, 1); assert.equal(s.repaint, 0); assert.equal(s.runsMean, 2); assert.equal(s.standIns, 2);
+  assert.equal(summarise([rec(1)]).standIns, undefined, "none: no field");
+  const sc = score([rec(1), rec(2, si)], { "smithy-ground/1": { bad: false }, "smithy-ground/2": { bad: true } }); assert.equal(sc.labelled, 1); assert.equal(sc.unlabelled, 0);
+  const L = ledgerLine("smithy-ground", [rec(1), rec(2, si)], { date: "2026-12-21", build: "0.9.1", run: "r1" });
+  assert.equal(L.n, 1); assert.equal(L.standIns, 1); assert.equal(L.model, "local-klein"); assert.equal(L.repaint, 0);
+});
+/* ---------- 0.9.2 (what the builder shows): roofs with a form, goods from labels, the setting script (render.md, lived.md) ---------- */
+/** Every kind, size, means and condition at layout 1, and a few worn ones, each with the asks the bridge would get, built once: { b, p, asks:
+    [{ f, R, view, prompt, look, part }] }. */
+const BD = (() => { let out = null; return () => out ??= [...idBriefs().filter(b => b.seed === 1), ...["house", "inn", "castle"].map(kind => ({ kind, size: "medium", means: "humble", condition: "worn", seed: 1 }))].flatMap(b => {
+  let p; try { p = placeFromBrief(b); } catch (e) { assert.match(e.message, /has no room for two upper floors/); return []; }
+  return [{ b, tag: `${b.kind}/${b.size}/${b.means}/${b.condition}/${b.upper ?? ""}`, p, asks: p.floors.flatMap(f => { const Rs = framesOf(p, f);
+    const one = (R, part = null) => ({ f, R, part, view: part ? null : R ? framed(p, f, R) : { place: p, floor: f }, ...askWords(p, f.id, { R, Rs, part, stairsFree: true }) });
+    return Rs.length ? [...(f.outside === "below" ? [] : [one(p.site ? null : Rs[0], "surround")]), ...Rs.map(R => one(R))] : [one(null)]; }) }]; }); })();
+t("bd-1 goodsOf: what a piece's label says it holds, in the label's order, and its state (full, old, empty, a wreck)", () => {
+  const g = (kind, label) => { const x = goodsOf({ kind, label }); return [x.what.join(" "), x.state, x.left]; };
+  for (const [kind, label, what, state = "full", left = 99] of [
+    ["rack", "a rack of spears and halberds", "spear halberd"], ["rack", "a rack of saddles, bridles and harness", "saddle strap"], ["rack", "a tall rack of tongs and hammers", "smith"], ["rack", "a rack of crossbows", "crossbow"],
+    ["rack", "an empty rack that once held spears and halberds, cobwebbed", "spear halberd", "empty", 0], ["pegs", "wall pegs with cloaks", "cloak"], ["pegs", "round wooden shields hung on the wall", "shield"],
+    ["rack", "an empty tack rack, a few cracked, mouldered straps still hanging", "strap", "empty", 2], ["shelves", "shelves of crocks and jars of preserves", "jar"], ["shelves", "shelves of crocks and jars of spoiled preserves", "jar", "old"],
+    ["shelves", "tall storeroom shelves", "box"], ["shelves", "a small shelf of a few books and keepsakes", "book"], ["statue", "an armour stand with a mail shirt and helm", "armour"], ["rack", "the rotted, broken wreck of a tall rack of tongs and hammers", "smith", "wreck"],
+    ["table", "a wooden table with four chairs", ""]]) assert.deepEqual(g(kind, label), [what, state, left], label);
+  assert.equal(goodsOf({ kind: "rack", label: "a rack of finished tools: scythes, hoes and a pitchfork" }).what[0], "tool"); assert.deepEqual(goodsOf({ kind: "rack" }).what, [], "no label, no goods");
+});
+t("bd-2 every roof of every kind has a form from the known set that agrees with its flat mark; a building's own is never flat; a manor's and a grand site's hipped, a castle's gabled", () => {
+  const forms = {}; let n = 0;
+  for (const { p, b, tag } of BD()) for (const f of p.floors) for (const r of f.roofs ?? []) { n++; const w = `${tag} ${f.id} ${r.label}`; forms[r.form] = (forms[r.form] ?? 0) + 1;
+    assert.ok(["gable", "hip", "leanto", "flat"].includes(r.form), w); assert.equal(r.form === "flat", !!r.flat, w); if (p.buildings?.some(x => x.id === r.bld)) assert.notEqual(r.form, "flat", w);
+    if (p.castle) assert.equal(r.form, r.flat ? "flat" : "gable", w); else if (p.site) assert.equal(r.form, b.means === "grand" || p.buildings.find(x => x.id === r.bld)?.type === "manor" ? "hip" : "gable", w); else assert.equal(r.form, "leanto", w);
+    assert.equal(!roofWords(r, f), !!r.flat, w); }
+  assert.ok(n > 200 && Object.keys(forms).length === 4, JSON.stringify(forms));
+});
+t("bd-3 a lean-to's high side is where the floor's rooms stand against it, on every side and on every smithy; with nothing to lean on it is a gable; each form in the picture's own words", () => {
+  const roof = { x: 10, y: 10, w: 6, h: 4, form: "leanto" }, by = { n: { x: 10, y: 5, w: 6, h: 5 }, s: { x: 10, y: 14, w: 6, h: 5 }, w: { x: 5, y: 10, w: 5, h: 4 }, e: { x: 16, y: 10, w: 5, h: 4 } }, edge = { n: "top", s: "bottom", w: "left", e: "right" };
+  for (const k of "nswe") { const f = { rooms: [by[k]] }, sh = roofShape(roof, f); assert.deepEqual([sh.form, sh.high, sh.along], ["leanto", k, k === "n" || k === "s"]); assert.equal(roofWords(roof, f), `a lean-to roof, high against the wall along its ${edge[k]} edge and sloping down away from it`); }
+  assert.equal(roofShape(roof, { rooms: [] }).form, "gable");
+  assert.equal(roofWords({ x: 0, y: 0, w: 6, h: 4, form: "gable" }, null), "a gabled roof, its ridge running left to right"); assert.equal(roofWords({ x: 0, y: 0, w: 4, h: 6, form: "gable" }, null), "a gabled roof, its ridge running top to bottom");
+  assert.equal(roofWords({ x: 0, y: 0, w: 6, h: 4, form: "gable", ridge: "y" }, null), "a gabled roof, its ridge running top to bottom", "the builder's ridge wins"); assert.equal(roofWords({ x: 0, y: 0, w: 4, h: 7, form: "hip" }, null), "a hipped roof, its short ridge running top to bottom");
+  assert.equal(roofWords({ x: 0, y: 0, w: 5, h: 5, form: "hip" }, null), "a hipped roof, its four slopes meeting at a point"); assert.equal(roofWords({ x: 0, y: 0, w: 5, h: 5, flat: true, form: "flat" }, null), "");
+  let seen = 0;
+  for (const { p, asks, tag } of BD()) for (const a of asks) for (const r of a.view?.floor.roofs ?? []) { if (a.part || r.flat || (p.castle && !a.R?.roof)) continue; assert.ok(a.prompt.includes(roofWords(r, a.view.floor)), `${tag} ${a.f.id}: ${r.label}`); if (r.form === "leanto") { assert.ok(roofShape(r, a.view.floor).high, tag); seen++; } }
+  assert.ok(seen > 20, `${seen} lean-tos`);
+});
+const wordsIn = SIGN => Object.values(SIGN ?? {}).flatMap(l => l.flatMap(([, w]) => (typeof w === "string" ? [w] : Object.values(w))));
+t("bd-4 the setting script (R-setting-script): every room line's signs are lived.mjs's own for that room's group and the place's condition; no abandoned or ruined place says a lived-in sign, nor its own a fresh, polished or lit word", () => {
+  const lived = wordsIn(SIGNS.lived), bad = new RegExp(`\\b(${JSON.parse(readFileSync(new URL("../ledger/rules.json", import.meta.url), "utf8")).rules.find(r => r.id === "R-condition-words").params.words.abandoned.join("|")})\\b`, "i"); let n = 0;
+  for (const w of [...wordsIn(SIGNS.left), ...wordsIn(SIGNS.ruin), ...wordsIn(SIGNS.defiled)]) { assert.doesNotMatch(w, bad); assert.ok(!lived.includes(w), w); }
+  for (const [g, l] of Object.entries(SIGNS.lived)) for (const [, w] of l) if (typeof w !== "string") assert.doesNotMatch(w.humble, /carved|polished|waxed|tapestr|china|pewter|\bfine\b/, g);
+  for (const { p, asks, tag } of BD()) { const cond = p.brief.condition, tier = TIERS[cond]; assert.equal(tierOf(p), tier, tag);   /* (a ruined castle is built abandoned) */
+    for (const a of asks) { if (tier !== "lived") for (const w of lived) assert.ok(!a.prompt.includes(w), `${tag} ${a.f.id}: "${w}"`);
+      for (const line of a.prompt.split("\n")) { const m = line.match(/ Signs of (use|neglect): (.*)\.$/); if (!m) continue; n++;
+        assert.equal(m[1], tier === "lived" ? "use" : "neglect", tag); const label = line.replace(/^- (\w+ alike: )?/, ""), rooms = a.view.floor.rooms.filter(r => label.startsWith(r.label)); assert.ok(rooms.length, line);
+        for (const w of m[2].split("; ")) assert.ok(rooms.some(r => wordsIn({ g: SIGNS[cond]?.[groupOf(r)] ?? SIGNS[tier][groupOf(r)] ?? [] }).includes(w)), `${tag} ${a.f.id}: "${w}" on ${line.slice(0, 80)}`); } } }
+  assert.ok(n > 3000, `${n} rooms with their signs`);
+});
+t("bd-5 the lived words cover every purpose: every room of a lived-in place has a clause but the excused ones (ways through, stairs, the curtain's stone), every kit a group; the same room says the same words", () => {
+  for (const k of Object.keys(PURPOSES)) assert.ok(groupOf({ kit: k }) || EXCUSED.has(k), `the kit ${k}`);
+  for (const g of Object.keys(SIGNS.lived)) assert.ok(SIGNS.left[g], `${g}: left`);
+  for (const { p, tag } of BD()) for (const f of p.floors) for (const r of f.rooms) { const w = livedWords(r, f, p), ex = !groupOf(r) && EXCUSED.has(r.purpose);
+    assert.ok(groupOf(r) || ex, `${tag}: ${r.purpose}/${r.kit}`); if (ex) assert.equal(w, ""); else if (tierOf(p) !== "ruin") assert.ok(w, `${tag} ${f.id} ${r.label}`);
+    assert.equal(livedWords(r, f, p), w); assert.ok(w.length <= 160 && !/\.$/.test(w), w); }
+});
+t("bd-6 over the sweep no prompt passes the bridge's length, and the setting sentence stands exactly once in every floor's, frame's and open ground's prompt, with nothing left that says otherwise", () => {
+  let n = 0;
+  for (const { b, asks, tag } of BD()) for (const a of asks) { const w = `${tag} ${a.f.id} ${a.R?.bld ?? a.part ?? ""}`; assert.ok(a.prompt.length <= PROMPT_MAX, `${w}: ${a.prompt.length}`);
+    const rock = a.part && ["rock", "earth"].includes(a.f.outside); assert.equal(a.prompt.split(SETTING_HEAD).length - 1, a.R?.roof || rock ? 0 : 1, w); if (a.R?.roof || rock) continue; n++;
+    assert.doesNotMatch(a.prompt, /may lie only|Nothing lies on top/, w); assert.ok(a.prompt.includes({ humble: "of humble means", comfortable: "of comfortable means", grand: "of rich means" }[b.means]), w); if (!a.part) assert.match(a.prompt, /Nothing that stands on the floor or the ground, and no new, moved or missing furniture, door, window or stair\./, w); }
+  assert.ok(n > 1500, `${n}`);
+});
+t("bd-7 the look and the count are told the same rule (small signs are no pieces, added furniture still is) and never list a room's signs as pieces; the answers' shapes as before", () => {
+  const h = placeFromBrief({ kind: "house", size: "medium", means: "comfortable", seed: 1 }), look = lookPrompt(h), count = countPrompt(h);
+  assert.match(paintPrompt(h), /Signs of use: /); for (const x of [look, count]) assert.doesNotMatch(x, /Signs of use|rumpled/);
+  assert.match(look, /small signs of use or neglect on a floor or wall: soot, ash/); assert.match(look, /Added furniture, however small, still counts/); assert.match(look, /\{"added": \[\{"what": "a short name", "x": 0, "y": 0, "w": 0, "h": 0, "furniture": true, "beside"/);
+  assert.match(count, /small signs of use or neglect on the floor or on a piece/); assert.match(count, /Apart from the seats round a table, a piece of furniture picture 1 does not have is always listed/); assert.match(count, /\{"zones": \[\{"zone": "1", "pieces": \[\{"kind": "bed", "box_2d": \[120, 80, 260, 150\]\}\]\}\]/);
+});
+t("bd-8 the flights' sheets say the setting once, on the staircase alone; the draft painter's facts carry the place's kind (a frame's own building's), means and condition", () => {
+  const h = placeFromBrief({ kind: "house", size: "medium", means: "grand", condition: "abandoned", upper: 1, seed: 1 }), w = stairsWords(h, h.stairs[0]);
+  assert.equal(w.split(SETTING_HEAD).length, 2); assert.match(w, /abandoned for years, once of rich means\. Small signs that fit it are welcome on the staircase itself: thick dust/); assert.match(w, /nothing changes outside the two rectangles/);
+  const farm = benchAsks("farm-ground").place, g = farm.floors[0], R = framesOf(farm, g).find(x => x.bld === "barn"), x = draftFactsOf(farm, g, { part: "frame", frame: R });
+  assert.equal(x.kind, kindShort({ kind: farm.buildings.find(b => b.id === "barn").kind })); assert.equal(x.means, farm.brief.means); assert.equal(x.condition, farm.brief.condition); assert.equal(draftFactsOf(farm, g, { part: "surround" }).kind, "humble farm");
+  assert.deepEqual([draftFactsOf(h, "ground", { flight: h.stairs[0] }).means, draftFactsOf(h, "ground", { flight: h.stairs[0].id }).condition], ["grand", "abandoned"]);
+});
+t("bd-9 (review of 0.9.2) a sign is only said of what its piece holds, in every room of the sweep; broken crates and slack sacks lie flat; a left place's ground and a tended crypt's floor say nothing that contradicts them; no faith's words in the draft painter's facts", () => {
+  let n = 0;
+  for (const { p, tag } of BD()) for (const f of p.floors) for (const r of f.rooms) { const w = livedWords(r, f, p); if (!w) continue; n++;
+    const has = (kinds, re) => f.pieces.some(x => kinds.includes(x.kind) && x.x + x.w / 2 >= r.x && x.x + x.w / 2 < r.x + r.w && x.y + x.h / 2 >= r.y && x.y + x.h / 2 < r.y + r.h && re.test(x.label)), at = `${tag} ${r.label}: ${w}`;
+    if (/\bhay\b/.test(w)) assert.ok(has(["hay", "bales"], /./), at); if (/\bhay\b/.test(w) && groupOf(r) === "loft") assert.ok(has(["hay", "bales"], /\bhay\b/i), at);
+    if (/spill of grain/.test(w)) assert.ok(has(["sack", "bin"], /grain|flour|wheat|barley|oats|meal/i), at); if (/\bjars\b|broken crock/.test(w)) assert.ok(has(["shelves"], /jar|crock|preserve/i), at);
+    if (/the altar/.test(w)) assert.ok(has(["altar", "candle", "pegs"], /./), at); if (/on the altar|before the altar/.test(w)) assert.ok(has(["altar"], /./), at); if (/on (the|a) (scarred |scrubbed )?table/.test(w)) assert.ok(has(["table", "desk", "tablebench"], /table/i), at); if (/sacks/.test(w)) assert.ok(has(["sack"], /./), at); }
+  assert.ok(n > 3000, `${n} rooms`);
+  const h = (kind, label) => flatHeap({ kind, label });
+  assert.deepEqual([h("crate", "the rotted, broken wreck of a crate of apples"), h("crate", "crates of crossbow bolts, the wood split and mouldy"), h("crate", "an empty, split crate"), h("bin", "the rotted, broken wreck of a feed bin"), h("barrel", "a rain barrel"), h("sack", "sacks of grain"), h("sack", "rotted, split sacks"), h("sack", "a pile of empty folded sacks"), h("sack", "a heap of loose straw"), h("table", "the rotted, broken wreck of a table")],
+    ["boards", null, null, "boards", null, null, "slack", "folded", "straw", null]);
+  const left = { kind: "house", brief: { condition: "abandoned" } }; assert.doesNotMatch(groundSetting(left), /trodden|mud/); assert.match(groundSetting({ kind: "house", brief: { condition: "kept" } }), /trodden patches, mud/);
+  assert.doesNotMatch(settingWords({ kind: "crypt", crypt: "tended", brief: { condition: "tended" } }), /crumbs|scuffs/);
+  assert.equal(kindShort({ kind: "small chapel, dressed for some faith and its signs (two rooms)" }), "small chapel");
+});
+t("bd-10 (review of 0.9.2) a repaint's long list of bare spots never pushes the words past the bridge's length", () => {
+  const p = placeFromBrief({ kind: "crypt", size: "large", means: "grand", condition: "defiled", seed: 1 }), bare = Array.from({ length: 40 }, (_, i) => `the middle of the ${i}th stretch of empty floor by the wall`);
+  for (const f of p.floors) assert.ok(paintPrompt(p, f, { bare }).length <= PROMPT_MAX, f.id);
 });
 console.log(`unit: ${n} passed`);
 if (failed.length) { console.log(`unit: ${failed.length} failed: ${failed.join(" ")}`); process.exitCode = 1; }

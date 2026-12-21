@@ -43,7 +43,8 @@ BENCH = {'date': lambda v: _str(v) and re.fullmatch(r'\d{4}-\d{2}-\d{2}', v), 'b
 WAYS = ('plain', 'contain', 'mask')
 BENCH_FIX = {'way': lambda v: v in WAYS, 'majorBefore': _opt(_num), 'lost': _opt(_num), 'keptSecond': _opt(lambda v: _num(v) and 0 <= v <= 1)}
 # castles part 3, run 2: a run painted on a model chosen for it (not the bridge's own) names it; a line without it is the bridge's own model's
-BENCH_OPT = {'asked': lambda v: _str(v) and v != ''}
+# 0.9.1 (independent review, L5): a draft run's samples the PC's painter didn't paint (the photograph stood in), left out of every number
+BENCH_OPT = {'asked': lambda v: _str(v) and v != '', 'standIns': lambda v: _int(v) and v > 0}
 
 def bench_cases():
     with open(os.path.join(ROOT, 'tools/bench/cases.json')) as f: return json.load(f)['cases']

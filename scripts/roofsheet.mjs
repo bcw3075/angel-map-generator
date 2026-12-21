@@ -36,6 +36,26 @@ export const sheetOfPlace = place => (place?.roofs === "sheet" ? sheetFor(place.
 /** The ridge of a roof rectangle: along its longer side, along x when it is square. Pure. */
 export const ridgeOf = r => (r.w >= r.h ? "x" : "y");
 
+/** 0.9.2: a roof as it is modelled, the one reading of it for the photograph (render.mjs `pitchedRoof`) and the painter's words: `form`
+    (gable, hip, leanto or flat; a lean-to with nothing to lean on is a gable), `high` a lean-to's high side ("n", "s", "w", "e": where the
+    floor's rooms stand against it, the taller wall), `along` whether the ridge runs left to right (the builder's `ridge`, else the longer side;
+    a lean-to's along its high edge). Pure. */
+/* (a keep's lean-to names its own high side, `r.high`: the yard wall it leans on has no room on this floor) */
+export function roofShape(r, floor) {
+  if (r.flat || r.form === "flat") return { form: "flat", high: null, along: r.w >= r.h };
+  const on = (x, y) => (floor?.rooms ?? []).some(q => x > q.x && x < q.x + q.w && y > q.y && y < q.y + q.h);
+  const high = r.form === "leanto" ? r.high ?? ["n", "s", "w", "e"].find(sd => [0.3, 0.7].some(f => { const [x, y] = { n: [r.x + r.w * f, r.y - 0.5], s: [r.x + r.w * f, r.y + r.h + 0.5], w: [r.x - 0.5, r.y + r.h * f], e: [r.x + r.w + 0.5, r.y + r.h * f] }[sd]; return on(x, y); })) ?? null : null;
+  return { form: r.form === "leanto" && !high ? "gable" : r.form ?? "gable", high, along: high ? high === "n" || high === "s" : r.ridge ? r.ridge !== "y" : r.w >= r.h };
+}
+/** A pitched roof's form in the picture's own terms, "" for a flat one. Pure. */
+export function roofWords(r, floor) {
+  const { form, high, along } = roofShape(r, floor), way = along ? "left to right" : "top to bottom";
+  if (form === "flat") return "";
+  if (form === "leanto") return `a lean-to roof, high against the wall along its ${{ n: "top", s: "bottom", w: "left", e: "right" }[high]} edge and sloping down away from it`;
+  if (form === "hip") return (along ? r.w - r.h : r.h - r.w) < 0.5 ? "a hipped roof, its four slopes meeting at a point" : `a hipped roof, its short ridge running ${way}`;
+  return `a gabled roof, its ridge running ${way}`;
+}
+
 /** The swatch as a place of its own, one upper floor with the one roof a storey down on plain grass: nothing of any castle in it, so its
     photograph and words are the same for every castle of the same sheet. Pure. */
 export function swatchPlace(sheet) {

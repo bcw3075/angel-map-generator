@@ -28,5 +28,59 @@
     "prompt": "db6a2633f95c7024",
     "reason": "Castles part 3, run 5 (ward dressing): the ward's garden beds, their fence and the water butt stand against the keep, so the keep's frame takes them in, grows, and every position in the words moved; the outside line and zone 0 name the new yard pieces. A layout change by design, not a change in how words are composed; rerun this case's benchmark when the painter is next measured.",
     "date": "2026-12-20"
+  },
+  {
+    "case": "smithy-ground",
+    "prompt": "17d82d0ed7a78189",
+    "reason": "0.9.2 adds the lived-in clause, the setting sentence and the roof's form to the words; judged unpainted, to be painted once each by the free draft painter (bd-L1), not measured on the paid painter; rerun this case's benchmark when the paid painter is next measured.",
+    "date": "2026-12-21"
+  },
+  {
+    "case": "house-upper",
+    "prompt": "f9b3b3dd765cdb4b",
+    "reason": "0.9.2 adds the lived-in clause, the setting sentence and the roof's form to the words; judged unpainted, to be painted once each by the free draft painter (bd-L1), not measured on the paid painter; rerun this case's benchmark when the paid painter is next measured.",
+    "date": "2026-12-21"
+  },
+  {
+    "case": "house-stairs",
+    "prompt": "b51ed060a22b1d6b",
+    "reason": "0.9.2 adds the lived-in clause, the setting sentence and the roof's form to the words; judged unpainted, to be painted once each by the free draft painter (bd-L1), not measured on the paid painter; rerun this case's benchmark when the paid painter is next measured.",
+    "date": "2026-12-21"
+  },
+  {
+    "case": "farm-ground",
+    "prompt": "9e531ecb0fff25f8",
+    "reason": "0.9.2 adds the lived-in clause, the setting sentence and the roof's form to the words; judged unpainted, to be painted once each by the free draft painter (bd-L1), not measured on the paid painter; rerun this case's benchmark when the paid painter is next measured.",
+    "date": "2026-12-21"
+  },
+  {
+    "case": "fort-keep",
+    "prompt": "4b8dc7d39b6b1506",
+    "reason": "0.9.2 adds the lived-in clause, the setting sentence and the roof's form to the words; judged unpainted, to be painted once each by the free draft painter (bd-L1), not measured on the paid painter; rerun this case's benchmark when the paid painter is next measured.",
+    "date": "2026-12-21"
+  },
+  {
+    "case": "fort-stable",
+    "prompt": "7a3f87ef4e3242dc",
+    "reason": "0.9.2 adds the lived-in clause, the setting sentence and the roof's form to the words; judged unpainted, to be painted once each by the free draft painter (bd-L1), not measured on the paid painter; rerun this case's benchmark when the paid painter is next measured.",
+    "date": "2026-12-21"
+  },
+  {
+    "case": "fort-guardroom",
+    "prompt": "0e2830e2ea4dbd38",
+    "reason": "0.9.2 adds the lived-in clause, the setting sentence and the roof's form to the words; judged unpainted, to be painted once each by the free draft painter (bd-L1), not measured on the paid painter; rerun this case's benchmark when the paid painter is next measured.",
+    "date": "2026-12-21"
+  },
+  {
+    "case": "crypt",
+    "prompt": "7a857815cf25e0e9",
+    "reason": "0.9.2 adds the lived-in clause, the setting sentence and the roof's form to the words; judged unpainted, to be painted once each by the free draft painter (bd-L1), not measured on the paid painter; rerun this case's benchmark when the paid painter is next measured.",
+    "date": "2026-12-21"
+  },
+  {
+    "case": "inn-roof",
+    "prompt": "6e4469787a02e9fc",
+    "reason": "0.9.2 adds the lived-in clause, the setting sentence and the roof's form to the words; judged unpainted, to be painted once each by the free draft painter (bd-L1), not measured on the paid painter; rerun this case's benchmark when the paid painter is next measured.",
+    "date": "2026-12-21"
   }
 ]

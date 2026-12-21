@@ -13,6 +13,7 @@
 import { ID, FLAG } from "./ids.mjs";
 import { upload, levelOf } from "./writer.mjs";
 import { SQ_FT, WALL_T } from "./place.mjs";
+import { stairSetting } from "./lived.mjs";
 import { sendAsk, modeOf, staleAfter } from "./store.mjs";
 import { rectsOfSheet, SHEET_FEATHER } from "./mask.mjs";
 
@@ -139,7 +140,7 @@ export const placeholder = (i, sh = SHEET) => ({ x: sh.sq, y: i * (sh.panelH + s
 export const materialOf = piece => /stone/i.test(piece?.label ?? "") ? "stone" : "wood";
 
 /** The painter's prompt for one flight's sheet. */
-export function stairsPrompt({ material = "wood", lowerName = "the floor below", upperName = "the floor above", attempt = 1, hatch = false } = {}) {
+export function stairsPrompt({ material = "wood", lowerName = "the floor below", upperName = "the floor above", attempt = 1, hatch = false, setting = "" } = {}) {
   const st = material === "stone" ? "stone" : "wooden", rail = material === "stone" ? "an iron railing with plain bars and a wooden handrail" : "a wooden railing with turned balusters and a handrail";
   return [
     "This picture is a sheet of two close-ups, one above the other, cut from one painted top-down fantasy battle map of a building (soft painted light, no ink outlines). The white strip between them stays plain white.",
@@ -149,6 +150,7 @@ export function stairsPrompt({ material = "wood", lowerName = "the floor below",
     /* 0.8.2 (u-22): a sheet asked again after a try strayed says the walls' line more firmly (0.8.1 live: the tower's outer stone painted a
        square thick, and a made-up stair outside the wall) */
     ...(attempt > 1 ? ["This is a second try: the last one changed the floor outside the rectangles. Every wall keeps exactly the thickness, line and colour it has in the picture: no wall grows thicker, no stone is added outside it, and no new steps, stair or ladder appear anywhere outside the two rectangles, inside or outside the building."] : []),
+    ...(setting ? [setting] : []),   /* 0.9.2: the place's setting script (lived.mjs `stairSetting`) */
     "No text, no labels, no grid, no frame."
   ].join("\n\n");
 }
@@ -159,7 +161,7 @@ export function stairsWords(place, flight, attempt = 1) {
   const lower = place.floors.find(f => f.id === flight.lower), upper = place.floors.find(f => f.id === flight.upper);
   if (!lower || !upper) throw new Error(`The ${flight.id} stairs join a floor this scene doesn't have.`);
   const piece = lower?.pieces.find(p => p.stair === flight.id && p.kind === "stairs");
-  return stairsPrompt({ material: materialOf(piece), hatch: /\bhatch\b/.test(upper?.pieces.find(p => p.stair === flight.id && p.kind === "stairwell")?.label ?? ""), lowerName: (lower.name ?? "the floor below").toLowerCase(), upperName: (upper.name ?? "the floor above").toLowerCase(), attempt });
+  return stairsPrompt({ material: materialOf(piece), hatch: /\bhatch\b/.test(upper?.pieces.find(p => p.stair === flight.id && p.kind === "stairwell")?.label ?? ""), lowerName: (lower.name ?? "the floor below").toLowerCase(), upperName: (upper.name ?? "the floor above").toLowerCase(), attempt, setting: stairSetting(place) });
 }
 
 /* ---------- on the asking GM's page ---------- */
@@ -177,7 +179,7 @@ async function shrunk(img, sh = SHEET) {
 }
 
 /** Cuts the flight's sheet from its two floors' pictures, uploads it and asks the bridge to paint it. Returns the ask's seq. */
-export async function requestStairs(scene, flightId, { size = "1K", queue = null, attempt = 1, best = null, fresh = false, sample = 1, practice = null, batch = false, bench = null, way = "plain", model = null } = {}) {
+export async function requestStairs(scene, flightId, { size = "1K", queue = null, attempt = 1, best = null, fresh = false, sample = 1, practice = null, draft = null, batch = false, bench = null, way = "plain", model = null } = {}) {
   const st = scene.getFlag(ID, FLAG), place = st?.model, flight = place?.stairs?.find(f => f.id === flightId);
   if (!flight) throw new Error(`That scene has no flight of stairs "${flightId}".`);
   /* castles part 2 (slice A): a spiral stair is painted in its floor's own picture, as a named piece: it has no close-up sheet */
@@ -216,7 +218,7 @@ export async function requestStairs(scene, flightId, { size = "1K", queue = null
     /* (`w`, `h`: the sheet's canvas is made at exactly sh.w by sh.h above and uploaded as it is, review C8) */
     ...(rects.length ? { contain: { rects, feather: SHEET_FEATHER, w: sh.w, h: sh.h } } : {}) };
   /* 0.9.0 (cheaper painting): the floors' asks' own way (store.mjs `sendAsk`): from the store, in practice, or by the bridge */
-  return sendAsk(scene, ask, { fresh, sample, practice, batch, bench, way, model });   /* (castles part 3, run 2: the chain's chosen painter model) */
+  return sendAsk(scene, ask, { fresh, sample, practice, draft, batch, bench, way, model });   /* (castles part 3, run 2: the chain's chosen painter model; 0.9.1: and the draft painter) */
 }
 
 /** How far a painted sheet (`p.path`, or the picture `painted` already loaded) strays outside its placeholders against the sheet as sent
@@ -251,7 +253,8 @@ export async function afterStairs(scene) {
     if (best) {
       /* a sheet found long after (a page away) isn't paid for again; both clocks must say it is new (the answering page's and the server's) */
       const age = game.time.serverTime - (p.doneAt ?? 0), fresh = Date.now() - (p.done ?? 0) < 3600e3 && age >= 0 && age < 3600e3;
-      if (best.worst > SPILL.limit && attempt < TRIES && fresh) {
+      /* 0.9.1 (the draft painter): a draft's sheet is never asked again: the best (only) try is laid */
+      if (best.worst > SPILL.limit && attempt < TRIES && fresh && !p.draftMode) {
         if (!still()) return null;
         /* an ask that can't be sent doesn't lose the flight: the best sheet so far is laid on */
         try { await requestStairs(scene, flight.id, { size: p.size, queue: p.queue ?? null, attempt: attempt + 1, best, ...modeOf(p) }); return { again: true, attempt: attempt + 1, worst: best.worst }; }

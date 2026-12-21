@@ -5,9 +5,12 @@
    key is already stored is answered from the store at once, at no cost, and never reaches the bridge.
    Practice mode (the world setting `paintMode`): no painting is paid for; the photograph itself stands in for the painting, so a whole build
    with its checks, joins, queue and stairs can be tried for free.
+   0.9.1 (the draft painter, draft.md): a third mode, `draft`: a free painter on the owner's PC, reached through the bridge (0.16.0): painted,
+   free, for test runs only, never a final; stored under its own sidecars, keyed by the painter's round.
    No Foundry globals at import time: the unit tests run the pure parts (`keyOf`, `storeName`, `estimate`, the tallies) in plain Node. */
 import { ID, FLAG } from "./ids.mjs";
 import { MASK_MODEL, maskCanvas, uploadMask, checkWay } from "./mask.mjs";
+import { draftFacts, frameAt } from "./frame.mjs";
 
 /** The sidecar's layout; a change of it changes every key, so old sidecars are never misread. */
 export const STORE_REV = 1;
@@ -18,7 +21,7 @@ export const sha = async data => hex(await crypto.subtle.digest("SHA-256", typeo
 
 /** The store's key for a picture: the SHA-256 (lowercase hex) of the photograph's bytes' own hash and every other field that decides it,
     as one JSON array, so a change in any field gives another key. */
-export async function keyOf({ bytes, prompt, look = "", aspect = "", size = "1K", attempt = 1, sample = 1, practice = false, model = null, way = null, rects = null, pick = null }) {
+export async function keyOf({ bytes, prompt, look = "", aspect = "", size = "1K", attempt = 1, sample = 1, practice = false, draft = null, model = null, way = null, rects = null, pick = null }) {
   if (!(bytes instanceof ArrayBuffer || ArrayBuffer.isView(bytes))) throw new Error("A store key needs the photograph's bytes.");
   const bytesHash = await sha(bytes);
   /* 0.9.0 (cheaper painting, slice C; review C6): only a masked fix is another ask (another model, a mask sent with it): its key adds the
@@ -28,11 +31,18 @@ export async function keyOf({ bytes, prompt, look = "", aspect = "", size = "1K"
   /* castles part 3, run 2 (the painter's model on a plain ask): a model chosen for the ask (`paintModel`) paints another picture, so it is in
      the key, and only when it is set, so every key made before stays the same; a masked fix is painted on its own model (`held`) */
   const picked = pick && way !== "mask" ? [{ paint: String(pick) }] : [];
-  return sha(JSON.stringify([STORE_REV, bytesHash, String(prompt ?? ""), String(look ?? ""), String(aspect ?? ""), String(size ?? "1K"), +attempt || 1, +sample || 1, practice ? "practice" : "paid", ...held, ...picked]));
+  /* 0.9.1 (the draft painter): a draft's slot is "draft:<round>" (`draft` the round as a string, "" when none was seen), so a draft never
+     shares a key with a paid or practice painting, nor with another round's; with `draft` null the slot is as before, so every key made
+     before stays the same */
+  const mode = practice ? "practice" : draft != null ? `draft:${draft}` : "paid";
+  return sha(JSON.stringify([STORE_REV, bytesHash, String(prompt ?? ""), String(look ?? ""), String(aspect ?? ""), String(size ?? "1K"), +attempt || 1, +sample || 1, mode, ...held, ...picked]));
 }
 
 /** The sidecar's file name (flat, in the module's world folder); practice paintings are kept apart from paid ones. */
-export const storeName = (key, practice) => `store-${practice ? "practice-" : ""}${key}.json`;
+/* 0.9.1 (the draft painter): `practice` may also be "draft" (`storeKind`): a draft's sidecar is `store-draft-<key>.json` */
+export const storeName = (key, practice) => `store-${practice === "draft" ? "draft-" : practice ? "practice-" : ""}${key}.json`;
+/** 0.9.1: which sidecars an ask's painting is kept under, as `storeName` and `storeGet` take it: true practice, "draft", false paid. Pure. */
+export const storeKind = p => (p?.practice ? true : p?.draftMode ? "draft" : false);
 
 /* review A2: no store read may hold an ask up: each gives up after this long and counts as a miss */
 const WAIT_MS = 15000, lim = () => ({ cache: "no-store", signal: AbortSignal.timeout(WAIT_MS) });
@@ -62,16 +72,16 @@ export async function storePut(entry, up = null) {
   if (!entry?.key || typeof entry.path !== "string") throw new Error("A stored painting needs its key and path.");
   const upload = up ?? (await import("./writer.mjs")).upload;
   const blob = new Blob([JSON.stringify({ ...entry, v: STORE_REV })], { type: "application/json" });
-  return upload(blob, storeName(entry.key, !!entry.practice));
+  return upload(blob, storeName(entry.key, entry.draft ? "draft" : !!entry.practice));
 }
 
 /** The key of an ask on the paint flag: its photograph's bytes (fetched without the `?v=` query), its prompt, look, aspect, size and try;
-    a masked fix's also its model, way and rectangles (`maskFields`). */
+    a masked fix's also its model, way and rectangles (`maskFields`); a draft's its round (`draftKey`). */
 export async function askKey(ask, { sample = 1, practice = false } = {}) {
   const r = await fetch(String(ask.src).split("?")[0], lim());
   if (!r.ok) throw new Error(`The photograph couldn't be read for the store (${r.status}).`);
   return keyOf({ bytes: await r.arrayBuffer(), prompt: ask.prompt, look: ask.look ?? "", aspect: ask.aspect ?? "", size: ask.size ?? "1K", attempt: ask.attempt ?? 1, sample, practice,
-    ...maskFields(ask), ...pickFields(ask) });
+    draft: practice ? null : draftKey(ask), ...maskFields(ask), ...pickFields(ask) });
 }
 /** Review C4: what a masked ask adds to its key, read only from fields set when it was sent (`way`, `contain`, `maskModel`), never from
     `model`, which the answer overwrites with the painter's: a done flag keys as its waiting ask did. Nothing for any other ask. Pure. */
@@ -79,6 +89,9 @@ export const maskFields = ask => (ask?.way === "mask" && ask.contain ? { model: 
 /** Castles part 3, run 2: what a model chosen for an ask adds to its key (`paintModel`, set when the chain started; never `model`, the
     painter's answer). Nothing when none was chosen or the ask is a masked fix (painted on `maskModel`). Pure. */
 export const pickFields = ask => (ask?.paintModel && !(ask.way === "mask" && ask.contain) ? { pick: String(ask.paintModel) } : {});
+/** 0.9.1 (the draft painter): what a draft ask adds to its key: the round last seen when it was sent (`draftRound`, "" when none), read
+    only from fields set when it was sent; null for any other ask. Pure. */
+export const draftKey = ask => (ask?.draftMode && !ask.practice ? String(ask.draftRound ?? "") : null);
 /** Castles part 3, run 2: the world's chosen painter model (`paintModel`; "" = the bridge's own), read once at a chain's start. */
 export function worldModel() { try { return String(game.settings.get(ID, "paintModel") ?? "").trim() || null; } catch { return null; } }
 
@@ -90,16 +103,26 @@ export function worldModel() { try { return String(game.settings.get(ID, "paintM
    out, so a plain chain's fields are as before); a benchmark's fix case carries `bench.fix` ({ of, way }) */
 /* castles part 3, run 2: and `model` (a painter model chosen at the chain's start, kept on an ask as `paintModel`, since the answer writes the
    painter's own `model`); left out when none was chosen, so a chain's fields are as before */
-export const modeOf = p => ({ fresh: !!p?.fresh, sample: +p?.sample || 1, practice: !!p?.practice, batch: !!p?.batch, bench: p?.bench ?? null, ...(p?.way && p.way !== "plain" ? { way: p.way } : {}), ...(p?.paintModel ? { model: String(p.paintModel) } : {}) });
+/* 0.9.1 (the draft painter): and `draft` (kept on an ask as `draftMode`: `draft` is the facts object the bridge reads), only when set and
+   never beside practice (practice wins), so every other chain's fields are as before */
+export const modeOf = p => ({ fresh: !!p?.fresh, sample: +p?.sample || 1, practice: !!p?.practice, batch: !!p?.batch, bench: p?.bench ?? null, ...(p?.way && p.way !== "plain" ? { way: p.way } : {}), ...(p?.paintModel ? { model: String(p.paintModel) } : {}),
+  ...(p?.draftMode && !p.practice ? { draft: true } : {}) });
 /** The mode's fields as they sit on an ask or a queue: only what differs from a plain paid ask. */
-export const modeFields = ({ fresh = false, sample = 1, practice = false, batch = false, bench = null, way = "plain", model = null } = {}) => ({ ...(fresh ? { fresh: true } : {}), ...(sample !== 1 ? { sample } : {}), ...(practice ? { practice: true } : {}),
+export const modeFields = ({ fresh = false, sample = 1, practice = false, draft = false, batch = false, bench = null, way = "plain", model = null } = {}) => ({ ...(fresh ? { fresh: true } : {}), ...(sample !== 1 ? { sample } : {}), ...(practice ? { practice: true } : {}),
+  ...(draft && !practice ? { draftMode: true } : {}),
   ...(batch ? { batch: true } : {}), ...(bench ? { bench: { case: String(bench.case), run: String(bench.run), ...(bench.fix ? { fix: { of: bench.fix.of ?? null, way: String(bench.fix.way ?? "plain") } } : {}) } } : {}),
   ...(way && way !== "plain" ? { way: String(way) } : {}), ...(model ? { paintModel: String(model) } : {}) });
 
 /** How long an ask may wait for its painting before it is past answering (paint.mjs `stale`, `expireAsks`): 15 minutes, and 45 for a
-    batch ask (0.9.0, cheaper painting: Google's Batch usually answers in minutes but may queue). */
-export const STALE_MS = 15 * 60e3, BATCH_STALE_MS = 45 * 60e3;
-export const staleAfter = p => (p?.batch && !p?.mask ? BATCH_STALE_MS : STALE_MS);   /* 0.9.0 (slice C): the bridge never batches a masked ask */
+    batch ask (0.9.0, cheaper painting: Google's Batch usually answers in minutes but may queue). 0.9.1 (the draft painter, review 1 M2): a
+    draft costs nothing and the bridge always answers one in the end (painted, or `away` for a stand-in), but it may hold it for its wait
+    (`draftWaitS`, or its own default, 420 s, a server setting the module can't read), the painting (up to 420 s), and longer while it works
+    through a queue of drafts (bridge 0.16.1; a benchmark sends many at once): so a draft waits DRAFT_STALE_PAD more than its `draftWaitS`,
+    and 45 minutes at least. A draft no bridge that paints drafts has spoken for (`known` false: `pending` withholds it) keeps 15 minutes,
+    so a world with no such bridge fails it soon with words saying so. Pure. */
+export const STALE_MS = 15 * 60e3, BATCH_STALE_MS = 45 * 60e3, DRAFT_STALE_PAD = 720;
+export const staleAfter = (p, { known = true } = {}) => (p?.draftMode && !p?.practice ? (!known ? STALE_MS : Math.max(BATCH_STALE_MS, +p.draftWaitS > 0 ? (+p.draftWaitS + DRAFT_STALE_PAD) * 1e3 : 0))
+  : p?.batch && !p?.mask ? BATCH_STALE_MS : STALE_MS);   /* 0.9.0 (slice C): the bridge never batches a masked ask */
 
 /** Whether the bridge may be handed an ask: one answered from the store, or a practice one, is never the bridge's (both are answered on
     the asking page at once). */
@@ -108,17 +131,31 @@ export const forBridge = p => !!p && p.from !== "store" && !p.practice;
 /** Writes an ask on the scene's paint flag the one way both kinds of ask use (writer.mjs `requestPaint`, stairs.mjs `requestStairs`):
     adds its mode and its store key, then answers it at once from the store, or in practice mode with its own photograph; otherwise the
     bridge takes it. A store that fails never holds a painting up: the ask goes to the bridge as before. Returns the ask's seq. */
-export async function sendAsk(scene, ask, { fresh = false, sample = 1, practice = null, batch = false, bench = null, way = "plain", model = null } = {}) {
+export async function sendAsk(scene, ask, { fresh = false, sample = 1, practice = null, draft = null, batch = false, bench = null, way = "plain", model = null } = {}) {
   checkWay(way ?? "plain");   /* review C11 */
   /* the mode is read from the setting only for the first ask of a chain; every later one is handed it (modeOf) */
-  const prac = practice ?? game.settings.get(ID, "paintMode") === "practice";
-  Object.assign(ask, modeFields({ fresh, sample, practice: prac, batch, bench, way, model }));
+  const setting = practice == null ? game.settings.get(ID, "paintMode") : null, prac = practice ?? setting === "practice";
+  /* 0.9.1 (the draft painter): a draft only when no practice: practice wins; a chain that says practice (true or false) but not draft is no draft */
+  const drf = !prac && !!(draft ?? (practice == null && setting === "draft"));
+  if (drf) {
+    /* 0.9.1: a draft is a first painting only, on the PC's painter: never a repaint, a fix, a second try or a benchmark's fix case */
+    if ((ask.round ?? 1) >= 2 || ask.fixAsk || ask.fix || (ask.attempt ?? 1) > 1 || bench?.fix) throw new Error("A draft is a first painting only: it is never repainted, fixed or asked again.");
+    batch = false; way = "plain"; model = DRAFT_MODEL;
+  }
+  Object.assign(ask, modeFields({ fresh, sample, practice: prac, draft: drf, batch, bench, way, model }));
+  if (drf) {
+    /* no look (the bridge refuses a draft's look), no batch, no mask or containing: the facts the painter is told (frame.mjs `draftFacts`),
+       the round last seen (its key's) and how long it may wait for the PC (`draftWaitS`, 0 the bridge's own) */
+    for (const k of ["look", "lookSrc", "batch", "contain", "mask", "maskModel"]) { if (k === "look" && ask.look) ask.wouldLook = true; delete ask[k]; }
+    ask.draft = askFacts(scene, ask); ask.draftRound = seenRound();
+    const wait = draftWait(); if (wait) ask.draftWaitS = wait;
+  }
   /* 0.9.0 (cheaper painting, slice C): a masked fix is painted by the model that reads a mask (part of its key; `maskModel`, set here once,
      so the answer's own `model` never changes the key, review C4) */
   const masked = way === "mask" && !!ask.contain;
   if (masked) ask.maskModel = MASK_MODEL;
   let key = null, hit = null;
-  try { key = await askKey(ask, { sample, practice: prac }); } catch (e) { console.warn(`${ID} | the store's key`, e); }
+  try { key = await askKey(ask, { sample, practice: prac }); } catch (e) { console.warn(`${ID} | the store's key`, e); }   /* (a draft's round from the ask, `draftKey`) */
   if (key) ask.key = key;
   /* review B1: the words as sent, hashed (the painter's prompt and the look's): the answer replaces `look` with the look's result, so the
      benchmark's record and its gate (bench.mjs, `pb-gate`) read the hash from here */
@@ -128,11 +165,11 @@ export async function sendAsk(scene, ask, { fresh = false, sample = 1, practice 
      asked again on the next level finds the one just painted; and a fresh build takes what it painted itself (stored since its queue's
      `rev`, the build's start on this page's clock), never what was there before it */
   const since = fresh && ask.queue ? parseInt(ask.queue, 36) : null;
-  if (key && (!fresh || since)) { await storeIdle(); hit = await storeGet(key, prac); if (hit && !hit.look && ask.look && !prac) hit = null; if (hit && fresh && !(+hit.at >= since)) hit = null; }
+  if (key && (!fresh || since)) { await storeIdle(); hit = await storeGet(key, drf ? "draft" : prac); if (hit && !hit.look && ask.look && !prac) hit = null; if (hit && fresh && !(+hit.at >= since)) hit = null; }
   if (hit) ask.from = "store";
   /* the mask the bridge sends with the picture: made only when the bridge will paint it (no store hit, not practice); exactly the sent
      picture's size (the rectangles were measured on it) */
-  else if (masked && !prac) ask.mask = await uploadMask(scene, `${scene.id}-mask-${ask.seq}.png`, maskCanvas(ask.contain.w, ask.contain.h, ask.contain.rects));
+  else if (masked && !prac && !drf) ask.mask = await uploadMask(scene, `${scene.id}-mask-${ask.seq}.png`, maskCanvas(ask.contain.w, ask.contain.h, ask.contain.rects));
   await scene.update({ [`flags.${ID}.paint`]: foundry.data.operators.ForcedReplacement.create(ask) });
   /* answered on the next turn, after the caller's own next write (paintNext takes the floor off the queue, the repaint writes the floor's
      picture), so the answer's notice can't run ahead of them; two separate updates, so noticePaint sees "waiting" and then "done" */
@@ -140,11 +177,50 @@ export async function sendAsk(scene, ask, { fresh = false, sample = 1, practice 
   return ask.seq;
 }
 
+/** 0.9.1 (the draft painter): the painter's model a draft is asked of; the bridge paints an ask with `draft` and this model on the PC. */
+export const DRAFT_MODEL = "local-klein";
+/** The draft facts of an ask on its scene: its floor, part, frame (`fi`) or flight read from the place flag (frame.mjs `draftFacts`). */
+export function askFacts(scene, ask) {
+  const st = scene?.getFlag?.(ID, FLAG), place = st?.model; if (!place) return { setting: "indoor" };
+  const fr = ask.part === "frame" ? frameAt(st.floors?.[ask.floor], ask.fi ?? 0) : null;
+  return draftFacts(place, ask.stairs ? place.floors.find(f => f.id === ask.floor) : ask.floor, { part: ask.part ?? null, flight: ask.stairs ?? null, frame: fr?.R ?? null });
+}
+/** The PC painter's state last seen (`draftSeen`, written by `draftSeenSet`), or {}. */
+export function draftSeenNow() { try { const v = game.settings.get(ID, "draftSeen"); return v && typeof v === "object" ? v : {}; } catch { return {}; } }
+/** The PC painter's round last seen, or null. */
+const seenRound = () => { const r = draftSeenNow().round; return r == null || r === "" ? null : r; };
+/** The world's `draftWaitS` (seconds a draft may wait for the PC, 1 to 3600), or 0 for the bridge's own. */
+export function draftWait() { try { const v = Math.round(+game.settings.get(ID, "draftWaitS")); return v >= 1 && v <= 3600 ? v : 0; } catch { return 0; } }
+export const DRAFT_STATES = ["ready", "busy", "paused", "away"];
+/** A painter's round as kept: a number, or a short string; null for anything else (`{ again: true }`, nothing). Pure. */
+export const roundOf = r => (typeof r === "number" && Number.isFinite(r) ? r : typeof r === "string" && r.trim() && r.length <= 40 ? r.trim() : null);
+/** What the bridge says of the PC's painter (`{ state, round, at }`) as it is kept, or null when it isn't one. Pure. */
+export function draftSeenOf(x) {
+  if (!x || typeof x !== "object" || !DRAFT_STATES.includes(x.state)) return null;
+  const at = typeof x.at === "string" && !Number.isNaN(Date.parse(x.at)) ? x.at : null;
+  return { state: x.state, round: roundOf(x.round), at };
+}
+/** Whether a seen state is worth writing over the kept one: only when the state or the round changed (the bridge says it every minute). Pure. */
+export const draftChanged = (was, now) => !!now && (was?.state !== now.state || String(was?.round ?? "") !== String(now.round ?? ""));
+/** api.paint.draft.seen: the bridge (on its own page, when the PC's painter changes and at most once a minute) tells how it stands; kept in
+    the world setting `draftSeen` only when its state or round changed, so every GM page reads it. Returns { written, seen }. */
+export async function draftSeenSet(x) {
+  const now = draftSeenOf(x); if (!now) throw new Error(`The PC painter's state is one of ${DRAFT_STATES.join(", ")}.`);
+  const was = draftSeenNow();
+  if (!draftChanged(was, now)) return { written: false, seen: was };
+  if (!game.user?.isGM) throw new Error("Only a GM page can keep the PC painter's state.");
+  const v = { ...now, at: now.at ?? new Date().toISOString() };
+  await game.settings.set(ID, "draftSeen", v);
+  return { written: true, seen: v };
+}
+/** The dialog's words for the PC's painter: "ready (round 7)", "busy", "paused", "away" or "not seen yet". Pure. */
+export const draftWords = s => (DRAFT_STATES.includes(s?.state) ? `${s.state}${s.state === "ready" && s.round != null && s.round !== "" ? ` (round ${s.round})` : ""}` : "not seen yet");
+
 /** Answers a stored or practice ask on the asking page: with the stored painting `hit` and its look at no cost, or in practice with the
     ask's own picture. A failure is said and the ask answered failed, so the build's usual failure path runs and nothing waits. */
 export async function selfAnswer(scene, ask, hit = null) {
   const what = hit ? "stored" : "practice";
-  const result = hit ? { path: hit.path, model: hit.model, cost: 0, seconds: 0, ...(hit.look ? { look: { ...hit.look, cost: 0 } } : {}), reused: { cost: hit.cost ?? 0, at: hit.at } }
+  const result = hit ? { path: hit.path, model: hit.model, cost: 0, seconds: 0, ...(hit.look ? { look: { ...hit.look, cost: 0 } } : {}), reused: { cost: hit.cost ?? 0, at: hit.at }, ...(hit.draft ? { costFrom: "draft", draft: { round: hit.round ?? null } } : {}) }
     : { path: String(ask.src).split("?")[0], model: "practice (the photograph itself)", cost: 0, seconds: 0 };
   let paint;
   try { paint = await import("./paint.mjs"); return await paint.answer(scene.id, ask.seq, result); }
@@ -160,7 +236,7 @@ export async function selfAnswer(scene, ask, hit = null) {
 export async function answerLeftover(scene) {
   const p = scene.getFlag(ID, "paint");
   if (p?.state !== "waiting" || forBridge(p) || p.by !== game.user.id) return false;
-  const hit = p.from === "store" ? await storeGet(p.key, !!p.practice) : null;
+  const hit = p.from === "store" ? await storeGet(p.key, storeKind(p)) : null;
   if (p.from === "store" && !hit) { const paint = await import("./paint.mjs"); await paint.answer(scene.id, p.seq, { failed: "The stored painting is gone; ask for this painting again." }); return true; }
   await selfAnswer(scene, p, hit); return true;
 }
@@ -169,14 +245,31 @@ export async function answerLeftover(scene) {
 /** The stored entry for a painting that came back paid (or in practice): what the store keeps of the paint flag `p`. Pure. */
 export function entryOf(p, at = Date.now()) {
   /* 0.9.0 (slice C): the raw answer, never the contained picture, so a key still means "what Google returned" */
-  return { v: STORE_REV, key: p.key, practice: !!p.practice, kind: p.stairs ? "stairs" : p.part === "roofsheet" ? "roofsheet" : "paint", path: p.raw ?? p.path, model: p.model ?? "", size: p.size ?? "1K", aspect: p.aspect ?? "",
+  return { v: STORE_REV, key: p.key, practice: !!p.practice, ...(p.draftMode && !p.practice ? { draft: true, round: roundOf(p.draft?.round) } : {}), kind: p.stairs ? "stairs" : p.part === "roofsheet" ? "roofsheet" : "paint", path: p.raw ?? p.path, model: p.model ?? "", size: p.size ?? "1K", aspect: p.aspect ?? "",
     cost: +p.cost || 0, seconds: +p.seconds || 0, look: p.look?.text && !p.look.failed ? { text: p.look.text, model: p.look.model ?? "", cost: +p.look.cost || 0 } : null, src: String(p.src ?? "").split("?")[0], at };
 }
 
 /** What an ask that came back adds to its scene's tally `{ paid, reused, practice, looks, dollars }`. Pure. */
+/* 0.9.1 (the draft painter): a draft painting adds `draft` (and the round, `draftRound`), a stand-in for one the PC couldn't paint `standIn`
+   (and the painter's state, `standInState`); neither is paid, and neither field is there until one is counted */
+/* independent review (M1): a draft ask a paid painter answered (`draftPaid`) is paid: counted with the paid ones, its dollars too, and
+   named (`draftPaid`) so the build's words say so */
+/** 0.9.1 (live test build 1): a floor's check as it is written over the one kept (`was`): a scene update merges objects, so a paid or practice
+    painting laid over a draft's would keep the old check's `draft`, `standIn` and `draftPaid`, and the floor would still read as a draft
+    (its words, and the look refused). The marks the new check doesn't carry are written as null; a check over one with no such marks is
+    the check itself, unchanged. Pure. */
+export function checkOver(was, check) {
+  const gone = ["draft", "standIn", "draftPaid"].filter(k => was?.[k] != null && check?.[k] == null);
+  return gone.length ? { ...check, ...Object.fromEntries(gone.map(k => [k, null])) } : check;
+}
+export const freeDraft = p => !!(p?.draftMode && !p.practice && !p.draftPaid);
 export function tallyAdd(t, p) {
-  const o = { paid: 0, reused: 0, practice: 0, looks: 0, dollars: 0, ...(t ?? {}) }, paid = !p.reused && !p.practice;
-  if (p.reused) o.reused++; else if (p.practice) o.practice++; else o.paid++;
+  const o = { paid: 0, reused: 0, practice: 0, looks: 0, dollars: 0, ...(t ?? {}) }, paid = !p.reused && !p.practice && !freeDraft(p);
+  if (p.reused) o.reused++; else if (p.practice) o.practice++;
+  else if (p.draftPaid) { o.paid++; o.draftPaid = (o.draftPaid ?? 0) + 1; }
+  else if (p.draftMode && p.standIn) { o.standIn = (o.standIn ?? 0) + 1; o.standInState = String(p.standIn.state ?? "away"); }
+  else if (p.draftMode) { o.draft = (o.draft ?? 0) + 1; const r = roundOf(p.draft?.round); if (r != null) o.draftRound = r; }
+  else o.paid++;
   if (paid && p.look?.text) o.looks++;
   if (p.part === "roofsheet") o.sheets = (o.sheets ?? 0) + 1;   /* castles part 3, run 2: the roof sheet, counted among the rest and named */
   if (paid) o.dollars = round4(o.dollars + (+p.cost || 0) + (+p.look?.cost || 0));
@@ -186,7 +279,7 @@ export function tallyAdd(t, p) {
 export const STATS0 = { first: 0, repaints: 0, flights: 0, sheets: 0, pictures: 0, dollars: 0 };
 export function statsAdd(s, p) {
   const o = { ...STATS0, ...(s ?? {}) };
-  if (p.reused || p.practice || p.bench) return o;   /* 0.9.0 (cheaper painting): a benchmark's samples would skew the repaint rate */
+  if (p.reused || p.practice || p.bench || freeDraft(p)) return o;   /* 0.9.0 (cheaper painting): a benchmark's samples would skew the repaint rate; 0.9.1: a draft is free and never repainted */
   if (p.stairs) { o.sheets++; if ((p.attempt ?? 1) === 1) o.flights++; }
   else if (p.look && p.part !== "surround") { const r = p.round ?? 1; if (r === 1) o.first++; else if (r === 2) o.repaints++; }   /* a checked ask: it carries a look (a roof's frame and the ground carry none) */
   const d = (+p.cost || 0) + (+p.look?.cost || 0), z = p.size === "2K" ? "2K" : "1K", was = o.sizes?.[z] ?? { pictures: 0, dollars: 0 };
@@ -221,9 +314,13 @@ export function recordDone(scene, p) {
   const was = tallies.get(scene.id) ?? Promise.resolve();
   const next = was.then(() => scene.update({ [`flags.${ID}.${FLAG}.tally`]: tallyAdd(scene.getFlag(ID, FLAG)?.tally, p) })).catch(e => console.warn(`${ID} | the scene's tally`, e));
   tallies.set(scene.id, next);
-  if (!p.reused && !p.practice) statsChain = statsChain.then(() => game.settings.set(ID, "paintStats", statsAdd(game.settings.get(ID, "paintStats"), p))).catch(e => console.warn(`${ID} | the painting counts`, e));
-  if (p.key && p.path && !p.reused) { const put = storePut(entryOf(p)).catch(e => console.warn(`${ID} | keeping the painting in the store`, e)); puts.add(put); put.finally(() => puts.delete(put)); }
+  if (!p.reused && !p.practice && !freeDraft(p)) statsChain = statsChain.then(() => game.settings.set(ID, "paintStats", statsAdd(game.settings.get(ID, "paintStats"), p))).catch(e => console.warn(`${ID} | the painting counts`, e));
+  if (p.key && p.path && !p.reused && draftStorable(p)) { const put = storePut(entryOf(p)).catch(e => console.warn(`${ID} | keeping the painting in the store`, e)); puts.add(put); put.finally(() => puts.delete(put)); }
 }
+/** 0.9.1 (the draft painter): whether a done ask may go into the store as far as drafts go: any ask that isn't a draft; a draft only when it
+    was painted (never a stand-in) by the round its key was made with (a round seen at the answer that differs, or none, is not stored, so
+    the key's round always says what painted it). Pure. */
+export const draftStorable = p => !p?.draftMode || p.practice || (!p.standIn && !p.draftPaid && roundOf(p.draft?.round) != null && String(roundOf(p.draft.round)) === String(p.draftRound ?? ""));
 /** Once every painting this page is keeping has reached the store (the benchmark's contain way reuses its plain way's answer, review C6). */
 export const storeIdle = () => Promise.all([...puts]);
 /** Castles part 3: `n` towers laid with their set's master painting (no ask, no cost) added to the scene's tally as `copied`, after its
@@ -244,4 +341,5 @@ export function tallySheet(scene, n) {
 /** The scene's tally once its last write has landed. */
 export async function tallyOf(scene) { await (tallies.get(scene.id) ?? Promise.resolve()); return scene.getFlag(ID, FLAG)?.tally ?? null; }
 /** "paid 3, reused 9, about $0.14" */
-export const tallyWords = t => [`paid ${t.paid ?? 0}`, `reused ${t.reused ?? 0}`, ...(t.practice ? [`practice ${t.practice}`] : []), ...(t.copied ? [`${t.copied} towers laid from their set's painting at no cost`] : []), ...(t.sheets ? [`the roof sheet ${t.sheets > 1 ? `asked ${t.sheets} times` : "asked once"}`] : []), ...(t.sheetRoofs ? [`${t.sheetRoofs} roofs laid from the roof sheet at no cost`] : [])].join(", ") + `, about $${(t.dollars ?? 0).toFixed(2)}`;
+export const tallyWords = t => [`paid ${t.paid ?? 0}`, `reused ${t.reused ?? 0}`, ...(t.draftPaid ? [`${t.draftPaid} of them ${t.draftPaid > 1 ? "draft asks" : "a draft ask"} painted by the paid painter (check the bridge)`] : []), ...(t.practice ? [`practice ${t.practice}`] : []), ...(t.draft ? [`${t.draft} draft painting${t.draft > 1 ? "s" : ""} (free${t.draftRound != null ? `, round ${t.draftRound}` : ""})`] : []),
+  ...(t.standIn ? [`${t.standIn} stand-in${t.standIn > 1 ? "s" : ""} (the unpainted photograph: the PC's draft painter was ${t.standInState ?? "away"})`] : []), ...(t.copied ? [`${t.copied} towers laid from their set's painting at no cost`] : []), ...(t.sheets ? [`the roof sheet ${t.sheets > 1 ? `asked ${t.sheets} times` : "asked once"}`] : []), ...(t.sheetRoofs ? [`${t.sheetRoofs} roofs laid from the roof sheet at no cost`] : [])].join(", ") + `, about $${(t.dollars ?? 0).toFixed(2)}`;
