@@ -3,6 +3,8 @@
    lights) and everything the picture shows comes from this model; the painting is only ever judged against it (check.mjs), never read for geometry. */
 import { SEASON_WORDS } from "./yard.mjs";
 import { kindOf, clearShare } from "./catalog.mjs";
+import { livedWords, settingWords, tierOf } from "./lived.mjs";
+import { roofWords } from "./roofsheet.mjs";
 
 export const SCHEMA = 2;   /* 2 (0.1.1): pieces carry kind, id and face; doors are leaves; lights name their fixture */
 export const SQ_FT = 5;
@@ -475,14 +477,29 @@ function sameOnce(lines) {
   const n = new Map(); for (const l of lines) n.set(l, (n.get(l) ?? 0) + 1);
   return [...n.entries()].map(([l, k]) => (k > 1 && l.startsWith("- ") ? `- ${count(k)} alike: ${l.slice(2)}` : l));
 }
+/* 0.9.2: the rooms' own small signs (lived.mjs) only take what room is left, so they are the first to go when the words run long, then the
+   long lists (`short`), last what lies on which top; the setting sentence always stays */
+const SIGN_ROOM = PROMPT_MAX - 200;
 export function paintPrompt(place, floor = place.floors[0], opts = {}) {
-  const long = promptText(place, floor, opts);
-  return long.length <= PROMPT_MAX - 200 ? long : promptText(place, floor, { ...opts, short: true });
+  let o = opts, t = promptText(place, floor, o);
+  if (t.length > SIGN_ROOM) { o = { ...opts, short: true }; t = promptText(place, floor, o); }
+  if (t.length > PROMPT_MAX) return promptText(place, floor, { ...o, tops: false });
+  const room = SIGN_ROOM - t.length - 45;   /* (the setting sentence's own words about named signs) */
+  return room > 0 ? promptText(place, floor, { ...o, signs: room }) : t;
 }
-function promptText(place, floor, { bare = [], pad = padTo(place), short = false } = {}) {
+/* each room's clause that fits in `room` characters, the biggest rooms first: room id to words */
+function signsWithin(place, floor, room) {
+  const out = new Map(), of = tierOf(place) === "lived" ? "use" : "neglect";
+  for (const r of [...floor.rooms].sort((a, b) => b.w * b.h - a.w * a.h)) { const w = livedWords(r, floor, place), s = w && ` Signs of ${of}: ${w}.`; if (s && s.length <= room) { out.set(r.id, s); room -= s.length; } }
+  return out;
+}
+function promptText(place, floor, { bare = [], pad = padTo(place), short = false, signs = 0, tops = true } = {}) {
   const byId = new Map(floor.pieces.filter(p => p.id).map(p => [p.id, p]));
   const label = p => p.on ? `${p.label} on ${(byId.get(p.on)?.label ?? "a table").replace(/^an? /, "the ").replace(/ with .*/, "")}` : p.label;
-  let roomLines = roomInventory(floor, pad, { short }).map(r => r.line);
+  /* 0.9.2: each room's small signs of use (or of the years empty), here and not in `roomInventory`: the look and the repaint read that as the
+     list of pieces */
+  const said = signsWithin(place, floor, signs), named = said.size > 0;
+  let roomLines = roomInventory(floor, pad, { short }).map(r => r.line + (said.get(r.id) ?? ""));
   /* short (0.7.1, review MG-22): a long label said in three rooms or more ("a carved stone sarcophagus, its lid shoved aside and its body
      gone") is said whole once, in a line of its own, and by its first words in the rooms */
   const tails = [];
@@ -565,7 +582,7 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     : up ? `the ${(floor.storey ?? floor.name ?? "upper floor").toLowerCase()} of a ${place.kind}, seen from above with the roof taken off`
     : rock ? `a ${place.kind}: the crypt itself, underground, cut into solid rock and seen from above with the rock and earth above it taken off`
     : under ? `the cellar of a ${place.kind}, seen from above with the floor above taken off` : ruin ? `the ruin of a ${place.kind}, seen from above` : `a ${place.kind}`;
-  const roofs = (floor.roofs ?? []).filter(r => !r.flat).map(r => `${r.label}${(r.below ?? 1) > 1 ? ` (${count(r.below)} storeys down)` : ""}`);
+  const roofs = (floor.roofs ?? []).filter(r => !r.flat).map(r => `${r.label}, ${roofWords(r, floor)}${(r.below ?? 1) > 1 ? ` (${count(r.below)} storeys down)` : ""}`);
   const outsideLine = rock ? "- Outside the walls: solid, dark rock (this floor is underground): no grass, no paths, no light, nothing else."
     : under ? "- Outside the walls: solid, dark packed earth (this floor is underground): no grass, no paths, no light, nothing else."
     : up ? `- Outside: open air. Far below, ${storeys > 1 ? `${count(storeys)} storeys` : "one storey"} down and a little darker, the yard's ${place.yard?.groundWords ? `ground (${place.yard.groundWords})` : "grass"} and dirt paths${roofs.length ? `; below this floor, ${roofs.join(" and ")}, shingled` : ""}${outside.length ? `; ${outside.join(", ")}` : ""}.`
@@ -597,7 +614,7 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     : wins.length ? `Windows (${count(wins.length)}, each one square wide, ${ruin ? "an empty hole in the wall with no frame and no glass left" : "a wooden frame with glass"}, in the outside walls only): ${short && winWords.length > 6 ? "each exactly where the render shows a window frame in an outside wall, and nowhere else" : winWords.join("; ")}.` : roofTop ? "Windows: none; the parapet has only its crenels (the gaps between merlons)." : "Windows: none on this floor; paint none.",
     /* 0.8.0 (Fable review 1): an upper floor laid on the ground floor's painting kept the ground floor's door gaps in its walls */
     ...(up && !roofTop ? ["The walls on this floor are solid and unbroken everywhere except at the doorways and windows listed here: the floor below's outside doorways are not on this floor, so paint no gap, door or threshold in an outside wall where none is listed."] : []),
-    `The rooms and everything standing in them, each with the centre of where the render already shows it (percent of the picture from the left edge and from the top edge${short ? ", written (across, down)" : ""}). ${short ? `Every floor is ${FLOOR_WORDS[mainFloor(floor)] ?? mainFloor(floor)} unless a room says otherwise. ` : ""}This is the whole list. Paint each piece once, over its shape in the render, and nowhere else:`,
+    `The rooms and everything standing in them, each with the centre of where the render already shows it (percent of the picture from the left edge and from the top edge${short ? ", written (across, down)" : ""}). ${short ? `Every floor is ${FLOOR_WORDS[mainFloor(floor)] ?? mainFloor(floor)} unless a room says otherwise. ` : ""}This is the whole list of pieces. Paint each piece once, over its shape in the render, and nowhere else:`,
     ...sameOnce(roomLines),
     ...tails,
     outsideLine,
@@ -609,12 +626,14 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     ...(onesLine ? [onesLine] : []),
     ...(laterLine ? [laterLine] : []),
     ...(stairs ? ["Stairs: a staircase is painted as steps rising from its foot, each tread higher than the last (the lighter treads in the render are the higher ones). An open stairwell is a hole in the floor showing the steps going down into shadow, with a wooden railing round it except on the side where you step off."] : []),
-    `Bare floor in the render is bare floor, and bare ${under ? "earth is bare earth" : "grass is bare grass"}. Paint nothing standing on the floor or the ground that is not in this list: no extra furniture, cabinets, crates, barrels or sacks. The only shadows are the small soft ones right under the listed pieces.`,
+    `Bare floor in the render is bare floor, and bare ${under ? "earth is bare earth" : "grass is bare grass"}, but for wear and stains: no extra furniture, cabinets, crates, barrels or sacks. The only shadows are the small soft ones right under the listed pieces.`,
     ...(bare.length ? [`Last time something was painted on bare floor. These spots are bare floor with nothing on them: ${bare.join("; ")}.`] : []),
     /* 0.7.0: a ruin's floor is overgrown and littered (flat ground cover only); a crypt's state shows on its floor */
     ...(ruin ? [`Ground cover, flat on the floor only: ${ruin === "fallen" ? "grass and weeds over most of the floor, the old floor showing through in broken patches" : "weeds, grass and moss growing through cracks in the floor, thickest along the walls"}; dead leaves, dirt and a few small stones drift against the walls. Nothing that stands up: no bushes, no trees, no extra rubble heaps.`] : []),
     ...(place.crypt === "abandoned" && under ? ["The floor and everything on it lie under thick dust, with cobwebs in the corners and across the niches."] : place.crypt === "defiled" && under ? ["The floor is filthy: old stains, scattered grave dirt and torn grave cloths, but nothing standing that is not in the list."] : place.crypt === "tended" && under ? ["The floor is swept clean and the stone well kept."] : []),
-    surfaces.length ? `Small things may lie only on top of these surfaces, and only things that belong there: ${surfaces.join("; ")}. The floors and walls may show wear: scuffs and footpaths${fires.length ? `, soot near ${fires.join(" and ")}` : ""}.` : "Nothing lies on top of any piece.",
+    /* 0.9.2: one sentence says what the painter may add of its own, whatever the floor (before: small things only on the listed tops, or
+       nothing on any piece): small signs that fit the place, never a piece */
+    settingWords(place, { named, tops: tops ? surfaces : [], fires }),
     `Light: ${rock ? `soft, even light from straight above, ${place.crypt === "abandoned" ? "dim and grey (nothing burns here; a crypt has no daylight and no windows, but the floor stays readable)" : "as if lit by the crypt's own flames (a crypt has no daylight and no windows)"}${place.crypt === "defiled" ? ", with a faint cold green-blue tint" : ""}` : under ? "soft, even light from straight above, as if lamplit (a cellar has no daylight and no windows)" : ruin ? "soft, even daylight from straight above, falling into every room (the roof is gone)" : "soft, even daylight from straight above"}. ${fires.length ? `${(t => t[0].toUpperCase() + t.slice(1))(fires.join(" and "))} show${fires.length > 1 ? "" : "s"} coals and flame, with no wide glow across the floor.` : ""}`,
     "Style: rich painted textures; edges are made by colour and shadow, as in a gouache or oil painting, with no drawn lines and no black ink outlines. No grid lines, no text, no labels, no border, no frame."
   ].join("\n");

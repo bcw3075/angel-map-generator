@@ -7,6 +7,7 @@
 import * as T from "./vendor/three.mjs";
 import { segments, SQ_FT, WALL_T, WALL_H, wallHeight, roomAt, padTo, same } from "./place.mjs";
 import { kindOf } from "./catalog.mjs";
+import { roofShape } from "./roofsheet.mjs";
 
 const COLORS = { grass: "#7f9d55", path: "#9b8462", cobble: "#8b857b", earth: "#8a7558", deepEarth: "#4a3c2e", roof: "#6d5a4a", planks: "#9a6b3f", stone: "#8c8a85",
   wallTop: "#c9c1b4", walltop: "#a8a39a",   /* 0.9.0: a curtain wall's top seen from above (castle.mjs) */
@@ -540,9 +541,7 @@ function slopeTex(L, D, tone, poly, doc) {
     edge (where this floor's rooms stand against it: the taller wall) with the flashing along it. The ridge runs along `r.ridge` where the
     builder set it (a castle's), else along the longer side. */
 function pitchedRoof(r, floor, scene, doc) {
-  const F = SQ_FT, x0 = r.x * F, z0 = r.y * F, top = -1.35 - 10 * ((r.below ?? 1) - 1), on = (x, y) => floor.rooms.some(q => x > q.x && x < q.x + q.w && y > q.y && y < q.y + q.h);
-  const high = r.form === "leanto" ? ["n", "s", "w", "e"].find(sd => [0.3, 0.7].some(f => { const [x, y] = { n: [r.x + r.w * f, r.y - 0.5], s: [r.x + r.w * f, r.y + r.h + 0.5], w: [r.x - 0.5, r.y + r.h * f], e: [r.x + r.w + 0.5, r.y + r.h * f] }[sd]; return on(x, y); })) : null;
-  const form = r.form === "leanto" && !high ? "gable" : r.form ?? "gable", along = high ? high === "n" || high === "s" : r.ridge ? r.ridge !== "y" : r.w >= r.h;
+  const F = SQ_FT, x0 = r.x * F, z0 = r.y * F, top = -1.35 - 10 * ((r.below ?? 1) - 1), { form, high, along } = roofShape(r, floor);   /* (0.9.2: the words read the same shape) */
   /* the roof's own frame: a along the ridge, b across it; P to the world (x, y, z) */
   const La = (along ? r.w : r.h) * F, Lb = (along ? r.h : r.w) * F, P = (a, b, y) => (along ? [x0 + a, y, z0 + b] : [x0 + b, y, z0 + a]);
   const D0 = form === "leanto" ? Lb : Math.min(Lb, La) / 2, rise = Math.min(4, D0 * (form === "leanto" ? 0.35 : 0.6)), eave = top - rise;

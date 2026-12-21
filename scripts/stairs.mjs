@@ -13,6 +13,7 @@
 import { ID, FLAG } from "./ids.mjs";
 import { upload, levelOf } from "./writer.mjs";
 import { SQ_FT, WALL_T } from "./place.mjs";
+import { stairSetting } from "./lived.mjs";
 import { sendAsk, modeOf, staleAfter } from "./store.mjs";
 import { rectsOfSheet, SHEET_FEATHER } from "./mask.mjs";
 
@@ -139,7 +140,7 @@ export const placeholder = (i, sh = SHEET) => ({ x: sh.sq, y: i * (sh.panelH + s
 export const materialOf = piece => /stone/i.test(piece?.label ?? "") ? "stone" : "wood";
 
 /** The painter's prompt for one flight's sheet. */
-export function stairsPrompt({ material = "wood", lowerName = "the floor below", upperName = "the floor above", attempt = 1, hatch = false } = {}) {
+export function stairsPrompt({ material = "wood", lowerName = "the floor below", upperName = "the floor above", attempt = 1, hatch = false, setting = "" } = {}) {
   const st = material === "stone" ? "stone" : "wooden", rail = material === "stone" ? "an iron railing with plain bars and a wooden handrail" : "a wooden railing with turned balusters and a handrail";
   return [
     "This picture is a sheet of two close-ups, one above the other, cut from one painted top-down fantasy battle map of a building (soft painted light, no ink outlines). The white strip between them stays plain white.",
@@ -149,6 +150,7 @@ export function stairsPrompt({ material = "wood", lowerName = "the floor below",
     /* 0.8.2 (u-22): a sheet asked again after a try strayed says the walls' line more firmly (0.8.1 live: the tower's outer stone painted a
        square thick, and a made-up stair outside the wall) */
     ...(attempt > 1 ? ["This is a second try: the last one changed the floor outside the rectangles. Every wall keeps exactly the thickness, line and colour it has in the picture: no wall grows thicker, no stone is added outside it, and no new steps, stair or ladder appear anywhere outside the two rectangles, inside or outside the building."] : []),
+    ...(setting ? [setting] : []),   /* 0.9.2: the place's setting script (lived.mjs `stairSetting`) */
     "No text, no labels, no grid, no frame."
   ].join("\n\n");
 }
@@ -159,7 +161,7 @@ export function stairsWords(place, flight, attempt = 1) {
   const lower = place.floors.find(f => f.id === flight.lower), upper = place.floors.find(f => f.id === flight.upper);
   if (!lower || !upper) throw new Error(`The ${flight.id} stairs join a floor this scene doesn't have.`);
   const piece = lower?.pieces.find(p => p.stair === flight.id && p.kind === "stairs");
-  return stairsPrompt({ material: materialOf(piece), hatch: /\bhatch\b/.test(upper?.pieces.find(p => p.stair === flight.id && p.kind === "stairwell")?.label ?? ""), lowerName: (lower.name ?? "the floor below").toLowerCase(), upperName: (upper.name ?? "the floor above").toLowerCase(), attempt });
+  return stairsPrompt({ material: materialOf(piece), hatch: /\bhatch\b/.test(upper?.pieces.find(p => p.stair === flight.id && p.kind === "stairwell")?.label ?? ""), lowerName: (lower.name ?? "the floor below").toLowerCase(), upperName: (upper.name ?? "the floor above").toLowerCase(), attempt, setting: stairSetting(place) });
 }
 
 /* ---------- on the asking GM's page ---------- */

@@ -11,7 +11,8 @@ import { YARD } from "./brief.mjs";
 import { kindOf } from "./catalog.mjs";
 import { SEASON_WORDS } from "./yard.mjs";
 import { SITE_MARGIN } from "./site.mjs";
-import { sheetOfPlace } from "./roofsheet.mjs";
+import { sheetOfPlace, roofShape, roofWords } from "./roofsheet.mjs";
+import { groundSetting, conditionOf, meansOf } from "./lived.mjs";
 
 /** The share of the map a building's frame may cover and still be painted whole in one ask. */
 export const FRAME_SHARE = 0.6;
@@ -461,7 +462,7 @@ export function surroundPrompt(place, floor) {
       "Light: soft, even daylight from straight above.",
       "Style: rich painted textures; edges are made by colour and shadow, as in a gouache or oil painting, with no drawn lines and no black ink outlines. No grid lines, no text, no labels, no border, no frame."
     ].join("\n");
-    const roofs = (floor.roofs ?? []).map(r => `${r.label} exactly where the render shows it${(r.below ?? 1) > 1 ? ` (${r.below} storeys down)` : ""}`);
+    const roofs = (floor.roofs ?? []).map(r => `${r.label}${roofWords(r, floor) ? `, ${roofWords(r, floor)},` : ""} exactly where the render shows it${(r.below ?? 1) > 1 ? ` (${r.below} storeys down)` : ""}`);
     const stacks = floor.pieces.filter(p => p.kind === "chimney" && p.roofStack);
     return [
       "Repaint this top-down render as a finished, realistic painted fantasy battle map, seen straight from above with no perspective and no tilt.",
@@ -470,7 +471,7 @@ export function surroundPrompt(place, floor) {
       /* 0.8.2: a roof's chimney, counted, where the render shows its stack */
       ...(stacks.length ? [`Chimneys: exactly ${["one", "two", "three", "four"][stacks.length - 1] ?? stacks.length}: ${stacks.map(p => `${p.label.replace(/^the /, "the top of the ")}, rising through the roof exactly where the render shows a stone stack, with its capped top and a little soot`).join("; ")}. No other chimney or stack anywhere.`] : []),
       /* 0.9.0 (Fable review 22, C3-1: the stable's shaded slope came out as turf): both slopes said as shingles */
-      ...(roofs.length ? [`${roofs.length > 1 ? "Each roof" : "The roof"} is a pitched roof of old wooden shingles seen from above, with its ridge and courses of shingles, and fills exactly the shape the render shows, edge to edge: both slopes, the sunlit one and the shaded, darker one, are shingles from the ridge to the eaves, and it is never grass, ground, a garden or a floor, and no bigger or smaller than the render shows.`] : []),
+      ...(roofs.length ? [`${roofs.length > 1 ? "Each roof" : "The roof"} is of old wooden shingles seen from above, in courses, keeps the form named and shown in the render, and fills exactly the shape the render shows, edge to edge: every slope, the sunlit and the shaded, darker ones, is shingles from its top to its eaves, and it is never grass, ground, a garden or a floor, and no bigger or smaller than the render shows.`] : []),
       `There is NO other building anywhere in this picture: no walls, no floor, no rooms and no furniture${stacks.length ? "" : " and no chimney"}. Paint nothing${roofs.length ? " else" : ""} where the render shows plain ground.`,
       "Light: soft, even daylight from straight above.",
       "Style: rich painted textures; edges are made by colour and shadow, as in a gouache or oil painting, with no drawn lines and no black ink outlines. No grid lines, no text, no labels, no border, no frame."
@@ -487,6 +488,7 @@ export function surroundPrompt(place, floor) {
       `And the fort's curtain wall round the ward, ${place.castle.stone}, seen from straight above as its top: level flagstones with a crenellated parapet along its outer edge, filling exactly the grey band the render shows, never wider or narrower, with no steps on it; the gate passage through it where the render shows the gap, its floor worn flagstones (the game draws the gate's leaves: paint no gate or door); and the flight of stone steps against the wall's inner face, on its solid stone base, exactly where the render shows them.`,
       `Inside the wall the ward is ${place.lived === false ? "rank grass and weeds over old trodden earth" : "trampled bare earth and worn, patchy grass"}, with no shrubs, bushes or trees. There is NO other building in this picture: where the render shows plain ground, inside or outside the wall, paint plain ground: no other walls, no roof, no floor, no shed, no fence and no foundations.`] : [
     "There is NO building anywhere in this picture: no walls, no floor, no roof, no ruins, no foundations, no fence and no stones in a line. Where the render shows plain grass, paint plain grass, with only small natural changes: a few wildflowers, a worn patch, a stone or two."]),
+    groundSetting(place),   /* 0.9.2: the setting script (lived.mjs), as every floor's prompt says it */
     "Light: soft, even daylight from straight above.",
     "Style: rich painted textures; edges are made by colour and shadow, as in a gouache or oil painting, with no drawn lines and no black ink outlines. No grid lines, no text, no labels, no border, no frame."
   ].join("\n");
@@ -575,8 +577,15 @@ const OPEN_TOPS = new Set(["rooftop", "gateplatform"]);
     frames, a castle's whole floor (its open ward) or a view with no building floor in it, the yard; a building's floor indoor. A building's
     frame (`bld`, a castle's wall tower and gatehouse too) reads all its own rooms but solid ones (a tower's fighting room on the walk is
     zone "wall" and still indoor); a view of no one building reads the floor's rooms off the curtain (zone "wall") and its solid stone.
-    `walls` and `floor` go together or not at all (the painter's trainer's rule). Table: draft.md. Pure. */
-export function draftFacts(place, floor, { part = null, flight = null, frame = null } = {}) {
+    `walls` and `floor` go together or not at all (the painter's trainer's rule). Table: draft.md. 0.9.2: every ask's facts also carry the
+    place's setting script (lived.mjs) as `kind` (the frame's own building's, else the place's), `means` and `condition`: a bridge that knows
+    them can tell the painter, one that doesn't drops them. Pure. */
+export function draftFacts(place, floor, opts = {}) {
+  const bld = opts.frame?.bld ?? (typeof opts.flight === "string" ? place?.stairs?.find(s => s.id === opts.flight) : opts.flight)?.bld, B = bld != null ? place?.buildings?.find(b => b.id === bld) : null;
+  return { ...pictureFacts(place, floor, opts), kind: String(B?.kind ?? place?.kind ?? "building"), means: meansOf(place), condition: conditionOf(place) };
+}
+/* what the picture shows, in the trainer's words */
+function pictureFacts(place, floor, { part = null, flight = null, frame = null } = {}) {
   const fl = typeof floor === "string" ? place?.floors?.find(f => f.id === floor) : floor;
   const known = (f, rooms, R = null) => { const w = draftWalls(place, f, R), m = draftFloor(rooms); return w && m ? { walls: w, floor: m } : {}; };
   const under = f => f?.outside === "rock" || f?.outside === "earth";
