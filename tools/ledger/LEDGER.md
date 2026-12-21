@@ -2,7 +2,7 @@
 
 Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow is in README.md.
 
-356 findings, 41 rules (20 checked by the critic, 11 by a unit test, 10 by eye), 0 exceptions.
+359 findings, 42 rules (21 checked by the critic, 11 by a unit test, 10 by eye), 0 exceptions.
 
 ## Kinds of mistake
 
@@ -13,9 +13,9 @@ Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow
 | K3 | 36 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
 | K4 | 7 | Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts. |
 | K5 | 50 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
-| K6 | 6 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
+| K6 | 7 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
 | K7 | 55 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
-| K8 | 27 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
+| K8 | 29 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
 | K9 | 10 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
 | K10 | 85 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
 | K11 | 30 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
@@ -65,6 +65,7 @@ Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow
 | R-castle-on-curtain | K1 | critic C36 | fail | Every ward building of a court castle (its buildings ranges), except a chapel, has its back on the curtain's inner face; no strip of ground 1 to 3 squares wide between a building and the curtain unless a door opens on it (the one-square lane to a corner tower's door). |
 | R-hall-order | K1 | critic C37 | fail | In a court castle the kitchen, the pantry, the great hall and the keep block touch in one row along the curtain opposite the gate, the kitchen and the pantry at the end away from the keep. |
 | R-castle-court | K3 | critic C38 | fail | A court castle's open court (the ground inside the curtain no building stands on) is between a quarter and two thirds of the ground inside the curtain. |
+| R-inner-gate-tower | K6 | critic C39 | fail | At a great castle of two wards of comfortable or rich means, the inner gate's passage through the cross wall lies inside a building with a room on the storey above it (the inner gate tower); a poor castle keeps the plain arch. |
 
 ## The painter benchmark
 
@@ -236,3 +237,6 @@ Per case its latest line and the one before it, so a change shows (tools/ledger/
 - L36-1 (K7, accepted): Castle (slice E, medium): cs-35 fails on medium humble kept 4 (a mirrored hall-side castle): on the walk level the wall stair's bay reaches the south-west tower's laid squares; the bay stops short of every tower's laid squares in all 72.
 - L36-2 (K7, accepted): Castle (slice E, medium): fr-5 fails: in 47 of 72 the stable's trough is drawn by the ground painting, not the stable's frame; the one-owner rule is what matters: the trough whole in exactly one painting.
 - L36-3 (K7, accepted): Castle (slice E, medium): the storehouse's overflow barrels and crate stand in a free column in the court beside the well; overflow stores go against the curtain or a range's court face within 12 squares, or are left out; never free in the 
+- L37-1 (K6, accepted): Castle (slice G, large): the gate between the two wards is a bare arch in the cross wall; on real plans the gate into the inner ward is a gate tower or gatehouse, the castle's second strongest point: a gate through a defended wall has a tow
+- L37-2 (K8, accepted): Castle (slice F, medium keep castle): two rooms are named the lord's chamber (the keep's and the hall range's chamber block); the hall range's reads as the steward's chamber (the guest chamber at rich means).
+- L37-3 (K8, deferred): Castle (slice G, large): the cross wall's top says it has no walk on it but is drawn like a walk; left as is in slice H (no walk is built).
