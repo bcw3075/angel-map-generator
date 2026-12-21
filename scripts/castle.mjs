@@ -9,7 +9,7 @@ import { furnish } from "./furnish.mjs";
 import { carryChimneys, stairPieces, flight, boxOf, FLOOR_NAMES, SPIRAL, spiralSquares, spiralFront, spiralStair } from "./floors.mjs";
 import { outbuildingShell, OUTBUILDINGS, moveInto, boxOf2, GAP, SITE_MARGIN } from "./site.mjs";
 import { kindOf } from "./catalog.mjs";
-import { useZones } from "./place.mjs";
+import { useZones, problems as placeProblems } from "./place.mjs";
 import { ridgeOf } from "./roofsheet.mjs";
 import { SOLID_IN, FACE_SOLID, FRAME_REACH } from "./frame.mjs";
 import { landFits, landSpot, landTrees, groundOfLand, seasonOfLand } from "./yard.mjs";
@@ -65,12 +65,17 @@ export const CASTLES = {
        kitchen), the smithy, the stable nearest the gate */
     { id: "store", out: "storehouse", size: "small", along: "v", side: "farSide" }, { id: "smithy", out: "smithy", size: "medium", along: "v", side: "farSide", dims: [6, 9] },
     { id: "stable", out: "stable", size: "medium", along: "v", side: "farSide", dims: [7, 8] }],
-  large: [{ id: "keep", kind: "tower", size: "large", name: "keep", at: "keep", keep: "large" }, { id: "chapel", kind: "temple", size: "small", name: "chapel", at: "row" }, { id: "hall", kind: "hall", size: "large", name: "hall", at: "row" },
-    /* Fable review 25 (B1-3: column A set the great ward's depth while column B had spare length): of every split that keeps the smithy and
-       the stable apart, the bakehouse at the hall's kitchen end, the barracks and the stable nearest the gate, the one with the shortest ward:
-       A the smithy, the storehouse, the kennels, the barracks; B the bakehouse, the granary behind it (its flour), the drill yard, the stable */
-    { id: "smithy", out: "smithy", size: "large", along: "v", col: "A" }, { id: "store", out: "storehouse", size: "large", along: "v", col: "A" }, { id: "kennels", out: "kennels", size: "large", along: "v", col: "A" }, { id: "barracks", out: "barracks", size: "large", along: "v", col: "A" },
-    { id: "bakehouse", out: "bakehouse", size: "large", along: "v", col: "B" }, { id: "granary", out: "granary", size: "large", along: "v", col: "B" }, { id: "stable", out: "stable", size: "large", along: "v", col: "B" }]
+  /* castles part 4, slice G (real great castles are big by having two wards): the great castle's buildings are ranges in two wards parted
+     by a cross wall at the mid-wall towers (`ward`: "in" the lord's inner ward behind it, "out" the garrison's outer ward by the gate).
+     The inner ward a court castle in small: the hall range across the far wall, the chapel below the keep, the bakehouse below the
+     kitchen, the granary against the cross wall's inner face (`crossIn`) on the kitchen's side. The outer ward: the smithy and the stable
+     down the kitchen's flank (the stable by the gate), the storehouse and the kennels down the keep's flank below the drill yard, the
+     barracks against the cross wall's outer face (`crossOut`) on the kitchen's side of the inner gate (the gate wall holds both wall stairs) */
+  large: [{ id: "keep", kind: "tower", size: "large", name: "keep", at: "keep", keep: "large", side: "hall" }, { id: "chapel", kind: "temple", size: "small", name: "chapel", side: "keepSide", ward: "in" }, { id: "hall", kind: "hall", size: "large", name: "hall", side: "hall" },
+    { id: "bakehouse", out: "bakehouse", size: "large", along: "v", side: "farSide", ward: "in" }, { id: "granary", out: "granary", size: "large", along: "h", side: "crossIn" },
+    { id: "barracks", out: "barracks", size: "large", along: "h", side: "crossOut", dims: [7, 12] },
+    { id: "smithy", out: "smithy", size: "medium", along: "v", side: "farSide", ward: "out", dims: [6, 9] }, { id: "stable", out: "stable", size: "medium", along: "v", side: "farSide", ward: "out", dims: [7, 8] },
+    { id: "store", out: "storehouse", size: "medium", along: "v", side: "keepSide", ward: "out", dims: [6, 8] }, { id: "kennels", out: "kennels", size: "large", along: "v", side: "keepSide", ward: "out" }]
 };
 /** How each size lays its ward out (castles part 2, slice B: one routine for every size, the fort's numbers its own): squares between two
     buildings in a column (`colGap`) and in the back row (`rowGap`, and from column A to the row); a column's first building that many
@@ -86,7 +91,10 @@ export const LAYOUT = {
      one square in the ward and one clear before its doors), the hall range `width` squares wide in all, the wall stair's foot `off` squares
      from the gate's edge (against the gatehouse's flank) on the keep's side */
   medium: { colGap: 1, rowGap: 2, corner: 1, front: 4, keepSide: 4, open: OPEN + 2, band: 0, stair: "A", off: 5, wide: true, keepGap: 2, muster: [10, 8], ranges: true, width: 31, court: 2, families: ["court", "hallside", "keep"], bare: 10, strip: 4, chamber: 7, lane: 3, kitchenCourt: 4 },
-  large: { colGap: 1, rowGap: 2, corner: 4, front: 4, keepSide: 4, open: OPEN + 2, band: 7, stair: "both", off: 8, wide: true, keepGap: 2, muster: [14, 10], drill: true }
+  /* castles part 4, slice G: the great castle of two wards (`wards`: 2): ranges as the medium court castle, the ward `width` squares wide
+     (more when the hall range needs it), the inner ward at least `inner` deep and the outer `outer`, the cross wall `T` thick between them;
+     the wall stairs' feet against the gatehouse's flanks (`off`) */
+  large: { colGap: 1, rowGap: 2, corner: 1, front: 4, keepSide: 4, open: OPEN + 2, band: 0, stair: "both", off: 6, wide: true, keepGap: 2, muster: [14, 10], drill: true, ranges: true, wards: 2, width: 38, court: 2, families: ["great"], inner: 22, outer: 22 }
 };
 /** Castles part 4, slice E: a medium castle's layout family, picked by the seed in pairs (the pair's two mirrors): seeds 1 and 2 the court
     castle (`court`: ranges round the court), 3 and 4 the hall-side castle (`hallside`: the hall range across the far wall, the chapel below
@@ -95,7 +103,7 @@ export const LAYOUT = {
     in the ward's back half, the hall range wall to wall behind it with a chamber block at its high end), the pattern again from 7. */
 export const castleFamily = brief => LAYOUT[brief?.size]?.ranges ? LAYOUT[brief.size].families[Math.floor(((brief.seed ?? 1) - 1) / 2) % LAYOUT[brief.size].families.length] : null;
 /** The family's words in the castle's name. */
-export const FAMILY_WORDS = { court: "a court castle", hallside: "a hall-side castle", keep: "a keep castle" };
+export const FAMILY_WORDS = { court: "a court castle", hallside: "a hall-side castle", keep: "a keep castle", great: "a great castle of two wards" };
 /** What the castle's name and roofs call each building. */
 export const castlePartName = part => part.name ?? (part.out ? OUTBUILDINGS[part.out].short : part.kind);
 /** The words for the wall by means (the design: humble a timber fort, later; comfortable a stone castle; grand dressed stone). */
@@ -127,14 +135,14 @@ export function castleShell(brief, { buildOne, words }) {
   const parts = CASTLES[brief.size] ?? CASTLES.small, rand = rng(hashOf(`castle|${brief.size}|${brief.means}|${brief.seed}`)), Lay = LAYOUT[brief.size] ?? LAYOUT.small;
   /* mirrored left to right by the layout number: the keep's side and the lean-tos' side swap */
   /* (castles part 4, slice E: a hall-side castle mirrored by its seed, so each pair of seeds holds both mirrors; the draw is still made) */
-  const family = castleFamily(brief), draw0 = rand() < 0.5, mirror = family === "hallside" || family === "keep" ? (brief.seed ?? 1) % 2 === 0 : draw0, wallSide = mirror ? "e" : "w", otherSide = mirror ? "w" : "e";
+  const family = castleFamily(brief), draw0 = rand() < 0.5, mirror = family === "hallside" || family === "keep" || family === "great" ? (brief.seed ?? 1) % 2 === 0 : draw0, wallSide = mirror ? "e" : "w", otherSide = mirror ? "w" : "e";
   const colOf = part => part.col ?? (part.at === "corner" || part.at === "gate" ? "A" : null);
   const colA = parts.filter(p => colOf(p) === "A"), colB = parts.filter(p => colOf(p) === "B"), row = [...parts.filter(p => p.at === "row"), parts.find(p => p.at === "keep")];
   /* the faces each building has against the wall: no windows or slits there (brief.mjs `blind`) */
   /* castles part 4, slice A: a range is blind on its curtain face (the keep on both of its corner's) */
   /* (a second layout draw, medium only: the storehouse against the gate wall beside the gatehouse, or at the gate end of the far side range) */
   /* (castles part 4, slice B: no second draw, the storehouse always heads the service side, B-3; the hall blind on its party wall with the keep, B-1) */
-  const RANGE_BLIND = { hall: ["n", wallSide], keepSide: [wallSide], farSide: [otherSide], gate: ["s", otherSide] };
+  const RANGE_BLIND = { hall: ["n", wallSide], keepSide: [wallSide], farSide: [otherSide], gate: ["s", otherSide], crossIn: ["s"], crossOut: ["n"] };
   const blindOf = part => Lay.ranges ? (part.at === "keep" ? ["n", "w", "e"] : RANGE_BLIND[part.side]) : part.at === "keep" || part.at === "row" ? ["n"] : colOf(part) === "A" ? (part === colA[0] && !Lay.corner ? ["n", wallSide] : [wallSide]) : [otherSide];
   const big = brief.size !== "small" && CASTLES[brief.size];
   /* Fable review 25 (B1-5: the smithy's forge chimney stood in the one-square gap against the barracks): a column building's ends that face a
@@ -150,9 +158,12 @@ export function castleShell(brief, { buildOne, words }) {
     const more = big ? { fireBlind: true, ...(part.kind === "hall" ? { lowEnd: otherSide, ...(Lay.ranges ? family === "keep" ? { span: Lay.width - 2 * Lay.corner - Lay.chamber, chamber: Lay.chamber } : { span: Lay.width - 2 * Lay.corner - boxOf2(built[parts[0].id].floors.find(f => f.id === "ground")).w } : {}) } : {}), ...(part.kind === "temple" && brief.faith ? { faith: brief.faith, faithName: brief.faithName, faithLook: brief.faithLook } : {}), ...(part.kind === "temple" ? { chapel: true } : {}) } : {};   /* Fable review 25 (B1-1): a garrison chapel's size */
     /* castles part 4, slice B: a range keep has one court face for its door and its fires (blind on the curtain and its party walls), so on
        a draw that leaves a fire unplaced it is built again at the next draws (at most four more) until it is furnished whole */
-    if (part.kind) for (let k = 0; k < (Lay.ranges && part.at === "keep" ? 5 : 1); k++) { built[part.id] = buildOne({ kind: part.kind, size: part.size, means: brief.means, condition: brief.condition, seed: brief.seed + i * 101 + k * 7919, upper: 2, cellar: false, alone: true, blind: blindOf(part), ...(part.keep ? { keep: part.keep } : {}), ...more });
-      if (!(built[part.id].furnished?.missed ?? []).length) break; }   /* castles part 2: the keep a storey above the curtain, its cells under it */
-    else { const sh = outbuildingShell(part.out, part.size, brief.means, part.along, brief.seed + i * 101, { loft: false, blind: blindOf(part), ...(Lay.ranges ? { door: { keepSide: otherSide, farSide: wallSide, gate: "n" }[part.side], ...(part.dims ? { dims: part.dims } : {}), ...(part.out === "smithy" ? { windows: 0, doorEnd: "s" } : {}), ...(part.out === "stable" ? { courtDoor: true } : {}) } : colOf(part) && big ? { door: colOf(part) === "A" ? otherSide : wallSide } : {}) });
+    if (part.kind) for (let k = 0; k < (Lay.ranges && part.at === "keep" ? 5 : Lay.wards && part.kind === "hall" ? 12 : 1); k++) { built[part.id] = buildOne({ kind: part.kind, size: part.size, means: brief.means, condition: brief.condition, seed: brief.seed + i * 101 + k * 7919, upper: 2, cellar: false, alone: true, blind: blindOf(part), ...(part.keep ? { keep: part.keep } : {}), ...more });
+      /* (castles part 4, slice G: a great castle's keep also built again while a wall of it is left bare) */
+      /* (and its hall built again while a stack stands off an end of it within three squares of its back: the corner tower's door there) */
+      const endStack = b => { const f0 = b.floors.find(f => f.id === "ground"), gb = boxOf2(f0); return f0.pieces.some(q => /chimney/.test(q.id ?? "") && (q.x >= gb.x + gb.w - 1e-6 || q.x + q.w <= gb.x + 1e-6) && q.y < gb.y + 3); };
+      if (!(built[part.id].furnished?.missed ?? []).length && !(Lay.wards && part.at === "keep" && built[part.id].floors.some(f => placeProblems(built[part.id], f).some(x => /are bare/.test(x)))) && !(Lay.wards && part.kind === "hall" && endStack(built[part.id]))) break; }   /* castles part 2: the keep a storey above the curtain, its cells under it */
+    else { const sh = outbuildingShell(part.out, part.size, brief.means, part.along, brief.seed + i * 101, { loft: false, blind: blindOf(part), ...(Lay.ranges ? { door: { keepSide: otherSide, farSide: wallSide, gate: "n", crossIn: "n", crossOut: "s" }[part.side], ...(part.dims ? { dims: part.dims } : {}), ...(part.out === "smithy" ? { windows: 0, doorEnd: "s" } : {}), ...(part.out === "stable" ? { courtDoor: true } : {}) } : colOf(part) && big ? { door: colOf(part) === "A" ? otherSide : wallSide } : {}) });
       if (big) for (const r of sh.floors[0].rooms) Object.defineProperty(r, "blind", { value: [...blindOf(part), ...gapFaces(part)], enumerable: false, configurable: true });
       /* (castles part 4, slice B, Fable B-5: a range's back is its curtain face; a stable's stalls stand in one row along it, furnish.mjs) */
       if (Lay.ranges) for (const r of sh.floors[0].rooms) Object.defineProperty(r, "back", { value: blindOf(part)[0], enumerable: false, configurable: true });
@@ -193,7 +204,7 @@ export function castleShell(brief, { buildOne, words }) {
     else { sB = stack(colB, topB, Hi); if (Math.max(rowH, sA.end, sB.end) + Lay.front <= Hi) break; } }
   /* castles part 4, slice A (real plans: ranges on the curtain, small inner wards): the medium ward is as wide as the hall range (`Lay.width`)
      and as deep as the deeper side wall's ranges, each range against the curtain and its neighbours, `Lay.corner` clear of each corner tower */
-  const R = Lay.ranges ? (() => { const on = side => parts.filter(p => p.side === side && p.at !== "keep"), len = list => list.reduce((a, p) => a + box[p.id].h, 0);
+  const R = Lay.ranges && !Lay.wards ? (() => { const on = side => parts.filter(p => p.side === side && p.at !== "keep"), len = list => list.reduce((a, p) => a + box[p.id].h, 0);
     const kS = on("keepSide"), fS = on("farSide"), hallP = on("hall")[0], gR = on("gate");
     /* (a building whose door is in its end, the chapel's west door and the stable's great doors, has a two-square gap before it, open to
        the court, when another range follows it along the wall) */
@@ -215,6 +226,22 @@ export function castleShell(brief, { buildOne, words }) {
     const H = family === "keep" ? Math.max(H0, 2 * (hallD + Lay.lane) + K.h, hallD + Lay.lane + K.h + Lay.lane + 2 + GATEHOUSE.medium.h - 3) : H0;
     return { kS, fS, hallP, gR, W: Math.max(Lay.width, Lay.corner * 2 + (family === "keep" ? 0 : K.w) + box[hallP.id].w), H, hallD, kY: ys(kS, kTop), fY: ys(fS, fTop) }; })() : null;
   if (R) { Wi = R.W; Hi = R.H; }
+  /* castles part 4, slice G (real great castles: two wards, every building against a wall, the open ground in the outer ward's middle): the
+     inner ward deep enough for the keep's flank (the keep, two squares of court, the chapel and two clear squares before its end door) and
+     the kitchen's (the hall range, the court, the bakehouse, two squares, the granary on the cross wall); the outer ward deep enough for
+     each flank below the mid-wall tower's door (the drill yard's slot over the keep's flank, the barracks and two squares over the other),
+     each flank's range a square short of the corner tower's row */
+  const W2 = Lay.wards ? (() => { const on = (side, ward) => parts.filter(p => p.side === side && p.at !== "keep" && (ward == null || p.ward === ward));
+    const hallP = on("hall")[0], hallD = box[hallP.id].h, top = Lay.court, endDoor = p => p.kind === "temple" || p.out === "stable";
+    const gapAfter = (list, i) => endDoor(list[i]) && i < list.length - 1 ? 2 : 0, run = list => list.reduce((a, p, i) => a + box[p.id].h + gapAfter(list, i), 0);
+    const ys = (list, y0) => { let y = y0; return list.map((p, i) => { const v = y; y += box[p.id].h + gapAfter(list, i); return v; }); };
+    const kSi = on("keepSide", "in"), fSi = on("farSide", "in"), kSo = on("keepSide", "out"), fSo = on("farSide", "out"), cIn = on("crossIn"), cOut = on("crossOut");
+    const kTop = K.h + top, fTop = hallD + top, gH = Math.max(0, ...cIn.map(p => box[p.id].h)), bH = Math.max(0, ...cOut.map(p => box[p.id].h));
+    const Din = Math.max(Lay.inner, kTop + run(kSi) + (kSi.length && endDoor(kSi[kSi.length - 1]) ? 2 : 1), fTop + run(fSi) + 2 + gH);
+    const oKTop = DRILL_SLOT + 1, oFTop = bH + 2, Dout = Math.max(Lay.outer, oKTop + run(kSo) + 1, oFTop + run(fSo) + 1);
+    return { hallP, hallD, kSi, fSi, kSo, fSo, cIn, cOut, Din, Dout, W: Math.max(Lay.width, 2 * Lay.corner + K.w + box[hallP.id].w), H: Din + T + Dout,
+      kYi: ys(kSi, kTop), fYi: ys(fSi, fTop), kYo: ys(kSo, oKTop), fYo: ys(fSo, oFTop) }; })() : null;
+  if (W2) { Wi = W2.W; Hi = W2.H; }
   const X0 = Lay.open, Y0 = Lay.open, xi0 = X0 + T, yi0 = Y0 + T, xi1 = xi0 + Wi, yi1 = yi0 + Hi, X1 = xi1 + T, Y1 = yi1 + T;
   const cols = X1 + Lay.open, rows = Y1 + Lay.open;
   /* (mirrored left to right by the layout number) */
@@ -231,7 +258,7 @@ export function castleShell(brief, { buildOne, words }) {
   /* (castles part 4, slice F, L36-1: a range castle's gate mirrored with the rest, so a mirrored layout is the exact image of its other
      mirror; on an odd ward the unmirrored gate sat a square nearer the west wall, and the wall stair's bay at its head reached the
      south-west tower's laid squares on the walk) */
-  const gx = xi0 + Math.floor((Wi - 2) / 2) + (R && mirror ? Wi % 2 : 0);
+  const gx = xi0 + Math.floor((Wi - 2) / 2) + ((R || W2) && mirror ? Wi % 2 : 0);
   /* (the ranges, unmirrored: the keep in the hall wall's west corner, the hall beside it, the keep's side range down the west wall, the far
      side range down the east wall below the hall's kitchen end, the storehouse against the gate wall east of the gatehouse; then mirrored) */
   if (R) { at[keepP.id] = { x: mx(xi0 + Lay.corner, K.w), y: yi0 }; at[R.hallP.id] = { x: mx(xi0 + Lay.corner + K.w, box[R.hallP.id].w), y: yi0 };
@@ -245,10 +272,22 @@ export function castleShell(brief, { buildOne, words }) {
     /* (the gate range on the keep's side of the gatehouse, against its flank) */
     for (const p of R.gR) at[p.id] = { x: mirror ? gx - GATEHOUSE.medium.flank + GATEHOUSE.medium.w : gx - GATEHOUSE.medium.flank - box[p.id].w, y: yi1 - box[p.id].h };
   }
+  /* (castles part 4, slice G: the two wards, unmirrored: the keep in the far wall's west corner and the hall to the east corner; the chapel
+     down the west curtain below the keep, the bakehouse down the east below the kitchen, the granary in the inner ward's south-east corner
+     against the cross wall; in the outer ward the barracks against the cross wall east of the inner gate, short of the mid-wall tower's door
+     squares, the smithy and the stable down the east curtain, the storehouse and the kennels down the west below the drill yard) */
+  const cy = W2 ? yi0 + W2.Din : null, oy0 = W2 ? cy + T : null;
+  if (W2) { at[keepP.id] = { x: mx(xi0 + Lay.corner, K.w), y: yi0 }; at[W2.hallP.id] = { x: mx(xi0 + Lay.corner + K.w, box[W2.hallP.id].w), y: yi0 };
+    W2.kSi.forEach((p, i) => { at[p.id] = { x: mx(xi0, box[p.id].w), y: yi0 + W2.kYi[i] }; });
+    W2.fSi.forEach((p, i) => { at[p.id] = { x: mx(xi1 - box[p.id].w, box[p.id].w), y: yi0 + W2.fYi[i] }; });
+    for (const p of W2.cIn) at[p.id] = { x: mx(xi1 - box[p.id].w, box[p.id].w), y: cy - box[p.id].h };
+    for (const p of W2.cOut) at[p.id] = { x: mx(xi1 - 3 - box[p.id].w, box[p.id].w), y: oy0 };
+    W2.kSo.forEach((p, i) => { at[p.id] = { x: mx(xi0, box[p.id].w), y: oy0 + W2.kYo[i] }; });
+    W2.fSo.forEach((p, i) => { at[p.id] = { x: mx(xi1 - box[p.id].w, box[p.id].w), y: oy0 + W2.fYo[i] }; }); }
   /* castles part 2 (slice C): a bigger castle's wall towers (the corners slice B kept, at large the middle of each side wall's band) and its
      gatehouse over the gate (its flanks either side of the passage, one or two squares out past the wall, two into the ward) */
   const GD = big ? GATEHOUSE[brief.size] : null, GH = GD ? { x: gx - GD.flank, y: yi1 - 2, w: GD.w, h: GD.h } : null;
-  const tSpecs = big ? towerSpecs({ X0, Y0, X1, Y1, xi0, yi0, xi1, yi1, mid: Lay.band ? yi0 + bandOf(Hi).y0 + 1 : null }) : [];
+  const tSpecs = big ? towerSpecs({ X0, Y0, X1, Y1, xi0, yi0, xi1, yi1, mid: W2 ? oy0 : Lay.band ? yi0 + bandOf(Hi).y0 + 1 : null }) : [];
   /* 3. each building set down; the floors joined level by level */
   const levels = {}, stairs = [], buildings = [], missed = [], skipped = [];
   for (const part of parts) {
@@ -293,7 +332,7 @@ export function castleShell(brief, { buildOne, words }) {
      GATE_CLEAR squares from the gate passage, the first to a landing a storey up, the second on to the walk */
   /* castles part 2 (slice B): a bigger castle's on column A's side (medium: the barracks'), or one each side of the gate (large), its foot
      `off` squares from the gate (clear of the gatehouse to come) */
-  const gateP = R ? keepP : colA[colA.length - 1], away = (at[gateP.id].x + box[gateP.id].w / 2 < gx + 1) ? 1 : -1;
+  const gateP = R || W2 ? keepP : colA[colA.length - 1], away = (at[gateP.id].x + box[gateP.id].w / 2 < gx + 1) ? 1 : -1;
   /* (castles part 4, slice A: the medium stair on the gate wall in the gap on the keep's side of the gatehouse, the storehouse's other side) */
   const sidesOfStair = R ? [mirror ? -1 : 1] : Lay.stair === "both" ? [-away, away] : Lay.stair === "A" ? [-away] : [away], c = yi1 - 1;
   const stairSpecs = sidesOfStair.map((s, i) => { const footX = s > 0 ? gx + 1 + Lay.off : gx - Lay.off, sfx = i ? `-${i + 1}` : "";
@@ -318,6 +357,20 @@ export function castleShell(brief, { buildOne, words }) {
   for (const s2 of ring) u.rooms.push(solid(`curtain-${s2.id}-up`, s2.R, topWords));
   u.rooms.push(solid("curtain-s-up", { x: X0, y: yi1, w: X1 - X0, h: T }, topWords), ...landings);
   u.walls.push(...sides(outer, "curtain"), ...sides(inner, "curtain", others(u)), ...landings.flatMap(landing => sides(landing, "edge", [], [{ o: "h", l: yi1, t0: landing.x, t1: landing.x + 7 }])));
+  /* castles part 4, slice G: the great castle's cross wall from the west curtain to the east at the mid-wall towers' band (on their far
+     side, so their doors open into the outer ward), as thick as the curtain and solid stone on the ground and the storey above, no walk on
+     it; in its middle on the main gate's line the inner gate, an arch two squares wide, its two leaves at its outer face, open to the inner
+     ward at its inner face (open when the main gate is open, shut otherwise) */
+  if (W2) { const cW = { x: xi0, y: cy, w: gx - xi0, h: T }, cE = { x: gx + 2, y: cy, w: xi1 - gx - 2, h: T }, cAll = { x: xi0, y: cy, w: Wi, h: T };
+    const crossWords = `the top of the cross wall seen from above: a ${ww} wall ten feet thick and twenty feet high, parting the inner ward from the outer, with no walk on it`;
+    const ends = R2 => [{ o: "v", l: xi0, t0: cy, t1: cy + T }, { o: "v", l: xi1, t0: cy, t1: cy + T }].filter(e => e.l === R2.x || e.l === R2.x + R2.w);
+    g.rooms.push(solid("cross-w", cW, crossWords), solid("cross-e", cE, crossWords), { id: "inner-gate", purpose: "gate", zone: "public", label: "the inner gate's arch through the cross wall, from the outer ward into the inner ward", x: gx, y: cy, w: 2, h: T, floor: "stone" });
+    g.walls.push(...sides(cW, "curtain", others(g), ends(cW)), ...sides(cE, "curtain", others(g), ends(cE)));
+    g.walls.push({ a: [gx, cy], b: [gx + 2, cy], kind: "curtain" }, { a: [gx, cy + T], b: [gx + 2, cy + T], kind: "curtain" });
+    const leaf = brief.means === "humble" ? "a heavy timber gate leaf" : "an iron-bound oak gate leaf";
+    for (const k of [0, 1]) g.openings.push({ kind: "door", a: [gx + k, cy + T], b: [gx + k + 1, cy + T], pair: "inner-gate", label: "the inner gate's leaves, at the cross wall's outer face", leaf, ...(brief.gate === "open" ? { open: true } : {}) });
+    g.openings.push({ kind: "gap", a: [gx, cy], b: [gx + 2, cy], label: "the inner gate's arch, open to the inner ward" });
+    u.rooms.push(solid("cross-up", cAll, crossWords)); u.walls.push(...sides(cAll, "curtain", others(u), ends(cAll))); }
   /* the walk: the wall's top all round, a parapet on its outer edge and an edge where it drops into the ward (not where a building's own
      walls stand: the keep's parapet); the bay at the stair's head joins it */
   const walk = (id, R) => ({ id, purpose: "walk", zone: "wall", label: `the wall walk: ${ww} flags ten feet wide, a crenellated parapet along its outer edge, an open drop into the ward on its inner edge`, ...R, floor: "stone" });
@@ -366,17 +419,20 @@ export function castleShell(brief, { buildOne, words }) {
     if (!big) L.roofs.push({ x: gx - wide, y: yi1, w: 2 + 2 * wide, h: T, label: wide ? `the wall walk over and beside the gate passage, its ${ww} flags running straight along the wall` : `the wall's top over the gate passage, its ${ww} flags running straight across from one side of the wall to the other`, below: 1, bld: "gate", flat: true });
   }
   delete g.roofs;
-  const place = { schema: 2, site: "castle", castle: { T, inner, outer, gate: GH ? { x: gx, y: GH.y, w: 2, h: GH.h } : { x: gx, y: yi1, w: 2, h: T }, ...(GH ? { gatehouse: { ...GH }, towers: tSpecs.map(s => ({ id: s.id, ...s.box, set: s.set, master: s.master, m: s.m })) } : {}), stone: WALL_WORDS[brief.means] ?? WALL_WORDS.comfortable, ...(family === "keep" ? { family } : {}), ...(family === "hallside" ? { family, strip: (() => { const c = at.chapel, cb = box.chapel, y0 = c.y + cb.h, y1 = yi1 - Math.max(0, ...R.gR.map(p => box[p.id].h));
+  const place = { schema: 2, site: "castle", castle: { T, inner, outer, gate: GH ? { x: gx, y: GH.y, w: 2, h: GH.h } : { x: gx, y: yi1, w: 2, h: T }, ...(GH ? { gatehouse: { ...GH }, towers: tSpecs.map(s => ({ id: s.id, ...s.box, set: s.set, master: s.master, m: s.m })) } : {}), stone: WALL_WORDS[brief.means] ?? WALL_WORDS.comfortable, ...(family === "keep" ? { family } : {}), ...(W2 ? { family, cross: { x: xi0, y: cy, w: Wi, h: T, gate: gx }, wards: { inner: { x: xi0, y: yi0, w: Wi, h: W2.Din }, outer: { x: xi0, y: oy0, w: Wi, h: W2.Dout } } } : {}), ...(family === "hallside" ? { family, strip: (() => { const c = at.chapel, cb = box.chapel, y0 = c.y + cb.h, y1 = yi1 - Math.max(0, ...R.gR.map(p => box[p.id].h));
     return { x: c.x === xi0 ? xi0 : xi1 - Lay.strip, y: y0, w: Lay.strip, h: y1 - y0 }; })() } : {}), leanTo: `the lean-tos' walls are ${{ humble: "timber", comfortable: "fieldstone", grand: "dressed stone" }[brief.means] ?? "fieldstone"}` }, id: `brief-castle-${brief.size}-${brief.means}-${brief.seed}`, name: words.name, kind: words.kind, condition: words.condition,
     cols, rows, brief, buildings, stairs, roofs: "sheet", yard: { ground: "grass", paths: [] }, floors: ["ground", "cellar", "upper", "top", "fourth"].filter(id => levels[id]).map(id => levels[id]), furnished: { seed: brief.seed, missed, skipped } };
   /* (Fable review 25, B1-2: the lane at the slot's top, the pells' row beside it at its bottom; the ground kept off paths runs two squares past
      the lane's open end, where the archers stand) */
-  if (drillAt != null) place.castle.drill = { face: otherSide, lane: { x: mx(xi1 - DRILL_LANE, DRILL_LANE), y: yi0 + drillAt, w: DRILL_LANE, h: DRILL_W }, ground: { x: mx(xi1 - DRILL_LANE - 2, DRILL_LANE + 2), y: yi0 + drillAt, w: DRILL_LANE + 2, h: DRILL_SLOT } };
+  /* (castles part 4, slice G: the great castle's drill yard against the cross wall's outer face on the keep's side, the lane from past the
+     mid-wall tower's door squares toward the inner gate, its butts at the tower's end; the pells' row below it) */
+  if (W2) place.castle.drill = { face: wallSide, lane: { x: mx(xi0 + 3, DRILL_LANE), y: oy0, w: DRILL_LANE, h: DRILL_W }, ground: { x: mx(xi0 + 3, DRILL_LANE + 2), y: oy0, w: DRILL_LANE + 2, h: DRILL_SLOT } };
+  else if (drillAt != null) place.castle.drill = { face: otherSide, lane: { x: mx(xi1 - DRILL_LANE, DRILL_LANE), y: yi0 + drillAt, w: DRILL_LANE, h: DRILL_W }, ground: { x: mx(xi1 - DRILL_LANE - 2, DRILL_LANE + 2), y: yi0 + drillAt, w: DRILL_LANE + 2, h: DRILL_SLOT } };
   place.yard.paths = castlePaths(place);
   /* castles part 4, slice C (Fable C-2: a castle's court is trodden ground, not a lawn): a court castle's ground inside the curtain is beaten
      earth (`patches`, drawn under everything, render.mjs), cobbled before each building door and the gate's inner arch; the ward's paths are
      kept for the dressing to stand clear of, but not drawn there (`court`); outside the curtain the grass and the road as before */
-  if (R) { const P = place.yard.paths, inW = r => r.x >= xi0 && r.y >= yi0 && r.x + r.w <= xi1 && r.y + r.h <= yi1;
+  if (R || W2) { const P = place.yard.paths, inW = r => r.x >= xi0 && r.y >= yi0 && r.x + r.w <= xi1 && r.y + r.h <= yi1;
     for (const q of P) if (inW(q)) q.court = true;
     const boxes = buildings.map(b => b.box), aprons = [];
     const apron = (x, y, w, h) => { for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) {
@@ -385,6 +441,8 @@ export function castleShell(brief, { buildOne, words }) {
     for (const d of doorSquares(place).filter(d => !works.has(d.o.bld))) { const h = d.o.a[1] === d.o.b[1], [x, y] = d.sq;
       if (h) apron(x - 1, y < d.o.a[1] ? y - 1 : y, 3, 2); else apron(x < d.o.a[0] ? x - 1 : x, y - 1, 2, 3); }
     const G = place.castle.gate; apron(G.x - 1, G.y - 2, G.w + 2, 2);
+    /* (castles part 4, slice G: cobbles through the inner gate and two squares either side of it) */
+    if (W2) apron(gx - 1, cy - 2, 4, T + 4);
     /* (castles part 4, slice E: a hall-side castle's grass strip along its bare flank, the only grass inside the walls, under the cobbles) */
     place.yard.patches = [{ ...inner, tex: "earth" }, ...(place.castle.strip ? [{ ...place.castle.strip, tex: "grass" }] : []), ...joinRows(aprons)]; }
   return place;
@@ -415,7 +473,7 @@ export function castlePaths(place) {
   const { cols, rows } = place, k = (x, y) => `${x},${y}`, G = place.castle.gate, g = place.floors[0];
   const inB = (x, y) => place.buildings.some(b => x >= b.box.x && x < b.box.x + b.box.w && y >= b.box.y && y < b.box.y + b.box.h);
   const nearB = (x, y, except) => place.buildings.some(b => b.id !== except && x >= b.box.x - 1 && x < b.box.x + b.box.w + 1 && y >= b.box.y - 1 && y < b.box.y + b.box.h + 1);
-  const I = place.castle.inner, inWard = (x, y) => x >= I.x && x < I.x + I.w && y >= I.y && y < I.y + I.h;
+  const I = place.castle.inner, X = place.castle.cross, inWard = (x, y) => x >= I.x && x < I.x + I.w && y >= I.y && y < I.y + I.h && !(X && y >= X.y && y < X.y + X.h && (x < X.gate || x >= X.gate + 2));
   const stairSq = new Set(); for (const r of g.rooms.filter(q => /^stair-base/.test(q.id))) for (let x = r.x; x < r.x + r.w; x++) stairSq.add(k(x, r.y));
   for (const p of g.pieces.filter(q => q.stair)) for (let x = Math.floor(p.x); x < p.x + p.w - 0.02; x++) stairSq.add(k(x, Math.floor(p.y)));
   const D = place.castle.drill?.ground; if (D) for (let y = D.y; y < D.y + D.h; y++) for (let x = D.x; x < D.x + D.w; x++) stairSq.add(k(x, y));
@@ -559,6 +617,8 @@ export function dressCastle(place, land = null) {
     for (let y = I.y + m0; y + 1.2 <= I.y + I.h - m0; y += 0.5) faceSpots.push({ x: I.x + m0, y }, { x: I.x + I.w - 1.2 - m0, y });
     for (let x = I.x + m0; x + 1.2 <= I.x + I.w - m0; x += 0.5) faceSpots.push({ x, y: I.y + I.h - 1.2 - m0 });
     faceSpots.sort((a, b) => gap(a) - gap(b) || a.y - b.y || a.x - b.x);
+    /* (castles part 4, slice G: a great castle's privy in its outer ward, the garrison's) */
+    const OW = place.castle?.wards?.outer; if (OW) { const keep = faceSpots.filter(sp => sp.y >= OW.y && sp.y + 1.2 <= OW.y + OW.h); faceSpots.length = 0; faceSpots.push(...keep); }
     /* (castles part 4, slice E: a hall-side castle's privy in the corner of its bare stretch by the barracks, the strip's foot at the curtain) */
     const S = place.castle?.strip; if (S) { const cx0 = S.x === I.x ? I.x : I.x + I.w, at = sp => Math.hypot(sp.x + 0.6 - cx0, sp.y + 1.2 - S.y - S.h); faceSpots.sort((a, b) => at(a) - at(b)); } }
   const privy = { id: "yard-privy", kind: "privy", label: worn(`the garrison's wooden privy hut against the curtain wall${bk ? " by the barracks" : ""}, a crescent cut in its door`, `the garrison's rotted, leaning privy hut against the curtain wall${bk ? " by the barracks" : ""}`), w: 1.2, h: 1.2, z: 7, color: "#7a5636" };
@@ -928,6 +988,8 @@ function dressBig(place, Lay, { g, I, G, boxes, doors, reserved, kept, worn }) {
   for (const [x, y] of [[I.x, I.y], [I.x + I.w - 4, I.y], [I.x, I.y + I.h - 4], [I.x + I.w - 4, I.y + I.h - 4]]) reserved.push({ x, y, w: 4, h: 4 });
   /* (castles part 4, slice F: a keep castle's free keep keeps its lane, `Lay.lane` squares of open court all round it) */
   if (place.castle.family === "keep") { const k = place.buildings.find(b => b.id === "keep").box; reserved.push({ x: k.x - Lay.lane, y: k.y - Lay.lane, w: k.w + 2 * Lay.lane, h: k.h + 2 * Lay.lane, lane: true }); }
+  /* (castles part 4, slice G: nothing on the cross wall, nor within three squares of the inner gate either side, but its road) */
+  const XW = place.castle.cross; if (XW) reserved.push({ ...XW }, { x: XW.gate - 1, y: XW.y - 3, w: 4, h: XW.h + 6, gate: true });
   if (Lay.band) { const y0 = I.y + Math.floor(I.h / 2) - Math.floor(Lay.band / 2); reserved.push({ x: I.x, y: y0, w: 4, h: Lay.band }, { x: I.x + I.w - 4, y: y0, w: 4, h: Lay.band }); }
   const stairs = [...g.rooms.filter(r => /^stair-base/.test(r.id)), ...g.pieces.filter(q => q.stair)];
   const paths = place.yard.paths, inWard = r => r.x >= I.x && r.y >= I.y && r.x + r.w <= I.x + I.w && r.y + r.h <= I.y + I.h;
@@ -945,10 +1007,12 @@ function dressBig(place, Lay, { g, I, G, boxes, doors, reserved, kept, worn }) {
     reserved.push({ ...ground });
   }
   /* the muster ground: nearest the middle of the ward's open ground */
-  const [MW, MH] = Lay.muster; let sx = 0, sy = 0, n = 0;
+  /* (castles part 4, slice G: a great castle's muster ground in its outer ward, nearest the middle of the road between the main gate and the
+     inner gate) */
+  const [MW, MH] = Lay.muster, OW = place.castle.wards?.outer, MI = OW ?? I; let sx = 0, sy = 0, n = 0;
   for (let y = I.y; y < I.y + I.h; y++) for (let x = I.x; x < I.x + I.w; x++) if (clear({ x, y, w: 1, h: 1 })) { sx += x + 0.5; sy += y + 0.5; n++; }
-  const tx = n ? sx / n : I.x + I.w / 2, ty = n ? sy / n : I.y + I.h / 2; let mb = null;
-  for (const [w, h] of [[MW, MH], [MH, MW]]) { for (let y = I.y; y + h <= I.y + I.h; y++) for (let x = I.x; x + w <= I.x + I.w; x++) {
+  const tx = OW ? G.x + G.w / 2 : n ? sx / n : I.x + I.w / 2, ty = OW ? (OW.y + (GH ? GH.y : OW.y + OW.h)) / 2 : n ? sy / n : I.y + I.h / 2; let mb = null;
+  for (const [w, h] of [[MW, MH], [MH, MW]]) { for (let y = MI.y; y + h <= MI.y + MI.h; y++) for (let x = MI.x; x + w <= MI.x + MI.w; x++) {
     const r = { x, y, w, h }; if (!clear(r)) continue; const d = Math.hypot(x + w / 2 - tx, y + h / 2 - ty); if (!mb || d < mb.d - 1e-9) mb = { r, d }; }
     if (mb) break; }
   if (mb) { place.castle.muster = mb.r; reserved.push({ ...mb.r }); }

@@ -441,6 +441,8 @@ function hallLayout(R, brief, mk, X0, Y0, lowEnd, span, chamber = 0) {
   /* castles part 4, slice C (Fable C-1: the hall range runs the whole width between the side curtains): a medium range hall `span` squares
      long in all, the squares past its own length shared between the kitchen's end (the larger half) and the great hall */
   if (span && brief.size !== "large" && span > Wh + 5) { const extra = span - Wh - 5; parts[1].w += Math.ceil(extra / 2); parts[0].w += Math.floor(extra / 2); }
+  /* (castles part 4, slice G: a great castle's hall range wall to wall in its inner ward, the squares past its own length the great hall's) */
+  if (span && brief.size === "large" && span > Wh + 12) parts[0].w += span - Wh - 12;
   /* castles part 4, slice F (the keep castle): a chamber block `chamber` squares long at the high end, the hall range's whole depth, the
      lord's chamber on the ground, entered from the great hall's high end (the keep's kit `lordchamber`) */
   if (chamber) parts.unshift({ w: chamber, rows: [[{ purpose: "bedroom", kit: "lordchamber", zone: "private", label: "the lord's chamber, the chamber block at the hall's high end" }, 0, D]] });
