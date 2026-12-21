@@ -113,13 +113,16 @@ export function lookKinds(look) {
 /** One case's samples (the records `afterBench` makes) in numbers: `repaint` how many the pixel check would send back, the means of its
     doubtful squares and of the look's major findings, the look's findings by sort (lookKinds), a flight's spill, and what was paid.
     A number that doesn't apply to the case (no pixel check on the ground, no look on a roof, no spill but on a flight) is null. Pure. */
+/* independent review (L5): a draft sample the PC's painter didn't paint (`standIn`, the photograph itself) is no painting: it is left out of
+   every number (`n` too) and counted apart as `standIns` */
 export function summarise(samples = []) {
+  const stand = samples.filter(s => s.standIn).length; samples = samples.filter(s => !s.standIn);
   const ok = samples.filter(s => !s.failed), judged = ok.filter(s => Number.isFinite(s.runs)), looked = ok.filter(s => s.look && !s.look.none), sheets = ok.filter(s => s.spill);
   const sum = k => (looked.length ? looked.reduce((m, s) => m + lookKinds(s.look)[k], 0) : null);
   return { n: samples.length, failed: samples.length - ok.length, repaint: judged.length ? judged.filter(s => s.repaint).length : null, runsMean: mean(judged.map(s => s.runs)),
     majorMean: mean(looked.map(s => +s.look.major || 0)), added: sum("added"), doubled: sum("doubled"), moved: sum("moved"), missing: sum("missing"),
     spillMean: mean(sheets.map(s => +s.spill.worst || 0)), spillOver: sheets.length ? sheets.filter(s => s.spill.over).length : null,
-    dollars: round(samples.reduce((m, s) => m + (+s.cost || 0) + (+s.lookCost || 0), 0), 1e4) };
+    dollars: round(samples.reduce((m, s) => m + (+s.cost || 0) + (+s.lookCost || 0), 0), 1e4), ...(stand ? { standIns: stand } : {}) };
 }
 export const FAULTS = ["added", "doubled", "moved", "missing", "swapped"];
 /** How well the checks agree with a judge's eye: `labels` { "<case>/<sample>": { bad, added, doubled, moved, missing, swapped, spill, note } }.
@@ -132,7 +135,7 @@ export function score(samples = [], labels = {}) {
   const add = (m, want, bad) => { m[want ? (bad ? "tp" : "fp") : (bad ? "fn" : "tn")]++; };
   let labelled = 0, unlabelled = 0, px = 0, lk = 0;
   for (const s of samples) {
-    if (s.failed) continue;
+    if (s.failed || s.standIn) continue;   /* independent review (L5): a stand-in is no painting to score */
     const L = labels?.[`${s.case}/${s.sample}`]; if (!L) { unlabelled++; continue; }
     labelled++; const bad = !!L.bad;
     if (s.spill) { add(pixel, !!s.spill.over, bad); px++; } else if (Number.isFinite(s.runs)) { add(pixel, !!s.repaint, bad); px++; }
@@ -147,12 +150,12 @@ export function score(samples = [], labels = {}) {
 /* 0.9.0 (cheaper painting, slice C): a fix run's line is one a case a way, with `way` and the fix's own numbers (`majorBefore`, `lost`,
    `keptSecond`); a plain run's line is as before */
 export function ledgerLine(caseId, samples, { date, build, run, batch = false, labels = null, note = "", thinking = null, way = null } = {}) {
-  const s = summarise(samples), sc = labels ? score(samples, labels) : null, ok = samples.filter(x => !x.failed);
+  const s = summarise(samples), sc = labels ? score(samples, labels) : null, ok = samples.filter(x => !x.failed && !x.standIn);
   const common = k => { const c = new Map(); for (const x of ok) if (x[k]) c.set(x[k], (c.get(x[k]) ?? 0) + 1); return [...c].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ""; };
   /* castles part 3, run 2: a run on a chosen painter model says so (`asked`), so it is never read as the case's line of the bridge's own model */
   const asked = common("asked");
   return { date, build, run: String(run), case: caseId, prompt: common("promptHash") || (samples.find(x => x.promptHash)?.promptHash ?? ""), model: common("model"), ...(asked ? { asked } : {}), thinking, batch: !!batch, n: s.n, failed: s.failed,
-    repaint: s.repaint, runsMean: s.runsMean, majorMean: s.majorMean, added: s.added, doubled: s.doubled, moved: s.moved, missing: s.missing, spillOver: s.spillOver, dollars: s.dollars,
+    repaint: s.repaint, runsMean: s.runsMean, majorMean: s.majorMean, added: s.added, doubled: s.doubled, moved: s.moved, missing: s.missing, spillOver: s.spillOver, dollars: s.dollars, ...(s.standIns ? { standIns: s.standIns } : {}),
     labelled: sc?.labelled ?? 0, truth: sc?.labelled ? { bad: sc.truth.bad, ...Object.fromEntries(FAULTS.map(k => [k, sc.truth[k]])), spill: sc.truth.spill } : null,
     pixel: sc?.labelled ? sc.pixel : null, look: sc?.labelled ? sc.look : null, note: String(note ?? ""),
     ...(way ? (({ majorBefore, lost, keptSecond }) => ({ way: String(way), majorBefore, lost, keptSecond }))(fixSummary(samples)[way] ?? fixNumbers([])) : {}) };
@@ -479,7 +482,7 @@ export async function afterBench(scene) {
   judging.add(k);
   try {
     let rec = { case: p.bench.case, run: p.bench.run, sample: p.sample ?? 1, seq: p.seq, key: p.key ?? null, path: p.path, src: plain(p.src), promptHash: p.words ?? null, ...(p.practice ? { practice: true } : {}),
-      ...(p.draftMode && !p.practice ? { draft: true, round: p.draft?.round ?? null, ...(p.standIn ? { standIn: p.standIn } : {}) } : {}),   /* 0.9.1 (the draft painter) */
+      ...(p.draftMode && !p.practice ? { draft: true, round: p.draft?.round ?? null, ...(p.standIn ? { standIn: p.standIn } : {}), ...(p.draftPaid ? { draftPaid: true } : {}) } : {}),   /* 0.9.1 (the draft painter); independent review (M1): a paid painter's answer to a draft ask says so, its cost kept */
       model: p.model ?? "", ...(p.paintModel ? { asked: String(p.paintModel) } : {}), size: p.size ?? "1K", cost: +p.cost || 0, lookCost: +p.look?.cost || 0, reused: !!p.reused, seconds: +p.seconds || 0, batch: !!p.batch && !p.mask, ...(p.reused ? { firstCost: +p.reused.cost || 0 } : {}),
       /* 0.9.0 (slice C): a fix case's way, the first painting it fixes, its rectangles and its raw answer */
       ...(p.bench.fix ? { way: p.bench.fix.way, of: p.bench.fix.of, ...(p.contain ? { rects: p.contain.rects } : {}), ...(p.mask ? { mask: true } : {}), ...(p.raw ? { raw: p.raw } : {}), ...(p.contained?.error ? { containError: p.contained.error } : {}),

@@ -46,7 +46,8 @@ import { REPAINT_FOR, wantsRepaint, repaintKinds, fixOf, keepsFirst, afterPaint,
 import { afterStairs } from "../../scripts/stairs.mjs";
 import { askKey, maskFields } from "../../scripts/store.mjs";
 import { draftFacts, draftFloor, DRAFT_FLOORS } from "../../scripts/frame.mjs";
-import { answer as paintAnswer, draftResult } from "../../scripts/paint.mjs";
+import { answer as paintAnswer, draftResult, draftPaidWords, draftPicture, expireAsks } from "../../scripts/paint.mjs";
+import { freeDraft } from "../../scripts/store.mjs";
 import { DRAFT_MODEL, storeKind, draftKey, draftStorable, sendAsk, askFacts, staleAfter, draftSeenSet, draftSeenNow, draftSeenOf, draftChanged, draftWords, storeIdle, tallyOf } from "../../scripts/store.mjs";
 import { fixJobs, recordWantsFix, fixNumbers, fixSummary, fixWords } from "../../scripts/bench.mjs";
 
@@ -3967,7 +3968,7 @@ await ta("dr-u7 the PC's painter away: each picture is laid as its own photograp
 t("dr-u8 a draft's answer as answer() takes it: no look, the round kept, away a stand-in of its own photograph, any other failure as it came; a draft benchmark sample is never fixed", () => {
   const p = { src: "worlds/w/angel-map-generator/S-ground-model.jpg?v=3" };
   assert.deepEqual(draftResult(p, { path: "a.png", model: "local-klein", cost: 0, costFrom: "draft", seconds: 2, draft: { round: 7 }, look: { text: "x" } }), { path: "a.png", model: "local-klein", cost: 0, costFrom: "draft", seconds: 2, draft: { round: 7 } });
-  assert.deepEqual(draftResult(p, { path: "a.png", draft: { round: { again: true } } }).draft, { round: { again: true } }); assert.deepEqual(draftResult(p, { path: "a.png", costFrom: "draft", draft: { again: true } }).draft, { round: { again: true } }, "the bridge's own shape"); assert.deepEqual(draftResult(p, { path: "a.png" }).draft, { round: null });
+  assert.deepEqual(draftResult(p, { path: "a.png", model: DRAFT_MODEL, draft: { round: { again: true } } }).draft, { round: { again: true } }); assert.deepEqual(draftResult(p, { path: "a.png", model: DRAFT_MODEL, cost: 0, costFrom: "draft", draft: { again: true } }).draft, { round: { again: true } }, "the bridge's own shape"); assert.deepEqual(draftResult(p, { path: "a.png", model: DRAFT_MODEL }).draft, { round: null });
   assert.deepEqual(draftResult(p, { failed: "The PC took too long.", model: "local-klein", seconds: 420, draft: { away: true, state: "busy" } }),
     { path: "worlds/w/angel-map-generator/S-ground-model.jpg", model: "stand-in (the photograph itself)", cost: 0, seconds: 420, standIn: { why: "The PC took too long.", state: "busy" } });
   assert.equal(draftResult(p, { failed: "x", draft: { away: true, state: "odd" } }).standIn.state, "away");
@@ -3976,6 +3977,78 @@ t("dr-u8 a draft's answer as answer() takes it: no look, the round kept, away a 
   const rec = (sample, x = {}) => ({ case: "smithy-ground", run: "r1", sample, runs: 9, repaint: true, look: { none: "no look (a draft is never looked at)" }, ...x });
   assert.ok(recordWantsFix(rec(1)) && !recordWantsFix(rec(1, { draft: true, round: 7 })));
   assert.deepEqual(fixJobs({ "smithy-ground": [rec(1, { draft: true })], "house-stairs": [{ case: "house-stairs", sample: 1, draft: true, spill: { worst: 30 } }] }), [], "no fix job from a draft run");
+});
+/* the draft painter's independent review */
+t("dr-u10 a draft ask a paid painter answered (draftPaid): kept as paid with its model and cost, counted and said as paid, never stored as a draft; a draft painter's, a store hit's and a stand-in's answer free", () => {
+  const p = { src: "worlds/w/angel-map-generator/S-ground-model.jpg?v=3" };
+  assert.deepEqual(draftResult(p, { path: "a.png", model: "gemini-image", cost: 0.039, costFrom: "google", seconds: 9, look: { text: "x", cost: 0.01 } }), { path: "a.png", model: "gemini-image", cost: 0.039, costFrom: "google", seconds: 9, draftPaid: true }, "another model: paid, the look still dropped");
+  assert.equal(draftResult(p, { path: "a.png", model: DRAFT_MODEL, cost: 0.02, draft: { round: 7 } }).draftPaid, true, "the draft model at a cost");
+  assert.equal(draftResult(p, { path: "a.png", draft: { round: 7 } }).draftPaid, true, "no model named: not the draft painter's");
+  assert.equal(draftResult(p, { path: "a.png", model: DRAFT_MODEL, cost: 0, draft: { round: 7 } }).draftPaid, undefined, "the draft painter's: free");
+  assert.equal(draftResult(p, { path: "a.png", model: DRAFT_MODEL, cost: 0, reused: { cost: 0, at: 1 }, draft: { round: 7 } }).draftPaid, undefined, "a store hit: free");
+  assert.equal(draftResult(p, { path: "a.png", model: "old", cost: 0, reused: { cost: 0, at: 1 } }).draftPaid, undefined, "a store hit of any model: free");
+  assert.equal(draftResult(p, { failed: "off", model: "gemini-image", cost: 0.04, draft: { away: true } }).standIn.state, "away", "a stand-in: free");
+  const dp = { draftMode: true, draftPaid: true, model: "gemini-image", cost: 0.039, draftRound: 7 };
+  assert.ok(freeDraft({ draftMode: true }) && !freeDraft(dp) && !freeDraft({ draftMode: true, practice: true }) && !freeDraft({}));
+  const tl = tallyAdd(tallyAdd(null, { draftMode: true, draft: { round: 7 } }), dp);
+  assert.deepEqual(tl, { paid: 1, reused: 0, practice: 0, looks: 0, dollars: 0.039, draft: 1, draftRound: 7, draftPaid: 1 });
+  assert.match(tallyWords(tl), /^paid 1, reused 0, 1 of them a draft ask painted by the paid painter \(check the bridge\), 1 draft painting \(free, round 7\), about \$0\.04$/);
+  assert.deepEqual(statsAdd(null, dp), { ...STATS0, pictures: 1, dollars: 0.039, sizes: { "1K": { pictures: 1, dollars: 0.039 } } }, "its dollars in the world's paid counts");
+  assert.ok(!draftStorable({ ...dp, draft: { round: 7 } }), "never stored as a draft");
+  assert.match(draftPaidWords("Inn", dp), /^Inn: a draft was painted by the PAID painter \(gemini-image, about \$0\.039\).*Check the bridge/);
+  assert.match(doneWords({ draft: { round: null }, draftPaid: true, model: "gemini-image", cost: 0.039, runs: 2 }), /^Painted by the paid painter on a draft ask \(gemini-image, about \$0\.039; check the bridge\); never repainted/);
+  assert.match(stageOf({ state: "done", part: "roofsheet", draftMode: true, draftPaid: true, model: "m", cost: 0.04 }, { server: 0, local: 0 }).text, /paid painter on a draft ask \(m, about \$0\.040/);
+});
+await ta("dr-u11 the walk with a paid painter answering the drafts: each answer kept as paid, a permanent warning each, nothing repainted, looked at or stored, the tally paid with its dollars", async () => {
+  const w = await draftWalk(HOUSE_BRIEF, { policy: () => ({ path: true, model: "gemini-image", cost: 0.039, costFrom: "google", seconds: 9 }) });
+  assert.deepEqual(w.notes.filter(x => /^ERROR|CONSOLE/.test(x)), []);
+  assert.equal(w.queue, undefined, "the build finished"); assert.equal(w.now.state, "done"); assert.equal(w.now.draftPaid, true); assert.equal(w.now.model, "gemini-image"); assert.equal(w.now.cost, 0.039); assert.equal(w.now.costFrom, "google");
+  assert.ok(w.asks.every(a => a.draftMode && (a.round ?? 1) === 1 && (a.attempt ?? 1) === 1 && !("look" in a)), "never repainted, asked again or looked at");
+  assert.deepEqual([...w.files.keys()].filter(k => /store-/.test(k)), [], "never stored");
+  const t = w.st.tally; assert.equal(t.paid, w.answered.length); assert.equal(t.draftPaid, w.answered.length); assert.equal(t.draft, undefined); assert.equal(t.dollars, Math.round(w.answered.length * 0.039 * 1e4) / 1e4);
+  assert.equal(w.notes.filter(x => /^WARN .*a draft was painted by the PAID painter \(gemini-image/.test(x)).length, w.answered.length, "one permanent warning a picture");
+  for (const f of w.up) assert.equal(w.st.floors[f.id].check?.draftPaid, true);
+});
+t("dr-u12 the panel: a draft held back for want of a draft-painting bridge says so; one whose painter isn't ready waits for it; a ready one is painting; an expired draft's words", () => {
+  const now = { server: 0, local: 0 }, d = { state: "waiting", draftMode: true, at: 0 };
+  assert.match(stageOf(d, now, { seen: {} }).text, /^A draft of the map waits for a bridge that paints drafts \(0\.16\.0 or later\)/);
+  assert.match(stageOf({ ...d, stairs: "s" }, now, { seen: { state: "busy" } }).text, /^A draft of the stairs close up waits for the PC's painter \(busy;/);
+  assert.match(stageOf(d, now, { seen: { state: "away" } }).text, /waits for the PC's painter \(away/);
+  assert.match(stageOf(d, now, { seen: { state: "ready", round: 7 } }).text, /^The PC's draft painter is painting the map/);
+  assert.match(stageOf({ state: "waiting", at: 0 }, now, { seen: {} }).text, /^Google is painting/, "a paid ask as before");
+});
+await ta("dr-u13 expireAsks: a draft a draft-painting bridge knew about but never answered says the bridge's draft painter didn't answer and nothing was paid; withheld and paid as before", async () => {
+  const was = globalThis.game, writes = [];
+  const sc = (id, p) => ({ id, getFlag: (m, k) => (k === "paint" ? p : null), update: async u => writes.push([id, u[`flags.angel-map-generator.paint`]?.reason]) });
+  try {
+    for (const [seen, ids] of [[{ state: "ready" }, ["d", "p"]], [{}, ["d"]]]) {
+      writes.length = 0;
+      globalThis.game = { user: { isGM: true }, users: { activeGM: { isSelf: true } }, world: { lastPlayed: "L" }, time: { serverTime: 10 * 3600e3 }, settings: { get: (m, k) => (k === "draftSeen" ? seen : null) },
+        scenes: { contents: [sc("d", { state: "waiting", draftMode: true, at: 0, launch: "L" }), sc("p", { state: "waiting", at: 0, launch: "L" })].filter(x => ids.includes(x.id)) } };
+      await expireAsks();
+      if (seen.state) { assert.match(writes.find(w => w[0] === "d")[1], /^The bridge's draft painter didn't answer in 45 minutes\. Is the bridge running, and the helper on the owner's PC\? Nothing was paid\./);
+        assert.match(writes.find(w => w[0] === "p")[1], /Is the Foundry bridge running, with the painter's key/); }
+      else assert.match(writes[0][1], /^No bridge that paints drafts/);
+    }
+  } finally { globalThis.game = was; }
+});
+t("dr-u14 a look is refused for any picture a draft's anywhere on the scene: the paint flag's (any floor, its raw answer) or a floor whose check is a draft's", () => {
+  const st = { floors: { ground: { painted: "w/g.png", check: { draft: { round: 7 }, path: "w/g.png" } }, upper: { painted: "w/u.png", check: { round: 1 } } } };
+  assert.ok(draftPicture(st, null, "w/g.png?v=3"), "a floor's draft, by its picture");
+  assert.ok(draftPicture({ floors: {} }, { draftMode: true, floor: "upper", path: "w/x.png" }, "w/x.png"), "the paint flag's draft, any floor");
+  assert.ok(draftPicture({ floors: {} }, { draftMode: true, raw: "w/raw.png", path: "w/x.png" }, "w/raw.png"));
+  assert.ok(!draftPicture(st, { draftMode: true, practice: true, path: "w/u.png" }, "w/u.png"), "practice is no draft");
+  assert.ok(!draftPicture(st, { path: "w/u.png" }, "w/u.png") && !draftPicture(st, null, "") && !draftPicture(null, null, "w/g.png"));
+});
+t("dr-u15 the benchmark: a stand-in sample is no painting: out of every number and the scores, counted apart (standIns), on the ledger line too", () => {
+  const rec = (sample, x = {}) => ({ case: "smithy-ground", run: "r1", sample, model: "local-klein", draft: true, runs: 2, repaint: false, look: { none: "no look" }, promptHash: "0123456789abcdef", cost: 0, ...x });
+  const si = { standIn: { why: "off", state: "away" }, model: "stand-in (the photograph itself)", runs: 30, repaint: true };
+  const s = summarise([rec(1), rec(2, si), rec(3, si)]);
+  assert.equal(s.n, 1); assert.equal(s.repaint, 0); assert.equal(s.runsMean, 2); assert.equal(s.standIns, 2);
+  assert.equal(summarise([rec(1)]).standIns, undefined, "none: no field");
+  const sc = score([rec(1), rec(2, si)], { "smithy-ground/1": { bad: false }, "smithy-ground/2": { bad: true } }); assert.equal(sc.labelled, 1); assert.equal(sc.unlabelled, 0);
+  const L = ledgerLine("smithy-ground", [rec(1), rec(2, si)], { date: "2026-12-21", build: "0.9.1", run: "r1" });
+  assert.equal(L.n, 1); assert.equal(L.standIns, 1); assert.equal(L.model, "local-klein"); assert.equal(L.repaint, 0);
 });
 console.log(`unit: ${n} passed`);
 if (failed.length) { console.log(`unit: ${failed.length} failed: ${failed.join(" ")}`); process.exitCode = 1; }

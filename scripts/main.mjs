@@ -96,10 +96,11 @@ const opt = (table, at, lab = v => v.label ?? v) => Object.entries(table).map(([
 const draftNote = s => `The PC's painter is ${draftWords(s)}: the build still starts; each picture waits for it${s?.state === "away" || !s?.state ? ", and shows its unpainted photograph if it doesn't come" : ""}.`;
 /* the dialog's draft line follows the Painter choice */
 function wireDraft(el, seen) {
-  const sel = el?.querySelector("select[name=painter]"), note = el?.querySelector("[data-amg-draftnote]");
+  const sel = el?.querySelector("select[name=painter]"), note = el?.querySelector("[data-amg-draftnote]"), free = el?.querySelector("[data-amg-draftfree]");
   if (!sel || !note || sel.dataset.wiredDraft) return;
   sel.dataset.wiredDraft = "1";
-  sel.addEventListener("change", () => { note.style.display = sel.value === "draft" && seen?.state !== "ready" ? "" : "none"; });
+  /* independent review (L2): the paint tick's cents are the paid painter's; a draft says it is free */
+  sel.addEventListener("change", () => { note.style.display = sel.value === "draft" && seen?.state !== "ready" ? "" : "none"; if (free) free.style.display = sel.value === "draft" ? "" : "none"; });
 }
 async function buildDialog() {
   const seen = draftSeenNow();   /* 0.9.1: how the PC's painter stands, as the bridge last said */
@@ -127,6 +128,7 @@ async function buildDialog() {
       <label style="${row}">Layout number <input type="number" name="seed" value="${L.seed}" min="1" step="1" style="width:5em"> <span style="opacity:.7">(the same choices and number always give the same building; another number gives another sensible layout)</span></label>
       <label style="${row}"><input type="checkbox" name="paint"${L.paint ? " checked" : ""}> Paint it in the finished style (about ${cents} cents a floor, through the bridge, ${size}; each floor in turn; the painting is checked against the model, and painted once more if something was added)</label>
       <label style="${row}">Painter <select name="painter">${opt({ paid: "Paid", practice: "Practice (no cost)", draft: "Draft (free, the PC's painter)" }, mode)}</select> <span style="opacity:.7">(practice: the photograph stands in for each painting)</span></label>
+      <p data-amg-draftfree style="margin:.3em 0;${mode === "draft" ? "" : "display:none"}">Draft: free (nothing is paid; the cents above are the paid painter's).</p>
       <p style="opacity:.7;margin:.3em 0">PC painter: ${foundry.utils.escapeHTML(draftWords(seen))}. A draft is for test runs only: painted free, never repainted, never a final.</p>
       <p data-amg-draftnote style="margin:.3em 0;${mode === "draft" && seen.state !== "ready" ? "" : "display:none"}">${foundry.utils.escapeHTML(draftNote(seen))}</p>
       <label style="${row}"><input type="checkbox" name="fresh"> Paint fresh (don't reuse stored paintings)</label>

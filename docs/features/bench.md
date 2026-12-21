@@ -33,7 +33,7 @@ The painter benchmark: fixed cases each painted several times, the checks' verdi
 `run({ cases, n, batch, model })`: `model` paints the run on a chosen painter model (each ask's `paintModel`, in its store key); each sample's record keeps it as `asked` beside the answering `model`, and the line too (`ledgerLine`: the samples' common `asked`, left out for the bridge's own model). ledger.py takes `asked` (a model's name) as an optional field, LEDGER.md shows it in brackets; `pb-gate` holds only the lines without a way and without `asked`, so a run on another model is never read as the case's default-model line.
 
 ## How it works, 0.9.1 (the draft painter)
-`run({ cases, n, draft: true })` paints the cases on the PC's free draft painter (draft.md): never batched or practice, no chosen model; each record has `draft: true` and the painter's `round`; a draft sample is never fixed (`recordWantsFix`, `fixJobs`, `fixSample`).
+`run({ cases, n, draft: true })` paints the cases on the PC's free draft painter (draft.md): never batched or practice, no chosen model; each record has `draft: true` and the painter's `round`; a draft sample is never fixed (`recordWantsFix`, `fixJobs`, `fixSample`). A stand-in sample (the PC's painter didn't paint it) is no painting: `summarise`, `score` and `ledgerLine` leave it out of every number (`n` too) and count it as `standIns`, a field ledger.py takes; a sample a paid painter answered carries `draftPaid` and its cost.
 
 ## Checks
 - (pb-9) {unit} A run on a chosen model: its samples' line carries `asked` (none for the bridge's own), ledger.py takes it and refuses an empty one, pb-gate leaves such lines out, and `run` puts the model on each ask.

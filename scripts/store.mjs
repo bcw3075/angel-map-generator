@@ -252,9 +252,13 @@ export function entryOf(p, at = Date.now()) {
 /** What an ask that came back adds to its scene's tally `{ paid, reused, practice, looks, dollars }`. Pure. */
 /* 0.9.1 (the draft painter): a draft painting adds `draft` (and the round, `draftRound`), a stand-in for one the PC couldn't paint `standIn`
    (and the painter's state, `standInState`); neither is paid, and neither field is there until one is counted */
+/* independent review (M1): a draft ask a paid painter answered (`draftPaid`) is paid: counted with the paid ones, its dollars too, and
+   named (`draftPaid`) so the build's words say so */
+export const freeDraft = p => !!(p?.draftMode && !p.practice && !p.draftPaid);
 export function tallyAdd(t, p) {
-  const o = { paid: 0, reused: 0, practice: 0, looks: 0, dollars: 0, ...(t ?? {}) }, paid = !p.reused && !p.practice && !p.draftMode;
+  const o = { paid: 0, reused: 0, practice: 0, looks: 0, dollars: 0, ...(t ?? {}) }, paid = !p.reused && !p.practice && !freeDraft(p);
   if (p.reused) o.reused++; else if (p.practice) o.practice++;
+  else if (p.draftPaid) { o.paid++; o.draftPaid = (o.draftPaid ?? 0) + 1; }
   else if (p.draftMode && p.standIn) { o.standIn = (o.standIn ?? 0) + 1; o.standInState = String(p.standIn.state ?? "away"); }
   else if (p.draftMode) { o.draft = (o.draft ?? 0) + 1; const r = roundOf(p.draft?.round); if (r != null) o.draftRound = r; }
   else o.paid++;
@@ -267,7 +271,7 @@ export function tallyAdd(t, p) {
 export const STATS0 = { first: 0, repaints: 0, flights: 0, sheets: 0, pictures: 0, dollars: 0 };
 export function statsAdd(s, p) {
   const o = { ...STATS0, ...(s ?? {}) };
-  if (p.reused || p.practice || p.bench || p.draftMode) return o;   /* 0.9.0 (cheaper painting): a benchmark's samples would skew the repaint rate; 0.9.1: a draft is free and never repainted */
+  if (p.reused || p.practice || p.bench || freeDraft(p)) return o;   /* 0.9.0 (cheaper painting): a benchmark's samples would skew the repaint rate; 0.9.1: a draft is free and never repainted */
   if (p.stairs) { o.sheets++; if ((p.attempt ?? 1) === 1) o.flights++; }
   else if (p.look && p.part !== "surround") { const r = p.round ?? 1; if (r === 1) o.first++; else if (r === 2) o.repaints++; }   /* a checked ask: it carries a look (a roof's frame and the ground carry none) */
   const d = (+p.cost || 0) + (+p.look?.cost || 0), z = p.size === "2K" ? "2K" : "1K", was = o.sizes?.[z] ?? { pictures: 0, dollars: 0 };
@@ -302,13 +306,13 @@ export function recordDone(scene, p) {
   const was = tallies.get(scene.id) ?? Promise.resolve();
   const next = was.then(() => scene.update({ [`flags.${ID}.${FLAG}.tally`]: tallyAdd(scene.getFlag(ID, FLAG)?.tally, p) })).catch(e => console.warn(`${ID} | the scene's tally`, e));
   tallies.set(scene.id, next);
-  if (!p.reused && !p.practice && !p.draftMode) statsChain = statsChain.then(() => game.settings.set(ID, "paintStats", statsAdd(game.settings.get(ID, "paintStats"), p))).catch(e => console.warn(`${ID} | the painting counts`, e));
+  if (!p.reused && !p.practice && !freeDraft(p)) statsChain = statsChain.then(() => game.settings.set(ID, "paintStats", statsAdd(game.settings.get(ID, "paintStats"), p))).catch(e => console.warn(`${ID} | the painting counts`, e));
   if (p.key && p.path && !p.reused && draftStorable(p)) { const put = storePut(entryOf(p)).catch(e => console.warn(`${ID} | keeping the painting in the store`, e)); puts.add(put); put.finally(() => puts.delete(put)); }
 }
 /** 0.9.1 (the draft painter): whether a done ask may go into the store as far as drafts go: any ask that isn't a draft; a draft only when it
     was painted (never a stand-in) by the round its key was made with (a round seen at the answer that differs, or none, is not stored, so
     the key's round always says what painted it). Pure. */
-export const draftStorable = p => !p?.draftMode || p.practice || (!p.standIn && roundOf(p.draft?.round) != null && String(roundOf(p.draft.round)) === String(p.draftRound ?? ""));
+export const draftStorable = p => !p?.draftMode || p.practice || (!p.standIn && !p.draftPaid && roundOf(p.draft?.round) != null && String(roundOf(p.draft.round)) === String(p.draftRound ?? ""));
 /** Once every painting this page is keeping has reached the store (the benchmark's contain way reuses its plain way's answer, review C6). */
 export const storeIdle = () => Promise.all([...puts]);
 /** Castles part 3: `n` towers laid with their set's master painting (no ask, no cost) added to the scene's tally as `copied`, after its
@@ -329,5 +333,5 @@ export function tallySheet(scene, n) {
 /** The scene's tally once its last write has landed. */
 export async function tallyOf(scene) { await (tallies.get(scene.id) ?? Promise.resolve()); return scene.getFlag(ID, FLAG)?.tally ?? null; }
 /** "paid 3, reused 9, about $0.14" */
-export const tallyWords = t => [`paid ${t.paid ?? 0}`, `reused ${t.reused ?? 0}`, ...(t.practice ? [`practice ${t.practice}`] : []), ...(t.draft ? [`${t.draft} draft painting${t.draft > 1 ? "s" : ""} (free${t.draftRound != null ? `, round ${t.draftRound}` : ""})`] : []),
+export const tallyWords = t => [`paid ${t.paid ?? 0}`, `reused ${t.reused ?? 0}`, ...(t.draftPaid ? [`${t.draftPaid} of them ${t.draftPaid > 1 ? "draft asks" : "a draft ask"} painted by the paid painter (check the bridge)`] : []), ...(t.practice ? [`practice ${t.practice}`] : []), ...(t.draft ? [`${t.draft} draft painting${t.draft > 1 ? "s" : ""} (free${t.draftRound != null ? `, round ${t.draftRound}` : ""})`] : []),
   ...(t.standIn ? [`${t.standIn} stand-in${t.standIn > 1 ? "s" : ""} (the unpainted photograph: the PC's draft painter was ${t.standInState ?? "away"})`] : []), ...(t.copied ? [`${t.copied} towers laid from their set's painting at no cost`] : []), ...(t.sheets ? [`the roof sheet ${t.sheets > 1 ? `asked ${t.sheets} times` : "asked once"}`] : []), ...(t.sheetRoofs ? [`${t.sheetRoofs} roofs laid from the roof sheet at no cost`] : [])].join(", ") + `, about $${(t.dollars ?? 0).toFixed(2)}`;

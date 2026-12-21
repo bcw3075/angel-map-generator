@@ -5,6 +5,7 @@
    The panel is read from the scene's paint flag (paint.mjs), so every GM page shows the same thing; `stageOf` is pure (no Foundry globals). */
 import { ID } from "./ids.mjs";
 import { stale } from "./paint.mjs";
+import { draftSeenNow } from "./store.mjs";
 
 /* rough seconds each step takes (0.2.0's live runs: a painting with its look about 30 to 45 s, the check a few seconds) */
 export const EXPECT = { build: 10, paint: 45, check: 15, repaint: 45 };
@@ -14,14 +15,20 @@ const FAILED_SHOWN = 30 * 60e3;   /* a failure stays until closed, or this long 
 
 /** What the paint flag `p` says is happening: `{ kind: "active", step, text, since, clock, expect }`, `{ kind: "done" | "failed", text }`, or null.
     `now`: `{ server, local }` (the server's clock for an ask's `at` and a painting's `doneAt`; this page's for `done` on paintings from before 0.2.1).
-    `old`: whether a waiting ask is past answering (paint.mjs `stale`; expireAsks turns it failed within a minute). */
-export function stageOf(p, now, { old = false } = {}) {
+    `old`: whether a waiting ask is past answering (paint.mjs `stale`; expireAsks turns it failed within a minute).
+    `seen`: the PC painter's state last seen (store.mjs `draftSeenNow`), for a waiting draft; left out, a draft is said to be painting. */
+export function stageOf(p, now, { old = false, seen = undefined } = {}) {
   if (!p?.state) return null;
   if (p.state === "waiting") {
     if (old) return null;
     /* 0.9.1 (the draft painter): a draft is painted on the owner's PC, not by Google, and never repainted */
-    if (p.draftMode && !p.practice) return { kind: "active", step: "paint", since: p.at, clock: "server", expect: EXPECT.paint,
-      text: `The PC's draft painter is painting ${p.part === "roofsheet" ? "the roof sheet" : p.stairs ? "the stairs close up" : "the map"} (free, a draft; it waits for the PC, then the photograph stands in)` };
+    /* independent review (L1): held back while no bridge that paints drafts has spoken (paint.mjs `pending`), and waiting, not painting,
+       while the PC's painter is busy, paused or away */
+    if (p.draftMode && !p.practice) { const what = p.part === "roofsheet" ? "the roof sheet" : p.stairs ? "the stairs close up" : "the map", st = seen?.state;
+      return { kind: "active", step: "paint", since: p.at, clock: "server", expect: EXPECT.paint,
+        text: seen !== undefined && !["ready", "busy", "paused", "away"].includes(st) ? `A draft of ${what} waits for a bridge that paints drafts (0.16.0 or later) to say the PC's painter is there; nothing is paid`
+          : seen !== undefined && st !== "ready" ? `A draft of ${what} waits for the PC's painter (${st}; free, a draft; if it doesn't come, the photograph stands in)`
+          : `The PC's draft painter is painting ${what} (free, a draft; it waits for the PC, then the photograph stands in)` }; }
     /* 0.4.1: a flight's close-ups (stairs.mjs) */
     /* castles part 3, run 2: the roof sheet every roof of a castle is laid from */
     if (p.part === "roofsheet") return { kind: "active", step: "paint", since: p.at, clock: "server", expect: EXPECT.paint, text: "Google is painting the roof sheet: one plain shingled roof, from which every roof of the castle is laid at no cost" };
@@ -34,7 +41,7 @@ export function stageOf(p, now, { old = false } = {}) {
   if (p.state !== "done") return null;
   /* 0.9.0 (cheaper painting): a painter benchmark's sample is judged, never laid or checked as a build's (bench.mjs) */
   if (p.bench) return { kind: "done", text: p.check ? "A painter benchmark sample, judged." : "A painter benchmark sample came back." };
-  if (p.part === "roofsheet" && p.draftMode && !p.practice) return { kind: "done", text: `The roof sheet is ${p.standIn ? "its unpainted photograph (the PC's draft painter didn't paint it)" : p.reused ? "a stored draft" : "a draft"}; the castle's roofs are laid from it at no cost.` };   /* 0.9.1 */
+  if (p.part === "roofsheet" && p.draftMode && !p.practice) return { kind: "done", text: `The roof sheet is ${p.standIn ? "its unpainted photograph (the PC's draft painter didn't paint it)" : p.draftPaid ? `painted by the paid painter on a draft ask (${p.model || "image model"}, about $${(+p.cost || 0).toFixed(3)}; check the bridge)` : p.reused ? "a stored draft" : "a draft"}; the castle's roofs are laid from it at no cost.` };   /* 0.9.1 */
   if (p.part === "roofsheet") return { kind: "done", text: p.reused ? "The roof sheet came from the store; the castle's roofs are laid from it at no cost." : "The roof sheet is painted; the castle's roofs are laid from it at no cost." };
   /* asks from before 0.1.1 carry no round and are never checked */
   if (p.stairs) {
@@ -59,7 +66,7 @@ export function stageOf(p, now, { old = false } = {}) {
 /** Plain words for a finished check (`paint.check`). */
 export function doneWords(c) {
   /* 0.9.1 (the draft painter): a draft's check says it is a draft (or its stand-in), never repainted */
-  if (c.draft && !c.error) return `${c.standIn ? `A stand-in: the PC's draft painter was ${c.standIn.state ?? "away"}, so the unpainted photograph shows` : `A draft painting (free${c.draft.round != null && typeof c.draft.round !== "object" ? `, round ${c.draft.round}` : ""})`}; never repainted (${c.runs ?? 0} doubtful square(s)).${c.copies ? ` Laid on ${c.copies} matching tower${c.copies > 1 ? "s" : ""} too, at no cost.` : ""}${c.sheetRoofs ? ` ${c.sheetRoofs} roof${c.sheetRoofs > 1 ? "s" : ""} laid from the roof sheet at no cost.` : ""}`;
+  if (c.draft && !c.error) return `${c.standIn ? `A stand-in: the PC's draft painter was ${c.standIn.state ?? "away"}, so the unpainted photograph shows` : c.draftPaid ? `Painted by the paid painter on a draft ask (${c.model || "image model"}, about $${(+c.cost || 0).toFixed(3)}; check the bridge)` : `A draft painting (free${c.draft.round != null && typeof c.draft.round !== "object" ? `, round ${c.draft.round}` : ""})`}; never repainted (${c.runs ?? 0} doubtful square(s)).${c.copies ? ` Laid on ${c.copies} matching tower${c.copies > 1 ? "s" : ""} too, at no cost.` : ""}${c.sheetRoofs ? ` ${c.sheetRoofs} roof${c.sheetRoofs > 1 ? "s" : ""} laid from the roof sheet at no cost.` : ""}`;
   /* castles part 3: a tower set's painting is laid on its other towers too, at no cost; they never wait for a painting of their own */
   if (c.copies) return `${doneWords({ ...c, copies: 0 })} Laid on ${c.copies} matching tower${c.copies > 1 ? "s" : ""} too, at no cost.`;
   /* castles part 3, run 2: the level's roofs, laid from the roof sheet */
@@ -78,7 +85,7 @@ const items = new Map();   /* key -> { name, stage, at (when it finished, this p
 let timer = null;
 
 const nowClocks = () => ({ server: game.time.serverTime, local: Date.now() });
-const stageAt = scene => { const p = scene?.getFlag(ID, "paint"); return stageOf(p, nowClocks(), { old: p?.state === "waiting" && stale(p) }); };
+const stageAt = scene => { const p = scene?.getFlag(ID, "paint"); return stageOf(p, nowClocks(), { old: p?.state === "waiting" && stale(p), ...(p?.draftMode && !p.practice && p.state === "waiting" ? { seen: draftSeenNow() } : {}) }); };
 
 /** Reads a scene's paint flag into the panel. `seen`: the flag changed just now on this page, so a finished state is shown; on load
     only work still running is shown. */
