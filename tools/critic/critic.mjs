@@ -142,7 +142,8 @@ const CHECKS = {
   C35: (place, P) => { const min = P.min[place.brief?.size]; if (!min || !place.castle) return []; const f = ground(place), I = place.castle.inner, out = [];
     const ps = f.pieces.filter(q => q.id?.startsWith("yard-ward-") && q.kind !== "fence"), n = new Set(ps.map(q => q.id.split("~")[0])).size;
     if (n < min) out.push({ value: n, said: `the ward holds ${n} working things (at least ${min})` });
-    for (const q of ps) { const d = Math.min(...place.buildings.map(b => boxGap(q, b.box)), q.x - I.x, q.y - I.y, I.x + I.w - q.x - q.w, I.y + I.h - q.y - q.h);
+    /* (castles part 4, slice G: a great castle's cross wall is a wall as the curtain is) */
+    for (const q of ps) { const d = Math.min(...place.buildings.map(b => boxGap(q, b.box)), ...(place.castle.cross ? [boxGap(q, place.castle.cross)] : []), q.x - I.x, q.y - I.y, I.x + I.w - q.x - q.w, I.y + I.h - q.y - q.h);
       if (d > P.reach) out.push({ value: +d.toFixed(1), said: `${q.id} stands ${d.toFixed(1)} from any building or the curtain (at most ${P.reach})` }); }
     return out; },
   /* C36 to C38: the court castle (castles part 4, slice D, ledger L34-4; castle-rules.mjs) */

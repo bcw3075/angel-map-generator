@@ -869,6 +869,7 @@ function dressWard(place, { g, I, G, boxes, doors, reserved, big, size }) {
     const kRoom = courtWays && g.rooms.find(r => r.bld === "hall" && r.purpose === "kitchen"), stW = place.castle?.wards ? B("bakehouse") : B("store");
     if (big && courtWays) { const pile = [woodParts[0]], wk = { near: kd, gap: 0.1, wide: false, windows: false };
       const got = lay("woodpile", pile, sidesAll(kitchen.box), { ...wk, ok: ps => offCob(ps) && (!kRoom || (b => b.x >= kRoom.x - 0.5 && b.x + b.w <= kRoom.x + kRoom.w + 0.5)(bbox(ps))) })
+        || (place.castle?.wards && lay("woodpile", pile, sidesAll(kitchen.box), { ...wk, ok: offCob, max: 12 }))
         || (stW && lay("woodpile", pile, sidesAll(stW.box), { ...wk, near: place.castle?.wards ? kd : sd0(), ok: offCob, ...(place.castle?.wards ? { max: 12 } : {}) })) || lay("woodpile", pile, curtain, { ...wk, ok: offCob, ...(place.castle?.wards ? { max: 12 } : {}) });
       /* (the stump on its own, within two squares of the pile, off the cobbles) */
       if (got) { got[0].id = "yard-ward-woodpile~pile"; const P = got[0], blk = woodParts[1];

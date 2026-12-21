@@ -3442,7 +3442,7 @@ t("cs-43 (castles part 3, run 5) each working thing stands by what it serves: ev
   for (const { tag, p } of ALLC()) {
     const g = p.floors[0], I = p.castle.inner, th = wardThings(p), box = id => p.buildings.find(b => b.id === id)?.box;
     const door = id => { const o = g.openings.find(o => o.kind === "door" && o.bld === id && /kitchen/.test(o.label ?? "")) ?? g.openings.find(o => o.kind === "door" && o.bld === id && o.front); return o && { x: (o.a[0] + o.b[0]) / 2, y: (o.a[1] + o.b[1]) / 2, w: 0, h: 0 }; };
-    for (const [k, ps] of th) for (const q of ps) { const d = Math.min(...p.buildings.map(b => gapB(q, b.box)), q.x - I.x, q.y - I.y, I.x + I.w - q.x - q.w, I.y + I.h - q.y - q.h); assert.ok(d <= 3, `${tag}: ${q.id} ${d.toFixed(1)} from any wall`); }
+    for (const [k, ps] of th) for (const q of ps) { const d = Math.min(...p.buildings.map(b => gapB(q, b.box)), ...(p.castle.cross ? [gapB(q, p.castle.cross)] : []), q.x - I.x, q.y - I.y, I.x + I.w - q.x - q.w, I.y + I.h - q.y - q.h); assert.ok(d <= 3, `${tag}: ${q.id} ${d.toFixed(1)} from any wall`); }
     const near = (k, at, max) => { for (const q of th.get(k) ?? []) assert.ok(gapB(q, at) <= max, `${tag}: ${q.id} ${gapB(q, at).toFixed(1)} from its place (at most ${max})`); };
     const kitchen = box("hall") ? "hall" : "keep";
     if (!p.castle.strip && !p.castle.grass) near("garden", door(kitchen), 12);   /* (a hall-side castle's garden on its grass strip, cs-48) */ near("butt", box(kitchen), 0.2); near("stores", door("store"), 12); for (const q of th.get("cart") ?? []) assert.ok(Math.min(gapB(q, door("store")), gapB(q, p.castle.gate)) <= 14, `${tag}: the cart by neither the storehouse nor the gate`);
