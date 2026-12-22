@@ -51,7 +51,7 @@ Rhea, 2026-12-11: "look for bugs, poorly written code, ways to improve each proj
 
 ### MG-2 (Medium): a failed repaint drops the rest of the build
 
-- **Status:** open
+- **Status:** fixed in 0.11.1 (the first painting is kept with its check and doors and the build goes on, `settleFirst`; paint.md)
 - **Where:** `scripts/paint.mjs` L225-238 (round 1: the first painting goes on the level, round 2 is asked, the function returns), L159-173 (`noticePaint`, the failed branch), L119-129 (`expireAsks`), L241-246 (what a settled floor gets); `scripts/progress.mjs` L28.
 - **What is wrong:** When the check asks for the one repaint, the first painting is already on the map, but its check, its door colours and the move to the next floor all wait for the repaint to come back. If the repaint fails at the painter, is refused, or is never answered in 15 minutes, the failed branch only warns and deletes the queue (L171). `paint.check` is never written for that floor (round 1's check sits unused in `first.check`), `paintedDoors` never runs for it, the floors and stairs still waiting are dropped, and the panel says "The painting failed".
 - **Why it matters:** A four-floor house whose ground floor needed a repaint, with one bad answer from the painter, ends with one floor painted, three floors as photographs (see MG-1) and no stairs pass, and a message that reads as if nothing was kept. The first painting was good enough to keep.
@@ -105,7 +105,7 @@ Rhea, 2026-12-11: "look for bugs, poorly written code, ways to improve each proj
 
 ### MG-8 (Low): a queue left stuck or dropped without a word
 
-- **Status:** open
+- **Status:** fixed in 0.11.1 (one `resume` on load takes a build up from its stored flags; a failure while away is said once; the hourly wait survives a reload; paint.md)
 - **Where:** `scripts/paint.mjs` L241-246, L295-305 (`checkLeftovers`), L83-84 and L172 (`offerMore`), L171.
 - **What is wrong:** (a) If the page closes between writing `paint.check` (L241) and `paintNext` (L246), nothing resumes the build: `checkLeftovers` only picks up floors with no check, and stairs asks. (b) A floor ask that failed while its GM's page was away gets no notice on return and its queue stays on the scene; only a failed stairs ask is handled (L302-303). (c) "Not now" on the hourly offer leaves the queue as it is; only `api.paint.next` moves it. The stairs doc already records that "Not now" also leaves a best sheet unlaid.
 - **Why it matters:** A half-painted building with no message saying why or what to press.
@@ -114,7 +114,7 @@ Rhea, 2026-12-11: "look for bugs, poorly written code, ways to improve each proj
 
 ### MG-9 (Low): `requestPaint` has no busy check
 
-- **Status:** open
+- **Status:** fixed in 0.11.1 (one busy test for every kind of ask, `mayAsk` in store.mjs)
 - **Where:** `scripts/writer.mjs` L111-129; `scripts/stairs.mjs` L118-121; `scripts/paint.mjs` L17-19.
 - **What is wrong:** `requestStairs` refuses while another ask is waiting. `requestPaint` replaces the paint flag whatever its state. A hand-made `api.paint.request` during a build replaces the waiting ask; the painter's paid answer is then ignored ("no such ask") and the queue stalls. The stairs check also hard-codes 15 minutes (L120) where `stale()` exists and also knows about a relaunched world.
 - **Why it matters:** One call from the console during a build wastes a painting and stops the build.
@@ -141,7 +141,7 @@ Rhea, 2026-12-11: "look for bugs, poorly written code, ways to improve each proj
 
 ### MG-12 (Low): "is this painting new" compares two computers' clocks
 
-- **Status:** open
+- **Status:** fixed in 0.11.1 (`freshAnswer`: the server's clock in this launch, for floors and stairs)
 - **Where:** `scripts/paint.mjs` L194; compare `scripts/stairs.mjs` L168.
 - **What is wrong:** `fresh` is `Date.now() - p.done < 1 hour`. `p.done` is written by the page that took the answer (the bridge's), `Date.now()` is the asking GM's computer. Test build 4 fixed the same line for the stairs (it now also needs the server's `doneAt`); the floor check still has the old form.
 - **Why it matters:** With clocks more than an hour apart no repaint is ever asked, or a painting found a day later is repainted unasked.
@@ -150,7 +150,7 @@ Rhea, 2026-12-11: "look for bugs, poorly written code, ways to improve each proj
 
 ### MG-13 (Low): `showPhoto` and `api.paint.look` reach only the last-asked floor
 
-- **Status:** open
+- **Status:** fixed in 0.11.1 (`showPhoto` takes a floor; a look reads the painting the floor kept)
 - **Where:** `scripts/paint.mjs` L308-313, L36-39.
 - **What is wrong:** `showPhoto(scene)` takes no floor: it acts on the paint flag's floor, which after a build is the lower floor of the last flight. `requestLook` with no picture uses `p.path`, the last ask's raw answer: the uncropped second painting even when the first was kept, and after the stairs pass a stairs sheet.
 - **Why it matters:** The hand tools do something other than what their names say on any building with more than one floor.
@@ -168,7 +168,7 @@ Rhea, 2026-12-11: "look for bugs, poorly written code, ways to improve each proj
 
 ### MG-15 (Low): small quality points in the stairs pass
 
-- **Status:** open
+- **Status:** (d) fixed in 0.11.1 (a sheet that can't be laid is marked and said once); (a) to (c) open
 - **Where:** `scripts/stairs.mjs` L102, L86, L212; `scripts/paint.mjs` L300.
 - **What is wrong:** (a) Each flight saves each of its floors again as a JPEG at 0.92, so a floor between two flights is saved twice more on top of the crop's own save (the change record accepts this). (b) `materialOf` reads the word "stone" out of the piece's label; a material field on the piece would not break when a label changes. (c) The soft edge uses canvas `filter: blur(...)`, which not every browser has; without it the edge is hard (not tried). (d) A sheet that can't be laid (`afterStairs` throws) is tried again on every page load, with only a console line, until another ask replaces the flag.
 - **Suggested fix:** Lay all of a floor's flights on one copy and save once at the end of the stairs pass; add `material` to the stairs piece; draw the soft edge with a gradient; after a failed lay, mark the flag so it is not retried and tell the GM.

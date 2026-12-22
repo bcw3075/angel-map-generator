@@ -9,7 +9,7 @@ import { placeFromBrief, shellFromBrief, footprintOf, briefProblems, normalBrief
 import { ENTRANCES } from "./crypt.mjs";
 import { track, trackAll, forget, local } from "./progress.mjs";
 import { requestStairs, afterStairs } from "./stairs.mjs";
-import { pending, answer, noticePaint, showPhoto, expireAsks, afterPaint, checkLeftovers, grantMore, liveGrant, requestLook, lookAnswer, paintNext, roofSheetAlone, roofMock } from "./paint.mjs";
+import { pending, answer, noticePaint, showPhoto, expireAsks, afterPaint, checkLeftovers, dropRunning, grantMore, liveGrant, requestLook, lookAnswer, paintNext, roofSheetAlone, roofMock } from "./paint.mjs";
 import { sheetFor } from "./roofsheet.mjs";
 import { judgePixels, bareSquares, judgeLook } from "./check.mjs";
 import { askKey, storeGet, storeKind, estimate, STATS0, worldModel, draftSeenSet, draftSeenNow, draftWords } from "./store.mjs";
@@ -217,6 +217,8 @@ Hooks.on("updateScene", (scene, changed) => {
   noticePaint(scene, changed);
 });
 Hooks.on("deleteScene", scene => { forget(scene.id); });
+/* 0.11.1 (bug check 10): a copied scene doesn't go on painting (and paying) beside the one it was copied from */
+Hooks.on("preCreateScene", doc => { dropRunning(doc); });
 
 Hooks.once("ready", () => {
   /* the active GM's page marks asks nobody answered as failed, so the GM hears of it */
@@ -238,7 +240,7 @@ Hooks.once("ready", () => {
       /* 0.4.0: `floor` names any floor ("cellar", "ground", "upper", "top"); `next` sends the next floor waiting in a build's queue */
       next: s => paintNext(typeof s === "string" ? game.scenes.get(s) : s, { force: true }),
       request: (sceneOrId, floor = "ground", opts = {}) => { const s = typeof sceneOrId === "string" ? game.scenes.get(sceneOrId) : sceneOrId; return requestPaint(s, floor, { size: game.settings.get(ID, "paintSize"), way: fixWay(), model: worldModel(), ...opts }); },
-      pending, answer, expireAsks, lookAnswer, look: (s, floor = null, opts = {}) => requestLook(typeof s === "string" ? game.scenes.get(s) : s, floor, opts), judgeLook, showPhoto: s => showPhoto(typeof s === "string" ? game.scenes.get(s) : s),
+      pending, answer, expireAsks, lookAnswer, look: (s, floor = null, opts = {}) => requestLook(typeof s === "string" ? game.scenes.get(s) : s, floor, opts), judgeLook, showPhoto: (s, floor = null) => showPhoto(typeof s === "string" ? game.scenes.get(s) : s, floor),
       check: s => afterPaint(typeof s === "string" ? game.scenes.get(s) : s), grantMore, grant: liveGrant, judgePixels, bareSquares,
       state: id => game.scenes.get(id)?.getFlag(ID, "paint") ?? null,
       /* 0.4.1: one flight's close-ups painted again by hand (stairs.mjs); `place` lays a sheet that came back while away */

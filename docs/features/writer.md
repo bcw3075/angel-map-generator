@@ -55,6 +55,7 @@ On a site's upper floor `requestPaint` takes the ground floor's finished paintin
 
 ## How it works, 0.11.1
 - 0.11.1: `buildPlace` refuses only a real fault (`problems` with `quality: false`). Before, one bare stretch of wall stopped the whole build (nearly half of the three-storey mills), and the GM could only take another layout.
+- 0.11.1: `levelOf` gives no level for a floor whose own level was deleted (it gave the scene's first, so another floor's picture was replaced); such a floor isn't painted. The build's queue is written with its first ask.
 
 ## Checks
 - (bc-1) {unit} The writer's own refusal over every kind, size and means, lived in and left, seeds walked: none is refused.

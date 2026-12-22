@@ -15,7 +15,10 @@ The doors Foundry draws: a swing door picture on every door wall, drawn in the c
 - `foundryWalls` (place.mjs) gives each door wall `animation: {type: "swing", texture: DOOR_TEXTURE, direction}`; a pair's leaves start at their outer jambs and an outside door opens into the building (place.md).
 - `afterPaint` (paint.mjs), on the asking GM's page, after it writes the final check: `paintedDoors(scene, floor, canvas, seq)` takes the kept painting cropped to the map, picks the colour (`doorColour`), draws the 200 x 200 picture (`drawDoor`, the leaf a 40 px band across the middle, so a fifth of a square at Foundry's texture grid size of 200), uploads it as `<scene>-<floor>-door-<seq>.png` and sets it on every door wall of that floor. A failure leaves the core picture and says so.
 
+- 0.11.1: only door leaves get the picture. A portcullis or a yett (flags part `portcullis`) is a door wall with no leaf; one given a wooden picture by an earlier version loses it when its floor is next painted.
+
 ## Checks
+- (dr-3) {live} A painted gatehouse shows no wooden leaf at its portcullis, open or shut.
 - (dr-1) {unit} `doorColour` picks the median of the brown pixels near the doors, darkened; with too few it gives the fallback oak.
 - (dr-2) {live} After a build is painted, every door wall carries the uploaded door picture, and drawn over the painting at full size it sits in its doorway in the painting's wood colours.
 

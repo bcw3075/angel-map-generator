@@ -3317,7 +3317,7 @@ await ta("rs-8 (castles part 3, run 2) a painter model chosen for an ask: no key
   } finally { globalThis.game = was; }
   /* requestStairs passes it to the one sender (read from the code: the sheet is cut on a canvas the unit tests have no browser for) */
   const stairsSrc = readFileSync(new URL("stairs.mjs", dir), "utf8");
-  assert.match(stairsSrc, /bench = null, way = "plain", model = null \} = \{\}\) \{/); assert.match(stairsSrc, /return sendAsk\(scene, ask, \{ fresh, sample, practice, draft, batch, bench, way, model \}\);/);   /* (0.9.1: the third mode, draft, in the list) */
+  assert.match(stairsSrc, /bench = null, way = "plain", model = null, link = null \} = \{\}\) \{/); assert.match(stairsSrc, /return sendAsk\(scene, ask, \{ fresh, sample, practice, draft, batch, bench, way, model, link \}\);/);   /* (0.9.1: the third mode, draft, in the list) */
 });
 await ta("pb-9 (castles part 3, run 2) a benchmark run on a chosen painter model: each sample and its line say so (`asked`), ledger.py takes the field, and pb-gate holds only the lines of the bridge's own model", async () => {
   const rec = (i, x = {}) => ({ case: "crypt", run: "r", sample: i, promptHash: "0123456789abcdef", model: "gemini-nano-banana-3", asked: "gemini-nano-banana-3", cost: 0.03, lookCost: 0.01, reused: false, runs: 2, repaint: false, look: { major: 0 }, ...x });
@@ -3994,10 +3994,10 @@ await ta("dp-u18 a vote is asked only while the PC's painter says it votes: then
   globalThis.fetch = async u => (/store-/.test(u) ? { ok: false, status: 404 } : { ok: true, status: 200, arrayBuffer: async () => new Uint8Array([1, 2]).buffer }); globalThis.foundry = { data: { operators: { ForcedReplacement: { create: v => v } } } }; console.warn = () => {};
   try {
     await requestPaint(scene, "ground", {}); const plain = ask; assert.equal("vote" in plain.draft, false); assert.equal("draftVote" in plain, false); assert.equal(draftKey(plain), "7");
-    seen = { state: "ready", round: 7, vote: true }; await requestPaint(scene, "ground", {}); const v = ask;
+    seen = { state: "ready", round: 7, vote: true }; ask = null; await requestPaint(scene, "ground", {}); const v = ask;   /* (0.11.1: an ask still waiting is never replaced) */
     assert.equal(v.draftVote, VOTE_REV); assert.deepEqual(v.draft.vote, voteFacts(sm, "ground", { facts: plain.draft, pad: st.floors.ground.pad })); assert.equal(draftKey(v), "7:vote1"); assert.ok(plain.key && v.key && plain.key !== v.key, "a voted draft never answers a plain one");
     assert.equal(draftKey({ ...v, draft: { round: 7, votes: 3 } }), "7:vote1", "the answer written over `draft` changes no key"); assert.deepEqual(pending().draft.vote, v.draft.vote, "handed to the bridge");
-    await requestPaint(scene, "ground", { draft: false, practice: false }); assert.equal("draftVote" in ask, false, "a paid ask never votes");
+    ask = null; await requestPaint(scene, "ground", { draft: false, practice: false }); assert.equal("draftVote" in ask, false, "a paid ask never votes");
     assert.deepEqual(draftSeenOf({ state: "ready", round: 7, vote: true }), { state: "ready", round: 7, at: null, vote: true }); assert.equal("vote" in draftSeenOf({ state: "ready", round: 7, vote: "yes" }), false);
     assert.ok(draftChanged({ state: "ready", round: 7 }, { state: "ready", round: 7, vote: true }) && draftChanged({ state: "ready", round: 7, vote: true }, { state: "ready", round: 7 }) && !draftChanged({ state: "ready", round: 7 }, { state: "ready", round: 7 }));
   } finally { globalThis.game = was; globalThis.fetch = wf; globalThis.foundry = wfo; console.warn = ww; }
