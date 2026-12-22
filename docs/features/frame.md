@@ -65,6 +65,8 @@ Seen in the sweep (216 castles): every trough the stable's, every privy, well, m
 
 ## How it works, 0.10.0
 - `partOnEdge` with `shared`: a wall that two lean-tos share is drawn in both frames, so neither stands open at its end (kp-44).
+- **A keep's buildings stand wall to wall** (the first painted tower house), so the join is a keep's own: every frame grows and owns its yard pieces as a castle's do (`ownYard`), `laySharp` doesn't draw in a side that touches another building, and `keepOff(place, floor, R)` gives the squares a frame's painting never reaches (`off`: the other buildings' rooms and roofs, the yard wall, cut hard in `joinFrame`) and its own (`own`: laid whole; a yard piece's cut stops at the wall but for the piece itself, `PIECE_PAD`). `layAlpha` reads the same, so kp-51 proves on the numbers what the canvas lays. A stair's landing outside its tower's box widens that frame's box on the levels above. Every other kind is laid as before.
+- `keepYardWords` on a level above the yard names only the yard things its own picture shows: naming the rest got small troughs and crates painted round a lean-to's roof.
 - Roof words follow the covering ("stone slabs", "thatch"), not always shingles. A keep's yard is worded by `keepYardWords` (keep.md).
 
 ## Checks

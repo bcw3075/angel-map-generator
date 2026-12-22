@@ -39,7 +39,7 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | floors | `docs/features/floors.md` | scripts/floors.mjs | 9 |
 | frame | `docs/features/frame.md` | scripts/frame.mjs, scripts/roofsheet.mjs | 10 |
 | furnish | `docs/features/furnish.md` | scripts/furnish.mjs | 5 |
-| keep | `docs/features/keep.md` | scripts/keep.mjs | 53 |
+| keep | `docs/features/keep.md` | scripts/keep.mjs | 55 |
 | lived | `docs/features/lived.md` | scripts/lived.mjs | 7 |
 | mask | `docs/features/mask.md` | scripts/mask.mjs | 14 |
 | module | `docs/features/module.md` | scripts/main.mjs, scripts/ids.mjs, module.json, tools/test/unit.mjs, tools/setup/calendar-off.js | 4 |

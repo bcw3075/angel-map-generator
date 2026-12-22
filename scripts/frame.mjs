@@ -64,6 +64,9 @@ export function framesOf(place, floor) {
     const x1 = Math.min(place.cols, Math.max(...rs.map(r => r.x + r.w)) + m), y1 = Math.min(place.rows, Math.max(...rs.map(r => r.y + r.h)) + m);
     return { x: Math.floor(x0), y: Math.floor(y0), w: Math.ceil(x1) - Math.floor(x0), h: Math.ceil(y1) - Math.floor(y0), m, bld: b };
   });
+  /* (a keep's landing at the head of an outside stair stands past its building's box: laid whole on the levels above too) */
+  if (place.keep && out === "below") for (const R of Rs) { const rs = floor.rooms.filter(r => r.bld === R.bld), B = place.buildings.find(b => b.id === R.bld)?.box; if (!B) continue;
+    const x = Math.min(B.x, ...rs.map(r => r.x)), y = Math.min(B.y, ...rs.map(r => r.y)), x1 = Math.max(B.x + B.w, ...rs.map(r => r.x + r.w)), y1 = Math.max(B.y + B.h, ...rs.map(r => r.y + r.h)); if (x < B.x || y < B.y || x1 > B.x + B.w || y1 > B.y + B.h) R.box = { x, y, w: x1 - x, h: y1 - y }; }
   /* 0.8.0 (Rhea, 2026-12-15, 4:06 PM, on the sample farm: "the ground is completely different between the two"): an upper floor keeps the
      ground floor's own painted yard, so a building with no floor this high gets a frame of its own in which only its roof is painted */
   if (out === "below") for (const r of (floor.roofs ?? []).filter(r => r.bld != null && !Rs.some(R => R.bld === r.bld))) {
@@ -90,7 +93,7 @@ export function framesOf(place, floor) {
   /* castles part 3, run 3 (ledger L28-2): a castle's frame grows round an outdoor piece it would paint until the piece stands in its solid
      zone (SOLID_IN inside a blended side), as long as it stays on the map, reaches no other frame it didn't and the piece is then solid
      (the curtain's inner face may still cut it); what isn't is the ground painting's (`ownYard`) */
-  if (place.castle) for (const p of floor.pieces.filter(q => outdoor(floor, q) && q.kind !== "race")) {
+  if (place.castle || place.keep) for (const p of floor.pieces.filter(q => outdoor(floor, q) && q.kind !== "race")) {
     const j = Rs.findIndex(R => paintsYard(place, R) && insideH(R, p.x + p.w / 2, p.y + p.h / 2)), R = Rs[j]; if (!R) continue;
     if (layOver(layOf(place, floor, { ...R, cut: [] }), p).lo >= SOLID_A) continue;
     const x0 = Math.max(0, Math.min(R.x, Math.floor(p.x - SOLID_IN))), y0 = Math.max(0, Math.min(R.y, Math.floor(p.y - SOLID_IN)));
@@ -104,7 +107,7 @@ export function framesOf(place, floor) {
      gate stays a frame. Taken out only here, after the frames grew, so every other frame is as it was */
   const sheet = sheetOfPlace(place);
   const list = shareTowers(place, floor, sheet ? Rs.filter(R => !R.roof || R.flat) : Rs, m);
-  if (place.castle) ownYard(place, floor, list);
+  if (place.castle || place.keep) ownYard(place, floor, list);   /* (0.10.0, the first painted tower house: its well and its muck heap half gone at a frame's edge) */
   return list;
 }
 /* whether a frame's own painting may hold a yard piece: not a pitched roof's (the roof alone) and not a tower set's (the tower alone) */
@@ -240,13 +243,33 @@ export const FACE_SOLID = 3 * LAY_SIGMA;
     blur widths past the sharp rectangle, where the lay is under CLEAR_A. */
 export const FRAME_REACH = SITE_MARGIN - LAY_IN + 2 * LAY_SIGMA;
 
+/** 0.10.0 (the first painted tower house: a keep's buildings stand wall to wall, so each one's painting faded grass over the edge of the
+    next, and the byre's over the yard wall): the squares a keep's frame never lays on, `off` (every other building's own, a wall's half
+    thickness round them, and the yard wall's stone) less `own` (the building's own squares). Cut hard: the line falls on the wall the two
+    share. A yard piece's cut (`R.cut`) stops at the building's own wall too: a bench against the tower took a bite out of it; within the
+    wall's outer half only the piece itself and PIECE_PAD round it are cut. Null for any other
+    place. Pure. */
+export const OFF_PAD = 0.17, PIECE_PAD = 0.1;
+export function keepOff(place, floor, R) {
+  if (!place.keep || R.bld == null) return null;
+  const g = place.keepGround ?? place.floors?.[0] ?? floor, rooms = [...g.rooms, ...(floor === g ? [] : floor.rooms)], at = r => ({ x: r.x, y: r.y, w: r.w, h: r.h });
+  const own = [...rooms.filter(r => r.bld === R.bld), ...(floor.roofs ?? []).filter(r => r.bld === R.bld)].map(at);
+  const off = [...rooms.filter(r => (r.bld != null && r.bld !== R.bld) || (r.bld == null && r.solid)), ...(floor.roofs ?? []).filter(r => r.bld != null && r.bld !== R.bld)].map(at)
+    .filter(r => r.x - OFF_PAD < R.x + R.w && R.x < r.x + r.w + OFF_PAD && r.y - OFF_PAD < R.y + R.h && R.y < r.y + r.h + OFF_PAD);
+  return { off, own };
+}
 /** The sharp rectangle (squares, { x0, y0, x1, y1 }) of a frame's lay before the blur, exactly as paint.mjs `joinFrame` draws it. `tight`:
     a site's (or a lone building's) upper floor, where only the building and half a square round it are laid. Pure. */
 export function laySharp(place, R, { tight = false } = {}) {
   const edge = { l: R.x <= 0, t: R.y <= 0, r: R.x + R.w >= place.cols, btm: R.y + R.h >= place.rows };
   let x0 = R.x + (edge.l ? -LAY_IN : LAY_IN), y0 = R.y + (edge.t ? -LAY_IN : LAY_IN), x1 = R.x + R.w - (edge.r ? -LAY_IN : LAY_IN), y1 = R.y + R.h - (edge.btm ? -LAY_IN : LAY_IN);
   const B = tight ? R.box ?? place.buildings?.find(x => x.id === R.bld)?.box : null;
-  if (B) { x0 = Math.max(x0, B.x - 0.5); y0 = Math.max(y0, B.y - 0.5); x1 = Math.min(x1, B.x + B.w + 0.5); y1 = Math.min(y1, B.y + B.h + 0.5); }
+  if (B) { x0 = Math.max(x0, B.x - 0.5); y0 = Math.max(y0, B.y - 0.5); x1 = Math.min(x1, B.x + B.w + 0.5); y1 = Math.min(y1, B.y + B.h + 0.5);
+    /* (a keep's building laid whole up to the wall it shares with the next: that side isn't drawn in, `keepOff` cuts it at the wall) */
+    if (place.keep) for (const Q of place.buildings.filter(q => q.id !== R.bld).map(q => q.box)) {
+      const ys = Q.y < B.y + B.h && B.y < Q.y + Q.h, xs = Q.x < B.x + B.w && B.x < Q.x + Q.w;
+      if (ys && Math.abs(Q.x + Q.w - B.x) < 0.01) x0 = R.x + LAY_IN; if (ys && Math.abs(Q.x - B.x - B.w) < 0.01) x1 = R.x + R.w - LAY_IN;
+      if (xs && Math.abs(Q.y + Q.h - B.y) < 0.01) y0 = R.y + LAY_IN; if (xs && Math.abs(Q.y - B.y - B.h) < 0.01) y1 = R.y + R.h - LAY_IN; } }
   /* 0.9.0 (Fable review 23, C4-3): in a castle a building's painting is laid only inside the curtain's inner face (a blur's half-width in from
      it), or to the building's own outer side where it stands in the wall; a wall tower's or the gatehouse's frame is laid whole */
   const I = place.castle?.inner, CB = I && !R.flat && !R.wall ? place.buildings?.find(x => x.id === R.bld)?.box : null;
@@ -258,7 +281,7 @@ export function laySharp(place, R, { tight = false } = {}) {
     { F (the frame's squares: nothing is laid outside them), sharp, laid (rectangles, or null), cut (rectangles) }. Pure. */
 export function layOf(place, floor, R) {
   const tight = (!!place.site || !!R.up) && floor.outside === "below", cut = R.cut ?? [];
-  const own = { F: { x: R.x, y: R.y, w: R.w, h: R.h }, sharp: laySharp(place, R, { tight }), laid: R.laid ?? null, cut };
+  const own = { F: { x: R.x, y: R.y, w: R.w, h: R.h }, sharp: laySharp(place, R, { tight }), laid: R.laid ?? null, cut, off: keepOff(place, floor, R) };
   return [own, ...(R.copies ?? []).map(cp => { const Q = cp.R, e = { l: Q.x <= 0, t: Q.y <= 0, r: Q.x + Q.w >= place.cols, btm: Q.y + Q.h >= place.rows };
     return { F: Q, sharp: { x0: Q.x + (e.l ? -LAY_IN : LAY_IN), y0: Q.y + (e.t ? -LAY_IN : LAY_IN), x1: Q.x + Q.w - (e.r ? -LAY_IN : LAY_IN), y1: Q.y + Q.h - (e.btm ? -LAY_IN : LAY_IN), edge: e }, laid: cp.laid ?? null, cut }; })];
 }
@@ -271,8 +294,12 @@ const blurred = (x0, y0, x1, y1, sg, x, y) => (x1 <= x0 || y1 <= y0 ? 0 : (Phi((
     less the product of (1 less each blurred cut), and `destination-out` leaves the lay times that product; exact, not a bound. Pure. */
 export function layAlpha(L, x, y) {
   if (x < L.F.x || x > L.F.x + L.F.w || y < L.F.y || y > L.F.y + L.F.h) return 0;
+  if (L.off && !L.off.own.some(r => insideH(r, x, y)) && L.off.off.some(r => x > r.x - OFF_PAD && x < r.x + r.w + OFF_PAD && y > r.y - OFF_PAD && y < r.y + r.h + OFF_PAD)) return 0;
   let a = blurred(L.sharp.x0, L.sharp.y0, L.sharp.x1, L.sharp.y1, LAY_SIGMA, x, y);
   if (L.laid) a *= Math.min(1, L.laid.reduce((s, r) => s + blurred(r.x, r.y, r.x + r.w, r.y + r.h, LAID_BLUR, x, y), 0));
+  const by = (r, p) => x > r.x - p && x < r.x + r.w + p && y > r.y - p && y < r.y + r.h + p;
+  if (L.off?.own.some(r => by(r, 0))) return a;
+  if (L.off?.own.some(r => by(r, OFF_PAD))) return L.cut.some(r => by(r, PIECE_PAD)) ? 0 : a;
   for (const r of L.cut) a *= 1 - Math.min(1, blurred(r.x - CUT_PAD, r.y - CUT_PAD, r.x + r.w + CUT_PAD, r.y + r.h + CUT_PAD, CUT_BLUR, x, y));
   return a;
 }
@@ -452,7 +479,9 @@ export function yardOnly(floor, R) {
 function keepYardWords(place, floor) {
   const g = place.keepGround ?? place.floors[0], means = place.brief?.means, left = place.lived === false, thick = g.rooms.some(r => r.solid && !r.bld), broken = !!floor.ruin;
   const wall = `the yard wall round it, ${means === "humble" ? "low, rough fieldstone" : means === "grand" ? "rough stone, paler than the ground" : "rough grey stone"}, seen from straight above as the narrow uneven band of stones the render shows, a row of coping stones along it${broken ? ", broken down in the gaps the render shows with its stones fanned out beside them" : ""}${thick ? ", and thicker on the gate's side, where a walk of flags runs along its top" : ""}, never wider or straighter than the render shows`;
-  const here = g.pieces.filter(p => !p.on && p.kind !== "chimney" && isYard(g, p) && !p.stair), names = [...new Set(here.filter(p => p.kind !== "shrub" && p.kind !== "tree" && p.kind !== "scree").map(p => p.label.replace(/:.*| with .*|,.*/, "")))];
+  /* (0.10.0, the first painted tower house: a roof's words named the whole yard's things, so the painter set small troughs and crates round it: only what its picture shows) */
+  const [ax, ay] = floor.at ?? [0, 0], seen = p => !floor.at || (p.x + p.w / 2 > ax && p.x + p.w / 2 < ax + place.cols && p.y + p.h / 2 > ay && p.y + p.h / 2 < ay + place.rows);
+  const here = g.pieces.filter(p => !p.on && p.kind !== "chimney" && isYard(g, p) && !p.stair && seen(p)), names = [...new Set(here.filter(p => p.kind !== "shrub" && p.kind !== "tree" && p.kind !== "scree").map(p => p.label.replace(/:.*| with .*|,.*/, "")))];
   return { left, ground: `And ${wall}${g.pieces.some(p => String(p.id).startsWith("yard-walk-stair")) && !broken ? "; a flight of stone steps climbs to that walk against the wall's inner side, solid stone from the ground up, its steps darkest at the foot and palest at the small flat landing by the wall, once and exactly where the render shows it" : ""}; the gate is the gap in it${left ? ", its leaves lying where the render shows them" : " (the game draws its leaves: paint no gate, door or boards across it, only the flags of its passage)"}. There is NO other building in this picture: where the render shows plain ground, inside or outside the wall, paint plain ground: no other walls, no roof, no floor, no shed and no foundations.`,
     above: `Down there too, each once and exactly where the render shows it, small and a little darker with the depth: ${wall}${names.length ? `; and in the yard ${names.join(", ")}` : ""}. There is NO other building in this picture: no other walls, no rooms and no furniture. Paint nothing else where the render shows plain ground.` };
 }

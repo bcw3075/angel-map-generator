@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { placeFromBrief, briefProblems } from "../../scripts/brief.mjs";
 import { furnishProblems } from "../../scripts/furnish.mjs";
 import { problems, openingSquares, useZones, paintPrompt, forPainter, PROMPT_MAX } from "../../scripts/place.mjs";
-import { framesOf, framed, surroundPrompt, yardOnly, draftFacts } from "../../scripts/frame.mjs";
+import { framesOf, framed, surroundPrompt, yardOnly, draftFacts, yardOwners, layOf, layAlpha } from "../../scripts/frame.mjs";
 import { cullingFloors } from "../../scripts/castle.mjs";
 import { foundryWalls } from "../../scripts/place.mjs";
 import { wallsInAFight } from "../../scripts/fight.mjs";
@@ -423,6 +423,20 @@ t("kp-50 (second drafts, P1, P3) every yard door's trodden way to the gate is ne
     const far = (from, ok) => { const d = new Map([[from.join(), 0]]), q = [from]; while (q.length) { const [x, y] = q.shift(), n = d.get(`${x},${y}`); if (inGate(x, y)) return n; for (const [i, j] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const X = x + i, Z = y + j; if (d.has(`${X},${Z}`) || !(inGate(X, Z) || ok(X, Z))) continue; d.set(`${X},${Z}`, n + 1); q.push([X, Z]); } } return Infinity; };
     const free = (x, y) => x >= Y.x && x < Y.x + Y.w && y >= Y.y && y < Y.y + Y.h && !g.rooms.some(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) && !g.pieces.some(q => q.stair && x + 1 > q.x && x < q.x + q.w && y + 1 > q.y && y < q.y + q.h);
     for (const { o, sq } of doorSquaresOut(p).filter(d => d.o?.bld && d.o.bld !== "gate" && free(...d.sq) && on(...d.sq))) { const way = far(sq, (x, y) => free(x, y) && on(x, y)), least = far(sq, free); assert.ok(way <= least * 1.35 + 1, `${tag(b)}: from ${o.bld}'s door ${way} squares by the path, ${least} straight`); } });
+});
+
+t("kp-51 (the first painted tower house) every building's own painting is laid whole up to the wall it shares with the next, no other building's painting reaches over it or the yard wall, and every yard piece is whole in one painting", () => {
+  each(["kept", "crumbling"], (p, b) => { for (const f of p.floors) { const Rs = framesOf(p, f), Ls = Rs.map(R => layOf(p, f, R)[0]);
+    for (const q of yardOwners(p, f)) assert.ok(q.whole, `${tag(b)} ${f.id}: ${q.id} painted by ${q.by.join(" and ") || "nobody"}, not whole ${JSON.stringify(q.lay)}`);
+    const boxes = [...f.rooms.filter(r => r.bld != null || (r.solid && !f.elev)), ...(f.roofs ?? []).filter(r => r.bld != null && !f.rooms.some(q => q.bld === r.bld))];
+    for (const r of boxes) for (let x = r.x + 0.05; x < r.x + r.w; x += 0.45) for (let y = r.y + 0.05; y < r.y + r.h; y += 0.45) Rs.forEach((R, i) => { const a = layAlpha(Ls[i], x, y), mine = R.bld === r.bld;
+      if (!mine) assert.equal(a, 0, `${tag(b)} ${f.id}: the ${R.bld}'s painting over ${r.id ?? r.bld} at ${x.toFixed(2)},${y.toFixed(2)}`);
+      else assert.ok(a > 0.75, `${tag(b)} ${f.id}: the ${R.bld}'s own painting only ${a.toFixed(2)} at ${x.toFixed(2)},${y.toFixed(2)}`); }); } });
+});
+
+t("kp-52 (Fable, the first painted tower house) the wing's little roof is hipped, never a gable two strips wide, and a pit that still has its floor above holds a heap of straw", () => {
+  each(["kept", "abandoned"], (p, b) => { for (const r of (p.floors.at(-1).roofs ?? []).filter(q => q.bld === "tower" && !q.ridge)) assert.equal(r.form, "hip", `${tag(b)}: ${r.label}`);
+    const f = ground(p), pit = f.rooms.find(r => r.purpose === "pit"); if (pit) assert.equal(roomOf(f, ...mid(f.pieces.find(q => q.id === "tower-pit-straw")))?.purpose, "pit", tag(b)); });
 });
 
 console.log(fails.length ? `keep tests: ${n} passed, ${fails.length} failed` : `keep tests: all ${n} passed`);

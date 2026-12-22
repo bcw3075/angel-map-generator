@@ -274,7 +274,8 @@ export function keepShell(brief, { words }) {
       room("caphouse", "caphouse", TR(cap.x, cap.y, cap.w, cap.h), `the caphouse: a little stone room with its own roof over the head of the spiral stair`);
       op("door", "h", S.y + SPIRAL, S.door, { label: "the caphouse's stout door out onto the leads and the wall walk", bld: "tower", spiral: true });
       roofs.push({ ...TR(roofR.x, roofR.y, roofR.w, roofR.h), label: `the tower's own steep gabled roof of ${W.roof}, inside the wall walk, its ridge along the tower`, below: 0, bld: "tower", form: "gable", ridge: roofR.w >= roofR.h ? "x" : "y", own: true });
-      for (const s of L.walk.small) roofs.push({ ...TR(...s), label: `the little ${s[2] === s[3] ? "pyramid" : "gabled"} roof of ${W.roof} over the ${brief.means === "grand" ? "corner tower" : "wing"}, inside the walk`, below: 0, bld: "tower", form: s[2] === s[3] ? "hip" : "gable", own: true });
+      /* (Fable on the first painted tower house: two squares wide, a gable's two flat strips read as a pair of cellar hatches; four slopes read as a roof) */
+      for (const s of L.walk.small) roofs.push({ ...TR(...s), label: `the little hipped roof of ${W.roof} over the ${brief.means === "grand" ? "corner tower" : "wing"}, inside the walk`, below: 0, bld: "tower", form: "hip", own: true });
       pieces.push({ id: `tower-stack-${L.id}`, kind: "chimney", label: "the head of the tower's chimney stack, rising above the parapet", ...TR(stackBox.x, stackBox.y, stackBox.w, stackBox.h), z: 14, color: STACK[brief.means], keep: true });
     } else {
       /* ---- an enclosed level: its rooms inside, the ring's features, then the ring's solid stone ---- */
@@ -309,6 +310,9 @@ export function keepShell(brief, { words }) {
       const pit = L.rooms.find(r => r.purpose === "pit");
       /* (a ruin's floors above are gone: the pit lies open, its rope rotted, and stays as it is through the wreck) */
       if (pit) pieces.push({ id: "tower-pit-hatch", kind: "trapdoor", label: ruin ? "the pit's mouth high overhead, open to the sky where the floor above has fallen" : "the hatch high overhead in the pit's vault, a knotted rope hanging from it", ...TR(...pit.hatch, 0.9, 0.9), z: 0.1, color: "#3a3028", keep: true, entry: true, ...(ruin ? { fallen: true } : {}) });
+      /* (the same look: an empty pit read as an unfinished hole) a prisoner's straw at the end away from the hatch */
+      if (pit && !ruin) { const [x, y, w, h] = pit.rect, low = pit.hatch[1] < y + h / 2, sy = low ? y + h - 0.95 : y + 0.05;
+        pieces.push({ id: "tower-pit-straw", kind: "sack", label: "a heap of loose straw to lie on", ...TR(x + 0.1, sy, 1.7, 0.9), z: 0.6, color: "#a08438", keep: true }); }
       const over = L.rooms.find(r => r.kit === "thporter" && r.hatch);
       if (over) pieces.push({ id: "tower-pit-trap", kind: "trapdoor", label: "the trapdoor over the pit prison, an iron-bound hatch with a ring bolt", ...TR(...over.hatch, 0.9, 0.9), z: 0.1, color: "#5a3c22", keep: true });
       /* the hearths, one over the other on the north wall, each with its stack below and above (the stack on every level) */

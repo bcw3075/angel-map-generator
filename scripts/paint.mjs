@@ -8,7 +8,7 @@ import { padTo, roomAt } from "./place.mjs";
 import { settle } from "./progress.mjs";
 import { paintedDoors } from "./doors.mjs";
 import { requestStairs, afterStairs, layBest, layPhoto, TRIES, spillWords } from "./stairs.mjs";
-import { framed, matchTone, roofHome, copyTransform, sheetRoofs, laySharp, LAY_SIGMA, LAY_IN, LAID_BLUR, CUT_PAD, CUT_BLUR } from "./frame.mjs";
+import { framed, matchTone, roofHome, copyTransform, sheetRoofs, laySharp, keepOff, OFF_PAD, PIECE_PAD, LAY_SIGMA, LAY_IN, LAID_BLUR, CUT_PAD, CUT_BLUR } from "./frame.mjs";
 import { layRoofs, swatchPlace, sheetFor, sheetOfPlace } from "./roofsheet.mjs";
 import { YARD } from "./brief.mjs";
 import { voteOf, voteWords } from "./vote.mjs";
@@ -437,7 +437,7 @@ export async function afterPaint(scene) {
     let joined = null;
     const level = levelOf(scene, p.floor), show = async f => {
       /* castles part 2, slice D: a roof painted for a level nearer it is laid darker by the storeys it lies further down here (frame.mjs `roofHome`) */
-      if (fr) { const home = roofHome(model, whole, fr.R); joined = await joinFrame(scene, model, fr, f, p.seq, { tight: (!!model.site || !!fr.R?.up) && whole.outside === "below", dim: home?.storeys ? { f: home.dim, box: home.here } : null, roofs }); const src = `${joined.path}?v=${p.seq}`; await level.update({ background: { ...level.toObject().background, src } }); return; }
+      if (fr) { const home = roofHome(model, whole, fr.R); joined = await joinFrame(scene, model, fr, f, p.seq, { tight: (!!model.site || !!fr.R?.up) && whole.outside === "below", dim: home?.storeys ? { f: home.dim, box: home.here } : null, roofs, floor: whole }); const src = `${joined.path}?v=${p.seq}`; await level.update({ background: { ...level.toObject().background, src } }); return; }
       const src = f === p.path ? `${f}?v=${p.seq}` : f; if (level.background?.src !== src) await level.update({ background: { ...level.toObject().background, src } }); };
     const doors = j.likeWall ? ` ${j.likeWall} door or window square(s) look like solid wall.` : "";
     /* this painting (cropped) goes on the level now, so the map is right whatever happens to a repaint */
@@ -584,7 +584,7 @@ export async function afterSurround(scene) {
 
 /** Lays a framed building's painting (`src`, cropped to the frame) on the ground round it, at the frame's exact squares, its edges blended
     into the ground over BLEND squares (none along the map's own edge). Uploads it; returns `{ canvas, path }`. */
-export async function joinFrame(scene, model, fr, src, seq, { tight = false, dim = null, roofs = null } = {}) {
+export async function joinFrame(scene, model, fr, src, seq, { tight = false, dim = null, roofs = null, floor = null } = {}) {
   const load = u => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = () => no(new Error(`The picture ${u} couldn't be loaded.`)); i.src = u; });
   if (!fr.surround) throw new Error("The ground round the building isn't painted yet.");
   const [ground, inner] = await Promise.all([load(fr.surround), load(src)]);
@@ -624,10 +624,16 @@ export async function joinFrame(scene, model, fr, src, seq, { tight = false, dim
   /* castles part 3, run 3 (ledger L28-2): a piece another painting owns is cut out of this frame's lay (frame.mjs `ownYard`: CUT_PAD round
      its box, blurred by CUT_BLUR), so the painting that draws it shows it whole; run 4 (review R4-1): a feather of about half a square.
      Each rectangle is blurred by itself and laid over the last (the canvas filters each draw), which frame.mjs `layAlpha` models exactly */
+  const off = keepOff(model, floor ?? model.floors?.[0], R), px = (r, p) => { const x = Math.round((r.x - p) * s), y = Math.round((r.y - p) * s); return [x, y, Math.round((r.x + r.w + p) * s) - x, Math.round((r.y + r.h + p) * s) - y]; };
   const cutMask = () => { const q = document.createElement("canvas"); q.width = c.width; q.height = c.height; const qg = q.getContext("2d");
-    qg.filter = `blur(${Math.max(1, CUT_BLUR * s)}px)`; qg.fillStyle = "#000"; for (const r of R.cut) qg.fillRect((r.x - CUT_PAD) * s, (r.y - CUT_PAD) * s, (r.w + 2 * CUT_PAD) * s, (r.h + 2 * CUT_PAD) * s); return q; };
+    qg.filter = `blur(${Math.max(1, CUT_BLUR * s)}px)`; qg.fillStyle = "#000"; for (const r of R.cut) qg.fillRect((r.x - CUT_PAD) * s, (r.y - CUT_PAD) * s, (r.w + 2 * CUT_PAD) * s, (r.h + 2 * CUT_PAD) * s);
+    if (off) { qg.filter = "none"; for (const r of off.own) qg.clearRect(...px(r, OFF_PAD)); for (const r of R.cut) qg.fillRect(...px(r, PIECE_PAD)); for (const r of off.own) qg.clearRect(...px(r, 0)); } return q; };
   const cuts = R.cut?.length ? cutMask() : null;
   if (cuts) { l.globalCompositeOperation = "destination-out"; l.drawImage(cuts, 0, 0); }
+  /* 0.10.0: a keep's building is never laid over the next one's squares nor the yard wall's (frame.mjs `keepOff`): a hard cut at the wall they share */
+  if (off?.off.length) { const q = document.createElement("canvas"); q.width = c.width; q.height = c.height; const qg = q.getContext("2d");
+    qg.fillStyle = "#000"; for (const r of off.off) qg.fillRect(...px(r, OFF_PAD)); for (const r of off.own) qg.clearRect(...px(r, 0));
+    l.globalCompositeOperation = "destination-out"; l.drawImage(q, 0, 0); }
   g.drawImage(layer, 0, 0);
   /* castles part 3: every other tower of the set takes the master's kept painting turned by its transform (frame.mjs `copyTransform`),
      laid on its own laid squares and faded inside its frame's edge as the master's is; no ask, no look, no repaint of its own */
