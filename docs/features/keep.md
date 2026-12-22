@@ -34,7 +34,7 @@ Keeps: a lone stone tower in its small walled yard, its own kind of place beside
 - **A ruin** keeps its basement: a breach three squares wide, stairs in stumps, drifts of stone and great broken beams where the floors came down (what stood there is buried).
 
 ## How it works, 0.11.1
-- 0.11.1: **a ruined tower's pit has a way in**: the wall between it and the vault beside it has fallen through, a gap with its stones on both sides, drawn in the photograph, told to the painter and walked through by a token. The trapdoor overhead is a ragged hole and no longer a way.
+- 0.11.1: **a ruined tower's pit has a way in**: the wall between it and the vault beside it has fallen through, a gap with its stones on both sides, drawn in the photograph, told to the painter and walked through by a token. The vault over it has fallen, so no hatch is drawn there (it read as a slab lying on the pit's floor).
 
 ## Checks
 - (bc-12) {unit} A ruined tower's pit is entered by a gap in its wall, with its stones on both sides, and the painter is told.
@@ -105,6 +105,7 @@ Keeps: a lone stone tower in its small walled yard, its own kind of place beside
 - (gt-12) {unit} Its privy chutes all come down one face, and nothing is kept or trodden at their foot; its hay rick stands three squares off the muck.
 - (gt-13) {unit} (Fable's second look) the entry stair's treads run its whole length but one square, no privy stands over another, every bedroom kept warm has a fire or a brazier, the yard has its own well, and the hay rick stands off the brewhouse and the bakehouse.
 - (kp-54) {unit} (Rhea, 2026-12-22) Every room is one a token can get into, in a ruin too (0.11.1); a standing tower's pit prison has its ladder, shown to the painter, and one Change Level square under its trapdoor on both levels, free of furniture.
+- (bc-19) {unit} A ruined tower's pit has no hatch lying on its floor.
 - (kp-63) {live} {player} As Test Player: from the porter's closet down through the trapdoor into the pit, and up again.
 - (gt-60) {live} A great tower built as Angel by the button: every level, both spirals, the entry stair and the walls where the model has them; as Test Player, in by the entry stair and up to the walk.
 - (kp-60) {live} A tower house built as Angel by the button: five levels, the spiral one Change Level region over all of them, the walls, slits and doors where the model has them; one painted.

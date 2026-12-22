@@ -80,7 +80,7 @@ export function doneWords(c) {
   if (c.copies) return `${doneWords({ ...c, copies: 0 })} Laid on ${c.copies} matching tower${c.copies > 1 ? "s" : ""} too, at no cost.`;
   /* castles part 3, run 2: the level's roofs, laid from the roof sheet */
   if (c.sheetRoofs) return `${doneWords({ ...c, sheetRoofs: 0 })} ${c.sheetRoofs} roof${c.sheetRoofs > 1 ? "s" : ""} laid from the roof sheet at no cost.`;
-  if (c.error && c.shown === false) return `Painted, but it couldn't be put on the map (${c.error}); the map shows what was there before. The painting is in the store: building it again doesn't pay for it.`;   /* 0.11.1 (bug check 4) */
+  if (c.error && c.shown === false) return `Painted, but it couldn't be put on the map (${c.error}); the map shows what was there before. ${c.stored === false ? "It couldn't be saved in the store either, so building it again pays for it again." : "The painting is in the store: building it again doesn't pay for it."}`;   /* 0.11.1 (bug check 4) */
   if (c.error) return `Painted, but the check failed (${c.error}); the painting is kept.`;
   const major = c.look?.major ?? 0;
   if (c.repaintFailed) return `Done, with a warning: the check wanted a repaint but none came (${c.repaintFailed}); the first painting is kept.`;

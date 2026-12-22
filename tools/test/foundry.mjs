@@ -82,7 +82,7 @@ await t("cl-8 a light the GM put out, dimmed or resized stays so whatever the cl
   /* the candle: the clock wanted it out at 23:00 too, so it was the clock's again, and is lit the next evening */
   await at(44.5); assert.equal(lit(c), was.c);
   /* one lit by hand at noon stays lit; one made bigger while out isn't made small at dusk */
-  await at(60); assert.equal(lit(d), "off"); await c.update({ hidden: false }); await d.update({ config: { dim: 33 } }); await at(62); assert.equal(lit(c), was.c); await at(68.5); assert.equal(d.config.dim, 33);
+  await at(60); assert.equal(lit(d), "off"); await c.update({ hidden: false }); await d.update({ config: { dim: 33 } }); await at(62); assert.equal(lit(c), was.c); await at(68.5); assert.equal(d.config.dim, 33); assert.ok(!d.hidden, "and is lit at dusk all the same"); await at(84); assert.ok(d.hidden, "and out by day"); await at(92.5); assert.ok(!d.hidden && d.config.dim === 33);
   /* nothing to change, nothing written */
   log.length = 0; await L.syncAll(); assert.ok(!log.includes("AmbientLight.update"));
 });

@@ -35,6 +35,8 @@ const merge = (a, b) => { for (const [k, v] of Object.entries(b)) if (obj(v) && 
 const setPath = (o, at, v) => { const ks = at.split("."); let c = o; for (const k of ks.slice(0, -1)) c = obj(c[k]) ? c[k] : (c[k] = {}); const l = ks.at(-1);
   if (v instanceof Del) delete c[l]; else if (v instanceof Rep) c[l] = cp(v.v); else if (obj(v) && obj(c[l])) merge(c[l], v); else c[l] = cp(v); };
 const any = new Proxy(function () {}, { get: () => any, apply: () => any });
+/* the pages of one browser hear each other; a closed one hears nothing */
+const lines = new Set(); globalThis.BroadcastChannel = class { constructor(n) { this.n = n; this.page = here.getStore(); lines.add(this); } postMessage(data) { for (const l of lines) if (l !== this && l.n === this.n && !l.page?.closed) setTimeout(() => here.run(l.page, () => l.onmessage?.({ data })), 0); } };
 const here = new AsyncLocalStorage();   /* which page the running code belongs to; a closed page's next write never lands */
 let G = 0;
 async function world(brief, { dirty = false, policy = ok, uploadFails = () => false, files = new Map(), dt = 0 } = {}) {
@@ -63,7 +65,8 @@ async function world(brief, { dirty = false, policy = ok, uploadFails = () => fa
     floors[f.id].frame = { ...list[0], list, around: put(`${W}/S-${f.id}-around.jpg`, yardOnly(f, Rs)), aroundPad: padTo(p) }; }
   w.mk = (id, flags) => { const levels = new Map(up.map(f => [`L-${f.id}`, { id: `L-${f.id}`, background: { src: `${W}/S-${f.id}-map.jpg` }, toObject() { return { background: { ...this.background } }; }, async update(u) { if (here.getStore()?.closed) await new Promise(() => {}); Object.assign(this.background, u.background ?? {}); } }]));
     const s = { id, name: id === "S" ? "the place" : `copy ${id}`, flags: { [ID]: flags }, walls: [], dimensions: { sceneWidth: p.cols * 100, sceneHeight: p.rows * 100, sceneX: 0, sceneY: 0, size: 100 }, L: levels, levels: { get: i => levels.get(i), contents: [...levels.values()] },
-      async updateEmbeddedDocuments(kind, us) { if (here.getStore()?.closed) await new Promise(() => {}); if (kind === "Level") for (const u of us) await levels.get(u._id)?.update(u); return us; }, getFlag(m, k) { return this.flags[m]?.[k]; },
+      async updateEmbeddedDocuments(kind, us) { if (here.getStore()?.closed) await new Promise(() => {}); if (kind === "Level") for (const u of us) await levels.get(u._id)?.update(u); return us; }, getFlag(m, k) { return cp(this.flags[m]?.[k]); },   /* a copy: nothing may lean on a flag read before a write changing under it */
+     
       updateSource(u) { for (const [k, v] of Object.entries(u)) setPath(this, k, v); },
       async update(u) { const page = here.getStore(); if (page?.closed) await new Promise(() => {}); const ch = {}; w.last = Date.now(); for (const [k, v] of Object.entries(u)) { setPath(this, k, v); setPath(ch, k, v instanceof Rep ? v.v : v instanceof Del ? null : v); }
         const a = u[`${K}paint`]; if (a instanceof Rep) w.asks.push({ scene: id, ...cp(a.v) }); if (page) { w.writes++; w.onWrite?.(w.writes, u, page); }
@@ -235,6 +238,38 @@ await t("pf-21 the money: with every painting repainted and every flight tried t
 });
 await t("pf-22 the stairs' notice names the way that really paints them anew", async () => {
   const { spillWords } = await mod("stairs.mjs", 1), s = spillWords({ worst: 20, limit: 12, tries: 3, kept: 1, side: 0 }, "the ground floor", "the upper floor"); assert.match(s, /"Paint fresh"/); assert.doesNotMatch(s, /rebuilding the floor/);
+});
+
+/* ---------- 0.11.1, the reviews of its fixes ---------- */
+const minutes = async f => { const real = globalThis.setTimeout; globalThis.setTimeout = (g, ms, ...a) => real(g, ms >= 60e3 ? 60 : ms, ...a); try { return await f(); } finally { globalThis.setTimeout = real; } };
+await t("pf-23 while what is painted can't be saved, nothing more is paid for and nothing is said to be in the store; one that fails once is saved after all", async () => {
+  for (const brief of [HOUSE, SHOP, FARM, FORT]) { const w = await world(brief, { uploadFails: () => true }); await w.build({}, true); assert.equal(w.handed.length, 1, `${brief.kind}: ${w.words()}`); assert.equal(w.F("queue"), undefined, brief.kind);
+    assert.ok(w.said(/no more are paid for|not every painting could be saved/).length, w.notes.join(" / ")); assert.deepEqual(w.said(/is in the store/), []); assert.notEqual(w.F("paint").state, "waiting"); const n0 = w.asks.length; await w.reload(); assert.equal(w.asks.length, n0, "a reload doesn't start it again"); }
+  let k = 0; const v = await world(FARM, { uploadFails: f => /^store-/.test(f) && k++ === 0 }); await v.build({}, true); whole(v, "one missed"); assert.equal([...v.files.keys()].filter(x => /store-/.test(x)).length, v.handed.length); assert.deepEqual(v.said(/no more are paid for|not every painting/), []);
+});
+await t("pf-24 a repaint that waits out the hour for good on a farm's building keeps the first painting: only the buildings not painted show photographs", async () => {
+  const w = await world(FARM, { dirty: true, policy: (q, i, x) => (x.F("paint").round === 2 ? { failed: "limit", limit: "hour" } : ok()) }); await minutes(() => w.build());
+  assert.equal(w.F("paint").stopped, true); assert.ok(w.st().floors.ground.frame.painted ?? w.st().floors.ground.frame.list); assert.deepEqual(w.uploads.filter(f => /-plain-0-/.test(f)), [], w.uploads.join(" ")); assert.ok(w.uploads.some(f => /-plain-1-/.test(f)));
+});
+await t("pf-25 a scene painted before 0.11.1 is counted and warned about no second time, and asks for nothing it had given up on", async () => {
+  const old = w => { delete w.scene.flags[ID].paint.page; delete w.scene.flags[ID].paint.counted; };
+  let w = await world(HOUSE); w.onWrite = (k, u, pg) => { if (Object.keys(u).some(x => /paint\.check$/.test(x))) pg.closed = true; }; w.start(); await w.idle(); w.onWrite = null; old(w); const paid = w.st().tally.paid;
+  await w.reload(); whole(w, "an older build taken up"); assert.equal(w.st().tally.paid, w.handed.length, `${paid} before`);
+  w = await world(HOUSE); w.onWrite = (k, u, pg) => { if (Object.keys(u).some(x => /paint\.check$/.test(x))) pg.closed = true; }; w.start(); await w.idle(); w.onWrite = null; old(w); w.scene.flags[ID].paint.seq -= 25 * 3600e3; const m = w.notes.length, t0 = w.st().tally.paid;
+  await w.reload(); await w.reload(); assert.equal(w.asks.length, 1); assert.deepEqual(w.notes.slice(m), []); assert.equal(w.st().tally.paid, t0);
+  w = await world(HOUSE, { policy: (q, i) => (i === 1 ? { failed: "limit", limit: "hour" } : ok()) }); await w.build(); for (const p of w.pages) p.closed = true; old(w); w.confirm = true; const n0 = w.asks.length;
+  await w.reload(); await w.reload(); assert.equal(w.asks.length, n0, w.words()); assert.equal(w.said(/before this version/).length, 1);
+});
+await t("pf-26 a second page of the same GM opened and closed again: the first page takes its build back; while it is open, it doesn't", async () => {
+  const w = await world(HOUSE, { policy: (q, i) => (i === 0 ? null : ok()) });
+  await minutes(async () => { await w.build(); const b = await w.open(); assert.notEqual(w.F("paint").page, w.page.store.PAGE); await sleep(400); assert.equal(w.F("paint").page, b.store.PAGE, "still the second page's"); b.closed = true;
+    await w.answer("S", w.asks[0].seq, { ...ok(), path: w.put(`${W}/second.jpg`, "x") }); await sleep(3500); await w.idle(); });
+  whole(w, "taken back"); assert.deepEqual(paidTwice(w), []); assert.equal(w.st().tally.paid, 3);
+});
+await t("pf-27 a roof sheet asked for by hand may be asked for again at once; a copied scene drops a waiting benchmark's ask", async () => {
+  const S = (await world(HOUSE)).page.store, at = Date.now(), p = { state: "done", part: "roofsheet", sheet: "x", path: "new.jpg", launch: "L", at, doneAt: at };
+  assert.equal(S.busyWith({ ...p, alone: true }, { sheets: { x: {} } }), null); assert.match(S.busyWith(p, { sheets: { x: {} } }), /still being painted/);
+  const w = await world(HOUSE), c = w.mk("C", { place: cp(w.st()), paint: { state: "waiting", bench: { case: "a", run: "r" }, seq: 5, by: "gm" } }); w.page.paint.dropRunning(c); assert.equal(c.getFlag(ID, "paint"), undefined);
 });
 
 log(fails.length ? `paint flow tests: ${n} passed, ${fails.length} failed` : `paint flow tests: all ${n} passed`);

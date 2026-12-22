@@ -32,7 +32,7 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | Feature | Doc | Owns | Checks |
 |---|---|---|---|
 | bench | `docs/features/bench.md` | scripts/bench.mjs, tools/bench/cases.json, tools/bench/waivers.json | 10 |
-| brief | `docs/features/brief.md` | scripts/brief.mjs | 18 |
+| brief | `docs/features/brief.md` | scripts/brief.mjs | 19 |
 | castle | `docs/features/castle.md` | scripts/castle.mjs, tools/review/baseline-0.10.0.json, tools/review/baseline-0.11.1.json, tools/review/baseline-before-castles-h.json, tools/review/baseline.mjs, tools/review/baseline-before-castles-a.json, tools/review/baseline-before-castles-b.json, tools/review/baseline-before-castles-c.json, tools/review/baseline-before-castles-e.json, tools/review/shots.mjs, tools/review/baseline-before-castles-f.json, tools/review/sheetshots.mjs, tools/review/baseline-before-castles-g.json | 49 |
 | check | `docs/features/check.md` | scripts/check.mjs | 16 |
 | clock | `docs/features/clock.md` | scripts/clock.mjs, scripts/lighting.mjs | 12 |
@@ -44,14 +44,14 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | floors | `docs/features/floors.md` | scripts/floors.mjs | 9 |
 | frame | `docs/features/frame.md` | scripts/frame.mjs, scripts/roofsheet.mjs | 10 |
 | furnish | `docs/features/furnish.md` | scripts/furnish.mjs | 6 |
-| keep | `docs/features/keep.md` | scripts/keep.mjs, scripts/greattower.mjs | 73 |
+| keep | `docs/features/keep.md` | scripts/keep.mjs, scripts/greattower.mjs | 74 |
 | lived | `docs/features/lived.md` | scripts/lived.mjs | 7 |
 | mask | `docs/features/mask.md` | scripts/mask.mjs | 14 |
 | module | `docs/features/module.md` | scripts/main.mjs, scripts/ids.mjs, module.json, tools/test/unit.mjs, tools/setup/calendar-off.js | 8 |
-| paint | `docs/features/paint.md` | scripts/paint.mjs | 31 |
+| paint | `docs/features/paint.md` | scripts/paint.mjs | 36 |
 | place | `docs/features/place.md` | scripts/place.mjs, scripts/catalog.mjs | 16 |
 | progress | `docs/features/progress.md` | scripts/progress.mjs | 4 |
-| render | `docs/features/render.md` | scripts/render.mjs, scripts/vendor/three.mjs, tools/test/render.mjs, tools/build-three.sh, tools/three-entry.mjs | 10 |
+| render | `docs/features/render.md` | scripts/render.mjs, scripts/vendor/three.mjs, tools/test/render.mjs, tools/build-three.sh, tools/three-entry.mjs | 11 |
 | ruin | `docs/features/ruin.md` | scripts/ruin.mjs | 8 |
 | site | `docs/features/site.md` | scripts/site.mjs | 8 |
 | spot | `docs/features/spot.md` | scripts/stand.mjs | 4 |

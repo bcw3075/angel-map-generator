@@ -13,7 +13,7 @@ The painting store and practice mode: a painting already paid for is reused at n
 - **0.9.0 (cheaper painting):** practice mode (the world setting `paintMode`, also in the build dialog): nothing is painted or paid for; the photograph itself stands in for each painting, so a whole build, with its checks, joins, queue and stairs, can be tried for free.
 - **0.9.0 (cheaper painting):** "Paint fresh" in the build dialog skips the store for that build and stores the new paintings in place of the old ones; it is not remembered between builds, so a paid build is never fresh by surprise.
 - **0.9.0 (cheaper painting):** the mode is read once, at a build's first ask, and every later ask of that build (the repaint, the next frame, the next floor, the stairs, a resend after the hourly limit) carries it, so changing the setting mid-build can't mix paid and practice pictures.
-- **0.9.0 (cheaper painting):** a store that fails never holds a painting up: an ask whose key can't be made, or whose lookup fails, goes to the bridge as before; a sidecar that can't be written only warns.
+- **0.9.0 (cheaper painting):** a store that fails never holds a painting up: an ask whose key can't be made, or whose lookup fails, goes to the bridge as before; a sidecar that can't be written only warned until 0.11.1 (below).
 - **0.9.0 (cheaper painting):** the estimate before a build is the world's own: running counts of the paid paintings (`paintStats`) give the repaint rate, the tries a flight and the price, once there are enough of them; until then starting values from the test builds.
 
 - **0.9.0 (cheaper painting):** the painter benchmark's `batch` and `bench` ride a chain the same way (`modeOf`, `modeFields`), neither in the key: a batch picture is the same kind of picture, and a benchmark's sample 1 is the build's own stored painting (bench.md). A bench ask is stored and in the scene's tally, never in `paintStats`.
@@ -43,6 +43,7 @@ The painting store and practice mode: a painting already paid for is reused at n
 
 ## How it works, 0.11.1
 - 0.11.1: `sendAsk` is where an ask is let through or refused (`mayAsk`), given its page (`page`) and written with the queue's change. `stale`, `freshAnswer`, `busyWith`, `mine` and `still` live here, so every kind of ask reads the same test. `recordDone` marks what it counted, in the tally's own write.
+- 0.11.1 (reviews): a sidecar that can't be written is remembered by its key (`keep`, `unkept`) and written again before the next paid ask (`storeKept`); `inStore` says whether a painting can be had again for nothing. A paid ask is refused while one is missing: a store that can't be read still holds nothing up, one that can't be written does.
 
 ## Checks
 - (rs-8) {unit} A painter model chosen for an ask: the keys pinned before slice C unchanged while none is chosen; a chosen one another key (not a masked fix's); `askKey` reads it from `paintModel`, never from the answer's `model`; it rides `modeOf`, `modeFields`, `retryArgs` (a roof sheet's too) and `requestPaint`; `pending` sends it as `model` on a plain ask and the mask's own model on a masked one; "" is the bridge's own.

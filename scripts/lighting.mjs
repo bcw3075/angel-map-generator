@@ -47,10 +47,11 @@ function inTurn(work) {
 }
 
 /* 0.11.1 (bug check 2): what the GM does to a light by hand stays. The clock keeps on each light (flag `clock`) what it last left there, and a
-   light that no longer stands so is the GM's until it does again, or until the clock wants what the GM set. A light with no such flag (a
+   light put out or lit since is the GM's until it stands so again, or until the clock wants what the GM set; one given another size keeps that size
+   and is still lit and put out by the clock (review 7: a light resized by day stayed out at dusk). A light with no such flag (a
    scene from before) is the clock's */
 const near = (a, b) => Math.abs((a ?? 0) - (b ?? 0)) < 0.01;
-const alike = (a, b) => a.on === b.on && near(a.bright, b.bright) && near(a.dim, b.dim);
+const sized = (a, b) => near(a.bright, b.bright) && near(a.dim, b.dim);
 
 /** Sets one built place's darkness and lights for now. Returns what it did. Called on the active GM's page, or by hand from the API. */
 export function syncClock(scene, cal = null) { return inTurn(() => syncOne(scene, cal ?? calendarNow())); }
@@ -72,14 +73,14 @@ async function syncOne(scene, cal) {
     const floor = model.floors.find(x => x.id === f.gen); if (!floor) continue;
     const ml = modelLightOf(floor, f.light, { x: (L.x - d.sceneX) / px, y: (L.y - d.sceneY) / px }); if (!ml) continue;
     const w = lightNow(floor, ml, now, { lived }), is = { on: !L.hidden, bright: L.config.bright, dim: L.config.dim }, was = f.clock;
-    /* (put out, a light keeps its size: the size is compared all the same, so one the GM resized by day isn't resized back at dusk) */
-    const want = w.on ? { on: true, bright: w.bright, dim: w.dim } : { on: false, bright: (was ?? is).bright, dim: (was ?? is).dim };
-    if (was && !alike(is, was) && !alike(is, want)) { held++; continue; }
+    if (was && is.on !== was.on && is.on !== !!w.on) { held++; continue; }
+    /* (`clock` keeps the size the clock last gave it, so the GM's own is known for as long as it stands) */
+    const own = !!was && !sized(is, was) && !sized(is, w), want = { on: !!w.on, ...(w.on && !own ? { bright: w.bright, dim: w.dim } : { bright: (was ?? is).bright, dim: (was ?? is).dim }) };
     if (w.on) on.push(`${f.gen} ${ml.kind}: ${w.why}`);
     const ch = { _id: L.id };
     if (L.hidden !== !w.on) ch.hidden = !w.on;
-    if (w.on && (L.config.bright !== w.bright || L.config.dim !== w.dim)) { ch["config.bright"] = w.bright; ch["config.dim"] = w.dim; }
-    if (!was || !alike(was, want)) ch[`flags.${ID}.clock`] = want;
+    if (w.on && !own && (L.config.bright !== w.bright || L.config.dim !== w.dim)) { ch["config.bright"] = w.bright; ch["config.dim"] = w.dim; }
+    if (!was || was.on !== want.on || !sized(was, want)) ch[`flags.${ID}.clock`] = want;
     if (Object.keys(ch).length > 1) changes.push(ch);
   }
   if (changes.length) await scene.updateEmbeddedDocuments("AmbientLight", changes, opts);

@@ -311,7 +311,8 @@ export function keepShell(brief, { words }) {
       /* the hatch over the pit, and the pit's own hatch seen from below */
       const pit = L.rooms.find(r => r.purpose === "pit");
       /* (a ruin's floors above are gone: the pit lies open, its rope rotted, and stays as it is through the wreck) */
-      if (pit) pieces.push({ id: "tower-pit-hatch", kind: "trapdoor", label: ruin ? "the pit's mouth high overhead, open to the sky where the floor above has fallen" : "the hatch high overhead in the pit's vault, a ladder let down from it", ...TR(...pit.hatch, 0.9, 0.9), z: 0.1, color: "#3a3028", keep: true, ...(ruin ? { fallen: true } : { entry: true }) });
+      /* (0.11.1, review 10: a ruin's open mouth was drawn as a hatch's slab lying on the pit's floor) */
+      if (pit && !ruin) pieces.push({ id: "tower-pit-hatch", kind: "trapdoor", label: "the hatch high overhead in the pit's vault, a ladder let down from it", ...TR(...pit.hatch, 0.9, 0.9), z: 0.1, color: "#3a3028", keep: true, entry: true });
       /* (the same look: an empty pit read as an unfinished hole) a prisoner's straw at the end away from the hatch */
       if (pit && !ruin) { const [x, y, w, h] = pit.rect, low = pit.hatch[1] < y + h / 2, sy = low ? y + h - 0.95 : y + 0.05;
         pieces.push({ id: "tower-pit-straw", kind: "sack", label: "a heap of loose straw to lie on", ...TR(x + 0.1, sy, 1.7, 0.9), z: 0.6, color: "#a08438", keep: true });

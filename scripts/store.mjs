@@ -149,6 +149,18 @@ export const mine = p => !!p && p.by === game.user.id && (p.page == null || p.pa
 /** Whether `p` is still the scene's ask and still this page's: tested before every write that follows an await, so nothing of an old ask is
     written onto the one that replaced it. */
 export const still = (scene, p) => { const now = scene.getFlag(ID, "paint"); return now?.seq === p.seq && mine(now); };
+/** 0.11.1 (review 4): whether another page of this GM's, `page`, is still open: the pages of one browser answer each other. True when that
+    can't be asked, so nothing is taken from a page that may be at work. `listen` starts answering, once a page. */
+let line = null; const calls = new Map();
+export function listen() {
+  if (line || typeof BroadcastChannel === "undefined") return;
+  line = new BroadcastChannel(`${ID}-pages`);
+  line.onmessage = ({ data }) => { if (data?.ask === PAGE) line.postMessage({ here: PAGE }); else if (data?.here) calls.get(data.here)?.(true); };
+}
+export function pageOpen(page, waitMs = 3000) {
+  if (!line) return Promise.resolve(true);
+  return new Promise(ok => { const end = v => { clearTimeout(bell); calls.delete(page); ok(v); }, bell = setTimeout(() => end(false), waitMs); calls.set(page, end); line.postMessage({ ask: page }); });
+}
 /** How long a painting that came back may take to be checked, joined or laid before its page is taken to be away. */
 export const WORK_MS = 10 * 60e3;
 /** Why nobody may ask for another picture on a scene now, in words, or null: an ask still waiting, a refused one waiting for the hour, or a
@@ -161,7 +173,7 @@ export function busyWith(p, st = null, flight = null) {
   if (p.state === "failed") return p.limit === "hour" && !p.stopped && now ? "That scene waits for the bridge's hourly painting limit and goes on by itself; wait for it, or allow more paintings this hour." : null;
   if (p.state !== "done") return null;
   if (p.stairs) return !p.placed && p.stairs !== flight && (flight || now) ? wait : null;
-  const work = p.part === "surround" ? !st?.floors?.[p.floor]?.frame?.surround : p.part === "roofsheet" ? st?.sheets?.[p.sheet]?.painted !== p.path : p.round != null && !p.check;
+  const work = p.part === "surround" ? !st?.floors?.[p.floor]?.frame?.surround : p.part === "roofsheet" ? !p.alone && st?.sheets?.[p.sheet]?.painted !== p.path : p.round != null && !p.check;
   return work && now ? wait : null;
 }
 const gone = () => Object.assign(new Error("Another ask has taken that scene."), { gone: true });
@@ -225,9 +237,12 @@ export async function sendAsk(scene, ask, { fresh = false, sample = 1, practice 
   const since = fresh && ask.queue ? parseInt(ask.queue, 36) : null;
   if (key && (!fresh || since)) { await storeIdle(); hit = await storeGet(key, drf ? "draft" : prac); if (hit && !hit.look && ask.look && !prac) hit = null; if (hit && fresh && !(+hit.at >= since)) hit = null; }
   if (hit) ask.from = "store";
+  /* 0.11.1 (review 1): while what was paid for can't be kept, nothing more is paid for (every upload of a build failed and all of it was still
+     bought, then lost) */
+  else if (!prac && !drf && !(await storeKept())) throw Object.assign(new Error("the paintings already paid for can't be saved in the world's folder"), { noStore: true });
   /* the mask the bridge sends with the picture: made only when the bridge will paint it (no store hit, not practice); exactly the sent
      picture's size (the rectangles were measured on it) */
-  else if (masked && !prac && !drf) ask.mask = await uploadMask(scene, `${scene.id}-mask-${ask.seq}.png`, maskCanvas(ask.contain.w, ask.contain.h, ask.contain.rects));
+  if (!hit && masked && !prac && !drf) ask.mask = await uploadMask(scene, `${scene.id}-mask-${ask.seq}.png`, maskCanvas(ask.contain.w, ask.contain.h, ask.contain.rects));
   /* 0.11.1: asked again here: the store and the mask were waited for, and the scene may have been taken meanwhile */
   mayAsk(scene, link, ask.stairs ?? null);
   const before = scene.getFlag(ID, "paint"), step = link?.from != null ? `${scene.id}|${link.from}` : null, was = lateOf(before);
@@ -380,6 +395,25 @@ export function estimate(count, stats, size = "1K") {
 const counted = new Set(), puts = new Set();
 let statsChain = Promise.resolve();
 const tallies = new Map();
+/* 0.11.1 (review 1): the paintings that couldn't be put in the store, by key: tried again before anything more is paid for, and never said to
+   be in the store */
+const unkept = new Map();
+function keep(entry) {
+  const put = storePut(entry).then(() => { unkept.delete(entry.key); }, e => { unkept.set(entry.key, entry); console.warn(`${ID} | keeping the painting in the store`, e); });
+  puts.add(put); put.finally(() => puts.delete(put));
+  return put;
+}
+/** Whether every painting this page paid for is in the store, those that weren't tried twice more first. Never throws. */
+export async function storeKept(pauseMs = 1500) {
+  for (let i = 0; i < 2; i++) {
+    await storeIdle(); if (!unkept.size) return true;
+    if (i) await new Promise(r => setTimeout(r, pauseMs));
+    await Promise.all([...unkept.values()].map(keep));
+  }
+  return !unkept.size;
+}
+/** Whether the painting of ask `p` can be had again without paying (or never cost anything). */
+export async function inStore(p) { await storeIdle(); return !!(p.reused || p.practice || freeDraft(p) || (p.key && !unkept.has(p.key))); }
 /** Counts a finished ask once (its scene's tally, the world's paid counts) and keeps a paid or practice painting in the store. Never throws
     and never holds the check up: each part warns on its own. */
 export function recordDone(scene, p) {
@@ -392,7 +426,7 @@ export function recordDone(scene, p) {
     return scene.update({ [`flags.${ID}.${FLAG}.tally`]: tallyAdd(scene.getFlag(ID, FLAG)?.tally, p), ...(at ? { [`flags.${ID}.${at}.counted`]: p.seq } : {}) }); }).catch(e => console.warn(`${ID} | the scene's tally`, e));
   tallies.set(scene.id, next);
   if (!p.reused && !p.practice && !freeDraft(p)) statsChain = statsChain.then(() => game.settings.set(ID, "paintStats", statsAdd(game.settings.get(ID, "paintStats"), p))).catch(e => console.warn(`${ID} | the painting counts`, e));
-  if (p.key && p.path && !p.reused && draftStorable(p)) { const put = storePut(entryOf(p)).catch(e => console.warn(`${ID} | keeping the painting in the store`, e)); puts.add(put); put.finally(() => puts.delete(put)); }
+  if (p.key && p.path && !p.reused && draftStorable(p)) keep(entryOf(p));
 }
 /** 0.9.1 (the draft painter): whether a done ask may go into the store as far as drafts go: any ask that isn't a draft; a draft only when it
     was painted (never a stand-in) by the round its key was made with (a round seen at the answer that differs, or none, is not stored, so

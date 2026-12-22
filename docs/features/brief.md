@@ -66,8 +66,10 @@ The **five kinds of 0.8.0**: `BUILDINGS` gives each its rooms by size (`front`/`
 
 ## How it works, 0.11.1
 - 0.11.1: a place left for years says so in every label: fires are cold, tables no longer laid, food dried or gone, buckets, troughs and bins empty, chests forced or rusted, straw rotted (`aged`, `stale`). A fouled place's food is spoiled by the same rule (`spoiled`). bc-9 walks every label of every abandoned, crumbling and fallen place, so a new piece whose words forget the years fails there.
+- 0.11.1 (reviews): the same for what lives and what is locked: the dog pens are empty, the keys gone from their hook, tables no longer polished or scrubbed, no coins on a counter, and the doors of a left castle's cells and strongroom are no longer locked (a gate the GM asked for barred stays so).
 
 ## Checks
+- (bc-17) {unit} Nothing alive, polished, scrubbed, locked or left lying of worth in a place left for years; in a kept one the hounds and the locks stay.
 - (bc-9) {unit} No word of a place left for years or ruined contradicts its state: no fire, no fresh food, no laid table, no rotted stone, nothing garbled.
 - (bk-1) {unit} A temple and a guard tower of every size, means and four layouts, whatever floors the brief asks: their own floors only (the temple one, the tower three), sound and furnished, each flight's stairs and stairwell on the same squares, no window behind a flight, every prompt within 8,000 characters; the tower's upper floors one room each, its roof walled by a parapet written as a low wall (stops movement, seen over, standard cover).
 - (bk-2) {unit} `normalBrief` holds an inn to one or two upper floors, a tower to two and no cellar, a temple to none, a ruined manor to none; reads a mill's power (water unless wind) and only for a mill; caps a temple's faith words; a temple's name says its faith and its prompt the faith's look; a mill's name says watermill or windmill; a tower's name counts no floors.

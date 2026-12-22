@@ -106,7 +106,7 @@ function drawGoods(p, g, W, H, n, r, { dark: unlit = false } = {}) {
   const poly = (c, ...pts) => { g.fillStyle = c; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); };
   const stick = (x0, y0, x1, y1, c, wd) => { line(x0, y0, x1, y1, "#2a1a0e", wd * 1.7); line(x0, y0, x1, y1, c, wd); };   /* a dark edge so thin things read on any floor */
   const shield = (x, y, R) => { disc(x, y, R, "#2a1e14"); const c = pick(PAINT); disc(x, y, R * 0.86, c); r() > .5 ? (rect(x - R * 0.86, y - R * 0.16, R * 1.72, R * 0.32, "#e8dcc0"), rect(x - R * 0.16, y - R * 0.86, R * 0.32, R * 1.72, "#e8dcc0")) : ring(x, y, R * 0.6, "#e8dcc0", R * 0.16); disc(x, y, R * 0.24, "#9a9ca0"); };
-  const herbs = (x, y, s) => { for (let i = 0; i < 6; i++) disc(x + (r() - .5) * s, y + r() * s * 0.9, s * 0.3, /onion/.test(lab) && i % 2 ? "#b88a3a" : pick(["#5a7a3a", "#7a8a4a", "#8a9a5a"])); disc(x, y, s * 0.12, "#3a2a1a"); };
+  const herbs = (x, y, s) => { for (let i = 0; i < 6; i++) disc(x + (r() - .5) * s, y + r() * s * 0.9, s * 0.3, /onion/.test(lab) && i % 2 ? (/rott/.test(lab) ? "#5e5236" : "#b88a3a") : pick(/rott/.test(lab) ? ["#5a5640", "#6a6448", "#4e4a38"] : ["#5a7a3a", "#7a8a4a", "#8a9a5a"])); disc(x, y, s * 0.12, "#3a2a1a"); };
   const strap = (x, y, s) => { g.strokeStyle = "#4a2e16"; g.lineWidth = ft * 0.2; g.beginPath(); g.ellipse(x, y, s * 0.28, s * 0.5, 0, 0, Math.PI * 2); g.stroke(); ring(x, y + s * 0.5, s * 0.1, "#9a9ca0", ft * 0.1); };
   const old = () => { if (/spoil|rott|mould|soured|rust|stagnant|dust/.test(lab)) for (let i = 0; i < 14; i++) disc(r() * W * 2, r() * H * 2, n * 0.08, "rgba(70,78,52,.35)"); };   /* spoiled, rotted or dusty by its label: greyed blotches */
   const end = v => (g.setTransform(1, 0, 0, 1, 0, 0), v);
@@ -158,12 +158,12 @@ function drawGoods(p, g, W, H, n, r, { dark: unlit = false } = {}) {
     for (let i = 0; i < bays; i++) { const a = (i * L) / bays, b = ((i + 1) * L) / bays, s = b - a, c = (a + b) / 2, v = A * 0.55, d = A * 0.36;
       rect(a + ft * 0.15, A * 0.1, s - ft * 0.3, A * 0.86, shade(col, 1.15)); line(a + ft * 0.15, A * 0.96, b - ft * 0.15, A * 0.96, shade(col, 0.5), ft * 0.12);
       if (wreck) { if (i % 2) line(a, A * 0.2, b, A * 0.9, shade(col, 0.4), ft * 0.25); if (i % 3) continue; }
-      const w = list[i % list.length];
+      const w = list[i % list.length], bad = state === "old" || wreck || /spoil|rott|mould/.test(lab), food = (fresh, gone) => (bad ? gone : fresh);   /* (0.11.1, review 9: food left for years was drawn as fresh as on baking day) */
       if (w === "book") { for (let u = a + ft * 0.25; u < b - ft * 0.4; u += ft * (0.3 + r() * 0.2)) rect(u, v - d * (0.7 + r() * 0.3), ft * 0.24, d * (1.4 + r() * 0.3), pick(["#7a2e2a", "#2f4a6a", "#4a5a2e", "#6a4a2a", "#8a6a3a", "#3a3030"])); }
-      else if (w === "cheese") { disc(c - s * 0.2, v, d * 0.95, "#b8923a"); disc(c - s * 0.2, v, d * 0.8, "#e6c866"); disc(c + s * 0.25, v, d * 0.75, "#b8923a"); disc(c + s * 0.25, v, d * 0.6, "#e6c866"); poly("#c8a050", [c + s * 0.25, v], [c + s * 0.25 + d * 0.6, v - d * 0.3], [c + s * 0.25 + d * 0.6, v + d * 0.3]); }
-      else if (w === "loaf") for (const f of [-0.28, 0.02, 0.3]) { ell(c + s * f, v, s * 0.13, d * 0.85, "#8a5224"); ell(c + s * f, v, s * 0.1, d * 0.7, "#c08048"); line(c + s * f - s * 0.06, v, c + s * f + s * 0.06, v, "#7a4a20", 2); }
-      else if (w === "meat") for (const f of [-0.22, 0.22]) { ell(c + s * f, v + d * 0.2, s * 0.16, d * 0.8, "#7a2e24"); ell(c + s * f, v - d * 0.25, s * 0.1, d * 0.3, "#e8d8c0"); line(c + s * f, A * 0.1, c + s * f, v - d * 0.5, "#3a2a1a", 2); }
-      else if (w === "apple") { for (let u = a + ft * 0.3; u < b - ft * 0.2; u += ft * 0.32) for (let q = A * 0.22; q < A * 0.92; q += ft * 0.32) disc(u, q, ft * 0.15, pick(["#a8302a", "#8a3a24", "#a8a03a", "#c04a2a"])); }
+      else if (w === "cheese") { disc(c - s * 0.2, v, d * 0.95, food("#b8923a", "#5a5a44")); disc(c - s * 0.2, v, d * 0.8, food("#e6c866", "#7c7e68")); disc(c + s * 0.25, v, d * 0.75, food("#b8923a", "#5a5a44")); disc(c + s * 0.25, v, d * 0.6, food("#e6c866", "#7c7e68")); poly(food("#c8a050", "#4a4a38"), [c + s * 0.25, v], [c + s * 0.25 + d * 0.6, v - d * 0.3], [c + s * 0.25 + d * 0.6, v + d * 0.3]); }
+      else if (w === "loaf") for (const f of [-0.28, 0.02, 0.3]) { ell(c + s * f, v, s * 0.13, d * 0.85, food("#8a5224", "#4c4a3a")); ell(c + s * f, v, s * 0.1, d * 0.7, food("#c08048", "#6e7058")); line(c + s * f - s * 0.06, v, c + s * f + s * 0.06, v, food("#7a4a20", "#3c3a2c"), 2); }
+      else if (w === "meat") for (const f of [-0.22, 0.22]) { ell(c + s * f, v + d * 0.2, s * 0.16, d * 0.8, food("#7a2e24", "#3e342c")); ell(c + s * f, v - d * 0.25, s * 0.1, d * 0.3, food("#e8d8c0", "#77705e")); line(c + s * f, A * 0.1, c + s * f, v - d * 0.5, "#3a2a1a", 2); }
+      else if (w === "apple") { for (let u = a + ft * 0.3; u < b - ft * 0.2; u += ft * 0.32) for (let q = A * 0.22; q < A * 0.92; q += ft * 0.32) disc(u, q, ft * 0.15, pick(bad ? ["#4a3a2a", "#3e3426", "#5a5a3e"] : ["#a8302a", "#8a3a24", "#a8a03a", "#c04a2a"])); }
       else if (w === "plate") { for (const f of [-0.25, 0.22]) { disc(c + s * f, v, d * 0.9, "#7e8286"); disc(c + s * f, v, d * 0.6, "#b4b8bc"); } disc(c, v - d * 0.6, d * 0.32, "#5e6266"); disc(c, v - d * 0.6, d * 0.18, "#2a2a2c"); }
       else if (w === "linen") for (const f of [-0.24, 0.22]) { rect(c + s * f - s * 0.2, v - d, s * 0.4, d * 2, pick(["#e8e2d2", "#d8d0bc", "#c8d0d8"])); line(c + s * f - s * 0.2, v, c + s * f + s * 0.2, v, "#a8a090", 2); line(c + s * f - s * 0.2, v - d * 0.5, c + s * f + s * 0.2, v - d * 0.5, "#b8b0a0", 1.5); }
       else if (w === "candle") for (let u = a + ft * 0.4; u < b - ft * 0.3; u += ft * 0.45) { disc(u, v, ft * 0.17, "#efe6cf"); disc(u, v, ft * 0.05, "#3a2a1a"); }
@@ -194,7 +194,7 @@ function drawGoods(p, g, W, H, n, r, { dark: unlit = false } = {}) {
           if (w === "mail") for (let q = 0; q < 10; q++) disc(c + (r() - .5) * slot * 0.6, A * (0.3 + r() * 0.5), ft * 0.06, "#4a4e54"); else line(c, A * 0.35, c - slot * 0.12, A * 0.95, shade(cc, 0.6), ft * 0.08); }
         else if (w === "key") { ring(c, A * 0.45, Math.min(A * 0.3, ft * 0.4), "#3a3a3e", ft * 0.12); for (const d of [-1, 0, 1]) stick(c + d * ft * 0.25, A * 0.55, c + d * ft * 0.35, A * 0.98, "#6a6a70", ft * 0.1); }
         else if (w === "herbs") herbs(c, A * 0.4, s * 0.5);
-        else if (w === "meat") { ell(c, A * 0.6, slot * 0.3, A * 0.38, "#7a2e24"); ell(c, A * 0.35, slot * 0.18, A * 0.12, "#e8d8c0"); }
+        else if (w === "meat") { ell(c, A * 0.6, slot * 0.3, A * 0.38, state !== "full" ? "#3e342c" : "#7a2e24"); ell(c, A * 0.35, slot * 0.18, A * 0.12, state !== "full" ? "#77705e" : "#e8d8c0"); }
         else if (w === "strap") strap(c, A * 0.5, s);
         else if (w === "horn") { g.strokeStyle = "#e0d0a8"; g.lineWidth = ft * 0.25; g.beginPath(); g.arc(c, A * 0.2, Math.min(A * 0.6, ft), 0.3, Math.PI - 0.3); g.stroke(); } } });
     return end(true);

@@ -191,5 +191,25 @@ t("bc-16 (MG-16) a hand-made floor with no list of lights passes the checks and 
   assert.ok(segments(f).length); assert.deepEqual(foundryLights(f, { px: 100, ox: 0, oy: 0, scope: "m", gen: "g" }), []);
 });
 
+/* ---- 0.11.1, the reviews of its fixes ---- */
+t("bc-17 (review 8, 11) nothing alive, polished, scrubbed, locked or left lying of worth in a place left for years; kept, the hounds and the locks stay", () => {
+  const bad = [], CASTLES = ["humble", "comfortable", "grand"].flatMap(means => [1, 3].map(seed => ({ kind: "castle", size: "large", means, seed }))), USED = /\bhounds?\b|\basleep\b|\bpolished(?! by)|\bscrubbed\b|\bring of keys\b|\bfew coins\b|bucket of tongs|leashes and collars/;
+  const look = (p, b) => { for (const f of p.floors) { for (const q of f.pieces) if (USED.test(`${q.label} ${q.surface ?? ""}`)) bad.push(`${tag(b)} ${f.id}: ${q.label} / ${q.surface ?? ""}`); if (b.gate !== "barred") for (const o of f.openings) if (o.kind === "door" && o.locked) bad.push(`${tag(b)} ${f.id}: ${o.label}, locked`); } };
+  each(look, isDead); let hounds = 0, locks = 0;
+  for (const c of CASTLES) { const b = { ...c, condition: "abandoned" }; look(build(b), b); const k = build({ ...c, condition: "kept" }); for (const f of k.floors) { hounds += f.pieces.filter(q => /hound/.test(q.label)).length; locks += f.openings.filter(o => o.locked).length; } }
+  none(bad, "in use"); assert.ok(hounds > 6 && locks > 6, `${hounds} ${locks}`);
+});
+t("bc-18 (review 9) food gone bad on a shelf or a hook is drawn dull, never in a fresh loaf's or cheese's colour", () => {
+  const bright = c => { const m = /^#(..)(..)(..)$/.exec(c ?? ""); if (!m) return false; const v = m.slice(1).map(x => parseInt(x, 16)); return Math.max(...v) - Math.min(...v) > 76; }, FOOD = /cheese|loaf|loaves|bread|meat|\bhams?\b|apple|pear/; let k = 0; const bad = [];
+  const own = q => sheet({ ...q, label: "shelves of old boxes" }).fill.map(x => x.c);   /* the wood is the same whatever lies on it (and glazed crocks and the hooks' pegs keep their colour) */
+  for (const [kind, label] of [["shelves", "shelves of salt meat, hard bread and cheese"], ["shelves", "racks of cooling loaves"], ["shelves", "a shelf of apples"], ["pegs", "hams hung from the beams"]]) { const q = { kind, label, w: 2.4, h: 0.5, color: "#6a4a2e" }; assert.ok(sheet(q).fill.some(x => bright(x.c) && !own(q).includes(x.c)), `${label}, fresh`); }
+  each((p, b) => { for (const f of p.floors) for (const q of f.pieces) if (["shelves", "pegs"].includes(q.kind) && FOOD.test(q.label)) { k++; const w = own(q); for (const x of sheet(q, { dark: true, ...(p.keep ? { keep: true } : {}) }).fill) if (bright(x.c) && !w.includes(x.c) && !["#a87a3a", "#a8845a"].includes(x.c)) bad.push(`${tag(b)}: ${q.label} in ${x.c}`); } }, isDead);
+  none(bad, "drawings"); assert.ok(k > 3, `${k} drawn`);
+});
+t("bc-19 (review 10) a ruined tower's pit has no hatch lying on its floor: the vault over it has fallen", () => {
+  let k = 0; for (const size of SIZES) for (const means of MEANS) for (const seed of [1, 2]) for (const condition of ["crumbling", "fallen"]) { const p = build({ kind: "keep", size, means, condition, seed }); if (!p?.floors.some(f => f.rooms.some(r => r.purpose === "pit"))) continue; k++; assert.ok(!p.floors.some(f => f.pieces.some(q => q.kind === "trapdoor" && /pit/.test(q.label))), `${size} ${means} ${condition}`); }
+  assert.ok(k > 0);
+});
+
 console.log(`${fails.length ? `places tests: ${n} passed, ${fails.length} failed` : `places tests: all ${n} passed`} (${cache.size} places, ${Math.round((Date.now() - t0) / 1000)} s)`);
 process.exit(fails.length ? 1 : 0);

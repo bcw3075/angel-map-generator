@@ -943,24 +943,32 @@ function leftAlone(place) {
     for (const p of f.pieces) if (p.glow) { delete p.glow; p.label = `${p.label.replace(/ with .*$/, "").replace(FIRE, "")}, cold`; }
     f.pieces = f.pieces.filter(p => p.kind !== "candle");
     /* no candle left on a surface either (review, 2026-12-08) */
-    for (const p of f.pieces) if (p.surface) p.surface = p.surface.replace(/,? (and )?a candle( stub)?\b/g, "").replace(/^a candle( stub)?, /, "");
+    for (const p of f.pieces) if (p.surface) p.surface = p.surface.replace(/,? (and )?a few coins\b/g, "").replace(/,? (and )?a candle( stub)?\b/g, "").replace(/^a candle( stub)?, /, "");
     /* 0.4.2: no fresh food in a place left for years (the 0.3.0 abandoned shop's prompt still asked for "a barrel of apples" and "open sacks
        of grain and beans for sale"): the words the painter gets say it has rotted */
     for (const p of f.pieces) { p.label = aged(spoiled(p.label), p.kind); if (p.surface) p.surface = stale(p.surface); if (["lantern", "brazier", "cauldron"].includes(p.kind)) p.lit = false; }   /* (Fable review 24, A1-5: its bracket only) */
     /* Fable review 7: the front door aged too, not left as new */
+    /* (review 11) nobody is left to keep a cell or a strongroom locked */
+    for (const o of f.openings ?? []) if (o.kind === "door" && o.locked && /, locked$/.test(o.label ?? "")) { delete o.locked; o.label = o.label.replace(/, locked$/, /strongroom/.test(o.label) ? ", its lock forced long ago" : ", unlocked, its iron rusted"); }
     for (const o of f.openings ?? []) if (o.kind === "door" && o.front && o.label && !/weathered/.test(o.label)) o.label = `${o.label}, weathered grey, ${/doors\b|leaves\b|gateway/.test(o.label) ? "their" : "its"} iron rusted`;
   }
 }
 
 /** What years left alone do to a piece beyond its food (0.8.0, Fable review 1: an abandoned tower's bunks, racks and barrels read as
     if left yesterday): bedding mouldered, weapons rusted, water barrels dry, braziers cold. Pure. */
-export function aged(label, kind) { return years(String(label ?? ""), kind).replace(/,\s*,/g, ","); }
+export function aged(label, kind) { return years(String(label ?? "").replace(/\b(?:polished|scrubbed) (?!by )/g, ""), kind).replace(/,\s*,/g, ","); }
 function years(t, kind) {
   /* Fable review 3: "an iron brazier of coals for warmth, cold" read both ways; an empty brazier says only that it is cold */
   if (kind === "brazier" && !/candle/.test(t)) return /, cold and /.test(t) ? t : `${t.replace(/, cold$/, "").replace(/ (stacked with wood|of coals for warmth|of coals)/, "")}, cold and empty`.replace(/, cold and empty, cold and empty$/, ", cold and empty");
   if (/mouldered|rusted|dried-out|cold and empty|rotted|broken|cracked|, cold$/.test(t)) return t;
   /* Fable review 3: an abandoned tower's stores and papers look left years ago, not kept */
   /* 0.11.1 (bug check, 7, 8 and 13): what still said it was in use: a table laid, a chest locked, water standing, straw clean, stone split as wood */
+  /* (review 8 and 11: two live hounds in a castle left for years; its keys still on their hook, its straw pallet as slept on) */
+  if (kind === "kennel") return "an empty dog pen, its rails fallen, its straw rotted black";
+  if (kind === "pegs" && /leashes/.test(t)) return "bare pegs, one cracked leash still hanging";
+  if (kind === "pegs" && /\bkeys\b/.test(t)) return "a bare iron hook where the keys once hung";
+  if (/^a bucket of tongs/.test(t)) return t.replace(/of tongs/, "of rusted tongs");
+  if (/^a straw pallet/.test(t)) return "an old straw pallet, burst and rotted";
   if (kind === "table" && /laid with/.test(t)) return `${t.replace(/,? laid with .*?(?=, (?:its|the) |$)/, "")}, bare and thick with dust`;
   if (kind === "chest") t = t.replace(/\blocked /, "").replace(/, (?:pad)?locked\b/, "");
   if (/holy water/.test(t)) return `${t.replace(/ of holy water/, "")}, dry and stained`;
