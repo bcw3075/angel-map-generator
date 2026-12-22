@@ -454,7 +454,7 @@ export const PURPOSES = {
       { id: "stable-bin", kind: "bin", label: "a feed bin of oats", at: "wall", w: 1.4, h: 0.8, z: 3, color: "#7a5a3a", want: { near: ["stall-1", 2] }, optional: true },
       /* Fable review 6 (three stables with no hay, one with no tack): the tack and hay before the extra stalls take the walls */
       { id: "stable-tack", kind: "rack", label: "a rack of saddles, bridles and harness", at: "wall", w: 1.6, h: 0.4, z: 5.5, color: "#5b4129", want: { window: "away" } },
-      { id: "stable-hay", kind: "hay", label: "a stack of hay for the horses", at: "corner", w: 1.2, h: 1.2, z: 5, color: "#c8a85a", optional: true },
+      { id: "stable-hay", kind: "hay", label: "a heap of hay for the horses", at: "corner", w: 1.2, h: 1.2, z: 5, color: "#c8a85a", optional: true },
       /* 0.8.0 (Fable review 1): an inn's stable holds about half as many horses as it has guest beds, at least four; as many stalls as
          the walls take */
       { id: "stall-4", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-3", 0.1] }, optional: true },
@@ -491,7 +491,7 @@ export const PURPOSES = {
       { id: "coach-tack", kind: "rack", label: "a rack of saddles, bridles and harness", at: "wall", w: 1.6, h: 0.4, z: 5.5, color: "#5b4129", want: { window: "away" } },
       { id: "coach-bin", kind: "bin", label: "a feed bin of oats", at: "wall", w: 1.4, h: 0.8, z: 3, color: "#7a5a3a", want: { near: ["stall-1", 2] } },
       /* Fable review 8 (a small manor's coach house with no hay: the groom's cot and the coach took the corners): against any wall */
-      { id: "coach-hay", kind: "hay", label: "a stack of hay for the horses", at: "wall", w: 1.2, h: 1.2, z: 5, color: "#c8a85a", optional: true },
+      { id: "coach-hay", kind: "hay", label: "a heap of hay for the horses", at: "wall", w: 1.2, h: 1.2, z: 5, color: "#c8a85a", optional: true },
       { id: "stall-3", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-2", 0.1] }, optional: true },
       /* 0.8.0 (Fable review 1): an inn's stable holds about half as many horses as it has guest beds, at least four; as many stalls as
          the walls take */
@@ -1137,6 +1137,251 @@ export const PURPOSES = {
       { kind: "woodbox", label: "a stack of faggots for the ovens", w: 1.4, h: 0.6, z: 2.5, color: "#6e5034", at: "wall", once: true }
     ]
   },
+  /* ---------- keeps (keep.mjs): the tower house's rooms and its yard's lean-tos. The hearths, the high table and the dais are placed by
+     the shell (`keep`) and stand for the steps of their ids here, so each fire gets its light and the table its candle ---------- */
+  /* the vaulted ground floor's store: casks, meal and salt meat, no lamp (light comes down the spiral) */
+  thvault: {
+    anchor: [
+      { id: "vault-casks", kind: "casks", label: "a rack of ale casks lying on their sides", at: "wall", w: 2.4, h: 1, z: 3.5, color: "#6b4a2b", want: { door: "away" }, means: ["humble"] },
+      { id: "vault-casks", kind: "casks", label: "a rack of ale and wine casks lying on their sides", at: "wall", w: 1.9, h: 0.95, z: 3.5, color: "#6b4a2b", want: { door: "away" }, means: ["comfortable", "grand"] }
+    ],
+    groups: [
+      { id: "vault-casks-2", kind: "casks", label: "a second rack of casks, a tapped one with a jug under it", at: "wall", w: 1.8, h: 0.95, z: 3.5, color: "#6b4a2b", want: { near: ["vault-casks", 2.5] }, optional: true }
+    ],
+    storage: [
+      { id: "vault-meal", kind: "sack", label: "sacks of oatmeal and barley stacked on boards", at: "wall", w: 1.6, h: 0.8, z: 2, color: "#b49a6a" },
+      { id: "vault-chest", kind: "chest", label: "a great meal chest with a heavy lid", at: "wall", w: 1.3, h: 0.7, z: 2.5, color: "#5e3e22" },
+      { id: "vault-salt", kind: "barrel", label: "a salting tub of beef under a lid", at: "corner", w: 0.9, h: 0.9, z: 2.5, color: "#5e4026", optional: true },
+      { id: "vault-peat", kind: "crate", label: "a heap of peats for the fires against the wall", at: "corner", w: 1.2, h: 0.8, z: 2, color: "#4a3a2a", optional: true }
+    ],
+    fill: [
+      { kind: "barrel", label: "a barrel of salted beef", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", at: "wall" },
+      { kind: "sack", label: "a sack of dried peas", w: 0.8, h: 0.7, z: 2, color: "#a88f62", at: "wall" },
+      { kind: "crate", label: "a crate of turnips", w: 0.8, h: 0.8, z: 2, color: "#8a6a44", at: "wall" },
+      { kind: "barrel", label: "a barrel of salt herring", w: 0.8, h: 0.8, z: 3, color: "#5e4026", at: "wall" }
+    ]
+  },
+  /* the grand tower's store with its own well: water through a siege */
+  thwell: {
+    anchor: [
+      { id: "vault-well", kind: "wellhead", label: "the tower's own well: a stone ring in the vault floor with a windlass and a bucket", at: "corner", w: 1.4, h: 1.4, z: 3, color: "#8a847a", want: { door: "away" } }
+    ],
+    groups: [],
+    storage: [
+      { id: "vault-casks", kind: "casks", label: "a rack of wine casks lying on their sides", at: "wall", w: 2.4, h: 1.1, z: 3.5, color: "#6b4a2b" },
+      { id: "vault-meal", kind: "sack", label: "sacks of oatmeal and barley stacked on boards", at: "wall", w: 1.6, h: 0.8, z: 2, color: "#b49a6a", optional: true }
+    ],
+    fill: [
+      { kind: "barrel", label: "a barrel of salted beef", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" },
+      { kind: "crate", label: "a crate of turnips", w: 0.8, h: 0.8, z: 2, color: "#8a6a44" },
+      { kind: "barrel", label: "a cask of ale", w: 0.8, h: 0.8, z: 3, color: "#5e4026" }
+    ]
+  },
+  /* the second vault: the kitchen, its great fire on the north wall under the stack */
+  thkitchen: {
+    anchor: [
+      { id: "thkitchen-hearth", kind: "hearth", label: "the kitchen's great fireplace", at: "wall", w: 2.6, h: 0.85, z: 5, color: C.stone, glow: "#ff8a20", light: { kind: "hearth", bright: 20, dim: 40, color: "#ff8a20", at: "mouth" } }
+    ],
+    groups: [
+      { id: "kitchen-table", kind: "table", label: "a scrubbed kitchen work table", at: "free", w: 1.6, h: 0.8, z: 2.5, color: "#8a5e38", want: { middle: true, far: ["thkitchen-hearth", 0.9] }, surface: "a chopping board, kale, onions, a knife and a candle", candle: true }
+    ],
+    storage: [
+      { id: "kitchen-dresser", kind: "shelves", label: "a tall dresser of pewter plates, pots and wooden bowls", at: "wall", w: 1.6, h: 0.5, z: 6, color: "#6a4a2e", surface: "pewter plates, pots and wooden bowls" },
+      { id: "kitchen-pallet", kind: "pallet", label: "the cook's straw pallet with a wool blanket, near the fire", at: "wall", w: 1.85, h: 0.85, z: 0.6, color: "#c8a85a", want: { near: ["thkitchen-hearth", 4] } },
+      { id: "kitchen-side-table", kind: "table", label: "a narrow side table for plucking and pastry", at: "wall", w: 1.3, h: 0.6, z: 2.5, color: "#8a5e38", surface: "a plucked hen, a rolling pin and a bowl of flour", optional: true },
+      { id: "kitchen-salting", kind: "trough", label: "a long wooden salting trough of beef in brine", at: "wall", w: 1.4, h: 0.6, z: 2.5, color: "#7a5a3a", optional: true },
+      { id: "kitchen-game", kind: "pegs", label: "hams, a brace of pheasants and a hare hung from hooks in the vault", at: "hung", w: 1.2, h: 0.2, z: 7, color: "#7a4a3a", want: { far: ["kitchen-pallet", 1] }, optional: true },
+      { id: "kitchen-water", kind: "barrel", label: "a water barrel", at: "corner", w: 0.75, h: 0.75, z: 3, color: "#6b4a2b", optional: true },
+      { id: "kitchen-woodbox", kind: "woodbox", label: "a box of firewood by the fire", at: "wall", w: 0.75, h: 0.7, z: 2, color: "#6e5034", want: { near: ["thkitchen-hearth", 0.6] }, optional: true }
+    ],
+    fill: [
+      { kind: "sack", label: "a basket of kale and onions", w: 0.8, h: 0.7, z: 2, color: "#7a8a50", at: "wall" },
+      { kind: "bucket", label: "a bucket and a besom broom", w: 0.6, h: 0.6, z: 2.5, color: "#7a6a50", at: "wall" }
+    ]
+  },
+  /* the hall: the fire on the north wall, the high table across the high end on its step (both placed by the shell), a long board on
+     trestles down the room with its benches, the cupboard for the cups */
+  thhall: {
+    anchor: [
+      { id: "thhall-hearth", kind: "hearth", label: "the hall's great fireplace", at: "wall", w: 2.6, h: 0.85, z: 5, color: C.stone, glow: "#ff8a20", light: { kind: "hearth", bright: 20, dim: 40, color: "#ff8a20", at: "mouth" } },
+      { id: "high-table", kind: "table", label: "the high table", at: "free", w: 1, h: 2.2, z: 3, color: "#7a5434", candle: true }
+    ],
+    groups: [
+      { id: "hall-board", kind: "table", label: "a long board on trestles down the hall, with benches either side", at: "free", w: 2.2, h: 0.8, z: 2.5, color: "#8a5e38", benches: true, benchKind: "tablebench", want: { middle: true, far: ["high-table", 1.2] }, surface: "wooden trenchers, horn cups and a loaf", means: ["humble"], optional: true },
+      { id: "hall-board", kind: "table", label: "a long trestle table down the hall, with benches either side", at: "free", w: 2.6, h: 0.8, z: 2.5, color: "#8a5e38", benches: true, benchKind: "tablebench", want: { middle: true, far: ["high-table", 1.2] }, surface: "pewter plates, cups and a loaf", means: ["comfortable", "grand"], optional: true },
+      { id: "hall-rushes", kind: "rug", label: "rushes strewn on the stone floor", at: "free", w: 2.6, h: 1.8, z: 0.05, color: "#9a8a50", want: { middle: true }, means: ["humble"] },
+      { id: "hall-rushes", kind: "rug", label: "rushes and sweet herbs strewn on the flagstones", at: "free", w: 2.6, h: 1.8, z: 0.05, color: "#9a8a50", want: { middle: true }, means: ["comfortable"] },
+      { id: "hall-rushes", kind: "rug", label: "a woven rug laid on the flagstones", at: "free", w: 2.6, h: 1.8, z: 0.05, color: C.cloth, want: { middle: true }, means: ["grand"] }
+    ],
+    storage: [
+      { id: "hall-cupboard", kind: "sideboard", label: "a plain oak cupboard with the household's pewter", at: "wall", w: 1.6, h: 0.6, z: 3.5, color: C.dark, want: { near: ["high-table", 3] }, surface: "pewter cups and a jug", means: ["humble", "comfortable"] },
+      { id: "hall-cupboard", kind: "sideboard", label: "a carved oak cupboard with the household's silver", at: "wall", w: 1.8, h: 0.6, z: 3.5, color: C.dark, want: { near: ["high-table", 3] }, surface: "silver cups, a ewer and a salt", means: ["grand"] },
+      { id: "hall-hanging", kind: "pegs", label: "a tapestry of a hunting scene hung on the wall", at: "hung", w: 2, h: 0.2, z: 7, color: "#6a4a5a", means: ["grand"] },
+      /* (the hall's low end: a chest and a settle against its corners, where the household sits when the boards are down) */
+      { id: "hall-chest", kind: "chest", label: "a long oak chest for the hall's linen and candles", at: "corner", w: 1.2, h: 0.6, z: 2.5, color: "#5e3e22", want: { far: ["high-table", 3] }, optional: true },
+      { id: "hall-settle", kind: "tablebench", label: "a high-backed settle by the fire", at: "wall", w: 1.6, h: 0.6, z: 3, color: "#7a5434", want: { near: ["thhall-hearth", 1.5] }, optional: true },
+      { id: "hall-pallet", kind: "pallet", label: "a serving man's straw pallet, rolled out by the wall for the night", at: "wall", w: 1.85, h: 0.85, z: 0.6, color: "#c8a85a", want: { far: ["high-table", 2.5] }, optional: true }
+    ],
+    fill: [
+      { kind: "bench", label: "a plain bench along the wall", w: 1.4, h: 0.5, z: 1.8, color: "#8a5e38", at: "wall", once: true },
+      { kind: "chest", label: "an iron-bound chest", w: 1.2, h: 0.7, z: 2.5, color: "#5e3e22", at: "wall", once: true },
+      { kind: "stool", label: "a three-legged stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid, means: ["humble"] },
+      { kind: "chair", label: "a carved chair", w: 0.7, h: 0.7, z: 3, color: "#7a4a3a", means: ["grand"], once: true }
+    ]
+  },
+  /* the lord's chamber: his bed, his chest, his fire on the stack, his desk; the garderobe is the shell's, in the wall */
+  thlord: {
+    anchor: [
+      { id: "thlord-hearth", kind: "hearth", label: "the chamber's fireplace", at: "wall", w: 2.6, h: 0.85, z: 4, color: C.stone, glow: "#ff8a20", light: { kind: "hearth", bright: 15, dim: 30, color: "#ff8a20", at: "mouth" } },
+      { id: "lord-bed", kind: "bed", label: "a plain box bed with wool blankets", at: "wall", w: 1.6, h: 2.2, z: 3, color: "#a89a72", head: "wall", group: "sleep", want: { door: "away" }, means: ["humble"] },
+      { id: "lord-bed", kind: "bed", label: "the lord's bed with woollen curtains", at: "wall", w: 1.8, h: 2.2, z: 5, color: "#8a5a3a", head: "wall", group: "sleep", want: { door: "away" }, means: ["comfortable"] },
+      { id: "lord-bed", kind: "bed", label: "the lord's great curtained bed hung with embroidered hangings", at: "wall", w: 2, h: 2.3, z: 6, color: "#8a3b30", head: "wall", group: "sleep", want: { door: "away" }, means: ["grand"] }
+    ],
+    groups: [
+      { id: "lord-nightstand", kind: "nightstand", label: "a small table by the bed", at: "wall", w: 0.6, h: 0.6, z: 2.3, color: C.mid, group: "sleep", want: { beside: ["lord-bed", "head"] }, candle: true, optional: true },
+      { id: "lord-table", kind: "nightstand", label: "a small table by the fire with a jug and a cup", at: "free", w: 0.8, h: 0.7, z: 2.5, color: "#7a5434", chairs: 1, want: { near: ["thlord-hearth", 1.5] }, surface: "a jug and a cup", candle: true, optional: true },
+      { id: "lord-chest", kind: "chest", label: "an iron-bound chest at the foot of the bed", at: "foot", of: "lord-bed", w: 1.2, h: 0.65, z: 2, color: "#5e3e22", group: "sleep", optional: true }
+    ],
+    storage: [
+      { id: "lord-desk", kind: "desk", label: "a writing desk with a stool", at: "wall", w: 1.3, h: 0.7, z: 2.5, color: "#7a5434", chairs: 1, want: { far: ["lord-bed", 1] }, surface: "letters, a seal, an inkwell and a candle", means: ["humble"] },
+      { id: "lord-desk", kind: "desk", label: "a writing desk with a chair", at: "wall", w: 1.4, h: 0.8, z: 2.5, color: "#7a5434", chairs: 1, want: { far: ["lord-bed", 1] }, surface: "letters, a seal, an inkwell and a candle", means: ["comfortable", "grand"] },
+      { id: "lord-press", kind: "wardrobe", label: "a tall oak press for clothes", at: "wall", w: 1.4, h: 0.6, z: 6.5, color: C.dark, optional: true }
+    ],
+    fill: [
+      { kind: "chest", label: "a chest of the lord's clothes", w: 1.1, h: 0.6, z: 2, color: "#5e3e22", at: "wall", once: true },
+      { kind: "chair", label: "a chair with a cushion", w: 0.7, h: 0.7, z: 3, color: C.mid, once: true },
+      { kind: "pegs", label: "wall pegs with cloaks", w: 1.2, h: 0.2, z: 5, color: "#4f5a3a", at: "hung", means: ["humble", "comfortable"] }
+    ]
+  },
+  /* the third floor: the children's chamber (on the stack: its own fire) and the guest chamber (a brazier) */
+  thchild: {
+    anchor: [
+      { id: "thchild-hearth", kind: "hearth", label: "the chamber's fireplace", at: "wall", w: 2.6, h: 0.85, z: 4, color: C.stone, glow: "#ff8a20", light: { kind: "hearth", bright: 15, dim: 30, color: "#ff8a20", at: "mouth" } },
+      { id: "child-bed-1", kind: "bed", label: "a small bed for the children", at: "wall", w: 1.2, h: 2, z: 2, color: "#c9b892", head: "wall", want: { door: "away" } }
+    ],
+    groups: [
+      { id: "child-bed-2", kind: "bed", label: "a second small bed for the children", at: "wall", w: 1.2, h: 2, z: 2, color: "#c9b892", head: "wall", want: { near: ["child-bed-1", 0.8] }, optional: true, minArea: 18 },
+      { id: "child-chest", kind: "chest", label: "a chest of the children's clothes and toys", at: "wall", w: 0.9, h: 0.55, z: 2, color: "#5e3e22", optional: true },
+      { id: "child-table", kind: "nightstand", label: "a little table with a horn book and a wooden horse", at: "wall", w: 0.7, h: 0.7, z: 2, color: C.mid, candle: true },
+      { id: "child-tub", kind: "bucket", label: "a wooden wash tub and a jug", at: "wall", w: 0.8, h: 0.8, z: 1.8, color: "#7a6a50", optional: true }
+    ],
+    storage: [],
+    fill: [
+      { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid, once: true },
+      { kind: "chest", label: "a small chest", w: 0.8, h: 0.6, z: 2, color: "#5e3e22", at: "wall", once: true },
+      { kind: "bucket", label: "a basket of mending", w: 0.7, h: 0.7, z: 2, color: "#a08a60", once: true }
+    ]
+  },
+  thguest: {
+    anchor: [
+      { id: "guest-bed", kind: "bed", label: "a guest's bed with a wool coverlet", at: "wall", w: 1.3, h: 1.9, z: 2, color: "#c9b892", head: "wall", group: "sleep", want: { door: "away" } }
+    ],
+    groups: [
+      { id: "guest-nightstand", kind: "nightstand", label: "a small table by the bed", at: "wall", w: 0.6, h: 0.6, z: 2.3, color: C.mid, group: "sleep", want: { beside: ["guest-bed", "head"] }, candle: true, optional: true },
+      { id: "guest-brazier", kind: "brazier", label: "an iron brazier of coals for warmth", at: "free", w: 0.6, h: 0.6, z: 3, color: "#2e3033", want: { far: ["guest-bed", 1] }, glow: "#ff8a20", light: { kind: "hearth", bright: 5, dim: 15, color: "#ff8a20", at: "mouth" } }
+    ],
+    storage: [
+      { id: "guest-chest", kind: "chest", label: "a chest for a guest's things", at: "wall", w: 1, h: 0.6, z: 2, color: "#5e3e22", candle: true, optional: true },
+      { id: "guest-table", kind: "desk", label: "a small writing table with a chair", at: "wall", w: 1.2, h: 0.65, z: 2.5, color: "#7a5434", chairs: 1, minArea: 18, optional: true },
+      { id: "guest-press", kind: "wardrobe", label: "a plain oak press for clothes", at: "wall", w: 1.3, h: 0.6, z: 6, color: C.dark, minArea: 18, optional: true }
+    ],
+    fill: [
+      { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid, once: true },
+      { kind: "pegs", label: "wall pegs with a cloak", w: 1, h: 0.2, z: 5, color: "#4f5a3a", at: "hung", once: true }
+    ]
+  },
+  /* the wing's and corner towers' little rooms, two squares across */
+  thwithdraw: {
+    anchor: [{ id: "withdraw-chair", kind: "chair", label: "a high-backed chair with a cushion", at: "corner", w: 0.7, h: 0.7, z: 3.5, color: "#7a4a3a" }],
+    groups: [{ id: "withdraw-table", kind: "nightstand", label: "a little table with a candle and a book", at: "wall", w: 0.6, h: 0.6, z: 2.3, color: C.mid, candle: true, optional: true }], storage: [], fill: []
+  },
+  thlady: {
+    anchor: [{ id: "lady-chest", kind: "chest", label: "a chest of linen and gowns", at: "wall", w: 1, h: 0.6, z: 2, color: "#5e3e22" }],
+    groups: [{ id: "lady-chair", kind: "chair", label: "a low cushioned chair by an embroidery basket", at: "corner", w: 0.6, h: 0.6, z: 2, color: C.mid, optional: true }], storage: [], fill: []
+  },
+  thlarder: {
+    anchor: [{ id: "larder-shelves", kind: "shelves", label: "slate shelves of cheeses, butter crocks and pies", at: "wall", w: 1.5, h: 0.45, z: 6, color: "#6a4a2e" }],
+    groups: [{ id: "larder-hams", kind: "pegs", label: "hams and strings of onions hung on hooks", at: "hung", w: 1, h: 0.2, z: 7, color: "#7a4a3a", optional: true }], storage: [], fill: []
+  },
+  thnurse: {
+    anchor: [{ id: "nurse-bed", kind: "bed", label: "the nurse's narrow bed with a plain wool blanket", at: "wall", w: 0.9, h: 1.9, z: 2, color: "#c9b892", head: "wall" }],
+    groups: [{ id: "thnurse-light", kind: "pegs", label: "a night candle in a tin sconce on the wall", at: "hung", w: 0.3, h: 0.2, z: 5, color: "#8a8a80", light: { kind: "candle", bright: 0, dim: 10, color: "#ffb95d", at: "mouth" } }, { id: "nurse-pegs", kind: "pegs", label: "a peg with the nurse's cloak", at: "hung", w: 0.7, h: 0.2, z: 5, color: "#4f5a3a", optional: true }], storage: [], fill: []
+  },
+  thpress: {
+    anchor: [{ id: "press-shelves", kind: "shelves", label: "shelves of folded linen, sheets and blankets", at: "wall", w: 1.5, h: 0.45, z: 6, color: "#6a4a2e" }],
+    groups: [{ id: "press-chest", kind: "chest", label: "a cedar chest of winter coverlets", at: "wall", w: 0.9, h: 0.5, z: 2, color: "#5e3e22", optional: true }], storage: [], fill: []
+  },
+  thmaid: {
+    anchor: [{ id: "maid-pallet", kind: "pallet", label: "the maid's straw pallet with a wool blanket", at: "wall", w: 1.9, h: 0.9, z: 0.6, color: "#c8a85a" }],
+    groups: [{ id: "thmaid-light", kind: "pegs", label: "a tallow candle in a tin sconce on the wall", at: "hung", w: 0.3, h: 0.2, z: 5, color: "#8a8a80", light: { kind: "candle", bright: 0, dim: 10, color: "#ffb95d", at: "mouth" } }, { id: "maid-chest", kind: "chest", label: "the maid's little chest", at: "corner", w: 0.7, h: 0.5, z: 2, color: "#5e3e22", optional: true }, { id: "maid-pegs", kind: "pegs", label: "a peg with an apron and a cloak", at: "hung", w: 0.7, h: 0.2, z: 5, color: "#4f5a3a", optional: true }], storage: [], fill: []
+  },
+  thstrong: {
+    anchor: [{ id: "strong-box", kind: "chest", label: "an iron strongbox, chained to a ring in the wall", at: "wall", w: 1, h: 0.6, z: 2, color: "#3a3a3c" }],
+    groups: [{ id: "strong-chest", kind: "chest", label: "an iron-bound chest of the household's plate", at: "corner", w: 0.8, h: 0.6, z: 2, color: "#5e3e22", optional: true }], storage: [], fill: []
+  },
+  thporter: {
+    anchor: [{ id: "porter-pallet", kind: "pallet", label: "the porter's straw pallet with a wool blanket", at: "wall", w: 1.9, h: 0.9, z: 0.6, color: "#c8a85a", clearOf: [["trapdoor"], 0.07] /* (never over the pit's hatch) */ }],
+    groups: [{ id: "thporter-light", kind: "pegs", label: "a tallow candle in a tin sconce on the wall", at: "hung", w: 0.3, h: 0.2, z: 5, color: "#8a8a80", light: { kind: "candle", bright: 0, dim: 10, color: "#ffb95d", at: "mouth" } }, { id: "porter-stool", kind: "stool", label: "the porter's stool", at: "corner", clearOf: [["trapdoor"], 0.07], w: 0.45, h: 0.45, z: 1.5, color: C.mid, optional: true }], storage: [], fill: []
+  },
+  /* the grand gate tower's chamber over its passage */
+  thgate: {
+    anchor: [{ id: "gate-rack", kind: "rack", label: "a rack of spears and a crossbow", at: "wall", w: 1.4, h: 0.4, z: 6, color: "#5b4129" }],
+    groups: [{ id: "gate-pallet", kind: "pallet", label: "the watchman's straw pallet with a wool blanket", at: "wall", w: 1.9, h: 0.9, z: 0.6, color: "#c8a85a" },
+      { id: "gate-bench", kind: "bench", label: "a bench for the watch", at: "wall", w: 1.4, h: 0.5, z: 1.8, color: "#8a5e38", optional: true },
+      { id: "gate-brazier", kind: "brazier", label: "an iron brazier of coals", at: "free", w: 0.7, h: 0.7, z: 3, color: "#2e3033", glow: "#ff8a20", optional: true, light: { kind: "hearth", bright: 5, dim: 15, color: "#ff8a20", at: "mouth" } }],
+    storage: [], fill: [{ kind: "barrel", label: "a barrel of water against fire", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", once: true }]
+  },
+  /* the yard's lean-tos: the stable and the byre (two, three or four stalls by means), the brewhouse, the bakehouse */
+  thstable: {
+    anchor: [{ id: "stall-1", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 1.25, h: 1.85, z: 4.5, color: "#7b5634", want: { door: "away", corner: true } }],
+    groups: [
+      { id: "stall-2", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 1.25, h: 1.85, z: 4.5, color: "#7b5634", want: { near: ["stall-1", 0.1] } },
+      { id: "stall-3", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 1.25, h: 1.85, z: 4.5, color: "#7b5634", want: { near: ["stall-2", 0.1] }, means: ["comfortable", "grand"] },
+      { id: "stall-4", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 1.25, h: 1.85, z: 4.5, color: "#7b5634", want: { near: ["stall-3", 0.1] }, means: ["grand"] }
+    ],
+    storage: [
+      { id: "groom-pallet", kind: "pallet", label: "the groom's straw pallet with a wool blanket", at: "wall", w: 1.9, h: 0.9, z: 0.6, color: "#c8a85a" },
+      { id: "stable-tack", kind: "pegs", label: "pegs hung with saddles, bridles and harness", at: "hung", w: 1.2, h: 0.2, z: 5.5, color: "#5b4129", optional: true },
+      { id: "stable-bin", kind: "bin", label: "a feed bin of oats", at: "wall", w: 1, h: 0.7, z: 3, color: "#7a5a3a", optional: true },
+      { id: "stable-hay", kind: "hay", label: "a heap of hay", at: "corner", w: 1, h: 0.9, z: 3, color: "#c8a85a", optional: true }
+    ],
+    fill: [{ kind: "bucket", label: "a water bucket", w: 0.6, h: 0.6, z: 2, color: "#7a6a50", at: "wall" }]
+  },
+  thbyre: {
+    anchor: [{ id: "byre-stall-1", kind: "stall", label: "a cow stall with straw, a tether rail and a hay rack", at: "wall", w: 1.25, h: 1.85, z: 4, color: "#7b5634", want: { door: "away", corner: true } }],
+    groups: [
+      { id: "byre-stall-2", kind: "stall", label: "a cow stall with straw, a tether rail and a hay rack", at: "wall", w: 1.25, h: 1.85, z: 4, color: "#7b5634", want: { near: ["byre-stall-1", 0.1] } },
+      { id: "byre-stall-3", kind: "stall", label: "a cow stall with straw, a tether rail and a hay rack", at: "wall", w: 1.25, h: 1.85, z: 4, color: "#7b5634", want: { near: ["byre-stall-2", 0.1] }, means: ["comfortable", "grand"] },
+      { id: "byre-stall-4", kind: "stall", label: "a cow stall with straw, a tether rail and a hay rack", at: "wall", w: 1.25, h: 1.85, z: 4, color: "#7b5634", want: { near: ["byre-stall-3", 0.1] }, means: ["grand"] }
+    ],
+    storage: [
+      { id: "byre-hay", kind: "hay", label: "a heap of hay for the cattle", at: "corner", w: 1, h: 0.9, z: 4, color: "#c8a85a", optional: true },
+      { id: "byre-bin", kind: "bin", label: "a feed bin of bran and chopped turnip", at: "wall", w: 1, h: 0.7, z: 3, color: "#7a5a3a", optional: true },
+      { id: "byre-pegs", kind: "pegs", label: "pegs with halters, a yoke and a hay fork", at: "hung", w: 1.1, h: 0.2, z: 5, color: "#5b4129", optional: true }
+    ],
+    fill: [{ kind: "bucket", label: "a milking pail and a stool", w: 0.7, h: 0.6, z: 2, color: "#7a6a50", at: "wall" }]
+  },
+  thbrew: {
+    anchor: [{ id: "brew-copper", kind: "cauldron", label: "a great copper pan of steaming wort for brewing, set in a square brick furnace with a small stoke hole", at: "wall", w: 1.3, h: 1.3, z: 3.5, color: "#8a5a30", want: { door: "away" } }],
+    groups: [{ id: "brew-tun", kind: "barrel", label: "a wide wooden mash tun", at: "wall", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", want: { near: ["brew-copper", 0.5] }, optional: true }],
+    storage: [
+      { id: "brew-casks", kind: "casks", label: "a rack of ale casks", at: "wall", w: 1.3, h: 0.8, z: 3.5, color: "#6b4a2b", optional: true },
+      { id: "brew-cooler", kind: "trough", label: "a shallow wooden cooling trough for the wort", at: "wall", w: 1.5, h: 0.65, z: 2.2, color: "#7a5a3a", optional: true }
+    ],
+    fill: [{ kind: "sack", label: "a sack of malted barley", w: 0.8, h: 0.7, z: 2, color: "#b49a6a", at: "wall" }, { kind: "bucket", label: "a ladle and a wooden bucket", w: 0.6, h: 0.6, z: 2, color: "#7a6a50", at: "wall", once: true }]
+  },
+  thbake: {
+    anchor: [{ id: "bake-oven", kind: "oven", label: "a domed stone bread oven, its fire glowing", at: "wall", w: 1.8, h: 1.4, z: 5, color: C.brick, want: { door: "away", corner: true }, glow: "#ff6a10", light: { kind: "hearth", bright: 10, dim: 20, color: "#ff8a20", at: "mouth" } }],
+    /* (out on the floor of the comfortable keep's big bakehouse, five squares each way; along a wall of the grand one's, four) */
+    groups: [{ id: "bake-table", kind: "table", label: "a floured kneading table with loaves waiting on it", at: "free", w: 1.8, h: 0.9, z: 2.5, color: "#8a5e38", surface: "round loaves of dough and a scraper", means: ["comfortable"] },
+      { id: "bake-table", kind: "table", label: "a floured kneading table with loaves waiting on it", at: "wall", w: 1.5, h: 0.7, z: 2.5, color: "#8a5e38", surface: "round loaves of dough and a scraper", means: ["grand"] }],
+    storage: [
+      { id: "bake-bin", kind: "bin", label: "an open flour bin", at: "wall", w: 1, h: 0.65, z: 3, color: "#8a6a44", optional: true },
+      { id: "bake-shelves", kind: "shelves", label: "a rack of cooling loaves", at: "wall", w: 1.3, h: 0.45, z: 6, color: "#6a4a2e", optional: true },
+      { id: "bake-faggots", kind: "woodbox", label: "a stack of faggots for the oven", at: "wall", w: 1, h: 0.6, z: 2.5, color: "#6e5034", optional: true }
+    ],
+    fill: [{ kind: "sack", label: "sacks of flour", w: 0.9, h: 0.7, z: 2, color: "#d8d0b8", at: "wall" }]
+  },
   kennels: {
     anchor: [
       { id: "pen-1", kind: "kennel", label: "a dog pen of wooden rails, straw on its floor, two hounds in it", at: "wall", w: 2, h: 1.6, z: 3, color: "#7a5a38", want: { door: "away" } }
@@ -1669,8 +1914,9 @@ function openingsOn(floor, r, s, kind) {
     return [];
   });
 }
-/* 0.7.0: an empty doorway or archway (`gap`: a crypt's) is a way in like a door */
-const doorsOf = (floor, r) => floor.openings.filter(o => (o.kind === "door" || o.kind === "gap") &&
+/* 0.7.0: an empty doorway or archway (`gap`: a crypt's) is a way in like a door; a keep's yett (an iron grille, a `portcullis` standing open
+   inside its door) too */
+const doorsOf = (floor, r) => floor.openings.filter(o => (o.kind === "door" || o.kind === "gap" || o.kind === "portcullis") &&
   (() => { const [x0, y0] = o.a, [x1, y1] = o.b; return y0 === y1 ? (y0 === r.y || y0 === r.y + r.h) && Math.min(x0, x1) >= r.x - EPS && Math.max(x0, x1) <= r.x + r.w + EPS : (x0 === r.x || x0 === r.x + r.w) && Math.min(y0, y1) >= r.y - EPS && Math.max(y0, y1) <= r.y + r.h + EPS; })());
 /** The square just inside a room at a door. */
 function doorSquare(o, r) {
@@ -1762,7 +2008,7 @@ export function illegal(floor, r, p, pieces) {
   if (kindOf(p).hung) { for (const o of floor.openings) { const [x0, y0] = o.a, [x1, y1] = o.b, ob = { x: Math.min(x0, x1) - 0.1, y: Math.min(y0, y1) - 0.1, w: Math.abs(x1 - x0) + 0.2, h: Math.abs(y1 - y0) + 0.2 }; if (hits(p, ob)) return "hung across an opening"; } return ""; }
   if (!mine && !kindOf(p).flat) return "";
   /* doors: nothing standing in the squares on either side; a rug lies flat and may */
-  for (const o of floor.openings.filter(o => o.kind === "door" || o.kind === "gap")) {
+  for (const o of floor.openings.filter(o => o.kind === "door" || o.kind === "gap" || o.kind === "portcullis")) {   /* (a keep's yett too) */
     const [x0, y0] = o.a, [x1, y1] = o.b, sq = y0 === y1 ? [{ x: Math.min(x0, x1), y: y0 - 1, w: 1, h: 1 }, { x: Math.min(x0, x1), y: y0, w: 1, h: 1 }] : [{ x: x0 - 1, y: Math.min(y0, y1), w: 1, h: 1 }, { x: x0, y: Math.min(y0, y1), w: 1, h: 1 }];
     if (mine && sq.some(s => hits(p, s))) return "in a door's square";
   }
@@ -1953,7 +2199,7 @@ function companions(step, p) {
   /* Fable review 24 (A1-2): a table's benches, one along each long side (`benches`) */
   if (step.benches) { const long = p.w >= p.h, bh = 0.45, g = 0.1;
     for (const side of [0, 1]) { const b = long ? { x: p.x + 0.1, y: side ? p.y + p.h + g : p.y - g - bh, w: p.w - 0.2, h: bh } : { x: side ? p.x + p.w + g : p.x - g - bh, y: p.y + 0.1, w: bh, h: p.h - 0.2 };
-      out.push({ id: `${p.id}-bench-${side + 1}`, kind: "bench", label: "a bench at the table", x: r3(b.x), y: r3(b.y), w: r3(b.w), h: r3(b.h), z: 1.8, color: "#7a5434", part: p.id }); } }
+      out.push({ id: `${p.id}-bench-${side + 1}`, kind: step.benchKind ?? "bench", label: "a bench at the table", x: r3(b.x), y: r3(b.y), w: r3(b.w), h: r3(b.h), z: 1.8, color: "#7a5434", part: p.id }); } }
   if (step.chairs === 1) {   /* one chair, on the side the table is used from */
     const cw = 0.55, f = p.face ?? "s", cx = p.x + p.w / 2 - cw / 2, cy = p.y + p.h / 2 - cw / 2;
     const c = f === "n" ? { x: cx, y: p.y - cw - 0.1 } : f === "s" ? { x: cx, y: p.y + p.h + 0.1 } : f === "w" ? { x: p.x - cw - 0.1, y: cy } : { x: p.x + p.w + 0.1, y: cy };

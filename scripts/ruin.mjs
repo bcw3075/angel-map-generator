@@ -74,7 +74,7 @@ function breakWalls(f, R, level, rand) {
     /* what each unit becomes: null stands, "gap", "stub" */
     const fate = us.map(() => null), free = i => i >= 0 && i < L && !used[i] && !behindMasonry(us[i]);
     if (level === "crumbling") {
-      const outer = w.kind === "outer";
+      const outer = w.kind === "outer" || w.kind === "barmkin";   /* (a keep's yard wall) */
       const breaches = outer ? Math.max(0, Math.round(L / R.breachEvery * (0.6 + rand() * 0.6))) : rand() < R.innerBreach ? 1 : 0;
       const stubs = outer ? Math.max(0, Math.round(L / R.stubEvery * (0.5 + rand()))) : rand() < R.innerStub ? 1 : 0;
       const put = (kind, n) => {
@@ -95,7 +95,7 @@ function breakWalls(f, R, level, rand) {
       put("gap", breaches); put("stub", stubs);
     } else {
       /* fallen: everything is a stub but the corners (most of the time) and a few standing stretches; some stubs are down to the footing */
-      const standShare = w.kind === "outer" ? R.stand : R.innerStand;
+      const standShare = w.kind === "outer" || w.kind === "barmkin" ? R.stand : R.innerStand;
       for (let i = 0; i < L; i++) if (free(i)) fate[i] = "stub";
       for (const end of [0, L - 1]) if (rand() < 0.7) { const n = 1 + Math.floor(rand() * 2); for (let j = 0; j < n; j++) { const i = end === 0 ? j : L - 1 - j; if (i >= 0 && i < L && fate[i]) fate[i] = null; } }
       let want = Math.round(L * standShare * (0.6 + rand() * 0.8));
@@ -114,7 +114,7 @@ function breakWalls(f, R, level, rand) {
       const [ea, eb] = [us[i].a, us[j].b].sort((p, q) => p[0] - q[0] || p[1] - q[1]);
       /* Fable review 6: a breach and a stub say what they are, as a doorway and a window hole do */
       const said = fate[i] === "gap" ? "a breach in the wall, its stones fallen to the footing" : "a low broken stretch of wall, waist high, rubble at its foot";
-      add.push({ kind: fate[i], a: ea, b: eb, broken: true, label: said, ...(w.bld != null ? { bld: w.bld } : {}), _units: us.slice(i, j + 1), _outer: w.kind === "outer" });   /* 0.8.0: a site's building */
+      add.push({ kind: fate[i], a: ea, b: eb, broken: true, label: said, ...(w.bld != null ? { bld: w.bld } : {}), _units: us.slice(i, j + 1), _outer: w.kind === "outer" || w.kind === "barmkin" });   /* 0.8.0: a site's building */
       i = j;
     }
   });

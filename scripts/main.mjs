@@ -5,7 +5,7 @@ import { testSmithy, problems, paintPrompt, PROMPT_MAX, forPainter } from "./pla
 import { framesOf, framed, paintCount } from "./frame.mjs";
 import { furnish, furnishProblems, smithyShell, houseShell, shopShell } from "./furnish.mjs";
 import { buildPlace, requestPaint } from "./writer.mjs";
-import { placeFromBrief, shellFromBrief, briefProblems, normalBrief, BUILDINGS as KINDS, SIZES, MEANS, CONDITIONS } from "./brief.mjs";
+import { placeFromBrief, shellFromBrief, footprintOf, briefProblems, normalBrief, BUILDINGS as KINDS, SIZES, MEANS, CONDITIONS } from "./brief.mjs";
 import { ENTRANCES } from "./crypt.mjs";
 import { track, trackAll, forget, local } from "./progress.mjs";
 import { requestStairs, afterStairs } from "./stairs.mjs";
@@ -161,7 +161,7 @@ async function buildDialog() {
     const spot = ss && data.stand && data.stand !== "none" ? await pickSpot(data.stand) : null;
     if (ss && data.stand === "click" && !spot) return ui.notifications.info("No spot picked: nothing built.");
     let land = null;
-    if (spot) { const shell = shellFromBrief(brief); land = await landAt(spot, shell.cols, shell.rows, calendarNow().yearFrac);
+    if (spot) { const shell = footprintOf(brief); land = await landAt(spot, shell.cols, shell.rows, calendarNow().yearFrac);
       const lp = landProblems(land, shell); if (lp.stop) throw new Error(lp.stop); for (const w of lp.warn) ui.notifications.warn(w); }
     place = placeFromBrief(brief, { land }); what = place.name;
     if (place.spot) ui.notifications.info(standWords(place));
@@ -229,7 +229,7 @@ Hooks.once("ready", () => {
     version: game.modules.get(ID).version,
     testPlace: testSmithy, problems, paintPrompt,
     /* 0.3.0: a building from a brief ({ kind, size, means, condition, seed }); `build(api.fromBrief(b))` builds it */
-    fromBrief: placeFromBrief, shellFromBrief, briefProblems, kinds: { buildings: KINDS, sizes: SIZES, means: MEANS, conditions: CONDITIONS },
+    fromBrief: placeFromBrief, shellFromBrief, footprintOf, briefProblems, kinds: { buildings: KINDS, sizes: SIZES, means: MEANS, conditions: CONDITIONS },
     /* "describe it": the GM's words read by the bridge's API worker into the form's choices (bridge 0.9.0) */
     describe: { ask: describe, pending: describePending, answer: describeAnswer, system: describeSystem, read: readAnswer },
     furnish, furnishProblems, shells: { smithy: () => smithyShell(testSmithy()), house: houseShell, shop: shopShell }, buildings: Object.fromEntries(Object.entries(BUILDINGS).map(([k, b]) => [k, b.make])),

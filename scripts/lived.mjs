@@ -15,18 +15,19 @@ export const meansOf = place => (["humble", "comfortable", "grand"].includes(pla
 
 /** The room's group, by its kit (furnish.mjs PURPOSES), else its purpose. */
 const IN = {
-  smithy: "smithy", kitchen: "kitchen living castlekitchen", bakehouse: "bakehouse", hall: "commonroom greathall castlehall hallchamber dining", parlour: "parlour solar",
-  entrance: "entrance", study: "study", bed: "bedroom masterbed lordchamber captain castlecaptain priestroom", guest: "guestroom",
-  plainbed: "servants farmhands maid children porter lodge", bunks: "bunkroom lordguard barracks barracksl garrison",
-  guard: "guardroom gateguard innergate gatenook towerguard watchroom castlewatch cellguard", arms: "armoury gatearms watchstore towerwalk gatewalkw gatewalke wtstore strongroom",
-  store: "store fortstore keepstore towerstore mealstore sackstore alestore pantry buttery cellar winecellar granary binfloor", loft: "loft dryloft", attic: "garret lumber linenstore",
-  coal: "coalcellar", stable: "stable coachhouse barn", kennels: "kennels", shop: "shop", shed: "shed", mill: "millroom stonefloor",
+  smithy: "smithy", kitchen: "kitchen living castlekitchen thkitchen", bakehouse: "bakehouse thbake", hall: "commonroom greathall castlehall hallchamber dining thhall", parlour: "parlour solar thwithdraw thlady",
+  entrance: "entrance", study: "study", bed: "bedroom masterbed lordchamber captain castlecaptain priestroom thlord", guest: "guestroom thguest",
+  plainbed: "servants farmhands maid children porter lodge thchild thnurse thmaid thporter", bunks: "bunkroom lordguard barracks barracksl garrison",
+  guard: "guardroom gateguard innergate gatenook towerguard watchroom castlewatch cellguard thgate", arms: "armoury gatearms watchstore towerwalk gatewalkw gatewalke wtstore strongroom thstrong",
+  store: "store fortstore keepstore towerstore mealstore sackstore alestore pantry buttery cellar winecellar granary binfloor thvault thwell thlarder", loft: "loft dryloft", attic: "garret lumber linenstore thpress",
+  coal: "coalcellar", stable: "stable coachhouse barn byre thstable thbyre", brew: "brewhouse thbrew", kennels: "kennels", shop: "shop", shed: "shed", mill: "millroom stonefloor",
   chapel: "chapel nave sanctuary sidechapel tombhouse", vestry: "vestry", tomb: "tomb crypthall passage", cell: "cell", winch: "winchroom winchrooml",
   top: "rooftop keeproof towertop gateplatform gateplatforml", gate: "gate"
 };
 const GROUP = new Map(Object.entries(IN).flatMap(([g, ks]) => ks.split(" ").map(k => [k, g])));
 /** Rooms with no clause on purpose: ways through and stairs (their wear is the setting sentence's), and the curtain's own stone. */
-export const EXCUSED = new Set(["corridor", "cellpassage", "stairway", "landing", "curtain", "walk", "wallstone"]);
+export const EXCUSED = new Set(["corridor", "cellpassage", "stairway", "landing", "curtain", "walk", "wallstone",
+  "lobby", "pit", "garderobe", "embrasure", "stairhead", "caphouse", "thwalk", "wallpass", "murderhole"]);   /* (and a tower house's wall-rooms and wall walk) */
 export const groupOf = r => GROUP.get(String(r?.kit ?? "").toLowerCase()) ?? GROUP.get(String(r?.purpose ?? "").toLowerCase()) ?? null;
 
 /* A sign: [the piece kinds it needs in the room (any of them; "" none), its words, one string or one a means, and where the kind alone
@@ -56,6 +57,7 @@ export const SIGNS = {
     attic: [["chest shelves crate", "finger marks in the light dust on the lids and shelves"], ["", "a path worn through the light dust on the floor"]],
     coal: [["", "coal dust trodden across the floor and black hand marks on the wall"]],
     stable: [["stall", "trodden straw and droppings in the stalls"], ["hay bales", "wisps of hay strewn on the floor"], ["trough", "a wet patch by the trough"], ["", "hoof scrapes from the door to the stalls"]],
+    brew: [["cauldron", "soot on the stones round the copper"], ["barrel casks", "wet rings and a dribble of ale by the casks"], ["", "spent grain trodden into the wet floor"]],
     kennels: [["kennel", "flattened straw and a gnawed bone in the kennels"], ["", "claw scratches on the floor"]],
     shop: [["counter", { humble: "the floor worn hollow before the counter", comfortable: "the floor worn pale before the counter", grand: "the clean-swept floor worn smooth before the counter" }], ["counter", "a few coins and a ball of twine on the counter"], ["table", "goods turned over on the tables by many hands"]],
     shed: [["bench", "wood shavings and sawdust under the workbench"], ["", "dried mud trodden in from the yard"]],
@@ -88,6 +90,7 @@ export const SIGNS = {
     attic: [["", "bird droppings and water stains on the boards"]],
     coal: [["", "damp black stains creeping over the floor"]],
     stable: [["stall", "old straw rotted to black mats in the stalls"], ["", "dead leaves blown across the floor"]],
+    brew: [["cauldron", "old ash and dead leaves under the copper"], ["", "damp stains on the floor"]],
     kennels: [["", "rotted straw and old bones in the kennels"]],
     shop: [["counter", "a broken pair of scales under the dust on the counter"], ["shelves", "gaps and rat droppings on the shelves"]],
     shed: [["", "dead leaves and rust stains on the floor"]],
@@ -139,8 +142,9 @@ export function settingOf(place) {
 export const SETTING_HEAD = "The setting, for anything small you add:";
 /** The one standing sentence about what the painter may add to a floor. `named` whether the rooms' lines carry their own signs; `tops`
     what the model says lies on which piece; `fires` the pieces with a fire. A ruin's furniture is wrecks: nothing is laid on them. Pure. */
-export function settingWords(place, { named = false, tops = [], fires = [] } = {}) {
+export function settingWords(place, { named = false, tops = [], fires = [], open = false } = {}) {
   const tier = tierOf(place), wear = conditionOf(place) === "tended" ? "wear, wax drips, smooth-worn stone" : { lived: "stains, wear, scuffs, crumbs", left: "dust, stains, cracks, litter lying flat", ruin: "stains, cracks, moss, litter lying flat" }[tier];
+  if (open) return `${SETTING_HEAD} ${settingOf(place)}. Small signs that fit it are welcome, lying flat: ${tier === "lived" ? "weather stains, a little moss and lichen in the joints, worn flags" : "stains, moss, cracks, dead leaves"}. Nothing that stands on the walk, the roofs or the walls: no pot, lamp, lantern, barrel or brazier, and no new door, window or stair.`;   /* 0.10.0: a tower's top in the open air (its drafts had pots and lamps on the leads) */
   return `${SETTING_HEAD} ${settingOf(place)}. ${named ? "Paint the signs named with the rooms; other small ones" : "Small signs"} that fit it are welcome: ${wear}${fires.length && tier === "lived" ? `, soot near ${fires.join(" and ")}` : ""}${tier === "ruin" ? "" : `, and small things lying on top of tables, benches, shelves and beds${tops.length ? ` (${tops.join("; ")})` : ""}`}. Nothing that stands on the floor or the ground, and no new, moved or missing furniture, door, window or stair.`;
 }
 /** The same for the open ground round a place (frame.mjs `surroundPrompt`). Pure. */

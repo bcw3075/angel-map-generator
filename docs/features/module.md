@@ -44,6 +44,7 @@ The build dialog's condition list is grouped "For a building" (kept, worn, aband
 The Build dialog offers the farm. Its warning that a piece list is too long for the bridge reads a site a frame at a time (each building's own prompt is what the painter gets), not the whole farm's list.
 
 The dialog offers the five new kinds, a row **A mill's power** (water or wind, shown for a mill) and a row **A temple's faith** (shown for a temple), read from the world setting `faiths` (an array of `{ id, name, look }`, not in Configure Settings; filled from Rhea's faith pages, never stored in this repo; names escaped in the dialog). The brief carries the faith's id, name and look. A notification says when a kind changes the floors asked for (a tower always has three, a temple one); a warning says when a temple's faith is no longer in the list. The last brief keeps power and faith.
+- 0.10.0: "Keep" is a building kind in the dialog; the API gains `footprintOf(brief)`, the squares a brief's map will take, which "Pick a spot" asks for before it builds.
 
 ## Checks
 - (md-1) {live} The module loads in PF2 Test with no console error on the bridge's page, Angel's and Test Player's; `api` is there; the setting shows in Configure Settings.

@@ -28,7 +28,7 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 |---|---|---|---|
 | bench | `docs/features/bench.md` | scripts/bench.mjs, tools/bench/cases.json, tools/bench/waivers.json | 10 |
 | brief | `docs/features/brief.md` | scripts/brief.mjs | 17 |
-| castle | `docs/features/castle.md` | scripts/castle.mjs, tools/review/baseline-0.9.2.json, tools/review/baseline-before-castles-h.json, tools/review/baseline.mjs, tools/review/baseline-before-castles-a.json, tools/review/baseline-before-castles-b.json, tools/review/baseline-before-castles-c.json, tools/review/baseline-before-castles-e.json, tools/review/shots.mjs, tools/review/baseline-before-castles-f.json, tools/review/sheetshots.mjs, tools/review/baseline-before-castles-g.json | 49 |
+| castle | `docs/features/castle.md` | scripts/castle.mjs, tools/review/baseline-0.10.0.json, tools/review/baseline-before-castles-h.json, tools/review/baseline.mjs, tools/review/baseline-before-castles-a.json, tools/review/baseline-before-castles-b.json, tools/review/baseline-before-castles-c.json, tools/review/baseline-before-castles-e.json, tools/review/shots.mjs, tools/review/baseline-before-castles-f.json, tools/review/sheetshots.mjs, tools/review/baseline-before-castles-g.json | 49 |
 | check | `docs/features/check.md` | scripts/check.mjs | 14 |
 | clock | `docs/features/clock.md` | scripts/clock.mjs, scripts/lighting.mjs | 8 |
 | crypt | `docs/features/crypt.md` | scripts/crypt.mjs | 9 |
@@ -39,6 +39,7 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | floors | `docs/features/floors.md` | scripts/floors.mjs | 9 |
 | frame | `docs/features/frame.md` | scripts/frame.mjs, scripts/roofsheet.mjs | 10 |
 | furnish | `docs/features/furnish.md` | scripts/furnish.mjs | 5 |
+| keep | `docs/features/keep.md` | scripts/keep.mjs | 53 |
 | lived | `docs/features/lived.md` | scripts/lived.mjs | 7 |
 | mask | `docs/features/mask.md` | scripts/mask.mjs | 14 |
 | module | `docs/features/module.md` | scripts/main.mjs, scripts/ids.mjs, module.json, tools/test/unit.mjs, tools/setup/calendar-off.js | 4 |
@@ -49,7 +50,7 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | ruin | `docs/features/ruin.md` | scripts/ruin.mjs | 8 |
 | site | `docs/features/site.md` | scripts/site.mjs | 8 |
 | spot | `docs/features/spot.md` | scripts/stand.mjs | 4 |
-| stairs | `docs/features/stairs.md` | scripts/stairs.mjs | 8 |
+| stairs | `docs/features/stairs.md` | scripts/stairs.mjs | 9 |
 | store | `docs/features/store.md` | scripts/store.mjs | 9 |
 | writer | `docs/features/writer.md` | scripts/writer.mjs | 3 |
 | yard | `docs/features/yard.md` | scripts/yard.mjs | 6 |

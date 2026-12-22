@@ -48,6 +48,7 @@ On a site's upper floor `requestPaint` takes the ground floor's finished paintin
 
 ## How it works, castles part 3, run 2
 - `buildPlace` takes `model` (else the world setting `paintModel`, `worldModel`) into the build's mode; `requestPaint` passes it to `sendAsk`. For a castle with sheet roofs it photographs the sheet's swatch at build time and keeps it on the scene's paint flag (`sheets.<id>`: the photograph, its pad, the sheet); the first frame of the first level with roofs asks the sheet first (`sheetWanted`, `requestSheet`: kind `roofsheet`, no look or repaint round, never fresh from the build), then the level's frames go on. `sheetScene` makes the "Roof sheets" scene `api.roof.sheet` asks on (paint.md).
+- **A keep's levels** (0.10.0) see the ones below them and get culling floors over every room, lean-to and gate passage, as a castle's do (castle.mjs `levelsSeen`, `cullingFloors`; keep.md, "Sight between the levels").
 
 ## Checks
 - (wr-1) {live} The button builds the scene as GM (Angel) with the photograph, 5 door leaves (the smithy's front door two), 11 windows and 4 lights (candles dim 10 ft, forge and hearth 20/40; since 0.5.0 each shown, hidden or banked by the clock, clock.md); the scene is in the "Angel's Map Generator" folder; nothing of the GM's is touched.

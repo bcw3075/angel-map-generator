@@ -16,7 +16,7 @@ export const ROLES = {
   forge: "block", rack: "block", hearth: "block", chimney: "block", shelves: "block", wardrobe: "block", tree: "block",
   bellows: "slow", stump: "slow", trough: "slow", coal: "slow", bench: "slow", grindstone: "slow", crate: "slow", barrel: "slow",
   woodbox: "slow", table: "slow", sideboard: "slow", bed: "slow", chest: "slow", washstand: "slow", counter: "slow", desk: "slow",
-  casks: "slow", woodpile: "slow", sack: "slow", wheel: "slow", seat: "slow", fence: "slow", shrub: "slow",
+  pallet: "slow", casks: "slow", woodpile: "slow", sack: "slow", wheel: "slow", seat: "slow", fence: "slow", shrub: "slow",
   /* 0.7.0: ruins and crypts */
   rubble: "slow", sarcophagus: "slow", altar: "slow", pew: "slow", statue: "block", pillar: "block", ossuary: "block",
   /* 0.8.0: a farm. A stall's sides and manger are chest high: climbed over, cover; hay piled high and a haystack block */
@@ -174,7 +174,7 @@ export function wallsInAFight(floor) {
   const grates = (floor.pieces ?? []).filter(p => p.kind === "grate").map(p => ({ id: p.id, label: p.label, at: [p.x + p.w / 2, p.y + p.h / 2] }));
   if (grates.length) out.grates = grates;
   /* (a castle's, whose every opening carries its building: a lone tower's read is as it was) */
-  const slits = (floor.openings ?? []).filter(o => o.slit && o.bld).map(o => ({ bld: o.bld, at: at(o), cover: "greater" }));
+  const slits = (floor.openings ?? []).filter(o => o.slit && o.bld && !o.inner).map(o => ({ bld: o.bld, at: at(o), cover: "greater" }));
   if (slits.length) out.slits = slits;
   return out;
 }

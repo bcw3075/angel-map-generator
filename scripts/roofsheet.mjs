@@ -17,6 +17,16 @@ export const SWATCH = { roof: { x: 2, y: 2, w: 12, h: 10 }, margin: 2, cols: 16,
     roof), the edges come from the edge bands. */
 export const BANDS = { IN: 0.15, E: 0.75, G: 0.75, R: 0.5 };
 
+/** What a roof is covered with, read from its own label (a keep says it: "of stone slabs", "of slate", "of thatch"); wooden shingles where it says nothing. */
+export const coveringOf = r => { const L = String(r.label ?? ""); return /thatch/.test(L) ? "thatch" : /slate/.test(L) ? "slate" : /stone slab/.test(L) ? "slabs" : "shingles"; };
+/** The coverings in the painter's words: what it is of, and what its slopes are made of. */
+export const COVERING = {
+  shingles: ["old wooden shingles seen from above, in courses", "shingles"],
+  slabs: ["thick grey stone slabs seen from above, laid in overlapping courses, the biggest along the eaves and smaller toward the ridge, mossy at the edges", "stone slabs"],
+  slate: ["blue-grey slates seen from above, in small even courses", "slates"],
+  thatch: ["thick straw thatch seen from above, combed down the slope from the ridge, with a stitched ridge", "thatch"]
+};
+
 /** The roofing material by the castle's means: wooden shingles at every means, today's words (no other material has been asked for). */
 export const MATERIAL = { humble: "shingles", comfortable: "shingles", grand: "shingles" };
 /** The condition look of a sheet (the castle's condition): one line of the sheet's words each. */
@@ -40,10 +50,11 @@ export const ridgeOf = r => (r.w >= r.h ? "x" : "y");
     (gable, hip, leanto or flat; a lean-to with nothing to lean on is a gable), `high` a lean-to's high side ("n", "s", "w", "e": where the
     floor's rooms stand against it, the taller wall), `along` whether the ridge runs left to right (the builder's `ridge`, else the longer side;
     a lean-to's along its high edge). Pure. */
+/* (a keep's lean-to names its own high side, `r.high`: the yard wall it leans on has no room on this floor) */
 export function roofShape(r, floor) {
   if (r.flat || r.form === "flat") return { form: "flat", high: null, along: r.w >= r.h };
   const on = (x, y) => (floor?.rooms ?? []).some(q => x > q.x && x < q.x + q.w && y > q.y && y < q.y + q.h);
-  const high = r.form === "leanto" ? ["n", "s", "w", "e"].find(sd => [0.3, 0.7].some(f => { const [x, y] = { n: [r.x + r.w * f, r.y - 0.5], s: [r.x + r.w * f, r.y + r.h + 0.5], w: [r.x - 0.5, r.y + r.h * f], e: [r.x + r.w + 0.5, r.y + r.h * f] }[sd]; return on(x, y); })) ?? null : null;
+  const high = r.form === "leanto" ? r.high ?? ["n", "s", "w", "e"].find(sd => [0.3, 0.7].some(f => { const [x, y] = { n: [r.x + r.w * f, r.y - 0.5], s: [r.x + r.w * f, r.y + r.h + 0.5], w: [r.x - 0.5, r.y + r.h * f], e: [r.x + r.w + 0.5, r.y + r.h * f] }[sd]; return on(x, y); })) ?? null : null;
   return { form: r.form === "leanto" && !high ? "gable" : r.form ?? "gable", high, along: high ? high === "n" || high === "s" : r.ridge ? r.ridge !== "y" : r.w >= r.h };
 }
 /** A pitched roof's form in the picture's own terms, "" for a flat one. Pure. */

@@ -13,7 +13,7 @@ import { FLIGHT, FLOOR_NAMES, floorsUp, doorSquares as edgeSquares, flightCut } 
 import { spillWords, worstSide } from "../../scripts/stairs.mjs";
 import { paintPrompt as paintPrompt2, ONE_OF, stairClear, stairEnd } from "../../scripts/place.mjs";
 import { SQ_FT } from "../../scripts/place.mjs";
-import { closeUp, apply, invert, compose, toSheet, placeholder, stairsPrompt, materialOf, pasteBox, pasteArea, MARGIN, END, SHEET, STEPS, spillOf, SPILL, TRIES } from "../../scripts/stairs.mjs";
+import { closeUp, apply, invert, compose, toSheet, placeholder, stairsPrompt, materialOf, pasteBox, pasteArea, MARGIN, END, SHEET, STEPS, treadTones, drawPlaceholder, spillOf, SPILL, TRIES } from "../../scripts/stairs.mjs";
 import { sunTimes, darknessAt, warmthOf, lightNow, modelLightOf, roomHasWindow, EMBERS, DAY } from "../../scripts/clock.mjs";
 import { seasonOf, SEASON_WORDS, yardPieces, seasonOfLand, groundOfLand, shrubOfLand, landProblems, dressYard, GROUND, MAX_TREES, LAND_SCHEMAS } from "../../scripts/yard.mjs";
 import { ROLES, fightOf, ring, slowSquares, slowRects, furnitureWalls, slowRegion, fightSummary, wallsInAFight, THIN, THIN_RING, TRUNK } from "../../scripts/fight.mjs";
@@ -40,7 +40,7 @@ import { askWords } from "../../scripts/writer.mjs";
 import { SHEET2, sheetOf } from "../../scripts/stairs.mjs";
 import { stubSquares } from "../../scripts/fight.mjs";
 import { CONDITIONS as BCONDS } from "../../scripts/brief.mjs";
-import { placeFromBrief, spoiled, shellFromBrief, briefProblems, wallsOf, normalBrief, BUILDINGS as BKINDS, SIZES as BSIZES, MEANS as BMEANS, ROOMS as BROOMS, HIDDEN as BHIDDEN, WORKS as BWORKS } from "../../scripts/brief.mjs";
+import { placeFromBrief, footprintOf, spoiled, shellFromBrief, briefProblems, wallsOf, normalBrief, BUILDINGS as BKINDS, SIZES as BSIZES, MEANS as BMEANS, ROOMS as BROOMS, HIDDEN as BHIDDEN, WORKS as BWORKS } from "../../scripts/brief.mjs";
 import { WAYS, MASK_MODEL, GROW, SHEET_MARGIN, clampRects, rectsOfSpots, rectsOfSheet, maskWeights, containPixels, checkWay, heldLook, lookOfHeld } from "../../scripts/mask.mjs";
 import { REPAINT_FOR, wantsRepaint, repaintKinds, fixOf, keepsFirst, afterPaint, noticePaint } from "../../scripts/paint.mjs";
 import { afterStairs } from "../../scripts/stairs.mjs";
@@ -469,7 +469,8 @@ t("br-3 rooms by purpose: zones, doors by privacy, the back door, windows on out
     for (const o of f.openings.filter(o => o.kind === "window")) {
       const r = roomsOf(o)[0], along = o.a[1] === o.b[1] ? [Math.min(o.a[0], o.b[0]) - r.x, r.w] : [Math.min(o.a[1], o.b[1]) - r.y, r.h];
       /* Fable review 4: a hallway's two-square end wall takes its window, corner or no */
-      if (!(r.purpose === "corridor" && along[1] === 2)) assert.ok(along[0] >= 1 && along[0] <= along[1] - 2, `${tag}: a window at ${o.a} sits at a corner of ${r.label}`);
+      /* (the keep: nor has a corner tower's closet, two squares a side, any other place for its slit) */
+      if (!((r.purpose === "corridor" || (p.keep && o.slit)) && along[1] === 2)) assert.ok(along[0] >= 1 && along[0] <= along[1] - 2, `${tag}: a window at ${o.a} sits at a corner of ${r.label}`);
       assert.ok(!doors.some(d => [d.a, d.b].some(p => [o.a, o.b].some(q => p[0] === q[0] && p[1] === q[1]))), `${tag}: a window at ${o.a} touches a door`);
     }
   });
@@ -743,6 +744,16 @@ t("st-7 the part of a stairs close-up laid on never covers a wall: each side sto
   /* every flight of the built buildings: the box covers the flight's squares away from walls and lies inside the close-up */
   for (const fl of [{ x: 4, y: 4, w: 1, h: 3, footFace: "s" }]) { const a = pasteArea(fl, { walls: [] }); near2(a.box.y, fl.y - END, "upright ends"); near2(a.box.x, fl.x - MARGIN, "upright sides"); }
 });
+t("st-10 the stairs' placeholder shows which way is up: every tread lighter than the last from the foot, dark at the foot of the stairwell, nothing drawn outside its rectangle", () => {
+  for (const i of [0, 1]) { const k = treadTones(i); assert.equal(k.length, STEPS);
+    for (let n = 1; n < STEPS; n++) assert.ok(k[n] > k[n - 1], `panel ${i} tread ${n}`);
+    for (const sh of [SHEET, SHEET2]) { const r = placeholder(i, sh), got = [], g = { fillRect: (x, y, w, h) => got.push([x, y, w, h]) };
+      for (const m of ["wood", "stone"]) drawPlaceholder(g, r, i, m);
+      assert.ok(got.length > 2 * STEPS);
+      for (const [x, y, w, h] of got) assert.ok(x >= r.x - 0.01 && y >= r.y - 0.01 && x + w <= r.x + r.w + 0.01 && y + h <= r.y + r.h + 0.01, `panel ${i}: inside`); } }
+  assert.ok(treadTones(1)[0] < 0.3 && treadTones(0)[0] > 0.5);
+  assert.match(stairsPrompt(), /shows which way the steps rise/);
+});
 t("st-6 a painted sheet that strays outside a placeholder is found, on the side it strays, and one that stays inside is not", () => {
   const w = SHEET.w / SPILL.k, h = SHEET.h / SPILL.k, k = 1 / SPILL.k, sent = new Uint8ClampedArray(w * h * 4).fill(120);
   const paint = (a, x0, y0, x1, y1, v) => { for (let y = Math.round(y0); y < Math.round(y1); y++) for (let x = Math.round(x0); x < Math.round(x1); x++) a.fill(v, (y * w + x) * 4, (y * w + x) * 4 + 3); return a; };
@@ -835,7 +846,7 @@ t("yd-1 every brief's yard: something by the front door, planting, nothing on a 
     const yard = g.pieces.filter(q => q.id?.startsWith("yard-")), b = { x: Math.min(...g.rooms.map(r => r.x)), y: Math.min(...g.rooms.map(r => r.y)) };
     b.w = Math.max(...g.rooms.map(r => r.x + r.w)) - b.x; b.h = Math.max(...g.rooms.map(r => r.y + r.h)) - b.y;
     /* 0.8.0: a site's yard is its main building's (a farm's farmhouse), and nothing stands in any of its buildings */
-    const boxes = p.site ? p.buildings.map(x => x.box) : [b], main = p.site ? p.buildings.find(x => x.main).kind.split(" ").pop().replace("farmhouse", "house") : kind;
+    const boxes = p.keep ? g.rooms.filter(r => r.bld && r.purpose !== "gate") : p.site ? p.buildings.map(x => x.box) : [b], main = p.site ? p.buildings.find(x => x.main).kind.split(" ").pop().replace("farmhouse", "house") : kind;
     assert.ok(yard.some(q => [BY_DOOR[main]].flat().includes(q.kind)), `${tag}: something by the front door (${main})`);
     assert.ok(yard.some(q => q.kind === "shrub"), `${tag}: planting at the edges`);
     for (const q of yard) {
@@ -876,13 +887,13 @@ t("yd-5 a yard on a spot: the land's ground, trees, edge planting and season; no
   const lands = [["fields", {}], ["woods", { trees: 13, kinds: ["beech", "oak", "birch"] }], ["old", { trees: 11, kinds: ["pine", "hemlock"] }], ["damp", { trees: 17, kinds: ["willow"] }], ["hills", { trees: 30, kinds: ["oak"], young: true }]];
   let treesSeen = 0;
   for (const kind of BUILD_KINDS) for (const size of Object.keys(BSIZES)) for (const [main, o] of lands) for (const condition of ["kept", "abandoned"]) for (let seed = 1; seed <= 3; seed++) {
-    const brief = { kind, size, means: "comfortable", condition, seed }, shell = shellFromBrief(brief), land = fakeLand(shell.cols, shell.rows, { main, ...o });
+    const brief = { kind, size, means: "comfortable", condition, seed }, shell = footprintOf(brief), land = fakeLand(shell.cols, shell.rows, { main, ...o });
     const p = placeFromBrief(brief, { land }), g = p.floors[0], tag = `${kind} ${size} ${main} ${condition} ${seed}`;
     assert.equal(p.cols, shell.cols, `${tag}: the shell's size is the place's`);
     const yard = g.pieces.filter(q => q.id?.startsWith("yard-")), trees = yard.filter(q => q.kind === "tree"), rest = yard.filter(q => q.kind !== "tree");
     const b = { x: Math.min(...g.rooms.map(r => r.x)), y: Math.min(...g.rooms.map(r => r.y)) }; b.w = Math.max(...g.rooms.map(r => r.x + r.w)) - b.x; b.h = Math.max(...g.rooms.map(r => r.y + r.h)) - b.y;
     /* 0.8.0: a site's yard is its main building's; no crown over any of its buildings, the square before each building's doors kept */
-    const boxes = p.site ? p.buildings.map(x => x.box) : [b], mk = p.site ? p.buildings.find(x => x.main).kind.split(" ").pop().replace("farmhouse", "house") : kind;
+    const boxes = p.keep ? g.rooms.filter(r => r.bld && r.purpose !== "gate") : p.site ? p.buildings.map(x => x.box) : [b], mk = p.site ? p.buildings.find(x => x.main).kind.split(" ").pop().replace("farmhouse", "house") : kind;
     if (!p.castle) assert.ok(rest.some(q => [BY_DOOR[mk]].flat().includes(q.kind)), `${tag}: something by the front door (${mk})`);   /* a castle's ward pieces: cs-2 */
     assert.ok(trees.length <= MAX_TREES, `${tag}: at most ${MAX_TREES} trees`);
     if (!o.trees) assert.equal(trees.length, 0, `${tag}: no trees where the land has none`);
@@ -1617,7 +1628,7 @@ t("bk-7 Fable review 1's rules: a temple's chancel arch, a tower's slits and ful
     }
     if (p.site) {
       /* a mill draws from its race; every other site has its well */
-      if (kind !== "mill") assert.ok(g.pieces.some(q => q.id === "yard-well"), `${tag}: a well`);
+      if (kind !== "mill") assert.ok(g.pieces.some(q => q.id === "yard-well" || (p.keep && q.kind === "wellhead")), `${tag}: a well`);   /* (a grand keep's is inside the tower, where a siege can't cut it off) */
       const well = g.pieces.find(q => q.id === "yard-well"), privy = g.pieces.find(q => q.id === "yard-privy");
       if (privy && well) assert.ok(Math.hypot(privy.x + privy.w / 2 - well.x - well.w / 2, privy.y + privy.h / 2 - well.y - well.h / 2) >= 6 - 1e-6, `${tag}: the privy well away from the well`);
     }
@@ -2102,11 +2113,11 @@ t("cs-12 (castles part 2, A) the culling floors with the taller keep: the keep a
 t("cs-13 (castles part 2, A) the fifth level touches nothing else: every other kind's places byte for byte as before (a sample of the identity sweep's baseline; the whole sweep is tools/review/baseline.mjs check), and the small fort's ward in the same places (painted building by building, all but its trough and privy: castles part 3, run 3)", () => {
   const base = JSON.parse(readFileSync(new URL("../review/baseline-before-castles-a.json", import.meta.url), "utf8"));
   /* (0.9.2: a roof names its form and every prompt its setting and signs of use, by design, so the other kinds are held to a baseline
-     written from 0.9.2; the sweep that joins the two found every place and frame the same as in 0.9.1 once `form` is left out) */
-  const now = JSON.parse(readFileSync(new URL("../review/baseline-0.9.2.json", import.meta.url), "utf8"));
+     written from 0.9.2; the sweep that joins the two found every place and frame the same as in 0.9.1 once `form` is left out; 0.10.0: from 0.10.0, which differs from it only in "a heap of hay" for "a stack of hay") */
+  const now = JSON.parse(readFileSync(new URL("../review/baseline-0.10.0.json", import.meta.url), "utf8"));
   let same = 0, wards = 0;
   /* (castles part 2, slice B: the medium and large castles are built now, so only the small fort's ward is held to the baseline) */
-  for (const b of idBriefs().filter(b => (b.kind === "castle" && b.size === "small") || (b.kind !== "castle" && b.seed === 1 && ["kept", "tended"].includes(b.condition)))) {
+  for (const b of idBriefs().filter(b => (b.kind === "castle" && b.size === "small") || (b.kind !== "castle" && b.kind !== "keep" && b.seed === 1 && ["kept", "tended"].includes(b.condition)))) {
     const k = JSON.stringify(b), o = base[k], h = idHash(b); assert.ok(o, k);
     /* (castles part 3, run 3, ledger L28-2: on a ground painted building by building the trough and the privy stand where the frames lay
        them whole; the fort painted one picture a floor keeps the ward as it was, and the framed one differs from it in those two only) */
@@ -2315,11 +2326,16 @@ t("cs-24 (castles part 2, C) the walk: no walk square under a tower or the gateh
       const inside = h ? b.box.y < l && l < b.box.y + b.box.h && t0 < b.box.x + b.box.w && t1 > b.box.x : b.box.x < l && l < b.box.x + b.box.w && t0 < b.box.y + b.box.h && t1 > b.box.y;
       assert.ok(!inside, `${tag} ${f.id}: a wall line of the curtain runs through the ${b.id}`); }
     /* the ring: each stretch of walk on the wall (not a stair's bay) touches a work at both its ends; each work two stretches */
-    const stretches = t2.rooms.filter(r => r.bld == null && r.purpose === "walk" && !/^walk-stair/.test(r.id)), joins = new Map(W.map(b => [b.id, 0]));
+    const stretches = t2.rooms.filter(r => r.bld == null && r.purpose === "walk" && !/^walk-(stair|cross)/.test(r.id)), joins = new Map(W.map(b => [b.id, 0]));
     for (const r of stretches) { const horiz = r.w > r.h, ends = horiz ? [[r.x - 1, r.y], [r.x + r.w, r.y]] : [[r.x, r.y - 1], [r.x, r.y + r.h]];
       for (const [x, y] of ends) { const b = W.find(b => inB(b.box, x, y)); assert.ok(b, `${tag}: ${r.id} ends at ${x},${y} on no tower`); joins.set(b.id, joins.get(b.id) + 1); } }
     for (const [id, n] of joins) assert.equal(n, 2, `${tag}: the ${id} joins ${n} stretches of walk`);
     assert.equal(stretches.length, W.length, `${tag}: a ring of ${W.length} stretches`);
+    /* (0.10.0, L37-3) the great castle's cross wall has its walk, its outer end (or both) open onto the curtain's */
+    const cross = t2.rooms.filter(r => /^walk-cross/.test(r.id)); assert.equal(cross.length > 0, !!p.castle.wards, `${tag}: a walk on the cross wall of a castle of two wards`);
+    for (const x of cross.length ? [Math.min(...cross.map(r => r.x)), Math.max(...cross.map(r => r.x + r.w))] : []) { const y = cross[0].y, west = x === Math.min(...cross.map(r => r.x));
+      assert.ok(t2.rooms.some(r => r.bld == null && r.purpose === "walk" && !cross.includes(r) && inB(r, west ? x - 1 : x, y)), `${tag}: the cross walk meets the curtain's`);
+      assert.ok(!t2.walls.some(w => w.a[0] === x && w.b[0] === x && Math.min(w.a[1], w.b[1]) < y + cross[0].h && Math.max(w.a[1], w.b[1]) > y), `${tag}: nothing across the cross walk's end`); }
     /* the walk crossed on foot from one stretch to every other, through the towers' rooms and the gatehouse */
     const walkRooms = t2.rooms.filter(r => (r.bld == null && r.purpose === "walk") || (W.some(b => b.id === r.bld))), seen = walkFrom(p);
     for (const r of walkRooms) assert.ok(seen.has(`top|${r.x},${r.y}`) || [...Array(r.w * r.h).keys()].some(i => seen.has(`top|${r.x + (i % r.w)},${r.y + Math.floor(i / r.w)}`)), `${tag}: ${r.label}`);
@@ -2449,9 +2465,9 @@ t("cs-28 (castles part 2, C) culling, frames and painting: every tower and the g
 });
 t("cs-29 (castles part 2, C) slice C touches nothing else: every other kind's places and the small forts byte for byte as before it (a sample of the identity sweep's baseline from before slice C; the whole sweep is tools/review/baseline.mjs check)", () => {
   const base = JSON.parse(readFileSync(new URL("../review/baseline-before-castles-c.json", import.meta.url), "utf8"));
-  const now = JSON.parse(readFileSync(new URL("../review/baseline-0.9.2.json", import.meta.url), "utf8"));   /* (0.9.2: see cs-13) */
+  const now = JSON.parse(readFileSync(new URL("../review/baseline-0.10.0.json", import.meta.url), "utf8"));   /* (0.10.0: see cs-13) */
   let same = 0, forts = 0;
-  for (const b of idBriefs().filter(b => (b.kind === "castle" && b.size === "small") || (b.kind !== "castle" && b.seed === 1 && ["kept", "tended"].includes(b.condition)))) {
+  for (const b of idBriefs().filter(b => (b.kind === "castle" && b.size === "small") || (b.kind !== "castle" && b.kind !== "keep" && b.seed === 1 && ["kept", "tended"].includes(b.condition)))) {
     const k = JSON.stringify(b), o = base[k]; assert.ok(o, k);
     /* castles part 3, run 2 changed every castle's roofs (laid from the roof sheet) and so its place and prompts, by design: a small fort's ward and culling floors still as before slice C (the run's own sweep is against baseline-before-castles-f.json) */
     /* (castles part 3, run 3: held as the one-picture fort, which places its trough and privy as before; cs-13 holds the framed fort's ward
@@ -2589,8 +2605,8 @@ t("rs-4 a resend keeps the mode; the bridge is never handed a stored or practice
    stairs' words as requestStairs composed them, BEFORE the composer (writer.mjs `askWords`, stairs.mjs `stairsWords`) was taken out of them:
    the refactor must leave every byte as it was. From now on pb-gate guards them. (Castles part 3, run 3, ledger L28-2: fort-stable's frame
    grows round its trough, so its words' positions moved: re-pinned, with a waiver in tools/bench/waivers.json. Castles part 3, run 5: the fort keep's frame takes in the ward's garden beds and water butt beside it, so its frame grew and its positions moved: re-pinned, with a waiver. 0.9.2: every case's words name the setting and its signs of use and each roof's form: all nine re-pinned, a waiver each.) */
-const PINNED = { "smithy-ground": ["7936487a2b3d74bc", "528973fb3479c65a"], "house-upper": ["15e88b5a3a0a911a", "a2ca37aa8b858f8e"], "house-stairs": ["370d2f1b71ab4f8b", null], "farm-ground": ["e691115f4893ae65", null],
-  "fort-keep": ["baeb87ad78d0cb06", "ecd79c02bd5e87ed"], "fort-stable": ["21e10004fa7c11c4", "f4c25459f4f4f3fd"], "fort-guardroom": ["5e976fb9c94b06ad", "6f4db16a49ec21ec"], "crypt": ["61a2af451bad631c", "a8f6c2432fe32836"], "inn-roof": ["09d62625579ba8aa", null] };
+const PINNED = { "smithy-ground": ["7936487a2b3d74bc", "528973fb3479c65a"], "house-upper": ["15e88b5a3a0a911a", "a2ca37aa8b858f8e"], "house-stairs": ["ab5e0ca807d224bc", null], "farm-ground": ["e691115f4893ae65", null],
+  "fort-keep": ["bb3fbae5ab8d1ad0", "0b1428457c566df7"], "fort-stable": ["44d42f47fd8044c0", "d6d308d30e1bcd4b"], "fort-guardroom": ["5e976fb9c94b06ad", "6f4db16a49ec21ec"], "crypt": ["61a2af451bad631c", "a8f6c2432fe32836"], "inn-roof": ["09d62625579ba8aa", null] };
 const benchAsks = (() => { const m = new Map(); return id => { if (!m.has(id)) { const c = CASES.find(x => x.id === id), place = benchPlace(c.brief); m.set(id, { c, place, a: caseAsk(place, c) }); } return m.get(id); }; })();
 await ta("pb-1 all nine cases resolve on today's code and compose an ask: a look exactly for the checked asks, none for the ground, a roof or a flight", async () => {
   assert.equal(CASES.length, 9); assert.equal(new Set(CASE_IDS).size, 9);
@@ -4158,11 +4174,11 @@ t("bd-1 goodsOf: what a piece's label says it holds, in the label's order, and i
     ["table", "a wooden table with four chairs", ""]]) assert.deepEqual(g(kind, label), [what, state, left], label);
   assert.equal(goodsOf({ kind: "rack", label: "a rack of finished tools: scythes, hoes and a pitchfork" }).what[0], "tool"); assert.deepEqual(goodsOf({ kind: "rack" }).what, [], "no label, no goods");
 });
-t("bd-2 every roof of every kind has a form from the known set that agrees with its flat mark; a building's own is never flat; a manor's and a grand site's hipped, a castle's gabled", () => {
+t("bd-2 every roof of every kind has a form from the known set that agrees with its flat mark; a building's own is never flat; a manor's and a grand site's hipped, a castle's gabled, a tower house's yard buildings lean-tos against its walls", () => {
   const forms = {}; let n = 0;
   for (const { p, b, tag } of BD()) for (const f of p.floors) for (const r of f.roofs ?? []) { n++; const w = `${tag} ${f.id} ${r.label}`; forms[r.form] = (forms[r.form] ?? 0) + 1;
     assert.ok(["gable", "hip", "leanto", "flat"].includes(r.form), w); assert.equal(r.form === "flat", !!r.flat, w); if (p.buildings?.some(x => x.id === r.bld)) assert.notEqual(r.form, "flat", w);
-    if (p.castle) assert.equal(r.form, r.flat ? "flat" : "gable", w); else if (p.site) assert.equal(r.form, b.means === "grand" || p.buildings.find(x => x.id === r.bld)?.type === "manor" ? "hip" : "gable", w); else assert.equal(r.form, "leanto", w);
+    if (p.castle) assert.equal(r.form, r.flat ? "flat" : "gable", w); else if (p.keep) assert.equal(r.form === "leanto", ["stable", "byre", "brewhouse", "bakehouse"].includes(r.bld), w); else if (p.site) assert.equal(r.form, b.means === "grand" || p.buildings.find(x => x.id === r.bld)?.type === "manor" ? "hip" : "gable", w); else assert.equal(r.form, "leanto", w);
     assert.equal(!roofWords(r, f), !!r.flat, w); }
   assert.ok(n > 200 && Object.keys(forms).length === 4, JSON.stringify(forms));
 });
@@ -4200,7 +4216,7 @@ t("bd-6 over the sweep no prompt passes the bridge's length, and the setting sen
   let n = 0;
   for (const { b, asks, tag } of BD()) for (const a of asks) { const w = `${tag} ${a.f.id} ${a.R?.bld ?? a.part ?? ""}`; assert.ok(a.prompt.length <= PROMPT_MAX, `${w}: ${a.prompt.length}`);
     const rock = a.part && ["rock", "earth"].includes(a.f.outside); assert.equal(a.prompt.split(SETTING_HEAD).length - 1, a.R?.roof || rock ? 0 : 1, w); if (a.R?.roof || rock) continue; n++;
-    assert.doesNotMatch(a.prompt, /may lie only|Nothing lies on top/, w); assert.ok(a.prompt.includes({ humble: "of humble means", comfortable: "of comfortable means", grand: "of rich means" }[b.means]), w); if (!a.part) assert.match(a.prompt, /Nothing that stands on the floor or the ground, and no new, moved or missing furniture, door, window or stair\./, w); }
+    assert.doesNotMatch(a.prompt, /may lie only|Nothing lies on top/, w); assert.ok(a.prompt.includes({ humble: "of humble means", comfortable: "of comfortable means", grand: "of rich means" }[b.means]), w); if (!a.part) assert.match(a.prompt, b.kind === "keep" && a.f.id === "walk" ? /Nothing that stands on the walk, the roofs or the walls: / : /Nothing that stands on the floor or the ground, and no new, moved or missing furniture, door, window or stair\./, w); }   /* (a keep's top is roofs and a walk in the open air) */
   assert.ok(n > 1500, `${n}`);
 });
 t("bd-7 the look and the count are told the same rule (small signs are no pieces, added furniture still is) and never list a room's signs as pieces; the answers' shapes as before", () => {

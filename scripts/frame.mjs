@@ -11,7 +11,7 @@ import { YARD } from "./brief.mjs";
 import { kindOf } from "./catalog.mjs";
 import { SEASON_WORDS } from "./yard.mjs";
 import { SITE_MARGIN } from "./site.mjs";
-import { sheetOfPlace, roofShape, roofWords } from "./roofsheet.mjs";
+import { sheetOfPlace, roofShape, roofWords, coveringOf, COVERING } from "./roofsheet.mjs";
 import { groundSetting, kindShort, conditionOf, meansOf } from "./lived.mjs";
 
 /** The share of the map a building's frame may cover and still be painted whole in one ask. */
@@ -315,6 +315,12 @@ const insideH = (R, x, y) => x >= R.x && x < R.x + R.w && y >= R.y && y < R.y + 
 
 const inside = (R, x, y) => x >= R.x && x <= R.x + R.w && y >= R.y && y <= R.y + R.h;
 const pt = (R, [x, y]) => [x - R.x, y - R.y];
+/** The part of wall `w` that lies on an edge of room `r`, or null. */
+function partOnEdge(w, r) {
+  const h = w.a[1] === w.b[1], c = h ? w.a[1] : w.a[0], lo = Math.min(h ? w.a[0] : w.a[1], h ? w.b[0] : w.b[1]), hi = Math.max(h ? w.a[0] : w.a[1], h ? w.b[0] : w.b[1]), e = h ? [r.y, r.y + r.h] : [r.x, r.x + r.w], s = h ? [r.x, r.x + r.w] : [r.y, r.y + r.h];
+  const a = Math.max(lo, s[0]), b = Math.min(hi, s[1]); if (!e.includes(c) || !(b > a)) return null;
+  return { ...w, a: h ? [a, c] : [c, a], b: h ? [b, c] : [c, b] };
+}
 /** A path or other rectangle clipped to the frame and moved into its squares, or null when none of it is inside. */
 function clip(R, r) {
   const x0 = Math.max(r.x, R.x), y0 = Math.max(r.y, R.y), x1 = Math.min(r.x + r.w, R.x + R.w), y1 = Math.min(r.y + r.h, R.y + R.h);
@@ -336,8 +342,10 @@ export function framed(place, floor, R) {
   if (R.bld != null) {
     /* 0.9.0 (Fable review 20, C1-1): a castle's walk over the gate is a flat stone top framed on its own; its frame keeps the wall's own
        rooms and walls round it, so the photograph shows the wall top there and not open ground */
-    const own = x => x.bld === R.bld, wallToo = x => own(x) || (R.flat && (x.zone === "wall" || (x.bld == null && x.kind && x.a))) || (R.wall && x.bld == null && (x.zone === "wall" || (x.kind && x.a)));
-    f.rooms = f.rooms.filter(wallToo); f.walls = f.walls.filter(wallToo); f.openings = f.openings.filter(own); f.lights = (f.lights ?? []).filter(own);
+    const own = x => x.bld === R.bld, wallToo = x => own(x) || (R.flat && (x.zone === "wall" || (x.bld == null && x.kind && x.a))) || (R.wall && x.bld == null && (x.zone === "wall" || (x.kind && x.a))) || (place.keep && !home && x.bld == null && (x.solid || x.kind === "barmkin"));   /* (a keep's lean-to backs onto the yard wall) */
+    /* 0.10.0: and shares its end wall with the next lean-to, which holds it: drawn in both frames (the stable and the brewhouse were photographed open to the grass) */
+    const shared = place.keep && !home ? f.walls.filter(w => w.bld != null && !own(w)).flatMap(w => f.rooms.filter(r => own(r) && !r.solid).map(r => partOnEdge(w, r)).filter(Boolean)).map(w => ({ ...w, bld: R.bld })) : [];
+    f.rooms = f.rooms.filter(wallToo); f.walls = [...f.walls.filter(wallToo), ...shared]; f.openings = f.openings.filter(own); f.lights = (f.lights ?? []).filter(own);
     /* a yard piece goes with the frame its middle is in, whoever's it is (frames never overlap, so it is painted once) */
     /* castles part 3, run 3 (ledger L28-2): in a castle an outdoor piece is drawn by the frame that owns it (`ownYard`), else by the ground */
     f.pieces = f.pieces.filter(p => R.own && outdoor(floor, p) ? !home && R.own.includes(p.id) : isYard(floor, p) || ((R.flat || R.wall) && p.bld == null) ? !home && insideH(R, p.x + p.w / 2, p.y + p.h / 2) : own(p));   /* (a roof's frame: the roof alone) */
@@ -357,6 +365,8 @@ export function framed(place, floor, R) {
   const yard = place.yard ? { ...place.yard, paths: (place.yard.paths ?? []).map(p => clip(R, p)).filter(Boolean), ...(place.yard.patches ? { patches: place.yard.patches.map(p => clip(R, p)).filter(Boolean) } : {}) } : place.yard;
   const stairs = (place.stairs ?? []).filter(s => R.bld == null || s.bld === R.bld).map(s => ({ ...s, x: s.x - R.x, y: s.y - R.y }));
   const words = B ? { kind: B.kind, site: null, buildings: [B] } : {};
+  /* (a keep's upper levels are seen over its yard: the ground goes with the view, in the map's own squares) */
+  if (place.keep && f.outside === "below") words.keepGround = JSON.parse(JSON.stringify(place.keepGround ?? place.floors[0]));
   return { place: { ...JSON.parse(JSON.stringify({ ...place, floors: [] })), cols: R.w, rows: R.h, floors: [f], yard, stairs, ...words }, floor: f };
 }
 
@@ -433,9 +443,18 @@ export function yardOnly(floor, R) {
   const ours = p => (owned && outdoor(floor, p) ? !owned.has(p.id) : out(p.x + p.w / 2, p.y + p.h / 2));
   /* 0.9.0 live (the fort painted building by building): a castle's curtain, gate passage and stair base belong to no building, so the
      ground's own painting keeps them (they were left out, and the ward painted with no wall round it) */
-  const wall = floor.rooms.some(r => r.zone === "wall" && !r.bld);
+  const wall = floor.rooms.some(r => r.zone === "wall" && !r.bld) || floor.walls.some(w => w.kind === "barmkin");   /* (or a keep's thin yard wall) */
   return { ...floor, rooms: wall ? floor.rooms.filter(r => !r.bld) : [], walls: wall ? floor.walls.filter(w => !w.bld) : [], openings: wall ? floor.openings.filter(o => !o.bld) : [], lights: [], roofs: (floor.roofs ?? []).filter(r => Array.isArray(R) && out(r.x + r.w / 2, r.y + r.h / 2)),
     pieces: floor.pieces.filter(p => isYard(floor, p) && ours(p)) };
+}
+
+/** A keep's yard wall and what stands in the yard, for the painter of the ground round its buildings: on the ground, and from a level above. */
+function keepYardWords(place, floor) {
+  const g = place.keepGround ?? place.floors[0], means = place.brief?.means, left = place.lived === false, thick = g.rooms.some(r => r.solid && !r.bld), broken = !!floor.ruin;
+  const wall = `the yard wall round it, ${means === "humble" ? "low, rough fieldstone" : means === "grand" ? "rough stone, paler than the ground" : "rough grey stone"}, seen from straight above as the narrow uneven band of stones the render shows, a row of coping stones along it${broken ? ", broken down in the gaps the render shows with its stones fanned out beside them" : ""}${thick ? ", and thicker on the gate's side, where a walk of flags runs along its top" : ""}, never wider or straighter than the render shows`;
+  const here = g.pieces.filter(p => !p.on && p.kind !== "chimney" && isYard(g, p) && !p.stair), names = [...new Set(here.filter(p => p.kind !== "shrub" && p.kind !== "tree" && p.kind !== "scree").map(p => p.label.replace(/:.*| with .*|,.*/, "")))];
+  return { left, ground: `And ${wall}${g.pieces.some(p => String(p.id).startsWith("yard-walk-stair")) && !broken ? "; a flight of stone steps climbs to that walk against the wall's inner side, solid stone from the ground up, its steps darkest at the foot and palest at the small flat landing by the wall, once and exactly where the render shows it" : ""}; the gate is the gap in it${left ? ", its leaves lying where the render shows them" : " (the game draws its leaves: paint no gate, door or boards across it, only the flags of its passage)"}. There is NO other building in this picture: where the render shows plain ground, inside or outside the wall, paint plain ground: no other walls, no roof, no floor, no shed and no foundations.`,
+    above: `Down there too, each once and exactly where the render shows it, small and a little darker with the depth: ${wall}${names.length ? `; and in the yard ${names.join(", ")}` : ""}. There is NO other building in this picture: no other walls, no rooms and no furniture. Paint nothing else where the render shows plain ground.` };
 }
 
 /** The painter's words for the surround: open ground only, in the same look and season as the building's painting. */
@@ -447,6 +466,7 @@ export function surroundPrompt(place, floor) {
     "Light: dim and even, as deep underground.",
     "Style: rich painted textures; edges are made by colour and shadow, as in a gouache or oil painting, with no drawn lines and no black ink outlines. No grid lines, no text, no labels, no border, no frame."
   ].join("\n");
+  const K = place.keep ? keepYardWords(place, floor) : null;
   /* 0.8.0: an upper floor of a site: the farmyard seen from a storey up, with the roofs of the buildings that have no floor this high */
   if (floor.outside === "below") {
     /* 0.9.0 (C1-1): a castle's walk over its gate, painted as the wall's top, not as a roof */
@@ -463,16 +483,16 @@ export function surroundPrompt(place, floor) {
       "Style: rich painted textures; edges are made by colour and shadow, as in a gouache or oil painting, with no drawn lines and no black ink outlines. No grid lines, no text, no labels, no border, no frame."
     ].join("\n");
     const roofs = (floor.roofs ?? []).map(r => `${r.label}${roofWords(r, floor) ? `, ${roofWords(r, floor)},` : ""} exactly where the render shows it${(r.below ?? 1) > 1 ? ` (${r.below} storeys down)` : ""}`);
-    const stacks = floor.pieces.filter(p => p.kind === "chimney" && p.roofStack);
+    const stacks = floor.pieces.filter(p => p.kind === "chimney" && p.roofStack), cover = roofs.length ? coveringOf(floor.roofs[0]) : "shingles";   /* (a frame's roofs are one building's) */
     return [
       "Repaint this top-down render as a finished, realistic painted fantasy battle map, seen straight from above with no perspective and no tilt.",
-      `It is the open air outside an upper floor, looking straight down a storey or two onto the yard: ${place.yard?.groundWords ?? "grass"} and dirt paths exactly where the render shows them, a little darker and softer than ground close by${roofs.length ? `, and ${roofs.join("; ")}` : ""}.`,
+      `It is the open air outside an upper floor, looking straight down a storey or two onto the yard: ${place.yard?.groundWords ?? "grass"} ${K?.left ? "grown rank, with no paths," : "and dirt paths exactly where the render shows them,"} a little darker and softer than ground close by${roofs.length ? `, and ${roofs.join("; ")}` : ""}.`,
       /* 0.8.0 live: the inn's stable roof and the miller's house roof came out as lawn: the roof is named as the main thing, filling its outline */
       /* 0.8.2: a roof's chimney, counted, where the render shows its stack */
       ...(stacks.length ? [`Chimneys: exactly ${["one", "two", "three", "four"][stacks.length - 1] ?? stacks.length}: ${stacks.map(p => `${p.label.replace(/^the /, "the top of the ")}, rising through the roof exactly where the render shows a stone stack, with its capped top and a little soot`).join("; ")}. No other chimney or stack anywhere.`] : []),
       /* 0.9.0 (Fable review 22, C3-1: the stable's shaded slope came out as turf): both slopes said as shingles */
-      ...(roofs.length ? [`${roofs.length > 1 ? "Each roof" : "The roof"} is of old wooden shingles seen from above, in courses, keeps the form named and shown in the render, and fills exactly the shape the render shows, edge to edge: every slope, the sunlit and the shaded, darker ones, is shingles from its top to its eaves, and it is never grass, ground, a garden or a floor, and no bigger or smaller than the render shows.`] : []),
-      `There is NO other building anywhere in this picture: no walls, no floor, no rooms and no furniture${stacks.length ? "" : " and no chimney"}. Paint nothing${roofs.length ? " else" : ""} where the render shows plain ground.`,
+      ...(roofs.length ? [`${roofs.length > 1 ? "Each roof" : "The roof"} is of ${COVERING[cover][0]}, keeps the form named and shown in the render, and fills exactly the shape the render shows, edge to edge: every slope, the sunlit and the shaded, darker ones, is ${COVERING[cover][1]} from its top to its eaves, and it is never grass, ground, a garden or a floor, and no bigger or smaller than the render shows.`] : []),
+      K ? K.above : `There is NO other building anywhere in this picture: no walls, no floor, no rooms and no furniture${stacks.length ? "" : " and no chimney"}. Paint nothing${roofs.length ? " else" : ""} where the render shows plain ground.`,
       "Light: soft, even daylight from straight above.",
       "Style: rich painted textures; edges are made by colour and shadow, as in a gouache or oil painting, with no drawn lines and no black ink outlines. No grid lines, no text, no labels, no border, no frame."
     ].join("\n");
@@ -483,10 +503,10 @@ export function surroundPrompt(place, floor) {
   const season = sw ? ` The season is ${sw}.` : "";
   return [
     `Repaint this top-down render of open ground${place.castle ? " round a walled fort" : ""} as a finished, realistic painted fantasy battle map, seen straight from above with no perspective and no tilt.`,
-    `It is only the ground: ${place.yard?.groundWords ?? "grass"}, with the dirt paths exactly where the render shows them${place.yard?.patches?.length ? `; inside the curtain wall the court is beaten earth, trodden hard, with cobbles before the doors and the gate passage${place.castle?.strip ? ", and a strip of short grass along one side wall" : ""} exactly where the render shows them` : ""}${outside.length ? `, and ${outside.join(", ")}, each once where the render shows it${place.castle ? " and exactly the size it shows" : ""}` : ""}.${season}`,
+    `It is only the ground: ${place.yard?.groundWords ?? "grass"}, ${K?.left ? "grown rank and long, the old paths lost under it" : "with the dirt paths exactly where the render shows them"}${place.yard?.patches?.length ? `; inside the curtain wall the court is beaten earth, trodden hard, with cobbles before the doors and the gate passage${place.castle?.strip ? ", and a strip of short grass along one side wall" : ""} exactly where the render shows them` : ""}${outside.length ? `, and ${outside.join(", ")}, each once where the render shows it${place.castle ? " and exactly the size it shows" : ""}` : ""}.${season}`,
     ...(place.castle && floor.rooms.some(r => r.zone === "wall") ? [
       `And the fort's curtain wall round the ward, ${place.castle.stone}, seen from straight above as its top: level flagstones with a crenellated parapet along its outer edge, filling exactly the grey band the render shows, never wider or narrower, with no steps on it; the gate passage through it where the render shows the gap, its floor worn flagstones (the game draws the gate's leaves: paint no gate or door); and the flight of stone steps against the wall's inner face, on its solid stone base, exactly where the render shows them.`,
-      `Inside the wall the ward is ${place.lived === false ? "rank grass and weeds over old trodden earth" : "trampled bare earth and worn, patchy grass"}, with no shrubs, bushes or trees. There is NO other building in this picture: where the render shows plain ground, inside or outside the wall, paint plain ground: no other walls, no roof, no floor, no shed, no fence and no foundations.`] : [
+      `Inside the wall the ward is ${place.lived === false ? "rank grass and weeds over old trodden earth" : "trampled bare earth and worn, patchy grass"}, with no shrubs, bushes or trees. There is NO other building in this picture: where the render shows plain ground, inside or outside the wall, paint plain ground: no other walls, no roof, no floor, no shed, no fence and no foundations.`] : K ? [K.ground] : [
     "There is NO building anywhere in this picture: no walls, no floor, no roof, no ruins, no foundations, no fence and no stones in a line. Where the render shows plain grass, paint plain grass, with only small natural changes: a few wildflowers, a worn patch, a stone or two."]),
     groundSetting(place),   /* 0.9.2: the setting script (lived.mjs), as every floor's prompt says it */
     "Light: soft, even daylight from straight above.",
@@ -601,6 +621,6 @@ function pictureFacts(place, floor, { part = null, flight = null, frame = null }
   if (part === "surround" || (place?.castle && !frame)) return { setting: "yard" };
   const rooms = roomsOf(fl, frame?.bld);
   if (!rooms.length) return { setting: "yard" };
-  if (rooms.every(r => OPEN_TOPS.has(r.purpose))) return { setting: "roof" };
+  if (rooms.every(r => OPEN_TOPS.has(r.purpose)) || (place?.keep && fl?.id === "walk")) return { setting: "roof" };   /* (0.10.0: and a keep's top, roofs and a walk in the open air round a caphouse: never voted on) */
   return { setting: "indoor", ...known(fl, rooms, frame) };
 }

@@ -38,6 +38,10 @@ Painted stairs that line up and match: each flight is painted again close up, bo
 ## How it works, castles part 3
 A spiral's Change Level is one region over every level it serves (writer.md `stairRegions`); a token on a middle level is asked once, not by two stacked regions (ledger L27-1). Untried live (u-32).
 
+## How it works, 0.10.0
+- **The placeholder shows which way is up** (st-10): the sheet's flight is drawn with its treads, each lighter than the last from the foot; the stairwell is dark at its foot. A flat rectangle gave the painter nothing to go by.
+- **A spiral** (render.mjs): wedge stones round a thick newel with even light, run out to the turret's square walls, up to a flat landing at the doorway; a dark gap where the turn passes over its foot; flags under it where no room holds it. Thin black joints on a round disc were painted as a cart wheel, and so was a full circle of spokes in a square.
+
 ## Checks
 - (st-1) {unit} Every way a flight can face (foot west, east, north, south): the foot square lands at the placeholder's left, the top step at its right, the close-up fills its panel exactly, and the way back is exact; the part laid on is the flight's squares and `MARGIN` round them, inside the close-up; a level flight with its foot to the north is refused; the sheet is 4:5.
 - (st-2) {unit} The prompt says the direction, twelve steps, the railing and the open head, and makes stray steps plain floor; stone flights get stone; every flight of a built house, smithy and shop has its close-up inside the map.
@@ -48,6 +52,8 @@ A spiral's Change Level is one region over every level it serves (writer.md `sta
 - (st-7) {unit} The part laid on never covers a wall: each side stops at a wall's near face (outer and inner thickness), a wall ending at the flight's side is cut out without shrinking the side, a wall past the margin changes nothing, the foot and head keep `END`; on every flight of 36 buildings from a brief, both floors, no point laid on lies on a wall band and the flight's middle is always laid on.
 
 - (st-8) {unit} A flight two squares wide (0.7.1, a chapel's): its close-up box is the flight and a square round it, the sheet SHEET2 (9:16, panels of 5 by 4 squares), every facing turned left to right and back exactly, the flight landing exactly on its placeholder two squares tall.
+
+- (st-10) {unit} The stairs' placeholder shows which way is up: every tread lighter than the last from the foot, dark at the foot of the stairwell, nothing drawn outside its rectangle.
 
 ## Traps
 - The painted sheet comes back at Google's own size and a little off 4:5 (928 by 1152 for a 853 by 1067 sheet in the sample): scale across and down separately before turning it back (review 2).

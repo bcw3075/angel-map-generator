@@ -55,6 +55,12 @@ Rock outside a crypt is a bedrock texture with no paths. A ruin's standing walls
 - **Stalls**: an open-fronted pen with thick, dark plank partitions on three sides, straw on the floor, a manger with hay in it and a bucket.
 - **Goods** (`goodsOf`, `drawGoods`, and meshes in `buildScene`): racks, shelves, pegs, armour stands, chests, crates, barrels, bins, casks, sacks, woodpiles, beds and tables show what their labels say, in the label's order. `state` is `full`, `old` (spoiled, rusted, dusty), `empty` or `wreck`; `left` is how many an empty one still holds ("a few cracked, mouldered straps still hanging").
 
+## How it works, 0.10.0
+- **Coverings** (`coverTex`): a pitched roof is drawn as shingles, slate, stone slabs or thatch by its label (roofsheet.mjs `coveringOf`), each slope one even tone with no ramp from eave to ridge. Low rails and lean-tos cast a soft shade under their eaves.
+- **Pieces drawn as what they are**: a domed bread oven with its mouth and hearthstone, a copper pan in a square brick furnace, straw pallets with a blanket, loose hay (square bales only where the label says "bale"), flat chest lids with straps and a hasp, firewood, coal, an anvil, urns, a muck heap, a kale yard, rope tethers.
+- **A portcullis's and a yett's slot** lie above the floor's own finish; they were laid under it and never seen, castles' too.
+- What is drawn only for a keep (solid masonry, `pathSheet`, `solidRun`, the yard below) is in keep.md.
+
 ## Checks
 - (rn-4) {unit} The render test photographs every floor of a house with a cellar and two upper floors and of a smithy with an upper floor and a cellar with no page error; looked at: the stairs rise, the stairwell is a dark hole with its railing, the upper floor shows the yard below and the smithy's roof, the cellar is surrounded by earth.
 - (rn-1) {unit} The render test makes a picture of the test building at 1280 x 1024 with no page error; looked at: doors as empty doorways with a threshold (0.3.1; the front pair one doorway), windows with frame and pane, every piece reads as what it is, no long shadows.

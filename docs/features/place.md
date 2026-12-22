@@ -67,6 +67,9 @@ A **parapet** (a tower's roof, floors.md) is 3.5 ft in `WALL_H`, so `foundryWall
 - An upper floor's line on the lower roofs in its picture names each one's form (`roofWords`, frame.md).
 - The longest prompt of a sweep of 2,132 is 7,987 characters (7,799 before), against the bridge's 8,000; 231 are short (202 before). Seeds 2 to 8 of the medium and large briefs (11,091 more prompts) stay under it too; the longest is always a great defiled crypt's.
 
+## How it works, 0.10.0
+- A keep's walls are worded by `keepWallWords`; `forPainter` leaves out a pit's hatch and rope, which are in the vault overhead (`pitHatch`); a window through a thick wall counts once. "Shingled" is said only of shingles (keep.md, kp-45).
+
 ## Checks
 - (pl-13) {unit} The medium comfortable house's upper-floor prompt says its landing archway is an open gap from above, with no stone, sill or beam drawn across it.
 - (pl-12) {unit} The medium comfortable house's top-floor prompt says its maid's pegs hang flat against the wall, and no line says it twice.

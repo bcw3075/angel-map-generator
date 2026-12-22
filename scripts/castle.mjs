@@ -373,8 +373,8 @@ export function castleShell(brief, { buildOne, words }) {
   u.rooms.push(solid("curtain-s-up", { x: X0, y: yi1, w: X1 - X0, h: T }, topWords), ...landings);
   u.walls.push(...sides(outer, "curtain"), ...sides(inner, "curtain", others(u)), ...landings.flatMap(landing => sides(landing, "edge", [], [{ o: "h", l: yi1, t0: landing.x, t1: landing.x + 7 }])));
   /* castles part 4, slice G: the great castle's cross wall from the west curtain to the east at the mid-wall towers' band (on their far
-     side, so their doors open into the outer ward), as thick as the curtain and solid stone on the ground and the storey above, no walk on
-     it; in its middle on the main gate's line the inner gate, an arch two squares wide, its two leaves at its outer face, open to the inner
+     side, so their doors open into the outer ward), as thick as the curtain and solid stone on the ground and the storey above, a walk along
+     its top (0.10.0, ledger L37-3); in its middle on the main gate's line the inner gate, an arch two squares wide, its two leaves at its outer face, open to the inner
      ward at its inner face (open when the main gate is open, shut otherwise) */
   /* castles part 4, slice H (Fable, ledger L37-1: a gate through a defended wall has a tower over it): at comfortable and grand means the
      inner gate is a gate tower (`IG`) straddling the cross wall on the main gate's line, standing proud into the outer ward (the cross
@@ -385,7 +385,7 @@ export function castleShell(brief, { buildOne, words }) {
     if (gw < 2) throw new Error(`The inner gate tower has no room for its guard room (${gw} squares); try another layout number.`);
     return { x: mirror ? gx - gw : gx - 1, y: cy, w: gw + 3, h: T + 3 }; })() : null;
   if (W2) { const cW = { x: xi0, y: cy, w: (IG ? IG.x : gx) - xi0, h: T }, cE = { x: IG ? IG.x + IG.w : gx + 2, y: cy, w: xi1 - (IG ? IG.x + IG.w : gx + 2), h: T }, cAll = { x: xi0, y: cy, w: Wi, h: T };
-    const crossWords = `the top of the cross wall seen from above: a ${ww} wall ten feet thick and twenty feet high, parting the inner ward from the outer, with no walk on it`;
+    const crossWords = `the top of the cross wall seen from above: a ${ww} wall ten feet thick and twenty feet high, parting the inner ward from the outer, a flagged walk along its top behind a parapet`;
     const ends = R2 => [{ o: "v", l: xi0, t0: cy, t1: cy + T }, { o: "v", l: xi1, t0: cy, t1: cy + T }, ...(IG ? [{ o: "v", l: IG.x, t0: cy, t1: cy + T }, { o: "v", l: IG.x + IG.w, t0: cy, t1: cy + T }] : [])].filter(e => e.l === R2.x || e.l === R2.x + R2.w);
     g.rooms.push(solid("cross-w", cW, crossWords), solid("cross-e", cE, crossWords));
     g.walls.push(...sides(cW, "curtain", others(g), ends(cW)), ...sides(cE, "curtain", others(g), ends(cE)));
@@ -400,7 +400,13 @@ export function castleShell(brief, { buildOne, words }) {
      walls stand: the keep's parapet); the bay at the stair's head joins it */
   const walk = (id, R) => ({ id, purpose: "walk", zone: "wall", label: `the wall walk: ${ww} flags ten feet wide, a crenellated parapet along its outer edge, an open drop into the ward on its inner edge`, ...R, floor: "stone" });
   t.rooms.push(...ring.map(s2 => walk(`walk-${s2.id}`, s2.R)), walk("walk-s", { x: X0, y: yi1, w: X1 - X0, h: T }), ...bays);
-  t.walls.push(...sides(outer, "parapet"), ...sides(inner, "edge", others(t), bays.map(bay => ({ o: "h", l: yi1, t0: bay.x, t1: bay.x + 4 }))), ...bays.flatMap(bay => sides(bay, "edge", [], [{ o: "h", l: yi1, t0: bay.x, t1: bay.x + 4 }])));
+  t.walls.push(...sides(outer, "parapet"), ...sides(inner, "edge", others(t), [...bays.map(bay => ({ o: "h", l: yi1, t0: bay.x, t1: bay.x + 4 })), ...(W2 ? [xi0, xi1].map(l => ({ o: "v", l, t0: cy, t1: cy + T })) : [])]), ...bays.flatMap(bay => sides(bay, "edge", [], [{ o: "h", l: yi1, t0: bay.x, t1: bay.x + 4 }])));
+  /* the cross wall's walk (0.10.0, ledger L37-3), open to the curtain's at both ends: a parapet toward the outer ward, a drop on the inner
+     side; it stops at the inner gate tower's roof, and at humble runs on over the arch */
+  if (W2) for (const [i, R2] of (IG ? [{ x: xi0, w: IG.x - xi0 }, { x: IG.x + IG.w, w: xi1 - IG.x - IG.w }] : [{ x: xi0, w: Wi }]).entries()) {
+    t.rooms.push({ ...walk(`walk-cross${i ? "-2" : ""}`, { x: R2.x, y: cy, w: R2.w, h: T }), label: `the walk on the cross wall: ${ww} flags ten feet wide, a crenellated parapet toward the outer ward, an open drop into the inner ward on its other edge` });
+    t.walls.push({ a: [R2.x, cy], b: [R2.x + R2.w, cy], kind: "edge" }, { a: [R2.x, cy + T], b: [R2.x + R2.w, cy + T], kind: "parapet" });
+    if (IG) { const l = i ? R2.x : R2.x + R2.w; t.walls.push({ a: [l, cy], b: [l, cy + T], kind: "edge" }); } }
   /* castles part 2 (slice C): the curtain cut where each tower and the gatehouse stand (its stone and faces on the ground and the storey
      above, its walk, parapet and edge on top: no walk square under a tower), then each work built, furnished alone and set in */
   if (big) {
@@ -912,7 +918,7 @@ function dressWard(place, { g, I, G, boxes, doors, reserved, big, size }) {
           spots.sort((a, b) => a.s - b.s);
           const sp = spots.find(q => { const r = { x: q.x, y: q.y, w: 0.6, h: 0.6 }; return gapOf(r, P) >= 0.3 && gapOf(r, P) <= 2 && offCbl([r]) && fitsW(r, null, 0.3); });
           if (sp) { const { u, v, part, ...rest } = blk, out = { id: "yard-ward-woodpile~block", ...rest, x: sp.x, y: sp.y }; g.pieces.push(out); added.push(out); } } } }
-    if (!dead) lay("butt", [{ u: 0, v: 0, w: 0.7, h: 0.7, kind: "barrel", z: 2.5, color: "#6b5034", label: L("a water butt at the kitchen's corner, catching the rain off the roof", "a water butt at the kitchen's corner, its staves green with moss", "") }],
+    if (!dead) lay("butt", [{ u: 0, v: 0, w: 0.7, h: 0.7, kind: "barrel", z: 2.5, color: "#6b5034", label: L(`a water butt at the ${big ? "kitchen" : "keep"}'s corner, catching the rain off the roof`, `a water butt at the ${big ? "kitchen" : "keep"}'s corner, its staves green with moss`, "") }],
       sidesAll(kitchen.box), { near: kd, gap: 0.1 });
   }
   if (!big) return added;
@@ -1075,6 +1081,17 @@ function dressBig(place, Lay, { g, I, G, boxes, doors, reserved, kept, worn }) {
     doesn't block sight. Returns [{ bld, x, y, w, h, elev }] in squares, up to the castle's highest level (a floor at the top level's own height hides a storey under the walk's feet). */
 export function cullingFloors(place) {
   const top = Math.max(...place.floors.map(f => f.elev ?? 0)), out = [];
+  /* 0.10.0: a keep is culled room by room at every level's own height (a Z-shaped tower's box holds open yard), its lean-tos under their
+     roofs and its yard gate under the walk */
+  if (place.keep) {
+    for (const b of place.buildings) { const own = place.floors.filter(f => b.floors.includes(f.id));
+      if (b.type !== "keep") { for (let e = 10; e <= Math.min(Math.max(...own.map(f => f.elev ?? 0)) + 10, top); e += 10) out.push({ bld: b.id, ...b.box, elev: e }); continue; }
+      /* (each level's floor, and the roof where the next one up is smaller, lies over the rooms of the level below) */
+      const up = [...own].sort((a, c) => (a.elev ?? 0) - (c.elev ?? 0));
+      for (const [i, f] of up.entries()) if (i) for (const r of up[i - 1].rooms.filter(r => r.bld === b.id && r.purpose !== "stairhead")) out.push({ bld: b.id, x: r.x, y: r.y, w: r.w, h: r.h, elev: f.elev }); }
+    for (const r of place.floors[0].rooms.filter(r => r.purpose === "gate" && r.bld == null)) if (top >= 10) out.push({ bld: "gate", x: r.x, y: r.y, w: r.w, h: r.h, elev: 10 });
+    return out;
+  }
   for (const b of place.buildings ?? []) {
     const own = place.floors.filter(f => b.floors.includes(f.id)), hi = Math.max(...own.map(f => f.elev ?? 0));
     /* (castles part 2, slice C: the gatehouse's platform is an open top too) */

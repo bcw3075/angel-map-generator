@@ -54,6 +54,7 @@ The asks a draft can be: a whole floor (no `part`), the ground round the frames 
 | A lone building's whole floor, its ground frame, its upper floor's frame (`up`) | `indoor`, walls and floor when both are known; `roof` when every room is an open top (a guard tower's roof) |
 | A site's building frame (a farm's house, barn, shed) | `indoor`, walls and floor of that building's rooms when known |
 | A castle building's frame (keep, hall, chapel, stable...) | `indoor`, walls stone, floor of its rooms when known; the keep's open roof `roof` |
+| A keep's top (0.10.0: its roofs, the walk round them and the caphouse) | `roof`, never voted on |
 | A wall tower's or gatehouse's frame (`R.wall`), a tower set's shared frame (`R.set`) | its own rooms, solid stone left out: `indoor` (the store, guardroom, fighting room on the walk), walls stone; its open top `roof`; a gatehouse whose level is only its fighting platform `roof` |
 | A view with no building room in it | `yard` |
 

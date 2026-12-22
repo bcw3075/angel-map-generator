@@ -85,7 +85,7 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
   /* 0.9.0 (the levels sight test, design doc "Levels"): on a castle each level sees every level below it, so the walk sees the ward; what is
      under a roof is hidden from it by the culling floors below */
   const levels = many ? floors.map((f, i) => ({ _id: ids[f.id], name: f.name ?? f.id, elevation: { bottom: f.elev ?? 0, top: (f.elev ?? 0) + (f.height ?? 10) }, sort: i * 1000,
-    ...(place.castle && levelsSeen(floors, i).length ? { visibility: { levels: levelsSeen(floors, i).map(g => ids[g.id]) } } : {}) })) : null;   /* (castles part 2: never the cells) */
+    ...((place.castle || place.keep) && levelsSeen(floors, i).length ? { visibility: { levels: levelsSeen(floors, i).map(g => ids[g.id]) } } : {}) })) : null;   /* (castles part 2: never the cells) */
   const ground = place.floors[0];
   const scene = await Scene.create({ name: place.name, folder: (await sceneFolder()).id, navigation: false,
     width: place.cols * PX, height: place.rows * PX, padding: 0.1,
@@ -125,7 +125,7 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
       behaviors: [{ name: "Always dark", type: "adjustDarknessLevel", system: { mode: OVERRIDE, modifier: 1 } }], flags: { [ID]: { gen: f.id, part: "underground" } } }));
     /* 0.9.0: a castle's culling floors (castle.mjs `cullingFloors`): a token under a building's floor or roof is hidden from a view above it;
        sight isn't blocked (with sight on, the floor under a viewer's own feet blocked every view down, 2026-12-18) */
-    const culls = place.castle ? cullingFloors(place).map(c => ({ name: `Floor over the ${c.bld} at ${c.elev} ft`, color: "#5a5048", visibility: 0,
+    const culls = place.castle || place.keep ? cullingFloors(place).map(c => ({ name: `Floor over the ${c.bld} at ${c.elev} ft`, color: "#5a5048", visibility: 0,
       elevation: { bottom: c.elev, top: c.elev + 10 },
       shapes: [{ type: "rectangle", x: d.sceneX + c.x * PX, y: d.sceneY + c.y * PX, width: c.w * PX, height: c.h * PX, rotation: 0, hole: false }],
       behaviors: [{ name: "Hides what is beneath", type: "defineSurface", system: { placement: "bottom", culling: true, sight: false, light: false, sound: false, move: true, occlusion: true, exposure: false } }],

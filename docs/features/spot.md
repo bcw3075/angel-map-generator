@@ -16,7 +16,7 @@ Where it stands: a building tied to a spot on a Survey Sheet, its yard matched t
 
 ## How it works
 - `stand.mjs` (Foundry): `surveySheet()` (Survey Sheet's API when it is on, has `readLand`, `worldPoint`, `partyPoint` and a `landSchema` in yard.mjs `LAND_SCHEMAS`), `STANDS`, `pickSpot(choice)` (the party's point, or one left click on the canvas of a sheet or the World Map; a right click or two minutes cancel; refuses before waiting when the scene shown isn't one), `landAt(spot, cols, rows)` and `standWords(place)` (the GM's line).
-- main.mjs `buildDialog`: the "Where it stands" select (kept between builds), then `pickSpot`, `shellFromBrief` for the size, `landAt`, yard.mjs `landProblems` (stop or warn), and `placeFromBrief(brief, { land })`.
+- main.mjs `buildDialog`: the "Where it stands" select (kept between builds), then `pickSpot`, `footprintOf` (brief.mjs) for the size, `landAt`, yard.mjs `landProblems` (stop or warn), and `placeFromBrief(brief, { land })`.
 - What the read does to the place is yard.mjs (yard.md): `place.spot` = { x, y, from, latitude, elev, ground, slope, water } (world miles and feet), `place.yard.ground`, `groundWords` and `season`. The clock reads the spot's `y` (clock.md `momentFor`); the writer keeps a season already set.
 
 ## Checks

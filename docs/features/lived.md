@@ -22,6 +22,9 @@ The setting script as words: what a place's kind, means and condition say about 
 - With no standing sentence: a roof's own frame, the roof sheet (nothing lies on a roof, and the sheet is shared by every castle of its look) and the solid rock round an underground floor.
 - The draft painter's facts carry the same script as `kind`, `means` and `condition` (draft.md).
 
+## How it works, 0.10.0
+- `settingWords` takes `open` for a level under the sky (a keep's top): "roofs and a walk in the open air" instead of an indoor setting.
+
 ## Checks
 - (bd-4) {unit} Over the sweep every clause in a prompt is this file's own for that room's group and the place's condition; no abandoned or ruined place says a lived-in sign, and none of its own signs has a fresh, polished or lit word.
 - (bd-5) {unit} Every room of a lived-in place has a clause but the excused ones, every kit has a group, and the same room says the same words twice.

@@ -5,7 +5,7 @@
    checked, each flight gets a close-up pass (Rhea, 2026-12-11, 12:08 AM, on the sample: "It's better"):
    - a sheet of two close-ups is cut from the two paintings, the floor below on top and the floor above under it, each five squares by
      three round the flight, turned so the flight runs left to right with its foot at the left; the flight's own squares are covered by a
-     flat striped placeholder;
+     plain drawing of its steps, light where they are high (a placeholder, never the finished stairs);
    - the bridge's painter repaints the sheet (one ask on the scene's paint flag, `stairs` naming the flight), told the direction: rising to
      the right below, falling into shadow to the left above, the railing round three sides and the head open;
    - the two painted close-ups go back on exactly the squares they came from, with soft edges, and each level shows the new picture.
@@ -136,6 +136,26 @@ export function toSheet(cu, s, i, sh = SHEET) {
 /** The flight's rectangle on the sheet for panel `i`: always one square in from the panel's left and top, three by one. */
 export const placeholder = (i, sh = SHEET) => ({ x: sh.sq, y: i * (sh.panelH + sh.gap) + sh.sq, w: 3 * sh.sq, h: sh.wide * sh.sq });
 
+/** 0.10.0 (Fable on the nine 0.9.2 drafts: both flights came back as a row of loose planks, no way up): the placeholder shows the way itself,
+    because a painter that keeps to the picture can only paint what is there. `i` 0: seen from the floor below, each tread lighter than
+    the last from the foot (left) to the top (right); 1: down the open stairwell, dark at the foot and lit at the top step. How light each
+    of the STEPS treads is, foot first, as a share of the material's own colour. Pure. */
+export const treadTones = i => Array.from({ length: STEPS }, (_, k) => { const t = k / (STEPS - 1); return i ? 0.16 + 0.84 * t * t : 0.55 + 0.7 * t; });
+const TREAD = { wood: [138, 100, 64], stone: [138, 134, 126] };
+const toned = (material, k) => `rgb(${TREAD[material].map(c => Math.min(255, Math.round(c * k))).join(",")})`;
+/** Draws panel `i`'s placeholder in `r`: the treads, each with its lit nosing and the shadow it throws on the tread below, then the two side
+    stringers, or the railing round the stairwell's three closed sides (the top end stays open). All of it inside `r`. */
+export function drawPlaceholder(g, r, i, material = "wood") {
+  const w = r.w / STEPS, edge = r.h * 0.06, fill = (c, x, y, W, H) => { g.fillStyle = c; g.fillRect(x, y, W, H); };
+  treadTones(i).forEach((k, n) => { const x = r.x + n * w;
+    fill(toned(material, k), x, r.y, w, r.h);
+    if (n) fill(toned(material, k * 0.35), x - w * 0.16, r.y, w * 0.16, r.h);   /* the shadow on the tread below */
+    fill(toned(material, k * 1.25), x, r.y, w * 0.12, r.h); });   /* the worn nosing: each tread's front edge faces the foot */
+  const side = i ? toned(material, 0.8) : toned(material, 0.42);
+  fill(side, r.x, r.y, r.w, edge); fill(side, r.x, r.y + r.h - edge, r.w, edge);
+  if (i) fill(side, r.x, r.y, edge, r.h);
+}
+
 /** What the flight is made of, from its stairs piece's words: "stone" or "wood". */
 export const materialOf = piece => /stone/i.test(piece?.label ?? "") ? "stone" : "wood";
 
@@ -144,7 +164,7 @@ export function stairsPrompt({ material = "wood", lowerName = "the floor below",
   const st = material === "stone" ? "stone" : "wooden", rail = material === "stone" ? "an iron railing with plain bars and a wooden handrail" : "a wooden railing with turned balusters and a handrail";
   return [
     "This picture is a sheet of two close-ups, one above the other, cut from one painted top-down fantasy battle map of a building (soft painted light, no ink outlines). The white strip between them stays plain white.",
-    `In each close-up the flat brown striped rectangle is only a placeholder for a ${st} staircase. Repaint each placeholder as a properly painted ${st} staircase in exactly the same painted style, colours and light as the floor around it. The staircase fills exactly the placeholder's rectangle: its edges run straight and parallel to the rectangle's, no bigger and no smaller. Everything outside the two rectangles stays as it is, every plank, stone, wall and piece, except that any other steps, stair rail or hole outside the rectangles is a mistake and becomes plain floor matching the floor beside it.`,
+    `In each close-up the plain flight of ${STEPS} steps drawn without any texture is only a placeholder for a ${st} staircase: it shows which way the steps rise and how light each one is. Repaint each placeholder as a properly painted ${st} staircase in exactly the same painted style, colours and light as the floor around it. The staircase fills exactly the placeholder's rectangle: its edges run straight and parallel to the rectangle's, no bigger and no smaller. Everything outside the two rectangles stays as it is, every plank, stone, wall and piece, except that any other steps, stair rail or hole outside the rectangles is a mistake and becomes plain floor matching the floor beside it.`,
     `Top close-up, ${lowerName}: the staircase seen from straight above, standing on this floor. It rises from left to right: the left end is its foot, the lowest step, at floor level; the right end is its top step, the highest, nearest the viewer. Exactly ${STEPS} steps of equal size, each a flat tread seen from above (never upright planks, a bench or a ladder), each step's front edge a clear dark shadow line with a lighter worn nosing, the steps getting lighter toward the right as they rise toward the light. Straight side stringers along the top and bottom edges. A soft shadow on the floor along the bottom side.`,
     `Bottom close-up, ${upperName}: the very same staircase seen from the floor above, looking down into its open stairwell. The right end is the top, where you step off onto this floor: it stays open, with no railing. From there the same ${STEPS} steps go down to the left into deepening shadow, darker toward the left. ${rail[0].toUpperCase() + rail.slice(1)} runs along the top edge, the bottom edge and the left end of the opening, standing just inside the rectangle. Same ${material} and same steps as the top close-up, so the two clearly read as one staircase.${hatch ? " This opening is a hatch in a flat stone roof: its heavy wooden trapdoor stands thrown open, lying flat on the flags just beyond the opening's bottom edge, iron-banded, so the way down reads at a glance." : ""}`,
     /* 0.8.2 (u-22): a sheet asked again after a try strayed says the walls' line more firmly (0.8.1 live: the tower's outer stone painted a
@@ -193,17 +213,14 @@ export async function requestStairs(scene, flightId, { size = "1K", queue = null
   if (!lower || !upper) throw new Error(`The ${flightId} stairs join a floor this scene doesn't have.`);
   const cu = closeUp(flight), sh = sheetOf(flight), c = document.createElement("canvas"); c.width = sh.w; c.height = sh.h;
   const g = c.getContext("2d"); g.fillStyle = "#ffffff"; g.fillRect(0, 0, sh.w, sh.h); g.imageSmoothingQuality = "high";
-  const pics = [];
+  const pics = [], piece = lower.pieces.find(p => p.stair === flight.id && p.kind === "stairs");
   for (const [i, fl] of [[0, lower], [1, upper]]) {
     /* 0.9.0 (cheaper painting): a benchmark's sheet is cut from the floors' paintings as they were before any stairs were laid on them,
        as the build's own sheet was, so its first sample is the build's stored one */
     const src = (bench && plain(st.floors?.[fl.id]?.painted)) || shown(scene, fl.id), img = await load(src), s = img.width / place.cols; pics.push({ floor: fl.id, src, s });
     g.save(); g.beginPath(); g.rect(0, i * (sh.panelH + sh.gap), sh.w, sh.panelH); g.clip();
     g.setTransform(...toSheet(cu, s, i, sh)); g.drawImage(img, 0, 0); g.restore();
-    /* the placeholder: flat, striped across the run, darker for the stairwell */
-    const r = placeholder(i, sh); g.fillStyle = i ? "#6a4a2e" : "#8a6440"; g.fillRect(r.x, r.y, r.w, r.h);
-    g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = 2;
-    for (let k = 1; k < STEPS; k++) { const x = r.x + (k * r.w) / STEPS; g.beginPath(); g.moveTo(x, r.y); g.lineTo(x, r.y + r.h); g.stroke(); }
+    drawPlaceholder(g, placeholder(i, sh), i, materialOf(piece));
   }
   const sheet = await upload(await blobOf(c), `${scene.id}-${flight.id}-sheet-${Date.now()}.jpg`);
   const seq = Date.now();
