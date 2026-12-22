@@ -41,6 +41,9 @@ The painting store and practice mode: a painting already paid for is reused at n
 - A third mode, `draft` (draft.md), rides the chain as practice does (`modeOf` `draft`, `modeFields` `draftMode`; practice wins; only a chain's first ask reads `paintMode`). `keyOf` takes `draft` (the round as a string, "" when none was seen): the mode slot becomes `draft:<round>`, and with `draft` null it is "paid" or "practice" as before, so every key made before is the same. `storeName(key, "draft")` is `store-draft-<key>.json`; `storeGet`, `storePut` (an entry's `draft`), `answerLeftover` and the API's store take the kind from `storeKind`. `recordDone` stores a draft only when painted by its key's round (`draftStorable`), never a stand-in, and counts no draft in `paintStats`; the tally gains `draft` and `standIn`.
 - 0.9.3 (voting, draft.md): an ask that wants a vote (`draftVote`) has `:vote1` after the round in its key's mode slot; every other key is as before. Its sidecar keeps `votes` or `unvoted`; only a voted one, or one with no empty floor to vote on, is stored (`draftStorable`). The tally counts `voted` and `unvoted`.
 
+## How it works, 0.11.1
+- 0.11.1: `sendAsk` is where an ask is let through or refused (`mayAsk`), given its page (`page`) and written with the queue's change. `stale`, `freshAnswer`, `busyWith`, `mine` and `still` live here, so every kind of ask reads the same test. `recordDone` marks what it counted, in the tally's own write.
+
 ## Checks
 - (rs-8) {unit} A painter model chosen for an ask: the keys pinned before slice C unchanged while none is chosen; a chosen one another key (not a masked fix's); `askKey` reads it from `paintModel`, never from the answer's `model`; it rides `modeOf`, `modeFields`, `retryArgs` (a roof sheet's too) and `requestPaint`; `pending` sends it as `model` on a plain ask and the mask's own model on a masked one; "" is the bridge's own.
 - (rs-9) {live} With `paintModel` set to gemini-nano-banana-3, a paid ask reaches the bridge with `model` and comes back painted by that model (the answer's `model`); with it "", the bridge's own.
@@ -56,9 +59,7 @@ The painting store and practice mode: a painting already paid for is reused at n
 - The asking page writes a store or practice ask and answers it itself: the answer waits for the next turn, so the caller's own next write (a floor taken off the queue, the floor's picture) lands first, and the two writes stay separate updates, so `noticePaint` sees the ask done.
 
 ## Open items
-- A painting that came back while its GM's page was away (`checkLeftovers`) is checked but not counted or stored: counting it on load would count it again at every load.
 - A fresh build's "since" compares the entry's `at` with the build's `rev`, both from this page's clock: two GM pages with clocks far apart could take an older roof as this build's (not seen; only one GM page builds).
 - Practice stairs: the "painting" of a flight's close-up sheet is the sheet itself, so the striped placeholder is laid on the floors where the steps go.
 - Sidecars are never cleaned up; a painting deleted by hand only makes its sidecar a miss.
-- Two pages signed in as the same GM user would both count and store a painting (review A3).
 - A sidecar is trusted by its key, version and folder only: someone able to upload into the world folder could point one at another picture there (review A10).

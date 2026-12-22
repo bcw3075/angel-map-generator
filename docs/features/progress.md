@@ -28,6 +28,8 @@ The progress panel: a card at the top of each GM page for every map being built,
 - While the roof sheet is painted the card says "Google is painting the roof sheet: one plain shingled roof, from which every roof of the castle is laid at no cost"; the done words add "N roofs laid from the roof sheet at no cost." The tally adds the sheet asks and the roofs laid (store.md).
 - 0.9.3 (voting): a waiting draft that wants a vote says three paintings, then a vote; the done words say it was voted, or why it is one painting.
 
+- 0.11.1: a refusal for the hourly limit shows as waiting, not failed; a repaint that failed shows the first painting as kept, with the reason; a painting that couldn't be put on the map says so.
+
 ## Checks
 - (pg-1) {unit} The stages follow the paint flag: waiting round 1 and 2, done without a check (inside and past 10 minutes), before 0.1.1, failed, and the done words.
 - (pg-2) {live} A build with Paint ticked from the real button: the panel shows the build, then the painting with its bar and time, then the check (and the repaint and its check when the check asks for one), then the finished words for about 20 seconds, then goes. Looked at on the GM's page, the panel not covering the notices or the scene controls.

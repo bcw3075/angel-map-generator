@@ -42,6 +42,9 @@ A spiral's Change Level is one region over every level it serves (writer.md `sta
 - **The placeholder shows which way is up** (st-10): the sheet's flight is drawn with its treads, each lighter than the last from the foot; the stairwell is dark at its foot. A flat rectangle gave the painter nothing to go by.
 - **A spiral** (render.mjs): wedge stones round a thick newel with even light, run out to the turret's square walls, up to a flat landing at the doorway; a dark gap where the turn passes over its foot; flags under it where no room holds it. Thin black joints on a round disc were painted as a cart wheel, and so was a full circle of spokes in a square.
 
+## How it works, 0.11.1
+- 0.11.1: a sheet that can't be laid is tried once more, then the photograph's stairs mark the squares; when even that fails the flag is marked (`placed: []`, `layFailed`) and the GM told, so no load tries it again. A floor whose level was deleted is passed over. The notice about stairs still outside their squares names "Paint fresh", since a plain rebuild takes the same tries from the store.
+
 ## Checks
 - (st-1) {unit} Every way a flight can face (foot west, east, north, south): the foot square lands at the placeholder's left, the top step at its right, the close-up fills its panel exactly, and the way back is exact; the part laid on is the flight's squares and `MARGIN` round them, inside the close-up; a level flight with its foot to the north is refused; the sheet is 4:5.
 - (st-2) {unit} The prompt says the direction, twelve steps, the railing and the open head, and makes stray steps plain floor; stone flights get stone; every flight of a built house, smithy and shop has its close-up inside the map.

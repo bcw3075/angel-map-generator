@@ -53,6 +53,9 @@ On a site's upper floor `requestPaint` takes the ground floor's finished paintin
 ## How it works, 0.11.0
 - **A trapdoor over a room with no door** (keep.md, the pit prison): a piece with `over: { floor, room }` gets one Change Level region of one square, under its middle, on its own level and the one named (`stairRegions`).
 
+## How it works, 0.11.1
+- 0.11.1: `levelOf` gives no level for a floor whose own level was deleted (it gave the scene's first, so another floor's picture was replaced); such a floor isn't painted. The build's queue is written with its first ask.
+
 ## Checks
 - (wr-1) {live} The button builds the scene as GM (Angel) with the photograph, 5 door leaves (the smithy's front door two), 11 windows and 4 lights (candles dim 10 ft, forge and hearth 20/40; since 0.5.0 each shown, hidden or banked by the clock, clock.md); the scene is in the "Angel's Map Generator" folder; nothing of the GM's is touched.
 - (wr-2) {live} {player} As Test Player on the built scene (pulled there): vision stops at walls and shut doors, sees through windows, and the lights show.
