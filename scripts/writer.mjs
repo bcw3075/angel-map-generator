@@ -190,6 +190,13 @@ export function stairRegions(place, ids, at) {
       elevation: { bottom: elev(st.lower), top: top(st.upper), topInclusive: false }, shapes: shape(st),
       behaviors: [{ name: "Take the stairs", type: "changeLevel", system: {} }], visibility: 0, flags: { [ID]: { gen: st.id } } });
   }
+  /* 0.11.0: a trapdoor over a room with no door (a keep's pit prison): one square on both levels, or no token gets in or out */
+  for (const f of place.floors) for (const p of f.pieces.filter(q => q.over && fl(q.over.floor))) {
+    const lo = p.over.floor, sq = { x: Math.floor(p.x + p.w / 2), y: Math.floor(p.y + p.h / 2), w: 1, h: 1 };
+    out.push({ name: `Trapdoor: ${p.over.room} and ${name(f.id)}`, color: "#c9a14a", levels: [ids[lo], ids[f.id]],
+      elevation: { bottom: elev(lo), top: top(f.id), topInclusive: false }, shapes: shape(sq),
+      behaviors: [{ name: "Climb the ladder", type: "changeLevel", system: {} }], visibility: 0, flags: { [ID]: { gen: p.id } } });
+  }
   for (const L of spirals.values()) {
     const served = [...new Set(L.flatMap(s => [s.lower, s.upper]))].sort((a, b) => elev(a) - elev(b)), lo = served[0], hi = served[served.length - 1];
     out.push({ name: `Spiral stair: ${served.map(name).join(", ")}`, color: "#c9a14a", levels: served.map(id => ids[id]),

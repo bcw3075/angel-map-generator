@@ -63,6 +63,7 @@ Rock outside a crypt is a bedrock texture with no paths. A ruin's standing walls
 
 ## How it works, 0.11.0
 - `landing` on a flight says how many of its squares lie flat; the rest climb. A chimney marked `solid` is a stack below its first fire: no flue drawn. `lead` is the gutter between twin roofs. Great broken beams lie over a ruin's drifts of stone.
+- **A ladder** (`ladder`) is two rails and round rungs as real timbers, leaning from its foot: the gaps show the floor and the shadow. The hatch far overhead shows its square of light alone, no rope.
 
 ## Checks
 - (rn-4) {unit} The render test photographs every floor of a house with a cellar and two upper floors and of a smithy with an upper floor and a cellar with no page error; looked at: the stairs rise, the stairwell is a dark hole with its railing, the upper floor shows the yard below and the smithy's roof, the cellar is surrounded by earth.

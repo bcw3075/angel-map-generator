@@ -13,6 +13,7 @@ Keeps: a lone stone tower in its small walled yard, its own kind of place beside
 - **By means** (design): humble a plain rectangle (rough fieldstone, thatch, its door on the first floor up an outside timber stair); comfortable an L, a wing on one corner (cut stone, slab roofs); grand a Z, a tower on each of two opposite corners (dressed stone, slate).
 - **Kept, worn, abandoned, crumbling, fallen**: a ruin is its own kept twin with the years taken off it, so its rooms, yard and wrecks lie where the whole keep had them.
 - **Medium is a great tower** (0.11.0): one square block about seventy feet a side with walls ten feet thick, standing free in its yard, a spine wall across every floor. Large still builds the small tower house of its means; the palace keep is next.
+- **No room without a way in the picture shows** (Rhea, 2026-12-22, on the painted tower house: "There is a room completely blocked in with no way of accessing it"; of the ladder and the working trapdoor: "that's an awesome idea"): the pit prison stays a pit under a trapdoor, with a ladder standing in it on the ground floor and a Change Level square under the trapdoor on both levels (`over` on the trapdoor, `stairRegions`). The rope is gone.
 - **Choices made while planning the great tower, open to the owner**: chimney stacks stand tall outside the walls; a humble one is an old tower half shut up (one stair, one floor of lumber, no forebuilding); a second spiral joins the guard hall, the withdrawing chamber and the bower; the tower's door and the great spiral share a corner; the kitchen stands beside the hall while the bakehouse and brewhouse are in the yard; the spirals' heads are drawn without a roof; no gallery, moat or two-storey hall.
 
 ## How it works
@@ -21,7 +22,7 @@ Keeps: a lone stone tower in its small walled yard, its own kind of place beside
 - **The yard**: the yard wall (`barmkin`), its gate, on the gate side a walk with its steps when the means allow, and the lean-tos against the wall (stable, byre, bakehouse, brewhouse). Each lean-to is its own building with its own frame; an end wall shared with the next one is drawn in both frames (frame.mjs `partOnEdge`).
 - **The photograph** (render.mjs, only for a keep): solid masonry with cut stone on top, a thin rough yard wall, the yard seen from the levels above (`yardBelow`), one trodden track for all the paths (`pathSheet`; `keepPaths` lays each door's own near-shortest way to the gate, joining where ways run together), the flags and battlements of the yard wall's walk in every picture that shows it, battlements on the parapet, roofs in their own covering (`coverTex`), a pit prison darker than the rooms beside it, small windows shown as a pane in its frame at the wall's outer face.
 - **Sight between the levels** (writer.mjs, castle.mjs `cullingFloors`): as a castle's, each level sees those below it, and every room, lean-to and gate passage is hidden from above by a culling floor, so from the walk the yard's tokens show and the rooms' don't.
-- **The words**: `keepWallWords` (place.mjs) for the walls and `keepYardWords` (frame.mjs) for the yard. A window through the thick wall is two openings and is said once. The pit's hatch is in the vault overhead, so its floor's painter is told of neither hatch nor rope. A roof's covering comes from its label (roofsheet.mjs `coveringOf`).
+- **The words**: `keepWallWords` (place.mjs) for the walls and `keepYardWords` (frame.mjs) for the yard. A window through the thick wall is two openings and is said once. The pit's hatch is in the vault overhead, so its floor's painter is not told of it; the ladder up to it is told and shown. A roof's covering comes from its label (roofsheet.mjs `coveringOf`).
 
 ## How it works: the great tower (greattower.mjs)
 `keepShell` hands a medium brief to `greatTowerShell`; the yard, the walls, the paths, the dressing and the ruin are the tower house's own code. Every number in a plan is a square in the tower's own frame.
@@ -99,6 +100,8 @@ Keeps: a lone stone tower in its small walled yard, its own kind of place beside
 - (gt-11) {unit} The layout number moves the gate, the lean-tos and the way the tower faces: eight layouts, eight different places.
 - (gt-12) {unit} Its privy chutes all come down one face, and nothing is kept or trodden at their foot; its hay rick stands three squares off the muck.
 - (gt-13) {unit} (Fable's second look) the entry stair's treads run its whole length but one square, no privy stands over another, every bedroom kept warm has a fire or a brazier, the yard has its own well, and the hay rick stands off the brewhouse and the bakehouse.
+- (kp-54) {unit} (Rhea, 2026-12-22) Every room is one a token can get into; a pit prison has its ladder, shown to the painter, and one Change Level square under its trapdoor on both levels, free of furniture.
+- (kp-63) {live} {player} As Test Player: from the porter's closet down through the trapdoor into the pit, and up again.
 - (gt-60) {live} A great tower built as Angel by the button: every level, both spirals, the entry stair and the walls where the model has them; as Test Player, in by the entry stair and up to the walk.
 - (kp-60) {live} A tower house built as Angel by the button: five levels, the spiral one Change Level region over all of them, the walls, slits and doors where the model has them; one painted.
 - (kp-61) {live} {player} As Test Player: in at the gate and the tower's door, up the spiral to the walk, stopped by the walls and the parapet, seeing over the parapet into the yard.
@@ -116,5 +119,4 @@ Keeps: a lone stone tower in its small walled yard, its own kind of place beside
 - The whole third floor's words are within 100 characters of the bridge's 8,000 at comfortable: shorten something before adding a sentence (kp-31).
 
 ## Open items
-- The pit prison has no way in for a token: its hatch is in the vault overhead, so the GM moves a prisoner in or out by hand.
 - The palace keep (large) is not built. The great tower has no moat, no two-storey hall with a wall gallery and no altar recess.

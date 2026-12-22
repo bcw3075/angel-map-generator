@@ -409,8 +409,8 @@ function drawKeepTop(p, g, W, H, n, r, extra) {
     const m = 7, broken = /hanging|rotted|remains/.test(L); for (let i = 0; i < m; i++) long ? rect((W * i) / m, 0, W / m - 2, H, shade(col, 0.75 + 0.15 * (i % 3))) : rect(0, (H * i) / m, W, H / m - 2, shade(col, 0.75 + 0.15 * (i % 3)));
     long ? rect(0, H * 0.44, W, H * 0.12, shade(col, 0.4)) : rect(W * 0.44, 0, W * 0.12, H, shade(col, 0.4)); if (broken) disc(W * 0.7, H * 0.25, n * 0.13, "#1c140c"); else for (const [u, v] of [[0.25, 0.22], [0.7, 0.78]]) { disc(W * u, H * v, n * 0.09, "#e8dcc4"); disc(W * u + n * 0.08, H * v - n * 0.03, n * 0.045, "#b04a30"); }
     return true; }
-  if (p.kind === "trapdoor" && p.entry) { /* the hatch far up in the vault: its square of light on the floor, the rope's end in it */
-    rect(0, 0, W, H, "#8a7a5c"); rect(W * 0.12, H * 0.12, W * 0.76, H * 0.76, "#b8a67e"); if (!/open to the sky/.test(L)) { g.strokeStyle = "#5a4426"; g.lineWidth = n * 0.05; for (const q of [0.2, 0.13, 0.06]) { g.beginPath(); g.arc(W * 0.55, H * 0.52, n * q, 0, Math.PI * 1.9); g.stroke(); } } return true; }
+  if (p.kind === "trapdoor" && p.entry) { /* the hatch far up in the vault: its square of light on the floor (the ladder stands in it) */
+    rect(0, 0, W, H, "#8a7a5c"); rect(W * 0.12, H * 0.12, W * 0.76, H * 0.76, "#b8a67e"); return true; }
   if (sh === "trough" && /\bdry\b/.test(L)) { rect(0, 0, W, H, shade(col, 0.7)); rect(n * 0.12, n * 0.12, W - n * 0.24, H - n * 0.24, "#4e4a43"); line(W * 0.4, 0, W * 0.47, H * 0.55, "#2a2826", n * 0.03); line(W * 0.47, H * 0.55, W * 0.42, H, "#2a2826", n * 0.03);
     for (let i = 0; i < 14; i++) disc(n * 0.2 + r() * (W - n * 0.4), n * 0.2 + r() * (H - n * 0.4), n * 0.05, r() > 0.5 ? "#7a5a2e" : "#5e4a28"); return true; }
   if (sh === "garden" && /kale/.test(L) && !/weed|overgrown/.test(L)) { /* three dug beds with trodden earth between them: big ruffled kale, rows of leeks, onions */
@@ -1150,6 +1150,12 @@ export function buildScene(place, floor, doc = globalThis.document) {
       const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; const m = new T.Mesh(new T.PlaneGeometry(w, d), mat("#ffffff", { map: tx, transparent: true, alphaTest: 0.35 })); m.rotation.x = -Math.PI / 2;
       if (fallen === "leaf" || fallen === "cart") m.rotation.z = (rng(hashOf(p.id ?? p.label))() - 0.5) * (fallen === "leaf" ? 0.12 : 0.08);
       m.position.set(x, base + 0.3, z); m.castShadow = m.receiveShadow = true; scene.add(m); continue; }
+    if (k.shape === "ladder") { /* two rails and their rungs as real timbers, rising from the foot: the gaps show the floor and its shadow */
+      const alongX = p.w >= p.h, L = alongX ? w : d, A = alongX ? d : w, wood = mat(p.color ?? "#a9783f"), pale = mat(shade(p.color ?? "#a9783f", 1.25)), G = new T.Group(), tilt = Math.atan2(p.z, L), len = Math.hypot(L, p.z), n = Math.max(4, Math.round(L / 0.95));
+      for (const s of [-1, 1]) G.add(box(len, 0.35, 0.38, wood, 0, 0, s * (A / 2 - 0.25)));
+      for (let i = 0; i < n; i++) G.add(box(0.32, 0.3, A - 0.3, pale, -len / 2 + (len * (i + 0.5)) / n, 0.08, 0));
+      G.rotation.z = tilt; const H = new T.Group(); H.add(G); H.rotation.y = { w: 0, e: Math.PI, s: Math.PI / 2, n: -Math.PI / 2 }[p.face] ?? (alongX ? 0 : Math.PI / 2);   /* (its head away from its face: the foot) */ H.position.set(x, base + p.z / 2 + 0.2, z); scene.add(H); continue;
+    }
     if (k.shape === "stairs") {
       /* builder detail, slice 1: a tread every ten inches or so of run rising away from the foot (p.face), each top a little lighter than the
          one below with a dark nosing shadow at its riser, closed stringers both sides, the head's square (a flight three squares long, or `p.landing` squares of a longer one) a plain

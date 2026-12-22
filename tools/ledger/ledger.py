@@ -76,7 +76,7 @@ def problems(R, X, F):
     out, ids = [], set()
     kinds = set(R['kinds']); rule_ids = {r['id'] for r in R['rules']}
     critic = open(os.path.join(ROOT, 'tools/critic/critic.mjs')).read()
-    units = open(os.path.join(ROOT, 'tools/test/unit.mjs')).read()
+    units = ''.join(open(os.path.join(ROOT, 'tools/test', f)).read() for f in ('unit.mjs', 'keep.mjs'))
     for n, o in F:
         miss = FIELDS - set(o)
         if miss: out.append(f'findings.jsonl line {n}: missing {sorted(miss)}')
@@ -94,7 +94,7 @@ def problems(R, X, F):
         if r.get('kind') not in kinds: out.append(f'rules.json {r["id"]}: kind unknown')
         c = r.get('check', {})
         if c.get('by') == 'critic' and not re.search(r'\b' + re.escape(c.get('id', '?')) + r':', critic): out.append(f'rules.json {r["id"]}: critic check {c.get("id")} not in critic.mjs')
-        if c.get('by') == 'unit' and f't("{c.get("id")} ' not in units: out.append(f'rules.json {r["id"]}: unit test {c.get("id")} not in unit.mjs')
+        if c.get('by') == 'unit' and f't("{c.get("id")} ' not in units: out.append(f'rules.json {r["id"]}: unit test {c.get("id")} not in unit.mjs or keep.mjs')
         if c.get('by') not in ('critic', 'unit', 'eye'): out.append(f'rules.json {r["id"]}: check.by must be critic, unit or eye')
         for t in r.get('taught', []):
             if t not in ids and not re.fullmatch(r'F\d+', t): out.append(f'rules.json {r["id"]}: taught by "{t}", not a finding')

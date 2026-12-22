@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { placeFromBrief, briefProblems } from "../../scripts/brief.mjs";
 import { furnishProblems } from "../../scripts/furnish.mjs";
-import { problems, openingSquares, useZones, paintPrompt, forPainter, PROMPT_MAX } from "../../scripts/place.mjs";
+import { problems, openingSquares, useZones, paintPrompt, forPainter, PROMPT_MAX, standing } from "../../scripts/place.mjs";
 import { framesOf, framed, surroundPrompt, yardOnly, draftFacts, yardOwners, layOf, layAlpha } from "../../scripts/frame.mjs";
 import { cullingFloors } from "../../scripts/castle.mjs";
 import { foundryWalls } from "../../scripts/place.mjs";
@@ -15,6 +15,7 @@ import { wallsInAFight } from "../../scripts/fight.mjs";
 import { voteFacts } from "../../scripts/vote.mjs";
 import { kindOf } from "../../scripts/catalog.mjs";
 import { doorSquaresOut, standsUp } from "../../scripts/keep.mjs";
+import { stairRegions } from "../../scripts/writer.mjs";
 
 const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null;
 let n = 0; const fails = [];
@@ -514,6 +515,28 @@ t("kp-51 (the first painted tower house) every building's own painting is laid w
     for (const r of boxes) for (let x = r.x + 0.05; x < r.x + r.w; x += 0.45) for (let y = r.y + 0.05; y < r.y + r.h; y += 0.45) Rs.forEach((R, i) => { const a = layAlpha(Ls[i], x, y), mine = R.bld === r.bld;
       if (!mine) assert.equal(a, 0, `${tag(b)} ${f.id}: the ${R.bld}'s painting over ${r.id ?? r.bld} at ${x.toFixed(2)},${y.toFixed(2)}`);
       else assert.ok(a > 0.75, `${tag(b)} ${f.id}: the ${R.bld}'s own painting only ${a.toFixed(2)} at ${x.toFixed(2)},${y.toFixed(2)}`); }); } });
+});
+
+t("kp-54 (Rhea, 2026-12-22: \"There is a room completely blocked in with no way of accessing it\") every room is one a token can get into: a pit prison has its ladder in the picture, told to the painter, and a Change Level square on both levels under its trapdoor, free of furniture", () => {
+  each(["kept", "worn", "abandoned"], (p, b) => { const g = ground(p), pit = g.rooms.find(r => r.purpose === "pit"), at = tag(b);
+    const regs = stairRegions(p, Object.fromEntries(p.floors.map(f => [f.id, f.id])), { x: 0, y: 0, px: 1 });
+    /* any room no door, gap or stair opens on must stand under a trapdoor */
+    for (const f of p.floors) for (const r of f.rooms.filter(r => !r.solid && !r.open && !r.bld?.startsWith("yard"))) {
+      const on = o => [o.a, o.b].every(([x, y]) => x >= r.x - 0.01 && x <= r.x + r.w + 0.01 && y >= r.y - 0.01 && y <= r.y + r.h + 0.01);
+      const way = f.openings.some(o => ["door", "gap", "portcullis"].includes(o.kind) && on(o)) || regs.some(q => q.levels.includes(f.id) && q.shapes[0].x >= r.x - 0.01 && q.shapes[0].x < r.x + r.w && q.shapes[0].y >= r.y - 0.01 && q.shapes[0].y < r.y + r.h);
+      const open = f.rooms.some(q => q !== r && !q.solid && q.purpose === r.purpose && hits(q, { x: r.x - 0.1, y: r.y - 0.1, w: r.w + 0.2, h: r.h + 0.2 }));   /* (one space cut in rectangles) */
+      assert.ok(way || open, `${at} ${f.id}: ${r.label} has no way in`); }
+    assert.equal(!!pit, b.means !== "humble", `${at}: a pit under every wing`);
+    if (!pit) return assert.equal(regs.some(q => /^Trapdoor/.test(q.name)), false, at);
+    const L = g.pieces.find(q => q.id === "tower-pit-ladder"), R = regs.filter(q => /^Trapdoor/.test(q.name)); assert.ok(L && roomOf(g, ...mid(L)) === pit, `${at}: the ladder`);
+    assert.ok(forPainter(g).pieces.includes(L), `${at}: the painter sees it`); assert.ok(standing(forPainter(g)).includes(L), `${at}: the painting is checked for it`); assert.equal(R.length, 1, at); assert.deepEqual(R[0].levels, ["ground", "upper"], at);
+    const s = R[0].shapes[0], sq = { x: s.x, y: s.y, w: 1, h: 1 }, u = up(p, "upper"); assert.ok(roomOf(g, s.x + 0.5, s.y + 0.5) === pit, `${at}: its foot in the pit`); assert.equal(roomOf(u, s.x + 0.5, s.y + 0.5).kit, "thporter", at);
+    for (const q of u.pieces) if (q.id !== "tower-pit-trap" && !kindOf(q).hung && !kindOf(q).walk) assert.ok(!hits(q, { x: sq.x + 0.1, y: sq.y + 0.1, w: 0.8, h: 0.8 }), `${at}: ${q.id} stands on the trapdoor's square`);
+    assert.ok(!hits(L, g.pieces.find(q => q.id === "tower-pit-straw")), `${at}: clear of the straw`);
+    for (const q of regs) if (q !== R[0]) { const z = q.shapes[0]; assert.ok(!hits({ x: z.x, y: z.y, w: z.width, h: z.height }, sq), `${at}: one question a square`); }
+    /* its head under the hatch, its foot (its face) away from it */
+    const h = g.pieces.find(q => q.id === "tower-pit-hatch"), [lx, ly] = mid(L), [hx, hy] = mid(h), to = { n: ly - hy, s: hy - ly, w: lx - hx, e: hx - lx }[L.face]; assert.ok(to < 0.01, `${at}: the ladder leans to the hatch (${L.face} ${to.toFixed(2)})`); });
+  each(["crumbling", "fallen"], (p, b) => { assert.ok(!stairRegions(p, Object.fromEntries(p.floors.map(f => [f.id, f.id])), { x: 0, y: 0, px: 1 }).some(q => /^Trapdoor/.test(q.name)) && !ground(p).pieces.some(q => q.kind === "ladder"), `${tag(b)}: a ruin's pit lies open`); });
 });
 
 t("kp-53 (the second painted tower house) no bare ground shows between the paintings: just outside a building's walls, corners and the yard wall's foot too, some building's painting is laid", () => {

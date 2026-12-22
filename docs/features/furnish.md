@@ -81,6 +81,7 @@ The five kinds' purposes: **stable** (stalls, hay and a carriage or cart down th
 
 ## How it works, 0.11.0
 - The great tower's own rooms are recipes whose names begin with `gt` (store, cellar, barracks, guard hall, solar, bower, chapel and the rest); its shell places the fires, tables and beds by the ids in them.
+- The catalogue has a `ladder` (flat, walked over: a token stands on it to climb).
 
 ## Checks
 - (fu-1) {unit} Each of the three shells furnished with layout numbers 1 to 12: no problems, nothing missed or left out, every room crossable to every door and piece, every room's whole list there, every light on its fixture, unique ids, every kind in the catalogue; the same number gives the same layout.

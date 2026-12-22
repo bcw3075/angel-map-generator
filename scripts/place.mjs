@@ -214,7 +214,7 @@ const hits = (a, b) => overlap(a, b) > EPS * EPS && Math.min(a.x + a.w, b.x + b.
 /** The room a point is in, or undefined. */
 export const roomAt = (floor, x, y) => floor.rooms.find(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
 /** Pieces that stand on the floor and take up room (not rugs, things hung on a wall, or things sitting on another piece). */
-export const standing = floor => floor.pieces.filter(p => { const k = kindOf(p); return !k.flat && !k.hung && !p.on; });
+export const standing = floor => floor.pieces.filter(p => { const k = kindOf(p); return (!k.flat || p.kind === "ladder") && !k.hung && !p.on; });   /* (0.11.0: a ladder is walked over but must be in the painting: it is the only way in) */
 
 /** The clear floor a piece's use needs, as rectangles in squares (the catalogue's `use` and `clear`, on the piece's `face`). */
 export function useZones(p) {

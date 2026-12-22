@@ -952,6 +952,20 @@
    "taught": [
     "O40-1"
    ]
+  },
+  {
+   "id": "R-way-in-shown",
+   "kind": "K1",
+   "says": "Every room shows on its own floor's picture how one gets in (a door, a gap, a stair, a ladder), and a token can take that way.",
+   "check": {
+    "by": "unit",
+    "id": "kp-54"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "taught": [
+    "O55-1"
+   ]
   }
  ]
 }

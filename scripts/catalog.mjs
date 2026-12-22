@@ -94,6 +94,8 @@ export const KINDS = {
   /* 0.8.0 (Fable review 1): a mill's upright shaft and its sack traps */
   shaft:     { tall: true,  shape: "pillar", round: true, plural: "shafts" },
   trapdoor:  { tall: false, flat: true, walk: true, shape: "rug", plural: "trapdoors" },
+  /* 0.11.0: a ladder let down through a hatch (its foot is climbed onto, never bumped into) */
+  ladder:    { tall: false, flat: true, walk: true, shape: "ladder", plural: "ladders" },
   axle:      { tall: false, shape: "barstock", plural: "axles" },
   privy:     { tall: true,  shape: "privy",    outside: true, plural: "privies" },
   /* Fable review 2: a farm's beasts beyond the barn: hens in a coop, pigs in a sty */

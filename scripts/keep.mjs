@@ -311,12 +311,15 @@ export function keepShell(brief, { words }) {
       /* the hatch over the pit, and the pit's own hatch seen from below */
       const pit = L.rooms.find(r => r.purpose === "pit");
       /* (a ruin's floors above are gone: the pit lies open, its rope rotted, and stays as it is through the wreck) */
-      if (pit) pieces.push({ id: "tower-pit-hatch", kind: "trapdoor", label: ruin ? "the pit's mouth high overhead, open to the sky where the floor above has fallen" : "the hatch high overhead in the pit's vault, a knotted rope hanging from it", ...TR(...pit.hatch, 0.9, 0.9), z: 0.1, color: "#3a3028", keep: true, entry: true, ...(ruin ? { fallen: true } : {}) });
+      if (pit) pieces.push({ id: "tower-pit-hatch", kind: "trapdoor", label: ruin ? "the pit's mouth high overhead, open to the sky where the floor above has fallen" : "the hatch high overhead in the pit's vault, a ladder let down from it", ...TR(...pit.hatch, 0.9, 0.9), z: 0.1, color: "#3a3028", keep: true, entry: true, ...(ruin ? { fallen: true } : {}) });
       /* (the same look: an empty pit read as an unfinished hole) a prisoner's straw at the end away from the hatch */
       if (pit && !ruin) { const [x, y, w, h] = pit.rect, low = pit.hatch[1] < y + h / 2, sy = low ? y + h - 0.95 : y + 0.05;
-        pieces.push({ id: "tower-pit-straw", kind: "sack", label: "a heap of loose straw to lie on", ...TR(x + 0.1, sy, 1.7, 0.9), z: 0.6, color: "#a08438", keep: true }); }
+        pieces.push({ id: "tower-pit-straw", kind: "sack", label: "a heap of loose straw to lie on", ...TR(x + 0.1, sy, 1.7, 0.9), z: 0.6, color: "#a08438", keep: true });
+        /* (Rhea, 2026-12-22: "There is a room completely blocked in with no way of accessing it": the picture must say how one gets in) the
+           ladder let down from the hatch, from under it along the free wall, clear of the straw */
+        pieces.push({ id: "tower-pit-ladder", kind: "ladder", label: "a stout wooden ladder of two rails and round rungs, leaning up to the room above", ...TR(pit.hatch[0] + 0.17, low ? y + 0.12 : y + 1.28, 0.66, 1.6), z: 7, face: pit.hatch[1] + 0.45 < (low ? y + 0.92 : y + 2.08) ? "s" : "n", color: "#a9783f", keep: true }); }
       const over = L.rooms.find(r => r.kit === "thporter" && r.hatch);
-      if (over) pieces.push({ id: "tower-pit-trap", kind: "trapdoor", label: "the trapdoor over the pit prison, an iron-bound hatch with a ring bolt", ...TR(...over.hatch, 0.9, 0.9), z: 0.1, color: "#5a3c22", keep: true });
+      if (over) pieces.push({ id: "tower-pit-trap", kind: "trapdoor", label: "the trapdoor over the pit prison, an iron-bound hatch with a ring bolt", ...TR(...over.hatch, 0.9, 0.9), z: 0.1, color: "#5a3c22", keep: true, over: { floor: "ground", room: "the pit prison" } });
       /* the hearths, one over the other on the north wall, each with its stack below and above (the stack on every level) */
       for (const r of L.rooms.filter(q => q.hearth || q.kitchen)) {
         const [h0, h1] = r.kitchen ? P.kitchen : P.hearth, R = TR(h0, r.rect[1], h1 - h0, 0.85), big = r.kitchen || r.purpose === "greathall";
