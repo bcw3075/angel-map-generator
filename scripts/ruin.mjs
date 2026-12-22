@@ -50,7 +50,7 @@ export function ruinPlace(place, level, seed = 1) {
     /* every door is gone: its doorway stands empty (a pair of leaves, two empty squares side by side) */
     /* Fable review 4: named as the empty doorway it is ("the front door" read as a door still standing) */
     for (const o of f.openings) if (o.kind === "window" && !o.label) o.label = "an empty window hole, its frame and glass long gone";   /* Fable review 5 */
-    for (const o of f.openings) if (o.kind === "door") { o.kind = "gap"; o.was = "door"; if (o.label) o.label = `${o.label.replace(/, weathered grey, its iron rusted$/, "").replace(/\b(double )?doors\b/, "doorway").replace(/\bdoor\b/, "doorway")}, its door long gone`; }
+    for (const o of f.openings) if (o.kind === "door") { o.kind = "gap"; o.was = "door"; if (o.label) o.label = `${o.label.replace(/, weathered grey, (?:its|their) iron rusted$/, "").replace(/\b(double )?doors\b/, "doorway").replace(/\bdoor\b/, "doorway")}, its door long gone`; }
     wreck(f, R, rand);
     if ((f.elev ?? 0) === 0) breakWalls(f, R, level, rand);
     if ((f.elev ?? 0) === 0) rubble(f, R, level, rand, place);
@@ -132,6 +132,12 @@ function breakWalls(f, R, level, rand) {
   f.openings.push(...add);
 }
 
+/* 0.11.1 (bug check, 13: "the rotted, broken wreck of" a stone altar, an iron candlestick, a heap of coal): what each thing is made of says how
+   it goes. All say "broken", which is what draws them wrecked (render.mjs goodsOf) */
+const STONE = new Set(["altar", "font", "statue", "urn", "millstones", "sarcophagus"]), IRON = new Set(["brazier", "anvil", "cauldron", "barstock"]);
+const ruined = p => { const L = p.label ?? ""; return p.kind === "coal" || p.kind === "basket" ? "the broken, rain-washed remains of" : (STONE.has(p.kind) && !/armour/.test(L)) || /stone cistern|slate shelves/.test(L) ? "the broken, weathered remains of"
+  : IRON.has(p.kind) || (p.kind === "stump" && /anvil|swage/.test(L)) ? "the broken, rusted remains of" : "the rotted, broken wreck of"; };
+
 /** What is left of the furniture: masonry and stairs stay, cloth and candles rot away, a share of the rest survives as wrecks. */
 function wreck(f, R, rand) {
   const keep = new Set(), out = [];
@@ -154,8 +160,8 @@ function wreck(f, R, rand) {
     if (q.kind === "trough") q.label = "a dry, cracked stone trough, choked with leaves and rubble";
     /* Fable review 9 ("the rotted, broken wreck of a tall vase of dried flowers"): a vase or an urn breaks, it doesn't rot */
     else if (q.kind === "urn" && !/stone/.test(q.label ?? "")) q.label = "the shards of a broken vase among the rubble";
-    else if (MASONRY.has(q.kind)) q.label = `${(q.label ?? q.kind).replace(/ with .*$/, "").replace(/, cold$/, "")}, cold, cracked and weathered`;
-    else if (!q.stair && q.kind !== "stairs" && q.kind !== "stairwell" && !kindOf(q).outside && !q.fallen) q.label = `the rotted, broken wreck of ${(q.label ?? q.kind).replace(/\b(dry|cracked|broken|empty|rotted|old),? /g, "").replace(/, polished/, "").replace(/^the /, "a ").replace(/\b(spare|new|fresh|clean) /, "").replace(/ with .*$/, "").replace(/, .*$/, "").replace(/^an ([^aeiou])/, "a $1").replace(/^a ([aeiou])/, "an $1")}`;   /* Fable review 3: no "wreck of a spare chair"; review 4: nor its straw */
+    else if (MASONRY.has(q.kind)) q.label = `${(q.label ?? q.kind).replace(/ with .*$/, "").replace(/, cold.*$/, "")}, cold, cracked and weathered`;
+    else if (!q.stair && q.kind !== "stairs" && q.kind !== "stairwell" && !kindOf(q).outside && !q.fallen) q.label = `${ruined(q)} ${(q.label ?? q.kind).replace(/\b(dried-out|dry|cracked|broken|empty|rotted|old),? /g, "").replace(/, polished/, "").replace(/^the /, "a ").replace(/\b(spare|new|fresh|clean) /, "").replace(/ with .*$/, "").replace(/, .*$/, "").replace(/^an ([^aeiou])/, "a $1").replace(/^a ([aeiou])/, "an $1")}`;   /* Fable review 3: no "wreck of a spare chair"; review 4: nor its straw */
     else if (kindOf(q).outside && WOODEN_YARD.has(q.kind) && !/stone/.test(q.label ?? "")) { const base = (q.label ?? q.kind).replace(/^(an?|the) /, "").replace(/,? ?\b(rotted|rotting|leaning|broken|empty|old)\b[, ]+/g, " ").trim().replace(/, .*$/, ""); q.label = `the collapsed, rotted remains of ${/^[aeiou]/.test(base) ? "an" : "a"} ${base}`; }   /* review 4: no wooden privy left standing in a ruin */
     out.push(q);
   }

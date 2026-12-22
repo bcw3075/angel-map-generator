@@ -930,17 +930,23 @@ export function placeFromBrief(input, { land = null } = {}) {
   return CONDITIONS[brief.condition].ruin ? ruinPlace(place, CONDITIONS[brief.condition].ruin, brief.seed) : place;
 }
 
+/* 0.11.1 (bug check, 7): a fire's words after a comma, cut as those after " with " are (every abandoned inn said "a log fire burning, cold") */
+const FIRE = /, (?:a log fire burning|a fire laid in the grate|a few coals in its grate|its fire glowing)\b/g;
+/* 0.11.1 (bug check, 8): what lies on a table or a shelf after years: food rotted (spoiled), a table still laid for a meal turned to dust */
+const LAID = /white cloth|\bsilver\b|decanter|glasses|pewter cups|tankards|a cloth, a|platter|fresh|\bstew\b|(?<!mouldy )\bbread\b(?! crock)|\bloa(?:f|ves)\b/;
+const stale = s => { const t = spoiled(s); return LAID.test(t) ? "dust, a cracked bowl and mouse droppings" : t; };
+
 /** A place left for years (not lived in): its lights out, its fires cold, its food rotted, its front door weathered. In place. */
 function leftAlone(place) {
   for (const f of place.floors) {
     f.lights = [];
-    for (const p of f.pieces) if (p.glow) { delete p.glow; p.label = `${p.label.replace(/ with .*$/, "")}, cold`; }
+    for (const p of f.pieces) if (p.glow) { delete p.glow; p.label = `${p.label.replace(/ with .*$/, "").replace(FIRE, "")}, cold`; }
     f.pieces = f.pieces.filter(p => p.kind !== "candle");
     /* no candle left on a surface either (review, 2026-12-08) */
     for (const p of f.pieces) if (p.surface) p.surface = p.surface.replace(/,? (and )?a candle( stub)?\b/g, "").replace(/^a candle( stub)?, /, "");
     /* 0.4.2: no fresh food in a place left for years (the 0.3.0 abandoned shop's prompt still asked for "a barrel of apples" and "open sacks
        of grain and beans for sale"): the words the painter gets say it has rotted */
-    for (const p of f.pieces) { p.label = aged(spoiled(p.label), p.kind); if (p.surface) p.surface = spoiled(p.surface); if (p.kind === "lantern") p.lit = false; }   /* (Fable review 24, A1-5: its bracket only) */
+    for (const p of f.pieces) { p.label = aged(spoiled(p.label), p.kind); if (p.surface) p.surface = stale(p.surface); if (["lantern", "brazier", "cauldron"].includes(p.kind)) p.lit = false; }   /* (Fable review 24, A1-5: its bracket only) */
     /* Fable review 7: the front door aged too, not left as new */
     for (const o of f.openings ?? []) if (o.kind === "door" && o.front && o.label && !/weathered/.test(o.label)) o.label = `${o.label}, weathered grey, ${/doors\b|leaves\b|gateway/.test(o.label) ? "their" : "its"} iron rusted`;
   }
@@ -948,12 +954,23 @@ function leftAlone(place) {
 
 /** What years left alone do to a piece beyond its food (0.8.0, Fable review 1: an abandoned tower's bunks, racks and barrels read as
     if left yesterday): bedding mouldered, weapons rusted, water barrels dry, braziers cold. Pure. */
-export function aged(label, kind) {
-  const t = String(label ?? "");
+export function aged(label, kind) { return years(String(label ?? ""), kind).replace(/,\s*,/g, ","); }
+function years(t, kind) {
   /* Fable review 3: "an iron brazier of coals for warmth, cold" read both ways; an empty brazier says only that it is cold */
-  if (kind === "brazier" && !/candle/.test(t)) return `${t.replace(/, cold$/, "").replace(/ (stacked with wood|of coals for warmth|of coals)/, "")}, cold and empty`.replace(/, cold and empty, cold and empty$/, ", cold and empty");
+  if (kind === "brazier" && !/candle/.test(t)) return /, cold and /.test(t) ? t : `${t.replace(/, cold$/, "").replace(/ (stacked with wood|of coals for warmth|of coals)/, "")}, cold and empty`.replace(/, cold and empty, cold and empty$/, ", cold and empty");
   if (/mouldered|rusted|dried-out|cold and empty|rotted|broken|cracked|, cold$/.test(t)) return t;
   /* Fable review 3: an abandoned tower's stores and papers look left years ago, not kept */
+  /* 0.11.1 (bug check, 7, 8 and 13): what still said it was in use: a table laid, a chest locked, water standing, straw clean, stone split as wood */
+  if (kind === "table" && /laid with/.test(t)) return `${t.replace(/,? laid with .*?(?=, (?:its|the) |$)/, "")}, bare and thick with dust`;
+  if (kind === "chest") t = t.replace(/\blocked /, "").replace(/, (?:pad)?locked\b/, "");
+  if (/holy water/.test(t)) return `${t.replace(/ of holy water/, "")}, dry and stained`;
+  if (kind === "bench" && /\bstone\b/.test(t)) return `${t.replace(/, polished by .*$/, "")}, furred with moss and dust`;
+  if (/heap of (?:clean |loose )?straw/.test(t)) return "a heap of old loose straw, rotted grey and black";
+  if (/\b(?:cow|ox|calf) stall/.test(t)) return `an empty ${/\b(cow|ox|calf) stall/.exec(t)[1]} stall, its straw rotted black, the manger split`;
+  if (kind === "bin" && /(?:flour|meal|grain) bin$/.test(t)) return `${t}, empty but for mouse droppings`;
+  if (/great keys hung on a peg/.test(t)) return "a bare iron peg by the door where the gate's great keys once hung";
+  if (kind === "bucket" && /\bwater\b/.test(t)) return t.replace(/^a (?:bucket of water|water bucket)/, "an empty, split bucket");
+  if (kind === "trough" && /of water|kneading|brine/.test(t)) return `${t.replace(/ of water| of beef in brine/, "")}, dry and split`;
   if (/strongbox/.test(t)) return `${t}, its lid forced and nothing inside`;
   /* 0.9.0 (Fable review 20, C1-8): an abandoned stable's straw, oats, tack and hay left years ago */
   if (/horse stall/.test(t)) return "an empty horse stall, its straw rotted black, the manger split";
@@ -963,7 +980,7 @@ export function aged(label, kind) {
   if (/groom's cot/.test(t)) return "a groom's cot, its blanket mouldered away";
   if (/casks/.test(t)) return `${t.replace(/, one tapped/, "")}, dry, their hoops rusted`;
   if (/maps? of the roads pinned/.test(t)) return t.replace(/maps? of the roads pinned over it/, "rotted scraps of old road maps still pinned over it");
-  if (/stack of firewood/.test(t)) return t.replace(/a stack of firewood/, "a stack of old firewood, grey and rotten");
+  if (/stack of firewood/.test(t)) return `${t.replace(/stack of firewood/, "stack of old firewood")}, grey and rotten`;
   if (/footlockers/.test(t)) return `${t}, their lids hanging open, empty`;
   if (/cistern/.test(t)) return "a stone cistern, its water gone green and stagnant, the bucket rotted to staves";
   if (/\bchest of (bolts|arrows|tools|nails)/.test(t)) return `${t.replace(/chest of /, "chest of rusted ")}, its lid hanging open`;
@@ -991,7 +1008,8 @@ export function aged(label, kind) {
   if (kind === "rack" && /spears|halberds|crossbows|sword|weapons|bills/.test(t)) return `${t}, rusted and cobwebbed`;
   if (kind === "pegs" && /cloaks|coats|aprons/.test(t)) return `${t}, the cloth rotted`;
   if (kind === "barrel" && /water against fire/.test(t)) return "an empty, dried-out fire barrel";   /* Fable review 5: no "empty barrel of water" */
-  if (kind === "barrel" && /water/.test(t)) return /^(an?|the) /.test(t) ? t.replace(/^an? /, "an empty, dried-out ").replace(/^the /, "the empty, dried-out ") : `empty, dried-out ${t}`;
+  if (kind === "barrel" && / of water/.test(t)) t = t.replace(/ of water\b.*$/, "").replace(/^barrel/, "a barrel");   /* 0.11.1: no "dried-out tub of water" */
+  if (kind === "barrel" && /water|slack tub|^an? barrel$/.test(t)) return /^(an?|the) /.test(t) ? t.replace(/^an? /, "an empty, dried-out ").replace(/^the /, "the empty, dried-out ") : `empty, dried-out ${t}`;
   if (kind === "statue" && /mail|armour|jack/.test(t)) return `${t}, rusted and cobwebbed`;
   /* Fable review 2: an abandoned tower's banner, its shields and stores; a coach no longer polished */
   if (/flagpole/.test(t)) return "a leaning flagpole, a grey rag of the old banner hanging from it";   /* Fable review 6: not "bare" and hung */
@@ -1011,12 +1029,17 @@ export function spoiled(text) {
     .replace(/ for sale\b/g, "")
     .replace(/(?<!rat-gnawed )\b(sacks?) of\b/g, "rat-gnawed $1 of")
     .replace(/(?<!rotted |(?:apples|onions|turnips|potatoes|roots) and )\b(apples|onions|turnips|potatoes|roots)( and (?:apples|onions|turnips|potatoes|roots))?\b/g, "rotted $1$2")
-    .replace(/(?<!mouldy |wood |(?:grain|beans|flour) and )\b(grain|beans|flour)( and (?:grain|beans|flour))?\b(?! mill)/g, "mouldy $1$2")
+    /* 0.11.1 (bug check, 13): the grain is mouldy, not the bin ("a wooden mouldy grain bin"), and before how it was put up ("salted mouldy beans") */
+    .replace(/\b(grain|flour|meal) bin full of (?!mouldy)/g, "bin of mouldy ").replace(/(?<!mouldy )\b(?:salted|dried) (beans|peas)\b/g, "mouldy $&").replace(/\boatmeal, safe from mice\b/g, "mouldy oatmeal, fouled by mice")
+    .replace(/(?<!mouldy |mouldy salted |mouldy dried |wood |(?:grain|beans|flour) and )\b(grain|beans|flour)( and (?:grain|beans|flour))?\b(?! mill| bin| hopper)/g, "mouldy $1$2")
     .replace(/(?<!spoiled )\b(salt fish|salted meat|salt meat)\b/g, "spoiled $1")
-    .replace(/\bhard bread and cheese\b/g, "bread and cheese long gone to mould").replace(/\bwrapped cheeses\b/g, "mould-black cheeses")
+    .replace(/\bhard bread and cheese\b/g, "bread and cheese long gone to mould").replace(/\bwrapped cheeses\b/g, "mould-black cheeses").replace(/\bbread, cheeses\b/g, "mouldy bread, mould-black cheeses")
     .replace(/\bjars of preserves\b/g, "jars of spoiled preserves")
     .replace(/(?<!soured )\b(ale|cider|wine)\b(?! cellar| rack|-house)/g, "soured $1")
-    .replace(/\ba loaf\b/g, "a crust gone green")
+    .replace(/\ba (?:half-eaten )?loaf\b/g, "a crust gone green")
+    /* 0.11.1 (bug check, 8): the rest of the larder */
+    .replace(/\b(?:(?:two|round|cooling|fresh) )*loaves(?: of dough)?\b/g, "crusts gone green").replace(/\ba platter of bread and cheese\b/g, "a platter furred with mould").replace(/\ba pile of bread\b/g, "a few crusts gone green")
+    .replace(/\b(a pot|bowls) of stew\b/g, "$1 crusted black").replace(/\ba fruit bowl\b|\ba bowl of fruit\b/g, "a bowl of black, shrivelled fruit").replace(/\b(crocks? of) butter\b/g, "$1 rancid butter").replace(/\b(?:hung with )hams\b/g, "hung with gnawed ham bones")
     .replace(/\ba cheese\b(?! press)/g, "a mould-black rind")
     .replace(/\ba bread crock\b/g, "an empty bread crock");
 }
