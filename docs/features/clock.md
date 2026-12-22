@@ -45,4 +45,4 @@ A light with `always` (a crypt's candles and braziers) burns day and night when 
 ## Traps
 
 ## Open items
-- (0.5.2) A place on a spot sets `model.spot` (spot.md), so its darkness follows the spot's latitude; checked live in sp-3.
+- Since 0.5.2 a place on a spot sets `model.spot` (spot.md), so its darkness follows the spot's latitude; checked live in sp-3.
