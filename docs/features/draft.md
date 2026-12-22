@@ -76,13 +76,15 @@ The build dialog's Painter choice is the world's setting from then on: after a D
 
 So a script that must be paid passes `practice: false` (nothing of draft); one that must be a draft passes `practice: false, draft: true`. A benchmark run on a paid painter in a world left on Draft is a draft run's asks (each record's `asked` is "local-klein", so pb-gate never reads them as the bridge's own model's, but nothing is paid or measured on the paid painter): put the setting back to Paid first.
 
+- The PC's painter doesn't ask for work while it paints, so before bridge 0.18.1 the panel said "away" after 20 s of every painting. Since 0.18.2 a job in its hands and its answer count as being seen. The helper's own status check, run on the PC in the middle of a painting, still shows "busy" on the panel until the next poll.
+
 ## Checks
-- (dp-1) {live} The build dialog shows three painters (Paid, Practice, Draft) and the PC painter's line; with the painter not ready and Draft picked, the one line saying the build still starts. Not run.
-- (dp-2) {live} A draft build with the PC's painter ready: a house with stairs, a farm and a crypt come back painted by the PC (each picture's notice says draft painting, free, round N), no repaint asked, the stairs laid, the tally all draft at $0.00, and the bridge's paid painter took nothing. Not run.
+- (dp-1) {live} The build dialog shows three painters (Paid, Practice, Draft) and the PC painter's line; with the painter not ready and Draft picked, the one line saying the build still starts. Seen on 0.9.3 (the painter ready).
+- (dp-2) {live} A draft build with the PC's painter ready: a house with stairs, a farm and a crypt come back painted by the PC (each picture's notice says draft painting, free, round N), no repaint asked, the stairs laid, the tally all draft at $0.00, and the bridge's paid painter took nothing. A house seen on 0.9.3.
 - (dp-3) {live} With the PC's painter away: each picture shows its photograph as a stand-in, one notice for the build says how many, and the build finishes. Not run.
-- (dp-4) {live} The PC's painter paused mid-build: the asks waiting then come back as stand-ins (or painted once it resumes within the wait), and the build finishes. Not run.
+- (dp-4) {live} The PC's painter paused mid-build: the asks waiting then come back as stand-ins (or painted once it resumes within the wait), and the build finishes. Seen on 0.9.3.
 - (dp-5) {live} Paid after Draft on the same place reuses nothing from the draft: every paid ask goes to the bridge's paid painter (or the paid store), none is answered from a draft sidecar. Not run.
-- (dp-6) {live} A draft scene seen as a player: walls, doors, lights and levels work as on any scene. Not run.
+- (dp-6) {live} A draft scene seen as a player: walls, doors, lights and levels work as on any scene. Seen on 0.9.3 (one floor).
 - (dp-u1) {unit} `draftFacts` over the fixed sample places (a smithy, a farm, a crypt, a fort, an inn roof, a stairs sheet; the roof sheet, a cellar, an open roof, a barn); review 1: a cellar stair under with stairs; a one-picture castle's ward, the fort's surround, its steps up the curtain and its flat walk over the gate; a medium castle's wall tower on the upper level, the walk and its open top, its gatehouse on the ground and the walk, its towers' flights on the walk; and every picture of the fort, the medium castle, the one-picture castle, the house and the farm within the trainer's words (walls and floor together).
 - (dp-u2) {unit} The keys: paid and practice keys as pinned before, a draft's another and one per round; the draft sidecar's name; only a draft painted by its key's round is stored, never a stand-in; the mode on the chain; the tally and its words.
 - (dp-u3) {unit} `sendAsk` (through the real `requestPaint`) shapes a draft ask: the model, the facts, the round, the wait; no look, batch, mask or contain; a repaint and a second try refused; practice wins; a paid chain is never a draft.
@@ -98,9 +100,9 @@ So a script that must be paid passes `practice: false` (nothing of draft); one t
 - (dp-u14) {unit} L6: `draftPicture` over the paint flag (any floor, raw answer), a draft-checked floor, practice and paid.
 - (dp-u15) {unit} L5: a benchmark stand-in sample out of `summarise`, `score` and `ledgerLine`, counted as `standIns`.
 - (dp-u16) {unit} A paid check written over a draft's clears `draft`, `standIn` and `draftPaid`; any other check is written as it is.
-- (dp-7) {live} With the PC's painter voting: a house drafted from the real dialog says "voted, 3 paintings" on its floors and not on its stairs, `draftSeen` says it votes, the panel says three paintings, and the tally counts them; walls, doors and lights fit the picture as Test Player. Not run.
-- (dp-8) {live} `pause.flag` made in the middle of the three paintings, and again during the vote: the helper gives the job up within seconds, its ComfyUI is gone, the photograph stands in, and the build finishes. Not run.
-- (dp-9) {live} With `vote: false` on the PC: the ask carries no vote, its key is the one from before, and the draft is one painting. Not run.
+- (dp-7) {live} With the PC's painter voting: a house drafted from the real dialog says "voted, 3 paintings" on its floors and not on its stairs, `draftSeen` says it votes, the panel says three paintings, and the tally counts them; walls, doors and lights fit the picture as Test Player. Seen on 0.9.3.
+- (dp-8) {live} `pause.flag` made in the middle of the three paintings, and again during the vote: the helper gives the job up within seconds, its ComfyUI is gone, the photograph stands in, and the build finishes. Seen on 0.9.3.
+- (dp-9) {live} With `vote: false` on the PC: the ask carries no vote, its key is the one from before, and the draft is one painting. Seen on 0.9.3.
 - (dp-u17) {unit} `voteFacts` over a house, a smithy, a medium castle, a farm and a crypt, every whole floor and frame: whole numbers inside the photograph, every piece covered, rooms apart; null for a stairs sheet, a yard, a roof, underground, a ruin, a full floor and too large a picture.
 - (dp-u18) {unit} A vote is asked only while `draftSeen.vote` is true, with its own key; without it the ask and key are as before; `pending` passes the boxes; `draftSeenOf`, `draftChanged`.
 - (dp-u19) {unit} How a draft was voted: read, kept, said, counted, stored only when voted or `nofloor`; `checkOver` clears an older one.
