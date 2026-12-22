@@ -30,10 +30,17 @@ The farm is offered as `"farm"`, with its buildings by size in words and a note 
 
 The five kinds are offered with their rooms by size (`b.rooms`) and a rule each: an inn, tavern or roadhouse is `"inn"`; a manor, hall or great house `"manor"`; a temple, chapel, shrine or church `"temple"`; a watchtower or guard tower `"tower"`; a mill `"mill"` with `power` ("water" or "wind", read only for a mill: `readAnswer` marks it unread when missing). The floors rule says which kinds keep their own floors.
 
+## How it works, 0.11.1
+- 0.11.1: the reading knows a castle's gate (`gate`: shut, open or barred, read only for a castle; `GATES`, which the dialog's list uses too), when to pick a castle or a keep and which size, and that both have their own floors; `power` is listed with the choices. The dialog's "Filled in" line says the power, the gate, and "its own floors" for a castle or a keep.
+- 0.11.1: the ask keeps the world's `launch`. One from an earlier launch, or older than the wait, is never read, and the active GM's page closes it as it loads (`clearStaleAsk`; one still young is looked at again once its time is up), so the GM's words don't stay in a setting every page receives.
+
 ## Checks
 - (dc-1) {unit} The prompt names every kind, size, means and condition; an answer fills only values the form has (case ignored), names the rest, and refuses no building, an unknown kind, a fixed test building and a non-object.
 - (dc-2) {live} As Angel in PF2 Test, plain words typed in the dialog fill the four choices sensibly within seconds, with a short note when they ask for something the form can't do; Build then builds from the filled form.
 - (dc-3) {live} Words that describe no building come back as an error in words in the dialog, and nothing is filled or built.
+- (dc-4) {unit} The prompt names every gate, the castle and the keep and their own floors; a gate is read for a castle only, and one the form doesn't have is named unread; the dialog's gates are the brief's.
+- (dc-5) {unit} An ask left waiting when the world restarts is never read, and its words leave the setting when the active GM's page next loads; a young one of the same launch is left.
+- (dc-6) {unit} "Fill the form" on "a barred castle" sets the gate and says the gate and "its own floors".
 
 ## Traps
 - A world setting reaches every client, players' too: keep the GM's words in it only while they wait.

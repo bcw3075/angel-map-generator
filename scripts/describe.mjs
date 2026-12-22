@@ -12,6 +12,8 @@ export const WAIT_MS = 120000;         /* the dialog gives up after this; the br
 const STALE_MS = WAIT_MS;              /* an ask older than this is never read: the dialog that made it has given up (review 4) */
 const now = () => game.time?.serverTime ?? Date.now();   /* the server's clock on every page, so the asking GM's and the bridge's clocks can't disagree (review 6) */
 export const TEXT_MAX = 1500;
+/** A castle's gate (0.11.1: here, so the dialog and the reading offer the same three; brief.mjs `normalBrief` knows them by these keys). */
+export const GATES = { shut: "Shut (portcullis up)", open: "Open (leaves open, portcullis up)", barred: "Barred (leaves and portcullis shut and locked)" };
 
 const roomName = r => (typeof r === "string" ? ROOMS[r].label : r.label ?? ROOMS[r.purpose].label).replace(/ \(.*\)$/, "").replace(/^the /, "");
 const roomsOf = s => [...s.front, ...s.back.flat()].map(roomName).join(", ") + (s.hall ? ", and a hallway" : "");
@@ -31,11 +33,15 @@ condition: for a building ${Object.entries(CONDITIONS).filter(([, v]) => v.for !
 entrance (a crypt only): ${Object.entries(ENTRANCES).map(([k, v]) => `"${k}" (${v})`).join(", ")}.
 upper: 0, 1 or 2 (upper floors above the ground floor, with bedrooms and storerooms off a landing; a smithy's workshop stays open to its roof).
 cellar: true or false (a cellar under part of the building, reached by stone steps).
+gate (a castle only): ${Object.entries(GATES).map(([k, v]) => `"${k}" (${v})`).join(", ")}.
+power (a mill only): "water" (a water wheel), "wind" (sails).
 
 Rules:
-- Pick the kind whose purpose fits best (a forge or blacksmith is "smithy"; a store, trader or general goods is "shop"; a home, cottage or a farmhouse on its own is "house"; a farm, farmstead, homestead or a farmhouse with its barn is "farm"; an inn, tavern, alehouse, coaching inn or roadhouse is "inn"; a manor, manor house, hall, mansion or a lord's country house is "manor"; a temple, chapel, church, shrine building or priory is "temple"; a guard tower, watchtower, lookout tower or keep's tower is "tower"; a mill, watermill, windmill or grist mill is "mill").
+- Pick the kind whose purpose fits best (a forge or blacksmith is "smithy"; a store, trader or general goods is "shop"; a home, cottage or a farmhouse on its own is "house"; a farm, farmstead, homestead or a farmhouse with its barn is "farm"; an inn, tavern, alehouse, coaching inn or roadhouse is "inn"; a manor, manor house, hall, mansion or a lord's country house is "manor"; a temple, chapel, church, shrine building or priory is "temple"; a guard tower, watchtower, lookout tower or keep's tower is "tower"; a mill, watermill, windmill or grist mill is "mill"; a castle, fort, fortress, stronghold or citadel is "castle"; a keep, tower house, peel tower, donjon or great tower standing without a castle round it is "keep").
+- A castle's size: a fort or small castle is "small", a castle "medium", a great or royal castle "large". A keep's: a tower house is "small", a great tower or donjon "medium"; never "large", which is built as "small" for now.
+- A castle's gate: open, raised or welcoming is "open"; barred, locked, sealed or under siege is "barred"; with no hint, "shut". Leave gate out for any other kind.
 - A mill's power: a watermill, a water wheel, a mill by a river or stream is "water"; a windmill or sails is "wind"; with no hint, "water". Leave power out for any other kind.
-- Kinds with their own floors: an inn and a manor have 1 or 2 upper floors (with no hint 1); a mill 1 or 2 (with no hint 1); a guard tower always 2 (its top is an open roof); a temple 0; a temple, a tower and a mill have no cellar. A temple's god or faith is picked on the form by the game master: say in "notes" which faith the words named, if any.
+- Kinds with their own floors: an inn and a manor have 1 or 2 upper floors (with no hint 1); a mill 1 or 2 (with no hint 1); a guard tower always 2 (its top is an open roof); a temple 0; a temple, a tower and a mill have no cellar. A castle and a keep have all their floors, vaults and cells of their own: upper 0 and cellar false, whatever the words ask, and no note about it. A temple's or a castle chapel's god or faith is picked on the form by the game master: say in "notes" which faith the words named, if any.
 - Pick the size from how big it sounds or how many rooms are asked for; with no hint, "medium". Means: with no hint, "humble". Condition: with no hint, "kept"; deserted or empty is "abandoned"; shabby, old or run-down but lived in is "worn"; a ruin, ruined, roofless or tumbledown building is "crumbling", and one mostly fallen down to low walls or foundations is "fallen".
 - A crypt, tomb, catacomb, mausoleum, burial vault or barrow is "crypt". Its condition: with no hint "abandoned"; cared for, visited or candle-lit is "tended"; cultists, necromancers, undead, desecrated or haunted is "defiled". Its entrance: under a chapel, a mausoleum or a tomb house, or with no hint, "house"; just the crypt, a hidden way in or steps from the surface is "none". A crypt has no upper floors and no cellar.
 - A ruin's upper floors fell in, so a ruin has upper 0.
@@ -44,7 +50,7 @@ Rules:
 - If the words describe no building at all, answer {"none": "why, in one sentence"}.
 
 Answer with one JSON object and nothing else:
-{"kind": "...", "size": "...", "means": "...", "condition": "...", "entrance": "house", "upper": 0, "cellar": false, "power": "water", "notes": "..."}`;
+{"kind": "...", "size": "...", "means": "...", "condition": "...", "entrance": "house", "upper": 0, "cellar": false, "power": "water", "gate": "shut", "notes": "..."}`;
 }
 
 /** An answer, checked against the form: `{ values: { kind, size, means, condition, upper, cellar }, notes, unread: [fields] }` or `{ error }`.
@@ -63,6 +69,8 @@ export function readAnswer(a) {
   if (BUILDINGS[values.kind].crypt) { const e = String(a.entrance ?? "").trim().toLowerCase(); if (Object.hasOwn(ENTRANCES, e)) values.entrance = e; else unread.push("entrance"); }
   /* 0.8.0: a mill's power (only read for a mill) */
   if (BUILDINGS[values.kind].power) { const w = String(a.power ?? "").trim().toLowerCase(); if (w === "water" || w === "wind") values.power = w; else unread.push("power"); }
+  /* 0.11.1 (bug check 11): a castle's gate (only read for a castle) */
+  if (BUILDINGS[values.kind].castle) { const g = String(a.gate ?? "").trim().toLowerCase(); if (Object.hasOwn(GATES, g)) values.gate = g; else unread.push("gate"); }
   return { values, notes: typeof a.notes === "string" ? a.notes.trim().slice(0, 500) : "", unread };
 }
 
@@ -79,7 +87,7 @@ export async function describe(text) {
   if (!game.user.isGM) return { error: "Only a GM can ask." };
   const seq = Date.now();
   const done = new Promise(res => { waiting.set(seq, res); setTimeout(() => { if (waiting.delete(seq)) res(null); }, WAIT_MS); });
-  try { await game.settings.set(ID, SETTING, { seq, state: "waiting", text: words, system: describeSystem(), model: "sonnet", user: game.user.id, at: now() }); }
+  try { await game.settings.set(ID, SETTING, { seq, state: "waiting", text: words, system: describeSystem(), model: "sonnet", user: game.user.id, at: now(), launch: launch() }); }
   catch (e) { waiting.delete(seq); return { error: `The ask couldn't be saved: ${e.message}` }; }
   const v = await done;
   if (!v) {
@@ -91,10 +99,24 @@ export async function describe(text) {
   return { ...readAnswer(v.answer), cost: v.meta?.cost ?? null };
 }
 
+/* 0.11.1 (bug check 10): the server's clock starts again with each launch of the world, so an ask left waiting looked young and was read, and
+   paid for, with nobody listening: the launch is kept beside the time, as the paint ask does (paint.mjs `stale`) */
+const launch = () => game.world?.lastPlayed ?? null;
+const stale = a => (a.launch ?? null) !== launch() || now() - (a.at ?? 0) > STALE_MS || (a.at ?? 0) > now() + 60000;
+
+/** On the active GM's page, as it loads: an ask nobody will hear is closed, and the GM's words leave the setting every page receives (0.11.1).
+    One still young may have its dialog open on another page: looked at again once its time is up. */
+export async function clearStaleAsk() {
+  if (game.users.activeGM?.id !== game.user.id) return;
+  const a = game.settings.get(ID, SETTING); if (a?.state !== "waiting") return;
+  if (!stale(a)) { setTimeout(() => { clearStaleAsk().catch(e => console.warn(`${ID} | an old describe ask`, e)); }, STALE_MS + 5000); return; }
+  await game.settings.set(ID, SETTING, { ...a, text: null, system: null, state: "expired" });
+}
+
 /** On the bridge's page: the waiting ask, if there is one it hasn't taken (`skip`: seqs as strings). */
 export function pending(skip = []) {
   const a = game.settings.get(ID, SETTING);
-  if (a?.state !== "waiting" || !Number.isFinite(a.seq) || skip.includes(String(a.seq)) || now() - (a.at ?? 0) > STALE_MS) return null;
+  if (a?.state !== "waiting" || !Number.isFinite(a.seq) || skip.includes(String(a.seq)) || stale(a)) return null;
   return { seq: a.seq, model: a.model, system: a.system, text: a.text };
 }
 
