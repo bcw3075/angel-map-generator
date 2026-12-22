@@ -276,6 +276,7 @@ export async function setup() {
     if (!scene && painted) { const going = same.find(s => !paintingOver(s)); if (going) { scene = await waitFor(going.id, paintingOver, BUILD_WAIT_MS, `The ${going.name}'s painting didn't end in ${BUILD_WAIT_MS / 60e3} minutes.`); } }
     if (!scene) {
       const made = await buildPlace(place, { paint: painted, view: false, size: game.settings.get(ID, "paintSize") });   /* review B2: the size the run asks with, or the house cases' first sample is paid twice */
+      if (made.paintError) throw new Error(made.paintError);   /* 0.11.1: told, no longer thrown, by the build; or setup waits 90 minutes for a painting nobody asked */
       scene = game.scenes.get(made.scene); rebuilt = true;
       await scene.update({ folder: folder.id, [`flags.${ID}.bench`]: { brief: briefKey(brief), at: Date.now() } });
       if (painted) { ui.notifications.info(`Painter benchmark: ${scene.name} is being painted for the house cases; setup waits for it.`);

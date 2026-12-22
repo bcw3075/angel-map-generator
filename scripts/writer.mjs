@@ -93,7 +93,8 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
     /* 0.5.0: the darkness follows the game clock by our own sums (lighting.mjs), so PF2e's world-clock sync is off for the scene */
     environment: { globalLight: { enabled: true, darkness: { min: 0, max: 0.5 } } },
     ...(many ? { levels, initialLevel: ids[ground.id] } : {}),
-    flags: { pf2e: { syncDarkness: "disabled" }, [ID]: { [FLAG]: { schema: place.schema, model: place, rev, floors: Object.fromEntries(floors.map(f => [f.id, { photo: null, painted: null, pad: shots[f.id].pad, ...(many ? { level: ids[f.id] } : {}) }])) } } } });
+    /* 0.11.1 (bug check 6): `building` until the last picture is on: a page that reloads halfway leaves it, and `askUnfinished` finds it */
+    flags: { pf2e: { syncDarkness: "disabled" }, [ID]: { building: { by: game.user.id }, [FLAG]: { schema: place.schema, model: place, rev, floors: Object.fromEntries(floors.map(f => [f.id, { photo: null, painted: null, pad: shots[f.id].pad, ...(many ? { level: ids[f.id] } : {}) }])) } } } });
   let made;
   try {
     /* each floor's level must be the one asked for, or every floor would land on one level unseen (review 5) */
@@ -117,9 +118,10 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
     /* each flight: a Change Level region over its squares on both floors it joins. A token stepping onto the stairs is asked which floor to go to */
     const regions = stairRegions(place, ids, { x: d.sceneX, y: d.sceneY, px: PX });
     /* 0.7.0: a crypt is underground: dark at any hour, lit only by its own lights. A region over its whole level holds the darkness at full
-       (Foundry's Adjust Darkness Level, override), whatever the game clock does to the scene above */
+       (Foundry's Adjust Darkness Level, override), whatever the game clock does to the scene above. 0.11.1 (bug check 3): so is a floor under
+       earth, a cellar or a castle's cells, which stood in full daylight at noon */
     const OVERRIDE = foundry.data?.regionBehaviors?.AdjustDarknessLevelRegionBehaviorType?.MODES?.OVERRIDE ?? 0;
-    const dark = floors.filter(f => f.outside === "rock").map(f => ({ name: `Underground: ${f.name ?? f.id}`, color: "#202030", visibility: 0,
+    const dark = floors.filter(f => f.outside === "rock" || f.outside === "earth").map(f => ({ name: `Underground: ${f.name ?? f.id}`, color: "#202030", visibility: 0,
       ...(many ? { levels: [ids[f.id]], elevation: { bottom: f.elev ?? 0, top: (f.elev ?? 0) + (f.height ?? 10), topInclusive: false } } : {}),
       shapes: [{ type: "rectangle", x: d.sceneX, y: d.sceneY, width: place.cols * PX, height: place.rows * PX, rotation: 0, hole: false }],
       behaviors: [{ name: "Always dark", type: "adjustDarknessLevel", system: { mode: OVERRIDE, modifier: 1 } }], flags: { [ID]: { gen: f.id, part: "underground" } } }));
@@ -151,6 +153,7 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
     /* 0.5.0: the darkness and the lights for the hour, before anyone sees the scene; a fault here leaves the lights as made */
     const clock = await syncClock(scene).catch(e => { console.warn(`${ID} | clock`, e); return null; });
     totals.clock = clock ? { at: clock.at, dark: clock.dark, lit: clock.lit.length } : null;
+    await scene.update({ [`flags.${ID}.building`]: foundry.data.operators.ForcedDeletion.create() });
     made = { ok: true, scene: scene.id, name: scene.name, floors: floors.map(f => f.id), ...totals, photo: photos[ground.id], photos, renderMs: ms };
   } catch (e) { await scene.delete().catch(() => {}); throw e; }
   /* the scene is whole now: a failure past here leaves it standing. The ground floor is painted first, then the rest in turn (paint.mjs
@@ -165,13 +168,36 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
     /* the queue names this build (`rev`) and only an ask made for it moves it on, so a left-over queue never sends paid paintings on a
        later hand-made ask (review 3) */
     /* 0.4.1: then each flight's close-ups, so the stairs line up and match on both floors (stairs.mjs) */
-    if (order.length > 1) await scene.update({ [`flags.${ID}.queue`]: { floors: order.slice(1), stairs: (place.stairs ?? []).filter(s => !s.spiral).map(s => s.id), size,   /* (castles part 2: a spiral stair has no close-up) */ by: game.user.id, rev, ...modeFields(mode) } });
-    try { await requestPaint(scene, ground.id, { size, queue: order.length > 1 ? rev : null, ...mode }); }
-    catch (e) { await scene.update({ [`flags.${ID}.queue`]: foundry.data.operators.ForcedDeletion.create() }).catch(() => {}); throw e; }
+    /* 0.11.1 (bug check 8): an ask that can't be made is told in the answer (`paint` "failed", `paintError`), not thrown: thrown, the GM heard of
+       no scene, wasn't taken to it, and built a second one */
+    try {
+      if (order.length > 1) await scene.update({ [`flags.${ID}.queue`]: { floors: order.slice(1), stairs: (place.stairs ?? []).filter(s => !s.spiral).map(s => s.id), size,   /* (castles part 2: a spiral stair has no close-up) */ by: game.user.id, rev, ...modeFields(mode) } });
+      await requestPaint(scene, ground.id, { size, queue: order.length > 1 ? rev : null, ...mode });
+    } catch (e) {
+      console.warn(`${ID} | the painting couldn't be asked`, e); made.paintError = e.message;
+      await scene.update({ [`flags.${ID}.queue`]: foundry.data.operators.ForcedDeletion.create() }).catch(() => {});
+    }
   }
-  made.paint = paint ? "asked" : "no";
+  made.paint = made.paintError ? "failed" : paint ? "asked" : "no";
   if (view) await scene.view().catch(e => { console.warn(`${ID} | couldn't view the new scene`, e); });
   return made;
+}
+
+/** 0.11.1 (bug check 6): the scenes this user's page was still making when it went away (`building`): each is asked about, deleted only on the
+    GM's yes. "Keep it" takes the mark off, so it is asked once; a question closed unanswered comes again with the next load. */
+export async function askUnfinished() {
+  if (!game.user.isGM) return;
+  const half = s => s?.getFlag(ID, "building")?.by === game.user.id;
+  for (const { id } of game.scenes.filter(half)) {
+    const s = game.scenes.get(id); if (!half(s)) continue;
+    const yes = await foundry.applications.api.DialogV2.confirm({ window: { title: "Angel's Map Generator: a half-made scene" },
+      content: `<p>The page was closed or reloaded while <b>${foundry.utils.escapeHTML(s.name)}</b> was being built, so that scene is only half made: walls, stairs, lights or pictures may be missing.</p><p>Delete it, and build it again? (If another page of yours is still building it, close this question.)</p>`,
+      yes: { label: "Delete the half-made scene", default: false }, no: { label: "Keep it", default: true }, rejectClose: false });
+    /* looked at again after the answer: another page may have finished or deleted it meanwhile */
+    const now = game.scenes.get(id); if (yes == null || !half(now)) continue;
+    if (yes) { await now.delete(); ui.notifications.info(`Deleted the half-made scene "${s.name}".`); }
+    else await now.update({ [`flags.${ID}.building`]: foundry.data.operators.ForcedDeletion.create() });
+  }
 }
 
 /** The Change Level regions of a place's stairs (0.4.0; pure, so the unit tests read what the writer makes): a region over each straight
