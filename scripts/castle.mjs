@@ -9,7 +9,7 @@ import { furnish } from "./furnish.mjs";
 import { carryChimneys, stairPieces, flight, boxOf, FLOOR_NAMES, SPIRAL, spiralSquares, spiralFront, spiralStair } from "./floors.mjs";
 import { outbuildingShell, OUTBUILDINGS, moveInto, boxOf2, GAP, SITE_MARGIN } from "./site.mjs";
 import { kindOf } from "./catalog.mjs";
-import { useZones, problems as placeProblems } from "./place.mjs";
+import { useZones, openingSquares, problems as placeProblems } from "./place.mjs";
 import { ridgeOf } from "./roofsheet.mjs";
 import { SOLID_IN, FACE_SOLID, FRAME_REACH } from "./frame.mjs";
 import { landFits, landSpot, landTrees, groundOfLand, seasonOfLand } from "./yard.mjs";
@@ -488,6 +488,7 @@ export function castleShell(brief, { buildOne, words }) {
     if (W2) apron(gx - 1, cy - 2, 4, (IG ? IG.h : T) + 4);
     /* (castles part 4, slice E: a hall-side castle's grass strip along its bare flank, the only grass inside the walls, under the cobbles) */
     place.yard.patches = [{ ...inner, tex: "earth" }, ...(place.castle.strip ? [{ ...place.castle.strip, tex: "grass" }] : []), ...(place.castle.grass ? [{ ...place.castle.grass, tex: "grass" }] : []), ...joinRows(aprons)]; }
+  clearStacks(place);
   return place;
 }
 /** Unit squares (each { x, y, w: 1, h: 1, tex }) joined into runs along each row. */
@@ -1171,13 +1172,27 @@ function keepLights(shell, wallSide, faces = null) {
           if (f.openings.some(x => { const h = x.a[1] === x.b[1]; return (h ? "h" : "v") === o && (h ? x.a[1] : x.a[0]) === l && Math.abs((h ? Math.min(x.a[0], x.b[0]) : Math.min(x.a[1], x.b[1])) - t) < 2; })) return false;
           const outS = o === "h" ? { x: t, y: l + d, w: 1, h: 1 } : { x: l + d, y: t, w: 1, h: 1 };
           const inS = o === "h" ? { x: t, y: d ? l : l - 0.6, w: 1, h: 0.6 } : { x: d ? l : l - 0.6, y: t, w: 0.6, h: 1 };
-          return !f.pieces.some(q => (q.kind === "chimney" && hit(q, outS)) || ((q.kind === "spiral" || ((q.z ?? 0) > 3 && !(beds && /^(bed|bunk)$/.test(q.kind)))) && hit(q, inS))); };
+          /* (0.11.1, bug check 11: a garderobe on the wall round the corner reached into the window's square, and the build was refused) */
+          const deep = o === "h" ? { x: t, y: d ? l : l - 1, w: 1, h: 1 } : { x: d ? l : l - 1, y: t, w: 1, h: 1 };
+          return !f.pieces.some(q => (q.kind === "chimney" && hit(q, outS)) || (kindOf(q).tall && hit(q, deep)) || ((q.kind === "spiral" || ((q.z ?? 0) > 3 && !(beds && /^(bed|bunk)$/.test(q.kind)))) && hit(q, inS))); };
         const t = ts.find(ok(false)) ?? ts.find(ok(true));
         if (t === undefined) continue;
         f.openings.push({ kind: "window", ...unitOp(o, l, t), ...(slit ? { slit: true, label: "an arrow slit" } : { label: "a narrow window onto the court" }) });
         break;
       }
     }
+  }
+}
+/** 0.11.1 (bug check, 11): a building's fires are placed before its neighbours stand, so a stack could reach a hair into the square before a
+    wall tower's door, and the whole castle was refused. Such a stack moves along its wall, on every floor it rises through, just clear of the
+    square; never so far (half its own width) that it leaves the fire behind it. */
+function clearStacks(place) {
+  const over = (a, b) => [Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)], doors = place.floors.map(f => f.openings.filter(o => o.kind === "door").flatMap(openingSquares));
+  const same = (p, q) => p.kind === "chimney" && Math.abs(p.x - q.x) < 0.01 && Math.abs(p.y - q.y) < 0.01 && p.w === q.w && p.h === q.h;
+  for (const f of place.floors) for (const c of f.pieces.filter(p => p.kind === "chimney")) {
+    const at = { ...c }, stack = place.floors.map(g => g.pieces.filter(p => same(p, at))), along = c.w >= c.h ? "x" : "y", k = along === "x" ? 0 : 1, len = along === "x" ? c.w : c.h;
+    for (const sq of doors.flatMap((ds, i) => (stack[i].length ? ds : []))) { const o = over(c, sq); if (o[0] <= 0.01 || o[1] <= 0.01 || o[k] > len / 2) continue;
+      const by = (c[along] + len / 2 < sq[along] + sq[along === "x" ? "w" : "h"] / 2 ? -1 : 1) * (o[k] + 0.02); for (const p of stack.flat()) p[along] = Math.round((p[along] + by) * 1000) / 1000; }
   }
 }
 /** One arrow slit in a run of two squares or more: the square farthest from the box's corners, never one with a spiral stair's square

@@ -311,7 +311,7 @@ export function keepShell(brief, { words }) {
       /* the hatch over the pit, and the pit's own hatch seen from below */
       const pit = L.rooms.find(r => r.purpose === "pit");
       /* (a ruin's floors above are gone: the pit lies open, its rope rotted, and stays as it is through the wreck) */
-      if (pit) pieces.push({ id: "tower-pit-hatch", kind: "trapdoor", label: ruin ? "the pit's mouth high overhead, open to the sky where the floor above has fallen" : "the hatch high overhead in the pit's vault, a ladder let down from it", ...TR(...pit.hatch, 0.9, 0.9), z: 0.1, color: "#3a3028", keep: true, entry: true, ...(ruin ? { fallen: true } : {}) });
+      if (pit) pieces.push({ id: "tower-pit-hatch", kind: "trapdoor", label: ruin ? "the pit's mouth high overhead, open to the sky where the floor above has fallen" : "the hatch high overhead in the pit's vault, a ladder let down from it", ...TR(...pit.hatch, 0.9, 0.9), z: 0.1, color: "#3a3028", keep: true, ...(ruin ? { fallen: true } : { entry: true }) });
       /* (the same look: an empty pit read as an unfinished hole) a prisoner's straw at the end away from the hatch */
       if (pit && !ruin) { const [x, y, w, h] = pit.rect, low = pit.hatch[1] < y + h / 2, sy = low ? y + h - 0.95 : y + 0.05;
         pieces.push({ id: "tower-pit-straw", kind: "sack", label: "a heap of loose straw to lie on", ...TR(x + 0.1, sy, 1.7, 0.9), z: 0.6, color: "#a08438", keep: true });
@@ -354,7 +354,13 @@ export function keepShell(brief, { words }) {
       /* a ruin: two or three squares of the block's long wall toward the yard fallen to the footing, the way in */
       if (ruin) { const [bx, by, n] = P.breach, line = "a breach in the tower's wall, its stones fallen to the footing";
         room("breach", "wallpass", TR(bx, by, n, 1), "a breach broken through the tower's wall to the footing, heaped with fallen stone", { floor: "earth" });
-        for (let i = 0; i < n; i++) { for (const d of ["s", "n"]) face("gap", bx + i, by, d, { broken: true, label: line, bld: "tower", keepBreach: true }); used.add(k2(bx + i, by)); } }
+        for (let i = 0; i < n; i++) { for (const d of ["s", "n"]) face("gap", bx + i, by, d, { broken: true, label: line, bld: "tower", keepBreach: true }); used.add(k2(bx + i, by)); }
+        /* 0.11.1 (bug check, 6: a ruin's pit was still a room with no way in, its ladder rotted and its hatch gone with the floor above): where
+           the door over it goes through the wall, the wall between it and the next room has fallen through */
+        for (const ps of P.passes) { const pt = L.rooms.find(r => r.purpose === "pit"), [x, y] = ps.at; if (!pt || roomAt(...ps.to) !== pt) continue;
+          room("pitgap", "wallpass", TR(x, y, 1, 1), "a gap fallen through the thick wall into the pit prison, heaped with fallen stone", { floor: "earth" });
+          for (const to of [ps.from, ps.to]) face("gap", x, y, sideTo(ps.at, to), { broken: true, label: "a gap fallen through the wall into the pit prison, its stones on the ground", bld: "tower", keepBreach: true });
+          used.add(k2(x, y)); } }
       /* a closet's small window straight through the wall; the ground's arrow slits the same, narrow (each takes the run of three wall squares
          along its face, the window mid-run: the square it runs through stays in the wall's solid run, so both its faces are walls) */
       const runOf = new Set(), loopRuns = [];
@@ -393,7 +399,7 @@ export function keepShell(brief, { words }) {
   const own = new Set(floors[0].pieces.map(p => p.id));
   const place = furnish(shell, { seed: brief.seed }); place.id = `brief-keep-${brief.size}-${brief.means}-${brief.seed}`;
   /* (the tower's well outlasts the tower) */
-  if (ruin) asTheTwin(place, own, TR(P.breach[0], P.breach[1], P.breach[2], 1));
+  if (ruin) asTheTwin(place, own, [TR(P.breach[0], P.breach[1], P.breach[2], 1), ...place.floors[0].rooms.filter(r => r.id === "tower-pitgap")]);
   if (ruin) for (const p of place.floors[0].pieces.filter(q => q.kind === "oven")) p.fallen = true;   /* (stone outlasts the bakehouse: ruinKeep gives it its words) */
   if (ruin) for (const p of place.floors[0].pieces.filter(q => q.kind === "wellhead")) { p.fallen = true; p.label = "the tower's old well, its stone ring cracked and half choked with fallen stone"; }
   giveBuildings(place);
@@ -767,8 +773,8 @@ export function dressKeep(place, land = null, { spotsOnly = false } = {}) {
     ids of the shell's pieces). What the years then rot, break or bury is the ruin pass's. */
 export function asTheTwin(place, own, breach) {
   const { brief } = place, g = place.floors[0], twin = keepShell({ ...brief, condition: "kept" }, { words: { id: "twin", name: "twin", kind: "twin", condition: "", brief } }).floors[0];
-  const mine = g.pieces.filter(p => own.has(p.id)), [ax, ay] = breach.w > breach.h ? [0.1, 1] : [1, 0.1], fall = { x: breach.x - ax, y: breach.y - ay, w: breach.w + 2 * ax, h: breach.h + 2 * ay };   /* (and the square before it, on either side: the way in over the stones) */
-  const stood = twin.pieces.filter(p => !own.has(p.id) && !p.stair && !p.spiral && p.kind !== "trapdoor" && !overlap(p, fall) && !mine.some(q => overlap(p, q, -0.02)));
+  const mine = g.pieces.filter(p => own.has(p.id)), falls = [breach].flat().map(b => { const [ax, ay] = b.w === b.h ? [1, 1] : b.w > b.h ? [0.1, 1] : [1, 0.1]; return { x: b.x - ax, y: b.y - ay, w: b.w + 2 * ax, h: b.h + 2 * ay }; });   /* (and the square before it, on either side: the way in over the stones) */
+  const stood = twin.pieces.filter(p => !own.has(p.id) && !p.stair && !p.spiral && p.kind !== "trapdoor" && !falls.some(q => overlap(p, q)) && !mine.some(q => overlap(p, q, -0.02)));
   const ids = new Set([...mine, ...stood].map(p => p.id));
   g.pieces = [...mine, ...stood.filter(p => !p.on || ids.has(p.on))];
   const left = new Set(g.pieces.map(p => p.id)); g.lights = g.lights.filter(l => !l.fixture || left.has(l.fixture));
@@ -778,8 +784,8 @@ export function asTheTwin(place, own, breach) {
 function yardOf(brief) { const twin = keepShell({ ...brief, condition: "kept" }, { words: { id: "twin", name: "twin", kind: "twin", condition: "", brief } }); twin.brief = { ...brief, condition: "kept" }; twin.lived = true; return dressKeep(twin, null, { spotsOnly: true }); }
 
 /* what food, fire and drink come to in a place left for years, where a piece's own words would still have them fresh */
-const LEFT_WORDS = [[/dresser of pewter/, "a tall dresser, its plates gone, one shelf fallen and a few broken bowls left"], [/bread oven/, "a domed stone bread oven, cold and choked with ash"], [/salting trough/, "a long wooden salting trough, dry and white with old salt"], [/\bhams\b/, "bare iron hooks, nothing left on them"],
-  [/shelves of cheeses/, "bare slate shelves, a broken crock on them"], [/faggots/, "a rotted heap of old faggots"], [/flour bin/, "an empty flour bin, its boards sprung"], [/sacks? of/, "slack, rotted sacks, gnawed open, their grain gone to dust"], [/cooling loaves/, "a bare rack, grey with cobwebs"], [/kneading table/, "a kneading table, bare and warped"], [/great copper/, "a great brewing copper, green with verdigris, over a dead fire pit"], [/cooling trough/, "a shallow wooden cooling trough, dry and split"],
+const LEFT_WORDS = [[/dresser of pewter/, "a tall dresser, its plates gone, one shelf fallen and a few broken bowls left"], [/bread oven/, "a domed stone bread oven, cold and choked with ash"], [/salting trough/, "a long wooden salting trough, dry and white with old salt"], [/\bhams\b|ham bones/, "bare iron hooks, nothing left on them"],
+  [/shelves of cheeses/, "bare slate shelves, a broken crock on them"], [/faggots/, "a rotted heap of old faggots"], [/flour bin/, "an empty flour bin, its boards sprung"], [/sacks? of/, "slack, rotted sacks, gnawed open, their grain gone to dust"], [/cooling loaves|racks? of crusts/, "a bare rack, grey with cobwebs"], [/kneading table/, "a kneading table, bare and warped"], [/great copper/, "a great brewing copper, green with verdigris, over a dead fire pit"], [/cooling trough/, "a shallow wooden cooling trough, dry and split"],
   [/second rack of casks/, "a second rack of casks, dry, their hoops rusted"], [/heap of hay|stack of hay/, "a heap of old hay, rotted grey and black"], [/water barrel/, "an empty water barrel, its staves sprung"],
   [/^a long (oak |trestle )?(table|board).* down the hall/, "a long table down the hall, bare and thick with dust"], [/^the high table/, "the high table, bare and grey with dust, its cloth rotted to rags"], [/^a long bench at the long table/, "a long bench at the long table, grey with dust"], [/stone altar/, "a small stone altar, bare, its cloth rotted away"], [/table with dice/, "a heavy guardroom table, thick with dust, a few dice left on it"], [/steward's desk/, "the steward's desk with a stool, its papers mouldered"],
   [/writing (desk|table)/, "a writing table with a chair, thick with dust"], [/table by the fire/, "a small table by the fire, thick with dust"], [/shields and swords/, "bare wall hooks, one split shield left on them"], [/tapping bench/, "a tapping bench, thick with dust, a cracked jug on it"], [/row of barrels/, "a row of barrels on a stillage, dry, their hoops rusted"], [/barrels? of|cask of small/, "a barrel, dry, its hoops rusted"], [/salting tub/, "a salting tub, dry and white with old salt"],
@@ -795,10 +801,10 @@ function leftKeep(place, pieces, taken, fits) {
   if (!ruined) for (const k of [0, 1]) pieces.push({ id: `yard-gateleaf-${k + 1}`, kind: "gateleaf", label: "a leaf of the yard gate fallen flat, its boards split, its iron rusted", x: r3(gx + 0.06 + k * 0.98), y: r3(y0 - 2.06 - k * 0.22), w: 0.9, h: 1.95, z: 0.3, color: "#6a5644" });
   let down = 0;
   for (const [i, f] of place.floors.entries()) for (const p of i ? f.pieces : [...f.pieces, ...pieces]) {
-    if (/^a cow stall/.test(p.label)) p.label = "an empty cow stall, its straw rotted black, the hay rack bare";
+    if (/^(?:a|an empty) cow stall/.test(p.label)) p.label = "an empty cow stall, its straw rotted black, the hay rack bare";
     if (p.id === "byre-pegs") p.label = "pegs with a cracked yoke and a rusted fork";
     if (p.kind === "pallet") p.label = p.label.replace(/ with .*$/, "").replace(/'s straw pallet/, "'s old straw pallet") + ", burst and rotted";
-    if (p.surface && /kale|onion|loaf|loaves|dough|hen,|flour|pewter|trencher|silver|jug|dice|letters|ledger|wools/.test(p.surface)) p.surface = "dust, a cracked bowl and mouse droppings";
+    if (p.surface && /kale|onion|loaf|loaves|crust|dough|hen,|flour|pewter|trencher|silver|jug|dice|letters|ledger|wools/.test(p.surface)) p.surface = "dust, a cracked bowl and mouse droppings";
     for (const [re, w] of LEFT_WORDS) if (re.test(p.label)) p.label = w;
     if (["cauldron", "brazier"].includes(p.kind)) p.lit = false;
     if (/^hall-rushes$/.test(p.id)) p.label = "old rushes on the floor, rotted grey and trodden to chaff";
@@ -850,6 +856,9 @@ export function ruinKeep(place) {
           if (skip || b - a < 0.6) continue; const p0 = s ? c + 0.15 : c - 0.15 - d;
           fan(`scree-${i + 1}-${s + 1}-${++n}`, L.h ? { x: a, y: p0, w: b - a, h: d } : { x: p0, y: a, w: d, h: b - a }, "fallen stones of the yard wall spread in a fan", L.h ? (s ? "s" : "n") : s ? "e" : "w"); } } });
     const br = f.rooms.find(r => r.id === "tower-breach");
+    const hole = f.rooms.find(r => r.id === "tower-pitgap");   /* 0.11.1: the pit's gap, its stones spilled to both sides */
+    if (hole) { const o = f.openings.find(o => o.keepBreach && /pit prison/.test(o.label ?? "")), h = o.a[1] === o.b[1]; fan("scree-pit", { ...hole }, "broken stones in the gap into the pit", h ? "s" : "e");
+      for (const s of [-1, 1]) fan(`scree-pit-${s < 0 ? 1 : 2}`, h ? { x: hole.x - 0.35, y: s < 0 ? hole.y - 1.35 : hole.y + 1.1, w: 1.7, h: 1.25 } : { x: s < 0 ? hole.x - 1.35 : hole.x + 1.1, y: hole.y - 0.35, w: 1.25, h: 1.7 }, "fallen stones of the wall spread before the gap into the pit", h ? (s < 0 ? "n" : "s") : s < 0 ? "w" : "e"); }
     if (br) { fan("scree-breach", { ...br }, "broken stones over the breach's footing", br.w > br.h ? "s" : "e");
       for (const [dx, dy] of Object.values(DIRS)) for (const [k, d] of [[0.1, 1.5], [0.7, 1.4]].entries()) { const [g0, sp] = d, L = k ? 1.5 : 0, ns = dy !== 0; if (ns !== (br.w > br.h)) continue;
         const box = ns ? { x: br.x - g0, y: dy > 0 ? br.y + br.h + 0.1 + L : br.y - 0.1 - L - sp, w: br.w + 2 * g0, h: sp } : { x: dx > 0 ? br.x + br.w + 0.1 + L : br.x - 0.1 - L - sp, y: br.y - g0, w: sp, h: br.h + 2 * g0 };

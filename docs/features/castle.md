@@ -129,6 +129,9 @@ A castle: buildings in a ward inside a curtain wall with a gate, a stair up to t
 - `tools/review/shots.mjs ... --laid` also writes `<folder>/laid/<level>.png` (each level as laid, every set's master photographed alone and laid on its copies, tinted by set, the laid squares dashed) and `laid/close-<level>-<set>.png` (600 px tiles of the master and each copy).
 - `tools/review/baseline.mjs write FILE` / `check FILE`: the identity sweep. `tools/review/shots.mjs '<brief JSON>' <folder>`: each level of a place as its unpainted photograph with the walls, openings, stairs, rooms and pieces drawn over it, and a text dump beside it, for a reviewer.
 
+## How it works, 0.11.1
+- 0.11.1: a chimney stack or a garderobe never stands before a door or a window: `clearStacks` moves a stack off a door's squares, and the keep's windows stay a full square clear of tall pieces (`keepLights`). Three layouts could not be built before; 40 layouts of every size and means were walked with none refused.
+
 ## Checks
 - (cs-1) {unit} 72 small forts (3 means, kept, worn, abandoned, layouts 1 to 8): no place, furnish or brief problems; five levels (castles part 2); the walk of five rooms with a parapet on the outer edge and an edge on the inner; the curtain's ground and upper squares solid.
 - (cs-2) {unit} The gate's two leaves on the outer face, the open inner arch, the road through it; no building door opens into the curtain; the stair's foot three squares or more from the gate; no window or slit on a face against the curtain; the well in the open ward.

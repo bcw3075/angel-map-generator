@@ -536,7 +536,10 @@ t("kp-54 (Rhea, 2026-12-22: \"There is a room completely blocked in with no way 
     for (const q of regs) if (q !== R[0]) { const z = q.shapes[0]; assert.ok(!hits({ x: z.x, y: z.y, w: z.width, h: z.height }, sq), `${at}: one question a square`); }
     /* its head under the hatch, its foot (its face) away from it */
     const h = g.pieces.find(q => q.id === "tower-pit-hatch"), [lx, ly] = mid(L), [hx, hy] = mid(h), to = { n: ly - hy, s: hy - ly, w: lx - hx, e: hx - lx }[L.face]; assert.ok(to < 0.01, `${at}: the ladder leans to the hatch (${L.face} ${to.toFixed(2)})`); });
-  each(["crumbling", "fallen"], (p, b) => { assert.ok(!stairRegions(p, Object.fromEntries(p.floors.map(f => [f.id, f.id])), { x: 0, y: 0, px: 1 }).some(q => /^Trapdoor/.test(q.name)) && !ground(p).pieces.some(q => q.kind === "ladder"), `${tag(b)}: a ruin's pit lies open`); });
+  each(["crumbling", "fallen"], (p, b) => { assert.ok(!stairRegions(p, Object.fromEntries(p.floors.map(f => [f.id, f.id])), { x: 0, y: 0, px: 1 }).some(q => /^Trapdoor/.test(q.name)) && !ground(p).pieces.some(q => q.kind === "ladder"), `${tag(b)}: a ruin's pit has lost its ladder and its hatch`);
+    /* (0.11.1, bug check 6: "lies open" was asserted here, and every ruin's pit had four whole walls: the same rule as a standing keep's, over gaps) */
+    const g = ground(p); for (const r of g.rooms.filter(r => !r.solid && !r.open && !r.bld?.startsWith("yard"))) { const on = o => [o.a, o.b].every(([x, y]) => x >= r.x - 0.01 && x <= r.x + r.w + 0.01 && y >= r.y - 0.01 && y <= r.y + r.h + 0.01);
+      assert.ok(g.openings.some(o => ["door", "gap", "portcullis"].includes(o.kind) && on(o)) || g.rooms.some(q => q !== r && !q.solid && q.purpose === r.purpose && hits(q, { x: r.x - 0.1, y: r.y - 0.1, w: r.w + 0.2, h: r.h + 0.2 })), `${tag(b)}: ${r.label} has no way in`); } });
 });
 
 t("kp-53 (the second painted tower house) no bare ground shows between the paintings: just outside a building's walls, corners and the yard wall's foot too, some building's painting is laid", () => {
