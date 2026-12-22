@@ -27,6 +27,8 @@ The setting script as words: what a place's kind, means and condition say about 
 - (bd-5) {unit} Every room of a lived-in place has a clause but the excused ones, every kit has a group, and the same room says the same words twice.
 - (bd-6) {unit} Over the sweep no prompt passes the bridge's length, and the setting sentence stands exactly once in every floor's, frame's and open ground's prompt, with none of the old lines that said otherwise.
 - (bd-8) {unit} A flight's sheet says the setting once, about the staircase alone; the draft painter's facts carry the place's kind (a frame's own building's), means and condition.
+- (bd-9) {unit} In every room of the sweep a sign is only said of what its piece's label holds; broken crates and slack sacks lie flat (render.mjs `flatHeap`); a left place's ground, a tended crypt's floor and the draft painter's facts say nothing that contradicts them.
+- (bd-10) {unit} A repaint's long list of bare spots never pushes the words past the bridge's length.
 - (bd-L1) {live} The nine benchmark frames, each painted once by the draft painter, looked at against the yardstick: each reads as a real place of its kind, means and condition; the signs of use are there and small; nothing stands on the floor that the model doesn't have; roofs, stalls and flights keep the shape the photograph shows.
 
 ## Traps

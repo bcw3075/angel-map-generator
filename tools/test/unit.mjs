@@ -56,9 +56,11 @@ import { SIGNS, TIERS, EXCUSED, SETTING_HEAD, livedWords, groupOf, tierOf, kindS
 import { stairsWords } from "../../scripts/stairs.mjs";
 
 /* KEEP=1 runs on past a failure and lists every failing id at the end (castles part 4, slice E) */
-let n = 0; const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null, KEEP = !!process.env.KEEP, failed = [];
+/* SHARD=i/k runs every k-th test from the i-th (tools/test/all.mjs runs all k at once); the tests share no state but caches */
+let n = 0, seen = 0; const [SI, SK] = (process.env.SHARD ?? "0/1").split("/").map(Number), skip = name => (ONLY && !ONLY.test(name)) || seen++ % SK !== SI;
+const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null, KEEP = !!process.env.KEEP, failed = [];
 const failOf = (name, e) => { console.error(`FAIL: ${name}`); if (!KEEP) throw e; console.error(`  ${String(e?.message ?? e).split("\n")[0].slice(0, 400)}`); failed.push(name.split(" ")[0]); };
-const t = (name, f) => { if (ONLY && !ONLY.test(name)) return; try { f(); n++; } catch (e) { failOf(name, e); } };
+const t = (name, f) => { if (skip(name)) return; try { f(); n++; } catch (e) { failOf(name, e); } };
 const dir = new URL("../../scripts/", import.meta.url);
 
 t("every script parses", () => { for (const f of readdirSync(dir)) if (f.endsWith(".mjs")) execFileSync(process.execPath, ["--check", new URL(f, dir).pathname]); });
@@ -2487,7 +2489,7 @@ t("cs-31 (castles part 2, Fable review 26) the gate guardroom holds its watch at
   }
 });
 /* ---------- 0.9.0 (cheaper painting): the store (store.mjs) ---------- */
-const ta = async (name, f) => { if (ONLY && !ONLY.test(name)) return; try { await f(); n++; } catch (e) { failOf(name, e); } };
+const ta = async (name, f) => { if (skip(name)) return; try { await f(); n++; } catch (e) { failOf(name, e); } };
 await ta("rs-1 a store key is stable for equal inputs and changes with any one field; the sidecar's name", async () => {
   const base = { bytes: new Uint8Array([1, 2, 3, 4]), prompt: "paint it", look: "count it", aspect: "4:3", size: "1K", attempt: 1, sample: 1, practice: false };
   const k = await keyOf(base);
@@ -4165,5 +4167,5 @@ t("bd-10 (review of 0.9.2) a repaint's long list of bare spots never pushes the 
   const p = placeFromBrief({ kind: "crypt", size: "large", means: "grand", condition: "defiled", seed: 1 }), bare = Array.from({ length: 40 }, (_, i) => `the middle of the ${i}th stretch of empty floor by the wall`);
   for (const f of p.floors) assert.ok(paintPrompt(p, f, { bare }).length <= PROMPT_MAX, f.id);
 });
-console.log(`unit: ${n} passed`);
+console.log(`unit: ${n} passed${SK > 1 ? ` of ${seen} (shard ${SI + 1} of ${SK})` : ""}`);
 if (failed.length) { console.log(`unit: ${failed.length} failed: ${failed.join(" ")}`); process.exitCode = 1; }

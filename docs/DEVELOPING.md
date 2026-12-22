@@ -6,7 +6,7 @@
 - `scripts/place.mjs`: the place model and what is derived from it, pure logic with no Foundry globals (the unit tests run it in plain Node).
 - `scripts/render.mjs`: the 3D photograph (three.js; no Foundry globals, so the render test runs it in plain Chromium). `scripts/vendor/three.mjs`: the three.js bundle, built by `tools/build-three.sh` (licence in `NOTICE.md`).
 - `scripts/writer.mjs`: the scene, walls, lights and pictures. `scripts/paint.mjs`: the painter's door for the bridge.
-- `tools/test/unit.mjs`: the unit tests (`node tools/test/unit.mjs`). `tools/test/render.mjs`: the render test (Playwright from the global packages: run node tools/test/render.mjs with NODE_PATH set to the output of npm root -g), its picture in the git-ignored `tools/test/out/`. `tools/setup/`: page checks run through the bridge's `run_script`. `tools/critic/critic.mjs` and `tools/ledger/`: the learning ledger and the critic, run in the gate before the unit tests (`tools/ledger/README.md`).
+- `tools/test/unit.mjs`: the unit tests (`node tools/test/unit.mjs`). `tools/test/all.mjs`: what the gate runs, the ledger check, the critic and every unit test in shards side by side (`SHARD=i/k`). `tools/test/render.mjs`: the render test (Playwright from the global packages: run node tools/test/render.mjs with NODE_PATH set to the output of npm root -g), its picture in the git-ignored `tools/test/out/`. `tools/setup/`: page checks run through the bridge's `run_script`. `tools/critic/critic.mjs` and `tools/ledger/`: the learning ledger and the critic, run in the gate before the unit tests (`tools/ledger/README.md`).
 
 ## Data
 - Scene flag `place`: `{ schema, model, rev, floors: { <floor id>: { photo, painted } } }`; the whole place model is kept so a rebuild can start from it.
@@ -39,7 +39,7 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | floors | `docs/features/floors.md` | scripts/floors.mjs | 9 |
 | frame | `docs/features/frame.md` | scripts/frame.mjs, scripts/roofsheet.mjs | 10 |
 | furnish | `docs/features/furnish.md` | scripts/furnish.mjs | 5 |
-| lived | `docs/features/lived.md` | scripts/lived.mjs | 5 |
+| lived | `docs/features/lived.md` | scripts/lived.mjs | 7 |
 | mask | `docs/features/mask.md` | scripts/mask.mjs | 14 |
 | module | `docs/features/module.md` | scripts/main.mjs, scripts/ids.mjs, module.json, tools/test/unit.mjs, tools/setup/calendar-off.js | 4 |
 | paint | `docs/features/paint.md` | scripts/paint.mjs | 8 |
