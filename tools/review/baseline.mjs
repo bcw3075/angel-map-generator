@@ -4,7 +4,7 @@
    power and a crypt's ways in; hashes the place's JSON, each floor's painter prompt and frames, and the castle's culling floors.
    A castle gets a second hash, its ward: everything on the ground that is not the keep's (the lean-tos, the gate, the wall stair, the
    dressing, the paths), so the fort's ward is shown unchanged while its keep grows.
-   baseline-0.10.0.json is the current one for every kind; the baseline-before-castles-* files stay as they were written, and still hold the
+   baseline-0.11.1.json is the current one for every kind (0.10.0's still holds the words of every kept place but castles and keeps: only lights and places left for years changed since); the baseline-before-castles-* files stay as they were written, and still hold the
    small fort's ward and culling floors (0.9.2 gave roofs a form and every prompt its setting and signs of use, so their other hashes are old; 0.10.0 says "a heap of hay" for "a stack of hay").
      node tools/review/baseline.mjs write FILE   writes the hashes
      node tools/review/baseline.mjs check FILE   compares with FILE; prints each brief that differs, exits 1 when any non-castle place does

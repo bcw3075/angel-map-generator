@@ -2117,7 +2117,8 @@ t("cs-13 (castles part 2, A) the fifth level touches nothing else: every other k
   const base = JSON.parse(readFileSync(new URL("../review/baseline-before-castles-a.json", import.meta.url), "utf8"));
   /* (0.9.2: a roof names its form and every prompt its setting and signs of use, by design, so the other kinds are held to a baseline
      written from 0.9.2; the sweep that joins the two found every place and frame the same as in 0.9.1 once `form` is left out; 0.10.0: from 0.10.0, which differs from it only in "a heap of hay" for "a stack of hay") */
-  const now = JSON.parse(readFileSync(new URL("../review/baseline-0.10.0.json", import.meta.url), "utf8"));
+  /* (0.11.1, bug check 10 and MG-21: a temple's, a tower's and a crypt's lights changed, so places are held to 0.11.1's; the painter's words to 0.10.0's still) */
+  const [was, now] = ["0.10.0", "0.11.1"].map(v => JSON.parse(readFileSync(new URL(`../review/baseline-${v}.json`, import.meta.url), "utf8")));
   let same = 0, wards = 0;
   /* (castles part 2, slice B: the medium and large castles are built now, so only the small fort's ward is held to the baseline) */
   for (const b of idBriefs().filter(b => (b.kind === "castle" && b.size === "small") || (b.kind !== "castle" && b.kind !== "keep" && b.seed === 1 && ["kept", "tended"].includes(b.condition)))) {
@@ -2128,7 +2129,7 @@ t("cs-13 (castles part 2, A) the fifth level touches nothing else: every other k
       assert.equal(idHash({ ...b, frames: false }).ward, o.ward, `${k}: the fort's ward (lean-tos, gate, wall stair, dressing, paths) moved`);
       const strip = p => { const w = idWard(p); return JSON.stringify({ ...w, pieces: w.pieces.filter(q => !moved.has(q.id)) }); };
       assert.equal(strip(two), strip(one), `${k}: the framed fort's ward differs from the one-picture fort's in more than the trough and the privy`); wards++; continue; }
-    assert.deepEqual(h, now[k], `${k}: changed`); same++;
+    assert.equal(h.prompts, was[k].prompts, `${k}: the painter's words changed`); assert.deepEqual(h, now[k], `${k}: changed`); same++;
   }
   assert.ok(same > 150 && wards >= 18, `${same} places, ${wards} wards`);
 });
@@ -2468,7 +2469,7 @@ t("cs-28 (castles part 2, C) culling, frames and painting: every tower and the g
 });
 t("cs-29 (castles part 2, C) slice C touches nothing else: every other kind's places and the small forts byte for byte as before it (a sample of the identity sweep's baseline from before slice C; the whole sweep is tools/review/baseline.mjs check)", () => {
   const base = JSON.parse(readFileSync(new URL("../review/baseline-before-castles-c.json", import.meta.url), "utf8"));
-  const now = JSON.parse(readFileSync(new URL("../review/baseline-0.10.0.json", import.meta.url), "utf8"));   /* (0.10.0: see cs-13) */
+  const now = JSON.parse(readFileSync(new URL("../review/baseline-0.11.1.json", import.meta.url), "utf8"));   /* (0.11.1: see cs-13) */
   let same = 0, forts = 0;
   for (const b of idBriefs().filter(b => (b.kind === "castle" && b.size === "small") || (b.kind !== "castle" && b.kind !== "keep" && b.seed === 1 && ["kept", "tended"].includes(b.condition)))) {
     const k = JSON.stringify(b), o = base[k]; assert.ok(o, k);

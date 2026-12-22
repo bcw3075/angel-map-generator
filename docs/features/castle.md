@@ -1,6 +1,6 @@
 ---
 feature: castle
-files: [scripts/castle.mjs, tools/review/baseline-0.10.0.json, tools/review/baseline-before-castles-h.json, tools/review/baseline.mjs, tools/review/baseline-before-castles-a.json, tools/review/baseline-before-castles-b.json, tools/review/baseline-before-castles-c.json, tools/review/baseline-before-castles-e.json, tools/review/shots.mjs, tools/review/baseline-before-castles-f.json, tools/review/sheetshots.mjs, tools/review/baseline-before-castles-g.json]
+files: [scripts/castle.mjs, tools/review/baseline-0.10.0.json, tools/review/baseline-0.11.1.json, tools/review/baseline-before-castles-h.json, tools/review/baseline.mjs, tools/review/baseline-before-castles-a.json, tools/review/baseline-before-castles-b.json, tools/review/baseline-before-castles-c.json, tools/review/baseline-before-castles-e.json, tools/review/shots.mjs, tools/review/baseline-before-castles-f.json, tools/review/sheetshots.mjs, tools/review/baseline-before-castles-g.json]
 functions: []
 dependsOn: [brief, site, floors, furnish, place, frame, writer, yard]
 since: 0.9.0
@@ -131,6 +131,7 @@ A castle: buildings in a ward inside a curtain wall with a gate, a stair up to t
 
 ## How it works, 0.11.1
 - 0.11.1: a chimney stack or a garderobe never stands before a door or a window: `clearStacks` moves a stack off a door's squares, and the keep's windows stay a full square clear of tall pieces (`keepLights`). Three layouts could not be built before; 40 layouts of every size and means were walked with none refused.
+- 0.11.1: the baseline written again (`tools/review/baseline-0.11.1.json`): of the kept and tended places, only temples, crypts, some large towers, castles and keeps differ from 0.10.0's, and every one but the castles and keeps by its lights alone; cs-13 still holds the other kinds' painter's words to 0.10.0's.
 
 ## Checks
 - (cs-1) {unit} 72 small forts (3 means, kept, worn, abandoned, layouts 1 to 8): no place, furnish or brief problems; five levels (castles part 2); the walk of five rooms with a parapet on the outer edge and an edge on the inner; the curtain's ground and upper squares solid.
