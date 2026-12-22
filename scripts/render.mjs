@@ -381,6 +381,11 @@ function laidPewter(p, g, W, H, n, r) {
 /** What a keep's pieces show that no other place's do (keep.mjs; reached only when the place is a keep, `extra.keep`): rushes strewn loose, a
     dry trough, a kale yard gone to weeds, a stall long empty, a plank hatch, a fire with its crane and pot, a pallet, weeds, a fallen gate
     leaf, a chair on its side. Draws the whole top and says true, or draws nothing and says false. */
+/* 0.11.1 (bug check, 5): a dry trough and a dead stall are drawn dry and dead in every kind of place, not in keeps alone */
+const DRY = /\bdry\b|\bdried\b/, DEAD_STRAW = /\bempty\b|rotted|long gone/;
+function gone(p, dark = false) { const sh = kindOf(p).shape, L = p.label ?? ""; return sh === "trough" ? dark || DRY.test(L) : sh === "stall" ? DEAD_STRAW.test(L) : false; }
+/** Whether a piece that can hold a fire is drawn burning: never in a place left empty, nor one put out (`lit` false) or only laid ready. */
+export function burns(p, dark = false) { return !dark && p.lit !== false && !/\bcold\b(?! green)|stacked with wood/.test(p.label ?? ""); }
 function drawKeepTop(p, g, W, H, n, r, extra) {
   const L = String(p.label ?? ""), sh = kindOf(p).shape, long = W >= H, col = p.color ?? "#777";
   const rect = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
@@ -409,9 +414,9 @@ function drawKeepTop(p, g, W, H, n, r, extra) {
     const m = 7, broken = /hanging|rotted|remains/.test(L); for (let i = 0; i < m; i++) long ? rect((W * i) / m, 0, W / m - 2, H, shade(col, 0.75 + 0.15 * (i % 3))) : rect(0, (H * i) / m, W, H / m - 2, shade(col, 0.75 + 0.15 * (i % 3)));
     long ? rect(0, H * 0.44, W, H * 0.12, shade(col, 0.4)) : rect(W * 0.44, 0, W * 0.12, H, shade(col, 0.4)); if (broken) disc(W * 0.7, H * 0.25, n * 0.13, "#1c140c"); else for (const [u, v] of [[0.25, 0.22], [0.7, 0.78]]) { disc(W * u, H * v, n * 0.09, "#e8dcc4"); disc(W * u + n * 0.08, H * v - n * 0.03, n * 0.045, "#b04a30"); }
     return true; }
-  if (p.kind === "trapdoor" && p.entry) { /* the hatch far up in the vault: its square of light on the floor (the ladder stands in it) */
+  if (p.kind === "trapdoor" && (p.entry || p.fallen)) { /* the hatch far up in the vault: its square of light on the floor (the ladder stands in it) */
     rect(0, 0, W, H, "#8a7a5c"); rect(W * 0.12, H * 0.12, W * 0.76, H * 0.76, "#b8a67e"); return true; }
-  if (sh === "trough" && /\bdry\b/.test(L)) { rect(0, 0, W, H, shade(col, 0.7)); rect(n * 0.12, n * 0.12, W - n * 0.24, H - n * 0.24, "#4e4a43"); line(W * 0.4, 0, W * 0.47, H * 0.55, "#2a2826", n * 0.03); line(W * 0.47, H * 0.55, W * 0.42, H, "#2a2826", n * 0.03);
+  if (sh === "trough" && gone(p, extra.dark)) { rect(0, 0, W, H, shade(col, 0.7)); rect(n * 0.12, n * 0.12, W - n * 0.24, H - n * 0.24, "#4e4a43"); line(W * 0.4, 0, W * 0.47, H * 0.55, "#2a2826", n * 0.03); line(W * 0.47, H * 0.55, W * 0.42, H, "#2a2826", n * 0.03);
     for (let i = 0; i < 14; i++) disc(n * 0.2 + r() * (W - n * 0.4), n * 0.2 + r() * (H - n * 0.4), n * 0.05, r() > 0.5 ? "#7a5a2e" : "#5e4a28"); return true; }
   if (sh === "garden" && /kale/.test(L) && !/weed|overgrown/.test(L)) { /* three dug beds with trodden earth between them: big ruffled kale, rows of leeks, onions */
     g.clearRect(0, 0, W, H); const U = long ? W : H, V = long ? H : W, xy = (a, b) => (long ? [a, b] : [b, a]);
@@ -425,8 +430,8 @@ function drawKeepTop(p, g, W, H, n, r, extra) {
   if (sh === "garden" && /weed|overgrown/.test(L)) { rect(0, 0, W, H, "#5c5236"); const rows = Math.max(2, Math.round((long ? H : W) / (n * 0.6)));
     for (let i = 1; i < rows; i++) { const o = i * (long ? H : W) / rows; long ? line(0, o, W, o, "#4a4029", n * 0.08) : line(o, 0, o, H, "#4a4029", n * 0.08); }
     for (let i = 0; i < W * H / (n * n) * 7; i++) tuft(r() * W, r() * H, 0.24, ["#5f7038", "#74834a", "#8a8a50", "#4c5a2e"]); return true; }
-  if (sh === "stall" && /\bempty\b|rotted|long gone/.test(L)) { rect(0, 0, W, H, "#6a5a42"); for (let i = 0; i < 40; i++) { const x = r() * W, y = r() * H, a = r() * Math.PI; line(x, y, x + Math.cos(a) * n * 0.22, y + Math.sin(a) * n * 0.22, r() > 0.5 ? "#3a2e1c" : "#7d6a40", n * 0.025); } return true; }
-  if (p.kind === "trapdoor" && !p.entry) { rect(0, 0, W, H, "#5a3c22"); for (let i = 0; i <= 4; i++) line((W * i) / 4, 0, (W * i) / 4, H, "#2e1d0f", n * 0.03); for (const y of [0.22, 0.78]) rect(0, H * y - n * 0.05, W, n * 0.1, "#2c2c2e");
+  if (sh === "stall" && gone(p)) { rect(0, 0, W, H, "#6a5a42"); for (let i = 0; i < 40; i++) { const x = r() * W, y = r() * H, a = r() * Math.PI; line(x, y, x + Math.cos(a) * n * 0.22, y + Math.sin(a) * n * 0.22, r() > 0.5 ? "#3a2e1c" : "#7d6a40", n * 0.025); } return true; }
+  if (p.kind === "trapdoor" && !p.entry && !p.fallen) { rect(0, 0, W, H, "#5a3c22"); for (let i = 0; i <= 4; i++) line((W * i) / 4, 0, (W * i) / 4, H, "#2e1d0f", n * 0.03); for (const y of [0.22, 0.78]) rect(0, H * y - n * 0.05, W, n * 0.1, "#2c2c2e");
     g.strokeStyle = "#8a8a8e"; g.lineWidth = n * 0.045; g.beginPath(); g.arc(W / 2, H / 2, n * 0.1, 0, Math.PI * 2); g.stroke(); return true; }
   if (sh === "straw" && p.kind === "pallet") { const old = /rotted/.test(L), hd = long ? "w" : "n"; void hd;
     rect(0, 0, W, H, old ? "#6e6242" : "#c4ab68"); for (let i = 0; i < 90; i++) { const x = r() * W, y = r() * H, a = r() * Math.PI; line(x, y, x + Math.cos(a) * n * 0.2, y + Math.sin(a) * n * 0.2, old ? (r() > 0.5 ? "#4a4028" : "#857648") : (r() > 0.5 ? "#a58a48" : "#dcc887"), n * 0.02); }
@@ -532,7 +537,7 @@ export function drawTop(p, g, W, H, n, extra = {}) {
   const border = (c = dark, wd = Math.max(2, n * 0.05)) => { g.strokeStyle = c; g.lineWidth = wd; g.strokeRect(wd / 2, wd / 2, W - wd, H - wd); };
   const long = W >= H;
   rect(0, 0, W, H, col);
-  if ((extra.keep || p.kind === "woodpile") && drawKeepTop(p, g, W, H, n, r, extra)) return;
+  if ((extra.keep || p.kind === "woodpile" || gone(p, extra.dark)) && drawKeepTop(p, g, W, H, n, r, extra)) return;
   if (drawGoods(p, g, W, H, n, r, extra)) { laidPewter(p, g, W, H, n, r); return; }
   switch (k.shape) {
     case "bed": {
@@ -584,7 +589,7 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       g.clearRect(0, 0, W, H); disc(W / 2, H / 2, W / 2, dark); disc(W / 2, H / 2, W / 2 - n * 0.06, col);
       if (k.shape === "barrel") { g.strokeStyle = "#2d2a26"; g.lineWidth = n * 0.035; g.beginPath(); g.arc(W / 2, H / 2, W / 2 - n * 0.1, 0, Math.PI * 2); g.stroke(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; line(W / 2, H / 2, W / 2 + Math.cos(a) * W * 0.4, H / 2 + Math.sin(a) * W * 0.4, dark, 1); } }
       if (k.shape === "stump") for (let i = 1; i < 4; i++) { g.strokeStyle = dark; g.lineWidth = 1.5; g.beginPath(); g.arc(W / 2, H / 2, (W / 2) * i / 4, 0, Math.PI * 2); g.stroke(); }
-      if (k.shape === "bucket") { disc(W / 2, H / 2, W / 2 - n * 0.1, "#4f6f80"); line(W * 0.1, H * 0.9, W * 0.95, -H * 0.2, "#c9a86a", n * 0.06); }
+      if (k.shape === "bucket") { disc(W / 2, H / 2, W / 2 - n * 0.1, extra.dark ? "#2e2318" : "#4f6f80"); line(W * 0.1, H * 0.9, W * 0.95, -H * 0.2, "#c9a86a", n * 0.06); }
       break; }
     case "sack": { g.clearRect(0, 0, W, H); const m = Math.max(1, Math.round((long ? W : H) / (n * 0.55)));
       for (let i = 0; i < m; i++) { const cx = long ? W * (i + 0.5) / m : W / 2, cy = long ? H / 2 : H * (i + 0.5) / m, rx = (long ? W / m : W) * 0.46, ry = (long ? H : H / m) * 0.46;
@@ -598,7 +603,7 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       break; }
     case "forge": case "hearth": {
       /* brick or stone, with the fire pit in the middle */
-      const brick = k.shape === "forge"; for (let y = 0; y < H; y += n * 0.18) for (let x = ((y / (n * 0.18)) % 2) * n * 0.15; x < W; x += n * 0.3) { g.strokeStyle = shade(col, 0.7); g.lineWidth = 1; g.strokeRect(x, y, n * (brick ? 0.3 : 0.3), n * 0.18); }
+      const brick = k.shape === "forge"; for (let y = 0; y < H; y += n * 0.18) for (let x = ((y / (n * 0.18)) % 2) * n * 0.15; x < W; x += n * 0.3) { g.strokeStyle = shade(col, 0.7); g.lineWidth = 1; g.strokeRect(x, y, n * 0.3, n * 0.18); }
       const pw = W * (brick ? 0.55 : 0.6), ph = H * (brick ? 0.5 : 0.55); rect((W - pw) / 2, (H - ph) / 2, pw, ph, "#1a1410");
       /* 0.4.2: a fire with no glow (an abandoned place's, brief.mjs) is cold grey ash, not embers (seen live on test build 1's abandoned shop) */
       for (let i = 0; i < 25; i++) disc((W - pw) / 2 + r() * pw, (H - ph) / 2 + r() * ph, n * (0.03 + r() * 0.05), p.glow ? (r() > .4 ? "#ff6a10" : "#ffc040") : (r() > .4 ? "#5a5550" : "#8a857e"));
@@ -636,7 +641,7 @@ export function drawTop(p, g, W, H, n, extra = {}) {
     case "rug": { rect(0, 0, W, H, col); const b = n * 0.15; g.strokeStyle = "#d9b26a"; g.lineWidth = n * 0.05; g.strokeRect(b, b, W - 2 * b, H - 2 * b); g.strokeRect(b * 2, b * 2, W - 4 * b, H - 4 * b); break; }
     case "dais": { rect(0, 0, W, H, shade(col, 1.08)); const e = n * 0.12; rect(0, H - e, W, e, shade(col, 0.75)); rect(W - e, 0, e, H, shade(col, 0.75)); break; }   /* castles part 2 (slice B): a stone step up, its edge shadowed */
     case "pegs": { rect(0, 0, W, H, "#5e4128"); for (let i = 0; i < 3; i++) disc(W / 2, H * (i + 0.5) / 3, n * 0.16, ["#4f5a3a", "#6a3a32", "#3d4a5a"][i]); break; }
-    case "candle": { g.clearRect(0, 0, W, H); disc(W / 2, H / 2, W / 2, "#efe6cf"); disc(W / 2, H / 2, W * 0.18, "#ffcf60"); break; }
+    case "candle": { g.clearRect(0, 0, W, H); const hot = burns(p, extra.dark); disc(W / 2, H / 2, W / 2, /black/.test(p.label ?? "") ? "#26232a" : "#efe6cf"); disc(W / 2, H / 2, W * 0.18, hot ? p.flame ?? "#ffcf60" : "#2a2622"); break; }
     case "stairs": {
       /* treads across the flight, lighter as they rise away from the foot (p.face: the side the foot is on), a nosing line on each */
       const steps = 6, alongX = W >= H, fromFoot = { w: 1, e: -1, n: 1, s: -1 }[p.face ?? "w"], len = alongX ? W : H;
@@ -663,7 +668,7 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       rect(0, 0, W, H, shade("#4a3220", 1)); const m = Math.max(1, Math.round((long ? W : H) / (n * 0.95))), cs = (long ? W : H) / m;
       for (let i = 0; i < m; i++) {
         const x = long ? i * cs : 0, y = long ? 0 : i * cs, cw = long ? cs : W, ch = long ? H : cs, inset = n * 0.06;
-        g.fillStyle = shade(col, 1.1); g.beginPath(); g.roundRect?.(x + inset, y + inset, cw - 2 * inset, ch - 2 * inset, n * 0.2) ?? g.rect(x + inset, y + inset, cw - 2 * inset, ch - 2 * inset); g.fill();
+        g.fillStyle = shade(col, 1.1); g.beginPath(); const box = [x + inset, y + inset, cw - 2 * inset, ch - 2 * inset]; g.roundRect ? g.roundRect(...box, n * 0.2) : g.rect(...box); g.fill();
         for (const f of [0.28, 0.72]) long ? line(x + inset, y + ch * f, x + cw - inset, y + ch * f, "#3a3a3a", n * 0.05) : line(x + cw * f, y + inset, x + cw * f, y + ch - inset, "#3a3a3a", n * 0.05);
       }
       break; }
@@ -692,11 +697,34 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       alongX ? line(W * 0.05, H / 2, W * 0.95, H / 2, "#3a3a3c", n * 0.08) : line(W / 2, H * 0.05, W / 2, H * 0.95, "#3a3a3c", n * 0.08); break; }
     /* castles part 2 (Fable review 26, C1-3: no fire pit on an upper floor): the cauldron on an iron trivet over a brazier, its coals showing
        round the pot's rim (cold ash when not lit) */
-    case "cauldron": { g.clearRect(0, 0, W, H); disc(W / 2, H / 2, W / 2, "#2e3033"); disc(W / 2, H / 2, W * 0.45, p.lit === false ? "#3a3632" : "#c8743a");
+    case "cauldron": { g.clearRect(0, 0, W, H); disc(W / 2, H / 2, W / 2, "#2e3033"); const hot = burns(p, extra.dark); disc(W / 2, H / 2, W * 0.45, hot ? "#c8743a" : "#3a3632");
       for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + i * 2 * Math.PI / 3; line(W / 2, H / 2, W / 2 + Math.cos(a) * W * 0.47, H / 2 + Math.sin(a) * H * 0.47, "#3a3a3c", n * 0.05); }
-      disc(W / 2, H / 2, W * 0.35, "#1e1f21"); disc(W / 2, H / 2, W * 0.26, p.lit === false ? "#2a2826" : "#3a3020"); break; }
-    case "brazier": { g.clearRect(0, 0, W, H); disc(W / 2, H / 2, W / 2, "#2e3033"); disc(W / 2, H / 2, W * 0.34, p.lit === false ? "#3a3632" : "#c8743a"); break; }
-    case "pew": { grain(long); border(); line(0, long ? H * 0.2 : 0, long ? W : W * 0.2, long ? H * 0.2 : H, shade(col, 0.55), n * 0.08); break; }
+      disc(W / 2, H / 2, W * 0.35, "#1e1f21"); disc(W / 2, H / 2, W * 0.26, hot ? "#3a3020" : "#2a2826"); break; }
+    /* 0.11.1 (bug check, 3; MG-25): burning only where it burns (`burns`), in its own flame's colour (a defiled crypt's, `flame`); cold, a crust
+       of grey ash; laid ready, crossed logs; and a candle stand is a stand of candles, not a bowl of coals */
+    case "brazier": { g.clearRect(0, 0, W, H); const cx = W / 2, cy = H / 2, hot = burns(p, extra.dark), L = p.label ?? "";
+      if (/candle/.test(L)) { const one = /candlestick/.test(L), m = one ? 3 : /votive/.test(L) ? 8 : 5, R = W * (one ? 0.28 : 0.36), wreck = /wreck|broken|toppled/.test(L);
+        for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5; line(cx, cy, cx + Math.cos(a) * W * 0.48, cy + Math.sin(a) * W * 0.48, "#2a2b2e", n * 0.045); }   /* its three feet */
+        disc(cx, cy, W * (one ? 0.36 : 0.45), "#26272a"); disc(cx, cy, W * (one ? 0.31 : 0.4), "#4a4c51"); disc(cx, cy, W * 0.13, "#2c2d30");
+        for (let i = 0; i < m; i++) { const a = (i / m) * 6.283 + 0.3, x = cx + Math.cos(a) * R * 0.82, y = cy + Math.sin(a) * R * 0.82, q = W * (one ? 0.1 : 0.085); if (wreck && i % 2) continue; disc(x, y, q * 1.25, "#1f2023"); disc(x, y, q, hot ? "#f1e7cc" : "#b9b09a"); disc(x, y, q * 0.45, hot ? p.flame ?? "#ffb52e" : "#2a2622"); }
+        break; }
+      disc(cx, cy, W / 2, "#2e3033");
+      if (hot) { disc(cx, cy, W * 0.34, p.flame ?? "#c8743a"); if (p.flame) disc(cx, cy, W * 0.18, shade(p.flame, 1.9)); break; }
+      disc(cx, cy, W * 0.4, "#1d1c1b");
+      if (/stacked with wood/.test(L)) { for (const [a0, m] of [[0.2, 3], [1.75, 3]]) for (let i = 0; i < m; i++) { const o = (i - 1) * W * 0.17, c = Math.cos(a0), s = Math.sin(a0), l = W * (i === 1 ? 0.36 : 0.3); for (const [k, wd] of [["#3b2716", 0.15], [r() > 0.5 ? "#8a6540" : "#77532f", 0.11]]) line(cx - s * o - c * l, cy + c * o - s * l, cx - s * o + c * l, cy + c * o + s * l, k, W * wd); } break; }
+      for (let i = 0; i < 26; i++) { const a = r() * 6.283, q = Math.sqrt(r()) * W * 0.32; disc(cx + Math.cos(a) * q, cy + Math.sin(a) * q, W * (0.03 + 0.05 * r()), ["#4b4844", "#625e58", "#35322f", "#77726a"][Math.floor(r() * 4)]); } break; }
+    /* 0.11.1 (bug check, 4): rows of benches, one about each square back from the face, each its seat and its back board away from the face, and
+       the floor between them (one crooked line across a plank floor read as a timber platform) */
+    case "pew": { g.clearRect(0, 0, W, H); const [L, A] = orient(p, g, W, H), rows = pewRows(A / n), d = A / rows;
+      for (let i = 0; i < rows; i++) { const y = i * d; rect(0, y + d * 0.14, L, d * 0.48, shade(col, 1.1)); rect(0, y, L, d * 0.16, shade(col, 0.5)); for (const x of [0, L - n * 0.09]) rect(x, y, n * 0.09, d * 0.64, shade(col, 0.6)); }
+      g.setTransform(1, 0, 0, 1, 0, 0); break; }
+    /* 0.11.1 (bug check, 4): an upright water wheel from above: its two rims, the paddles between them closer together toward its ends, its axle */
+    case "waterwheel": { g.clearRect(0, 0, W, H); const L = long ? W : H, A = long ? H : W, at = (u, v, l, a, c) => (long ? rect(u, v, l, a, c) : rect(v, u, a, l, c));
+      for (let i = 0; i < 9; i++) { const u = L / 2 - Math.cos((Math.PI * (i + 0.5)) / 9) * L * 0.48; at(u - n * 0.06, A * 0.1, n * 0.12, A * 0.8, shade(col, 0.75 + 0.5 * Math.sin((Math.PI * (i + 0.5)) / 9))); }
+      for (const v of [0.04, 0.86]) at(0, A * v, L, A * 0.1, shade(col, 0.6)); at(L / 2 - n * 0.12, 0, n * 0.24, A, "#3a3a3c"); break; }
+    /* 0.11.1 (bug check, 14): a round wicker basket, its rim and its weave, black coal heaped in it */
+    case "basket": { g.clearRect(0, 0, W, H); const cx = W / 2, cy = H / 2, R = W / 2; disc(cx, cy, R, shade(col, 0.6)); for (let i = 0; i < 22; i++) { const a = (i / 22) * 6.283; line(cx + Math.cos(a) * R * 0.78, cy + Math.sin(a) * R * 0.78, cx + Math.cos(a + 0.12) * R * 0.98, cy + Math.sin(a + 0.12) * R * 0.98, i % 2 ? shade(col, 1.3) : shade(col, 0.95), W * 0.07); }
+      disc(cx, cy, R * 0.76, "#0c0c0d"); if (/coal/.test(p.label ?? "")) for (let i = 0; i < 30; i++) { const a = r() * 6.283, q = Math.sqrt(r()) * R * 0.66, s = W * (0.05 + r() * 0.05), x = cx + Math.cos(a) * q, y = cy + Math.sin(a) * q; disc(x, y, s, "#050505"); disc(x - s * 0.12, y - s * 0.12, s * 0.8, r() > 0.5 ? "#2c2d31" : "#1b1c1f"); disc(x - s * 0.35, y - s * 0.35, s * 0.24, "#8d929c"); } break; }
     case "ossuary": { rect(0, 0, W, H, "#5b4129"); for (let i = 0; i < 12; i++) disc(W * (0.08 + r() * 0.84), H * (0.2 + r() * 0.6), Math.min(W, H) * 0.25, r() > .7 ? "#e8e0cc" : "#d6ccb2"); break; }
     case "circle": { g.clearRect(0, 0, W, H); g.strokeStyle = col; g.lineWidth = n * 0.06; g.beginPath(); g.arc(W / 2, H / 2, Math.min(W, H) * 0.45, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(W / 2, H / 2, Math.min(W, H) * 0.36, 0, Math.PI * 2); g.stroke();
       g.beginPath(); for (let i = 0; i <= 5; i++) { const a = -Math.PI / 2 + i * 4 * Math.PI / 5, R = Math.min(W, H) * 0.36; i ? g.lineTo(W / 2 + Math.cos(a) * R, H / 2 + Math.sin(a) * R) : g.moveTo(W / 2 + Math.cos(a) * R, H / 2 + Math.sin(a) * R); } g.stroke(); break; }
@@ -765,6 +793,8 @@ function box(w, h, d, m, x, y, z, { cast = true, receive = true } = {}) {
 }
 /** Builder detail, slice 2: piece `p`'s own frame in feet, as `orient` draws it: L along its back, A out to its face; `part` adds a box u0..u1
     along, v0..v1 out, y0..y1 high (always inside the piece); `at` the world x, z of a point; `ns` whether v runs along the map's y. */
+/** How many rows of pews a block `deep` squares deep holds: a seat, its back and room for knees take about a square. */
+export const pewRows = deep => Math.max(1, Math.round(deep));
 function partOf(p, scene) {
   const F = SQ_FT, f = p.face ?? (p.w >= p.h ? "s" : "e"), ns = f === "s" || f === "n", x0 = p.x * F, z0 = p.y * F, w = p.w * F, d = p.h * F;
   const at = (u, v) => ns ? [x0 + u, f === "s" ? z0 + v : z0 + d - v] : [f === "e" ? x0 + v : x0 + w - v, z0 + u];
@@ -1224,14 +1254,30 @@ export function buildScene(place, floor, doc = globalThis.document) {
       const Lb = len(back), m1 = pt + Lb * 0.55, md = pt + 1.8, rim = 0.25;
       const rimM = mat("#5a3a1e"); on(back, pt, m1, pt, md, 0, 1.6, dark); for (const [u0, u1, v0, v1] of [[pt, m1, md - rim, md], [pt, m1, pt, pt + rim], [pt, pt + rim, pt, md], [m1 - rim, m1, pt, md]]) on(back, u0, u1, v0, v1, 1.6, 3, rimM);
       hay ??= canvasMat(doc, hayDraw);
-      if (!(keep && /\bempty\b|rotted|long gone/.test(p.label ?? ""))) { on(back, pt + rim, m1 - rim, pt + rim, md - rim, 1.6, 2.7, hay);   /* the hay in it */
+      if (!gone(p)) { on(back, pt + rim, m1 - rim, pt + rim, md - rim, 1.6, 2.7, hay);   /* the hay in it */
         /* (0.10.0: level with the rim it came back as bare boards every time: tufts heaped over it, hanging over the front) */
         const q = rng(hashOf(p.id ?? p.label)), m = Math.max(3, Math.round((m1 - pt) / 0.55)); for (let i = 0; i < m; i++) { const u = pt + 0.35 + ((m1 - pt - 0.7) * (i + 0.5)) / m, v = pt + 0.75 + q() * 0.5, at = back === "n" ? [x - w / 2 + u, z - d / 2 + v] : back === "s" ? [x - w / 2 + u, z + d / 2 - v] : back === "w" ? [x - w / 2 + v, z - d / 2 + u] : [x + w / 2 - v, z - d / 2 + u];
           const b = new T.Mesh(new T.SphereGeometry(0.5, 14, 10), hay); b.scale.set(1 + q() * 0.3, 0.9, 1 + q() * 0.3); b.rotation.y = q() * 6; b.position.set(at[0], 2.9, at[1]); b.castShadow = b.receiveShadow = true; scene.add(b); } }
-      if (keep && /\bempty\b|rotted|long gone/.test(p.label ?? "")) continue;
+      if (gone(p)) continue;
       const [bx, bz] = (() => { const u = Lb - pt - 0.8, v = pt + 0.8; return back === "n" ? [x - w / 2 + u, z - d / 2 + v] : back === "s" ? [x - w / 2 + u, z + d / 2 - v] : back === "w" ? [x - w / 2 + v, z - d / 2 + u] : [x + w / 2 - v, z - d / 2 + u]; })();
       for (const [rad, hh, c] of [[0.6, 1.5, "#6a4a2c"], [0.47, 1.52, "#2c4a56"]]) { const b = new T.Mesh(new T.CylinderGeometry(rad, rad * 0.85, hh, 20), mat(c)); b.position.set(bx, hh / 2, bz); b.castShadow = b.receiveShadow = true; scene.add(b); }
       continue;
+    }
+    if (k.shape === "pew") {
+      /* 0.11.1: each row a seat at sitting height, its back board behind it and an end board at each end; the floor shows between the rows */
+      const { L, A, part } = partOf(p, scene), rows = pewRows(A / F), dp = A / rows, c = p.color ?? "#7b5634", seat = mat(shade(c, 1.1)), dk = mat(shade(c, 0.55)), end = mat(shade(c, 0.75));
+      for (let i = 0; i < rows; i++) { const v = i * dp, deep = Math.min(2.2, dp * 0.6); part(0.2, L - 0.2, v + 0.35, v + deep, 1.3, 1.55, seat); part(0.2, L - 0.2, v + 0.95, v + 1.02, 1.55, 1.57, dk, { cast: false }); part(0, L, v + 0.1, v + 0.4, 0, p.z, dk);
+        for (const u of [0, L - 0.35]) part(u, u + 0.35, v + 0.1, v + deep, 0, 2.1, end); }
+      continue;
+    }
+    if (k.shape === "waterwheel") {
+      /* 0.11.1: a wheel standing on edge in its race: two rims of short boards, a paddle across them every bit of the turn, spokes and an iron
+         axle; what lies under the water is left out */
+      const al = p.h >= p.w, D = (al ? d : w) / 2, B = al ? w : d, cy = Math.max(1, p.z - D), c = p.color ?? "#5f4630", rim = mat(shade(c, 0.6)), pad = mat(shade(c, 1.15)), wet = mat(shade(c, 0.8)), m = 18;
+      const put = (a, rad, l, thick, v, b, m0) => { const u = Math.cos(a) * rad, y = cy + Math.sin(a) * rad; if (y < 0.1) return; const q = al ? box(b, thick, l, m0, x + v, y, z + u) : box(l, thick, b, m0, x + u, y, z + v); al ? (q.rotation.x = -a) : (q.rotation.z = a); scene.add(q); };
+      for (let i = 0; i < m; i++) { const a = (i / m) * Math.PI * 2; put(a, D - 0.8, 1.5, 0.18, 0, B * 0.7, i % 2 ? pad : wet); for (const v of [-B * 0.33, B * 0.33]) put(a, D * 0.45, D * 0.8, 0.25, v, 0.25, rim);
+        for (const v of [-B * 0.36, B * 0.36]) put(a + Math.PI / m, D - 0.9, 0.7, (Math.PI * 2 * D) / m, v, 0.35, rim); }
+      scene.add(al ? box(w, 0.7, 0.7, mat("#3a3a3c"), x, cy, z) : box(0.7, 0.7, d, mat("#3a3a3c"), x, cy, z)); continue;
     }
     if (k.shape === "stairwell") {
       /* the hole: its drawing laid flat, and a timber railing round its three sides that are not the head (where you step off) */
@@ -1355,7 +1401,7 @@ export function buildScene(place, floor, doc = globalThis.document) {
       const m = new T.Mesh(new T.BoxGeometry(w, hgt, d), [side, side, top, side, side, side]); m.position.set(x, base + hgt / 2, z);
       m.castShadow = !k.flat; m.receiveShadow = true; scene.add(m);
     }
-    if (k.shape === "candle") { const fl = new T.Mesh(new T.CylinderGeometry(w * 0.2, w * 0.2, 0.3, 10), new T.MeshBasicMaterial({ color: new T.Color("#ffd27a") })); fl.position.set(x, p.z + 0.15, z); scene.add(fl); }
+    if (k.shape === "candle" && burns(p, place.lived === false)) { const fl = new T.Mesh(new T.CylinderGeometry(w * 0.2, w * 0.2, 0.3, 10), new T.MeshBasicMaterial({ color: new T.Color(p.flame ?? "#ffd27a") })); fl.position.set(x, p.z + 0.15, z); scene.add(fl); }
   }
   if (floor.below) return { scene, W, H, pad };   /* (a keep's yard, to be set under an upper level: lit there) */
   /* light from almost straight above (about 87 degrees high) with short soft shadows, a strong sky fill, and the fires' own small glow */
@@ -1363,7 +1409,7 @@ export function buildScene(place, floor, doc = globalThis.document) {
   const sun = new T.DirectionalLight(0xfff4e2, 1.6); sun.position.set(W / 2 + 3, 120, H / 2 + 5); sun.target.position.set(W / 2, 0, H / 2);
   sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.radius = 6; sun.shadow.bias = -0.0005;
   Object.assign(sun.shadow.camera, { left: -W, right: W, top: H, bottom: -H, near: 1, far: 300 }); scene.add(sun); scene.add(sun.target);
-  for (const l of floor.lights) if (l.kind === "forge" || l.kind === "hearth" || l.kind === "brazier") {
+  for (const l of floor.lights ?? []) if (l.kind === "forge" || l.kind === "hearth" || l.kind === "brazier") {
     const p = new T.PointLight(new T.Color(l.color), 40, 9, 2); p.position.set(l.x * F, 3.5, l.y * F); scene.add(p);
   }
   return { scene, W, H, pad };

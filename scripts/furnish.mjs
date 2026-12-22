@@ -2564,11 +2564,18 @@ function furnishFloor(place, floor, rand, missed, skipped, seats = 4, dine = 4) 
   const lit = new Set();   /* 0.8.3: a piece once, though several steps share its id (the main room's tables by the household's size) */
   for (const r of rooms) for (const step of ["anchor", "groups", "storage", "middle"].flatMap(pass => stepsOf(r, pass))) {
     const p = placed.find(q => q.id === step.id); if (!p || lit.has(p.id) || (step.label && p.label && step.label !== p.label && step.kind === p.kind && step.unless)) continue; lit.add(p.id);
-    if (step.light) { const [mx, my] = mouthPoint(p, 0.2); lights.push({ kind: step.light.kind, fixture: p.id, x: r3(mx), y: r3(my), bright: step.light.bright, dim: step.light.dim, color: step.light.color }); }
+    /* 0.11.1 (bug check, 9): a brazier hard by a wall had its light in the stone or the next room: then it lies over its own coals */
+    if (step.light) { let [mx, my] = mouthPoint(p, 0.2).map(r3); if (mx <= r.x || my <= r.y || mx >= r.x + r.w || my >= r.y + r.h) [mx, my] = centre(p); lights.push({ kind: step.light.kind, fixture: p.id, x: r3(mx), y: r3(my), bright: step.light.bright, dim: step.light.dim, color: step.light.color }); }
     if (step.candle) { const cid = `candle-${p.id}`, [cx, cy] = centre(p);
       placed.push({ id: cid, kind: "candle", label: "a candle", x: r3(cx - 0.1), y: r3(cy - 0.1), w: 0.2, h: 0.2, z: (p.z ?? 2.5) + 0.6, color: "#efe6cf", on: p.id });
       lights.push({ kind: "candle", fixture: cid, x: r3(cx), y: r3(cy), bright: 0, dim: 10, color: "#ffb95d" }); }
   }
+  /* 0.11.1 (bug check, 3 and 10): the shell's own lights stay with their fixtures (a new list dropped them: a gatehouse platform's braziers were
+     dark), and whatever is drawn burning gives its light: a bowl of coals, a cauldron over coals, a stand of candles (a copper's fire is shut in its furnace) */
+  for (const l of floor.lights ?? []) if (l.fixture && placed.some(p => p.id === l.fixture) && !lights.some(q => q.fixture === l.fixture)) lights.push(l);
+  for (const p of placed) if (["brazier", "cauldron"].includes(p.kind) && !lights.some(l => l.fixture === p.id) && p.lit !== false && !/\bcold\b|stacked with wood/.test(p.label ?? "") && (p.kind === "brazier" || /coals/.test(p.label ?? ""))) {
+    const [cx, cy] = centre(p), few = /candle/.test(p.label ?? ""), small = /\bsmall\b/.test(p.label ?? "") || p.kind === "cauldron";
+    lights.push({ kind: few ? "candle" : "brazier", fixture: p.id, x: r3(cx), y: r3(cy), ...(few ? { bright: 0, dim: 10, color: "#ffb95d" } : { bright: small ? 10 : 20, dim: small ? 20 : 40, color: "#ff9a40" }) }); }
   for (const p of placed) { delete p._wall; delete p.headAt; delete p.keep; }
   floor.pieces = placed; floor.lights = lights;
 }

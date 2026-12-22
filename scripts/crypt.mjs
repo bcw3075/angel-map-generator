@@ -2,7 +2,7 @@
    for its states). The first underground place: a burial passage with chambers off both sides and a hall at its far end, all stone, solid
    rock beyond the walls, no windows. The way in is a flight of stone steps at the passage's near end: up to the surface (the crypt alone),
    or up into a small stone tomb house (a chapel for a grand crypt) built as the ground floor above it.
-   - Size: small two chambers, medium four, large six (half on each side of the passage). Means: humble (a family tomb), comfortable (a
+   - Size: small two chambers, medium four (half on each side of the passage), large seven (three rows off two passages, the last under the hall). Means: humble (a family tomb), comfortable (a
      village catacomb), grand (a noble family's crypt; the hall gets pillars, the building above is a chapel).
    - Archways (empty, a square wide) into most chambers; one or two sealed chambers have an iron-bound door; the hall opens off the passage
      by an archway two squares wide. Crypts have few doors (the community maps: 0 to 1.1 per 100 squares).
@@ -164,6 +164,9 @@ export function cryptShell(brief) {
   return place;
 }
 
+/* who keeps a tended crypt's lights burning, by whose dead lie in it (0.11.1, MG-21: a village catacomb had servants) */
+const TENDERS = { humble: "kept lit by the family", comfortable: "kept lit by the villagers", grand: "kept lit by the family's servants" };
+
 /** A crypt's state laid over its furniture: tended (lit, warm), abandoned (dark, cold, dust), defiled (cold green-blue, opened tombs,
     bones, a ritual circle). Changes and returns the place. */
 export function dress(place, state, seed = 1) {
@@ -173,15 +176,16 @@ export function dress(place, state, seed = 1) {
       f.lights = [];
       f.pieces = f.pieces.filter(p => p.kind !== "candle");
       for (const p of f.pieces) {
-        if (p.kind === "brazier") p.label = "a cold, rusted iron brazier";
+        if (p.kind === "brazier") { p.label = "a cold, rusted iron brazier"; p.lit = false; }   /* (lit: 0.11.1, MG-25, drawn burning until then) */
         if (p.surface) p.surface = "thick dust, a toppled candlestick and dead leaves";
       }
       continue;
     }
-    for (const l of f.lights) { l.always = true; l.why = state === "defiled" ? "a cold flame that never goes out" : "kept lit by the family's servants"; }
+    for (const l of f.lights) { l.always = true; l.why = state === "defiled" ? "a cold flame that never goes out" : TENDERS[place.brief?.means] ?? TENDERS.comfortable; }
     if (state === "defiled") {
       for (const l of f.lights) l.color = COLD_LIGHT;
       for (const p of f.pieces) {
+        if (p.kind === "brazier" || p.kind === "candle") p.flame = COLD_LIGHT;   /* 0.11.1 (MG-25): the picture's flame is the words' */
         if (p.kind === "brazier") p.label = "an iron brazier burning with a cold green-blue flame";
         if (p.kind === "candle") p.label = "a black candle burning with a cold green flame";
         if (p.kind === "sarcophagus") p.label = `${p.label}, its lid shoved aside and its body gone`;

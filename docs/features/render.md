@@ -65,7 +65,15 @@ Rock outside a crypt is a bedrock texture with no paths. A ruin's standing walls
 - `landing` on a flight says how many of its squares lie flat; the rest climb. A chimney marked `solid` is a stack below its first fire: no flue drawn. `lead` is the gutter between twin roofs. Great broken beams lie over a ruin's drifts of stone.
 - **A ladder** (`ladder`) is two rails and round rungs as real timbers, leaning from its foot: the gaps show the floor and the shadow. The hatch far overhead shows its square of light alone, no rope.
 
+## How it works, 0.11.1
+- 0.11.1: **what burns** (`burns(piece, dark)`): a brazier's coals glow orange, or in its own `flame` colour (a defiled crypt's cold green-blue); one gone out holds grey ash; one laid ready holds stacked wood; a stand of candles is drawn as candles, not as a bowl of coals. `gone(piece, dark)` says a trough is dry, a stall's straw is old and grey, a bucket is empty.
+- 0.11.1: **pews are rows** (`pewRows`): a bench with its back every square, floor between them, facing the altar. **A water wheel** is two rims with paddles between them on an iron axle, seen on edge from above. Both had been one slab with slanting lines across it.
+- 0.11.1: a basket of coal is a basket of coal; casks have their rounded ends (MG-11); the hatch over a ruined tower's pit is drawn as the open hole it is.
+
 ## Checks
+- (bc-4) {unit} What is drawn burning gives a light and what gives a light is drawn burning, in the light's own colour.
+- (bc-6) {unit} Nothing in a place left for years is drawn with water in it or fresh straw.
+- (bc-7) {unit} Pews are rows with floor between, and nothing slants across a pew or a water wheel.
 - (rn-4) {unit} The render test photographs every floor of a house with a cellar and two upper floors and of a smithy with an upper floor and a cellar with no page error; looked at: the stairs rise, the stairwell is a dark hole with its railing, the upper floor shows the yard below and the smithy's roof, the cellar is surrounded by earth.
 - (rn-1) {unit} The render test makes a picture of the test building at 1280 x 1024 with no page error; looked at: doors as empty doorways with a threshold (0.3.1; the front pair one doorway), windows with frame and pane, every piece reads as what it is, no long shadows.
 - (rn-3) {live} Rebuilt from the button, the small smithy and the medium house (layout 1) come back painted with an empty doorway at every door and no painted door anywhere (none outside the wall), and Foundry's door picture sits on each door wall, in the gap, looked at full size over the painting.

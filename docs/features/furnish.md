@@ -83,7 +83,12 @@ The five kinds' purposes: **stable** (stalls, hay and a carriage or cart down th
 - The great tower's own rooms are recipes whose names begin with `gt` (store, cellar, barracks, guard hall, solar, bower, chapel and the rest); its shell places the fires, tables and beds by the ids in them.
 - The catalogue has a `ladder` (flat, walked over: a token stands on it to climb).
 
+## How it works, 0.11.1
+- 0.11.1: a light lies in its fixture's own room: where the point before a brazier's mouth falls in the wall or the next room, it lies over the coals.
+- 0.11.1: the shell's own lights stay with their fixtures when a room is furnished (a gatehouse platform's braziers were dark), and every brazier that burns, cauldron over coals and stand of candles gives a light. A brewing copper's fire is shut in its furnace and gives none.
+
 ## Checks
+- (bc-5) {unit} Every light lies in its fixture's own room, never in the wall's stone.
 - (fu-1) {unit} Each of the three shells furnished with layout numbers 1 to 12: no problems, nothing missed or left out, every room crossable to every door and piece, every room's whole list there, every light on its fixture, unique ids, every kind in the catalogue; the same number gives the same layout.
 - (fu-2) {unit} Pieces sit where their room keeps them, over six layout numbers: the forge has its chimney, the anvil is a step from the forge, the bellows at the forge; the shop counter faces the front door with shelves behind it; the bedside table is beside the bed.
 - (fu-3) {live} Rhea's look verdict on the three painted buildings: each looks like a real smithy, house and shop, and the painting adds nothing major (the look check).

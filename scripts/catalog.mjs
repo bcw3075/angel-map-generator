@@ -10,6 +10,7 @@ export const KINDS = {
   anvil:     { tall: false, shape: "anvil",    on: true },
   trough:    { tall: false, use: "front", clear: 1, shape: "trough" },
   coal:      { tall: false, use: "front", clear: 1, shape: "coal" },
+  basket:    { tall: false, shape: "basket",   round: true, plural: "baskets" },   /* 0.11.1: a coal cellar's, no kind of the catalogue's until then */
   bench:     { tall: false, use: "front", clear: 1, shape: "bench",    surface: true },
   rack:      { tall: true,  use: "front", clear: 1, shape: "rack" },
   barstock:  { tall: false, shape: "barstock" },
@@ -85,7 +86,7 @@ export const KINDS = {
   millstones:{ tall: false, use: "all", clear: 1, shape: "grindstone", plural: "pairs of millstones" },
   gear:      { tall: true,  shape: "stump", round: true, plural: "great gears" },
   hopper:    { tall: false, use: "front", clear: 1, shape: "bin", plural: "hoppers" },
-  waterwheel:{ tall: true,  shape: "pew", outside: true, plural: "water wheels" },
+  waterwheel:{ tall: true,  shape: "waterwheel", outside: true, plural: "water wheels" },
   race:      { tall: false, flat: true, shape: "trough", outside: true },
   lectern:   { tall: false, use: "front", clear: 1, shape: "nightstand", surface: true, plural: "lecterns" },
   font:      { tall: false, shape: "urn", round: true, plural: "fonts" },

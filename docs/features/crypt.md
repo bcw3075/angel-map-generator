@@ -24,7 +24,12 @@ Crypts: a burial vault cut into rock, reached from a tomb house or chapel above 
 - **Below**: the stairway, as wide as the flight, its flight and a landing square (ENTRY, 4), opens by an archway as wide as the flight into the passage's west end; the building is placed so its stairwell lies over the stairway (Y0 moves down where the yard needs room above it). The crypt alone has the same stairway, two squares wide for a grand crypt.
 - The stair close-ups take a two-square flight (stairs.md, SHEET2).
 
+## How it works, 0.11.1
+- 0.11.1: a tended crypt's lights are kept by whose dead lie there: the family at a humble one, the village at a catacomb, the family's servants only at a noble one (MG-21). An abandoned crypt's braziers are drawn cold, a defiled one's burn green-blue in the picture as in the words (MG-25).
+- A large crypt has seven chambers.
+
 ## Checks
+- (bc-10) {unit} A tended crypt's lights are kept by whose dead lie there: no servants in a village's catacomb.
 - (cr-1) {unit} Every size, means, state and way in, layouts 1 and 2: the crypt floor under rock, a tomb house with a stair down at -10 ft or the crypt alone with its steps, no problems from place, furnish or brief, at most 30 squares a side, a sarcophagus, and a ritual circle when defiled.
 - (cr-2) {unit} Tended: every light always on (at noon too); abandoned: no lights or candles; defiled: cold green-blue lights, bones and a ritual circle.
 - (cr-3) {unit} The crypt's paint prompt says solid rock outside and has no yard, daylight or windows; a crypt's states are only a crypt's, a building's "kept" becomes "tended", a ruin has no upper floors.
