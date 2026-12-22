@@ -47,3 +47,4 @@ The gate counts the open ones; above the limit in `.modtools.json` a release mus
 - (u-40) [0.9.1] open: 0.9.1: a paid or practice painting laid over a draft's clears the floor's draft marks (checkOver): unit only (dp-u16); found and fixed after test build 1's live round
 - (u-41) [0.9.2] open: 0.9.2: whether the draft painter and the paid painter keep the roof form, the stall pens and the stairs' treads the photograph now models (seen in the photograph only; bd-L1 for the draft painter)
 - (u-42) [0.9.2] open: 0.9.2: whether the look and the count pass the small signs of use the words now ask for, and still name added furniture (told so in words, unit only; bd-L3)
+- (u-43) [0.9.3] open: The vote on Windows: a killed vote.py (its venv launcher and the real Python) really gone after a time-out and after pause.flag; only tried on Linux

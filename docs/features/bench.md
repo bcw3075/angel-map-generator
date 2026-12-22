@@ -36,6 +36,7 @@ The painter benchmark: fixed cases each painted several times, the checks' verdi
 
 ## How it works, 0.9.1 (the draft painter)
 `run({ cases, n, draft: true })` paints the cases on the PC's free draft painter (draft.md): never batched or practice, no chosen model; each record has `draft: true` and the painter's `round`; a draft sample is never fixed (`recordWantsFix`, `fixJobs`, `fixSample`). A stand-in sample (the PC's painter didn't paint it) is no painting: `summarise`, `score` and `ledgerLine` leave it out of every number (`n` too) and count it as `standIns`, a field ledger.py takes; a sample a paid painter answered carries `draftPaid` and its cost.
+- 0.9.3 (voting, draft.md): a draft sample's record says how it was voted (`votes` or `unvoted`), so voted and single samples can be told apart; nothing for a stand-in or a paid answer.
 
 ## Checks
 - (pb-9) {unit} A run on a chosen model: its samples' line carries `asked` (none for the bridge's own), ledger.py takes it and refuses an empty one, pb-gate leaves such lines out, and `run` puts the model on each ask.

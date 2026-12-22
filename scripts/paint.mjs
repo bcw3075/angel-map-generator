@@ -11,6 +11,7 @@ import { requestStairs, afterStairs, layBest, layPhoto, TRIES, spillWords } from
 import { framed, matchTone, roofHome, copyTransform, sheetRoofs, laySharp, LAY_SIGMA, LAY_IN, LAID_BLUR, CUT_PAD, CUT_BLUR } from "./frame.mjs";
 import { layRoofs, swatchPlace, sheetFor, sheetOfPlace } from "./roofsheet.mjs";
 import { YARD } from "./brief.mjs";
+import { voteOf, voteWords } from "./vote.mjs";
 import { checkOver, modeOf, forBridge, recordDone, tallyOf, tallyWords, answerLeftover, staleAfter, tallyCopies, tallySheet, DRAFT_MODEL, roundOf, DRAFT_STATES, draftSeenNow } from "./store.mjs";
 import { containAnswer, lookOfHeld, MASK_MODEL } from "./mask.mjs";
 import { loadCropped, judgePixels, needsRepaint, fixSpots, LIMITS, judgeLook, lookSpots, countPrompt, changedPieces, CHANGE } from "./check.mjs";
@@ -210,7 +211,7 @@ export function draftResult(p, result = {}) {
   if (!r.reused && (String(r.model ?? "") !== DRAFT_MODEL || +r.cost > 0)) return { ...r, draftPaid: true };
   /* (the bridge hands a picture already on disk in again as `draft: { again: true }`) */
   const round = d?.again || (d?.round && typeof d.round === "object" && d.round.again) ? { again: true } : roundOf(d?.round);
-  return { ...r, draft: { round } };
+  return { ...r, draft: { round, ...(round?.again ? {} : voteOf(d, !!p.draftVote)) } };   /* 0.9.3: how it was voted, when a vote was asked */
 }
 
 /** Asks nobody answered in time become failed, with words, so the GM learns it. Run by the active GM's page. */
@@ -427,7 +428,7 @@ export async function afterPaint(scene) {
     const keepFirst = round >= 2 && p.first?.path && keepsFirst(p.first, { runs: j.runs, score, looked, counted: !!lk?.counted, lost: lost.length }), keep = keepFirst ? p.first.path : path;
     /* castles part 3, run 2: the level's roofs laid from the roof sheet, once its last frame is joined (`roofLay`) */
     const roofs = fr?.last ? roofLay(st, model, whole) : null;
-    const check = { ...(p.draftMode && !p.practice ? { draft: { round: p.draft?.round ?? null }, ...(p.standIn ? { standIn: p.standIn } : {}), ...(p.draftPaid ? { draftPaid: true, cost: +p.cost || 0, model: p.model ?? "" } : {}) } : {}), ...(fr?.R?.copies?.length ? { copies: fr.R.copies.length } : {}), ...(roofs?.list.length ? { sheetRoofs: roofs.list.length } : {}), round, flagged: j.flagged.length, runs: j.runs, allowed: LIMITS.allowed, likeWall: j.likeWall, squares: j.squares, path, kept: keepFirst ? "first" : "this", at: Date.now(),
+    const check = { ...(p.draftMode && !p.practice ? { draft: { round: p.draft?.round ?? null, ...(p.standIn || p.draftPaid || p.draft?.round?.again ? {} : voteOf(p.draft, !!p.draftVote)) }, ...(p.standIn ? { standIn: p.standIn } : {}), ...(p.draftPaid ? { draftPaid: true, cost: +p.cost || 0, model: p.model ?? "" } : {}) } : {}), ...(fr?.R?.copies?.length ? { copies: fr.R.copies.length } : {}), ...(roofs?.list.length ? { sheetRoofs: roofs.list.length } : {}), round, flagged: j.flagged.length, runs: j.runs, allowed: LIMITS.allowed, likeWall: j.likeWall, squares: j.squares, path, kept: keepFirst ? "first" : "this", at: Date.now(),
       spots: j.flagged.slice(0, 40).map(q => [q.x, q.y]), score,
       look: looked ? { major, added: lk.added.map(x => ({ what: x.what, zone: x.zone, area: x.area, furniture: x.furniture, major: x.major, same: x.same, pct: x.pct, ...(x.drift ? { drift: x.drift } : {}), ...(x.piece ? { piece: x.piece, moved: !!x.moved } : {}) })), missing: lk.missing, cost: p.look.cost ?? 0, ...(lk.held ? { held: lk.held } : {}) }
         : { none },
@@ -719,7 +720,7 @@ function ended(scene) {
 /** Independent review (M1): the GM's warning when a draft ask came back painted by the paid painter (`draftPaid`). Pure. */
 export const draftPaidWords = (name, p) => `${name}: a draft was painted by the PAID painter (${p.model || "an unnamed model"}, about $${(+p.cost || 0).toFixed(3)}), not the PC's free draft painter. It is counted as paid, never stored as a draft, never repainted or looked at. Check the bridge: one before 0.16.0 paints a draft on its paid model.`;
 /** 0.9.1: ", round 7" for a draft's notice, or nothing when no round came back. */
-const draftRoundWords = p => { const r = p.draft?.round; return r?.again ? ", handed in again" : r != null ? `, round ${r}` : ""; };
+const draftRoundWords = p => { const r = p.draft?.round; return (r?.again ? ", handed in again" : r != null ? `, round ${r}` : "") + voteWords(p.draft); };
 
 /** "stairs up to the upper floor", from a flight's id, for notices. */
 function stairWords(scene, id) {

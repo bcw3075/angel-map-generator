@@ -26,6 +26,7 @@ The progress panel: a card at the top of each GM page for every map being built,
 
 ## How it works, castles part 3, run 2
 - While the roof sheet is painted the card says "Google is painting the roof sheet: one plain shingled roof, from which every roof of the castle is laid at no cost"; the done words add "N roofs laid from the roof sheet at no cost." The tally adds the sheet asks and the roofs laid (store.md).
+- 0.9.3 (voting): a waiting draft that wants a vote says three paintings, then a vote; the done words say it was voted, or why it is one painting.
 
 ## Checks
 - (pg-1) {unit} The stages follow the paint flag: waiting round 1 and 2, done without a check (inside and past 10 minutes), before 0.1.1, failed, and the done words.

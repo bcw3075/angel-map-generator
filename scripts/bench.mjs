@@ -4,6 +4,7 @@
    so each is paid once ever), the checks' verdicts are recorded per sample, and the rates go into the learning ledger
    (tools/ledger/painter.jsonl), where the unit test `pb-gate` holds every changed prompt of a case to a benchmark line.
    The pure parts (the cases, the asks they make, the summaries and scores) run in plain Node; the rest runs on a GM's page. */
+import { voteOf } from "./vote.mjs";
 import { ID, FLAG } from "./ids.mjs";
 import { placeFromBrief } from "./brief.mjs";
 import { framesOf, framed, frameAt } from "./frame.mjs";
@@ -482,7 +483,7 @@ export async function afterBench(scene) {
   judging.add(k);
   try {
     let rec = { case: p.bench.case, run: p.bench.run, sample: p.sample ?? 1, seq: p.seq, key: p.key ?? null, path: p.path, src: plain(p.src), promptHash: p.words ?? null, ...(p.practice ? { practice: true } : {}),
-      ...(p.draftMode && !p.practice ? { draft: true, round: p.draft?.round ?? null, ...(p.standIn ? { standIn: p.standIn } : {}), ...(p.draftPaid ? { draftPaid: true } : {}) } : {}),   /* 0.9.1 (the draft painter); independent review (M1): a paid painter's answer to a draft ask says so, its cost kept */
+      ...(p.draftMode && !p.practice ? { draft: true, round: p.draft?.round ?? null, ...(p.standIn || p.draftPaid ? {} : voteOf(p.draft, !!p.draftVote)), ...(p.standIn ? { standIn: p.standIn } : {}), ...(p.draftPaid ? { draftPaid: true } : {}) } : {}),   /* 0.9.1 (the draft painter); independent review (M1): a paid painter's answer to a draft ask says so, its cost kept */
       model: p.model ?? "", ...(p.paintModel ? { asked: String(p.paintModel) } : {}), size: p.size ?? "1K", cost: +p.cost || 0, lookCost: +p.look?.cost || 0, reused: !!p.reused, seconds: +p.seconds || 0, batch: !!p.batch && !p.mask, ...(p.reused ? { firstCost: +p.reused.cost || 0 } : {}),
       /* 0.9.0 (slice C): a fix case's way, the first painting it fixes, its rectangles and its raw answer */
       ...(p.bench.fix ? { way: p.bench.fix.way, of: p.bench.fix.of, ...(p.contain ? { rects: p.contain.rects } : {}), ...(p.mask ? { mask: true } : {}), ...(p.raw ? { raw: p.raw } : {}), ...(p.contained?.error ? { containError: p.contained.error } : {}),

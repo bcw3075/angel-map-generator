@@ -6,6 +6,7 @@
 import { ID } from "./ids.mjs";
 import { stale } from "./paint.mjs";
 import { draftSeenNow } from "./store.mjs";
+import { voteWords } from "./vote.mjs";
 
 /* rough seconds each step takes (0.2.0's live runs: a painting with its look about 30 to 45 s, the check a few seconds) */
 export const EXPECT = { build: 10, paint: 45, check: 15, repaint: 45 };
@@ -28,7 +29,7 @@ export function stageOf(p, now, { old = false, seen = undefined } = {}) {
       return { kind: "active", step: "paint", since: p.at, clock: "server", expect: EXPECT.paint,
         text: seen !== undefined && !["ready", "busy", "paused", "away"].includes(st) ? `A draft of ${what} waits for a bridge that paints drafts (0.16.0 or later) to say the PC's painter is there; nothing is paid`
           : seen !== undefined && st !== "ready" ? `A draft of ${what} waits for the PC's painter (${st}; free, a draft; if it doesn't come, the photograph stands in)`
-          : `The PC's draft painter is painting ${what} (free, a draft; it waits for the PC, then the photograph stands in)` }; }
+          : `The PC's draft painter is painting ${what} (free, a draft${p.draftVote ? "; three paintings, then a vote on the empty floor" : ""}; it waits for the PC, then the photograph stands in)` }; }
     /* 0.4.1: a flight's close-ups (stairs.mjs) */
     /* castles part 3, run 2: the roof sheet every roof of a castle is laid from */
     if (p.part === "roofsheet") return { kind: "active", step: "paint", since: p.at, clock: "server", expect: EXPECT.paint, text: "Google is painting the roof sheet: one plain shingled roof, from which every roof of the castle is laid at no cost" };
@@ -66,7 +67,7 @@ export function stageOf(p, now, { old = false, seen = undefined } = {}) {
 /** Plain words for a finished check (`paint.check`). */
 export function doneWords(c) {
   /* 0.9.1 (the draft painter): a draft's check says it is a draft (or its stand-in), never repainted */
-  if (c.draft && !c.error) return `${c.standIn ? `A stand-in: the PC's draft painter was ${c.standIn.state ?? "away"}, so the unpainted photograph shows` : c.draftPaid ? `Painted by the paid painter on a draft ask (${c.model || "image model"}, about $${(+c.cost || 0).toFixed(3)}; check the bridge)` : `A draft painting (free${c.draft.round != null && typeof c.draft.round !== "object" ? `, round ${c.draft.round}` : ""})`}; never repainted (${c.runs ?? 0} doubtful square(s)).${c.copies ? ` Laid on ${c.copies} matching tower${c.copies > 1 ? "s" : ""} too, at no cost.` : ""}${c.sheetRoofs ? ` ${c.sheetRoofs} roof${c.sheetRoofs > 1 ? "s" : ""} laid from the roof sheet at no cost.` : ""}`;
+  if (c.draft && !c.error) return `${c.standIn ? `A stand-in: the PC's draft painter was ${c.standIn.state ?? "away"}, so the unpainted photograph shows` : c.draftPaid ? `Painted by the paid painter on a draft ask (${c.model || "image model"}, about $${(+c.cost || 0).toFixed(3)}; check the bridge)` : `A draft painting (free${c.draft.round != null && typeof c.draft.round !== "object" ? `, round ${c.draft.round}` : ""}${voteWords(c.draft)})`}; never repainted (${c.runs ?? 0} doubtful square(s)).${c.copies ? ` Laid on ${c.copies} matching tower${c.copies > 1 ? "s" : ""} too, at no cost.` : ""}${c.sheetRoofs ? ` ${c.sheetRoofs} roof${c.sheetRoofs > 1 ? "s" : ""} laid from the roof sheet at no cost.` : ""}`;
   /* castles part 3: a tower set's painting is laid on its other towers too, at no cost; they never wait for a painting of their own */
   if (c.copies) return `${doneWords({ ...c, copies: 0 })} Laid on ${c.copies} matching tower${c.copies > 1 ? "s" : ""} too, at no cost.`;
   /* castles part 3, run 2: the level's roofs, laid from the roof sheet */

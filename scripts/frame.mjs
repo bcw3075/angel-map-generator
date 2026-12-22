@@ -568,7 +568,7 @@ export function draftFloor(rooms = []) {
   return all > 0 && a / all >= DRAFT_MAIN ? best : null;
 }
 /** Rooms whose tops are open to the sky, seen from above (a tower's roof, a gatehouse's fighting platform): a view of only these is a roof. */
-const OPEN_TOPS = new Set(["rooftop", "gateplatform"]);
+export const OPEN_TOPS = new Set(["rooftop", "gateplatform"]);
 /** The facts a draft ask carries for the bridge (bridge 0.16.0 passes `setting`, `walls`, `floor`, `stairs` and drops the rest): `floor`
     the floor (or its id), `part` the ask's ("surround", "frame", "roofsheet", or none for a whole floor), `flight` a stairs sheet's flight
     (or its id), `frame` the frame's R. A flight's sheet has stairs: under (stone) when its lower floor is underground, the yard for a

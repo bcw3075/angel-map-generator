@@ -1,6 +1,6 @@
 ---
 feature: draft
-files: []
+files: [scripts/vote.mjs]
 functions: []
 dependsOn: [store, paint, writer, stairs, frame, bench, progress, module]
 since: 0.9.1
@@ -20,7 +20,13 @@ The draft painter: a third painter beside Paid and Practice, free and painted on
 - **0.9.1:** how the PC's painter stands is kept in the world setting `draftSeen` (`{ state, round, at }`), written by `api.paint.draft.seen` on the bridge's page only when the state or the round changed (the bridge says it at most once a minute; a write a minute would touch every client), so every GM page reads it for the dialog.
 - **0.9.2: a draft's facts carry the setting script**: `kind` (the frame's own building's, else the place's), `means` and `condition`, beside what the picture shows. The table below is unchanged. A bridge that doesn't know the three drops them (0.16.0 does), so nothing breaks before it is taught them, and until then the draft painter gets the setting only through the prompt's words, if it reads them at all.
 
+- **0.9.3 (voting): a building's floor may be painted three times and voted on.** The free painter fills empty floor with made-up things (a table, a sack, weeds), other ones each time, and no training round has stopped it; in a trial on the PC, letting three paintings of one floor vote took most of them out. The PC's helper paints three, takes the one that lost no piece and has the least on its floor (the base), and puts another painting's floor where the base has something the others don't. Walls, doors, pieces and everything outside the rooms stay the base's. Only indoors (a building's floor or its frame): open ground was tried and wasn't worth it; roofs, yards, surrounds, underground levels, ruins and stairs sheets are painted once as before.
+- **0.9.3: only the place model knows which floor is empty**, so the ask carries it, as boxes in the photograph's own pixels (`voteFacts`): numbers only, so nothing new can put words in front of the painter. A floor with under 15% of its rooms free (`VOTE_FREE`), under 4 free squares, or a photograph over 8 million pixels is painted once: three paintings would buy nothing, or take too long.
+- **0.9.3: the PC says whether it votes** (`draftSeen.vote`, passed on by bridge 0.18.0), and only then does an ask want a vote. So voting is switched off in one place, on the PC (`vote: false` in its painter file), and with it off, or with an older bridge or helper, every ask, key and stored draft is exactly as before.
+- **0.9.3: a voted draft has its own key** (`draft:<round>:vote1`, `VOTE_REV`), so it never stands in for a single painting nor the other way round. An ask that wanted a vote and came back as one painting is shown and says why (the vote failed, took too long, the card was needed), and isn't stored, so the next build tries again; one with no floor to vote on is stored, since asking again would end the same.
+
 ## How it works
+- The vote (0.9.3): `askFacts` adds `vote` to an indoor ask's facts while `draftSeen.vote` is true (`voteFacts(place, floor, { facts, frame, pad })`: `{ v, w, h, s: 64, rooms: [[x0, y0, x1, y1, material]], pieces, keep, lights }`, from the view the painter sees: `framed` and `forPainter`, with that photograph's own pad; rooms start at their walls' faces, `keep` are walls crossing a room, `lights` the fires and lamps, whose glow is no made-up thing). `sendAsk` keeps `draftVote` beside it, because the answer writes over `draft`; `draftKey`, `draftStorable`, `entryOf` and `tallyAdd` read `draftVote`. The answer's `draft` says `votes: 3` or `unvoted: "failed" | "slow" | "busy" | "nofloor"` (`voteOf`; anything else reads as failed); the notice, the panel, the floor's check and the tally say it (`voteWords`). The voting itself is the bridge repo's `helper/vote.py`.
 - A paid or practice painting laid over a draft's on the same floor clears the floor's draft marks (`checkOver`, store.mjs): a scene update merges objects, so without it the floor's check kept `draft` and still read as a draft (found live on test build 1: a paid ask after a draft left the check's `draft` behind).
 - `sendAsk` (store.mjs), for a draft: refuses a round 2, a fix, a second try or a benchmark's fix case; sets `paintModel` to `DRAFT_MODEL`, forces `batch` off and `way` plain; deletes `look`, `lookSrc`, `batch`, `contain`, `mask` (`wouldLook` marks an ask a paid one would have looked at, for the benchmark); sets `draft` (`askFacts`: the scene's place flag, the ask's floor, part, frame `fi` or flight, through frame.mjs `draftFacts`), `draftRound` (the `round` of `draftSeen`, or null) and, when the world's `draftWaitS` is 1 to 3600, `draftWaitS`. Its key (`askKey`, `draftKey`) adds the round; it reads and keeps the draft sidecars (`storeKind`).
 - `pending` withholds drafts while `draftKnown()` is false (`expireAsks` then words the expiry so); otherwise it hands the bridge a draft ask's `draft`, `model: "local-klein"` and its `draftWaitS` when set, and never a look, a batch or a mask. `staleAfter` gives a draft 45 minutes, or its `draftWaitS` and 12 minutes more when that is longer; a withheld one 15 (`stale` passes `known: draftKnown()`).
@@ -92,6 +98,13 @@ So a script that must be paid passes `practice: false` (nothing of draft); one t
 - (dp-u14) {unit} L6: `draftPicture` over the paint flag (any floor, raw answer), a draft-checked floor, practice and paid.
 - (dp-u15) {unit} L5: a benchmark stand-in sample out of `summarise`, `score` and `ledgerLine`, counted as `standIns`.
 - (dp-u16) {unit} A paid check written over a draft's clears `draft`, `standIn` and `draftPaid`; any other check is written as it is.
+- (dp-7) {live} With the PC's painter voting: a house drafted from the real dialog says "voted, 3 paintings" on its floors and not on its stairs, `draftSeen` says it votes, the panel says three paintings, and the tally counts them; walls, doors and lights fit the picture as Test Player. Not run.
+- (dp-8) {live} `pause.flag` made in the middle of the three paintings, and again during the vote: the helper gives the job up within seconds, its ComfyUI is gone, the photograph stands in, and the build finishes. Not run.
+- (dp-9) {live} With `vote: false` on the PC: the ask carries no vote, its key is the one from before, and the draft is one painting. Not run.
+- (dp-u17) {unit} `voteFacts` over a house, a smithy, a medium castle, a farm and a crypt, every whole floor and frame: whole numbers inside the photograph, every piece covered, rooms apart; null for a stairs sheet, a yard, a roof, underground, a ruin, a full floor and too large a picture.
+- (dp-u18) {unit} A vote is asked only while `draftSeen.vote` is true, with its own key; without it the ask and key are as before; `pending` passes the boxes; `draftSeenOf`, `draftChanged`.
+- (dp-u19) {unit} How a draft was voted: read, kept, said, counted, stored only when voted or `nofloor`; `checkOver` clears an older one.
+- (dp-u20) {unit} The house walk with a painter that votes: floors voted, the stairs sheet never; the check, the store and the tally say so.
 - (dp-u9) {unit} `staleAfter`: a draft 45 minutes at least, or its `draftWaitS` and 12 minutes more; withheld 15; paid, batch, masked and practice as before. dp-u3 checks a sent draft's is 45 minutes.
 
 ## Traps
@@ -101,8 +114,12 @@ So a script that must be paid passes `practice: false` (nothing of draft); one t
 - A stand-in is the photograph: storing it would answer a later draft with no painting at all, so it is never stored.
 
 - An older bridge (before 0.16.0) would paint a draft on Google: `pending` withholds drafts until `draftSeen` holds a state, which only a 0.16.0 bridge with the PC's helper seen writes. A world whose `draftSeen` was written once and whose bridge was later put back to an older release would hand drafts out again: clear the setting when going back. Since the independent review such a painting is no longer hidden: it comes back `draftPaid`, counted as paid and warned of on screen, but it is still paid for.
+- The answer's `draft` is written over the ask's: whether a vote was asked is read from `draftVote`, never from `draft.vote`.
+- The vote and the resize on the PC each write their own file, and a killed vote is waited for before the next step: on Windows a program that is being killed still holds its files for a moment, and deleting one then lost the whole painting (review 0.9.3).
+- The vote's distances are for 64 pixels a square (`VOTE_PPSQ`), the scale every photograph is sent at (writer.mjs, `photograph(..., { ppsq: 64 })`): a change there needs the voting script tried again.
 
 ## Open items
+- Voting has been tried on round 7 of the PC's painter only; a new round, or a new kind of floor, needs a look at a few voted floors.
 - Whether the PC painter's round in the key should be the round the answer reports (a store re-key after the answer) instead of the round seen at sending: today a changed round only costs a repaint by the PC.
 - The world's `draftSeen` is never cleared by the module, so "the PC painter is away" stays shown until a bridge says otherwise; and a draft build in a world no draft bridge has spoken to waits 15 minutes and fails rather than laying stand-ins. A draft handed out waits 45 minutes (or its `draftWaitS` and 12 minutes) before it fails as unanswered: a bridge that died mid-draft holds the build that long.
 - A mixed view's setting: a large castle's gatehouse on the walk (two tower rooms and the open platform between them) is told indoor; the stage between indoor and roof has no word in the trainer's list.
