@@ -51,7 +51,7 @@ const lowestFirst = place => [...place.floors].sort((a, b) => (a.elev ?? 0) - (b
 export async function buildPlace(place, { paint = false, size = "1K", view = true, fresh = false, sample = 1, practice = null, draft = null, batch = false, way = null, model = null } = {}) {
   if (!game.user.isGM) throw new Error("Only a GM can build a map.");
   if (way != null) checkWay(way);   /* 0.9.0 (slice C, review C11): before anything is built */
-  for (const f of place.floors) { const bad = problems(place, f); if (bad.length) throw new Error(`The place has problems${place.floors.length > 1 ? ` on the ${f.name ?? f.id}` : ""}: ${bad.join(" ")}`); }
+  for (const f of place.floors) { const bad = problems(place, f, { quality: false }); if (bad.length) throw new Error(`The place has problems${place.floors.length > 1 ? ` on the ${f.name ?? f.id}` : ""}: ${bad.join(" ")}`); }
   /* 0.5.1: the yard's season, read from the game clock once, at the build (a change of season is a rebuild; design "The yard") */
   if (place.yard && !place.yard.season) { try { const c = calendarNow(); place.yard.season = seasonOf({ yearFrac: c.yearFrac, warmth: warmthOf(c.yearFrac), y: place.spot?.y ?? 0 }); } catch (e) { console.warn(`${ID} | season`, e); } }
   const rev = Date.now().toString(36), many = place.floors.length > 1, floors = lowestFirst(place);

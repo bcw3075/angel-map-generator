@@ -3,7 +3,7 @@
    or much busier means the painter put something there. Doors and windows that came back looking like solid wall are reported too.
    The geometry is never read from the painting: this only judges it against the model. The pixel part is pure (it takes RGBA pixels), so
    the tests run it on real paintings; `loadCropped` is its browser part. */
-import { roomAt, segments, whereIn, roomInventory, padTo, standing, stairClear } from "./place.mjs";
+import { roomAt, segments, whereIn, roomInventory, padTo, standing, stairClear, groundAt } from "./place.mjs";
 import { kindOf } from "./catalog.mjs";
 
 export const SAMPLE = 16;          /* pixels a square the painting is shrunk to */
@@ -167,7 +167,7 @@ export function fixSpots(place, floor, flagged, pad = null) {
        within a square of the run is named, kept, and asked back to its place if that is what stands on the spot */
     const near = standing(floor).filter(p => (roomAt(floor, p.x + p.w / 2, p.y + p.h / 2)?.id ?? "outside") === run[0].zone && hit(p, { x: box.x - 1, y: box.y - 1, w: box.w + 2, h: box.h + 2 }));
     const keep = near.length ? `; ${near.map(p => `${p.label} (its own place is centred about ${pct(ox + p.x + p.w / 2, cols)}% from the left and ${pct(oy + p.y + p.h / 2, rows)}% from the top)`).join(" and ")} belong${near.length > 1 ? "" : "s"} right beside this spot: keep ${near.length > 1 ? "them" : "it"}, and if what stands on the spot is ${near.length > 1 ? "one of them" : "it"} painted off its place, move it back to its own place instead of removing it` : "";
-    out.push({ zone: run[0].zone, squares: run.length, box, near: near.map(p => p.id ?? p.label),
+    out.push({ zone: run[0].zone, ...(run[0].zone === "outside" ? { ground: groundAt(place, floor, Math.floor((x0 + x1 - 1) / 2), Math.floor((y0 + y1 - 1) / 2)) } : {}), squares: run.length, box, near: near.map(p => p.id ?? p.label),
       words: `${w}, ${run.length > 1 ? `an area about ${box.w} by ${box.h} squares` : "one square"}, centred about ${pct(ox + (x0 + x1) / 2, cols)}% from the left and ${pct(oy + (y0 + y1) / 2, rows)}% from the top of the picture${keep}` });
   }
   return out;
@@ -178,7 +178,7 @@ export function bareWords(place, floor, flagged) {
   const out = new Map();
   for (const q of flagged) {
     const r = floor.rooms.find(x => x.id === q.zone), w = r ? whereIn({ x: q.x, y: q.y, w: 1, h: 1 }, r) : "";
-    const where = !r ? (floor.outside === "rock" || floor.outside === "earth" ? "the solid rock outside the walls" : "the grass outside") : w.startsWith("free-standing") ? `the floor ${w.replace("free-standing in the ", "in the ").replace(" of the room", " part")} of ${r.label}` : `the floor ${w} of ${r.label}`;
+    const where = !r ? `the ${groundAt(place, floor, q.x, q.y)} outside${floor.outside === "rock" || floor.outside === "earth" || floor.outside === "below" ? " the walls" : ""}` : w.startsWith("free-standing") ? `the floor ${w.replace("free-standing in the ", "in the ").replace(" of the room", " part")} of ${r.label}` : `the floor ${w} of ${r.label}`;
     out.set(where, (out.get(where) ?? 0) + 1);
   }
   return [...out.keys()];
@@ -211,7 +211,7 @@ function lookInventory(place, floor, pad) {
   const at = p => `${Math.round(100 * (pad.ox + p.x + p.w / 2) / pad.cols)}% across and ${Math.round(100 * (pad.oy + p.y + p.h / 2) / pad.rows)}% down`;
   const out = floor.pieces.filter(p => !p.on && !p.part && !roomAt(floor, p.x + p.w / 2, p.y + p.h / 2)).map(p => `${p.label} at about ${at(p)}`);
   const under = floor.outside === "rock" || floor.outside === "earth";
-  return [...lines, under ? `- Outside the walls: solid rock, with nothing in it: no passage, steps or room.` : `- Outside on the grass: ${out.length ? out.join("; ") : "nothing but the paths"}.`];
+  return [...lines, under ? `- Outside the walls: ${groundAt(place, floor)}, with nothing in it: no passage, steps or room.` : `- Outside on the grass: ${out.length ? out.join("; ") : "nothing but the paths"}.`];
 }
 
 /** The look's chimney count: how many stone stacks the render has, and that any other is added furniture. */
@@ -302,7 +302,9 @@ export function lookJson(text) {
 
 /** The model's piece a look's words name, or null: whole words, articles and plurals aside ("washstands" names "a washstand";
     "bed" doesn't name "a small bedside table"). Words under three letters name nothing. */
-const lookWords = w => String(w ?? "").toLowerCase().replace(/[^a-z ]/g, " ").split(/\s+/).filter(x => x && !["a", "an", "the", "of", "with", "and", "on"].includes(x)).map(x => x.replace(/(es|s)$/, (m, g, i, str) => str.length > 4 ? "" : m));
+const lookWords = w => String(w ?? "").toLowerCase().replace(/[^a-z ]/g, " ").split(/\s+/).filter(x => x && !["a", "an", "the", "of", "with", "and", "on"].includes(x)).map(one);
+/* a plural to its one (0.11.1, code review MG-10: "tables" was cut to "tabl", "beds" not at all): shelves, boxes, benches, berries, tables */
+const one = w => (w.length < 4 || /ss$/.test(w) ? w : w.replace(/ves$/, "f").replace(/ies$/, "y").replace(/(s|x|z|ch|sh)es$/, "$1").replace(/s$/, ""));
 export function pieceNamed(pieces, words) {
   const norm = lookWords;
   const want = norm(words); if (!want.join("").length || want.join("").length < 3) return null;
@@ -323,14 +325,15 @@ export function lookSpots(place, floor, look, pad = padTo(place)) {
     const r = floor.rooms.find(q => q.id === x.zone);   /* x.pct is the box's centre in percent of picture 2 */
     const p = x.piece ? stand.find(q => (q.id ?? q.label) === x.piece) : null;
     const own = p ? `centred about ${Math.round(100 * (pad.ox + p.x + p.w / 2) / pad.cols)}% from the left and ${Math.round(100 * (pad.oy + p.y + p.h / 2) / pad.rows)}% from the top` : "";
-    const where = `${x.what}${x.beside && !/^none$/i.test(x.beside) ? ` beside ${x.beside}` : ""} ${r ? `in ${r.label}` : floor.outside === "rock" || floor.outside === "earth" ? "in the solid rock outside the walls" : "on the grass outside"}, centred about ${x.pct.x}% from the left and ${x.pct.y}% from the top of the picture`;
+    const ground = r ? null : groundAt(place, floor, Math.floor(x.pct.x / 100 * pad.cols - pad.ox), Math.floor(x.pct.y / 100 * pad.rows - pad.oy));
+    const where = `${x.what}${x.beside && !/^none$/i.test(x.beside) ? ` beside ${x.beside}` : ""} ${r ? `in ${r.label}` : floor.outside === "rock" || floor.outside === "earth" ? `in the ${ground} outside the walls` : floor.outside === "below" ? "outside the walls, over the yard far below" : `on the ${ground} outside`}, centred about ${x.pct.x}% from the left and ${x.pct.y}% from the top of the picture`;
     /* a listed piece's second copy, or the piece itself away from its place: never "not in the list", which wiped the real one live */
     const words = x.wall ? `${where}, is a wall or partition the plan doesn't have: paint ${r ? "the room's own floor" : "the open ground"} there, open as in the list`
       : p && x.stray ? `${where}, is ${p.label} pulled out into the room: it stands against the wall at its own place (${own}); put it back there, against the wall`
       : p ? (x.moved ? `${where}, is ${p.label} away from its own place (${own}): move it back there` : `${where}, is a second ${p.label.replace(/^(a|an|the) /i, "")}: the list has one, ${own}; keep that one exactly where it is and remove only this copy`)
       : `${where}, is not in the list`;
     const said = x.blocks ? `${words}; it stands on the square at the end of the stairs, which must be left clear` : words;
-    return { zone: x.zone, squares: Math.max(1, Math.round(x.area)), box: x.box, look: true, ...(p ? { piece: x.piece, moved: !!x.moved } : {}), words: said };
+    return { zone: x.zone, ...(ground ? { ground } : {}), squares: Math.max(1, Math.round(x.area)), box: x.box, look: true, ...(p ? { piece: x.piece, moved: !!x.moved } : {}), words: said };
   });
 }
 

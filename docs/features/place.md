@@ -73,7 +73,15 @@ A **parapet** (a tower's roof, floors.md) is 3.5 ft in `WALL_H`, so `foundryWall
 ## How it works, 0.11.0
 - A great tower: its wall is told as ten feet thick; doorways, slits and window seats are said once together when the words run long; solid stone is never the floor most rooms have (a castle still counts it, so its words, and the key its stored paintings are found by, stay); at the very last a keep drops its second sentence on chimneys and shortens the one on low walls. A piece in a `niche` (the well in the spine wall) fills it and blocks nobody.
 
+## How it works, 0.11.1
+- 0.11.1: `problems(place, floor, { quality: false })` leaves out the bare-wall line: a bare stretch of wall is a matter of quality the tests are told of, never a fault that stops a build. Everything else it finds still does.
+- 0.11.1: `groundAt(place, floor, x, y)` says what lies outside the rooms at a square: solid rock round a crypt, packed earth round a cellar, the yard far below an upper floor, a court's beaten earth or cobbles, else the yard's own ground (MG-6). The repaint's words and the check's both use it.
+- 0.11.1: a list of windows with nothing to name one by one says "each exactly where the render shows a window" instead of ending on an empty list; words still too long for the bridge after every other cut stop naming doorways and windows one by one.
+
 ## Checks
+- (bc-13) {unit} Every floor's words fit what the bridge takes, and none leaves a list empty.
+- (bc-16) {unit} A hand-made floor with no list of lights passes the checks and is written.
+- (bc-2) {unit} A bare wall is still told to the tests, as quality.
 - (pl-13) {unit} The medium comfortable house's upper-floor prompt says its landing archway is an open gap from above, with no stone, sill or beam drawn across it.
 - (pl-12) {unit} The medium comfortable house's top-floor prompt says its maid's pegs hang flat against the wall, and no line says it twice.
 - (pl-10) {unit} The paint prompt counts each floor's chimneys, says where each stands and forbids any other; a floor with none says none; a cellar names none.

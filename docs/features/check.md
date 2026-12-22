@@ -41,7 +41,13 @@ The look check only judges doors and windows; a ruin's gaps and stubs and a cryp
 ## How it works, 0.7.1
 - Below ground (`floor.outside` rock or earth) the rock is checked too: its bare squares are those two squares clear of every room, and one counts when it is much brighter than the rock's median (`LIMITS.bright`, 1.35, and at least 12 levels) or busier at any brightness. The repaint's words call it "the solid rock outside the walls", and the look's list says the rock holds nothing. Why: the first live chapel crypt came back with its stairway painted twice as long, running out through its end wall into the rock, and nothing looked there.
 
+## How it works, 0.11.1
+- 0.11.1: a spot outside the walls is called what it is (`groundAt`, place.md): the yard far below an upper floor, a court's beaten earth, grass only where grass grows (MG-6).
+- 0.11.1: the look's plurals are cut the same way as the piece's own name, so "tables", "crates" and "beds" find theirs (MG-10).
+
 ## Checks
+- (bc-14) {unit} The pixel check calls what lies outside the walls what it is.
+- (bc-15) {unit} The look's plurals name their piece.
 - (ck-1) {unit} Bare squares come from the model; a flat painting passes; smooth soot in a room with a fire passes and a dark patch with structure there doesn't; a dark block of four squares on bare floor is a run and asks for the repaint with words naming where; a lone dark square doesn't; a bright, busy daylight patch doesn't.
 - (ck-4) {unit} The repaint's edit: one spot a run with its size and place in percent, a lone square is no spot, and the prompt lists only the touched rooms again.
 - (ck-2) {unit} A door painted over as wall is reported; painted doors are not.

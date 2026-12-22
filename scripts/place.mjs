@@ -163,7 +163,9 @@ export function segments(floor) {
 }
 
 /** Problems with a floor, in plain words (empty when it is sound). Checked before anything is written. */
-export function problems(place, floor = place.floors[0]) {
+/* `quality`: with the dead space too, bare corners and walls a filler should have taken: a matter of looks the tests and the bench read.
+   The writer leaves it out (0.11.1, the bug check's finding 1: nearly half the three-storey mills were refused for four bare squares of wall) */
+export function problems(place, floor = place.floors[0], { quality = true } = {}) {
   const bad = [];
   for (const o of floor.openings) if (wallOf(floor, o) < 0) bad.push(`An opening at ${o.a}-${o.b} isn't on any wall.`);
   for (const o of floor.openings) if (o.kind === "window" && floor.walls[wallOf(floor, o)]?.kind !== "outer") bad.push(`A window at ${o.a}-${o.b} is on an inside wall.`);
@@ -204,7 +206,7 @@ export function problems(place, floor = place.floors[0]) {
   }
   for (const o of floor.openings) if (o.kind === "door" && Math.abs(Math.hypot(o.b[0] - o.a[0], o.b[1] - o.a[1]) - 1) > 1e-6) bad.push(`A door at ${o.a}-${o.b} isn't one square wide (a wide door is two leaves).`);
   for (const l of floor.lights ?? []) if (!floor.pieces.some(p => p.id && p.id === l.fixture)) bad.push(`A ${l.kind} light at ${l.x},${l.y} has no fixture piece.`);
-  return [...bad, ...placementProblems(place, floor)];
+  return [...bad, ...placementProblems(place, floor, { quality })];
 }
 
 /* ---------- placement: clear floor, doors, windows, room to fight, dead space ---------- */
@@ -234,7 +236,7 @@ export function openingSquares(o) {
 const sameGroup = (a, b) => (a.group && a.group === b.group) || a.part === b.id || b.part === a.id || (a.part && a.part === b.part);
 
 /** What is wrong with where the pieces stand, in plain words (design doc, "Furnishing: placement that makes sense"). */
-export function placementProblems(place, floor = place.floors[0]) {
+export function placementProblems(place, floor = place.floors[0], { quality = true } = {}) {
   const bad = [], stand = standing(floor), name = p => `${p.label} (${p.id ?? p.kind})`;
   const doors = floor.openings.filter(o => WAY.has(o.kind)), windows = floor.openings.filter(o => o.kind === "window");
   for (const p of floor.pieces) {
@@ -270,7 +272,7 @@ export function placementProblems(place, floor = place.floors[0]) {
     const need = clearShare(r) * r.w * r.h;
     if (clear < need) bad.push(`${r.label} has only ${clear} clear squares of ${r.w * r.h}.`);
   }
-  return [...bad, ...deadSpace(floor)];
+  return quality ? [...bad, ...deadSpace(floor)] : bad;
 }
 
 /** Dead space the generator should have filled: an inside corner with nothing within a square and a half of it, and a stretch of more
@@ -373,7 +375,7 @@ export function foundryWalls(floor, { px, ox, oy, S, scope, gen, visioner = "pf2
 export function foundryLights(floor, { px, ox, oy, scope, gen }) {
   const anim = { forge: { type: "torch", speed: 3, intensity: 4 }, hearth: { type: "torch", speed: 2, intensity: 3 }, candle: { type: "torch", speed: 2, intensity: 2 } };
   /* `light`: the light's index in the floor's list, so the clock (lighting.mjs) knows which of the model's lights it is (0.5.0) */
-  return floor.lights.map((l, i) => ({ x: Math.round(ox + l.x * px), y: Math.round(oy + l.y * px),
+  return (floor.lights ?? []).map((l, i) => ({ x: Math.round(ox + l.x * px), y: Math.round(oy + l.y * px),
     config: { bright: l.bright, dim: l.dim, color: l.color, alpha: l.kind === "lamp" ? 0.3 : 0.45, ...(anim[l.kind] ? { animation: anim[l.kind] } : {}) },
     flags: { [scope]: { gen, part: l.kind, light: i } } }));
 }
@@ -495,7 +497,9 @@ export function paintPrompt(place, floor = place.floors[0], opts = {}) {
   if (t.length > SIGN_ROOM) { o = { ...opts, short: true }; t = promptText(place, floor, o); }
   if (t.length > PROMPT_MAX) {
     /* past even that, a repaint's list of bare spots is cut from its end */
-    for (let bare = opts.bare ?? []; ; bare = bare.slice(0, -1)) { t = promptText(place, floor, { ...o, tops: false, bare }); if (t.length <= PROMPT_MAX || !bare.length) return t; }
+    /* (0.11.1, bug check 14: a small abandoned castle's whole ground floor, 8,121 characters with none of either: its doorways not said one by one) */
+    const few = promptText(place, floor, { ...o, tops: false, bare: [] }).length > PROMPT_MAX;
+    for (let bare = opts.bare ?? []; ; bare = bare.slice(0, -1)) { t = promptText(place, floor, { ...o, tops: false, few, bare }); if (t.length <= PROMPT_MAX || !bare.length) return t; }
   }
   const room = SIGN_ROOM - t.length - 45;   /* (the setting sentence's own words about named signs) */
   return room > 0 ? promptText(place, floor, { ...o, signs: room }) : t;
@@ -511,7 +515,7 @@ function signsWithin(place, floor, room) {
   for (const r of [...floor.rooms].sort((a, b) => b.w * b.h - a.w * a.h)) { const w = livedWords(r, floor, place), s = w && ` Signs of ${of}: ${w}.`; if (s && s.length <= room) { out.set(r.id, s); room -= s.length; } }
   return out;
 }
-function promptText(place, floor, { bare = [], pad = padTo(place), short = false, signs = 0, tops = true } = {}) {
+function promptText(place, floor, { bare = [], pad = padTo(place), short = false, signs = 0, tops = true, few = false } = {}) {
   const byId = new Map(floor.pieces.filter(p => p.id).map(p => [p.id, p]));
   const label = p => p.on ? `${p.label} on ${(byId.get(p.on)?.label ?? "a table").replace(/^an? /, "the ").replace(/ with .*/, "")}` : p.label;
   /* 0.9.2: each room's small signs of use (or of the years empty), here and not in `roomInventory`: the look and the repaint read that as the
@@ -519,7 +523,7 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
   const said = signsWithin(place, floor, signs), named = said.size > 0;
   /* (a keep's solid stone and its bare passages are said in the walls' words, not one by one) */
   /* (a great tower's many window seats are said once together: a chamber floor of six went past the bridge's length) */
-  const most = place.keep?.great ? 2 : 6;   /* (how many doorways or windows are said one by one) */
+  const most = place.keep?.great || few ? 2 : 6;   /* (how many doorways or windows are said one by one) */
   const seats = short && place.keep?.great ? floor.rooms.filter(r => r.purpose === "embrasure" && floor.pieces.some(p => p.kind === "windowseat" && roomAt(floor, p.x + p.w / 2, p.y + p.h / 2) === r)) : [];
   let roomLines = roomInventory(place.keep ? { ...floor, rooms: floor.rooms.filter(r => !seats.includes(r)).filter(r => !r.solid && (r.purpose === "pit" && !floor.ruin) || !r.solid && floor.pieces.some(p => roomAt(floor, p.x + p.w / 2, p.y + p.h / 2) === r)) } : floor, pad, { short, solid: !!place.castle }).map(r => r.line + (said.get(r.id) ?? ""));
   if (seats.length) roomLines.push(`- ${count(seats.length)} window seats in the thickness of the tower's wall, each exactly where the render shows it: a recess two squares deep, flagged with stone, ${floor.pieces.find(p => p.kind === "windowseat").label.replace(/^an? (.*) along the side of the .*/, "a $1")} along both its sides and a window at its end.`);
@@ -637,9 +641,9 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     doorWords.length ? `The game draws its own door leaf in every doorway, so paint NO door anywhere: each doorway is an empty gap exactly one floor square wide (a double doorway two), from post to post: the two timber posts in the render mark its ends and the wall runs right up to them. Never paint a doorway wider. A worn stone threshold crosses the wall's thickness and the floor runs through it. Nothing in or around a doorway: no door leaf, open or shut${up || under ? "." : ", and no porch, step or awning; the path outside runs right up to the threshold."}`
       : "There are no doors anywhere: paint no door leaf, open or shut, in any doorway, archway or breach.",
     /* 0.8.0 (Fable review 1): a guard tower's are arrow slits, not windows */
-    ...(slitsOnly.length ? [`Arrow slits (${count(slitsOnly.length)}, each a narrow vertical slit through the thick stone wall, splayed wider on the inside, no frame and no glass): ${short && place.keep?.great ? "each exactly where the render shows one in the tower's wall" : wordsOf(slitsOnly).join("; ")}.`] : []),
+    ...(slitsOnly.length ? [`Arrow slits (${count(slitsOnly.length)}, each a narrow vertical slit through the thick stone wall, splayed wider on the inside, no frame and no glass): ${short && place.keep?.great ? "each exactly where the render shows one in the tower's wall" : few ? "each exactly where the render shows one in an outside wall" : wordsOf(slitsOnly).join("; ")}.`] : []),
     wins.length && wins.every(o => o.slit) ? `Arrow slits (${count(wins.length)}, each a narrow vertical slit through the thick stone wall, splayed wider on the inside, no frame and no glass; no windows anywhere): ${short && winWords.length > most ? "each exactly where the render shows one in an outside wall" : winWords.join("; ")}.`
-    : wins.length ? `Windows (${count(wins.length)}, each one square wide, ${ruin ? "an empty hole in the wall with no frame and no glass left" : "a wooden frame with glass"}, in the outside walls only): ${short && winWords.length > most ? "each exactly where the render shows a window frame in an outside wall, and nowhere else" : winWords.join("; ")}.` : roofTop ? "Windows: none; the parapet has only its crenels (the gaps between merlons)." : "Windows: none on this floor; paint none.",
+    : wins.length ? `Windows (${count(wins.length)}, each one square wide, ${ruin ? "an empty hole in the wall with no frame and no glass left" : "a wooden frame with glass"}, in the outside walls only): ${short && (winWords.length > most || !winWords.length) ? "each exactly where the render shows a window frame in an outside wall, and nowhere else" : winWords.join("; ")}.` : roofTop ? "Windows: none; the parapet has only its crenels (the gaps between merlons)." : "Windows: none on this floor; paint none.",
     /* 0.8.0 (Fable review 1): an upper floor laid on the ground floor's painting kept the ground floor's door gaps in its walls */
     ...(up && !roofTop ? ["The walls on this floor are solid and unbroken everywhere except at the doorways and windows listed here: the floor below's outside doorways are not on this floor, so paint no gap, door or threshold in an outside wall where none is listed."] : []),
     `The rooms and everything standing in them, each with the centre of where the render already shows it (percent of the picture from the left edge and from the top edge${short ? ", written (across, down)" : ""}). ${short ? `Every floor is ${FLOOR_WORDS[mainFloor(floor, !!place.castle)] ?? mainFloor(floor, !!place.castle)} unless a room says otherwise. ` : ""}This is the whole list of pieces. Paint each piece once, over its shape in the render, and nowhere else:`,
@@ -674,17 +678,24 @@ const ONE_WORD = { hearth: "fireplace", millstones: "pair of millstones", waterw
 
 /** The image model's ratio for a map and the padding that makes the photograph that shape: `{ aspect, cols, rows, ox, oy }`, all in squares,
     where (ox, oy) is the map's top-left inside the padded picture. The painting is cropped back to the map afterwards (check.mjs). */
+/** What lies outside the rooms at a square (0.11.1, code review MG-6: "grass" on every upper floor and in a castle's beaten court): rock round
+    a crypt, earth round a cellar, the yard far below an upper floor, else the yard's own ground there. */
+export function groundAt(place, floor, x = -1, y = -1) {
+  if (floor.outside === "rock") return "solid rock"; if (floor.outside === "earth") return "packed earth"; if (floor.outside === "below") return "yard far below";
+  const patch = (place.yard?.patches ?? []).filter(q => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h).at(-1);
+  return patch ? { earth: "beaten earth", cobble: "cobbles", grass: "short grass" }[patch.tex] ?? "ground" : place.yard?.groundWords ?? "grass";
+}
 /** The repaint's prompt (0.1.1): an edit of the first painting, not a new one. Only the named spots change; the rooms they are in are
     listed again so a piece the painter moved goes back to its place rather than vanishing. `spots` = [{ zone, words }]. */
 export function fixPrompt(place, floor = place.floors[0], { spots = [], missing = [], pad = padTo(place) } = {}) {
   const inv = roomInventory(floor, pad), rooms = [...new Set([...spots.map(s => s.zone), ...missing.map(m => m.zone)].filter(Boolean))];
   /* review MG-23: below ground what lies outside the rooms is rock or earth, never grass */
-  const floorOf = id => { const r = floor.rooms.find(x => x.id === id); return r ? (FLOOR_WORDS[r.floor] ?? r.floor) : floor.outside === "rock" ? "solid rock" : floor.outside === "earth" ? "packed earth" : "grass"; };
+  const floorOf = s => { const r = floor.rooms.find(x => x.id === s.zone); return r ? (FLOOR_WORDS[r.floor] ?? r.floor) : s.ground ?? groundAt(place, floor); };
   const words = spots;
   return [
     `This is a painted top-down battle map of a ${place.kind}. Edit it: change only the spots named below and leave everything else exactly as it is, the same picture, style, light and colours.`,
     ...(words.length ? ["Something was painted at each of these spots that does not belong there. Remove it and paint the plain floor there, matching the floor around it:",
-      ...words.map(s => `- ${s.words} (plain ${floorOf(s.zone)})`)] : []),
+      ...words.map(s => `- ${s.words} (plain ${floorOf(s)})`)] : []),
     /* 0.2.0: pieces the look found missing from their own places (painted elsewhere, or not at all) */
     ...(missing.length ? ["These pieces of the list are not at their own places. Paint each one there, once, as the list says, and nowhere else:", ...missing.map(m => `- ${m.what}, centred about ${m.pct.x}% from the left and ${m.pct.y}% from the top`)] : []),
     ...(rooms.some(id => inv.some(r => r.id === id)) ? ["What these rooms hold, and where. Leave each of these where it is in the picture; if one of them is what stood on a named spot, put it back at its own place listed here:", ...inv.filter(r => rooms.includes(r.id)).map(r => r.line)] : []),

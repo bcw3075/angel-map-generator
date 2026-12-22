@@ -53,7 +53,11 @@ On a site's upper floor `requestPaint` takes the ground floor's finished paintin
 ## How it works, 0.11.0
 - **A trapdoor over a room with no door** (keep.md, the pit prison): a piece with `over: { floor, room }` gets one Change Level region of one square, under its middle, on its own level and the one named (`stairRegions`).
 
+## How it works, 0.11.1
+- 0.11.1: `buildPlace` refuses only a real fault (`problems` with `quality: false`). Before, one bare stretch of wall stopped the whole build (nearly half of the three-storey mills), and the GM could only take another layout.
+
 ## Checks
+- (bc-1) {unit} The writer's own refusal over every kind, size and means, lived in and left, seeds walked: none is refused.
 - (wr-1) {live} The button builds the scene as GM (Angel) with the photograph, 5 door leaves (the smithy's front door two), 11 windows and 4 lights (candles dim 10 ft, forge and hearth 20/40; since 0.5.0 each shown, hidden or banked by the clock, clock.md); the scene is in the "Angel's Map Generator" folder; nothing of the GM's is touched.
 - (wr-2) {live} {player} As Test Player on the built scene (pulled there): vision stops at walls and shut doors, sees through windows, and the lights show.
 - (wr-3) {live} A building that isn't 5:4 (a large shop from a brief) built with Paint unticked: each level's picture has the map's own ratio (not the padded one) and the scene's walls sit on the pictured walls, drawn over it at full size.
