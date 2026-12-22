@@ -185,7 +185,7 @@ Rhea, 2026-12-11: "look for bugs, poorly written code, ways to improve each proj
 
 ### MG-17 (Low): tests
 
-- **Status:** (a) fixed in 0.11.1 (both tests build a humble smithy by name); (b), (c) and (d) open
+- **Status:** (a) fixed in 0.11.1 (both tests build a humble smithy by name); (c) fixed in 0.11.1 (tools/test/paintflow.mjs walks whole paid builds, tools/test/foundry.mjs the build, the clock, the dialog and "Describe it"); (b) and (d) open
 - **Where:** `tools/test/unit.mjs` L578; `tools/test/render.mjs` L29; `.modtools.json` L9; `scripts/brief.mjs` (`normalBrief`).
 - **What is wrong:** (a) Both tests build a smithy with `means: "common"`. The means are humble, comfortable and grand; `normalBrief` turns anything else into "humble" without a word, so the tests test a humble smithy. (b) The render test is not in the gate (it needs Playwright), so nothing run at release proves a photograph can still be made. (c) Nothing tests the page code in paint.mjs, writer.mjs and stairs.mjs: the queue, the failure branches, the retry. MG-2, MG-3, MG-4, MG-8 and MG-9 all live there. (d) The suite takes about 75 seconds, nearly all of it one test that builds every brief.
 - **Suggested fix:** Use a real means, and have `briefProblems` name an unknown one. Move the decisions of the paint flow into pure functions ("what next, given this flag and this queue") and test those. Sample the every-brief test by default and keep the full run behind a flag.
@@ -193,7 +193,7 @@ Rhea, 2026-12-11: "look for bugs, poorly written code, ways to improve each proj
 
 ### MG-18 (Low): docs and comments that no longer match
 
-- **Status:** open
+- **Status:** partly fixed in 0.11.1: README.md, the manifest's description and DEVELOPING.md's layout and data say what is there now; the old stairs wording was already gone. Still open: a world restart is reported as "No painter answered in 15 minutes" (paint.mjs), and place.mjs's comments weren't looked at
 - **Where:** `README.md` L9; `module.json` L4; `docs/DEVELOPING.md` L3-15; `docs/features/stairs.md` L18; `scripts/paint.mjs` L126, L163; `scripts/place.mjs` L266-269, L340-346, L428-431.
 - **What is wrong:** The README and the manifest's description still say the module builds "one fixed test building". DEVELOPING.md's Layout leaves out nine code files (brief, floors, furnish, check, stairs, doors, progress, describe, catalog) and its Data section leaves out `pad`, `level`, `paintPhoto`, `stairs`, the `queue` and `look` flags, the three settings and most picture names. stairs.md L18 and the comment at paint.mjs L163 describe failed stairs as they were before test build 2 (MG-3). The expiry reason "No painter answered in 15 minutes" is also what a world relaunch gives. Three doc comments in place.mjs sit above the wrong function.
 - **Suggested fix:** Bring them up to date in the next release that touches each; the description in the manifest is what the module list shows.

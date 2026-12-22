@@ -24,6 +24,10 @@ A light with `always` (a crypt's candles and braziers) burns day and night when 
 ## How it works, 0.11.1
 - 0.11.1: **somebody is awake in the watch's rooms** (`watchKeeps(floor, light)`, read from the room's purpose, so places built before have it too): the lights of a guardroom, a gatehouse, a porter's lodge and a wall walk or tower roof burn full whenever it is dark, all night long. Those in the open (the walk, a tower's roof, the gatehouse's platform, the torches inside the gate) are out by day. The household's own lights (hall, chambers, kitchen, barracks) keep the household's hours.
 - 0.11.1: a hand-made floor with no list of lights has none (MG-16).
+- 0.11.1: **a light the GM changes by hand stays as the GM left it** (bug check 2). The clock writes on each light (flag `clock`: `on`, `bright`, `dim`) what it last left there. A light that no longer stands so (put out, lit, dimmed, made bigger) is left alone, until it stands so again or the clock itself wants what the GM set: a candle put out in the evening is the clock's again once the household is abed, and is lit the next evening. A light moved, or given another colour, is still the clock's. A light from an older scene has no such flag at first and is taken as the clock's once. `syncClock`'s answer counts the lights left alone as `held`. The scene's darkness, its global-light limit, PF2e's darkness sync and the windows still follow the clock whatever is done to them.
+- 0.11.1: **one sync at a time** (bug check 12): each waits for the one before it (20 seconds at most) and reads the clock when its turn comes, so time put forward and straight back ends at the hour the clock says.
+- 0.11.1: **without Simple Calendar the hour is PF2e's own** (bug check 7): the moment the world was made (PF2e's `worldCreatedOn`, in UTC) plus the world's time, as its World Clock shows; before, it was counted from midnight. With Simple Calendar nothing changed. Survey Sheet still counts from midnight, so in such a world the two disagree until it is changed too.
+- 0.11.1: **a cellar and a castle's cells are dark at any hour** (writer.md), so only their own lights show there. Most cellars have none: bring a torch. A lamp there burns from six in the morning to ten at night, day or not, because the room has no window; the cells' guard, who is always awake, keeps the lantern lit all day and night.
 
 ## Checks
 - (cl-1) {unit} A window wall stops light (`light` NORMAL) and still passes sight and stops movement.
@@ -33,6 +37,10 @@ A light with `always` (a crypt's candles and braziers) burns day and night when 
 - (cl-5) {live} On a built house as Angel: setting the world's time to 2 AM, noon in winter, 3 PM in summer and 8:30 PM moves the scene's darkness (about 0.95, 0, 0, 0.95) and the lights as cl-3 says, within a second or two of the time change; nothing of other scenes changes.
 - (cl-6) {live} {player} At night on the built house, Test Player's view: no light outside the walls beside a lit room's window (the 0.4.2 beams gone), the lit rooms warm, the dark ones dark; looking in through a window from outside still sees the lit room.
 - (cl-7) {live} The 0.4.2 sample house (built before 0.5.0, no `light` flags) is brought to the clock when a GM page loads: its lights hide and show by the hour like a new build's, and its window walls now stop light (no beams at night).
+- (cl-8) {unit} A light the GM put out, dimmed or resized stays so through a combat round, the night and the next day; put back as the clock left it, it follows the clock; the darkness and the other lights follow all along; with nothing to change nothing is written.
+- (cl-9) {unit} Time put forward and back while a sync is still writing ends at the hour the clock says.
+- (cl-10) {unit} Without Simple Calendar the hour and the day are PF2e's World Clock's, or the bare world time where the world has no such date; with it, its own reading, whatever PF2e's date.
+- (cl-11) {live} On a built house at 9 PM, a lit candle hidden by the GM stays out when a combat round moves the time; in a world without Simple Calendar, `api.clock.now()` gives the hour PF2e's World Clock shows.
 
 ## Traps
 
