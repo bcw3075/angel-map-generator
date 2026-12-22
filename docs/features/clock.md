@@ -40,7 +40,7 @@ A light with `always` (a crypt's candles and braziers) burns day and night when 
 - (cl-8) {unit} A light the GM put out, dimmed or resized stays so through a combat round, the night and the next day; put back as the clock left it, it follows the clock; the darkness and the other lights follow all along; with nothing to change nothing is written.
 - (cl-9) {unit} Time put forward and back while a sync is still writing ends at the hour the clock says.
 - (cl-10) {unit} Without Simple Calendar the hour and the day are PF2e's World Clock's, or the bare world time where the world has no such date; with it, its own reading, whatever PF2e's date.
-- (cl-11) {live} On a built house at 9 PM, a lit candle hidden by the GM stays out when a combat round moves the time; in a world without Simple Calendar, `api.clock.now()` gives the hour PF2e's World Clock shows.
+- (cl-11) {live} On a built house at 9 PM, a lit candle hidden by the GM stays out when a combat round moves the time; in a world without Simple Calendar, the API's clock (`calendarNow`) gives the hour PF2e's World Clock shows.
 
 ## Traps
 

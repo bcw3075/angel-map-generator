@@ -70,10 +70,10 @@ On a site's upper floor `joinFrame` keeps only the building (or roof) and half a
 
 ## How it works, 0.11.1 (what follows an ask)
 - 0.11.1: every end of an ask goes through one place, live and on load: `onDone` (check, join or lay), `onFailed`, `offerMore` (the hourly limit), then `carryOn` (the next building on the floor, else `paintNext`: the next floor or flight). On load `resume(scene)` runs for each scene this GM asked for (`checkLeftovers`), reads the step from the stored flags (`unfinished`) and does it with that same code, so a page closed at any moment, a wait for the hour and a failure while away all go on.
-- 0.11.1: an ask and what it takes off the queue are one write (`link.also`), and an ask that follows another names it (`link.from`): it is refused once that one is no longer the scene's, and each ask is followed once.
+- 0.11.1: an ask and what it takes off the queue are one write (`also`), and an ask that follows another names it (`link.from`): it is refused once that one is no longer the scene's, and each ask is followed once.
 - 0.11.1: **who may ask**: a picture asked by hand is refused in words while the scene is painted, checked, laid or waiting for the hour (store.mjs `busyWith`, `mayAsk`), floors, stairs, roof sheets and looks alike. An ask belongs to the page that made it (`page`); the same GM's other page leaves it alone unless it loads later, and then takes the build over (`mine`, `still`).
 - 0.11.1: **a world started again**: a waiting ask is asked again by its GM's page when it loads, once an ask (`RELAUNCHES`); after that, or after a day, it is failed with the true reason. A build left for more than a day (`RESUME_MS`) asks for nothing by itself; the GM is told once. The store answers whatever was painted, so nothing kept is paid for twice.
-- 0.11.1: **a step that fails is tried once more** a moment later (`twice`, free). If it fails again, a join leaves the map as it was, and the later buildings and floors go on; the words say whether the map shows the painting (`check.shown`, `check.joinFailed`). A repaint that fails keeps the first painting with its check and doors (`settleFirst`), and the build goes on. A floor that can't be sent is said and passed over.
+- 0.11.1: **a step that fails is tried once more** a moment later (`twice`, free). If it fails again, a join leaves the map as it was, and the later buildings and floors go on; the words say whether the map shows the painting (`shown`, `check.joinFailed`). A repaint that fails keeps the first painting with its check and doors (`settleFirst`), and the build goes on. A floor that can't be sent is said and passed over.
 - 0.11.1: a FIRST painting that fails still ends the asks, on purpose. The buildings of that floor not painted are laid from their plain photographs, and the flights not painted get the photograph's stairs. What was told is marked (`told`), so a reload doesn't say it again.
 - 0.11.1: **a painting that comes late** (after its wait) is laid if its floor still waits for it, else kept in the store and counted (`was` on the ask, `late` on the flag). One that came back while the page was away is counted and stored on load (`counted`). A late painting of a deleted scene is lost.
 - 0.11.1: **a copied scene** drops the running painting (`dropRunning` on preCreateScene: queue, look, and the paint flag unless it is settled); its finished paintings stay.
@@ -81,10 +81,27 @@ On a site's upper floor `joinFrame` keeps only the building (or roof) and half a
 
 ## Checks
 - (pf-1) {unit} (tools/test/paintflow.mjs) The page closed after any one write of a build (house, three-floor house, farm, small fort): the next page takes it to the end and no picture is paid for twice.
-- (pf-2 to pf-6) {unit} The hourly wait after a reload and when it never lifts; the world started again; a failure while away; a build a day old.
-- (pf-7 to pf-11) {unit} Each upload failing once, or always; each repaint failing; a first painting failing; a stairs sheet that can't be laid.
-- (pf-12 to pf-16) {unit} A late answer, one that came while away, a hand ask during a build, two pages of one GM, a copied scene.
-- (pf-17 to pf-22) {unit} Door pictures on leaves only, a hand look and `showPhoto`, a deleted level, the repaint's clock, never more asks than the dialog's most, the stairs' notice.
+- (pf-2) {unit} A build waiting out the hourly limit goes on after the page is loaded again; the panel and the notices call it waiting, not failed.
+- (pf-3) {unit} A limit that never lifts: after the last try the wait ends truly, nothing more is asked, and a reload doesn't start it again.
+- (pf-4) {unit} The world is started again while a picture is painted: it is asked again, once, and the build goes on; a second time it is said, truly.
+- (pf-5) {unit} A failure while the page was away is said once on its return, and a roof sheet's lets its castle go on.
+- (pf-6) {unit} A build left for more than a day asks for nothing by itself: said once.
+- (pf-7) {unit} Each upload of a build fails once: the build reaches its end, everything shown, nothing paid twice.
+- (pf-8) {unit} An upload that never goes through: the later buildings and floors are still asked, and the words say what the map shows.
+- (pf-9) {unit} Each repaint fails: the first painting is kept with its check, the rest of the build goes on, and no more is asked than planned.
+- (pf-10) {unit} A first painting that fails stops the asks as before; the buildings not painted show their photographs, the stairs are marked, and it says so.
+- (pf-11) {unit} A stairs sheet that can't be laid is said and marked once, never tried again at a load.
+- (pf-12) {unit} A painting that comes after its wait is laid, stored and counted, and its build goes on; one replaced meanwhile is stored.
+- (pf-13) {unit} A painting that came back while the page was away is stored and counted, once.
+- (pf-14) {unit} Asking by hand during a build is refused in words, whatever the build is doing, and the build ends whole.
+- (pf-15) {unit} The same GM on two pages: one repaint asked, one check, one store entry, and a page that loads takes it over whole.
+- (pf-16) {unit} A copied scene keeps its finished paintings and drops the running painting; a finished one keeps its paint flag.
+- (pf-17) {unit} Only door leaves get the painted door picture: never a portcullis or a yett, over every kind; one given before loses it.
+- (pf-18) {unit} A look asked by hand judges the painting the floor kept beside the map's own photograph; showPhoto takes a floor.
+- (pf-19) {unit} A floor whose level was deleted is passed over with words: no other floor's picture is touched and the rest is painted.
+- (pf-20) {unit} A repaint is asked by the server's clock: a bridge two hours behind stops none, and one from an earlier launch asks for none.
+- (pf-21) {unit} The money: with every painting repainted and every flight tried to the last, a build asks no more than the dialog's most.
+- (pf-22) {unit} The stairs' notice names the way that really paints them anew.
 - (pa-9) {live} A copied scene in Foundry has no running painting on it, and a reload in the middle of a painted build carries on.
 - (pa-8) {live} A castle built with Paint ticked (paid or practice): the roof sheet asked once (or taken from the store), the progress card and the tally name it, and every roof on the first storey and the walk laid from it at the level's scale with no grass on a roof, the eaves on the model's walls, a ridge along each roof's longer side; a second castle of the same means and condition takes the sheet from the store.
 - (pa-7) {unit} The whole queue of a medium castle, walked in Node by the real writer, paint and stairs code with a fake Foundry and a painter that answers at once (practice, way contain): every level asked in order and shown with a picture, every frame asked, each flight asked in turn and laid, the queue gone at the end, the top level's roofs answered from the store, nothing paid and no error notice. Castles part 3: no frame asked twice, the corner set asked once a level, 12 copies laid (3 a level on 4 levels, the tally's `copied`), each copy drawn through `copyTransform` of its own frame (the mirror and both quarter turns seen). Castles part 3, run 2: no roof frame; the roof sheet asked once (practice, never fresh) before the first storey's frames; every roof laid once a level from it at the level's last join (each turned roof through the quarter turn), darkened `ROOF_DIM` a storey below the swatch's, the check's `sheetRoofs` and the tally's.

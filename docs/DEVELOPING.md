@@ -17,7 +17,7 @@
 - World settings: `paintSize` and `paintMode` (shown); hidden: `paintFix`, `paintModel`, `paintStats`, `paintGrant`, `draftSeen`, `draftWaitS`, `faiths`, `describeAsk`. What each is for is said where main.mjs and describe.mjs register it.
 - Scene flag `paint`: the latest painting ask and its outcome (`floor`, `seq`, `state` waiting, done or failed, `src`, `prompt`, `aspect`, `size`, `path`, `model`, `cost`, `seconds`, `reason`). 0.9.0 (slice C, `scripts/mask.mjs`): a fix held to its area also has `way`, `contain` (its rectangles in the sent picture's pixels), a masked one `mask`, and once contained `raw` (the answer as it came back) and `contained`.
 - Walls and lights the module made carry the flag `gen` (the floor id) and `part`, so a rebuild removes only its own; a light also `light` (its index in the model) and `clock` (0.11.1: what the clock last left on it).
-- Pictures: `worlds/<world>/angel-map-generator/<scene id>-<floor>-model-<rev>.jpg` (photographs, uploaded by the GM's page; `-model-map-`, `-model-nostairs-`, `-model-frame-`, `-model-around-` and `-roofsheet-` in the name for the other kinds) and the paintings, written there by the bridge.
+- Pictures: `worlds/<world>/angel-map-generator/<scene id>-<floor>-model-<rev>.jpg` (photographs, uploaded by the GM's page; the other kinds say so in the name: the map's own cut, without stairs, a frame, the surround, a roof sheet) and the paintings, written there by the bridge.
 
 ## Rules for every change
 - Hook handlers have block bodies and return nothing (the unit tests check every `Hooks.on`).
@@ -32,31 +32,31 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | Feature | Doc | Owns | Checks |
 |---|---|---|---|
 | bench | `docs/features/bench.md` | scripts/bench.mjs, tools/bench/cases.json, tools/bench/waivers.json | 10 |
-| brief | `docs/features/brief.md` | scripts/brief.mjs | 17 |
+| brief | `docs/features/brief.md` | scripts/brief.mjs | 18 |
 | castle | `docs/features/castle.md` | scripts/castle.mjs, tools/review/baseline-0.10.0.json, tools/review/baseline-0.11.1.json, tools/review/baseline-before-castles-h.json, tools/review/baseline.mjs, tools/review/baseline-before-castles-a.json, tools/review/baseline-before-castles-b.json, tools/review/baseline-before-castles-c.json, tools/review/baseline-before-castles-e.json, tools/review/shots.mjs, tools/review/baseline-before-castles-f.json, tools/review/sheetshots.mjs, tools/review/baseline-before-castles-g.json | 49 |
-| check | `docs/features/check.md` | scripts/check.mjs | 14 |
-| clock | `docs/features/clock.md` | scripts/clock.mjs, scripts/lighting.mjs | 8 |
-| crypt | `docs/features/crypt.md` | scripts/crypt.mjs | 9 |
-| describe | `docs/features/describe.md` | scripts/describe.mjs | 3 |
-| doors | `docs/features/doors.md` | scripts/doors.mjs | 2 |
+| check | `docs/features/check.md` | scripts/check.mjs | 16 |
+| clock | `docs/features/clock.md` | scripts/clock.mjs, scripts/lighting.mjs | 12 |
+| crypt | `docs/features/crypt.md` | scripts/crypt.mjs | 10 |
+| describe | `docs/features/describe.md` | scripts/describe.mjs | 6 |
+| doors | `docs/features/doors.md` | scripts/doors.mjs | 3 |
 | draft | `docs/features/draft.md` | scripts/vote.mjs | 29 |
-| fight | `docs/features/fight.md` | scripts/fight.mjs | 8 |
+| fight | `docs/features/fight.md` | scripts/fight.mjs | 10 |
 | floors | `docs/features/floors.md` | scripts/floors.mjs | 9 |
 | frame | `docs/features/frame.md` | scripts/frame.mjs, scripts/roofsheet.mjs | 10 |
-| furnish | `docs/features/furnish.md` | scripts/furnish.mjs | 5 |
-| keep | `docs/features/keep.md` | scripts/keep.mjs, scripts/greattower.mjs | 72 |
+| furnish | `docs/features/furnish.md` | scripts/furnish.mjs | 6 |
+| keep | `docs/features/keep.md` | scripts/keep.mjs, scripts/greattower.mjs | 73 |
 | lived | `docs/features/lived.md` | scripts/lived.mjs | 7 |
 | mask | `docs/features/mask.md` | scripts/mask.mjs | 14 |
-| module | `docs/features/module.md` | scripts/main.mjs, scripts/ids.mjs, module.json, tools/test/unit.mjs, tools/setup/calendar-off.js | 4 |
-| paint | `docs/features/paint.md` | scripts/paint.mjs | 8 |
-| place | `docs/features/place.md` | scripts/place.mjs, scripts/catalog.mjs | 13 |
+| module | `docs/features/module.md` | scripts/main.mjs, scripts/ids.mjs, module.json, tools/test/unit.mjs, tools/setup/calendar-off.js | 8 |
+| paint | `docs/features/paint.md` | scripts/paint.mjs | 10 |
+| place | `docs/features/place.md` | scripts/place.mjs, scripts/catalog.mjs | 16 |
 | progress | `docs/features/progress.md` | scripts/progress.mjs | 4 |
-| render | `docs/features/render.md` | scripts/render.mjs, scripts/vendor/three.mjs, tools/test/render.mjs, tools/build-three.sh, tools/three-entry.mjs | 7 |
+| render | `docs/features/render.md` | scripts/render.mjs, scripts/vendor/three.mjs, tools/test/render.mjs, tools/build-three.sh, tools/three-entry.mjs | 10 |
 | ruin | `docs/features/ruin.md` | scripts/ruin.mjs | 8 |
 | site | `docs/features/site.md` | scripts/site.mjs | 8 |
 | spot | `docs/features/spot.md` | scripts/stand.mjs | 4 |
 | stairs | `docs/features/stairs.md` | scripts/stairs.mjs | 9 |
 | store | `docs/features/store.md` | scripts/store.mjs | 9 |
-| writer | `docs/features/writer.md` | scripts/writer.mjs | 3 |
+| writer | `docs/features/writer.md` | scripts/writer.mjs | 10 |
 | yard | `docs/features/yard.md` | scripts/yard.mjs | 6 |
 <!-- feature-index:end -->
