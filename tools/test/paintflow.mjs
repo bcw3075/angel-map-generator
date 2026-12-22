@@ -148,7 +148,7 @@ await t("pf-5 a failure while the page was away is said once on its return, and 
 });
 await t("pf-6 a build left for more than a day asks for nothing by itself: said once", async () => {
   const w = await world(HOUSE); w.onWrite = (k, u, pg) => { if (Object.keys(u).some(x => /paint\.check$/.test(x))) pg.closed = true; }; w.start(); await w.idle(); w.onWrite = null;
-  const p = w.F("paint"); p.seq -= 25 * 3600e3; await w.reload(); await w.reload(); assert.equal(w.asks.length, 1, w.words()); assert.equal(w.said(/more than a day ago/).length, 1);
+  w.scene.flags[ID].paint.seq -= 25 * 3600e3; await w.reload(); await w.reload(); assert.equal(w.asks.length, 1, w.words()); assert.equal(w.said(/more than a day ago/).length, 1);
 });
 
 /* ---------- finding 4, 5: a step that fails ---------- */
