@@ -2,7 +2,7 @@
 
 Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow is in README.md.
 
-495 findings, 46 rules (22 checked by the critic, 12 by a unit test, 12 by eye), 0 exceptions.
+496 findings, 46 rules (22 checked by the critic, 12 by a unit test, 12 by eye), 0 exceptions.
 
 ## Kinds of mistake
 
@@ -17,7 +17,7 @@ Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow
 | K7 | 63 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
 | K8 | 50 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
 | K9 | 21 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
-| K10 | 140 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
+| K10 | 141 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
 | K11 | 32 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
 
 ## Rules

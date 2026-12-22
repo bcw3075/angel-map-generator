@@ -632,7 +632,8 @@ export async function joinFrame(scene, model, fr, src, seq, { tight = false, dim
   if (cuts) { l.globalCompositeOperation = "destination-out"; l.drawImage(cuts, 0, 0); }
   /* 0.10.0: a keep's building is never laid over the next one's squares nor the yard wall's (frame.mjs `keepOff`): a hard cut at the wall they share */
   if (off?.off.length) { const q = document.createElement("canvas"); q.width = c.width; q.height = c.height; const qg = q.getContext("2d");
-    qg.fillStyle = "#000"; for (const r of off.off) qg.fillRect(...px(r, OFF_PAD)); for (const r of off.own) qg.clearRect(...px(r, 0));
+    qg.fillStyle = "#000"; for (const r of off.off) qg.fillRect(...px(r, r.pad)); for (const r of off.own) qg.clearRect(...px(r, OFF_PAD));
+    for (const r of off.off) qg.fillRect(...px(r, 0)); for (const r of off.own) qg.clearRect(...px(r, 0));
     l.globalCompositeOperation = "destination-out"; l.drawImage(q, 0, 0); }
   g.drawImage(layer, 0, 0);
   /* castles part 3: every other tower of the set takes the master's kept painting turned by its transform (frame.mjs `copyTransform`),

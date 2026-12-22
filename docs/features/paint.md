@@ -65,7 +65,7 @@ On a site's upper floor `joinFrame` keeps only the building (or roof) and half a
 - 0.9.3 (voting, draft.md): `draftResult` and the check written after a draft keep how it was voted (`votes: 3`, or `unvoted` with the bridge's word) when the ask wanted a vote; nothing for a stand-in, a paid answer or a picture handed in again. The notice says it (`voteWords`).
 
 ## How it works, 0.10.0
-- `joinFrame` takes `floor` (the whole level, not the frame's view): in a keep it asks frame.mjs `keepOff` which squares belong to other buildings and cuts them hard out of the frame's painting, after the soft masks; the soft cuts round yard pieces stop at the building's own wall. Its masks and frame.mjs `layAlpha` must say the same thing: change both, or neither (kp-51 reads `layAlpha`). Other kinds' joins are unchanged.
+- `joinFrame` takes `floor` (the whole level, not the frame's view): in a keep it asks frame.mjs `keepOff` which squares belong to other buildings and cuts them hard out of the frame's painting, after the soft masks; the soft cuts round yard pieces stop at the building's own wall. Its masks and frame.mjs `layAlpha` must say the same thing: change both, or neither (kp-51 and kp-53 read `layAlpha`). Other kinds' joins are unchanged.
 
 ## Checks
 - (pa-8) {live} A castle built with Paint ticked (paid or practice): the roof sheet asked once (or taken from the store), the progress card and the tally name it, and every roof on the first storey and the walk laid from it at the level's scale with no grass on a roof, the eaves on the model's walls, a ridge along each roof's longer side; a second castle of the same means and condition takes the sheet from the store.

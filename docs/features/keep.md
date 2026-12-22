@@ -75,13 +75,14 @@ Keeps: a lone stone tower in its small walled yard, its own kind of place beside
 - (kp-50) {unit} (second drafts) Every yard door's trodden way to the gate is near the shortest there is.
 - (kp-51) {unit} (the first painted tower house) Every building's own painting is laid whole up to the wall it shares with the next, no other building's painting reaches over it or over the yard wall, and every yard piece is whole in one painting.
 - (kp-52) {unit} (Fable, the first painted tower house) The wing's little roof is hipped; a pit whose floor above still stands holds a heap of straw.
+- (kp-53) {unit} (the second painted tower house) No bare ground shows between the paintings: just outside every building's walls, at its corners and at the yard wall's foot, some building's painting is laid.
 - (kp-60) {live} A tower house built as Angel by the button: five levels, the spiral one Change Level region over all of them, the walls, slits and doors where the model has them; one painted.
 - (kp-61) {live} {player} As Test Player: in at the gate and the tower's door, up the spiral to the walk, stopped by the walls and the parapet, seeing over the parapet into the yard.
 - (kp-62) {live} Rhea's look at the painted tower house.
 
 ## Traps
 - A gable only two squares wide, painted, is two flat strips: a pair of cellar hatches. Four slopes (a hip) read as a roof. A room with nothing in it is painted as an unfinished hole (the pit): give it one thing that says what it is.
-- The buildings stand wall to wall, so a frame's soft two-square margin faded grass over its neighbour's edge and over the yard wall: laid by `keepOff` now (frame.md, 0.10.0). Judge the joined picture: each building's own photograph looked right.
+- The buildings stand wall to wall, so a frame's soft two-square margin faded grass over its neighbour's edge and over the yard wall: laid by `keepOff` now (frame.md, 0.10.0). Judge the joined picture: each building's own photograph looked right. A cut on both sides of a corner leaves neither painting there (the second painting's pale chips): one side must always own the strip (kp-53).
 - What the free painter made of the first photographs (2026-12-22), each a drawing fault: a ring round a black disc is a well (the brewing copper); a red square with a fire is an open hearth (the oven); a flat brown block on a pallet is a pit; a dark slab across a doorway is a trough; thin black joints on a round disc are a cart wheel (the spiral); two flat striped fields are a deck (the roof); hard-edged square paths are a stone platform.
 - A slope shaded from dark eave to pale ridge on both sides reads as a barrel: give each slope one even tone, one lighter than the other. A lean-to has one slope alone, and there an even tone reads as a deck: it runs pale at the wall to dark at the eaves, its shadow on the low side only.
 - Words that name something the photograph doesn't show (the yard wall's walk) get it painted wrong or not at all: draw it, or don't say it.

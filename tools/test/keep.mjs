@@ -434,6 +434,15 @@ t("kp-51 (the first painted tower house) every building's own painting is laid w
       else assert.ok(a > 0.75, `${tag(b)} ${f.id}: the ${R.bld}'s own painting only ${a.toFixed(2)} at ${x.toFixed(2)},${y.toFixed(2)}`); }); } });
 });
 
+t("kp-53 (the second painted tower house) no bare ground shows between the paintings: just outside a building's walls, corners and the yard wall's foot too, some building's painting is laid", () => {
+  each(["kept", "crumbling"], (p, b) => { for (const f of p.floors) { const Ls = framesOf(p, f).map(R => layOf(p, f, R)[0]), solid = f.rooms.concat(p.floors[0].rooms).filter(r => r.bld == null && r.solid);
+    const pieces = f.pieces.concat(p.floors[0].pieces).filter(q => q.bld == null), near = (r, x, y, q) => x > r.x - q && x < r.x + r.w + q && y > r.y - q && y < r.y + r.h + q;
+    const own = [...f.rooms.filter(r => r.bld != null), ...(f.roofs ?? []).filter(r => r.bld != null)], d = 0.09;
+    for (const r of own) { const pts = []; for (let x = r.x - d; x <= r.x + r.w + d + 1e-9; x += (r.w + 2 * d) / 40) pts.push([x, r.y - d], [x, r.y + r.h + d]); for (let y = r.y - d; y <= r.y + r.h + d + 1e-9; y += (r.h + 2 * d) / 40) pts.push([r.x - d, y], [r.x + r.w + d, y]);
+      for (const [x, y] of pts) { if (solid.some(q => near(q, x, y, 0)) || pieces.some(q => near(q, x, y, 0.7))) continue;
+        const a = Math.max(0, ...Ls.map(L => layAlpha(L, x, y))); assert.ok(a > 0.5, `${tag(b)} ${f.id}: bare ground (${a.toFixed(2)}) beside ${r.id ?? r.bld} at ${x.toFixed(2)},${y.toFixed(2)}`); } } } });
+});
+
 t("kp-52 (Fable, the first painted tower house) the wing's little roof is hipped, never a gable two strips wide, and a pit that still has its floor above holds a heap of straw", () => {
   each(["kept", "abandoned"], (p, b) => { for (const r of (p.floors.at(-1).roofs ?? []).filter(q => q.bld === "tower" && !q.ridge)) assert.equal(r.form, "hip", `${tag(b)}: ${r.label}`);
     const f = ground(p), pit = f.rooms.find(r => r.purpose === "pit"); if (pit) assert.equal(roomOf(f, ...mid(f.pieces.find(q => q.id === "tower-pit-straw")))?.purpose, "pit", tag(b)); });

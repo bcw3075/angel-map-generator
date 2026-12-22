@@ -247,14 +247,16 @@ export const FRAME_REACH = SITE_MARGIN - LAY_IN + 2 * LAY_SIGMA;
     next, and the byre's over the yard wall): the squares a keep's frame never lays on, `off` (every other building's own, a wall's half
     thickness round them, and the yard wall's stone) less `own` (the building's own squares). Cut hard: the line falls on the wall the two
     share. A yard piece's cut (`R.cut`) stops at the building's own wall too: a bench against the tower took a bite out of it; within the
-    wall's outer half only the piece itself and PIECE_PAD round it are cut. Null for any other
-    place. Pure. */
+    wall's outer half only the piece itself and PIECE_PAD round it are cut. The second painting: where two buildings' strips met at a corner
+    each frame was cut for the other and the bare ground showed as a pale chip, so inside a building's own strip only the next one's
+    squares themselves are cut; and the yard wall fills its squares, so it takes no strip (a pale line ran along its foot). Null for any
+    other place. Pure. */
 export const OFF_PAD = 0.17, PIECE_PAD = 0.1;
 export function keepOff(place, floor, R) {
   if (!place.keep || R.bld == null) return null;
   const g = place.keepGround ?? place.floors?.[0] ?? floor, rooms = [...g.rooms, ...(floor === g ? [] : floor.rooms)], at = r => ({ x: r.x, y: r.y, w: r.w, h: r.h });
   const own = [...rooms.filter(r => r.bld === R.bld), ...(floor.roofs ?? []).filter(r => r.bld === R.bld)].map(at);
-  const off = [...rooms.filter(r => (r.bld != null && r.bld !== R.bld) || (r.bld == null && r.solid)), ...(floor.roofs ?? []).filter(r => r.bld != null && r.bld !== R.bld)].map(at)
+  const off = [...rooms.filter(r => (r.bld != null && r.bld !== R.bld) || (r.bld == null && r.solid)), ...(floor.roofs ?? []).filter(r => r.bld != null && r.bld !== R.bld)].map(r => ({ ...at(r), pad: r.bld == null ? 0 : OFF_PAD }))
     .filter(r => r.x - OFF_PAD < R.x + R.w && R.x < r.x + r.w + OFF_PAD && r.y - OFF_PAD < R.y + R.h && R.y < r.y + r.h + OFF_PAD);
   return { off, own };
 }
@@ -294,10 +296,10 @@ const blurred = (x0, y0, x1, y1, sg, x, y) => (x1 <= x0 || y1 <= y0 ? 0 : (Phi((
     less the product of (1 less each blurred cut), and `destination-out` leaves the lay times that product; exact, not a bound. Pure. */
 export function layAlpha(L, x, y) {
   if (x < L.F.x || x > L.F.x + L.F.w || y < L.F.y || y > L.F.y + L.F.h) return 0;
-  if (L.off && !L.off.own.some(r => insideH(r, x, y)) && L.off.off.some(r => x > r.x - OFF_PAD && x < r.x + r.w + OFF_PAD && y > r.y - OFF_PAD && y < r.y + r.h + OFF_PAD)) return 0;
+  const by = (r, p) => x > r.x - p && x < r.x + r.w + p && y > r.y - p && y < r.y + r.h + p;
+  if (L.off && !L.off.own.some(r => by(r, 0)) && L.off.off.some(r => by(r, L.off.own.some(q => by(q, OFF_PAD)) ? 0 : r.pad))) return 0;
   let a = blurred(L.sharp.x0, L.sharp.y0, L.sharp.x1, L.sharp.y1, LAY_SIGMA, x, y);
   if (L.laid) a *= Math.min(1, L.laid.reduce((s, r) => s + blurred(r.x, r.y, r.x + r.w, r.y + r.h, LAID_BLUR, x, y), 0));
-  const by = (r, p) => x > r.x - p && x < r.x + r.w + p && y > r.y - p && y < r.y + r.h + p;
   if (L.off?.own.some(r => by(r, 0))) return a;
   if (L.off?.own.some(r => by(r, OFF_PAD))) return L.cut.some(r => by(r, PIECE_PAD)) ? 0 : a;
   for (const r of L.cut) a *= 1 - Math.min(1, blurred(r.x - CUT_PAD, r.y - CUT_PAD, r.x + r.w + CUT_PAD, r.y + r.h + CUT_PAD, CUT_BLUR, x, y));
