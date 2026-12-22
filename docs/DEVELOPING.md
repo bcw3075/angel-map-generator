@@ -35,7 +35,7 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | brief | `docs/features/brief.md` | scripts/brief.mjs | 19 |
 | castle | `docs/features/castle.md` | scripts/castle.mjs, tools/review/baseline-0.10.0.json, tools/review/baseline-0.11.1.json, tools/review/baseline-before-castles-h.json, tools/review/baseline.mjs, tools/review/baseline-before-castles-a.json, tools/review/baseline-before-castles-b.json, tools/review/baseline-before-castles-c.json, tools/review/baseline-before-castles-e.json, tools/review/shots.mjs, tools/review/baseline-before-castles-f.json, tools/review/sheetshots.mjs, tools/review/baseline-before-castles-g.json | 49 |
 | check | `docs/features/check.md` | scripts/check.mjs | 16 |
-| clock | `docs/features/clock.md` | scripts/clock.mjs, scripts/lighting.mjs | 12 |
+| clock | `docs/features/clock.md` | scripts/clock.mjs, scripts/lighting.mjs | 11 |
 | crypt | `docs/features/crypt.md` | scripts/crypt.mjs | 10 |
 | describe | `docs/features/describe.md` | scripts/describe.mjs | 6 |
 | doors | `docs/features/doors.md` | scripts/doors.mjs | 3 |
