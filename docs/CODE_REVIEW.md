@@ -87,7 +87,7 @@ Rhea, 2026-12-11: "look for bugs, poorly written code, ways to improve each proj
 
 ### MG-6 (Low): everything outside the walls is "grass" to the pixel check
 
-- **Status:** open
+- **Status:** fixed in 0.11.1 (`groundAt`, bc-14; the lower roofs were already left out of the bare squares in 0.8.0)
 - **Where:** `scripts/check.mjs` L16-29 (`bareSquares`), L154-162 (`bareWords`); `scripts/place.mjs` L434 (`fixPrompt`, `floorOf`).
 - **What is wrong:** `bareSquares` gives every square outside the rooms the zone "outside" on every floor, and the words for it are "the grass outside ... (plain grass)". On an upper floor those squares include the lower roof (`floor.roofs` is not counted as a piece); on a cellar they are solid earth. On one two-floor smithy, 108 of the upper floor's 194 "outside" squares lie over the lower roof.
 - **Why it matters:** Roof tiles are busy and dark, which is what the check flags. A flagged run there is sent to the painter as grass to clear. Whether it bites on real paintings was not seen.
@@ -123,7 +123,7 @@ Rhea, 2026-12-11: "look for bugs, poorly written code, ways to improve each proj
 
 ### MG-10 (Low): the look's name matching misses common plurals
 
-- **Status:** open
+- **Status:** fixed in 0.11.1 (both sides are cut the same way, bc-15)
 - **Where:** `scripts/check.mjs` L262 (`lookWords`), used by `pieceNamed`.
 - **What is wrong:** The word ending is cut with `(es|s)$`, so "tables" becomes "tabl" and "crates" becomes "crat", which match nothing. Four-letter words keep their s ("beds", "bins"). "washstands" and "benches" do match.
 - **Why it matters:** "two tables" from the look is not tied to the listed table, so it counts as added instead of as the piece it is.
@@ -132,7 +132,7 @@ Rhea, 2026-12-11: "look for bugs, poorly written code, ways to improve each proj
 
 ### MG-11 (Low): casks never get rounded ends
 
-- **Status:** open
+- **Status:** fixed in 0.11.1 (one branch or the other; the brick spacing is 0.3)
 - **Where:** `scripts/render.mjs` L138, L103.
 - **What is wrong:** `g.roundRect?.(...) ?? g.rect(...)`: `roundRect` returns nothing, so `rect` always runs too and a plain rectangle is added to the same path. At L103, `n * (brick ? 0.3 : 0.3)` has two equal branches.
 - **Why it matters:** Small: the photograph's casks are square-cornered, and the second line reads as if a value was meant to differ.
@@ -176,7 +176,7 @@ Rhea, 2026-12-11: "look for bugs, poorly written code, ways to improve each proj
 
 ### MG-16 (Low): a model with no `lights` passes `problems` and then throws
 
-- **Status:** open
+- **Status:** fixed in 0.11.1 (the lights are guarded wherever they are read, bc-16)
 - **Where:** `scripts/place.mjs` L176, L305, L382; `scripts/render.mjs` L299.
 - **What is wrong:** `problems` guards `floor.lights ?? []`, but `foundryLights` and the renderer use `floor.lights` bare, so a hand-made floor without the key is passed and then throws a TypeError. L382 uses `r.label` of a door that touches no room the same way.
 - **Why it matters:** Only hand-made models (the API's `build` with a model, and later the importer); every place from a brief has the key.
@@ -185,7 +185,7 @@ Rhea, 2026-12-11: "look for bugs, poorly written code, ways to improve each proj
 
 ### MG-17 (Low): tests
 
-- **Status:** open
+- **Status:** (a) fixed in 0.11.1 (both tests build a humble smithy by name); (b), (c) and (d) open
 - **Where:** `tools/test/unit.mjs` L578; `tools/test/render.mjs` L29; `.modtools.json` L9; `scripts/brief.mjs` (`normalBrief`).
 - **What is wrong:** (a) Both tests build a smithy with `means: "common"`. The means are humble, comfortable and grand; `normalBrief` turns anything else into "humble" without a word, so the tests test a humble smithy. (b) The render test is not in the gate (it needs Playwright), so nothing run at release proves a photograph can still be made. (c) Nothing tests the page code in paint.mjs, writer.mjs and stairs.mjs: the queue, the failure branches, the retry. MG-2, MG-3, MG-4, MG-8 and MG-9 all live there. (d) The suite takes about 75 seconds, nearly all of it one test that builds every brief.
 - **Suggested fix:** Use a real means, and have `briefProblems` name an unknown one. Move the decisions of the paint flow into pure functions ("what next, given this flag and this queue") and test those. Sample the every-brief test by default and keep the full run behind a flag.
@@ -271,7 +271,7 @@ No proven bug was found in the parts read. The ruin and crypt logic, the Foundry
 
 ### MG-21 (Low): wording leftovers
 
-- **Status:** open.
+- **Status:** fixed in 0.11.1 (bc-10)
 - `scripts/crypt.mjs`: the header says a large crypt has six chambers; the code and the dialog's words give seven (the third row's last chamber under the hall).
 - `dress` in `scripts/crypt.mjs`: every tended crypt's lights carry the reason "kept lit by the family's servants", a village catacomb's too.
 
@@ -330,14 +330,14 @@ An earlier review of the same release was stopped before it could check its own 
 
 ### MG-25 (Low): braziers burn orange where the prompt says cold or dead
 
-- **Status:** open.
+- **Status:** fixed in 0.11.1 (cold ones are ash, defiled ones green-blue, bc-4)
 - **Where:** `scripts/render.mjs` (a brazier is drawn orange unless `lit === false`) and `dress` in `scripts/crypt.mjs` (sets the label to "a cold, rusted iron brazier" or "a cold green-blue flame" but never sets `lit`).
 - **What is wrong:** the photograph the painter works from shows a warm fire while the prompt asks for a dead brazier or a green-blue one.
 - **Suggested fix:** set `lit: false` for an abandoned crypt, and give the defiled one its own colour.
 
 ### MG-26 (Low): smaller leads, real by reading
 
-- **Status:** open.
+- **Status:** the fight roles fixed in 0.11.1 (brazier, urn, stair stump; bc-8); the sealed door is open, a question for the owner
 - **Brazier and urn have no fight role.** `ROLES` in `scripts/fight.mjs` has no entry for them, so they are neither cover nor slow ground unless their kind is tall.
 - **A "sealed" chamber's door is a plain closed door.** `cryptShell` names the room "the sealed ..." and the door "iron-bound", and `foundryWalls` writes it closed, not locked. A question of intent for Rhea: should sealed mean locked?
 

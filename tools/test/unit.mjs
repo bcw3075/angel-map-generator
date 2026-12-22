@@ -790,7 +790,7 @@ t("st-2 the stairs prompt says the direction, the steps and the railing, and eve
   /* the painter's floor has no stairs, so the floor painting can't stray them; its prompt says nothing of stairs; a floor with none is the same object */
   { const h = placeFromBrief({ kind: "house", size: "medium", means: "comfortable", seed: 2, upper: 2, cellar: true }), up = h.floors.find(f => f.id === "upper"), bare = forPainter(up);
     assert.ok(up.pieces.some(q => q.stair) && !bare.pieces.some(q => q.stair)); assert.doesNotMatch(paintPrompt(h, bare), /staircase|stairwell/i); assert.equal(forPainter(placeFromBrief({ kind: "house", size: "medium", means: "humble", seed: 1 }).floors[0]).pieces.length, placeFromBrief({ kind: "house", size: "medium", means: "humble", seed: 1 }).floors[0].pieces.length); } assert.equal(materialOf({ label: "a wooden staircase" }), "wood");
-  for (const b of [{ kind: "house", size: "medium", means: "comfortable", seed: 2, upper: 2, cellar: true }, { kind: "smithy", size: "medium", means: "common", seed: 1, upper: 1, cellar: true }, { kind: "shop", size: "large", means: "grand", seed: 3, upper: 2, cellar: true }]) {
+  for (const b of [{ kind: "house", size: "medium", means: "comfortable", seed: 2, upper: 2, cellar: true }, { kind: "smithy", size: "medium", means: "humble", seed: 1, upper: 1, cellar: true }, { kind: "shop", size: "large", means: "grand", seed: 3, upper: 2, cellar: true }]) {
     const p = placeFromBrief(b);
     for (const f of p.stairs) { const cu = closeUp(f); assert.ok(cu.box.x >= 0 && cu.box.y >= 0 && cu.box.x + cu.box.w <= p.cols && cu.box.y + cu.box.h <= p.rows, `${b.kind} ${f.id} close-up inside the map`); }
   }
