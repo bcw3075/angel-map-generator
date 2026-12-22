@@ -41,6 +41,8 @@ A light with `always` (a crypt's candles and braziers) burns day and night when 
 - (cl-9) {unit} Time put forward and back while a sync is still writing ends at the hour the clock says.
 - (cl-10) {unit} Without Simple Calendar the hour and the day are PF2e's World Clock's, or the bare world time where the world has no such date; with it, its own reading, whatever PF2e's date.
 - (cl-11) {live} On a built house at 9 PM, a lit candle hidden by the GM stays out when a combat round moves the time; in a world without Simple Calendar, the API's clock (`calendarNow`) gives the hour PF2e's World Clock shows.
+- (cl-12) {unit} When the time moves, the scenes someone is looking at are lit first, then the active one, then the rest (0.11.1's live test: with 120 built scenes the map on screen followed ten seconds late).
+- (cl-13) {unit} When the time moves again while an update is still going round, the scenes someone is looking at get the new hour at once, the rest go on with it, and every scene ends on it.
 
 ## Traps
 

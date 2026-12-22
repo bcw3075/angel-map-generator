@@ -60,6 +60,8 @@ The dialog offers the five new kinds, a row **A mill's power** (water or wind, s
 - (md-6) {unit} Each region of a built scene is read once when it is drawn, on a player's page too; a broken one stops none; other scenes are left alone.
 - (md-7) {unit} Every choice of the dialog changes the place of each kind it is for.
 - (md-8) {live} {player} On a freshly loaded page with a built keep showing, a script's `token.update` with `teleport: true` to another level works with no "testPoint" error, on the GM's page and on Test Player's.
+- (md-9) {unit} The build window's form scrolls inside the window (`inReach`, main.mjs).
+- (md-10) {live} On a page 1,000 pixels high the build window's Build button is on the screen, and the mouse wheel over the form reaches its last line. Read the button's place: a test tool scrolls to a button by itself and presses one no person can reach.
 
 ## Traps
 

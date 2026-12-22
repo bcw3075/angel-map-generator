@@ -42,7 +42,7 @@ import { stubSquares } from "../../scripts/fight.mjs";
 import { CONDITIONS as BCONDS } from "../../scripts/brief.mjs";
 import { placeFromBrief, footprintOf, spoiled, shellFromBrief, briefProblems, wallsOf, normalBrief, BUILDINGS as BKINDS, SIZES as BSIZES, MEANS as BMEANS, ROOMS as BROOMS, HIDDEN as BHIDDEN, WORKS as BWORKS } from "../../scripts/brief.mjs";
 import { WAYS, MASK_MODEL, GROW, SHEET_MARGIN, clampRects, rectsOfSpots, rectsOfSheet, maskWeights, containPixels, checkWay, heldLook, lookOfHeld } from "../../scripts/mask.mjs";
-import { REPAINT_FOR, wantsRepaint, repaintKinds, fixOf, keepsFirst, afterPaint, noticePaint } from "../../scripts/paint.mjs";
+import { REPAINT_FOR, wantsRepaint, repaintKinds, fixOf, keepsFirst, afterPaint, noticePaint, foundWords } from "../../scripts/paint.mjs";
 import { afterStairs } from "../../scripts/stairs.mjs";
 import { askKey, maskFields } from "../../scripts/store.mjs";
 import { draftFacts as draftFactsOf, draftFloor, DRAFT_FLOORS } from "../../scripts/frame.mjs";
@@ -2858,6 +2858,7 @@ t("mk-6 the repaint switch: with every kind on, the same decisions as before sli
   assert.deepEqual(REPAINT_FOR, { squares: true, added: true, moved: true, missing: true });
   for (const [jj, l, looked] of cases) { const major = looked ? l.major : 0;
     assert.equal(wantsRepaint(jj, l, looked), needsRepaint(jj) || major > 0, JSON.stringify([jj.runs, l?.major, looked])); }
+  assert.equal(foundWords({ added: [{ what: "chest", major: true }, { what: "bed", major: true, moved: true }, { what: "cup" }], missing: [{ what: "bed", major: true, moved: true }, { what: "table", major: true }, { what: "stool" }] }), "chest, bed moved, table missing");
   const k = repaintKinds(lk([{ major: true }, { major: true, second: true }, { major: true, moved: true }, { major: false }], [{ major: true, moved: true }, { major: true }]));
   assert.deepEqual(k, { added: 2, moved: 1, missing: 1 });
   assert.equal(wantsRepaint(j(3), lk(), true, { ...REPAINT_FOR, squares: false }), false); assert.equal(wantsRepaint(j(0), lk([], [{ major: true }]), true, { ...REPAINT_FOR, missing: false }), false);

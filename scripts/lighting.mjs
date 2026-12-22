@@ -91,9 +91,17 @@ async function syncOne(scene, cal) {
 export function syncAll() { return inTurn(syncEvery); }
 async function syncEvery() {
   if (!isActiveGM()) return [];
-  const cal = calendarNow(), out = [];
-  for (const s of game.scenes.filter(ours)) { try { out.push(await syncOne(s, cal)); } catch (e) { console.warn(`${ID} | clock on ${s.name}`, e); } }
-  return out;
+  /* 0.11.1 (live test: with 120 built scenes dusk took ten seconds to reach the map on screen): the scenes someone is looking at come first,
+     then the active one; and when the time moves again meanwhile, those looked at are done again at once and the rest go on with the new hour */
+  const seen = () => { const ids = new Set([canvas?.scene?.id, ...game.users.filter(u => u.active).map(u => u.viewedScene)]); return s => ids.has(s.id); };
+  const out = new Map(), one = async s => { try { out.set(s.id, await syncOne(s, cal)); } catch (e) { console.warn(`${ID} | clock on ${s.name}`, e); } };
+  let at = game.time.worldTime, cal = calendarNow(), looked = seen();
+  const rank = s => (looked(s) ? 2 : s.active ? 1 : 0), scenes = game.scenes.filter(ours).sort((a, b) => rank(b) - rank(a));
+  for (const s of scenes) {
+    if (game.time.worldTime !== at) { at = game.time.worldTime; cal = calendarNow(); looked = seen(); for (const v of scenes.filter(looked)) await one(v); }
+    await one(s);
+  }
+  return [...out.values()];
 }
 
 /* the world's time moves in jumps (a rest, a combat round): settle once the jumps stop for a moment */

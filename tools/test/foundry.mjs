@@ -103,6 +103,28 @@ await t("cl-10 without Simple Calendar the hour and the day are PF2e's World Clo
   game.pf2e.settings.worldClock.worldCreatedOn = null; assert.deepEqual(L.calendarNow(), sc);
 });
 
+await t("cl-12 when the time moves, the scenes someone is looking at are lit first, then the active one, then the rest", async () => {
+  const s = []; for (let i = 0; i < 4; i++) s.push(await built({ kind: "house", seed: i + 1 }));
+  canvas.scene = s[3]; game.users.push({ active: true, viewedScene: s[2].id }, { active: false, viewedScene: s[0].id }); s[1].active = true;
+  try { game.time.worldTime = H(23); const order = (await L.syncAll()).map(r => r.scene ?? r.id ?? r);
+    const dark = []; game.time.worldTime = H(12); for (const x of s) { const up = x.update.bind(x); x.update = async (...a) => { if (!dark.includes(x.id)) dark.push(x.id); return up(...a); }; } await L.syncAll();
+    assert.equal(order.length, 4); assert.deepEqual(new Set(dark.slice(0, 2)), new Set([s[2].id, s[3].id])); assert.equal(dark[2], s[1].id); assert.equal(dark[3], s[0].id);
+  } finally { game.users.length = 0; }
+});
+
+await t("cl-13 when the time moves again while an update is still going round, the scenes someone is looking at get the new hour at once, and every scene ends on it", async () => {
+  const s = []; for (let i = 0; i < 4; i++) s.push(await built({ kind: "house", seed: i + 1 })); game.users.push({ active: true, viewedScene: s[3].id }); await at(12);
+  const done = []; for (const x of s) { const up = x.update.bind(x); x.update = async (d, ...a) => { if ("environment.darknessLevel" in d) { done.push([x.id, d["environment.darknessLevel"] > 0.5]); if (done.length === 2) game.time.worldTime = H(12); } return up(d, ...a); }; }
+  try { await at(23); assert.deepEqual(done.slice(0, 3).map(d => d[0]), [s[3].id, s[0].id, s[3].id]); assert.deepEqual(done.map(d => d[1]).slice(0, 3), [true, true, false]); await L.syncAll(); assert.ok(s.every(x => x.environment.darknessLevel === 0)); }
+  finally { game.users.length = 0; }
+});
+
+await t("md-9 the build window's form scrolls inside the window, so the Build button is never off a small screen", async () => {
+  await press({}); const d = dialogs.find(x => /Map Generator/.test(x.window?.title)), content = { style: {} };
+  d.render({}, { element: { querySelector: q => (q === ".dialog-content" ? content : null), querySelectorAll: () => [] } });
+  assert.match(content.style.maxHeight, /^calc\(100vh - \d+px\)$/); assert.equal(content.style.overflowY, "auto");
+});
+
 await t("md-5 the dialog says what is true of the floors: a keep's and a castle's are their own, a large keep is the tower house for now, a small smithy has no room for two", async () => {
   for (const [form, yes, no] of [[{ kind: "keep", upper: "2" }, /A keep has its own floors/, /is built with|no large keep/], [{ kind: "castle", cellar: true }, /A castle has its own floors/, /is built with/], [{ kind: "castle" }, /Built "/, /own floors|is built with/],
     [{ kind: "keep", size: "large" }, /no large keep yet: it is built as the small tower house/, /own floors/], [{ kind: "tower", cellar: true }, /A guard tower is built with two upper floors and no cellar/, /own floors/],

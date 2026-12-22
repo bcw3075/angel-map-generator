@@ -512,8 +512,10 @@ async function leftOff(scene, p) {
   ui.notifications.warn(`${scene.name}: its painting was left unfinished more than a day ago, so nothing more is asked by itself. Build it again to finish it: what is painted already comes from the store at no cost.`, { permanent: true });
   return null;
 }
+/** The look's major findings by name, for the repaint's notice: "chest, bed moved, table missing" (a moved piece once, as moved). Pure. */
+export function foundWords(lk) { return [...lk.added.filter(x => x.major).map(x => (x.moved ? `${x.what} moved` : x.what)), ...lk.missing.filter(x => x.major && !x.moved).map(x => `${x.what} missing`)].join(", "); }
 /** "ground floor", "first storey": a floor's name in a notice. */
-function floorWords(scene, id) { const n = String(scene.getFlag(ID, FLAG)?.model?.floors?.find(f => f.id === id)?.name ?? id).toLowerCase(); return /floor|storey|walk|cell|top|roof|crypt/.test(n) ? n : `${n} floor`; }
+function floorWords(scene, id) { const n = String(scene.getFlag(ID, FLAG)?.model?.floors?.find(f => f.id === id)?.name ?? id).toLowerCase().replace(/^the /, ""); return /floor|storey|walk|cell|top|roof|crypt/.test(n) ? n : `${n} floor`; }
 
 /* ---------- the check after painting, with at most one repaint (design doc, "A check after painting") ---------- */
 /** What a painting ask is judged in: its floor, or its building's frame (0.8.0: `p.fi` names which one), seen through the frame's own
@@ -533,7 +535,7 @@ export function judgeBoth(place, floor, px, p, pad) {
   let lk = null;
   if (p.look?.text) { try { lk = judgeLook(place, floor, p.look.text, pad ?? padTo(place)); } catch (e) { lk = { added: [], missing: [], major: 0, error: `couldn't be read (${e.message})` }; } }
   const looked = !!lk && !lk.error, major = looked ? lk.major : 0;
-  const none = looked ? null : lk?.error ? `the look's answer ${lk.error.replace(/^The look's answer /, "")}` : p.look?.failed ? `the look failed: ${String(p.look.failed).slice(0, 200)}` : p.draftMode ? "no look (a draft is never looked at)" : "no look (a bridge before 0.8.0)";
+  const none = looked ? null : lk?.error ? `the look's answer ${lk.error.replace(/^The look's answer /, "")}` : p.look?.failed ? `the look failed: ${String(p.look.failed).slice(0, 200)}` : p.draftMode ? "no look (a draft is never looked at)" : p.practice ? "no look (a practice painting is never looked at)" : "no look (a bridge before 0.8.0)";
   return { j, lk, looked, major, none };
 }
 
@@ -651,8 +653,8 @@ export async function afterPaint(scene, { last = false } = {}) {
         /* the new ask replaces the paint flag whole; round 1's check travels in `first`. The repaint edits this painting (as it came back,
            uncropped, so its shape matches the ask) at the flagged spots: a fresh painting of the photograph made new mistakes (0.1.1 live) */
         await requestPaint(scene, p.floor, { size: p.size, round: 2, queue: p.queue ?? null, fi: p.fi ?? 0, ...modeOf(p), link: { from: p.seq, also: { [`flags.${ID}.${FLAG}.floors.${p.floor}.painted`]: joined?.path ?? base ?? path, ...(fr ? { [`flags.${ID}.${FLAG}.floors.${p.floor}.frame.painted`]: path } : {}) } }, first: { path, runs: j.runs, score, looked, asked, check: { ...check, kept: "repainting" } }, fix: { src: p.path, spots, missing } });
-        const what = [needsRepaint(j) ? `${j.runs} squares of bare floor came back with something painted on them` : "", major ? `the look found ${major} piece(s) added or moved (${[...(lk.added.filter(x => x.major).map(x => x.what)), ...(lk.missing.filter(x => x.major && !x.moved).map(x => `${x.what} moved`))].join(", ")})` : ""].filter(Boolean).join(", and ") || "the painting needs fixing";
-        ui.notifications.warn(`${scene.name}: ${what}. Asking the painter to fix those spots (about ${(p.cost || 0.034).toFixed(3)} dollars).${doors}`);
+        const what = [needsRepaint(j) ? `${j.runs} squares of bare floor came back with something painted on them` : "", major ? `the look found ${major} piece(s) added, moved or missing (${foundWords(lk)})` : ""].filter(Boolean).join(", and ") || "the painting needs fixing";
+        ui.notifications.warn(`${scene.name}: ${what}. Asking the painter to fix those spots (${p.practice ? "practice, no cost" : p.draftMode ? "a draft, no cost" : `about ${(p.cost || (p.size === "2K" ? 0.05 : 0.034)).toFixed(3)} dollars`}).${doors}`);
         return { repainting: true, ...check };
       } catch (e) { if (e.gone) return null; check.repaintFailed = String(e.message).slice(0, 200); }
     }
@@ -672,8 +674,8 @@ export async function afterPaint(scene, { last = false } = {}) {
     catch (e) { console.warn(`${ID} | the door picture`, e); ui.notifications.warn(`${scene.name}: the doors keep Foundry's own picture (${e.message}).`); }
     /* 0.4.0: the next floor waiting to be painted, now this one is settled */
     await carryOn(scene, p);
-    if (check.repaintFailed) { ui.notifications.warn(`${scene.name}: ${j.runs} doubtful squares${major ? ` and ${major} piece(s) added or moved` : ""}, and the repaint couldn't be asked (${check.repaintFailed}); this painting is kept.${doors}`); return check; }
-    const lookWords = looked ? (major ? ` The look found ${major} piece(s) added or moved.` : " The look found nothing added or moved.") : ` (${check.look.none}.)`;
+    if (check.repaintFailed) { ui.notifications.warn(`${scene.name}: ${j.runs} doubtful squares${major ? ` and ${major} piece(s) added, moved or missing` : ""}, and the repaint couldn't be asked (${check.repaintFailed}); this painting is kept.${doors}`); return check; }
+    const lookWords = looked ? (major ? ` The look found ${major} piece(s) added, moved or missing.` : " The look found nothing added, moved or missing.") : ` (${check.look.none}.)`;
     const lostWords = lost.length ? ` It changed ${lost.map(x => x.label).join(", ")} without being asked, each counted as ${CHANGE.lost / 4} pieces lost.` : compared?.error ? ` (The repaint couldn't be compared with the first painting: ${compared.error}.)` : "";
     if (p.draftMode && !p.practice) ui.notifications.info(`${scene.name}: the ${p.standIn ? "stand-in" : p.draftPaid ? "painting (a draft ask the paid painter painted)" : "draft"} is kept (${j.runs} doubtful squares${needsRepaint(j) ? `, over the ${LIMITS.allowed} allowed` : ""}); a draft is never repainted.${doors}`);
     else if (round >= 2) ui.notifications[lost.length || keepFirst ? "warn" : "info"](`${scene.name}: the repaint has ${j.runs} doubtful squares and ${major} piece(s) added, moved or missing, against ${p.first?.runs ?? "?"} squares before.${lostWords} Kept the ${keepFirst ? "first" : "second"} painting.${doors}`);

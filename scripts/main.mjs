@@ -102,6 +102,9 @@ function wireDraft(el, seen) {
   /* independent review (L2): the paint tick's cents are the paid painter's; a draft says it is free */
   sel.addEventListener("change", () => { note.style.display = sel.value === "draft" && seen?.state !== "ready" ? "" : "none"; if (free) free.style.display = sel.value === "draft" ? "" : "none"; });
 }
+/** 0.11.1 (live test): the form scrolls inside its window, so Build is always in reach: on a page about 1,000 pixels high the window was cut
+    off above it, and Foundry's dialog doesn't scroll. */
+const inReach = el => { const c = el?.querySelector(".dialog-content"); if (c) Object.assign(c.style, { maxHeight: "calc(100vh - 230px)", overflowY: "auto" }); };
 async function buildDialog() {
   const seen = draftSeenNow();   /* 0.9.1: how the PC's painter stands, as the bridge last said */
   const ss = surveySheet(), size = game.settings.get(ID, "paintSize"), mode = ["practice", "draft"].includes(game.settings.get(ID, "paintMode")) ? game.settings.get(ID, "paintMode") : "paid", cents = size === "2K" ? 5 : 3.4, L = lastBrief, row = "display:flex;gap:.5em;align-items:center;margin:.3em 0";
@@ -133,7 +136,7 @@ async function buildDialog() {
       <p data-amg-draftnote style="margin:.3em 0;${mode === "draft" && seen.state !== "ready" ? "" : "display:none"}">${foundry.utils.escapeHTML(draftNote(seen))}</p>
       <label style="${row}"><input type="checkbox" name="fresh"> Paint fresh (don't reuse stored paintings)</label>
       <p style="opacity:.7;margin:.3em 0">Size, means, condition and floors don't change the fixed test buildings. A ruin has no upper floors (they fell in); a crypt has none and no cellar. An inn and a manor have at least one upper floor, a mill at least one, a guard tower always two (its top an open roof); a temple, tower and mill have no cellar. A castle and a keep have their own floors, whatever is picked here. A large keep is built as the small tower house for now. A small smithy has hardly ever room for two upper floors.</p>`,
-    ok: { label: "Build" }, rejectClose: false, render: (event, dialog) => { wireDescribe(dialog.element); wireDraft(dialog.element, seen); } });
+    ok: { label: "Build" }, rejectClose: false, render: (event, dialog) => { inReach(dialog.element); wireDescribe(dialog.element); wireDraft(dialog.element, seen); } });
   if (!data) return;
   /* 0.9.0 (cheaper painting): the painter picked here is the world's setting from now on; "fresh" is never remembered (a paid surprise otherwise) */
   /* 0.9.1 (the draft painter): draft is the third choice */

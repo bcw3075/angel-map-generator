@@ -50,7 +50,7 @@ export function boot() {
   globalThis.CONST = { GRID_TYPES: { SQUARE: 1 }, EDGE_SENSE_TYPES: { NONE: 0, LIMITED: 10, NORMAL: 20 }, WALL_MOVEMENT_TYPES: { NONE: 0, NORMAL: 20 }, WALL_DOOR_TYPES: { NONE: 0, DOOR: 1, SECRET: 2 }, WALL_DOOR_STATES: { CLOSED: 0, OPEN: 1, LOCKED: 2 } };
   globalThis.Scene = Scene;
   globalThis.Folder = { create: async d => { step("Folder.create"); const f = new Doc(d); game.folders.set(f.id, f); return f; } };
-  globalThis.game = { user: { id: "gm1", isGM: true }, users: { activeGM: { id: "gm1" } }, world: { id: "w", lastPlayed: "launch 1" }, time: { worldTime: 0, serverTime: 5e6 }, scenes: new Coll(), folders: new Coll(),
+  globalThis.game = { user: { id: "gm1", isGM: true }, users: Object.assign([], { activeGM: { id: "gm1" } }), world: { id: "w", lastPlayed: "launch 1" }, time: { worldTime: 0, serverTime: 5e6 }, scenes: new Coll(), folders: new Coll(),
     modules: new Map([["angel-map-generator", { version: "test" }]]), pf2e: { settings: { worldClock: { worldCreatedOn: null } } },
     settings: { register: (m, k, o) => { reg[k] = o; }, get: (m, k) => { if (!reg[k]) throw new Error(`"${k}" is not a registered game setting`); return clone(val[k] ?? reg[k].default); },
       set: async (m, k, v) => { step(`setting.${k}`); val[k] = clone(v); reg[k].onChange?.(clone(v)); return v; } } };

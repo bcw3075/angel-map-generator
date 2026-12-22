@@ -272,5 +272,11 @@ await t("pf-27 a roof sheet asked for by hand may be asked for again at once; a 
   const w = await world(HOUSE), c = w.mk("C", { place: cp(w.st()), paint: { state: "waiting", bench: { case: "a", run: "r" }, seq: 5, by: "gm" } }); w.page.paint.dropRunning(c); assert.equal(c.getFlag(ID, "paint"), undefined);
 });
 
+await t("pf-28 a practice build's words are true: no \"the the\", no price for a repaint, and no old bridge blamed for a look nobody asked for", async () => {
+  const w = await world({ kind: "keep", size: "small", means: "prosperous", condition: "kept", seed: 1 }); assert.ok(w.place.floors.some(f => /^The /.test(f.name)), w.place.floors.map(f => f.name).join()); await w.build({ practice: true });
+  assert.deepEqual(w.said(/the the/i), []); assert.ok(w.said(/now painting the roof/).length, w.notes.join(" / ")); assert.deepEqual(w.said(/bridge before/), []); assert.ok(w.said(/no look \(a practice painting is never looked at\)/).length);
+  const d = await world(HOUSE, { dirty: true }); await d.build({ practice: true }); assert.ok(d.said(/fix those spots \(practice, no cost\)/).length, d.notes.join(" / ")); assert.deepEqual(d.said(/fix those spots \(about/), []);
+});
+
 log(fails.length ? `paint flow tests: ${n} passed, ${fails.length} failed` : `paint flow tests: all ${n} passed`);
 process.exit(fails.length ? 1 : 0);
