@@ -33,7 +33,10 @@ export const ROLES = {
   /* castles part 2 (slice C): the portcullis winch's frame and the murder holes' cauldron are climbed round (a murder hole's grate is walked on) */
   winch: "slow", cauldron: "slow",
   /* castles part 3, run 5: a great ward's dovecote is a stone tower to go round */
-  dovecote: "block"
+  dovecote: "block",
+  /* 0.11.1 (MG-26 and the bug check's finding 14): a brazier, a candle stand, an urn and a basket of coal are stepped round or knocked over;
+     a broken flight's stump is climbed */
+  brazier: "slow", urn: "slow", basket: "slow", stepstump: "slow"
 };
 /* low pieces whose cover is lesser whatever their size: a loose heap of rubble (design doc, "Any kind of place", Angel's rules calls) */
 const LESSER = new Set(["rubble"]);
@@ -126,6 +129,15 @@ export function slowRects(floor, bounds = {}) {
   return out;
 }
 
+/** 0.11.1 (bug check, 14): a tall piece's end lying exactly on the middle line of a square stood its wall on the very point a token steps to, so
+    a square half free (the garret's by the end of its shelves, a tower's corner beside a wardrobe) could not be entered: that end's wall is
+    drawn in by a twentieth of a square. The piece itself stays where it is. */
+function offCentre(s) {
+  if (s.round) return s;
+  const half = v => Math.abs(v - Math.floor(v) - 0.5) < 0.01, x0 = half(s.x) ? 0.05 : 0, y0 = half(s.y) ? 0.05 : 0;
+  return { ...s, x: s.x + x0, y: s.y + y0, w: s.w - x0 - (half(s.x + s.w) ? 0.05 : 0), h: s.h - y0 - (half(s.y + s.h) ? 0.05 : 0) };
+}
+
 /** Foundry wall data for a floor's furniture: each tall piece's ring, and each low piece's cover ring (blocks nothing; Visioner's
     `coverOverride` gives the cover). Flagged in `scope` with the floor (`gen`), `part: "furniture"` and the piece's id. */
 export function furnitureWalls(floor, { px, ox, oy, S, scope, gen, visioner = "pf2e-visioner" }) {
@@ -134,7 +146,7 @@ export function furnitureWalls(floor, { px, ox, oy, S, scope, gen, visioner = "p
   for (const p of floor.pieces ?? []) {
     const f = fightOf(p); if (!f.role || (f.role === "slow" && !f.cover)) continue;
     const sight = f.sight === "normal" ? E.NORMAL : f.sight === "limited" ? E.LIMITED : E.NONE;
-    for (const [a, b] of ring(f.shape)) {
+    for (const [a, b] of ring(offCentre(f.shape))) {
       const c = [...P(a), ...P(b)]; if (c[0] === c[2] && c[1] === c[3]) continue;   /* too small to be a wall at this scale */
       out.push({ c, move: f.moves ? M.NORMAL : M.NONE, sight, light: sight, sound: E.NONE,
         flags: { [scope]: { gen, part: "furniture", piece: p.id, role: f.role }, ...(f.cover ? { [visioner]: { coverOverride: f.cover } } : {}) } });

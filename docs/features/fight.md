@@ -36,7 +36,13 @@ The farm's pieces: stalls, bales, the plough, barrow, feed bin, well, cart and m
 
 The five kinds' pieces: a bar, bunks, the millstones and hopper, a race, a font, a hitching rail and a carriage slow; the gears and the water wheel block. A millrace lies flat but its running water is difficult terrain, so it slows and gives no cover (`NO_COVER`).
 
+## How it works, 0.11.1
+- 0.11.1: a brazier, an urn, a basket and the stump of a fallen stair are low pieces: difficult ground that gives cover (MG-26).
+- 0.11.1: a furniture wall lying exactly on a square's middle line is written a twentieth of a square inside the piece (`offCentre`), so a token in that square is never shut in by walls that touch its centre.
+
 ## Checks
+- (bc-8) {unit} Every piece laid is a kind the catalogue holds, with a drawing of its own, and every standing one has its part in a fight.
+- (bc-11) {unit} A token can walk from outside into every room of every place, and no open square is shut in by the furniture.
 - (bk-5) {unit} The race slows, the wheel and the gears block, and every new kind is in the catalogue.
 - (fi-1) {unit} Every catalogue kind's part: tall kinds block, flat, hung, on-a-surface and walk kinds get nothing (but a millrace, which slows), the small clutter nothing; a thin rack stops no movement, a wardrobe does; a small barrel gives lesser cover, a shrub none.
 - (fi-2) {unit} The squares a low piece slows (a table, a bed, a barrel in one square and across four, a fence, a piece at the map's edge) and their rectangles.
