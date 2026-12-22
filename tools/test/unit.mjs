@@ -2085,15 +2085,15 @@ t("cs-11 (castles part 2, A) the cells under the keep: a guard passage from the 
     for (const cell of cells) {
       assert.ok(cell.w === 2 && cell.h === 2, tag);
       const ds = c.openings.filter(o => o.kind === "door" && edgeSquares(o).map(k => rAt(k.split(",").map(Number))).includes(cell));
-      assert.equal(ds.length, 1, `${tag}: ${cell.label} has one door`); assert.ok(ds[0].bars && ds[0].locked, tag);
+      assert.equal(ds.length, 1, `${tag}: ${cell.label} has one door`); assert.ok(ds[0].bars && !!ds[0].locked === (brief.condition !== "abandoned"), tag);   /* (0.11.1: nobody is left to keep a left castle's locked) */
       assert.ok(edgeSquares(ds[0]).map(k => rAt(k.split(",").map(Number))).includes(passage), `${tag}: ${cell.label} opens onto the passage, never through another cell`);
       const inC = q => q.x + q.w / 2 > cell.x && q.x + q.w / 2 < cell.x + cell.w && q.y + q.h / 2 > cell.y && q.y + q.h / 2 < cell.y + cell.h;
       for (const k of ["straw", "bucket", "ring"]) assert.ok(c.pieces.some(q => q.kind === k && inC(q)), `${tag}: ${cell.label} has its ${k}`);
       const w = foundryWalls(c, { px: 100, ox: 0, oy: 0, S, scope: "x", gen: "cellar" }).find(x => x.door && Math.abs(x.c[0] - ds[0].a[0] * 100) < 1 && Math.abs(x.c[1] - ds[0].a[1] * 100) < 1 || x.door && Math.abs(x.c[2] - ds[0].a[0] * 100) < 1 && Math.abs(x.c[3] - ds[0].a[1] * 100) < 1);
-      assert.ok(w && w.ds === 2 && w.sight === 0 && w.move === 20, `${tag}: a barred door is locked and seen through`);
+      assert.ok(w && w.ds === (brief.condition === "abandoned" ? 0 : 2) && w.sight === 0 && w.move === 20, `${tag}: a barred door is locked (shut only, in a castle left for years) and seen through`);
     }
     const sd = c.openings.filter(o => o.kind === "door" && edgeSquares(o).map(k => rAt(k.split(",").map(Number))).includes(strong));
-    assert.equal(sd.length, 1, tag); assert.ok(sd[0].locked && !sd[0].bars, tag);
+    assert.equal(sd.length, 1, tag); assert.ok(!!sd[0].locked === (brief.condition !== "abandoned") && !sd[0].bars, tag);
     const sp = c.pieces.find(q => q.spiral), d = r => Math.hypot(r.x + r.w / 2 - sp.x - 1, r.y + r.h / 2 - sp.y - 1);
     assert.ok(cells.every(r => d(r) < d(strong)), `${tag}: the strongroom at the passage's far end from the stair`);
     assert.ok(sp.x >= passage.x && sp.x + sp.w <= passage.x + passage.w && sp.y >= passage.y && sp.y + sp.h <= passage.y + passage.h, `${tag}: the spiral comes down into the passage`);
@@ -2249,7 +2249,7 @@ t("cs-19 (castles part 2, B) the keep grown: medium about 10 by 10, its guardroo
     const c = p.floors.find(f => f.id === "cellar"), cells = c.rooms.filter(r => r.purpose === "cell"), rAt = ([x, y]) => c.rooms.find(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
     assert.equal(cells.length, size === "medium" ? 4 : 6, tag);
     for (const cell of cells) { const ds = c.openings.filter(o => o.kind === "door" && edgeSquares(o).map(k => rAt(k.split(",").map(Number))).includes(cell));
-      assert.equal(ds.length, 1, `${tag}: ${cell.label}`); assert.ok(ds[0].bars && ds[0].locked, tag);
+      assert.equal(ds.length, 1, `${tag}: ${cell.label}`); assert.ok(ds[0].bars && !!ds[0].locked === (p.brief.condition !== "abandoned"), tag);   /* (0.11.1: nobody is left to keep a left castle's locked) */
       assert.ok(edgeSquares(ds[0]).map(k => rAt(k.split(",").map(Number))).some(r => r && r.purpose !== "cell"), `${tag}: a cell opens through another`); }
   }
 });
