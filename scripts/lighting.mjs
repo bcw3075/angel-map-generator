@@ -4,7 +4,7 @@ import { ID, FLAG } from "./ids.mjs";
 import { sunTimes, darknessAt, warmthOf, lightNow, modelLightOf } from "./clock.mjs";
 
 /** Where in the year and the day we are. Simple Calendar (Reborn) when it is running, so the world's own months and seasons count, the
-    coldest day the middle of its Winter; without it, the Gregorian year with the coldest day on 20 January. The same reading as Survey
+    coldest day the middle of its Winter; without it, the date PF2e's own World Clock shows, a Gregorian year with the coldest day on 20 January. The same reading as Survey
     Sheet's encounter maps, so a building and the land around it agree. */
 export function calendarNow() {
   const SC = globalThis.SimpleCalendar?.api, wt = game.time.worldTime;
@@ -19,7 +19,10 @@ export function calendarNow() {
       return { yearFrac: (((now - cold) / total) % 1 + 1) % 1, hour: d.hour + d.minute / 60, label: d.display?.date ?? "", source: "Simple Calendar" };
     }
   } catch (e) { console.warn(`${ID} | calendar`, e); }
-  const t = new Date(wt * 1000), start = Date.UTC(t.getUTCFullYear(), 0, 1), doy = (t - start) / 864e5;
+  /* 0.11.1 (bug check 7): PF2e's World Clock counts the world's time from the moment the world was made (`worldCreatedOn`, an ISO date, in UTC);
+     counted from midnight 1970 it was night here at PF2e's midday. A world that never had one set keeps the bare world time */
+  const made = Date.parse(game.pf2e?.settings?.worldClock?.worldCreatedOn ?? "") || 0;
+  const t = new Date(made + wt * 1000), start = Date.UTC(t.getUTCFullYear(), 0, 1), doy = (t - start) / 864e5;
   return { yearFrac: (((doy - 20) / 365) % 1 + 1) % 1, hour: t.getUTCHours() + t.getUTCMinutes() / 60, label: t.toISOString().slice(0, 10), source: "world clock" };
 }
 
@@ -32,8 +35,26 @@ export function momentFor(model, cal = calendarNow()) {
 const isActiveGM = () => game.user.isGM && game.users.activeGM?.id === game.user.id;
 const ours = s => !!s.getFlag(ID, FLAG)?.model;
 
+/* 0.11.1 (bug check 12): one sync at a time. Time put forward and back within a second ran two at once, and the slower one, with the older
+   hour, wrote last. Each reads the clock when its turn comes; one that hangs (a lost connection) holds the next up for `TURN_MS` at most */
+const TURN_MS = 20000;
+let last = Promise.resolve();
+function inTurn(work) {
+  const before = last; let bell;
+  const run = Promise.race([before.catch(() => {}), new Promise(go => { bell = setTimeout(go, TURN_MS); })]).then(() => { clearTimeout(bell); return work(); });
+  last = run.catch(() => {});
+  return run;
+}
+
+/* 0.11.1 (bug check 2): what the GM does to a light by hand stays. The clock keeps on each light (flag `clock`) what it last left there, and a
+   light that no longer stands so is the GM's until it does again, or until the clock wants what the GM set. A light with no such flag (a
+   scene from before) is the clock's */
+const near = (a, b) => Math.abs((a ?? 0) - (b ?? 0)) < 0.01;
+const alike = (a, b) => a.on === b.on && near(a.bright, b.bright) && near(a.dim, b.dim);
+
 /** Sets one built place's darkness and lights for now. Returns what it did. Called on the active GM's page, or by hand from the API. */
-export async function syncClock(scene, cal = calendarNow()) {
+export function syncClock(scene, cal = null) { return inTurn(() => syncOne(scene, cal ?? calendarNow())); }
+async function syncOne(scene, cal) {
   const st = scene?.getFlag(ID, FLAG), model = st?.model; if (!model) return null;
   const now = momentFor(model, cal), lived = model.lived ?? (model.brief ? model.brief.condition !== "abandoned" : true), opts = { [ID]: { clock: true } };
   /* the darkness is ours: PF2e's own world-clock sync is switched off for the scene, global light only while it is light enough */
@@ -45,27 +66,32 @@ export async function syncClock(scene, cal = calendarNow()) {
   /* a scene built before 0.5.0 has windows that pass light: they stop it now, as a new build's do (review 2) */
   const E = CONST.EDGE_SENSE_TYPES, wins = scene.walls.contents.filter(w => w.flags?.[ID]?.part === "window" && w.light !== E.NORMAL).map(w => ({ _id: w.id, light: E.NORMAL }));
   if (wins.length) await scene.updateEmbeddedDocuments("Wall", wins, opts);
-  const d = scene.dimensions, px = scene.grid.size, changes = [], on = [];
+  const d = scene.dimensions, px = scene.grid.size, changes = [], on = []; let held = 0;
   for (const L of scene.lights.contents) {
     const f = L.flags?.[ID]; if (!f?.gen) continue;
     const floor = model.floors.find(x => x.id === f.gen); if (!floor) continue;
     const ml = modelLightOf(floor, f.light, { x: (L.x - d.sceneX) / px, y: (L.y - d.sceneY) / px }); if (!ml) continue;
-    const w = lightNow(floor, ml, now, { lived });
+    const w = lightNow(floor, ml, now, { lived }), is = { on: !L.hidden, bright: L.config.bright, dim: L.config.dim }, was = f.clock;
+    /* (put out, a light keeps its size: the size is compared all the same, so one the GM resized by day isn't resized back at dusk) */
+    const want = w.on ? { on: true, bright: w.bright, dim: w.dim } : { on: false, bright: (was ?? is).bright, dim: (was ?? is).dim };
+    if (was && !alike(is, was) && !alike(is, want)) { held++; continue; }
     if (w.on) on.push(`${f.gen} ${ml.kind}: ${w.why}`);
     const ch = { _id: L.id };
     if (L.hidden !== !w.on) ch.hidden = !w.on;
     if (w.on && (L.config.bright !== w.bright || L.config.dim !== w.dim)) { ch["config.bright"] = w.bright; ch["config.dim"] = w.dim; }
+    if (!was || !alike(was, want)) ch[`flags.${ID}.clock`] = want;
     if (Object.keys(ch).length > 1) changes.push(ch);
   }
   if (changes.length) await scene.updateEmbeddedDocuments("AmbientLight", changes, opts);
-  return { scene: scene.id, windows: wins.length, at: now.label, hour: +now.hour.toFixed(2), dark: now.dark, warmth: now.warmth, changed: changes.length, lit: on };
+  return { scene: scene.id, windows: wins.length, at: now.label, hour: +now.hour.toFixed(2), dark: now.dark, warmth: now.warmth, changed: changes.length, held, lit: on };
 }
 
 /** Every built place, on the active GM's page only (one writer). */
-export async function syncAll() {
+export function syncAll() { return inTurn(syncEvery); }
+async function syncEvery() {
   if (!isActiveGM()) return [];
   const cal = calendarNow(), out = [];
-  for (const s of game.scenes.filter(ours)) { try { out.push(await syncClock(s, cal)); } catch (e) { console.warn(`${ID} | clock on ${s.name}`, e); } }
+  for (const s of game.scenes.filter(ours)) { try { out.push(await syncOne(s, cal)); } catch (e) { console.warn(`${ID} | clock on ${s.name}`, e); } }
   return out;
 }
 
