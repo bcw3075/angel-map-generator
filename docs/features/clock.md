@@ -21,6 +21,10 @@ The clock: a built place's darkness and lights follow the game's hour, the time 
 ## How it works, 0.7.0
 A light with `always` (a crypt's candles and braziers) burns day and night when the place is lived in. `lived` comes from the place (`place.lived`) before the brief's condition, so a ruin is never lit and an abandoned crypt is dark.
 
+## How it works, 0.11.1
+- 0.11.1: **somebody is awake in the watch's rooms** (`watchKeeps(floor, light)`, read from the room's purpose, so places built before have it too): the lights of a guardroom, a gatehouse, a porter's lodge and a wall walk or tower roof burn full whenever it is dark, all night long. Those in the open (the walk, a tower's roof, the gatehouse's platform, the torches inside the gate) are out by day. The household's own lights (hall, chambers, kitchen, barracks) keep the household's hours.
+- 0.11.1: a hand-made floor with no list of lights has none (MG-16).
+
 ## Checks
 - (cl-1) {unit} A window wall stops light (`light` NORMAL) and still passes sight and stops movement.
 - (cl-2) {unit} The sun: a midsummer day of 14 to 16.5 hours and a midwinter one of 8 to 10 at the origin, shorter winter days further north; midday 0, midnight 0.95, sunset in twilight.

@@ -39,6 +39,17 @@ export function roomHasWindow(floor, room) {
     && (o.a[0] === o.b[0] ? (o.a[0] === room.x || o.a[0] === room.x + room.w) : (o.a[1] === room.y || o.a[1] === room.y + room.h)));
 }
 
+/* The watch's rooms (0.11.1, the bug check's finding 2: a castle's every light was out from ten at night "the household is abed"): somebody is
+   awake there all night, so their lights burn whenever it is dark. Those in the open air (the walk, a tower's roof, the platform over the
+   gate, the torches in the ward) are out by day; indoors the day is the household's. The barracks, the hall and the chambers sleep. */
+const WATCH_OUT = new Set(["walk", "thwalk", "rooftop", "gateplatform"]), WATCH_IN = new Set(["guardroom", "gatenook", "lodge", "watchroom", "winchroom", "towerwalk", "gatechamber"]);
+/** Whether the watch keeps a light: "out" (in the open), "in" (a room of theirs) or null. Read from the room, so a place built before 0.11.1 has it too. */
+export function watchKeeps(floor, light) {
+  if (/^yard-gate-torch/.test(light.fixture ?? "")) return "out";
+  const r = roomAt(floor, light.x, light.y); if (!r) return null;
+  return WATCH_OUT.has(r.purpose) ? "out" : WATCH_IN.has(r.purpose) || /^(cellguard|thporter)$/.test(r.kit ?? "") ? "in" : null;
+}
+
 /** Whether a light's fixture is a candle on a bedside table. */
 function bedside(floor, light) {
   const c = floor.pieces?.find(p => p.id === light.fixture), on = c?.on && floor.pieces.find(p => p.id === c.on);
@@ -55,7 +66,10 @@ export function lightNow(floor, light, now, { lived = true } = {}) {
   /* 0.7.0: a crypt's votive candles and braziers burn day and night (it is underground; a tended crypt's are kept lit, a defiled one's are
      the cult's or the dead's) */
   if (light.always) return full(light.why ?? "always burning");
-  const h = ((now.hour % 24) + 24) % 24, awake = h >= DAY.up && h < DAY.bed, meal = DAY.meals.some(m => within(h, m));
+  const watch = watchKeeps(floor, light);
+  if (watch && now.dark >= LAMP_DARK) return full("the watch keeps it burning");
+  if (watch === "out") return off("daylight, and the watch lets it go out");
+  const h = ((now.hour % 24) + 24) % 24, awake = !!watch || (h >= DAY.up && h < DAY.bed), meal = DAY.meals.some(m => within(h, m));
   if (light.kind === "forge") return awake && within(h, DAY.work) ? full("working hours") : embers("banked after work");
   if (light.kind === "hearth") {
     if (!awake) return embers("banked for the night");
@@ -79,8 +93,9 @@ export function lightNow(floor, light, now, { lived = true } = {}) {
 /** The model's light a Foundry light stands for: by its index (flag `light`, 0.5.0 on), else the nearest of its floor's lights (scenes
     built before 0.5.0). `at` is the light's place in squares. */
 export function modelLightOf(floor, index, at) {
-  if (Number.isInteger(index) && floor.lights[index]) return floor.lights[index];
+  const lights = floor.lights ?? [];   /* (a hand-made floor may have none, MG-16) */
+  if (Number.isInteger(index) && lights[index]) return lights[index];
   let best = null, d0 = Infinity;
-  for (const l of floor.lights) { const d = Math.hypot(l.x - at.x, l.y - at.y); if (d < d0) { d0 = d; best = l; } }
+  for (const l of lights) { const d = Math.hypot(l.x - at.x, l.y - at.y); if (d < d0) { d0 = d; best = l; } }
   return d0 <= 0.5 ? best : null;
 }
