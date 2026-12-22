@@ -10,7 +10,7 @@ import { kindOf } from "./catalog.mjs";
 import { roofShape, coveringOf } from "./roofsheet.mjs";
 
 const COLORS = { grass: "#7f9d55", path: "#9b8462", cobble: "#8b857b", earth: "#8a7558", deepEarth: "#4a3c2e", roof: "#6d5a4a", planks: "#9a6b3f", stone: "#8c8a85",
-  wallTop: "#c9c1b4", walltop: "#a8a39a",   /* 0.9.0: a curtain wall's top seen from above (castle.mjs) */
+  wallTop: "#c9c1b4", walltop: "#a8a39a", lead: "#7d8895",   /* 0.9.0: a curtain wall's top seen from above (castle.mjs) */
   /* 0.5.2: the yard's ground by the land (yard.mjs GROUND) */
   rough: "#8a9157", litter: "#7a6a46", wet: "#5f7d4c", stony: "#8f9670", rock: "#8e897c", bedrock: "#3d3a36", wall: "#9e968a", threshold: "#57524b", frame: "#7a5a3a", glass: "#6fb0d4", daylight: "#fff4c8" };
 
@@ -25,6 +25,8 @@ function floorTexture(kind, seed, doc) {
   if (kind === "planks") {
     for (let y = 0; y < 256; y += 32) { g.fillStyle = `rgba(0,0,0,${0.04 + r() * 0.06})`; g.fillRect(0, y, 256, 32);
       g.fillStyle = "rgba(40,20,5,.4)"; g.fillRect(0, y, 256, 2); const cut = r() * 256; g.fillRect(cut, y, 2, 32); }
+  } else if (kind === "lead") {   /* a great tower's gutter: long sheets with a raised roll at each seam */
+    for (let x = 0; x < 256; x += 64) { g.fillStyle = `rgba(255,255,255,${0.02 + r() * 0.06})`; g.fillRect(x, 0, 64, 256); g.fillStyle = "rgba(20,26,34,.45)"; g.fillRect(x + 5, 0, 3, 256); g.fillStyle = "rgba(230,238,248,.4)"; g.fillRect(x, 0, 5, 256); }
   } else if (kind === "stone" || kind === "walltop") {
     /* 0.8.2 (0.8.0 live: a chapel's painted floor kept the photograph's pink, green and blue flags): each flag a little lighter or darker,
        grey only, so the painter reads one stone */
@@ -460,6 +462,8 @@ function drawKeepTop(p, g, W, H, n, r, extra) {
     for (const [x, y, a] of list) { const s = 5 + Math.floor(r() * 3), t = r() * 7, pts = Array.from({ length: s }, (_, i) => { const b = t + ((i + 0.6 * r()) / s) * Math.PI * 2, d = a * (0.75 + 0.45 * r()); return [Math.cos(b) * d * 1.12, Math.sin(b) * d * 0.88]; }), c = shade(col, 0.72 + r() * 0.62);
       for (const [o, f] of [[a * 0.16 + 1.5, "#35302a"], [0, c]]) { g.fillStyle = f; g.beginPath(); pts.forEach(([u, v], i) => i ? g.lineTo(x + u + o, y + v + o) : g.moveTo(x + u + o, y + v + o)); g.closePath(); g.fill(); }
       if (a > n * 0.11) { g.fillStyle = shade(c, 1.22); g.beginPath(); pts.forEach(([u, v], i) => i ? g.lineTo(x + u * 0.6 - a * 0.1, y + v * 0.6 - a * 0.12) : g.moveTo(x + u * 0.6 - a * 0.1, y + v * 0.6 - a * 0.12)); g.closePath(); g.fill(); } }
+    /* a ruin's fallen floors: two great timbers lying over the heap, their ends broken */
+    if (/great broken beams/.test(L)) for (const [u, v, t] of [[0.42, 0.4, 0.22], [0.6, 0.62, -0.38]]) { const a = (long ? 0 : Math.PI / 2) + t + (r() - 0.5) * 0.2, l = Math.max(W, H) * 0.33, x = W * u, y = H * v, dx = Math.cos(a) * l, dy = Math.sin(a) * l * (long ? 0.8 : 1); line(x - dx + n * 0.03, y - dy + n * 0.04, x + dx + n * 0.03, y + dy + n * 0.04, "#1a130c", n * 0.24); line(x - dx, y - dy, x + dx, y + dy, "#6b5036", n * 0.18); line(x - dx, y - dy, x + dx * 0.9, y + dy * 0.9, "#4c3724", n * 0.03); }
     return true; }
   if (p.kind === "cart") { /* a farm cart from above: its boarded bed between raves, a wheel standing at each side, two shafts out before it */
     g.save(); if (!long) g.transform(0, 1, 1, 0, 0, 0); const U = long ? W : H, V = long ? H : W; g.clearRect(0, 0, U, V);
@@ -600,7 +604,7 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       for (let i = 0; i < 25; i++) disc((W - pw) / 2 + r() * pw, (H - ph) / 2 + r() * ph, n * (0.03 + r() * 0.05), p.glow ? (r() > .4 ? "#ff6a10" : "#ffc040") : (r() > .4 ? "#5a5550" : "#8a857e"));
       if (extra.keep && /\bpot\b/.test(p.label ?? "")) drawCrane(p, g, W, H, n);
       break; }
-    case "chimney": { for (let y = 0; y < H; y += n * 0.2) line(0, y, W, y, shade(col, 0.75), 1); border(shade(col, 0.7)); rect(W * 0.25, H * 0.3, W * 0.5, H * 0.4, "#2a2420"); break; }
+    case "chimney": { for (let y = 0; y < H; y += n * 0.2) line(0, y, W, y, shade(col, 0.75), 1); border(shade(col, 0.7)); if (!p.solid) rect(W * 0.25, H * 0.3, W * 0.5, H * 0.4, "#2a2420"); break; }   /* (solid: the stack's foot below its first fire) */
     case "anvil": { rect(0, 0, W, H, col); break; }
     case "bellows": { g.fillStyle = shade("#6b4a2c", 0.9); g.fillRect(0, 0, W, H); g.fillStyle = "#4a2e1a"; g.beginPath(); g.ellipse(W * 0.42, H / 2, W * 0.38, H * 0.42, 0, 0, Math.PI * 2); g.fill(); rect(W * 0.78, H * 0.42, W * 0.22, H * 0.16, "#2e2e2e"); break; }
     case "grindstone": { grain(long); border(); g.fillStyle = "#9c968c"; g.beginPath(); g.ellipse(W / 2, H / 2, W * 0.18, H * 0.42, 0, 0, Math.PI * 2); g.fill(); break; }
@@ -646,7 +650,7 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       /* an open hole: the steps going down from the head (p.face: the side you step off on), a tread every ten inches or so, the head's own
          square (a flight three squares long) the landing; the first three treads plain lit wood, each after darker than the last, a dark
          nosing line under each, the far end near black (builder detail, slice 1) */
-      const alongX = W >= H, fromHead = { w: 1, e: -1, n: 1, s: -1 }[p.face ?? "w"], len = alongX ? W : H, land = len > 2.5 * n ? len - 2 * n : 0, steps = Math.max(4, Math.round(((len - land) / n) * 6));
+      const alongX = W >= H, fromHead = { w: 1, e: -1, n: 1, s: -1 }[p.face ?? "w"], len = alongX ? W : H, land = p.landing ? p.landing * n : len > 2.5 * n ? len - 2 * n : 0, steps = Math.max(4, Math.round(((len - land) / n) * 6));
       const band = (k0, k1, c) => { const a = fromHead > 0 ? k0 : len - k1; alongX ? rect(a, 0, k1 - k0, H, c) : rect(0, a, W, k1 - k0, c); };
       band(0, len, "#0c0a08"); if (land) band(0, land, shade(col, 3));   /* (shade works in linear light: 3 is about 1.65 times as bright to the eye) */
       for (let i = 0; i < steps; i++) { const k0 = land + (i * (len - land)) / steps, k1 = k0 + (len - land) / steps;
@@ -1148,11 +1152,11 @@ export function buildScene(place, floor, doc = globalThis.document) {
       m.position.set(x, base + 0.3, z); m.castShadow = m.receiveShadow = true; scene.add(m); continue; }
     if (k.shape === "stairs") {
       /* builder detail, slice 1: a tread every ten inches or so of run rising away from the foot (p.face), each top a little lighter than the
-         one below with a dark nosing shadow at its riser, closed stringers both sides, the head's square (a flight three squares long) a plain
+         one below with a dark nosing shadow at its riser, closed stringers both sides, the head's square (a flight three squares long, or `p.landing` squares of a longer one) a plain
          landing; a handrail with a newel post at the foot on each long side no wall stands against (none where the words say no rail). Only
          the first 9 ft show, the walls' height */
       const alongX = p.w >= p.h, sgn = { w: 1, e: -1, n: 1, s: -1 }[p.face ?? "w"], L = alongX ? w : d, A = alongX ? d : w, top = Math.min(9, p.z);
-      const land = L > 2.5 * F ? L - 2 * F : 0, run = L - land, steps = Math.max(4, Math.round(run / (10 / 12))), rise = top / (steps + (land ? 1 : 0)), sw = 0.35, col = p.color ?? "#7b5634";
+      const land = p.landing ? p.landing * F : L > 2.5 * F ? L - 2 * F : 0, run = L - land, steps = Math.max(4, Math.round(run / (10 / 12))), rise = top / (steps + (land ? 1 : 0)), sw = 0.35, col = p.color ?? "#7b5634";
       /* a box from u0 to u1 along the flight (feet from the foot), v0 to v1 across it (from its middle), y0 to y1 high */
       const part = (u0, u1, v0, v1, y0, y1, m, o) => scene.add(box(alongX ? u1 - u0 : v1 - v0, y1 - y0, alongX ? v1 - v0 : u1 - u0, m, x + (alongX ? sgn * ((u0 + u1) / 2 - L / 2) : (v0 + v1) / 2), (y0 + y1) / 2, z + (alongX ? (v0 + v1) / 2 : sgn * ((u0 + u1) / 2 - L / 2)), o));
       /* slice 2 (round 1, B1-1: dark gaps as wide as the treads read as a ladder or a grate): the treads touch, a nosing shadow a tenth of a

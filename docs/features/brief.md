@@ -61,6 +61,9 @@ A **farm** (`BUILDINGS.farm`, `site: true`) is several buildings on one map (sit
 
 The **five kinds of 0.8.0**: `BUILDINGS` gives each its rooms by size (`front`/`back`), its words by means, and its own floors: `upper: [min, max]` and `cellar: false`, which `normalBrief` holds the brief to (a ruin's upper floors still fall in); `power` (a mill: water, the default, or wind; `kindWordsOf` says watermill or windmill) and `faith` (a temple: `faith`, `faithName` and `faithLook`, capped at 80, 80 and 600 characters). An inn, manor and mill are sites (site.md), their main building built `alone`; a temple and tower stand alone. A kind with `open` (tower, mill) has one-room upper floors (`openFloors`, floors.md) reached from the room named in `open.from`; an inn's upper rooms are "guest rooms" (`upWord`). A fixed-floor kind's name doesn't count its floors. fl-1 leaves a kind with its own floors to bk-1.
 
+## How it works, 0.11.0
+- A keep's size picks its shell: small a tower house, medium a great tower (greattower.mjs, `GREAT_WORDS` its words by means), large the tower house for now, and the brief says so.
+
 ## Checks
 - (bk-1) {unit} A temple and a guard tower of every size, means and four layouts, whatever floors the brief asks: their own floors only (the temple one, the tower three), sound and furnished, each flight's stairs and stairwell on the same squares, no window behind a flight, every prompt within 8,000 characters; the tower's upper floors one room each, its roof walled by a parapet written as a low wall (stops movement, seen over, standard cover).
 - (bk-2) {unit} `normalBrief` holds an inn to one or two upper floors, a tower to two and no cellar, a temple to none, a ruined manor to none; reads a mill's power (water unless wind) and only for a mill; caps a temple's faith words; a temple's name says its faith and its prompt the faith's look; a mill's name says watermill or windmill; a tower's name counts no floors.

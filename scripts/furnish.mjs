@@ -1177,6 +1177,135 @@ export const PURPOSES = {
       { kind: "barrel", label: "a cask of ale", w: 0.8, h: 0.8, z: 3, color: "#5e4026" }
     ]
   },
+  /* the great tower's rooms (greattower.mjs): the shell places its fires, tables, beds and pallets by the ids here */
+  gtstore: {
+    anchor: [{ id: "store-meal", kind: "sack", label: "sacks of oatmeal and barley stacked on boards", at: "wall", w: 2, h: 0.9, z: 2.5, color: "#b49a6a" }],
+    groups: [
+      { id: "store-chest", kind: "chest", label: "a great meal chest with a heavy lid", at: "wall", w: 1.5, h: 0.75, z: 2.5, color: "#5e3e22" },
+      { id: "store-barrels", kind: "casks", label: "a row of barrels of salted beef and herring on a stillage", at: "wall", w: 2.2, h: 0.95, z: 3.5, color: "#5e4026" }
+    ],
+    storage: [
+      { id: "store-shelves", kind: "shelves", label: "shelves of cheeses, crocks and tallow candles", at: "wall", w: 2, h: 0.5, z: 6, color: "#6a4a2e" },
+      { id: "store-salt", kind: "barrel", label: "a salting tub of beef under a lid", at: "corner", w: 0.9, h: 0.9, z: 2.5, color: "#5e4026" },
+      { id: "store-peat", kind: "crate", label: "a heap of peats for the fires against the wall", at: "corner", w: 1.4, h: 0.9, z: 2, color: "#4a3a2a" },
+      { id: "store-rope", kind: "crate", label: "a crate of rope, tar and spare iron", at: "wall", w: 1, h: 0.8, z: 2, color: "#8a6a44", optional: true }
+    ],
+    fill: [
+      { kind: "barrel", label: "a barrel of salted beef", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", at: "wall" },
+      { kind: "sack", label: "a sack of dried peas", w: 0.8, h: 0.7, z: 2, color: "#a88f62", at: "wall" },
+      { kind: "crate", label: "a crate of turnips", w: 0.8, h: 0.8, z: 2, color: "#8a6a44", at: "wall" },
+      { kind: "sack", label: "a sack of onions", w: 0.7, h: 0.7, z: 2, color: "#b49a6a", at: "wall" }
+    ]
+  },
+  gtcellar: {
+    anchor: [{ id: "vault-casks", kind: "casks", label: "a rack of ale casks lying on their sides", at: "wall", w: 2.4, h: 1, z: 3.5, color: "#6b4a2b", want: { door: "away" } }],
+    groups: [
+      { id: "vault-casks-2", kind: "casks", label: "a second rack of casks, a tapped one with a jug under it", at: "wall", w: 2.2, h: 1, z: 3.5, color: "#6b4a2b" },
+      { id: "vault-casks-3", kind: "casks", label: "a rack of wine casks lying on their sides", at: "wall", w: 1.9, h: 0.95, z: 3.5, color: "#5e4026", optional: true }
+    ],
+    storage: [
+      { id: "vault-bench", kind: "table", label: "a tapping bench with jugs, a funnel and a mallet", at: "wall", w: 1.4, h: 0.6, z: 2.5, color: "#7a5434", surface: "jugs, a funnel, a mallet and a candle", candle: true },
+      { id: "vault-jars", kind: "shelves", label: "a rack of stone bottles and jars", at: "wall", w: 1.5, h: 0.45, z: 5, color: "#6a4a2e", optional: true }
+    ],
+    fill: [
+      { kind: "barrel", label: "a barrel of small ale", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", at: "wall" },
+      { kind: "barrel", label: "an empty cask stood on end", w: 0.8, h: 0.8, z: 3, color: "#7a5a3a", at: "wall" },
+      { kind: "crate", label: "a crate of empty jugs in straw", w: 0.8, h: 0.7, z: 2, color: "#8a6a44", at: "wall" }
+    ]
+  },
+  gtguard: {
+    anchor: [
+      { id: "gtguard-hearth", kind: "hearth", label: "a wide plain stone fireplace", at: "wall", w: 1.8, h: 0.85, z: 4, color: C.stone, glow: "#ff8a20", light: { kind: "hearth", bright: 20, dim: 40, color: "#ff8a20", at: "mouth" } },
+      { id: "guard-table", kind: "table", label: "a heavy guardroom table with dice, mugs and a candle", at: "free", w: 3, h: 0.85, z: 2.5, color: "#8a5e38", benches: true, benchKind: "tablebench", want: { middle: true }, surface: "dice, mugs and a candle", candle: true }
+    ],
+    groups: [
+      { id: "guard-rack", kind: "rack", label: "a rack of spears and a crossbow by the door", at: "wall", w: 1.8, h: 0.45, z: 6, color: "#5b4129" },
+      { id: "guard-shields", kind: "pegs", label: "round shields and swords hung on the wall", at: "hung", w: 1.6, h: 0.2, z: 6, color: "#7a4a3a", optional: true }
+    ],
+    storage: [
+      { id: "guard-cask", kind: "barrel", label: "a cask of small ale on a stand with a dipper", at: "corner", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" },
+      { id: "guard-woodbox", kind: "woodbox", label: "a box of firewood by the fire", at: "wall", w: 0.8, h: 0.7, z: 2, color: "#6e5034", want: { near: ["gtguard-hearth", 1] }, optional: true },
+      { id: "guard-settle", kind: "tablebench", label: "a settle by the fire", at: "wall", w: 1.6, h: 0.6, z: 3, color: "#7a5434", want: { near: ["gtguard-hearth", 1.5] }, optional: true },
+      { id: "guard-chest", kind: "chest", label: "the watch's iron-bound chest", at: "wall", w: 1.2, h: 0.6, z: 2, color: "#5e3e22", optional: true }
+    ],
+    fill: [
+      { kind: "pegs", label: "wall pegs with cloaks and a horn", w: 1.2, h: 0.2, z: 5, color: "#4f5a3a", at: "hung", once: true },
+      { kind: "bench", label: "a plain bench along the wall", w: 1.4, h: 0.5, z: 1.8, color: "#8a5e38", at: "wall", once: true }
+    ]
+  },
+  gtbarracks: {
+    anchor: [{ id: "garrison-pallet-1", kind: "pallet", label: "a man-at-arms's straw pallet with a wool blanket", at: "wall", w: 1.9, h: 0.9, z: 0.6, color: "#c8a85a" }],
+    groups: [
+      { id: "garrison-brazier", kind: "brazier", label: "an iron brazier of coals for warmth", at: "free", w: 0.6, h: 0.6, z: 3, color: "#2e3033", want: { far: ["garrison-pallet-1", 0.8] }, glow: "#ff8a20", light: { kind: "hearth", bright: 5, dim: 15, color: "#ff8a20", at: "mouth" } },
+      { id: "garrison-chest", kind: "chest", label: "a long chest of the garrison's gear", at: "wall", w: 1.3, h: 0.6, z: 2, color: "#5e3e22", candle: true, optional: true }
+    ],
+    storage: [{ id: "garrison-pegs", kind: "pegs", label: "wall pegs with cloaks, belts and helmets", at: "hung", w: 1.6, h: 0.2, z: 5, color: "#4f5a3a", optional: true }],
+    fill: [{ kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid, once: true }]
+  },
+  gtante: {
+    anchor: [{ id: "ante-pallet", kind: "pallet", label: "the chamberlain's straw pallet with a wool blanket", at: "wall", w: 1.9, h: 0.9, z: 0.6, color: "#c8a85a" }],
+    groups: [
+      { id: "ante-desk", kind: "desk", label: "the steward's desk with a stool, the household's accounts on it", at: "wall", w: 1.3, h: 0.7, z: 2.5, color: "#7a5434", chairs: 1, surface: "a ledger, tally sticks, an inkwell and a candle", candle: true },
+      { id: "ante-brazier", kind: "brazier", label: "an iron brazier of coals for warmth", at: "free", w: 0.6, h: 0.6, z: 3, color: "#2e3033", want: { far: ["ante-pallet", 0.8] }, glow: "#ff8a20", light: { kind: "hearth", bright: 5, dim: 15, color: "#ff8a20", at: "mouth" }, optional: true }
+    ],
+    storage: [{ id: "ante-press", kind: "wardrobe", label: "a tall oak press for the household's linen", at: "wall", w: 1.4, h: 0.6, z: 6.5, color: C.dark, optional: true }],
+    fill: [{ kind: "bench", label: "a bench where callers wait", w: 1.4, h: 0.5, z: 1.8, color: "#8a5e38", at: "wall", once: true }]
+  },
+  gtbower: {
+    anchor: [{ id: "bower-bed", kind: "bed", label: "the lady's bed with a woollen coverlet", at: "wall", w: 1.35, h: 2, z: 3, color: "#c9b892", head: "wall" }],
+    groups: [
+      { id: "bower-frame", kind: "desk", label: "an embroidery frame with a stool, by the window's light", at: "wall", w: 1.2, h: 0.6, z: 3, color: "#7a5434", chairs: 1, surface: "a half-worked cloth, coloured wools and a candle", candle: true },
+      { id: "bower-brazier", kind: "brazier", label: "an iron brazier of coals for warmth", at: "free", w: 0.6, h: 0.6, z: 3, color: "#2e3033", want: { far: ["bower-bed", 0.8] }, glow: "#ff8a20", light: { kind: "hearth", bright: 5, dim: 15, color: "#ff8a20", at: "mouth" }, optional: true },
+      { id: "bower-chest", kind: "chest", label: "a chest of linen and gowns", at: "wall", w: 1.2, h: 0.6, z: 2, color: "#5e3e22" }
+    ],
+    storage: [{ id: "bower-spindle", kind: "bucket", label: "a basket of wool and a spindle", at: "corner", w: 0.6, h: 0.6, z: 2, color: "#a08a60", optional: true }],
+    fill: [{ kind: "chair", label: "a low cushioned chair", w: 0.6, h: 0.6, z: 2.5, color: C.mid, once: true }]
+  },
+  gtguest: {
+    anchor: [
+      { id: "gtguest-hearth", kind: "hearth", label: "the chamber's fireplace", at: "wall", w: 1.6, h: 0.85, z: 4, color: C.stone, glow: "#ff8a20", light: { kind: "hearth", bright: 15, dim: 30, color: "#ff8a20", at: "mouth" } },
+      { id: "guest-bed", kind: "bed", label: "a guest's bed with a wool coverlet", at: "wall", w: 0.95, h: 1.9, z: 2, color: "#c9b892", head: "wall", group: "sleep" }
+    ],
+    groups: [
+      { id: "guest-nightstand", kind: "nightstand", label: "a small table by the bed", at: "wall", w: 0.6, h: 0.6, z: 2.3, color: C.mid, group: "sleep", want: { beside: ["guest-bed", "head"] }, candle: true, optional: true },
+      { id: "guest-table", kind: "desk", label: "a small writing table with a chair", at: "wall", w: 1.2, h: 0.65, z: 2.5, color: "#7a5434", chairs: 1, optional: true },
+      { id: "guest-chest", kind: "chest", label: "a chest for a guest's things", at: "wall", w: 1, h: 0.6, z: 2, color: "#5e3e22", optional: true }
+    ],
+    storage: [],
+    fill: [{ kind: "pegs", label: "wall pegs with a cloak", w: 1, h: 0.2, z: 5, color: "#4f5a3a", at: "hung", once: true }]
+  },
+  gtsolar: {
+    anchor: [{ id: "solar-chair", kind: "chair", label: "the lord's high-backed chair with a cushion", at: "wall", w: 0.75, h: 0.75, z: 3.5, color: "#7a4a3a" }],
+    groups: [
+      { id: "solar-table", kind: "table", label: "a small round-edged table with a gaming board and cups", at: "free", w: 1.1, h: 0.8, z: 2.5, color: "#7a5434", chairs: 2, want: { middle: true }, surface: "a gaming board, a jug and two cups", candle: true },
+      { id: "solar-brazier", kind: "brazier", label: "an iron brazier of coals for warmth", at: "free", w: 0.6, h: 0.6, z: 3, color: "#2e3033", glow: "#ff8a20", light: { kind: "hearth", bright: 5, dim: 15, color: "#ff8a20", at: "mouth" }, optional: true }
+    ],
+    storage: [
+      { id: "solar-cupboard", kind: "sideboard", label: "an oak cupboard with a ewer and a basin", at: "wall", w: 1.4, h: 0.6, z: 3.5, color: C.dark, surface: "a pewter ewer and a basin" },
+      { id: "solar-settle", kind: "tablebench", label: "a cushioned settle along the wall", at: "wall", w: 1.5, h: 0.6, z: 3, color: "#7a5434", optional: true },
+      { id: "solar-hanging", kind: "pegs", label: "a painted cloth hung on the wall", at: "hung", w: 1.6, h: 0.2, z: 7, color: "#6a4a5a", optional: true }
+    ],
+    fill: [{ kind: "chest", label: "a chest of letters and deeds", w: 1, h: 0.6, z: 2, color: "#5e3e22", at: "wall", once: true }, { kind: "bench", label: "a plain bench along the wall", w: 1.4, h: 0.5, z: 1.8, color: "#8a5e38", at: "wall", once: true }]
+  },
+  gtmen: {
+    anchor: [{ id: "men-pallet-1", kind: "pallet", label: "a serving man's straw pallet with a wool blanket", at: "wall", w: 1.9, h: 0.9, z: 0.6, color: "#c8a85a" }],
+    groups: [
+      { id: "men-pallet-2", kind: "pallet", label: "a second serving man's straw pallet", at: "wall", w: 1.9, h: 0.9, z: 0.6, color: "#c8a85a" },
+      { id: "men-pallet-3", kind: "pallet", label: "the kitchen boy's straw pallet", at: "wall", w: 1.7, h: 0.8, z: 0.6, color: "#c8a85a", optional: true },
+      { id: "gtmen-light", kind: "pegs", label: "a tallow candle in a tin sconce on the wall", at: "hung", w: 0.3, h: 0.2, z: 5, color: "#8a8a80", light: { kind: "candle", bright: 0, dim: 10, color: "#ffb95d", at: "mouth" } }
+    ],
+    storage: [{ id: "men-chest", kind: "chest", label: "a plain chest the men share", at: "wall", w: 1.1, h: 0.6, z: 2, color: "#5e3e22", optional: true }],
+    fill: [{ kind: "pegs", label: "wall pegs with patched cloaks", w: 1, h: 0.2, z: 5, color: "#4f5a3a", at: "hung", once: true }, { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid, once: true }]
+  },
+  gtchapel: {
+    anchor: [{ id: "chapel-altar", kind: "altar", label: "a small stone altar", at: "wall", w: 1.6, h: 0.75, z: 3.2, color: "#b0a898", candle: true }],
+    groups: [
+      { id: "chapel-bench-1", kind: "bench", label: "a plain bench facing the altar", at: "free", w: 1.4, h: 0.45, z: 1.8, color: "#8a5e38", want: { near: ["chapel-altar", 3] }, optional: true },
+      { id: "chapel-stool", kind: "stool", label: "a kneeling stool before the altar", at: "free", w: 0.7, h: 0.4, z: 0.8, color: "#7a5434", want: { near: ["chapel-altar", 1] }, optional: true }
+    ],
+    storage: [{ id: "chapel-chest", kind: "chest", label: "a locked chest for the vestments and the cup", at: "corner", w: 0.9, h: 0.5, z: 2, color: "#5e3e22", optional: true }],
+    fill: []
+  },
   /* the second vault: the kitchen, its great fire on the north wall under the stack */
   thkitchen: {
     anchor: [

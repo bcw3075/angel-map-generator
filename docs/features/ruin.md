@@ -31,6 +31,9 @@ Since 0.8.0 the height a standing wall is broken off at is place.mjs `wallHeight
 ## How it works, 0.8.0
 On a site each breach, stub and heap of rubble carries its building (`bld`), so each building's frame holds its own ruin (site.md).
 
+## How it works, 0.11.0
+- What a rotted yard thing was called keeps its whole name ("the remains of a small timber hen coop", not "of a small").
+
 ## Checks
 - (ru-1) {unit} Every kind and size, crumbling and fallen, layouts 1 to 3 (a cellar on 2): no doors or lights, no upper floor, the front door a gap, a breach and rubble (and stubs when fallen), and no problems from place, furnish or brief.
 - (ru-2) {unit} Fallen is more fallen than crumbling: fewer standing squares, more stubs and more rubble, every kind, layouts 1 to 4.

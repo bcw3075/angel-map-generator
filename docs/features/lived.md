@@ -25,6 +25,9 @@ The setting script as words: what a place's kind, means and condition say about 
 ## How it works, 0.10.0
 - `settingWords` takes `open` for a level under the sky (a keep's top): "roofs and a walk in the open air" instead of an indoor setting.
 
+## How it works, 0.11.0
+- The great tower's rooms (names beginning with `gt`) take the signs of use of the same kind of room elsewhere.
+
 ## Checks
 - (bd-4) {unit} Over the sweep every clause in a prompt is this file's own for that room's group and the place's condition; no abandoned or ruined place says a lived-in sign, and none of its own signs has a fresh, polished or lit word.
 - (bd-5) {unit} Every room of a lived-in place has a clause but the excused ones, every kit has a group, and the same room says the same words twice.

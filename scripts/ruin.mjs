@@ -156,7 +156,7 @@ function wreck(f, R, rand) {
     else if (q.kind === "urn" && !/stone/.test(q.label ?? "")) q.label = "the shards of a broken vase among the rubble";
     else if (MASONRY.has(q.kind)) q.label = `${(q.label ?? q.kind).replace(/ with .*$/, "").replace(/, cold$/, "")}, cold, cracked and weathered`;
     else if (!q.stair && q.kind !== "stairs" && q.kind !== "stairwell" && !kindOf(q).outside && !q.fallen) q.label = `the rotted, broken wreck of ${(q.label ?? q.kind).replace(/\b(dry|cracked|broken|empty|rotted|old),? /g, "").replace(/, polished/, "").replace(/^the /, "a ").replace(/\b(spare|new|fresh|clean) /, "").replace(/ with .*$/, "").replace(/, .*$/, "").replace(/^an ([^aeiou])/, "a $1").replace(/^a ([aeiou])/, "an $1")}`;   /* Fable review 3: no "wreck of a spare chair"; review 4: nor its straw */
-    else if (kindOf(q).outside && WOODEN_YARD.has(q.kind) && !/stone/.test(q.label ?? "")) { const base = (q.label ?? q.kind).replace(/^(an?|the) /, "").replace(/\b(rotted|rotting|leaning|broken|empty|old)[, ]+/g, "").replace(/, .*$/, ""); q.label = `the collapsed, rotted remains of ${/^[aeiou]/.test(base) ? "an" : "a"} ${base}`; }   /* review 4: no wooden privy left standing in a ruin */
+    else if (kindOf(q).outside && WOODEN_YARD.has(q.kind) && !/stone/.test(q.label ?? "")) { const base = (q.label ?? q.kind).replace(/^(an?|the) /, "").replace(/,? ?\b(rotted|rotting|leaning|broken|empty|old)\b[, ]+/g, " ").trim().replace(/, .*$/, ""); q.label = `the collapsed, rotted remains of ${/^[aeiou]/.test(base) ? "an" : "a"} ${base}`; }   /* review 4: no wooden privy left standing in a ruin */
     out.push(q);
   }
   f.pieces = out;

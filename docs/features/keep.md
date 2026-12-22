@@ -1,6 +1,6 @@
 ---
 feature: keep
-files: [scripts/keep.mjs]
+files: [scripts/keep.mjs, scripts/greattower.mjs]
 functions: []
 dependsOn: [place, brief, furnish, floors, yard, frame, render]
 since: 0.10.0
@@ -12,7 +12,8 @@ Keeps: a lone stone tower in its small walled yard, its own kind of place beside
 - **Real plans first** (Rhea, 2026-12-20): the layouts come from real tower houses: a vaulted ground floor of stores, the hall above it, the lord's chamber above that, one spiral stair in a corner, closets and window seats inside walls five feet thick, the fires one over another on one wall.
 - **By means** (design): humble a plain rectangle (rough fieldstone, thatch, its door on the first floor up an outside timber stair); comfortable an L, a wing on one corner (cut stone, slab roofs); grand a Z, a tower on each of two opposite corners (dressed stone, slate).
 - **Kept, worn, abandoned, crumbling, fallen**: a ruin is its own kept twin with the years taken off it, so its rooms, yard and wrecks lie where the whole keep had them.
-- **Small only, for now**: a medium or large brief builds the small tower house of its means (`keepShell`, the one TODO). The great tower and the palace keep are next.
+- **Medium is a great tower** (0.11.0): one square block about seventy feet a side with walls ten feet thick, standing free in its yard, a spine wall across every floor. Large still builds the small tower house of its means; the palace keep is next.
+- **Choices made while planning the great tower, open to the owner**: chimney stacks stand tall outside the walls; a humble one is an old tower half shut up (one stair, one floor of lumber, no forebuilding); a second spiral joins the guard hall, the withdrawing chamber and the bower; the tower's door and the great spiral share a corner; the kitchen stands beside the hall while the bakehouse and brewhouse are in the yard; the spirals' heads are drawn without a roof; no gallery, moat or two-storey hall.
 
 ## How it works
 `keepShell(brief)` picks the means' plan (`PLANS`), one of its yards by the layout number, and turns and mirrors the whole place (`turnPlace`). Every plan is drawn by hand in squares: the block and its wings (rings of solid stone one square thick), the spiral's squares, the lobby, the passages through the wall, the hearths, the high table, the garderobes, the window seats, the slits. Furniture whose place matters is planned (`fit`); the furnisher finds room for the rest.
@@ -22,9 +23,18 @@ Keeps: a lone stone tower in its small walled yard, its own kind of place beside
 - **Sight between the levels** (writer.mjs, castle.mjs `cullingFloors`): as a castle's, each level sees those below it, and every room, lean-to and gate passage is hidden from above by a culling floor, so from the walk the yard's tokens show and the rooms' don't.
 - **The words**: `keepWallWords` (place.mjs) for the walls and `keepYardWords` (frame.mjs) for the yard. A window through the thick wall is two openings and is said once. The pit's hatch is in the vault overhead, so its floor's painter is told of neither hatch nor rope. A roof's covering comes from its label (roofsheet.mjs `coveringOf`).
 
+## How it works: the great tower (greattower.mjs)
+`keepShell` hands a medium brief to `greatTowerShell`; the yard, the walls, the paths, the dressing and the ruin are the tower house's own code. Every number in a plan is a square in the tower's own frame.
+- **The way in is on the first floor**: open steps at humble, else a forebuilding on the east face (stair, vestibule, a chapel over them). The basement has no outside door; its spiral is the way down.
+- **Levels**: basement, guard hall (not at humble), hall with its kitchen, the lord's chambers, and a walk two squares wide round twin roofs with a lead gutter between.
+- **Fires** stand under two outside stacks, the north rooms' and the south rooms'; a stack is solid below its first fire. A chamber on neither has a brazier. **Privies** all empty down one face (`keep.chutes`): nothing is kept or trodden under them.
+- **Water**: a well shaft in the spine wall, with a niche on every floor but the lord's, and the yard's own well for the beasts and the brewing.
+- **A flight longer than three squares** says how much of it is landing (`landing`, in squares; render.mjs), or two squares climb a storey and the rest lies flat.
+- **A ruin** keeps its basement: a breach three squares wide, stairs in stumps, drifts of stone and great broken beams where the floors came down (what stood there is buried).
+
 ## Checks
 - (kp-1) {unit} Every means, condition and layout number 1 to 8 builds, with no problem the checks find.
-- (kp-2) {unit} Medium and large keeps build too (the small tower house for now).
+- (kp-2) {unit} Medium and large keeps build too (large: the small tower house of its means for now).
 - (kp-3) {unit} The tower has exactly one way in from outside: the first floor's door up the timber stair (humble), the ground's door in the angle (comfortable, grand).
 - (kp-4) {unit} The spiral serves every level on the same squares.
 - (kp-5) {unit} Every room on every level is reached (over doors, gaps and stairs from outside or the stairs).
@@ -76,11 +86,26 @@ Keeps: a lone stone tower in its small walled yard, its own kind of place beside
 - (kp-51) {unit} (the first painted tower house) Every building's own painting is laid whole up to the wall it shares with the next, no other building's painting reaches over it or over the yard wall, and every yard piece is whole in one painting.
 - (kp-52) {unit} (Fable, the first painted tower house) The wing's little roof is hipped; a pit whose floor above still stands holds a heap of straw.
 - (kp-53) {unit} (the second painted tower house) No bare ground shows between the paintings: just outside every building's walls, at its corners and at the yard wall's foot, some building's painting is laid.
+- (gt-1) {unit} Every means, condition and layout number 1 to 8 of the great tower builds, with no problem the checks find, and none is the tower house.
+- (gt-2) {unit} The tower stands free in its yard: two clear squares or more between it and the yard wall, and every lean-to.
+- (gt-3) {unit} Its one door for living is on the first floor, off the landing or the vestibule, with the yett inside it; the yard reaches it only up the stair.
+- (gt-4) {unit} Its spiral stairs stand in opposite corners, one from the basement to the walk, the lord's from the first floor up (none at humble), each on the same squares on every level.
+- (gt-5) {unit} Its wall is solid stone two squares thick: from every big room's square at the wall the outside is at least two squares off.
+- (gt-6) {unit} Its fires stand one over another under two stacks, and the well shaft on the same square of every floor below the roof but the lord's.
+- (gt-7) {unit} Every big room has its light and its window, the hall and the lord's chamber and the kitchen their fires.
+- (gt-8) {unit} The top is a walk two squares wide all round twin gabled roofs, a gutter between them joining its sides, a caphouse on every spiral.
+- (gt-9) {unit} A ruin of it is its basement alone, open to the sky, entered by a breach three squares wide through both thicknesses of the wall, its stairs stumps.
+- (gt-10) {unit} Every level's words, whole and framed, are under the bridge's length, speak of ten feet of wall and never of a floor of walltop; an abandoned one lays no table.
+- (gt-11) {unit} The layout number moves the gate, the lean-tos and the way the tower faces: eight layouts, eight different places.
+- (gt-12) {unit} Its privy chutes all come down one face, and nothing is kept or trodden at their foot; its hay rick stands three squares off the muck.
+- (gt-13) {unit} (Fable's second look) the entry stair's treads run its whole length but one square, no privy stands over another, every bedroom kept warm has a fire or a brazier, the yard has its own well, and the hay rick stands off the brewhouse and the bakehouse.
+- (gt-60) {live} A great tower built as Angel by the button: every level, both spirals, the entry stair and the walls where the model has them; as Test Player, in by the entry stair and up to the walk.
 - (kp-60) {live} A tower house built as Angel by the button: five levels, the spiral one Change Level region over all of them, the walls, slits and doors where the model has them; one painted.
 - (kp-61) {live} {player} As Test Player: in at the gate and the tower's door, up the spiral to the walk, stopped by the walls and the parapet, seeing over the parapet into the yard.
 - (kp-62) {live} Rhea's look at the painted tower house.
 
 ## Traps
+- Before a release compare every word sent to the painter with the last release's, kind by kind: a changed word is a changed key, and a stored painting that can't be found is paid for again (0.11.0: `mainFloor` left out solid stone for every kind and changed a castle's words).
 - A gable only two squares wide, painted, is two flat strips: a pair of cellar hatches. Four slopes (a hip) read as a roof. A room with nothing in it is painted as an unfinished hole (the pit): give it one thing that says what it is.
 - The buildings stand wall to wall, so a frame's soft two-square margin faded grass over its neighbour's edge and over the yard wall: laid by `keepOff` now (frame.md, 0.10.0). Judge the joined picture: each building's own photograph looked right. A cut on both sides of a corner leaves neither painting there (the second painting's pale chips): one side must always own the strip (kp-53).
 - What the free painter made of the first photographs (2026-12-22), each a drawing fault: a ring round a black disc is a well (the brewing copper); a red square with a fire is an open hearth (the oven); a flat brown block on a pallet is a pit; a dark slab across a doorway is a trough; thin black joints on a round disc are a cart wheel (the spiral); two flat striped fields are a deck (the roof); hard-edged square paths are a stone platform.
@@ -92,4 +117,4 @@ Keeps: a lone stone tower in its small walled yard, its own kind of place beside
 
 ## Open items
 - The pit prison has no way in for a token: its hatch is in the vault overhead, so the GM moves a prisoner in or out by hand.
-- The great tower (medium) and the palace keep (large) are not built.
+- The palace keep (large) is not built. The great tower has no moat, no two-storey hall with a wall gallery and no altar recess.

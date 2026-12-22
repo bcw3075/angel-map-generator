@@ -37,8 +37,8 @@ t("kp-1 every means, condition and layout number 1 to 8 builds, with no problem 
   });
 });
 
-t("kp-2 medium and large keeps build too (the small tower house for now)", () => {
-  for (const size of ["medium", "large"]) for (const means of MEANS) for (const seed of [1, 2]) {
+t("kp-2 a large keep builds too (the small tower house for now)", () => {
+  for (const size of ["large"]) for (const means of MEANS) for (const seed of [1, 2]) {
     const p = build(brief(means, "kept", seed, size)), s = build(brief(means, "kept", seed));
     assert.deepEqual(furnishProblems(p), [], `${size} ${means} ${seed}`);
     assert.equal(p.floors.length, s.floors.length, `${size} ${means} ${seed}: as many levels as the small one`);
@@ -423,6 +423,88 @@ t("kp-50 (second drafts, P1, P3) every yard door's trodden way to the gate is ne
     const far = (from, ok) => { const d = new Map([[from.join(), 0]]), q = [from]; while (q.length) { const [x, y] = q.shift(), n = d.get(`${x},${y}`); if (inGate(x, y)) return n; for (const [i, j] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const X = x + i, Z = y + j; if (d.has(`${X},${Z}`) || !(inGate(X, Z) || ok(X, Z))) continue; d.set(`${X},${Z}`, n + 1); q.push([X, Z]); } } return Infinity; };
     const free = (x, y) => x >= Y.x && x < Y.x + Y.w && y >= Y.y && y < Y.y + Y.h && !g.rooms.some(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) && !g.pieces.some(q => q.stair && x + 1 > q.x && x < q.x + q.w && y + 1 > q.y && y < q.y + q.h);
     for (const { o, sq } of doorSquaresOut(p).filter(d => d.o?.bld && d.o.bld !== "gate" && free(...d.sq) && on(...d.sq))) { const way = far(sq, (x, y) => free(x, y) && on(x, y)), least = far(sq, free); assert.ok(way <= least * 1.35 + 1, `${tag(b)}: from ${o.bld}'s door ${way} squares by the path, ${least} straight`); } });
+});
+
+/* ---------- the great tower (greattower.mjs, the medium keep) ---------- */
+const great = (conds, f, seeds = SEEDS) => { for (const means of MEANS) for (const condition of conds) for (const seed of seeds) { const b = brief(means, condition, seed, "medium"); f(build(b), b); } };
+const spirals = p => { const by = new Map(); for (const f of p.floors) for (const q of f.pieces) if (q.kind === "spiral") { const k = `${Math.round(q.x)},${Math.round(q.y)}`; by.set(k, [...(by.get(k) ?? []), f.id]); } return by; };
+
+t("gt-1 every means, condition and layout number 1 to 8 of the great tower builds, with no problem the checks find, and none is the tower house", () => {
+  great(CONDITIONS, (p, b) => { assert.deepEqual(briefProblems(p), [], tag(b)); assert.deepEqual(furnishProblems(p), [], tag(b)); assert.ok(p.keep.great, tag(b)); assert.match(p.kind, /great tower/, tag(b)); assert.doesNotMatch(p.kind, /tower house|barmkin/, tag(b)); });
+});
+
+t("gt-2 the tower stands free in its yard: two clear squares or more between it and the yard wall, and every lean-to", () => {
+  great(["kept"], (p, b) => { const g = p.floors[0], T = p.keep.tower, Y = p.keep.yard;
+    assert.ok(T.x - Y.x >= 2 && T.y - Y.y >= 2 && Y.x + Y.w - T.x - T.w >= 2 && Y.y + Y.h - T.y - T.h >= 2, `${tag(b)}: off the yard wall`);
+    for (const l of p.buildings.filter(q => !q.main)) assert.ok(gapOf(l.box, T) >= 2, `${tag(b)}: ${l.id} is ${gapOf(l.box, T)} off the tower`);
+    assert.ok(g.rooms.some(r => r.bld === "stable"), tag(b)); });
+});
+
+t("gt-3 its one door for living is on the first floor, off the landing or the vestibule, with the yett inside it; the yard reaches it only up the stair", () => {
+  great(["kept", "abandoned"], (p, b) => { const f = p.floors[1], front = f.openings.filter(o => o.front && o.bld === "tower"); assert.equal(front.length, 1, tag(b));
+    const sq = openingSquares(front[0]).map(s => f.rooms.find(r => r.bld === "tower" && hits(s, r)));
+    assert.ok(sq.some(r => ["stairhead", "stairway"].includes(r?.purpose)) && sq.some(r => r?.purpose === "lobby"), tag(b)); assert.ok(f.openings.some(o => o.kind === "portcullis" && o.yett), `${tag(b)}: the yett`);
+    const low = p.floors[0].openings.filter(o => o.front && o.bld === "tower"); assert.equal(low.length, b.means === "humble" ? 0 : 1, `${tag(b)}: on the ground only the forebuilding's door`);
+    /* from the ground's vaults no doorway leads out: they are reached down the spiral */
+    const g = p.floors[0], vaults = g.rooms.filter(r => r.purpose === "cellar"); for (const o of g.openings.filter(o => ["door", "gap"].includes(o.kind))) { const rs = openingSquares(o).map(s => g.rooms.find(r => hits(s, r))); if (rs.some(r => vaults.includes(r))) assert.ok(rs.every(r => r?.bld === "tower" && r.purpose !== "stairway"), `${tag(b)}: a way out of a vault`); }
+    assert.equal(p.stairs.filter(s => s.id === "tower-stair").length, 1, tag(b)); });
+});
+
+t("gt-4 its spiral stairs stand in opposite corners, one from the basement to the walk, the lord's from the first floor up (none at humble), each on the same squares on every level", () => {
+  great(["kept"], (p, b) => { const by = [...spirals(p).values()], ids = p.floors.map(f => f.id); assert.equal(by.length, b.means === "humble" ? 1 : 2, tag(b));
+    const long = by.find(l => l.length === ids.length); assert.deepEqual(long, ids, tag(b)); if (b.means !== "humble") assert.deepEqual(by.find(l => l !== long), ids.slice(1), tag(b));
+    if (b.means !== "humble") { const [q, r] = p.floors[1].pieces.filter(x => x.kind === "spiral"); assert.ok(Math.abs(q.x - r.x) > 10 && Math.abs(q.y - r.y) > 10, `${tag(b)}: opposite corners`); } });
+});
+
+t("gt-5 its wall is solid stone two squares thick: from every big room's square at the wall the outside is at least two squares off", () => {
+  great(["kept"], (p, b) => { for (const f of p.floors.slice(0, -1)) for (const r of f.rooms.filter(r => r.bld === "tower" && ["cellar", "greathall", "guardroom", "bedroom", "kitchen"].includes(r.purpose)))
+    for (let x = r.x - 1; x <= r.x + r.w; x++) for (let y = r.y - 1; y <= r.y + r.h; y++) assert.ok(f.rooms.some(q => q.bld === "tower" && x + 0.5 > q.x && x + 0.5 < q.x + q.w && y + 0.5 > q.y && y + 0.5 < q.y + q.h), `${tag(b)} ${f.id}: ${r.label} is one square off the open air at ${x},${y}`); }, [1, 2, 3, 4]);
+});
+
+t("gt-6 its fires stand one over another under two stacks, and the well shaft on the same square of every floor below the roof but the lord's", () => {
+  great(["kept"], (p, b) => { const top = p.floors.at(-1), st = top.pieces.filter(q => q.kind === "chimney" && q.bld === "tower"); assert.equal(st.length, 2, tag(b));
+    for (const f of p.floors) for (const q of f.pieces.filter(q => q.kind === "hearth" && q.bld === "tower")) { const k = ["n", "s"].includes(q.face) ? "x" : "y", l = k === "x" ? "w" : "h"; assert.ok(st.some(s => Math.abs(q[k] + q[l] / 2 - s[k] - s[l] / 2) < 0.3), `${tag(b)} ${f.id}: ${q.id} under a stack`); }
+    const lord = f => f.rooms.some(r => r.kit === "thlord"), wells = p.floors.slice(0, -1).filter(f => !lord(f)).map(f => f.pieces.filter(q => q.kind === "wellhead" && q.bld === "tower")); assert.ok(p.floors.filter(lord).every(f => !f.pieces.some(q => q.kind === "wellhead" && q.bld === "tower")), `${tag(b)}: nobody draws water through the lord's chamber`); assert.ok(wells.every(w => w.length === 1 && w[0].x === wells[0][0].x && w[0].y === wells[0][0].y), `${tag(b)}: the shaft`); });
+});
+
+t("gt-7 every big room has its light and its window, the hall and the lord's chamber and the kitchen their fires", () => {
+  great(LIVED, (p, b) => { for (const f of p.floors) for (const r of f.rooms.filter(r => ["greathall", "guardroom", "bedroom", "kitchen"].includes(r.purpose))) {
+    const mine = f.pieces.filter(q => inside(q, r)); assert.ok((f.lights ?? []).some(l => l.x >= r.x && l.x <= r.x + r.w && l.y >= r.y && l.y <= r.y + r.h), `${tag(b)}: ${r.label} has a light`);
+    if (r.purpose !== "bedroom" || /lord's/.test(r.label)) assert.ok(mine.some(q => q.kind === "hearth"), `${tag(b)}: ${r.label} has its fire`);
+    const near = { x: r.x - 2.01, y: r.y - 2.01, w: r.w + 4.02, h: r.h + 4.02 }; assert.ok(f.openings.some(o => o.kind === "window" && [o.a, o.b].every(([x, y]) => x >= near.x && x <= near.x + near.w && y >= near.y && y <= near.y + near.h)), `${tag(b)}: ${r.label} has a window`); } });
+});
+
+t("gt-8 the top is a walk two squares wide all round twin gabled roofs, a gutter between them joining its sides, a caphouse on every spiral", () => {
+  great(["kept"], (p, b) => { const f = p.floors.at(-1), roofs = f.roofs.filter(r => r.bld === "tower" && r.form === "gable"); assert.equal(roofs.length, 2, tag(b));
+    assert.ok(f.rooms.some(r => r.purpose === "thwalk" && /gutter/.test(r.label) && Math.max(r.w, r.h) === 10), tag(b)); assert.equal(f.rooms.filter(r => r.purpose === "caphouse").length, b.means === "humble" ? 1 : 2, tag(b));
+    assert.deepEqual(problems(p, f).filter(x => /reached/.test(x)), [], tag(b)); });
+});
+
+t("gt-9 a ruin of it is its basement alone, open to the sky, entered by a breach three squares wide through both thicknesses of the wall, its stairs stumps", () => {
+  great(["crumbling", "fallen"], (p, b) => { assert.equal(p.floors.length, 1, tag(b)); const g = p.floors[0]; assert.equal(g.openings.filter(o => o.keepBreach).length, 6, tag(b)); assert.ok(g.pieces.some(q => q.kind === "spiral" && q.fallen), tag(b)); assert.ok(g.pieces.some(q => q.id === "fore-stump"), tag(b)); assert.equal(p.stairs.length, 0, tag(b)); });
+});
+
+t("gt-10 every level's words, whole and framed, are under the bridge's length, speak of ten feet of wall and never of a floor of walltop; an abandoned one lays no table", () => {
+  great(CONDITIONS, (p, b) => { for (const f of p.floors) { const R = framesOf(p, f).filter(r => r.bld === "tower"); for (const w of [paintPrompt(p, f), ...R.map(r => { const v = framed(p, forPainter(f), r); return paintPrompt(v.place, v.floor); })]) {
+    assert.ok(w.length <= PROMPT_MAX, `${tag(b)} ${f.id}: ${w.length}`); assert.match(w, /ten feet thick/, tag(b)); assert.doesNotMatch(w, /is walltop|five feet thick/, `${tag(b)} ${f.id}`); if (b.condition === "abandoned") assert.doesNotMatch(w, /laid with|silver cups|treads grey and rotten/, `${tag(b)} ${f.id}`); } } }, [1, 2, 3]);
+});
+
+t("gt-12 its privy chutes all come down one face, and nothing is kept or trodden at their foot; its hay rick stands three squares off the muck", () => {
+  great(CONDITIONS, (p, b) => { const C = p.keep.chutes, g = ground(p), hit = (a, q) => a.x < q.x + q.w - 0.01 && q.x < a.x + a.w - 0.01 && a.y < q.y + q.h - 0.01 && q.y < a.y + a.h - 0.01; if (b.condition === "kept") assert.ok(C.length >= 1, tag(b));
+    assert.ok(new Set(C.map(c => c.w > c.h ? c.y : c.x)).size <= 1, `${tag(b)}: one face`);
+    for (const c of C) { for (const q of g.pieces.filter(q => /^yard-/.test(q.id) && !["weeds", "scree"].includes(q.kind))) assert.ok(!hit(c, q), `${tag(b)}: ${q.id} under a chute`); assert.ok(!p.yard.paths.some(q => hit(c, q)), `${tag(b)}: a path under a chute`); }
+    const k = g.pieces.find(q => q.id === "yard-rick"), m = g.pieces.find(q => q.id === "yard-muck"); if (k && m && b.condition === "kept") assert.ok(Math.hypot(Math.max(0, m.x - k.x - k.w, k.x - m.x - m.w), Math.max(0, m.y - k.y - k.h, k.y - m.y - m.h)) >= 2.9, `${tag(b)}: the rick by the muck`); });
+});
+
+t("gt-13 (Fable's second look) the entry stair's treads run its whole length but one square, no privy stands over another, every bedroom kept warm has a fire or a brazier, the yard has its own well, and the hay rick stands off the brewhouse and the bakehouse", () => {
+  great(["kept"], (p, b) => { const g = ground(p); assert.equal(g.pieces.find(q => q.id === "tower-stair-up")?.landing, 1, tag(b)); assert.ok(g.pieces.some(q => q.id === "yard-well"), tag(b));
+    const seats = p.floors.flatMap(f => f.pieces.filter(q => q.kind === "garderobe")); for (const [i, a] of seats.entries()) for (const q of seats.slice(i + 1)) assert.ok(far(a, q) >= 1, `${tag(b)}: ${a.id} over ${q.id}`);
+    const bower = p.floors.find(f => f.rooms.some(r => r.id === "bower")); if (bower) assert.ok(bower.pieces.some(q => q.id === "bower-brazier"), tag(b));
+    const k = g.pieces.find(q => q.id === "yard-rick"); if (k) for (const r of g.rooms.filter(q => ["brewhouse", "bakehouse"].includes(q.bld))) assert.ok(Math.hypot(Math.max(0, r.x - k.x - k.w, k.x - r.x - r.w), Math.max(0, r.y - k.y - k.h, k.y - r.y - r.h)) >= 2.99, tag(b)); });
+});
+
+t("gt-11 the layout number moves the gate, the lean-tos and the way the tower faces: eight layouts, eight different places", () => {
+  for (const means of MEANS) assert.equal(new Set(SEEDS.map(s => { const p = build(brief(means, "kept", s, "medium")); return JSON.stringify([p.cols, p.rows, p.floors[0].rooms.map(r => [r.id, r.x, r.y])]); })).size, 8, means);
 });
 
 t("kp-51 (the first painted tower house) every building's own painting is laid whole up to the wall it shares with the next, no other building's painting reaches over it or the yard wall, and every yard piece is whole in one painting", () => {

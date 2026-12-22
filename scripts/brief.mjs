@@ -13,6 +13,7 @@ import { cryptFromBrief, cryptShell } from "./crypt.mjs";
 import { siteShell, dressSite, SITES, OUTBUILDINGS, partName } from "./site.mjs";
 import { castleShell, dressCastle, CASTLES, castlePartName, castleFamily, FAMILY_WORDS } from "./castle.mjs";
 import { keepShell, dressKeep, ruinKeep } from "./keep.mjs";
+import { GREAT_WORDS } from "./greattower.mjs";
 /* a crypt's words by means, and its ways in (0.7.0; crypt.mjs re-exports them) */
 export const CRYPT_WORDS = { humble: "family tomb", comfortable: "village catacomb", grand: "noble family's crypt" };
 export const ENTRANCES = { house: "A tomb house above it (a chapel when grand)", none: "Just the crypt: steps up to the surface" };
@@ -236,10 +237,10 @@ export const BUILDINGS = {
      (four at humble, five above), so no upper floors or cellar to pick; one way in, the lobby. Small only for now: medium and large are
      built as the small one (keep.mjs) */
   keep: {
-    label: "Keep (a tower house in its walled yard)", site: true, keep: true, upper: [0, 0], cellar: false, backDoor: false, entry: "lobby",
+    label: "Keep (a tower house or a great tower in its walled yard)", site: true, keep: true, upper: [0, 0], cellar: false, backDoor: false, entry: "lobby",
     words: { humble: "rough stone tower house", comfortable: "stone tower house with a wing", grand: "tower house with two corner towers" },
     rooms: { small: "a tower house in the corner of its walled yard: the vaulted store (and the kitchen, unless humble), the hall, the lord's chamber, two more chambers unless humble, a wall walk round its roof, one spiral stair; a byre and a stable in the yard, a brewhouse and a bakehouse unless humble",
-      medium: "as small for now (built as the small tower house)", large: "as small for now (built as the small tower house)" }
+      medium: "a great tower standing free in its walled yard: the vaulted basement with the well, the guard hall with barracks and armoury (not humble), the hall with its kitchen, the lord's chambers, a wall walk round twin roofs, its door on the first floor up a stair (inside a forebuilding with a chapel over it, not humble); a byre and a stable in the yard, a brewhouse and a bakehouse unless humble", large: "as small for now (built as the small tower house)" }
   },
   /* 0.7.0 (crypt.mjs): underground; its own layout, not strips. `crypt` marks it; `rooms` says what each size holds, for "describe it" */
   crypt: {
@@ -330,7 +331,7 @@ export function normalBrief(b = {}) {
   return out;
 }
 /** A kind's words for a brief: a mill says water or wind. */
-export const kindWordsOf = brief => { const w = (CASTLE_WORDS[brief.size] && kindDef(brief.kind).castle ? CASTLE_WORDS[brief.size] : kindDef(brief.kind).words)[brief.means]; return brief.power ? w.replace(/mill$/, brief.power === "wind" ? "windmill" : "watermill") : w; };
+export const kindWordsOf = brief => { const w = (CASTLE_WORDS[brief.size] && kindDef(brief.kind).castle ? CASTLE_WORDS[brief.size] : kindDef(brief.kind).keep && brief.size === "medium" ? GREAT_WORDS : kindDef(brief.kind).words)[brief.means]; return brief.power ? w.replace(/mill$/, brief.power === "wind" ? "windmill" : "watermill") : w; };
 
 /* ---------- 1. the rooms' sizes and the strips ---------- */
 /** The room list of a brief, each with its purpose, zone, label, wanted area and strip. */
@@ -884,9 +885,9 @@ function keepNames(brief) {
   const C = CONDITIONS[brief.condition], kw = kindWordsOf(brief), size = SIZES[brief.size].toLowerCase();
   const leans = { humble: ["a byre", "a stable"], comfortable: ["a byre", "a stable", "a brewhouse", "a bakehouse"], grand: ["a byre", "a stable", "a brewhouse", "a bakehouse"] }[brief.means] ?? ["a byre", "a stable"];
   const list = `${leans.slice(0, -1).join(", ")} and ${leans[leans.length - 1]}`, core = `${size} ${kw}`, words = C.ruin ? `${C.ruin} ruin of a ${core}` : `${brief.condition === "abandoned" ? "abandoned " : ""}${core}`;
-  const later = brief.size !== "small" ? ", laid out as the small one for now" : "";
+  const later = brief.size === "large" ? ", laid out as the small one for now" : "", great = brief.size === "medium";
   return { name: `${words[0].toUpperCase()}${words.slice(1)} in its walled yard with ${list}${later} (layout ${brief.seed})`,
-    kind: `${kw} (a tower house standing in the corner of its walled yard, the barmkin, with ${list} as lean-tos against the yard wall)`, condition: C.words };
+    kind: `${kw} (${great ? "a great square tower with a turret on each corner standing free in the middle of its walled yard" : "a tower house standing in the corner of its walled yard, the barmkin"}, with ${list} as lean-tos against the yard wall)`, condition: C.words };
 }
 
 /** A crypt's name and the painter's words (0.7.0). */
@@ -915,8 +916,8 @@ export function placeFromBrief(input, { land = null } = {}) {
     if (!place.lived) leftAlone(place);
     dressKeep(place, land);
     if (!CONDITIONS[brief.condition].ruin) return place;
-    /* (ruined as the small one, so a medium or large keep, the small tower house for now, falls the same way) */
-    const id = place.id; place.id = `brief-keep-small-${brief.means}-${brief.seed}`;
+    /* (ruined as the small one, so a large keep, the small tower house for now, falls the same way) */
+    const id = place.id; if (brief.size === "large") place.id = `brief-keep-small-${brief.means}-${brief.seed}`;
     ruinKeep(ruinPlace(place, CONDITIONS[brief.condition].ruin, brief.seed)); place.id = id; return place;
   }
   /* 0.8.0: a site comes furnished from site.mjs, each building on its own */

@@ -70,6 +70,9 @@ A **parapet** (a tower's roof, floors.md) is 3.5 ft in `WALL_H`, so `foundryWall
 ## How it works, 0.10.0
 - A keep's walls are worded by `keepWallWords`; `forPainter` leaves out a pit's hatch and rope, which are in the vault overhead (`pitHatch`); a window through a thick wall counts once. "Shingled" is said only of shingles (keep.md, kp-45).
 
+## How it works, 0.11.0
+- A great tower: its wall is told as ten feet thick; doorways, slits and window seats are said once together when the words run long; solid stone is never the floor most rooms have (a castle still counts it, so its words, and the key its stored paintings are found by, stay); at the very last a keep drops its second sentence on chimneys and shortens the one on low walls. A piece in a `niche` (the well in the spine wall) fills it and blocks nobody.
+
 ## Checks
 - (pl-13) {unit} The medium comfortable house's upper-floor prompt says its landing archway is an open gap from above, with no stone, sill or beam drawn across it.
 - (pl-12) {unit} The medium comfortable house's top-floor prompt says its maid's pegs hang flat against the wall, and no line says it twice.

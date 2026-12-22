@@ -61,6 +61,9 @@ Rock outside a crypt is a bedrock texture with no paths. A ruin's standing walls
 - **A portcullis's and a yett's slot** lie above the floor's own finish; they were laid under it and never seen, castles' too.
 - What is drawn only for a keep (solid masonry, `pathSheet`, `solidRun`, the yard below) is in keep.md.
 
+## How it works, 0.11.0
+- `landing` on a flight says how many of its squares lie flat; the rest climb. A chimney marked `solid` is a stack below its first fire: no flue drawn. `lead` is the gutter between twin roofs. Great broken beams lie over a ruin's drifts of stone.
+
 ## Checks
 - (rn-4) {unit} The render test photographs every floor of a house with a cellar and two upper floors and of a smithy with an upper floor and a cellar with no page error; looked at: the stairs rise, the stairwell is a dark hole with its railing, the upper floor shows the yard below and the smithy's roof, the cellar is surrounded by earth.
 - (rn-1) {unit} The render test makes a picture of the test building at 1280 x 1024 with no page error; looked at: doors as empty doorways with a threshold (0.3.1; the front pair one doorway), windows with frame and pane, every piece reads as what it is, no long shadows.

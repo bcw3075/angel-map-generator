@@ -469,8 +469,9 @@ t("br-3 rooms by purpose: zones, doors by privacy, the back door, windows on out
     for (const o of f.openings.filter(o => o.kind === "window")) {
       const r = roomsOf(o)[0], along = o.a[1] === o.b[1] ? [Math.min(o.a[0], o.b[0]) - r.x, r.w] : [Math.min(o.a[1], o.b[1]) - r.y, r.h];
       /* Fable review 4: a hallway's two-square end wall takes its window, corner or no */
-      /* (the keep: nor has a corner tower's closet, two squares a side, any other place for its slit) */
-      if (!((r.purpose === "corridor" || (p.keep && o.slit)) && along[1] === 2)) assert.ok(along[0] >= 1 && along[0] <= along[1] - 2, `${tag}: a window at ${o.a} sits at a corner of ${r.label}`);
+      /* (the keep: nor has a corner tower's closet, two squares a side, any other place for its slit; 0.11.0: a great tower's window or slit has its own one-square
+         recess through the thick wall, which it fills: no corner to sit at) */
+      if (!(r.purpose === "embrasure" && along[1] === 1) && !((r.purpose === "corridor" || (p.keep && o.slit)) && along[1] === 2)) assert.ok(along[0] >= 1 && along[0] <= along[1] - 2, `${tag}: a window at ${o.a} sits at a corner of ${r.label}`);
       assert.ok(!doors.some(d => [d.a, d.b].some(p => [o.a, o.b].some(q => p[0] === q[0] && p[1] === q[1]))), `${tag}: a window at ${o.a} touches a door`);
     }
   });
@@ -846,7 +847,7 @@ t("yd-1 every brief's yard: something by the front door, planting, nothing on a 
     const yard = g.pieces.filter(q => q.id?.startsWith("yard-")), b = { x: Math.min(...g.rooms.map(r => r.x)), y: Math.min(...g.rooms.map(r => r.y)) };
     b.w = Math.max(...g.rooms.map(r => r.x + r.w)) - b.x; b.h = Math.max(...g.rooms.map(r => r.y + r.h)) - b.y;
     /* 0.8.0: a site's yard is its main building's (a farm's farmhouse), and nothing stands in any of its buildings */
-    const boxes = p.keep ? g.rooms.filter(r => r.bld && r.purpose !== "gate") : p.site ? p.buildings.map(x => x.box) : [b], main = p.site ? p.buildings.find(x => x.main).kind.split(" ").pop().replace("farmhouse", "house") : kind;
+    const boxes = p.keep ? g.rooms.filter(r => r.bld && r.purpose !== "gate") : p.site ? p.buildings.map(x => x.box) : [b], main = p.site ? p.buildings.find(x => x.main).kind.split(" ").pop().replace("farmhouse", "house").replace(p.keep ? /.+/ : /^$/, "house") : kind;
     assert.ok(yard.some(q => [BY_DOOR[main]].flat().includes(q.kind)), `${tag}: something by the front door (${main})`);
     assert.ok(yard.some(q => q.kind === "shrub"), `${tag}: planting at the edges`);
     for (const q of yard) {
@@ -893,7 +894,7 @@ t("yd-5 a yard on a spot: the land's ground, trees, edge planting and season; no
     const yard = g.pieces.filter(q => q.id?.startsWith("yard-")), trees = yard.filter(q => q.kind === "tree"), rest = yard.filter(q => q.kind !== "tree");
     const b = { x: Math.min(...g.rooms.map(r => r.x)), y: Math.min(...g.rooms.map(r => r.y)) }; b.w = Math.max(...g.rooms.map(r => r.x + r.w)) - b.x; b.h = Math.max(...g.rooms.map(r => r.y + r.h)) - b.y;
     /* 0.8.0: a site's yard is its main building's; no crown over any of its buildings, the square before each building's doors kept */
-    const boxes = p.keep ? g.rooms.filter(r => r.bld && r.purpose !== "gate") : p.site ? p.buildings.map(x => x.box) : [b], mk = p.site ? p.buildings.find(x => x.main).kind.split(" ").pop().replace("farmhouse", "house") : kind;
+    const boxes = p.keep ? g.rooms.filter(r => r.bld && r.purpose !== "gate") : p.site ? p.buildings.map(x => x.box) : [b], mk = p.site ? p.buildings.find(x => x.main).kind.split(" ").pop().replace("farmhouse", "house").replace(p.keep ? /.+/ : /^$/, "house") : kind;
     if (!p.castle) assert.ok(rest.some(q => [BY_DOOR[mk]].flat().includes(q.kind)), `${tag}: something by the front door (${mk})`);   /* a castle's ward pieces: cs-2 */
     assert.ok(trees.length <= MAX_TREES, `${tag}: at most ${MAX_TREES} trees`);
     if (!o.trees) assert.equal(trees.length, 0, `${tag}: no trees where the land has none`);
@@ -1021,6 +1022,8 @@ t("fi-4 a tree's trunk by its size: none under 0.75 ft, seen into from there, so
 });
 /* a square's centre is in a piece's ring that stops movement */
 const blockedAt = (f, x, y) => (f.pieces ?? []).some(p => { const q = fightOf(p); return q.moves && x > q.shape.x && x < q.shape.x + q.shape.w && y > q.shape.y && y < q.shape.y + q.shape.h; });
+/* (0.11.0: not the way to a well that fills its own niche in a great tower's wall: it is drawn from, never walked in) */
+const inNiche = (f, x, y) => f.pieces.some(q => q.niche && x + 0.5 > q.x && x + 0.5 < q.x + q.w && y + 0.5 > q.y && y + 0.5 < q.y + q.h);
 const doorSquares = f => f.openings.filter(o => o.kind === "door" || o.kind === "gap").flatMap(o => { const mx = (o.a[0] + o.b[0]) / 2, my = (o.a[1] + o.b[1]) / 2, v = o.a[0] === o.b[0];
   return v ? [[Math.floor(mx - 0.5), Math.floor(my)], [Math.floor(mx + 0.5), Math.floor(my)]] : [[Math.floor(mx), Math.floor(my - 0.5)], [Math.floor(mx), Math.floor(my + 0.5)]]; });
 t("fi-5 every brief, with floors: no door (or archway or breach, 0.7.0)'s squares slowed or blocked, every room square a token can stand on still reachable", () => {
@@ -1029,7 +1032,7 @@ t("fi-5 every brief, with floors: no door (or archway or breach, 0.7.0)'s square
     let p; try { p = placeFromBrief({ ...b, ...extra }); } catch (e) { if (/no room for/.test(e.message)) continue; throw e; }
     for (const f of p.floors) {
       const tag = `${JSON.stringify({ ...b, ...extra })} ${f.id}`, slow = new Set(f.pieces.flatMap(q => slowSquares(q, p)).map(q => q.join(",")));
-      for (const [x, y] of doorSquares(f)) { assert.ok(!slow.has(`${x},${y}`), `${tag}: door square ${x},${y} is slowed`); assert.ok(!blockedAt(f, x + 0.5, y + 0.5), `${tag}: door square ${x},${y} blocked`); }
+      for (const [x, y] of doorSquares(f)) { if (inNiche(f, x, y)) continue; assert.ok(!slow.has(`${x},${y}`), `${tag}: door square ${x},${y} is slowed`); assert.ok(!blockedAt(f, x + 0.5, y + 0.5), `${tag}: door square ${x},${y} blocked`); }
       /* walk from the doors and stairs over square centres, never into a blocking ring, never across a wall or window (a ring is inside its square, so a
          step is stopped only by the target square) */
       const segs = segments(f).filter(s => !["door", "gap", "stub", "portcullis"].includes(s.type)), crosses = (ax, ay, bx, by) => segs.some(s => { const [x1, y1] = s.a, [x2, y2] = s.b;
@@ -4174,11 +4177,11 @@ t("bd-1 goodsOf: what a piece's label says it holds, in the label's order, and i
     ["table", "a wooden table with four chairs", ""]]) assert.deepEqual(g(kind, label), [what, state, left], label);
   assert.equal(goodsOf({ kind: "rack", label: "a rack of finished tools: scythes, hoes and a pitchfork" }).what[0], "tool"); assert.deepEqual(goodsOf({ kind: "rack" }).what, [], "no label, no goods");
 });
-t("bd-2 every roof of every kind has a form from the known set that agrees with its flat mark; a building's own is never flat; a manor's and a grand site's hipped, a castle's gabled, a tower house's yard buildings lean-tos against its walls", () => {
+t("bd-2 every roof of every kind has a form from the known set that agrees with its flat mark; a building's own is never flat; a manor's and a grand site's hipped, a castle's gabled, a keep's yard buildings and forebuilding lean-tos against its walls", () => {
   const forms = {}; let n = 0;
   for (const { p, b, tag } of BD()) for (const f of p.floors) for (const r of f.roofs ?? []) { n++; const w = `${tag} ${f.id} ${r.label}`; forms[r.form] = (forms[r.form] ?? 0) + 1;
     assert.ok(["gable", "hip", "leanto", "flat"].includes(r.form), w); assert.equal(r.form === "flat", !!r.flat, w); if (p.buildings?.some(x => x.id === r.bld)) assert.notEqual(r.form, "flat", w);
-    if (p.castle) assert.equal(r.form, r.flat ? "flat" : "gable", w); else if (p.keep) assert.equal(r.form === "leanto", ["stable", "byre", "brewhouse", "bakehouse"].includes(r.bld), w); else if (p.site) assert.equal(r.form, b.means === "grand" || p.buildings.find(x => x.id === r.bld)?.type === "manor" ? "hip" : "gable", w); else assert.equal(r.form, "leanto", w);
+    if (p.castle) assert.equal(r.form, r.flat ? "flat" : "gable", w); else if (p.keep) assert.equal(r.form === "leanto", ["stable", "byre", "brewhouse", "bakehouse"].includes(r.bld) || /^the forebuilding/.test(r.label), w); else if (p.site) assert.equal(r.form, b.means === "grand" || p.buildings.find(x => x.id === r.bld)?.type === "manor" ? "hip" : "gable", w); else assert.equal(r.form, "leanto", w);
     assert.equal(!roofWords(r, f), !!r.flat, w); }
   assert.ok(n > 200 && Object.keys(forms).length === 4, JSON.stringify(forms));
 });

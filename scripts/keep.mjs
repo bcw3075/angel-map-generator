@@ -17,6 +17,7 @@ import { openingSquares, useZones, wallOf } from "./place.mjs";
 import { flight, stairPieces, boxOf, spiralStair, SPIRAL } from "./floors.mjs";
 import { landFits, landSpot, landTrees, groundOfLand, seasonOfLand, shrubOfLand } from "./yard.mjs";
 import { kindOf } from "./catalog.mjs";
+import { greatTowerShell } from "./greattower.mjs";
 
 function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
 const fmix = h => { h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return h >>> 0; };
@@ -222,7 +223,7 @@ const PLANS = {
 };
 
 /** The lean-tos of the yard by id: the room's purpose and kit, its words by means, and its label. */
-const LEANTOS = {
+export const LEANTOS = {
   stable: { purpose: "stable", kit: "thstable", label: "the stable", words: { humble: "timber stable lean-to", comfortable: "stone stable lean-to", grand: "stone stable lean-to" } },
   byre: { purpose: "byre", kit: "thbyre", label: "the byre", words: { humble: "timber byre lean-to", comfortable: "stone byre lean-to", grand: "stone byre lean-to" } },
   brewhouse: { purpose: "brewhouse", kit: "thbrew", label: "the brewhouse", words: { humble: "brewhouse lean-to", comfortable: "stone brewhouse lean-to", grand: "stone brewhouse lean-to" } },
@@ -234,7 +235,8 @@ const LEANTOS = {
     layout places by hand (the spiral, the hearths and the stack, the high table, the window seats, the garderobes), then furnished.
     `words`: { name, kind, condition } from brief.mjs. Returns the place before its yard is dressed. */
 export function keepShell(brief, { words }) {
-  /* TODO (design doc, "keeps": medium and large are a later job): a medium or large keep is built as the small tower house of its means */
+  if (brief.size === "medium") return greatTowerShell(brief, { words });
+  /* TODO (design doc, "keeps": the palace keep is a later job): a large keep is built as the small tower house of its means */
   const P = PLANS[brief.means] ?? PLANS.comfortable, W = KEEP_WORDS[brief.means] ?? KEEP_WORDS.comfortable;
   const yardNo = (Math.max(1, brief.seed) - 1) % P.yards.length, Yd = P.yards[yardNo], ruin = ["crumbling", "fallen"].includes(brief.condition);
   /* where the tower's frame sits on the map: the yard wall's corner KEEP_EDGE squares in, past whatever stands out north or west of it (a
@@ -324,14 +326,7 @@ export function keepShell(brief, { words }) {
       /* the furniture whose place is planned */
       if (!ruin) for (const q of L.fit ?? []) pieces.push({ ...q, ...TR(q.x, q.y, q.w, q.h), keep: true, ...(/^hall-(board|chest)/.test(q.id) && brief.means === "humble" ? { group: "board" } : {}) });
       /* the high table across the hall's high end, the lord's chair behind it */
-      const hall = L.rooms.find(r => r.purpose === "greathall");
-      if (hall) { const t = P.table, cx = t.chairs === "e" ? t.x + t.w + 0.05 : t.x - 0.7;
-        pieces.push({ id: "dais", kind: "dais", label: brief.means === "humble" ? "a low step of boards across the high end of the hall" : `the dais across the high end of the hall, a step up of ${brief.means === "grand" ? "dressed" : "worn"} stone`, ...TR(t.chairs === "e" ? t.x - 0.3 : hall.rect[0], t.y - 0.4, t.chairs === "e" ? hall.rect[0] + hall.rect[2] - t.x + 0.3 : t.x + t.w + 0.3 - hall.rect[0], t.h + 0.8), z: 0.5, color: "#8a847a", keep: true });
-        pieces.push({ id: "high-table", kind: "table", label: TABLE_WORDS[brief.means], ...TR(t.x, t.y, t.w, t.h), z: 3, color: "#7a5434", face: t.chairs === "e" ? "w" : "e", keep: true, ...(brief.means === "humble" ? { group: "board" } : {}) });
-        const n = brief.means === "humble" ? 1 : Math.max(2, Math.floor(t.h / 0.75));
-        if (brief.means === "humble") pieces.push({ id: "high-bench", kind: "tablebench", label: "a plain bench behind the high table", ...TR(cx + 0.05, t.y + 0.85, 0.5, t.h - 0.95), z: 1.8, color: "#7a5434", part: "high-table", group: "board", keep: true });
-        for (let i = 0; i < n; i++) pieces.push({ id: `high-chair-${i + 1}`, kind: "chair", label: i === Math.floor((n - 1) / 2) ? (brief.means === "grand" ? "the lord's great carved chair at the high table" : brief.means === "humble" ? "the lord's plain oak chair at the high table" : "the lord's high-backed chair at the high table") : brief.means === "humble" ? "a stool at the high table" : "a chair at the high table", ...TR(cx, t.y + 0.1 + i * (t.h - 0.2) / n, 0.6, Math.min(0.6, (t.h - 0.2) / n - 0.05)), z: 3, color: "#6a3e2a", part: "high-table", face: t.chairs === "e" ? "w" : "e", keep: true, ...(brief.means === "humble" ? { group: "board" } : {}) });
-      }
+      const hall = L.rooms.find(r => r.purpose === "greathall"); if (hall) pieces.push(...tablePieces(P.table, hall, brief.means, TR));
       /* the ring's features, each on its planned wall square: garderobes, window seats, the small windows and the ground's slits */
       const outerOf = (x, y) => { for (const d of ["n", "s", "w", "e"]) { const [dx, dy] = DIRS[d], ix = x - dx, iy = y - dy;
           if (inside.has(k2(ix, iy)) && !outline.has(k2(x + dx, y + dy))) return { d, s: [ix, iy] }; } return null; };
@@ -398,13 +393,18 @@ export function keepShell(brief, { words }) {
   if (ruin) asTheTwin(place, own, TR(P.breach[0], P.breach[1], P.breach[2], 1));
   if (ruin) for (const p of place.floors[0].pieces.filter(q => q.kind === "oven")) p.fallen = true;   /* (stone outlasts the bakehouse: ruinKeep gives it its words) */
   if (ruin) for (const p of place.floors[0].pieces.filter(q => q.kind === "wellhead")) { p.fallen = true; p.label = "the tower's old well, its stone ring cracked and half choked with fallen stone"; }
+  giveBuildings(place);
+  place.yard.paths = keepPaths(place);
+  return place;
+}
+
+/** Every piece and light given the building it stands in. */
+export function giveBuildings(place) {
   for (const f of place.floors) {
     const bldAt = p => { const cx = p.x + (p.w ?? 0) / 2, cy = p.y + (p.h ?? 0) / 2; return f.rooms.find(r => r.bld && cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h)?.bld; };
     for (const p of f.pieces) if (p.bld == null) { const b = p.kind === "chimney" ? "tower" : bldAt(p); if (b) p.bld = b; }
     for (const l of f.lights) { const p = f.pieces.find(q => q.id === l.fixture); if (p?.bld) l.bld = p.bld; }
   }
-  place.yard.paths = keepPaths(place);
-  return place;
 }
 
 /* the rooms' zones and floors by purpose (brief.mjs ROOMS holds the same, for its checks) */
@@ -412,7 +412,17 @@ const ZONE = { greathall: "public", kitchen: "service", cellar: "service", corri
 const FLOOR = { greathall: "stone", kitchen: "stone", cellar: "stone", corridor: "stone", bedroom: "planks", closet: "planks", pit: "earth", wallstone: "walltop", stairhead: "planks", gatechamber: "planks", stable: "earth", byre: "earth", brewhouse: "stone", bakehouse: "stone", smithy: "earth" };
 const STACK = { humble: "#80776a", comfortable: "#85837d", grand: "#9a9284" };   /* (the chimney stack, of the tower's stone) */
 const TABLE_WORDS = { humble: "the high table: a board on trestles across the high end, a pewter cup and a candlestick on it", comfortable: "the high table across the high end, laid with a linen cloth, pewter cups and a candlestick", grand: "the high table across the high end, laid with a white cloth, silver cups and candlesticks" };
-function hearthWords(r, means) {
+/** The hall's high end: the dais, the high table `t` across it and the lord's chair behind it, in the hall `hall` ({ rect }). */
+export function tablePieces(t, hall, means, TR) {
+  const out = [], cx = t.chairs === "e" ? t.x + t.w + 0.05 : t.x - 0.7;
+    out.push({ id: "dais", kind: "dais", label: means === "humble" ? "a low step of boards across the high end of the hall" : `the dais across the high end of the hall, a step up of ${means === "grand" ? "dressed" : "worn"} stone`, ...TR(t.chairs === "e" ? t.x - 0.3 : hall.rect[0], t.y - 0.4, t.chairs === "e" ? hall.rect[0] + hall.rect[2] - t.x + 0.3 : t.x + t.w + 0.3 - hall.rect[0], t.h + 0.8), z: 0.5, color: "#8a847a", keep: true });
+    out.push({ id: "high-table", kind: "table", label: TABLE_WORDS[means], ...TR(t.x, t.y, t.w, t.h), z: 3, color: "#7a5434", face: t.chairs === "e" ? "w" : "e", keep: true, ...(means === "humble" ? { group: "board" } : {}) });
+    const n = means === "humble" ? 1 : Math.max(2, Math.floor(t.h / 0.75));
+    if (means === "humble") out.push({ id: "high-bench", kind: "tablebench", label: "a plain bench behind the high table", ...TR(cx + 0.05, t.y + 0.85, 0.5, t.h - 0.95), z: 1.8, color: "#7a5434", part: "high-table", group: "board", keep: true });
+    for (let i = 0; i < n; i++) out.push({ id: `high-chair-${i + 1}`, kind: "chair", label: i === Math.floor((n - 1) / 2) ? (means === "grand" ? "the lord's great carved chair at the high table" : means === "humble" ? "the lord's plain oak chair at the high table" : "the lord's high-backed chair at the high table") : means === "humble" ? "a stool at the high table" : "a chair at the high table", ...TR(cx, t.y + 0.1 + i * (t.h - 0.2) / n, 0.6, Math.min(0.6, (t.h - 0.2) / n - 0.05)), z: 3, color: "#6a3e2a", part: "high-table", face: t.chairs === "e" ? "w" : "e", keep: true, ...(means === "humble" ? { group: "board" } : {}) });
+  return out;
+}
+export function hearthWords(r, means) {
   if (r.kitchen) return means === "grand" ? "the kitchen's great arched fireplace with a spit, a crane and a great pot on its hook" : "the kitchen's great fireplace with a spit and a pot on its hook";
   if (r.purpose === "greathall") return means === "humble" ? "a great plain stone fireplace with a log fire, an iron pot hung over it on a crane" : means === "grand" ? "a great carved stone fireplace with a log fire" : "a great stone fireplace with a moulded lintel, a log fire in it";
   return means === "grand" ? "a carved stone fireplace with a log fire" : "a stone fireplace with a small log fire";
@@ -421,7 +431,7 @@ function hearthWords(r, means) {
 const roomLabel = (L, rid) => { const l = L.rooms.find(r => r.id === rid)?.label ?? "the room"; return /guest|children/.test(l) ? "the chamber" : l; };
 const sideTo = ([x, y], [tx, ty]) => (tx > x ? "e" : tx < x ? "w" : ty > y ? "s" : "n");
 /** A set of squares ("x,y") as rectangles: rows of two or more first, what is left in columns. */
-function decompose(keys) {
+export function decompose(keys) {
   const left = new Set(keys), out = [], pts = [...left].map(k => k.split(",").map(Number)).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
   for (const [x, y] of pts) { if (!left.has(k2(x, y)) || left.has(k2(x - 1, y))) continue; let w = 1; while (left.has(k2(x + w, y))) w++; if (w < 2) continue; for (let i = 0; i < w; i++) left.delete(k2(x + i, y)); out.push({ x, y, w, h: 1 }); }
   for (const [x, y] of pts) { if (!left.has(k2(x, y)) || left.has(k2(x, y - 1))) continue; let h = 1; while (left.has(k2(x, y + h))) h++; for (let i = 0; i < h; i++) left.delete(k2(x, y + i)); out.push({ x, y, w: 1, h }); }
@@ -431,7 +441,7 @@ const boxOfSet = set => { const ps = [...set].map(k => k.split(",").map(Number))
   return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs) + 1, h: Math.max(...ys) - Math.min(...ys) + 1 }; };
 
 /* ---------- the yard wall, the gate, the lean-tos ---------- */
-function yardLevel(o) {
+export function yardLevel(o) {
   const { L, elev, ground, rooms, openings, pieces, roofs, P, W, brief, BAR, outline, gx, gateBox, leanTos, TR, T, stairs, ruin, flightX } = o;
   const walkS = !!P.bar.walk, thick = walkS ? BAR.h - 1 : null;
   /* the yard wall: a thin rough wall on the map's lines (wallsOf lays it, kind `barmkin`), and where a walk runs along it, on the gate side, a
@@ -513,7 +523,7 @@ const boxOfT = (f, T) => { const b = boxOf(f), [x, y] = T(b.x, b.y); return { ..
 /** Walls from the rooms of a level: a wall on every edge between two different rooms or a room and nothing, none between two solid
     squares (one mass of stone) or two open walks; an outside face `outer`, a partition `inner`; a walk's outer edge a parapet, its inner
     edge (a drop to the yard or onto the roof) a low edge. Touching edges of one kind and building on one line join into one run. */
-function wallsOf(rooms, { outline, BAR, ox, oy, pieces = [], spiral = null, thin = "" }) {
+export function wallsOf(rooms, { outline, BAR, ox, oy, pieces = [], spiral = null, thin = "" }) {
   /* (no edge where a flight from below comes up onto a walk or a landing: the steps' head square is open to it) */
   const head = new Set(pieces.filter(q => q.stair && q.kind === "stairwell").flatMap(q => { const out = []; for (let x = Math.floor(q.x); x < q.x + q.w - 0.05; x++) for (let y = Math.floor(q.y); y < q.y + q.h - 0.05; y++) out.push(k2(x, y)); return out; }));
   const at = new Map(); for (const r of rooms) for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) at.set(k2(x, y), r);
@@ -569,6 +579,7 @@ function eachOf(place, { box, pt, side }) {
   for (const b of place.buildings) box(b.box);
   for (const p of place.yard.paths) box(p);
   for (const k of ["bar", "yard", "tower"]) box(place.keep[k]);
+  for (const c of place.keep.chutes ?? []) box(c);
 }
 /** The whole place mirrored left to right. */
 function mirrorPlace(place) {
@@ -613,11 +624,12 @@ export function keepPaths(place) {
     return []; };
   /* a trodden way: the shortest from a door to the gate, a path already trodden counting for a little over half its length, so ways join where they run
      together but nobody walks round by the tower's door to reach the stable (0.10.0, second drafts) */
+  const foul = (x, y) => (place.keep.chutes ?? []).some(c => inR(c, x, y));   /* (nobody treads a way under the privy chutes) */
   const trod = (start, done) => { const cost = new Map([[k2(...start), 0]]), prev = new Map([[k2(...start), null]]), open = [start], shut = new Set();
     while (open.length) { let i = 0; for (let j = 1; j < open.length; j++) if (cost.get(k2(...open[j])) < cost.get(k2(...open[i]))) i = j; const [x, y] = open.splice(i, 1)[0], k = k2(x, y); if (shut.has(k)) continue; shut.add(k);
       if (done(x, y)) { const out = []; for (let c = [x, y]; c; c = prev.get(k2(...c))) out.push(c); return out; }
       for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const nx = x + dx, ny = y + dy, m = k2(nx, ny); if (nx < 0 || ny < 0 || nx >= cols || ny >= rows || shut.has(m) || walled(x, y, nx, ny) || (block.has(m) && !path.has(m))) continue;
-        const from = prev.get(k), q = cost.get(k) + (path.has(m) ? 6 : 10) + (from && (from[0] - x !== x - nx || from[1] - y !== y - ny) ? 1 : 0); if (q < (cost.get(m) ?? Infinity)) { cost.set(m, q); prev.set(m, [x, y]); open.push([nx, ny]); } } }
+        const from = prev.get(k), q = cost.get(k) + (path.has(m) ? 6 : 10) + (foul(nx, ny) ? 40 : 0) + (from && (from[0] - x !== x - nx || from[1] - y !== y - ny) ? 1 : 0); if (q < (cost.get(m) ?? Infinity)) { cost.set(m, q); prev.set(m, [x, y]); open.push([nx, ny]); } } }
     return []; };
   /* from the gate's outer square down to the edge */
   for (const x of gxs) for (const c of bfs([x, outerY], (cx, y) => y === rows - 1)) path.add(k2(...c));
@@ -648,7 +660,7 @@ export function dressKeep(place, land = null, { spotsOnly = false } = {}) {
   const twin = !spotsOnly && ["crumbling", "fallen"].includes(brief.condition) ? yardOf(brief) : null;
   const taken = [...(twin ? [] : place.yard.paths), ...place.buildings.map(b => ({ ...b.box })), ...g.rooms.map(r => ({ x: r.x, y: r.y, w: r.w, h: r.h })),
     ...g.pieces.map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h })), ...g.pieces.filter(p => p.stair).map(p => p.h > p.w ? { x: p.x, y: p.y - 1, w: p.w, h: p.h + 2 } : { x: p.x - 1, y: p.y, w: p.w + 2, h: p.h }),   /* (a flight's foot and head kept clear) */
-    ...doors.map(d => ({ x: d.sq[0], y: d.sq[1], w: 1, h: 1 }))];
+    ...doors.map(d => ({ x: d.sq[0], y: d.sq[1], w: 1, h: 1 })), ...(K.chutes ?? []).map(c => ({ ...c }))];   /* (nothing is kept under the privy chutes) */
   if (brief.means === "grand") taken.splice(taken.findIndex(t => t.x === K.tower.x && t.y === K.tower.y && t.w === K.tower.w && t.h === K.tower.h), 1);   /* (a Z's box holds yard in its angle: its rooms are taken already) */
   /* (three squares clear before the stable's and the byre's doors: nothing but the path there, critic C06) */
   for (const d of doors.filter(d => ["stable", "byre"].includes(d.o?.bld))) { const o = d.o, v = o.a[0] === o.b[0], [sx, sy] = d.sq, dir = v ? Math.sign(sx + 0.5 - o.a[0]) : Math.sign(sy + 0.5 - o.a[1]);
@@ -698,8 +710,8 @@ export function dressKeep(place, land = null, { spotsOnly = false } = {}) {
   const muck = !bd ? null : put(M0, [[1.6, 1.4], [1.3, 1.2]].flatMap(([w, h]) => against(bd[0], bd[1], w, h, outer)).filter(q => gap(q, gateBoxIn) >= 4 && windows.every(o => away(q, o, 3)) && g.rooms.every(r => r.bld !== "tower" || gap(q, r) >= 1) && cartWay(q)));
   if (muck) cut.push(muck);
   if (muck) delete muck.face;
-  /* the well, unless the tower has its own: mid-yard near the tower's door, six squares or more from the muck heap */
-  if (!place.floors[0].pieces.some(p => p.kind === "wellhead")) { const W0 = { id: "yard-well", kind: "well", label: worn("the yard's stone well with a wooden windlass and a bucket", "an old stone well, its windlass rotted away"), z: 3, color: "#8a847a" };
+  /* the well, unless a tower house has its own (a great tower's own well is for a siege; its brewhouse, trough and bakehouse draw from the yard's): mid-yard near the tower's door, six squares or more from the muck heap */
+  if (K.great || !place.floors[0].pieces.some(p => p.kind === "wellhead")) { const W0 = { id: "yard-well", kind: "well", label: worn("the yard's stone well with a wooden windlass and a bucket", "an old stone well, its windlass rotted away"), z: 3, color: "#8a847a" };
     const open = s => away(s, muck, 6) && [[-1, 0], [1, 0], [0, -1], [0, 1]].every(([dx, dy]) => !solidAt(Math.floor(s.x + 0.7 + dx * 1.3), Math.floor(s.y + 0.7 + dy * 1.3)));
     const S = near(td[0] + 1, td[1] + 1.5, 1.4, 1.4, 9); put(W0, [...S.filter(open), ...S.filter(s => away(s, muck, 6)), ...S]); }
   /* the cart by the gate, along a wall or backed up to one, where it can be drawn straight out */
@@ -722,7 +734,7 @@ export function dressKeep(place, land = null, { spotsOnly = false } = {}) {
   for (const p of pieces.filter(p => ["seat", "woodpile", "garden"].includes(p.kind))) delete p.face;
   /* what fills the yard's empty corners: the hay rick by the byre or the stable, the hens' coop against a wall */
   const beast = bd ?? sd ?? td;
-  const rick = put({ id: "yard-rick", kind: "haystack", label: worn("a thatched hay rick for the beasts", "a slumped hay rick, rotted black"), z: 6, color: "#b89a50" }, [2, 1.7].flatMap(s => near(...beast, s, s, 9)).filter(s => [[0, 0], [1, 0], [0, 1], [1, 1]].some(([i, j]) => solidAt(Math.floor(s.x + i * s.w + (i ? 0.7 : -0.7)), Math.floor(s.y + j * s.h + (j ? 0.7 : -0.7))))).filter(s => g.rooms.every(r => r.bld !== "tower" || gap(s, r) >= 2)));   /* (hay well off the tower: a fire at its foot) */ void rick;
+  const rick = put({ id: "yard-rick", kind: "haystack", label: worn("a thatched hay rick for the beasts", "a slumped hay rick, rotted black"), z: 6, color: "#b89a50" }, [2, 1.7].flatMap(s => near(...beast, s, s, 9)).filter(s => [[0, 0], [1, 0], [0, 1], [1, 1]].some(([i, j]) => solidAt(Math.floor(s.x + i * s.w + (i ? 0.7 : -0.7)), Math.floor(s.y + j * s.h + (j ? 0.7 : -0.7))))).filter(s => g.rooms.every(r => r.bld !== "tower" || gap(s, r) >= 2) && (!K.great || ((!muck || gap(s, muck) >= 3) && g.rooms.every(r => !["brewhouse", "bakehouse"].includes(r.bld) || gap(s, r) >= 3)))));   /* (a great tower's yard has room to keep it off the muck; hay well off the tower: a fire at its foot) */ void rick;
   put({ id: "yard-coop", kind: "coop", label: worn("a small timber hen coop", "a small, empty timber hen coop, its door hanging and its hens long gone"), z: 3.5, color: "#7a5a3a" }, against(td[0], td[1] + 5, 1.3, 1));
   for (const p of pieces.filter(p => ["cart", "coop"].includes(p.kind))) delete p.face;
   if (spotsOnly) return Object.fromEntries(pieces.map(({ id, x, y, w, h, face }) => [id, { x, y, w, h, ...(face ? { face } : {}) }]));
@@ -750,7 +762,7 @@ export function dressKeep(place, land = null, { spotsOnly = false } = {}) {
 /** A ruin's furniture indoors stands where it stood in the same keep while it was whole: the furnisher's own choices for the ruin give way to
     the kept twin's, all but what stood in the breach's fall, on the stair's stump or where the ruin has something of its own (`own`: the
     ids of the shell's pieces). What the years then rot, break or bury is the ruin pass's. */
-function asTheTwin(place, own, breach) {
+export function asTheTwin(place, own, breach) {
   const { brief } = place, g = place.floors[0], twin = keepShell({ ...brief, condition: "kept" }, { words: { id: "twin", name: "twin", kind: "twin", condition: "", brief } }).floors[0];
   const mine = g.pieces.filter(p => own.has(p.id)), [ax, ay] = breach.w > breach.h ? [0.1, 1] : [1, 0.1], fall = { x: breach.x - ax, y: breach.y - ay, w: breach.w + 2 * ax, h: breach.h + 2 * ay };   /* (and the square before it, on either side: the way in over the stones) */
   const stood = twin.pieces.filter(p => !own.has(p.id) && !p.stair && !p.spiral && p.kind !== "trapdoor" && !overlap(p, fall) && !mine.some(q => overlap(p, q, -0.02)));
@@ -763,9 +775,12 @@ function asTheTwin(place, own, breach) {
 function yardOf(brief) { const twin = keepShell({ ...brief, condition: "kept" }, { words: { id: "twin", name: "twin", kind: "twin", condition: "", brief } }); twin.brief = { ...brief, condition: "kept" }; twin.lived = true; return dressKeep(twin, null, { spotsOnly: true }); }
 
 /* what food, fire and drink come to in a place left for years, where a piece's own words would still have them fresh */
-const LEFT_WORDS = [[/dresser of pewter/, "a tall dresser, its plates gone, one shelf fallen and a few broken bowls left"], [/bread oven/, "a domed stone bread oven, cold and choked with ash"], [/salting trough/, "a long wooden salting trough, dry and white with old salt"], [/\bhams\b/, "bare iron hooks in the vault, nothing left on them"],
+const LEFT_WORDS = [[/dresser of pewter/, "a tall dresser, its plates gone, one shelf fallen and a few broken bowls left"], [/bread oven/, "a domed stone bread oven, cold and choked with ash"], [/salting trough/, "a long wooden salting trough, dry and white with old salt"], [/\bhams\b/, "bare iron hooks, nothing left on them"],
   [/shelves of cheeses/, "bare slate shelves, a broken crock on them"], [/faggots/, "a rotted heap of old faggots"], [/flour bin/, "an empty flour bin, its boards sprung"], [/sacks? of/, "slack, rotted sacks, gnawed open, their grain gone to dust"], [/cooling loaves/, "a bare rack, grey with cobwebs"], [/kneading table/, "a kneading table, bare and warped"], [/great copper/, "a great brewing copper, green with verdigris, over a dead fire pit"], [/cooling trough/, "a shallow wooden cooling trough, dry and split"],
-  [/second rack of casks/, "a second rack of casks, dry, their hoops rusted"], [/heap of hay|stack of hay/, "a heap of old hay, rotted grey and black"], [/water barrel/, "an empty water barrel, its staves sprung"]];
+  [/second rack of casks/, "a second rack of casks, dry, their hoops rusted"], [/heap of hay|stack of hay/, "a heap of old hay, rotted grey and black"], [/water barrel/, "an empty water barrel, its staves sprung"],
+  [/^a long (oak |trestle )?(table|board).* down the hall/, "a long table down the hall, bare and thick with dust"], [/^the high table/, "the high table, bare and grey with dust, its cloth rotted to rags"], [/^a long bench at the long table/, "a long bench at the long table, grey with dust"], [/stone altar/, "a small stone altar, bare, its cloth rotted away"], [/table with dice/, "a heavy guardroom table, thick with dust, a few dice left on it"], [/steward's desk/, "the steward's desk with a stool, its papers mouldered"],
+  [/writing (desk|table)/, "a writing table with a chair, thick with dust"], [/table by the fire/, "a small table by the fire, thick with dust"], [/shields and swords/, "bare wall hooks, one split shield left on them"], [/tapping bench/, "a tapping bench, thick with dust, a cracked jug on it"], [/row of barrels/, "a row of barrels on a stillage, dry, their hoops rusted"], [/barrels? of|cask of small/, "a barrel, dry, its hoops rusted"], [/salting tub/, "a salting tub, dry and white with old salt"],
+  [/cupboard with (the|a)/, "an oak cupboard, its doors hanging open, bare"], [/tapestry|painted cloth/, "a rotted hanging, half fallen from the wall"], [/garderobe: /, "a garderobe: a stone seat, its lid rotted away, over a chute through the wall"], [/window seat with a cushion/, "a bare stone window seat along the side of the recess"], [/box of firewood/, "a box of rotted firewood"], [/iron brazier/, "a rusted iron brazier, a hole burnt through its bowl"], [/embroidery frame by/, "a broken embroidery frame, its cloth rotted"]];
 /** What the years do to a keep left empty (dressKeep, before it is turned): the gate's leaves off their hinges and lying in the yard, the
     paths grown over with weeds, the stalls empty, small pieces indoors toppled. */
 function leftKeep(place, pieces, taken, fits) {
@@ -780,12 +795,12 @@ function leftKeep(place, pieces, taken, fits) {
     if (/^a cow stall/.test(p.label)) p.label = "an empty cow stall, its straw rotted black, the hay rack bare";
     if (p.id === "byre-pegs") p.label = "pegs with a cracked yoke and a rusted fork";
     if (p.kind === "pallet") p.label = p.label.replace(/ with .*$/, "").replace(/'s straw pallet/, "'s old straw pallet") + ", burst and rotted";
-    if (p.surface && /kale|onion|loaf|loaves|dough|hen,|flour|pewter/.test(p.surface)) p.surface = "dust, a cracked bowl and mouse droppings";
+    if (p.surface && /kale|onion|loaf|loaves|dough|hen,|flour|pewter|trencher|silver|jug|dice|letters|ledger|wools/.test(p.surface)) p.surface = "dust, a cracked bowl and mouse droppings";
     for (const [re, w] of LEFT_WORDS) if (re.test(p.label)) p.label = w;
-    if (p.kind === "cauldron") p.lit = false;
+    if (["cauldron", "brazier"].includes(p.kind)) p.lit = false;
     if (/^hall-rushes$/.test(p.id)) p.label = "old rushes on the floor, rotted grey and trodden to chaff";
     if (p.kind === "haystack") p.color = "#6b5a36"; if (p.kind === "hay") p.color = "#7a6a42"; if (p.kind === "woodpile") p.color = "#5c4a36"; if (p.kind === "muck") p.color = "#4e4a30";
-    if (p.id === "tower-stair-up" || p.id === "tower-stair-down") p.label += ", its treads grey and rotten but holding";
+    if (p.id === "tower-stair-up" || p.id === "tower-stair-down") p.label += place.keep.great ? ", moss and blown leaves on its treads" : ", its treads grey and rotten but holding";
     if (["chair", "stool", "bucket", "tablebench"].includes(p.kind) && (rand() < 0.6 || down < 2)) { down++; p.toppled = true; p.label = `${p.label.replace(/,.*$/, "")}, toppled on its side`; }
   }
   const doorsteps = g.openings.filter(o => ["door", "gap"].includes(o.kind) && o.pair !== "yard-gate").map(o => { const v = o.a[0] === o.b[0], x = Math.min(o.a[0], o.b[0]), y = Math.min(o.a[1], o.b[1]); return v ? { x: x - 3, y, w: 6, h: Math.abs(o.b[1] - o.a[1]) } : { x, y: y - 3, w: Math.abs(o.b[0] - o.a[0]), h: 6 }; });

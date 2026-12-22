@@ -59,7 +59,8 @@ export function framesOf(place, floor) {
   if (place.castle && (floor.elev ?? 0) === 0 && !place.brief?.frames) return [];
   /* (the curtain wall's rooms belong to no building: painted with the ground, never framed) */
   const Rs = [...new Set(floor.rooms.map(r => r.bld))].filter(b => b != null).map(b => {
-    const rs = floor.rooms.filter(r => r.bld === b);
+    /* (a great tower's forebuilding is lower than the tower: its lean-to roof is in the picture of the floors above it) */
+    const rs = [...floor.rooms.filter(r => r.bld === b), ...(place.keep?.great && out === "below" ? (floor.roofs ?? []).filter(r => r.bld === b) : [])];
     const x0 = Math.max(0, Math.min(...rs.map(r => r.x)) - m), y0 = Math.max(0, Math.min(...rs.map(r => r.y)) - m);
     const x1 = Math.min(place.cols, Math.max(...rs.map(r => r.x + r.w)) + m), y1 = Math.min(place.rows, Math.max(...rs.map(r => r.y + r.h)) + m);
     return { x: Math.floor(x0), y: Math.floor(y0), w: Math.ceil(x1) - Math.floor(x0), h: Math.ceil(y1) - Math.floor(y0), m, bld: b };

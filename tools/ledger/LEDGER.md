@@ -2,23 +2,23 @@
 
 Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow is in README.md.
 
-496 findings, 46 rules (22 checked by the critic, 12 by a unit test, 12 by eye), 0 exceptions.
+518 findings, 46 rules (22 checked by the critic, 12 by a unit test, 12 by eye), 0 exceptions.
 
 ## Kinds of mistake
 
 | Kind | Findings | Principle |
 |---|---|---|
-| K1 | 26 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
-| K2 | 38 | Light and warmth: every room people use has a window where it has outside wall, a light at night, and a fire where its rank expects one; windows never touch, sit along a flight, or all share one wall. |
+| K1 | 27 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
+| K2 | 40 | Light and warmth: every room people use has a window where it has outside wall, a light at night, and a fire where its rank expects one; windows never touch, sit along a flight, or all share one wall. |
 | K3 | 38 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
-| K4 | 13 | Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts. |
-| K5 | 65 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
-| K6 | 9 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
-| K7 | 63 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
-| K8 | 50 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
+| K4 | 15 | Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts. |
+| K5 | 69 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
+| K6 | 10 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
+| K7 | 64 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
+| K8 | 54 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
 | K9 | 21 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
-| K10 | 141 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
-| K11 | 32 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
+| K10 | 147 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
+| K11 | 33 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
 
 ## Rules
 
@@ -270,3 +270,10 @@ Per case its latest line and the one before it, so a change shows (tools/ledger/
 - R51-8 (K3, accepted): Keep, painted: the lord's bed is 11 by 9 feet and the pallets 9 feet long.
 - R51-9 (K10, deferred): Keep, painted roof: a four-storey tower casts no more shadow on the yard than the yard wall.
 - R51-10 (K4, accepted): Keep, painted: the garderobes don't stand one over another, and one opens off the hall's high end.
+- R52-11 (K10, deferred): Great tower: rubble fans lie even along the whole broken yard wall.
+- R53-1 (K10, not-a-fault): Great tower: the ruin's yard wall is whole in the tower's own picture and broken in the yard's.
+- R53-3 (K10, not-a-fault): Great tower: the entry stair is missing from the tower's own pictures.
+- R53-8 (K4, accepted): Great tower: the humble tower has no oven.
+- R53-9 (K10, deferred): Great tower: the ruin's breach has straight sides.
+- R53-10 (K6, not-a-fault): Great tower: the yett stands at the inner end of the entrance passage.
+- R53-11 (K8, accepted): Great tower: the chapel's altar isn't on the east wall.

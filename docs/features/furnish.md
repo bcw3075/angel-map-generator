@@ -79,6 +79,9 @@ The five kinds' purposes: **stable** (stalls, hay and a carriage or cart down th
 ## How it works, 0.10.0
 - A keep's planned pieces and a ruin's wrecks are furnished here with labels that say the shape as well as the name ("a heap of hay for the horses", "a great copper pan ... set in a square brick furnace"): the painter paints the shape it sees and the noun it reads.
 
+## How it works, 0.11.0
+- The great tower's own rooms are recipes whose names begin with `gt` (store, cellar, barracks, guard hall, solar, bower, chapel and the rest); its shell places the fires, tables and beds by the ids in them.
+
 ## Checks
 - (fu-1) {unit} Each of the three shells furnished with layout numbers 1 to 12: no problems, nothing missed or left out, every room crossable to every door and piece, every room's whole list there, every light on its fixture, unique ids, every kind in the catalogue; the same number gives the same layout.
 - (fu-2) {unit} Pieces sit where their room keeps them, over six layout numbers: the forge has its chimney, the anvil is a step from the forge, the bellows at the forge; the shop counter faces the front door with shelves behind it; the bedside table is beside the bed.
