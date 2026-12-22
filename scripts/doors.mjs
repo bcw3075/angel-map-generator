@@ -52,10 +52,14 @@ export function drawDoor(g, rgb, seed = 7) {
 }
 
 /** On the GM page that kept a painting (`afterPaint`): draws the door picture from that painting's colours, uploads it, and sets it on
-    every door wall of the floor. `canvas` is the kept painting cropped to the map (check.mjs `loadCropped`). Returns the picture's path
+    every door leaf of the floor (never on a portcullis or a yett). `canvas` is the kept painting cropped to the map (check.mjs `loadCropped`). Returns the picture's path
     and the colour, or null when the floor has no doors. A failure is the caller's to report: the doors keep the picture they had. */
 export async function paintedDoors(scene, floorId, canvas, seq) {
-  const walls = scene.walls.filter(w => w.door && w.flags?.[ID]?.gen === floorId);
+  /* 0.11.1 (bug check 3): the leaves only. A portcullis or a yett is a door wall Foundry draws no leaf for (place.mjs), and was given a
+     wooden one; a scene painted before loses it when its floor is painted again */
+  const ours = scene.walls.filter(w => w.door && w.flags?.[ID]?.gen === floorId), leaf = w => (w.flags[ID].part ?? "door") === "door", walls = ours.filter(leaf);
+  const bare = ours.filter(w => !leaf(w) && w.animation?.texture).map(w => ({ _id: w.id, animation: null }));
+  if (bare.length) await scene.updateEmbeddedDocuments("Wall", bare);
   if (!walls.length) return null;
   const d = scene.dimensions, fx = canvas.width / d.sceneWidth, fy = canvas.height / d.sceneHeight;
   const px = canvas.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, canvas.width, canvas.height).data;
