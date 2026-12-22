@@ -4,7 +4,7 @@ import { ID, FLAG } from "./ids.mjs";
 import { testSmithy, problems, paintPrompt, PROMPT_MAX, forPainter } from "./place.mjs";
 import { framesOf, framed, paintCount } from "./frame.mjs";
 import { furnish, furnishProblems, smithyShell, houseShell, shopShell } from "./furnish.mjs";
-import { buildPlace, requestPaint } from "./writer.mjs";
+import { buildPlace, requestPaint, askUnfinished } from "./writer.mjs";
 import { placeFromBrief, shellFromBrief, footprintOf, briefProblems, normalBrief, BUILDINGS as KINDS, SIZES, MEANS, CONDITIONS } from "./brief.mjs";
 import { ENTRANCES } from "./crypt.mjs";
 import { track, trackAll, forget, local } from "./progress.mjs";
@@ -19,7 +19,7 @@ import { registerClock, syncClock, syncAll, calendarNow, momentFor } from "./lig
 import { lightNow } from "./clock.mjs";
 import { STANDS, surveySheet, pickSpot, landAt, standWords } from "./stand.mjs";
 import { landProblems } from "./yard.mjs";
-import { registerDescribe, describe, describeSystem, readAnswer, pending as describePending, answer as describeAnswer, TEXT_MAX } from "./describe.mjs";
+import { registerDescribe, describe, describeSystem, readAnswer, pending as describePending, answer as describeAnswer, clearStaleAsk, GATES, TEXT_MAX } from "./describe.mjs";
 
 const OWN_GROUP = "angelMapGenerator";
 /** The world's way of holding a fix to its area (`paintFix`), read at a chain's start (mask.mjs `worldWay`). */
@@ -119,7 +119,7 @@ async function buildDialog() {
       <label style="${row}">A crypt's way in <select name="entrance">${opt(ENTRANCES, L.entrance ?? "house")}</select></label>
       <label style="${row}">A mill's power <select name="power">${opt({ water: "A water wheel in a millrace", wind: "Wind (sails above the roof)" }, L.power ?? "water")}</select></label>
       <label style="${row}">A temple's or a castle chapel's faith <select name="faith"><option value="">None named</option>${faiths().map(f => `<option value="${foundry.utils.escapeHTML(f.id)}"${f.id === L.faith ? " selected" : ""}>${foundry.utils.escapeHTML(f.name)}</option>`).join("")}</select>${faiths().length ? "" : ` <span style="opacity:.7">(no faiths loaded yet)</span>`}</label>
-      <label style="${row}">A castle's gate <select name="gate">${opt({ shut: "Shut (portcullis up)", open: "Open (leaves open, portcullis up)", barred: "Barred (leaves and portcullis shut and locked)" }, L.gate ?? "shut")}</select></label>
+      <label style="${row}">A castle's gate <select name="gate">${opt(GATES, L.gate ?? "shut")}</select></label>
       <label style="${row}"><input type="checkbox" name="onepicture"${L.onepicture ? " checked" : ""}> A small fort: paint each floor as one picture (else building by building)</label>
       <label style="${row}">Upper floors <select name="upper">${opt({ 0: "None", 1: "One upper floor", 2: "Two upper floors" }, String(L.upper ?? 0))}</select>
         <input type="checkbox" name="cellar"${L.cellar ? " checked" : ""}> A cellar</label>
@@ -132,7 +132,7 @@ async function buildDialog() {
       <p style="opacity:.7;margin:.3em 0">PC painter: ${foundry.utils.escapeHTML(draftWords(seen))}. A draft is for test runs only: painted free, never repainted, never a final.</p>
       <p data-amg-draftnote style="margin:.3em 0;${mode === "draft" && seen.state !== "ready" ? "" : "display:none"}">${foundry.utils.escapeHTML(draftNote(seen))}</p>
       <label style="${row}"><input type="checkbox" name="fresh"> Paint fresh (don't reuse stored paintings)</label>
-      <p style="opacity:.7;margin:.3em 0">Size, means, condition and floors don't change the fixed test buildings. A ruin has no upper floors (they fell in); a crypt has none and no cellar. An inn and a manor have at least one upper floor, a mill at least one, a guard tower always two (its top an open roof); a temple, tower and mill have no cellar.</p>`,
+      <p style="opacity:.7;margin:.3em 0">Size, means, condition and floors don't change the fixed test buildings. A ruin has no upper floors (they fell in); a crypt has none and no cellar. An inn and a manor have at least one upper floor, a mill at least one, a guard tower always two (its top an open roof); a temple, tower and mill have no cellar. A castle and a keep have their own floors, whatever is picked here. A large keep is built as the small tower house for now. A small smithy has hardly ever room for two upper floors.</p>`,
     ok: { label: "Build" }, rejectClose: false, render: (event, dialog) => { wireDescribe(dialog.element); wireDraft(dialog.element, seen); } });
   if (!data) return;
   /* 0.9.0 (cheaper painting): the painter picked here is the world's setting from now on; "fresh" is never remembered (a paid surprise otherwise) */
@@ -152,7 +152,14 @@ async function buildDialog() {
       ...(faith ? { faith: faith.id, faithName: faith.name, faithLook: faith.look } : {}) });
     /* 0.7.0: say when the brief changed a choice that didn't fit (a crypt's state on a house, a ruin's upper floors) */
     if (brief.condition !== data.condition) ui.notifications.info(`"${CONDITIONS[data.condition]?.label}" doesn't fit a ${KINDS[brief.kind].label.toLowerCase()}: built as "${CONDITIONS[brief.condition].label}".`);
-    if (brief.upper !== upper || brief.cellar !== cellar) ui.notifications.info(KINDS[brief.kind].crypt ? "A crypt has no upper floors or cellar: built without them."
+    /* 0.11.1 (bug check 4, places 12): a castle's and a keep's levels are their own (four or five): counted as upper floors they were told wrong.
+       (5): and a large keep is the small one for now */
+    const K = KINDS[brief.kind], ownFloors = !CONDITIONS[brief.condition].ruin && (K.castle || K.keep);
+    if (K.keep && brief.size === "large") ui.notifications.info("There is no large keep yet: it is built as the small tower house for now. Medium is the bigger one, the great tower.");
+    /* (places 12: another layout number never helps here; a grand one fits now and then) */
+    if (brief.kind === "smithy" && brief.size === "small" && brief.upper === 2 && brief.means !== "grand") throw new Error("A small smithy has no room for two upper floors: pick one upper floor, or a bigger size.");
+    if (ownFloors) { if (upper || cellar) ui.notifications.info(`A ${K.castle ? "castle" : "keep"} has its own floors: the Upper floors and Cellar choices don't change it.`); }
+    else if (brief.upper !== upper || brief.cellar !== cellar) ui.notifications.info(KINDS[brief.kind].crypt ? "A crypt has no upper floors or cellar: built without them."
       : CONDITIONS[brief.condition].ruin ? `A ruin's upper floors fell in: built without them${cellar && !brief.cellar ? ", and with no cellar" : ""}.`
       : `${/^[aeiou]/i.test(KINDS[brief.kind].label) ? "An" : "A"} ${KINDS[brief.kind].label.replace(/ \(.*\)$/, "").toLowerCase()} is built with ${["no upper floor", "one upper floor", "two upper floors"][brief.upper]}${brief.cellar ? " and a cellar" : cellar ? " and no cellar" : ""}.`);
     if (data.onepicture && brief.kind === "castle" && brief.frames) ui.notifications.info("A medium or large castle is painted building by building: its whole ground is too much for one picture.");   /* castles part 2 (slice B) */
@@ -185,7 +192,8 @@ async function buildDialog() {
   /* the panel shows the build until the paint ask takes over (progress.mjs) */
   const end = local(what, "Building the 3D model and its photograph, then uploading it");
   let r; try { r = await buildPlace(place, { paint: !!data.paint, size, fresh, practice, draft }); end(); } catch (e) { end(e); throw e; }
-  ui.notifications.info(`Built "${r.name}": ${r.floors.length > 1 ? `${r.floors.length} floors, ${r.regions} ${r.regions === 1 ? "flight" : "flights"} of stairs, ` : ""}${r.walls} walls (${r.furniture?.walls ?? 0} of them round furniture), ${r.lights} lights${r.furniture?.slowSquares ? `, ${r.furniture.slowSquares} squares of furniture to climb over` : ""}.${data.paint ? " The painting is on its way: the panel at the top shows each step until it is done." : ""}`);
+  if (r.paintError) ui.notifications.warn(`"${r.name}" is built, but its painting couldn't be asked: ${r.paintError} The scene shows its photographs; nothing was painted.`, { permanent: true });   /* 0.11.1 (bug check 8) */
+  ui.notifications.info(`Built "${r.name}": ${r.floors.length > 1 ? `${r.floors.length} floors, ${r.regions} ${r.regions === 1 ? "flight" : "flights"} of stairs, ` : ""}${r.walls} walls (${r.furniture?.walls ?? 0} of them round furniture), ${r.lights} lights${r.furniture?.slowSquares ? `, ${r.furniture.slowSquares} squares of furniture to climb over` : ""}.${data.paint && !r.paintError ? " The painting is on its way: the panel at the top shows each step until it is done." : ""}`);
 }
 
 /* the dialog's "Fill the form from my words": the reading fills only the choices it read; what the words asked that the form can't do is said */
@@ -202,8 +210,8 @@ function wireDescribe(el) {
       if (r.error) return say(r.error, true);
       for (const [f, v] of Object.entries(r.values)) { const sel = el.querySelector(`select[name=${f}]`); if (sel) sel.value = String(v); }
       const box = el.querySelector("input[name=cellar]"); if (box && typeof r.values.cellar === "boolean") box.checked = r.values.cellar;
-      const v = r.values, floorsW = [v.upper === 1 ? "one upper floor" : v.upper === 2 ? "two upper floors" : v.upper === 0 ? "no upper floor" : "", v.cellar === true ? "a cellar" : v.cellar === false ? "no cellar" : ""].filter(Boolean).join(" and ");
-      const parts = [`Filled in: ${[KINDS[v.kind]?.label, SIZES[v.size], MEANS[v.means]?.label, CONDITIONS[v.condition]?.label, v.entrance ? ENTRANCES[v.entrance] : "", floorsW].filter(Boolean).join(", ")}.`];
+      const v = r.values, own = KINDS[v.kind]?.castle || KINDS[v.kind]?.keep, floorsW = own ? "its own floors" : [v.upper === 1 ? "one upper floor" : v.upper === 2 ? "two upper floors" : v.upper === 0 ? "no upper floor" : "", v.cellar === true ? "a cellar" : v.cellar === false ? "no cellar" : ""].filter(Boolean).join(" and ");
+      const parts = [`Filled in: ${[KINDS[v.kind]?.label, SIZES[v.size], MEANS[v.means]?.label, CONDITIONS[v.condition]?.label, v.entrance ? ENTRANCES[v.entrance] : "", v.power ? `${v.power} power` : "", v.gate ? `the gate: ${GATES[v.gate].toLowerCase()}` : "", floorsW].filter(Boolean).join(", ")}.`];
       if (r.unread.length) parts.push(`Not read, so left as it was: ${r.unread.join(", ")}.`);
       if (r.notes) parts.push(r.notes);
       say(parts.join(" "));
@@ -216,6 +224,12 @@ Hooks.on("updateScene", (scene, changed) => {
   if (changed?.flags?.[ID]?.paint) { try { track(scene, { seen: true }); } catch (e) { console.warn(`${ID} | progress panel`, e); } }
   noticePaint(scene, changed);
 });
+/* 0.11.1 (u-47): a token moved by a script (a module's or a macro's teleport) fails with "testPoint" on a region nobody has looked at on this
+   page: Foundry tests its private polygon tree, which only the public getter makes. Every user's page looks at each region once */
+Hooks.on("canvasReady", () => {
+  const s = canvas.scene; if (!s?.getFlag(ID, FLAG)?.model) return;
+  for (const r of s.regions.contents) { try { void r.polygonTree; } catch (e) { console.warn(`${ID} | region ${r.name}`, e); } }
+});
 Hooks.on("deleteScene", scene => { forget(scene.id); });
 
 Hooks.once("ready", () => {
@@ -225,6 +239,8 @@ Hooks.once("ready", () => {
   /* work still running when this page loads shows on the panel */
   try { trackAll(); } catch (e) { console.warn(`${ID} | progress panel`, e); }
   if (game.user.isGM) checkLeftovers().catch(e => console.warn(`${ID} | checking leftovers`, e));
+  askUnfinished().catch(e => { ui.notifications.error(e.message); });
+  clearStaleAsk().catch(e => console.warn(`${ID} | an old describe ask`, e));
   game.modules.get(ID).api = {
     version: game.modules.get(ID).version,
     testPlace: testSmithy, problems, paintPrompt,

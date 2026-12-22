@@ -46,11 +46,20 @@ The Build dialog offers the farm. Its warning that a piece list is too long for 
 The dialog offers the five new kinds, a row **A mill's power** (water or wind, shown for a mill) and a row **A temple's faith** (shown for a temple), read from the world setting `faiths` (an array of `{ id, name, look }`, not in Configure Settings; filled from Rhea's faith pages, never stored in this repo; names escaped in the dialog). The brief carries the faith's id, name and look. A notification says when a kind changes the floors asked for (a tower always has three, a temple one); a warning says when a temple's faith is no longer in the list. The last brief keeps power and faith.
 - 0.10.0: "Keep" is a building kind in the dialog; the API gains `footprintOf(brief)`, the squares a brief's map will take, which "Pick a spot" asks for before it builds.
 
+## How it works, 0.11.1
+- 0.11.1: the dialog tells the truth about floors: a castle and a keep "have their own floors", whatever was picked (said only when something was); a large keep is built as the small tower house for now, said in the form and again at the build; a small smithy with two upper floors (never found to fit, except now and then a grand one) is refused with "pick one upper floor, or a bigger size" instead of "another layout number".
+- 0.11.1: when a scene of this module is drawn (`canvasReady`), every user's page reads each region's `polygonTree` once. Foundry's own move of a token by a script (a teleport) fails with "testPoint" on a region nobody has looked at on that page.
+- `ready` also asks about half-made scenes (writer.md) and closes an old "Describe it" ask (describe.md).
+
 ## Checks
 - (md-1) {live} The module loads in PF2 Test with no console error on the bridge's page, Angel's and Test Player's; `api` is there; the setting shows in Configure Settings.
 - (md-2) {live} The house button shows in the "Lythara Maps" group with Survey Sheet on, and only for GMs (Test Player sees no button).
 - (md-3) {unit} Hook handlers have block bodies; every script parses.
 - (md-4) {live} With the bridge's hourly limit reached, Angel's page offers "Allow 30 more this hour"; pressing it writes the grant, the ask goes again and is painted; "Not now" leaves the failure as it is.
+- (md-5) {unit} The build's notices: a keep's and a castle's own floors, the large keep, the guard tower's two upper floors, a ruined keep, the small smithy.
+- (md-6) {unit} Each region of a built scene is read once when it is drawn, on a player's page too; a broken one stops none; other scenes are left alone.
+- (md-7) {unit} Every choice of the dialog changes the place of each kind it is for.
+- (md-8) {live} {player} On a freshly loaded page with a built keep showing, a script's `token.update` with `teleport: true` to another level works with no "testPoint" error, on the GM's page and on Test Player's.
 
 ## Traps
 
