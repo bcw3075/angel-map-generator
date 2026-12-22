@@ -66,6 +66,7 @@ On a site's upper floor `joinFrame` keeps only the building (or roof) and half a
 
 ## How it works, 0.10.0
 - `joinFrame` takes `floor` (the whole level, not the frame's view): in a keep it asks frame.mjs `keepOff` which squares belong to other buildings and cuts them hard out of the frame's painting, after the soft masks; the soft cuts round yard pieces stop at the building's own wall. Its masks and frame.mjs `layAlpha` must say the same thing: change both, or neither (kp-51 and kp-53 read `layAlpha`). Other kinds' joins are unchanged.
+- To see a change to the join on a painted place without paying (0.10.0): on the building GM's test page add a hook before the scene is updated (Foundry's own) that returns false for any `paint` ask that isn't `from: "store"` or practice, then build the same brief from the button in paid mode. 44 of 45 asks came from the store; the last, a stair's touch-up cut from the joined picture, was refused.
 
 ## Checks
 - (pa-8) {live} A castle built with Paint ticked (paid or practice): the roof sheet asked once (or taken from the store), the progress card and the tally name it, and every roof on the first storey and the walk laid from it at the level's scale with no grass on a roof, the eaves on the model's walls, a ridge along each roof's longer side; a second castle of the same means and condition takes the sheet from the store.
