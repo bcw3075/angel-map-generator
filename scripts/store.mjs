@@ -126,6 +126,58 @@ export const STALE_MS = 15 * 60e3, BATCH_STALE_MS = 45 * 60e3, DRAFT_STALE_PAD =
 export const staleAfter = (p, { known = true } = {}) => (p?.draftMode && !p?.practice ? (!known ? STALE_MS : Math.max(BATCH_STALE_MS, +p.draftWaitS > 0 ? (+p.draftWaitS + DRAFT_STALE_PAD) * 1e3 : 0))
   : p?.batch && !p?.mask ? BATCH_STALE_MS : STALE_MS);   /* 0.9.0 (slice C): the bridge never batches a masked ask */
 
+/** 0.9.1 (the draft painter): whether a bridge that paints drafts has ever said how the PC's painter stands (the world's `draftSeen`). */
+export const draftKnown = () => DRAFT_STATES.includes(draftSeenNow().state);
+/** Whether an ask is past answering: older than its wait (`staleAfter`: 15 minutes, 45 for a batch ask or a draft, 15 for a draft no
+    draft-painting bridge has spoken for) on the server's clock, or from an earlier launch of the world (the server's clock restarts with
+    each launch). (0.11.1: here from paint.mjs, so every kind of ask reads the one test.) */
+export function stale(p) {
+  return pastLaunch(p) || game.time.serverTime - p.at > staleAfter(p, { known: !p.draftMode || draftKnown() }) || p.at > game.time.serverTime + 60000;
+}
+/** 0.11.1 (bug check 6): whether an ask was made before the world was last started: no painter failed it, its waiting ended with the launch. */
+export const pastLaunch = p => (p?.launch ?? null) !== (game.world.lastPlayed ?? null);
+/** 0.11.1 (MG-12): whether an answer came back within the hour, so a repaint may still be paid for: on the server's clock and in this launch
+    alone. `done` is the answering page's own clock, another computer's: two hours behind, it stopped every repaint. */
+export const freshAnswer = p => { const age = game.time.serverTime - (p?.doneAt ?? -Infinity); return !pastLaunch(p) && age >= 0 && age < 3600e3; };
+
+/* ---------- 0.11.1 (bug check 8, 9; MG-9): one ask at a time on a scene, and one page that carries it on ---------- */
+/** This page's own name. An ask carries it (`page`) beside its GM (`by`): the same GM signed in on two pages had both check a painting and
+    both pay for its repaint. Another page of that GM's takes an ask over only when it loads (paint.mjs `resume`). */
+export const PAGE = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+/** Whether an ask is this page's to carry on (one from before 0.11.1 names no page: its GM's). */
+export const mine = p => !!p && p.by === game.user.id && (p.page == null || p.page === PAGE);
+/** Whether `p` is still the scene's ask and still this page's: tested before every write that follows an await, so nothing of an old ask is
+    written onto the one that replaced it. */
+export const still = (scene, p) => { const now = scene.getFlag(ID, "paint"); return now?.seq === p.seq && mine(now); };
+/** How long a painting that came back may take to be checked, joined or laid before its page is taken to be away. */
+export const WORK_MS = 10 * 60e3;
+/** Why nobody may ask for another picture on a scene now, in words, or null: an ask still waiting, a refused one waiting for the hour, or a
+    painting that came back and is still being checked or laid. A flight's own unlaid sheet doesn't stop that flight (`flight`). */
+export function busyWith(p, st = null, flight = null) {
+  if (!p) return null;
+  const wait = "That scene is still being painted; wait for it to finish.", age = game.time.serverTime - (p.doneAt ?? p.at ?? 0), now = !pastLaunch(p) && age < WORK_MS;
+  if (p.state === "waiting") return stale(p) ? null : wait;
+  if (p.bench) return null;   /* a benchmark's sample is never laid: it holds nothing up */
+  if (p.state === "failed") return p.limit === "hour" && !p.stopped && now ? "That scene waits for the bridge's hourly painting limit and goes on by itself; wait for it, or allow more paintings this hour." : null;
+  if (p.state !== "done") return null;
+  if (p.stairs) return !p.placed && p.stairs !== flight && (flight || now) ? wait : null;
+  const work = p.part === "surround" ? !st?.floors?.[p.floor]?.frame?.surround : p.part === "roofsheet" ? st?.sheets?.[p.sheet]?.painted !== p.path : p.round != null && !p.check;
+  return work && now ? wait : null;
+}
+const gone = () => Object.assign(new Error("Another ask has taken that scene."), { gone: true });
+/** Throws unless an ask may be made now: one that follows another (`link.from`, that ask's seq) only while that one is still the scene's, with
+    `gone` on the error when it isn't (nothing to tell anyone: whoever took the scene goes on); any other only when the scene isn't busy. */
+export function mayAsk(scene, link = null, flight = null) {
+  const p = scene.getFlag(ID, "paint");
+  if (link?.from != null) { if (!p || p.seq !== link.from || !mine(p)) throw gone(); return; }
+  const why = busyWith(p, scene.getFlag(ID, FLAG), flight); if (why) throw new Error(why);
+}
+const following = new Set();   /* the asks this page has already followed with another: one ask is followed once, whoever calls */
+/** 0.11.1 (bug check 7): what is kept of asks the bridge may still be painting when another takes their place, so a painting that comes back
+    late is stored and counted, not paid for again: the last three. */
+const lateOf = p => { const l = Array.isArray(p?.was) ? p.was : []; if (!p?.seq || p.bench || p.draftMode || !forBridge(p) || !(p.state === "waiting" || p.expired)) return l;
+  return [...l, Object.fromEntries(["seq", "key", "floor", "part", "stairs", "attempt", "round", "size", "aspect", "src", "page", "by"].filter(k => p[k] != null).map(k => [k, p[k]]))].slice(-3); };
+
 /** Whether the bridge may be handed an ask: one answered from the store, or a practice one, is never the bridge's (both are answered on
     the asking page at once). */
 export const forBridge = p => !!p && p.from !== "store" && !p.practice;
@@ -133,7 +185,10 @@ export const forBridge = p => !!p && p.from !== "store" && !p.practice;
 /** Writes an ask on the scene's paint flag the one way both kinds of ask use (writer.mjs `requestPaint`, stairs.mjs `requestStairs`):
     adds its mode and its store key, then answers it at once from the store, or in practice mode with its own photograph; otherwise the
     bridge takes it. A store that fails never holds a painting up: the ask goes to the bridge as before. Returns the ask's seq. */
-export async function sendAsk(scene, ask, { fresh = false, sample = 1, practice = null, draft = null, batch = false, bench = null, way = "plain", model = null } = {}) {
+export async function sendAsk(scene, ask, { fresh = false, sample = 1, practice = null, draft = null, batch = false, bench = null, way = "plain", model = null, link = null } = {}) {
+  /* 0.11.1: `link` ({ from, also, mark }): the ask this one follows (`mayAsk`), what else of the scene changes with it in the same write (the
+     queue without this floor: a page closed between two writes asked the floor twice, or never), and marks for the ask itself */
+  mayAsk(scene, link, ask.stairs ?? null);
   checkWay(way ?? "plain");   /* review C11 */
   /* the mode is read from the setting only for the first ask of a chain; every later one is handed it (modeOf) */
   const setting = practice == null ? game.settings.get(ID, "paintMode") : null, prac = practice ?? setting === "practice";
@@ -173,7 +228,14 @@ export async function sendAsk(scene, ask, { fresh = false, sample = 1, practice 
   /* the mask the bridge sends with the picture: made only when the bridge will paint it (no store hit, not practice); exactly the sent
      picture's size (the rectangles were measured on it) */
   else if (masked && !prac && !drf) ask.mask = await uploadMask(scene, `${scene.id}-mask-${ask.seq}.png`, maskCanvas(ask.contain.w, ask.contain.h, ask.contain.rects));
-  await scene.update({ [`flags.${ID}.paint`]: foundry.data.operators.ForcedReplacement.create(ask) });
+  /* 0.11.1: asked again here: the store and the mask were waited for, and the scene may have been taken meanwhile */
+  mayAsk(scene, link, ask.stairs ?? null);
+  const before = scene.getFlag(ID, "paint"), step = link?.from != null ? `${scene.id}|${link.from}` : null, was = lateOf(before);
+  if (step) { if (following.has(step)) throw gone(); following.add(step); }
+  if (before?.seq >= ask.seq) ask.seq = before.seq + 1;   /* every ask its own number, also two in one millisecond */
+  Object.assign(ask, { page: PAGE, ...(was.length ? { was } : {}), ...(link?.mark ?? {}) });
+  try { await scene.update({ [`flags.${ID}.paint`]: foundry.data.operators.ForcedReplacement.create(ask), ...(link?.also ?? {}) }); }
+  catch (e) { if (step) following.delete(step); throw e; }
   /* answered on the next turn, after the caller's own next write (paintNext takes the floor off the queue, the repaint writes the floor's
      picture), so the answer's notice can't run ahead of them; two separate updates, so noticePaint sees "waiting" and then "done" */
   if (hit || prac) setTimeout(() => { selfAnswer(scene, ask, hit); }, 0);
@@ -243,7 +305,7 @@ export async function selfAnswer(scene, ask, hit = null) {
     the bridge is never handed such an ask, so nobody else would. A stored painting gone since then is answered failed. */
 export async function answerLeftover(scene) {
   const p = scene.getFlag(ID, "paint");
-  if (p?.state !== "waiting" || forBridge(p) || p.by !== game.user.id) return false;
+  if (p?.state !== "waiting" || forBridge(p) || !mine(p)) return false;
   const hit = p.from === "store" ? await storeGet(p.key, storeKind(p)) : null;
   if (p.from === "store" && !hit) { const paint = await import("./paint.mjs"); await paint.answer(scene.id, p.seq, { failed: "The stored painting is gone; ask for this painting again." }); return true; }
   await selfAnswer(scene, p, hit); return true;
@@ -324,7 +386,10 @@ export function recordDone(scene, p) {
   const k = `${scene.id}|${p.seq}`; if (counted.has(k)) return; counted.add(k);
   /* the tally lives inside the place flag, written by a dotted path, so nothing else of the place is touched */
   const was = tallies.get(scene.id) ?? Promise.resolve();
-  const next = was.then(() => scene.update({ [`flags.${ID}.${FLAG}.tally`]: tallyAdd(scene.getFlag(ID, FLAG)?.tally, p) })).catch(e => console.warn(`${ID} | the scene's tally`, e));
+  /* 0.11.1: and that it is counted (`counted`, its seq), in the same write, so a page that loads later counts and stores one that came back
+     while away, once (paint.mjs `resume`) */
+  const next = was.then(() => { const now = scene.getFlag(ID, "paint"), at = now?.seq === p.seq ? "paint" : now?.late?.seq === p.seq ? "paint.late" : null;
+    return scene.update({ [`flags.${ID}.${FLAG}.tally`]: tallyAdd(scene.getFlag(ID, FLAG)?.tally, p), ...(at ? { [`flags.${ID}.${at}.counted`]: p.seq } : {}) }); }).catch(e => console.warn(`${ID} | the scene's tally`, e));
   tallies.set(scene.id, next);
   if (!p.reused && !p.practice && !freeDraft(p)) statsChain = statsChain.then(() => game.settings.set(ID, "paintStats", statsAdd(game.settings.get(ID, "paintStats"), p))).catch(e => console.warn(`${ID} | the painting counts`, e));
   if (p.key && p.path && !p.reused && draftStorable(p)) { const put = storePut(entryOf(p)).catch(e => console.warn(`${ID} | keeping the painting in the store`, e)); puts.add(put); put.finally(() => puts.delete(put)); }

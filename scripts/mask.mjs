@@ -8,6 +8,7 @@
      bridge sends picture, mask and prompt and never batches it. The answer is still contained (Google only "strongly preserves" the rest).
    The rectangles come from the model alone (the check's spots, a flight's placeholders), never from the painting: the same step every time.
    The geometry and the pixel maths are pure (unit-tested in plain Node); the canvas and upload parts run on the asking GM's page. */
+import { mine } from "./store.mjs";
 import { ID } from "./ids.mjs";
 import { standing } from "./place.mjs";
 import { placeholder } from "./stairs.mjs";
@@ -154,7 +155,7 @@ export function contain(sentImg, answerImg, rects, { feather = SHEET_FEATHER } =
 const containing = new Set();
 export async function containAnswer(scene) {
   const p = scene.getFlag(ID, "paint"), k = `${scene.id}|${p?.seq}`;
-  if (p?.state !== "done" || !p.contain || p.contained || p.by !== game.user.id || containing.has(k)) return false;
+  if (p?.state !== "done" || !p.contain || p.contained || !mine(p) || containing.has(k)) return false;
   containing.add(k);
   try {
     let up;

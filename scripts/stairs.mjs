@@ -11,10 +11,10 @@
    - the two painted close-ups go back on exactly the squares they came from, with soft edges, and each level shows the new picture.
    The geometry here is pure (unit-tested); the canvas work runs on the asking GM's page. */
 import { ID, FLAG } from "./ids.mjs";
-import { upload, levelOf } from "./writer.mjs";
+import { upload, levelOf, levelGone } from "./writer.mjs";
 import { SQ_FT, WALL_T } from "./place.mjs";
 import { stairSetting } from "./lived.mjs";
-import { sendAsk, modeOf, staleAfter } from "./store.mjs";
+import { sendAsk, modeOf, mayAsk, mine, still as stillOurs, freshAnswer } from "./store.mjs";
 import { rectsOfSheet, SHEET_FEATHER } from "./mask.mjs";
 
 /** The sheet sent to the painter, in pixels: two panels of 5 by 3 squares, PANEL px a square, a gap between; 900 by 1125 is 4:5. */
@@ -96,7 +96,7 @@ export const worstSide = sp => { const m = sp.panels.map(o => Math.max(...Object
 /** 0.8.2 (u-22): the GM's words for a flight still outside its squares after every try: which floor, by how much, which try is kept. */
 export function spillWords(spill, lowerName, upperName) {
   const where = spill.side === 1 ? `on ${upperName}` : spill.side === 0 ? `on ${lowerName}` : "";
-  return `still ${where ? `run outside their squares ${where}` : "run outside their squares"} after ${spill.tries} tries (${spill.worst} against a limit of ${spill.limit}); try ${spill.kept}, the closest, is kept. Look at the walls round them; rebuilding the floor paints them afresh.`;
+  return `still ${where ? `run outside their squares ${where}` : "run outside their squares"} after ${spill.tries} tries (${spill.worst} against a limit of ${spill.limit}); try ${spill.kept}, the closest, is kept. Look at the walls round them; only a build with "Paint fresh" ticked paints them anew (a plain one takes these from the store).`;
 }
 
 /** Steps a flight is painted with (a 10 ft rise over 15 ft). */
@@ -199,18 +199,16 @@ async function shrunk(img, sh = SHEET) {
 }
 
 /** Cuts the flight's sheet from its two floors' pictures, uploads it and asks the bridge to paint it. Returns the ask's seq. */
-export async function requestStairs(scene, flightId, { size = "1K", queue = null, attempt = 1, best = null, fresh = false, sample = 1, practice = null, draft = null, batch = false, bench = null, way = "plain", model = null } = {}) {
+export async function requestStairs(scene, flightId, { size = "1K", queue = null, attempt = 1, best = null, fresh = false, sample = 1, practice = null, draft = null, batch = false, bench = null, way = "plain", model = null, link = null } = {}) {
   const st = scene.getFlag(ID, FLAG), place = st?.model, flight = place?.stairs?.find(f => f.id === flightId);
   if (!flight) throw new Error(`That scene has no flight of stairs "${flightId}".`);
   /* castles part 2 (slice A): a spiral stair is painted in its floor's own picture, as a named piece: it has no close-up sheet */
   if (flight.spiral) throw new Error(`The stairs "${flightId}" are a spiral stair, painted in its floor's own picture: they have no close-up.`);
   /* one ask at a time on a scene: a hand-made ask must not replace a floor or flight still being painted (review) */
-  const busy = scene.getFlag(ID, "paint");
-  /* 0.9.0 (cheaper painting): a batch ask waits as long as it may (store.mjs `staleAfter`); a benchmark's sheet is never laid, so it holds nothing up */
-  if ((busy?.state === "waiting" && game.time.serverTime - (busy.at ?? 0) < staleAfter(busy)) || (busy?.state === "done" && busy.stairs && !busy.placed && !busy.bench && busy.stairs !== flightId))
-    throw new Error("That scene is still being painted; wait for it to finish.");
+  /* 0.11.1 (MG-9): the one test every kind of ask passes (store.mjs `mayAsk`), here before the sheet is cut and again before it is sent */
+  mayAsk(scene, link, flightId);
   const lower = place.floors.find(f => f.id === flight.lower), upper = place.floors.find(f => f.id === flight.upper);
-  if (!lower || !upper) throw new Error(`The ${flightId} stairs join a floor this scene doesn't have.`);
+  if (!lower || !upper || [lower, upper].some(f => levelGone(scene, f.id))) throw new Error(`The ${flightId} stairs join a floor this scene doesn't have.`);
   const cu = closeUp(flight), sh = sheetOf(flight), c = document.createElement("canvas"); c.width = sh.w; c.height = sh.h;
   const g = c.getContext("2d"); g.fillStyle = "#ffffff"; g.fillRect(0, 0, sh.w, sh.h); g.imageSmoothingQuality = "high";
   const pics = [], piece = lower.pieces.find(p => p.stair === flight.id && p.kind === "stairs");
@@ -235,7 +233,7 @@ export async function requestStairs(scene, flightId, { size = "1K", queue = null
     /* (`w`, `h`: the sheet's canvas is made at exactly sh.w by sh.h above and uploaded as it is, review C8) */
     ...(rects.length ? { contain: { rects, feather: SHEET_FEATHER, w: sh.w, h: sh.h } } : {}) };
   /* 0.9.0 (cheaper painting): the floors' asks' own way (store.mjs `sendAsk`): from the store, in practice, or by the bridge */
-  return sendAsk(scene, ask, { fresh, sample, practice, draft, batch, bench, way, model });   /* (castles part 3, run 2: the chain's chosen painter model; 0.9.1: and the draft painter) */
+  return sendAsk(scene, ask, { fresh, sample, practice, draft, batch, bench, way, model, link });   /* (castles part 3, run 2: the chain's chosen painter model; 0.9.1: and the draft painter) */
 }
 
 /** How far a painted sheet (`p.path`, or the picture `painted` already loaded) strays outside its placeholders against the sheet as sent
@@ -250,7 +248,7 @@ export async function sheetSpill(p, flight, painted = null) {
 const placing = new Set();
 export async function afterStairs(scene) {
   const p = scene.getFlag(ID, "paint"), k = `${scene.id}|${p?.seq}`;
-  if (p?.state !== "done" || !p.stairs || p.placed || p.bench || p.by !== game.user.id || placing.has(k)) return null;   /* a benchmark's sheet is never laid (bench.mjs) */
+  if (p?.state !== "done" || !p.stairs || p.placed || p.bench || !mine(p) || placing.has(k)) return null;   /* a benchmark's sheet is never laid (bench.mjs) */
   /* 0.9.0 (slice C, review C1): a contained sheet's raw answer is never measured or laid: noticePaint's run again on the contained one does it */
   if (p.contain && !p.contained) return null;
   placing.add(k);
@@ -258,7 +256,7 @@ export async function afterStairs(scene) {
     const st = scene.getFlag(ID, FLAG), place = st?.model, flight = place?.stairs?.find(f => f.id === p.stairs);
     if (!flight) return null;
     /* the same GM on a second page may have gone on meanwhile: only the page whose ask is still the scene's ask acts (review, test build 4) */
-    const still = () => scene.getFlag(ID, "paint")?.seq === p.seq;
+    const still = () => stillOurs(scene, p);
     let painted = await load(p.path), kept = p.path, spill = null;
     /* test build 4: did the painter stay inside the placeholders? A sheet that strayed is asked again; the best of the tries is laid on.
        A measure that fails never holds the stairs up. */
@@ -268,13 +266,13 @@ export async function afterStairs(scene) {
     /* a try that can't be measured counts as worse than an earlier one that was */
     const best = p.best && (!now || p.best.worst <= now.worst) ? p.best : now ? { path: p.path, worst: now.worst, attempt, side: worstSide(now) } : null;
     if (best) {
-      /* a sheet found long after (a page away) isn't paid for again; both clocks must say it is new (the answering page's and the server's) */
-      const age = game.time.serverTime - (p.doneAt ?? 0), fresh = Date.now() - (p.done ?? 0) < 3600e3 && age >= 0 && age < 3600e3;
+      /* a sheet found long after (a page away) isn't paid for again (0.11.1: store.mjs `freshAnswer`, the floors' test too) */
+      const fresh = freshAnswer(p);
       /* 0.9.1 (the draft painter): a draft's sheet is never asked again: the best (only) try is laid */
       if (best.worst > SPILL.limit && attempt < TRIES && fresh && !p.draftMode) {
         if (!still()) return null;
         /* an ask that can't be sent doesn't lose the flight: the best sheet so far is laid on */
-        try { await requestStairs(scene, flight.id, { size: p.size, queue: p.queue ?? null, attempt: attempt + 1, best, ...modeOf(p) }); return { again: true, attempt: attempt + 1, worst: best.worst }; }
+        try { await requestStairs(scene, flight.id, { size: p.size, queue: p.queue ?? null, attempt: attempt + 1, best, ...modeOf(p), link: { from: p.seq } }); return { again: true, attempt: attempt + 1, worst: best.worst }; }
         catch (e) { if (!still()) return null; console.warn(`${ID} | the stairs asked again`, e); }
       }
       if (best.path !== p.path) { painted = await load(best.path); kept = best.path; }
@@ -289,13 +287,13 @@ export async function afterStairs(scene) {
     already painted and paid for, is laid on. Returns what it did, or null when there is nothing of this page's to lay. */
 export async function layBest(scene) {
   const p = scene.getFlag(ID, "paint"), k = `${scene.id}|${p?.seq}`;
-  if (p?.state !== "failed" || !p.stairs || !p.best?.path || p.placed || p.by !== game.user.id || placing.has(k)) return null;
+  if (p?.state !== "failed" || !p.stairs || !p.best?.path || p.placed || !mine(p) || placing.has(k)) return null;
   placing.add(k);
   try {
     const flight = scene.getFlag(ID, FLAG)?.model?.stairs?.find(f => f.id === p.stairs);
     if (!flight) return null;
     const painted = await load(p.best.path);
-    if (scene.getFlag(ID, "paint")?.seq !== p.seq) return null;
+    if (!stillOurs(scene, p)) return null;
     return await lay(scene, p, flight, painted, p.best.path, { worst: p.best.worst, limit: SPILL.limit, tries: p.attempt ?? 1, kept: p.best.attempt ?? 1, ...(p.best.side != null ? { side: p.best.side } : {}) });
   } finally { placing.delete(k); }
 }
@@ -306,7 +304,9 @@ async function lay(scene, p, flight, painted, kept, spill) {
   /* the close-up, turned back: Google stretches the sheet a little out of 4:5 (review 2) */
   const out = await layOn(scene, flight, (p.pics ?? []).map((pic, i) => ({ floor: pic.floor, draw: (l, s) => {
     l.setTransform(...compose([sh.w / painted.width, 0, 0, sh.h / painted.height, 0, 0], invert(toSheet(cu, s, i, sh)))); l.drawImage(painted, 0, 0); } })), p.seq);
-  await scene.update({ [`flags.${ID}.paint.placed`]: out, ...(spill ? { [`flags.${ID}.paint.spill`]: spill } : {}), ...Object.fromEntries(out.map(o => [`flags.${ID}.${FLAG}.floors.${o.floor}.stairs`, o.path])) });
+  /* 0.11.1: the marks only while it is still this sheet's ask (the pictures are laid either way) */
+  const ours = stillOurs(scene, p);
+  await scene.update({ ...(ours ? { [`flags.${ID}.paint.placed`]: out } : {}), ...(spill && ours ? { [`flags.${ID}.paint.spill`]: spill } : {}), ...Object.fromEntries(out.map(o => [`flags.${ID}.${FLAG}.floors.${o.floor}.stairs`, o.path])) });
   return { placed: out, spill, kept };
 }
 
@@ -336,7 +336,7 @@ async function layOn(scene, flight, parts, seq) {
      level) shows that level's stairs too, so a close-up laid on it is laid on the level above it as well, cut by the same walls */
   const on = part => (place?.floors ?? []).filter(fl => fl.on === part.floor).map(fl => ({ ...part, floor: fl.id, walls: part.walls ?? part.floor }));
   for (let i = 0; i < parts.length; i++) parts.push(...on(parts[i]).filter(q => !parts.some(p => p.floor === q.floor)));
-  for (const part of parts) {
+  for (const part of parts.filter(q => !levelGone(scene, q.floor))) {   /* 0.11.1: a level the GM deleted is passed over */
     /* the floor's picture now (another flight may have changed it since the sheet was cut) */
     const src = shown(scene, part.floor), img = await load(src), s = img.width / place.cols;
     const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const g = c.getContext("2d"); g.drawImage(img, 0, 0);

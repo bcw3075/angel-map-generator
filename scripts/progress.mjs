@@ -9,7 +9,7 @@ import { draftSeenNow } from "./store.mjs";
 import { voteWords } from "./vote.mjs";
 
 /* rough seconds each step takes (0.2.0's live runs: a painting with its look about 30 to 45 s, the check a few seconds) */
-export const EXPECT = { build: 10, paint: 45, check: 15, repaint: 45 };
+export const EXPECT = { build: 10, paint: 45, check: 15, repaint: 45, wait: 300 };
 const CHECK_WINDOW = 10 * 60e3;   /* a painting back but unchecked for longer than this is no longer shown as being checked */
 const DONE_SHOWN = 20e3;          /* how long a finished map stays on the panel */
 const FAILED_SHOWN = 30 * 60e3;   /* a failure stays until closed, or this long */
@@ -38,6 +38,12 @@ export function stageOf(p, now, { old = false, seen = undefined } = {}) {
     return { kind: "active", step: again ? "repaint" : "paint", since: p.at, clock: "server", expect: again ? EXPECT.repaint : EXPECT.paint,
       text: again ? "Google is repainting the spots the check found (step 3: the one repaint)" : "Google is painting the map (step 1; the check comes next)" };
   }
+  /* 0.11.1 (bug check 1): a refusal for the hourly limit is a wait, not a failure: asked again every few minutes by its GM's page (paint.mjs
+     `offerMore`); past two such waits that page is away, and goes on when it loads. And a repaint that failed left the first painting kept */
+  if (p.state === "failed" && p.limit === "hour" && !p.stopped) return now.server - p.at < CHECK_WINDOW && now.server >= p.at
+    ? { kind: "active", step: "wait", since: p.at, clock: "server", expect: EXPECT.wait, text: "Waiting for the bridge's hourly painting limit; the same painting is asked again every 5 minutes, and the build goes on by itself" }
+    : { kind: "done", text: "Waiting for the bridge's hourly painting limit; the build goes on when the page of the GM who asked is open." };
+  if (p.state === "failed" && p.check) return { kind: "done", text: doneWords(p.check) };
   if (p.state === "failed") return { kind: "failed", text: `The painting failed. ${p.reason ?? ""}`.trim() };
   if (p.state !== "done") return null;
   /* 0.9.0 (cheaper painting): a painter benchmark's sample is judged, never laid or checked as a build's (bench.mjs) */
@@ -46,6 +52,8 @@ export function stageOf(p, now, { old = false, seen = undefined } = {}) {
   if (p.part === "roofsheet") return { kind: "done", text: p.reused ? "The roof sheet came from the store; the castle's roofs are laid from it at no cost." : "The roof sheet is painted; the castle's roofs are laid from it at no cost." };
   /* asks from before 0.1.1 carry no round and are never checked */
   if (p.stairs) {
+    if (p.layFailed) return { kind: "failed", text: `The stairs couldn't be painted on the floors (${p.layFailed}).` };   /* 0.11.1 */
+    if (p.placed && p.photo) return { kind: "done", text: "The stairs couldn't be painted; the plain picture's stairs mark their squares." };
     if (p.placed) return { kind: "done", text: "The stairs are painted on both floors." };
     /* laid by the asking GM's page; past the window it isn't happening (that page is away, or the laying failed: review 4) */
     const since = p.doneAt ?? p.at;
@@ -72,9 +80,10 @@ export function doneWords(c) {
   if (c.copies) return `${doneWords({ ...c, copies: 0 })} Laid on ${c.copies} matching tower${c.copies > 1 ? "s" : ""} too, at no cost.`;
   /* castles part 3, run 2: the level's roofs, laid from the roof sheet */
   if (c.sheetRoofs) return `${doneWords({ ...c, sheetRoofs: 0 })} ${c.sheetRoofs} roof${c.sheetRoofs > 1 ? "s" : ""} laid from the roof sheet at no cost.`;
+  if (c.error && c.shown === false) return `Painted, but it couldn't be put on the map (${c.error}); the map shows what was there before. The painting is in the store: building it again doesn't pay for it.`;   /* 0.11.1 (bug check 4) */
   if (c.error) return `Painted, but the check failed (${c.error}); the painting is kept.`;
   const major = c.look?.major ?? 0;
-  if (c.repaintFailed) return `Done, with a warning: the check wanted a repaint but it couldn't be asked; the first painting is kept.`;
+  if (c.repaintFailed) return `Done, with a warning: the check wanted a repaint but none came (${c.repaintFailed}); the first painting is kept.`;
   if (c.round >= 2) return c.kept === "first" ? `Done after one repaint: the repaint wasn't better, so the first painting is kept.`
     : `Done after one repaint: the repaint is kept (${c.runs} doubtful square(s), ${major} piece(s) added, moved or missing).`;
   if (c.runs > (c.allowed ?? Infinity) || major) return `Done: kept without a repaint (it came back too long ago to repaint).`;
@@ -117,7 +126,7 @@ export function settle(scene, err = null) {
   const it = items.get(scene?.id); if (!it || it.stage.step !== "check") return;
   const p = scene.getFlag(ID, "paint");
   if (p?.state === "done" && !p.check) items.set(scene.id, { name: scene.name, sceneId: scene.id, at: Date.now(),
-    stage: err ? { kind: "failed", text: `Painted, but the check failed (${err.message ?? err}); the painting is kept.` } : { kind: "done", text: "Painted." } });
+    stage: err ? { kind: "failed", text: `Painted, but the check failed (${err.message ?? err}).` } : { kind: "done", text: "Painted." } });
   draw();
 }
 

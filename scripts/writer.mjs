@@ -12,7 +12,7 @@ import { furnitureWalls, slowRegion } from "./fight.mjs";
 import { framesOf, framed, yardOnly, surroundPrompt, frameAt, askOf, sheetRoofs } from "./frame.mjs";
 import { sheetOfPlace, swatchPlace, sheetPrompt } from "./roofsheet.mjs";
 import { cullingFloors, levelsSeen } from "./castle.mjs";
-import { sendAsk, modeFields, worldModel } from "./store.mjs";
+import { sendAsk, mayAsk, modeFields, worldModel } from "./store.mjs";
 import { rectsOfSpots, imageSize, FLOOR_FEATHER, checkWay, worldWay } from "./mask.mjs";
 export { frameAt };
 
@@ -37,11 +37,14 @@ export async function upload(blob, name) {
   return up.path;
 }
 
-/** The level a floor's picture, walls and lights are on: the one the build recorded (0.4.0), or the scene's only level for a scene from before. */
+/** The level a floor's picture, walls and lights are on: the one the build recorded (0.4.0), or the scene's only level for a scene from before.
+    0.11.1 (bug check 13): null when the build recorded one and the GM deleted it (its picture went onto the scene's first level before). */
 export function levelOf(scene, floorId) {
   const id = scene?.getFlag(ID, FLAG)?.floors?.[floorId]?.level;
-  return (id && scene.levels.get(id)) || scene.levels.contents[0];
+  return id ? scene.levels.get(id) ?? null : scene.levels.contents[0];
 }
+/** 0.11.1 (bug check 13): whether the level a build made for a floor is no longer in the scene. */
+export const levelGone = (scene, floorId) => { const id = scene?.getFlag(ID, FLAG)?.floors?.[floorId]?.level; return !!id && !!scene.levels && !scene.levels.get(id); };
 /** The floors from the lowest up, as Foundry's levels are made (floors.mjs `floorsUp`). */
 const lowestFirst = place => [...place.floors].sort((a, b) => (a.elev ?? 0) - (b.elev ?? 0));
 
@@ -165,8 +168,9 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
     /* the queue names this build (`rev`) and only an ask made for it moves it on, so a left-over queue never sends paid paintings on a
        later hand-made ask (review 3) */
     /* 0.4.1: then each flight's close-ups, so the stairs line up and match on both floors (stairs.mjs) */
-    if (order.length > 1) await scene.update({ [`flags.${ID}.queue`]: { floors: order.slice(1), stairs: (place.stairs ?? []).filter(s => !s.spiral).map(s => s.id), size,   /* (castles part 2: a spiral stair has no close-up) */ by: game.user.id, rev, ...modeFields(mode) } });
-    try { await requestPaint(scene, ground.id, { size, queue: order.length > 1 ? rev : null, ...mode }); }
+    /* 0.11.1: written in one with the first ask, so a page closed here leaves no queue without an ask to move it */
+    const also = order.length > 1 ? { [`flags.${ID}.queue`]: { floors: order.slice(1), stairs: (place.stairs ?? []).filter(s => !s.spiral).map(s => s.id), size,   /* (castles part 2: a spiral stair has no close-up) */ by: game.user.id, rev, ...modeFields(mode) } } : null;
+    try { await requestPaint(scene, ground.id, { size, queue: order.length > 1 ? rev : null, ...mode, link: { also } }); }
     catch (e) { await scene.update({ [`flags.${ID}.queue`]: foundry.data.operators.ForcedDeletion.create() }).catch(() => {}); throw e; }
   }
   made.paint = paint ? "asked" : "no";
@@ -249,14 +253,14 @@ export function sheetWanted(st, model, floor) {
     one plain ask (no look, no check, no repaint), answered from the store when any castle has painted it. `floor` the level that waits
     for it (asked again once it is in, paint.mjs `afterSheet`); `alone` an ask made by hand (api.roof.sheet), which nothing follows. Never
     fresh in a build; `fresh` only by hand. Returns the ask's seq. */
-export async function requestSheet(scene, id, { floor = null, size = "1K", queue = null, sample = 1, practice = null, draft = null, batch = false, way = "plain", model = null, fresh = false, alone = false } = {}) {
+export async function requestSheet(scene, id, { floor = null, size = "1K", queue = null, sample = 1, practice = null, draft = null, batch = false, way = "plain", model = null, fresh = false, alone = false, link = null } = {}) {
   const st = scene.getFlag(ID, FLAG), e = st?.sheets?.[id];
   if (!e?.photo || !e.sheet) throw new Error(`That scene has no photograph of the roof sheet "${id}".`);
   if (!["1K", "2K"].includes(size)) throw new Error("A painting is 1K or 2K.");
   const seq = Date.now();
   const ask = { floor: floor ?? st?.model?.floors?.[0]?.id ?? "upper", part: "roofsheet", sheet: id, seq, state: "waiting", src: e.photo, prompt: sheetPrompt(e.sheet), aspect: e.pad.aspect, size,
     at: game.time.serverTime, launch: game.world.lastPlayed ?? null, by: game.user.id, ...(queue ? { queue } : {}), ...(alone ? { alone: true } : {}) };
-  return sendAsk(scene, ask, { fresh, sample, practice, draft, batch, way, model });
+  return sendAsk(scene, ask, { fresh, sample, practice, draft, batch, way, model, link });
 }
 
 /** Asks the bridge to paint a floor's photograph. The bridge's worker picks it up within seconds (see paint.mjs). `round` 2 is the one repaint
@@ -266,10 +270,12 @@ export async function requestSheet(scene, id, { floor = null, size = "1K", queue
 /* 0.9.0 (cheaper painting, slice C): `way` ("plain", "contain" or "mask", carried by the chain): a round-2 fix asked another way than plain
    carries `contain` (the rectangles of the sent picture its spots may change, mask.mjs `rectsOfSpots`), and the answer is held to them */
 /* 0.9.1 (the draft painter): `draft` paints on the PC's free painter (store.mjs `sendAsk`), a first painting only */
-export async function requestPaint(scene, floorId, { size = "1K", round = 1, first = null, bare = [], fix = null, queue = null, fi = 0, fresh = false, sample = 1, practice = null, draft = null, batch = false, bench = null, only = null, way = "plain", model: pick = null } = {}) {
+export async function requestPaint(scene, floorId, { size = "1K", round = 1, first = null, bare = [], fix = null, queue = null, fi = 0, fresh = false, sample = 1, practice = null, draft = null, batch = false, bench = null, only = null, way = "plain", model: pick = null, link = null } = {}) {
   /* fix = { src, spots, missing }: see below. `fi` (0.8.0): which of the floor's frames (a site's buildings, frameAt) */
   const st = scene.getFlag(ID, FLAG), model = st?.model, whole = model?.floors.find(f => f.id === floorId), fr = frameAt(st?.floors?.[floorId], fi);
   if (!whole) throw new Error("That scene has no photographed floor to paint.");
+  mayAsk(scene, link);   /* 0.11.1 (MG-9): a hand-made ask replaced one still being painted: its paid answer was ignored and the build stopped */
+  if (levelGone(scene, floorId)) throw new Error(`the ${whole.name ?? floorId}'s level was deleted from the scene`);
   /* a benchmark's ask is one part of the floor, the frame unless the ground is asked; without `bench`, `only` is ignored */
   const part = bench ? (only ?? (fr ? "frame" : null)) : null;
   if (bench && part === "surround" && !fr) throw new Error("That floor has no ground painted on its own (it has no frames).");
@@ -288,11 +294,11 @@ export async function requestPaint(scene, floorId, { size = "1K", round = 1, fir
   /* castles part 3, run 2: a level with roofs laid from the roof sheet asks for the sheet first, once a build (afterwards it is on the
      scene's flag); never fresh (the sheet is shared by every castle: only api.roof.sheet({ fresh }) paints it again) */
   const wantSheet = !bench && !fix && round === 1 && fi === 0 && sheetWanted(st, model, whole);
-  if (wantSheet) return requestSheet(scene, wantSheet, { floor: floorId, size, queue, sample, practice, draft, batch, way, model: pick });
+  if (wantSheet) return requestSheet(scene, wantSheet, { floor: floorId, size, queue, sample, practice, draft, batch, way, model: pick, link });
   if (fr && (bench ? part === "surround" : !fix && round === 1 && fi === 0 && !fr.surround)) {
     const seq = Date.now(), ask = { floor: floorId, part: "surround", seq, state: "waiting", src: fr.around, prompt: askWords(model, floorId, { part: "surround", R: fr.R, Rs: fr.list?.map(e => e.R) }).prompt, aspect: fr.aroundPad.aspect, size,
       at: game.time.serverTime, launch: game.world.lastPlayed ?? null, by: game.user.id, ...(queue ? { queue } : {}) };
-    return sendAsk(scene, ask, { fresh, sample, practice, draft, batch, bench, way, model: pick });   /* 0.9.0 (cheaper painting): the store, or practice, may answer it at once */
+    return sendAsk(scene, ask, { fresh, sample, practice, draft, batch, bench, way, model: pick, link });   /* 0.9.0 (cheaper painting): the store, or practice, may answer it at once */
   }
   if (fr && fi > 0 && !fr.surround && !bench) throw new Error("The buildings before this one on that floor aren't painted and joined yet.");   /* review 0.8.0 R-5 */
   const photo = fr ? fr.photo : st?.floors?.[floorId]?.paintPhoto ?? st?.floors?.[floorId]?.photo;
@@ -317,5 +323,5 @@ export async function requestPaint(scene, floorId, { size = "1K", round = 1, fir
   }
   /* 0.9.0 (cheaper painting): written the one way stairs.mjs writes its asks too (store.mjs `sendAsk`): reused from the store, or answered
      with the photograph in practice mode, or left for the bridge */
-  return sendAsk(scene, ask, { fresh, sample, practice, draft, batch, bench, way, model: pick });
+  return sendAsk(scene, ask, { fresh, sample, practice, draft, batch, bench, way, model: pick, link });
 }
