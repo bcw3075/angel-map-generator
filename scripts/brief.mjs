@@ -1108,6 +1108,8 @@ function floorProblems(f) {
   const roomsAt = o => rooms.filter(r => sqOf(o).some(s => { const [x, y] = s.split(",").map(Number); return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; }));
   for (const r of rooms) {
     if (ROOMS[r.purpose]?.zone !== "corridor" && !ROOMS[r.purpose]?.small && Math.min(r.w, r.h) < 3) bad.push(`${r.label} is narrower than 3 squares.`);
+    if (r.inWall) continue;   /* (0.16.0: a strong room built in the wall's thickness is as narrow as the wall) */
+    if (r.bld === "barracks" && Math.max(r.w, r.h) <= 2.5 * Math.min(r.w, r.h)) continue;   /* (0.16.0: a castle's barracks is a range against the wall, one roof deep) */
     if (!aspectOk(r, r.w, r.h)) bad.push(`${r.label} is more than twice as long as it is wide.`);
     /* (a door into a closet reached only through this room, its box room since Fable review 7, is not a way through) */
     const inside = doors.filter(o => !o.spiral && roomsAt(o).length === 2 && roomsAt(o).includes(r)).filter(o => { const q = roomsAt(o).find(x => x !== r);

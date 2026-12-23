@@ -663,8 +663,12 @@ export function dressCastle(place, land = null) {
      six squares or more from the well and three from any window or door */
   const well = g.pieces.find(p => p.kind === "well");
   const wins = g.openings.filter(o => o.kind === "window").map(o => [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2]);
-  const okPrivy = sp => (!well || Math.hypot(sp.x + 0.6 - well.x - 0.7, sp.y + 0.6 - well.y - 0.7) >= 6) && wins.every(([wx, wy]) => Math.hypot(sp.x + 0.6 - wx, sp.y + 0.6 - wy) >= 4)   /* Fable review 21 (C2-15): 3 or more from its nearest edge */
-    && doors.every(d => Math.hypot(sp.x + 0.6 - d.x - 1, sp.y + 0.6 - d.y - 1) >= 3)
+  const bk = big && place.buildings.find(b => b.id === "barracks")?.box;
+  /* (0.16.0: by the barracks it may stand twelve feet from a door: the towers in real stone leave a narrower strip there) */
+  const byBk = sp => !!bk && Math.hypot(Math.max(bk.x - sp.x - 1.2, 0, sp.x - bk.x - bk.w), Math.max(bk.y - sp.y - 1.2, 0, sp.y - bk.y - bk.h)) <= 6;
+  const solids = g.rooms.filter(r => /^stair-base/.test(r.id));   /* 0.16.0: never on the stone of the wall stairs */
+  const okPrivy = sp => !solids.some(r => overlap({ x: sp.x, y: sp.y, w: 1.2, h: 1.2 }, r, 0.3)) && (!well || Math.hypot(sp.x + 0.6 - well.x - 0.7, sp.y + 0.6 - well.y - 0.7) >= 6) && wins.every(([wx, wy]) => Math.hypot(sp.x + 0.6 - wx, sp.y + 0.6 - wy) >= 4)   /* Fable review 21 (C2-15): 3 or more from its nearest edge */
+    && doors.every(d => Math.hypot(sp.x + 0.6 - d.x - 1, sp.y + 0.6 - d.y - 1) >= (byBk(sp) ? 2.4 : 3))
     /* castles part 4, slice C (Fable C-4): a court castle's privy six squares or more, edge to edge, from the well and the kitchen */
     && (!rangesCastle || [well, kitchenRoom].filter(Boolean).every(b => edgeGap({ x: sp.x, y: sp.y, w: 1.2, h: 1.2 }, b) >= PRIVY_GAP));
   const kitchenRoom = g.rooms.find(r => r.bld === "hall" && r.purpose === "kitchen"), rangesCastle = !!LAYOUT[place.brief?.size]?.ranges;
@@ -674,16 +678,20 @@ export function dressCastle(place, land = null) {
   faceSpots.sort((a, b) => Math.min(a.x - I.x, I.x + I.w - a.x) + (a.y - I.y) - Math.min(b.x - I.x, I.x + I.w - b.x) - (b.y - I.y));
   /* castles part 2 (slice B): a bigger castle's ward privy against the curtain by the barracks (the design: "one ward privy by the
      barracks"), along either side wall or the front wall, nearest the barracks */
-  const bk = big && place.buildings.find(b => b.id === "barracks")?.box;
   if (bk) { faceSpots.length = 0; const gap = (sp) => Math.hypot(Math.max(bk.x - sp.x - 1.2, 0, sp.x - bk.x - bk.w), Math.max(bk.y - sp.y - 1.2, 0, sp.y - bk.y - bk.h));
     for (let y = I.y + m0; y + 1.2 <= I.y + I.h - m0; y += 0.5) faceSpots.push({ x: I.x + m0, y }, { x: I.x + I.w - 1.2 - m0, y });
     for (let x = I.x + m0; x + 1.2 <= I.x + I.w - m0; x += 0.5) faceSpots.push({ x, y: I.y + I.h - 1.2 - m0 });
+    /* 0.16.0: against a wall tower's inner side too (the towers in real stone take the stretch of curtain beside the barracks) */
+    for (const t of place.buildings) if (t.type === "walltower") for (let y = t.box.y + m0; y + 1.2 <= t.box.y + t.box.h; y += 0.5) faceSpots.push({ x: t.box.x - 1.2 - m0, y, own: t.box }, { x: t.box.x + t.box.w + m0, y, own: t.box });
     faceSpots.sort((a, b) => gap(a) - gap(b) || a.y - b.y || a.x - b.x);
     /* (castles part 4, slice G: a great castle's privy in its outer ward, the garrison's) */
     const OW = place.castle?.wards?.outer; if (OW) { const keep = faceSpots.filter(sp => sp.y >= OW.y && sp.y + 1.2 <= OW.y + OW.h); faceSpots.length = 0; faceSpots.push(...keep); }
     /* (castles part 4, slice E: a hall-side castle's privy in the corner of its bare stretch by the barracks, the strip's foot at the curtain) */
     const S = place.castle?.strip; if (S) { const cx0 = S.x === I.x ? I.x : I.x + I.w, at = sp => Math.hypot(sp.x + 0.6 - cx0, sp.y + 1.2 - S.y - S.h); faceSpots.sort((a, b) => at(a) - at(b)); } }
-  const privy = { id: "yard-privy", kind: "privy", label: worn(`the garrison's wooden privy hut against the curtain wall${bk ? " by the barracks" : ""}, a crescent cut in its door`, `the garrison's rotted, leaning privy hut against the curtain wall${bk ? " by the barracks" : ""}`), w: 1.2, h: 1.2, z: 7, color: "#7a5636" };
+  /* (0.16.0: it says the wall it stands against, and the barracks only when it stands by them) */
+  const huts = sp => { const where = `${sp.own ? "the wall tower" : "the curtain wall"}${byBk(sp) ? " by the barracks" : ""}`;
+    return worn(`the garrison's wooden privy hut against ${where}, a crescent cut in its door`, `the garrison's rotted, leaning privy hut against ${where}`); };
+  const privy = { id: "yard-privy", kind: "privy", w: 1.2, h: 1.2, z: 7, color: "#7a5636" };
   /* castles part 3, run 3 (ledger L28-2: the first paid fort's privy stood across the storehouse's and the stable's frames, and no painting
      held it whole): against the face, so never in a building's solid zone; on a ground painted building by building, first where no
      building's frame lays its painting (FRAME_REACH round its box), else where it was (frame.mjs then gives it to the ground painting and
@@ -692,16 +700,16 @@ export function dressCastle(place, land = null) {
   const clearOf = sp => !framedGround || !framedBox.some(b => overlap({ x: sp.x, y: sp.y, w: 1.2, h: 1.2 }, b, FRAME_REACH));
   const ok = faceSpots.filter(okPrivy);
   let placed = null;
-  for (const sp of [...ok.filter(clearOf), ...ok.filter(sp => !clearOf(sp))]) { const q = { ...privy, x: r3(sp.x), y: r3(sp.y) }; if (fits(q, 0)) { g.pieces.push(q); placed = q; break; } }
+  for (const sp of [...ok.filter(sp => clearOf(sp) && byBk(sp)), ...ok.filter(sp => !clearOf(sp) && byBk(sp)), ...ok.filter(clearOf), ...ok.filter(sp => !clearOf(sp))]) { const q = { ...privy, label: huts(sp), x: r3(sp.x), y: r3(sp.y) }; if (fits(q, 0, false, false, sp.own)) { g.pieces.push(q); placed = q; break; } }
   /* castles part 4, slice D (Fable D-1, ledger L34-1: 12 of 72 court castles had none): a castle always has its privy. Failing every spot,
      the window distance relaxed to 2; failing that, a garderobe: a 1 by 1 privy in the corner of the bare curtain stretch nearest the
      barracks (where the stretch meets a building or a corner tower's square), still six squares from the well and the kitchen */
   if (!placed && rangesCastle) {
     const nearWin = (sp, s, d) => wins.every(([wx, wy]) => Math.hypot(sp.x + s / 2 - wx, sp.y + s / 2 - wy) >= d);
     const farWK = (sp, s) => [well, kitchenRoom].filter(Boolean).every(b => edgeGap({ x: sp.x, y: sp.y, w: s, h: s }, b) >= PRIVY_GAP);
-    const ok2 = faceSpots.filter(sp => (!well || Math.hypot(sp.x + 0.6 - well.x - 0.7, sp.y + 0.6 - well.y - 0.7) >= 6) && nearWin(sp, 1.2, 2)
+    const ok2 = faceSpots.filter(sp => !solids.some(r => overlap({ x: sp.x, y: sp.y, w: 1.2, h: 1.2 }, r, 0.3)) && (!well || Math.hypot(sp.x + 0.6 - well.x - 0.7, sp.y + 0.6 - well.y - 0.7) >= 6) && nearWin(sp, 1.2, 2)
       && doors.every(d => Math.hypot(sp.x + 0.6 - d.x - 1, sp.y + 0.6 - d.y - 1) >= 3) && farWK(sp, 1.2));
-    for (const sp of [...ok2.filter(clearOf), ...ok2.filter(sp => !clearOf(sp))]) { const q = { ...privy, x: r3(sp.x), y: r3(sp.y) }; if (fits(q, 0)) { g.pieces.push(q); placed = q; break; } }
+    for (const sp of [...ok2.filter(clearOf), ...ok2.filter(sp => !clearOf(sp))]) { const q = { ...privy, label: huts(sp), x: r3(sp.x), y: r3(sp.y) }; if (fits(q, 0, false, false, sp.own)) { g.pieces.push(q); placed = q; break; } }
     if (!placed) {
       /* the bare stretches of the curtain's inner face: runs of face squares with no building on them */
       const sq = new Set(); for (const b of place.buildings) for (let y = b.box.y; y < b.box.y + b.box.h; y++) for (let x = b.box.x; x < b.box.x + b.box.w; x++) sq.add(`${x},${y}`);
@@ -1025,7 +1033,10 @@ function dressWard(place, { g, I, G, boxes, doors, reserved, big, size }) {
   const bk = B("barracks");
   if (bk) lay("bench", [{ u: 0, v: 0, w: 2, h: 0.5, kind: "seat", z: 1.5, color: "#7a5636", label: L("a long bench against the barracks wall where the garrison sits", "a worn bench against the barracks wall", "a rotted bench against the old barracks wall") }],
     sidesAll(bk.box), { near: doorOf("barracks"), gap: 0.1, windows: false });
-  if (bk && !dead) lay("rack", [{ u: 0, v: 0, w: 1.6, h: 0.4, kind: "rack", z: 6, color: "#5a4632", out: true, label: L("a rack of practice spears and wooden swords against the barracks wall", "a rack of practice spears against the barracks wall", "") }], sidesAll(bk.box), { near: doorOf("barracks"), gap: 0.1 });
+  /* 0.16.0: the rack leaves the strip between the barracks and the curtain to the privy, and says the barracks' wall only when it stands there */
+  if (bk && !dead) { const b = bk.box, pocket = { x: b.x + b.w / 2 < I.x + I.w / 2 ? I.x : b.x + b.w, y: b.y - 1, w: 0, h: b.h + 1 }; pocket.w = b.x + b.w / 2 < I.x + I.w / 2 ? b.x - I.x : I.x + I.w - pocket.x;
+    const got = lay("rack", [{ u: 0, v: 0, w: 1.6, h: 0.4, kind: "rack", z: 6, color: "#5a4632", out: true, label: L("a rack of practice spears and wooden swords against the barracks wall", "a rack of practice spears against the barracks wall", "") }], sidesAll(bk.box), { near: doorOf("barracks"), gap: 0.1, ok: ps => ps.every(p => !overlap(p, pocket, 0)) });
+    if (got && gapOf(got[0], b) > 0.5) got[0].label = got[0].label.replace("against the barracks wall", "for the garrison's drill"); }
   if (!great) return added;
   /* 3 and 2, great: sacks of grain by the granary door, a stack of faggots for the bakehouse ovens; the kennels' water trough */
   const gr = B("granary"), bh = B("bakehouse"), kn = B("kennels");

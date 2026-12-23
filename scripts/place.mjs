@@ -239,7 +239,8 @@ const sameGroup = (a, b) => (a.group && a.group === b.group) || a.part === b.id 
 /** What is wrong with where the pieces stand, in plain words (design doc, "Furnishing: placement that makes sense"). */
 export function placementProblems(place, floor = place.floors[0], { quality = true } = {}) {
   const bad = [], stand = standing(floor), name = p => `${p.label} (${p.id ?? p.kind})`;
-  const doors = floor.openings.filter(o => WAY.has(o.kind)), windows = floor.openings.filter(o => o.kind === "window");
+  /* (0.16.0: a splay's open side stands for its window: a low piece may stand before it, never a tall one) */
+  const doors = floor.openings.filter(o => WAY.has(o.kind) && !o.splay), windows = floor.openings.filter(o => o.kind === "window" || o.splay);
   for (const p of floor.pieces) {
     const k = kindOf(p);
     if (p.on && !floor.pieces.some(q => q.id === p.on)) bad.push(`${name(p)} sits on a piece that isn't there.`);
