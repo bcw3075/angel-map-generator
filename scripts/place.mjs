@@ -442,6 +442,28 @@ const roomsOf = (floor, o) => floor.rooms.filter(r => {
 /** One line a room: what stands in it, each piece once with the centre of where the render shows it in percent of the whole picture
     (by `pad`, as `padTo` gives). Numbers, not words: told "free-standing in the middle of the room", Google painted a second anvil in the
     middle beside the render's own (0.1.1 live); with the percent it painted each piece once, in place. `{ id, line }` per room. */
+/* 0.16.0: a ring's stone, ways, recesses and gate ends (strong.mjs) are the wall, not rooms to list; a lock-up or a pit in it is a room */
+const ringBare = r => !!r.ring && (r.solid || r.gateEnd || r.purpose === "wallpass" || r.purpose === "embrasure");
+/** A floor as its words speak of it (0.16.0): without the ring's bare squares, each opening through the ring said where it meets the room behind
+    it, once (a slit's inner face, a passage's open end and a recess's open side are the same opening). The same floor where it has no ring. */
+export function ringSaid(floor) {
+  if (!floor.rooms.some(ringBare)) return floor;
+  const bare = floor.rooms.filter(ringBare), rooms = floor.rooms.filter(r => !ringBare(r)), on = (rs, x, y) => rs.some(r => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h), seen = new Set();
+  const openings = floor.openings.filter(o => !(o.kind === "window" && o.inner) && !o.way && !o.splay).map(o => {
+    const h = o.a[1] === o.b[1], t = h ? (o.a[0] + o.b[0]) / 2 : (o.a[1] + o.b[1]) / 2, l = h ? o.a[1] : o.a[0], is = (rs, l0) => (h ? on(rs, t, l0) : on(rs, l0, t));
+    if (is(rooms, l - 0.5) || is(rooms, l + 0.5)) return o;
+    for (const d of [-1, 1]) { let n = 0; while (n < 5 && is(bare, l + d * (n + 0.5))) n++; if (n && is(rooms, l + d * (n + 0.5))) return { ...o, a: h ? [o.a[0], l + d * n] : [l + d * n, o.a[1]], b: h ? [o.b[0], l + d * n] : [l + d * n, o.b[1]] }; }
+    return o; }).filter(o => { const k = `${o.kind}|${o.a}|${o.b}`; return !seen.has(k) && seen.add(k); });
+  return { ...floor, rooms, openings, pieces: floor.pieces.filter(p => !(p.kind === "chimney" && p.inWall && on(bare, p.x + p.w / 2, p.y + p.h / 2))), ringed: true };
+}
+/** A ring's walls and flues, for the painter: how thick, and that they are stone right through. */
+function ringWords(place, floor, bw, at) {
+  const T = floor.rooms.some(r => r.ring && r.solid) ? (place.buildings ?? []).filter(b => b.wall && floor.rooms.some(r => r.ring && r.solid && r.bld === b.id)).map(b => b.wall) : [], ts = [...new Set(T.length ? T : place.wall ? [place.wall] : [])].sort((a, b) => a - b);
+  if (!ts.length) return "";
+  const lit = floor.pieces.filter(p => p.kind === "chimney" && p.inWall && floor.rooms.some(r => r.ring && r.solid && roomAt({ ...floor, rooms: [r] }, p.x + p.w / 2, p.y + p.h / 2)));
+  const who = place.castle ? (ts.length > 1 || bw === "keep" && (place.buildings ?? []).filter(b => b.wall).length > 1 ? "the keep, the gatehouse and the towers" : `the ${bw}`) : "the tower";
+  return ` The outer wall of ${who} is SOLID STONE ${ts.map(t => count(t * 5)).join(" to ")} feet thick, the broad band of cut masonry round the rooms: paint it as one solid mass of stone seen from above, never as a corridor, a floor, a ledge or a row of flagstones; the only openings through it are the ones the render shows.${lit.length ? ` In that stone ${lit.length > 1 ? `${count(lit.length)} small dark square flue shafts show` : "one small dark square flue shaft shows"}, a chimney running up inside the wall (${lit.map(at).join("; ")}): a hole in the stone, no stack standing on it.` : ""}`;
+}
 export function roomInventory(floor, pad, { short = false, solid = false } = {}) {
   const byId = new Map(floor.pieces.filter(p => p.id).map(p => [p.id, p]));
   const shown = floor.pieces.filter(p => !p.part && !(p.on && kindOf(p).shape === "anvil"));
@@ -460,13 +482,13 @@ export function roomInventory(floor, pad, { short = false, solid = false } = {})
     const near = { left: Math.abs(p.x - r.x), right: Math.abs(r.x + r.w - p.x - p.w), top: Math.abs(p.y - r.y), bottom: Math.abs(r.y + r.h - p.y - p.h) };
     const back = { w: "right", e: "left", n: "bottom", s: "top" }[p.face], side = back && near[back] < 0.35 ? back : Object.keys(near).find(k => near[k] < 0.35);
     return side ? `${l}, against the ${side} wall` : l; };
-  return floor.rooms.map(r => {
+  return floor.rooms.filter(r => !ringBare(r)).map(r => {
     const here = shown.filter(p => { const h = host(p); return h && roomAt(floor, h.x + h.w / 2, h.y + h.h / 2) === r; });
     let items = here.map(p => p.on ? `${p.label} on ${(byId.get(p.on)?.label ?? "a table").replace(/^an? /, "the ").replace(/ with .*/, "")}` : `${lab(p)}${at(p)}`);
     /* short (0.7.1, review MG-22): a large defiled crypt's list was still over the bridge's 8,000 characters, and the bridge cut the light and
        style lines; so in the short list a label said several times in one room is said once with all its places */
     /* 0.15.0: a hall's pillars said once, counted by their rows, long list or short: a row is what the painter drops one of */
-    const posts = here.filter(p => p.kind === "pillar" && /holding up the roof|^a broken-off stone pillar/.test(p.label) && !p.on), rows = posts.length > 1 ? postRows(posts) : null;
+    const posts = here.filter(p => p.kind === "pillar" && /holding up the (roof|beams|stable's roof beams)|^a broken-off (stone pillar|oak post)/.test(p.label) && !p.on), rows = posts.length > 1 ? postRows(posts) : null;
     const seats = rows ? here.filter(p => p.kind === "pew" && !p.on) : [], once = (ps, how) => `${ps[0].label}, ${count(ps.length)} of them${how ? ` ${how}` : ""} ${ps.map((p, i) => { const [x, y] = pc(p); return short || i ? `(${x}%, ${y}%)` : `at (${x}% across, ${y}% down)`; }).join(" ")}`;
     if (rows) { const kept = here.map((p, i) => [p, items[i]]).filter(([p]) => !posts.includes(p) && !seats.includes(p));
       items = [once(posts, rows), ...(seats.length ? [once(seats, "")] : []), ...kept.map(([, l]) => l)]; here.splice(0, here.length, ...kept.map(([p]) => p)); }
@@ -555,6 +577,7 @@ function signsWithin(place, floor, room) {
   return out;
 }
 function promptText(place, floor, { bare = [], pad = padTo(place), short = false, signs = 0, tops = true, few = false } = {}) {
+  const whole0 = floor; floor = ringSaid(floor);   /* 0.16.0 */
   const byId = new Map(floor.pieces.filter(p => p.id).map(p => [p.id, p]));
   const label = p => p.on ? `${p.label} on ${(byId.get(p.on)?.label ?? "a table").replace(/^an? /, "the ").replace(/ with .*/, "")}` : p.label;
   /* 0.9.2: each room's small signs of use (or of the years empty), here and not in `roomInventory`: the look and the repaint read that as the
@@ -607,7 +630,7 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
   const inSeats = list => { const n = list.filter(o => seats.includes(roomsOf(floor, o)[0])).length; return n && n < list.length ? (short ? `; ${count(n)} at window seats` : `; and ${count(n)} at the end${n > 1 ? "s" : ""} of the window seat${n > 1 ? "s" : ""}`) : ""; };
   const slitsOnly = mixed ? allWins.filter(o => o.slit) : [], wins = mixed ? allWins.filter(o => !o.slit) : allWins, winWords = wordsOf(wins);
   /* outside: the pieces outside every room, by the building's side they stand at */
-  const bx0 = Math.min(...floor.rooms.map(r => r.x)), by0 = Math.min(...floor.rooms.map(r => r.y)), bx1 = Math.max(...floor.rooms.map(r => r.x + r.w)), by1 = Math.max(...floor.rooms.map(r => r.y + r.h));
+  const bx0 = Math.min(...whole0.rooms.map(r => r.x)), by0 = Math.min(...whole0.rooms.map(r => r.y)), bx1 = Math.max(...whole0.rooms.map(r => r.x + r.w)), by1 = Math.max(...whole0.rooms.map(r => r.y + r.h));
   /* 0.5.1: the yard's pieces (yard.mjs) are said with where the render shows them, like the rooms' (several of one label as one entry);
      a chimney or woodpile hard against the building still by its wall */
   const pcOut = p => [Math.round(100 * (pad.ox + p.x + p.w / 2) / pad.cols), Math.round(100 * (pad.oy + p.y + p.h / 2) / pad.rows)];
@@ -642,7 +665,7 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
   /* 0.8.0 (Fable review 1): a guard tower's top is its open roof, walled by a crenellated parapet, not a floor with the roof taken off */
   const roofTop = floor.rooms.some(r => r.purpose === "rooftop");
   /* 0.9.0: a castle's floors above the ground are the curtain wall's top with the keep's storey or roof, not one building's */
-  const whole = place.castle && floor.rooms.some(r => r.purpose === "walk" || r.solid);   /* (a framed keep's view holds only the keep: review R6) */
+  const whole = place.castle && floor.rooms.some(r => r.purpose === "walk" || r.solid && !r.ring);   /* (a framed keep's view holds only the keep: review R6) */
   const walkHere = floor.rooms.some(r => r.purpose === "walk");
   /* castles part 2 (slice C): a wall tower's or the gatehouse's frame holds the wall round it, so its words are the work's, not the keep's */
   const bw = place.castle && place.buildings?.length === 1 ? ({ walltower: "tower", gatehouse: "gatehouse" }[place.buildings[0].type] ?? "keep") : "keep";
@@ -673,10 +696,11 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
   /* 0.8.2 (0.8.0 live: a second anvil painted in a small smithy): the big single pieces Google is apt to paint twice are counted */
   const ones = ONE_OF.filter(k => floor.pieces.filter(p => p.kind === k && !p.part).length === 1).map(k => `one ${ONE_WORD[k] ?? k}`);
   const onesLine = ones.length ? `Exactly ${ones.length > 1 ? `${ones.slice(0, -1).join(", ")} and ${ones.at(-1)}` : ones[0]} on this floor: paint no second one anywhere, inside or outside.` : null;
+  const ringSay = place.keep ? "" : ringWords(place, whole0, bw, p => { const [x, y] = pcOut(p); return `${x}%, ${y}%`; });
   return [
     `Repaint this top-down render of ${which} (${place.condition ?? "lived in"}) as a finished, realistic painted fantasy battle map, seen straight from above with no perspective and no tilt.`,
     "Keep the exact layout: every wall, doorway, window and piece stays exactly where it is, at the same size and shape. Straight things stay straight. Stone stays stone and wood stays wood.",
-    place.keep ? keepWallWords(place, floor) : `WALL THICKNESS IS FIXED: every wall stays exactly as thin as the light grey band in the render. Do not thicken any wall and ${!up && /low stonework|lower wall of stone/.test(wallsSaid(place)) && !ruin && !place.castle ? "let no footing, ledge or skirting stick out inside or outside it" : "add no stone footing, ledge or skirting inside or outside it"}; the floor runs right up to the wall's band. ${rock ? "Walls are dressed grey stone blocks, old and cold, painted inside that band only." : ruin ? "Walls are weathered fieldstone, their timber long rotted away, painted inside that band only; the standing walls are broken off at the top, ragged, with moss and creepers." : roofTop ? "The parapet is dressed grey stone, crenellated, painted inside that band only." : place.castle ? `The curtain wall and the ${bw}'s walls are ${place.castle.stone ?? "grey cut stone"}; ${bw === "keep" ? `${place.castle.leanTo ?? "the lean-tos' walls are fieldstone"}; ` : ""}each painted inside its band only.` : `Walls are ${wallsSaid(place, up)}, painted inside that band only.`}`,
+    place.keep ? keepWallWords(place, floor) : `WALL THICKNESS IS FIXED: every wall stays exactly as ${ringSay ? "thick or as thin as the render shows it" : "thin as the light grey band in the render"}. Do not thicken any wall and ${!up && /low stonework|lower wall of stone/.test(wallsSaid(place)) && !ruin && !place.castle ? "let no footing, ledge or skirting stick out inside or outside it" : "add no stone footing, ledge or skirting inside or outside it"}; the floor runs right up to the wall's band. ${rock ? "Walls are dressed grey stone blocks, old and cold, painted inside that band only." : ruin ? "Walls are weathered fieldstone, their timber long rotted away, painted inside that band only; the standing walls are broken off at the top, ragged, with moss and creepers." : roofTop ? "The parapet is dressed grey stone, crenellated, painted inside that band only." : place.castle ? `The curtain wall and the ${bw}'s walls are ${place.castle.stone ?? "grey cut stone"}; ${bw === "keep" ? `${place.castle.leanTo ?? "the lean-tos' walls are fieldstone"}; ` : ""}each painted inside its band only.` : `Walls are ${wallsSaid(place, up)}, painted inside that band only.`}${ringSay}`,
     /* 0.8.0: a big floor's long lists said by where the render shows them, in the short prompt (a great manor's top floor of nine bedrooms
        went past the bridge's 8,000 characters) */
     ...(doorWords.length ? [`Doorways (${count(doorWords.length)}): ${short && doorWords.length > most ? "each exactly where the render shows a pair of timber posts in a wall" : doorWords.join("; ")}.`] : []),
