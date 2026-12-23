@@ -470,7 +470,7 @@ function templePews(n, chapel = false, pillars = []) {
        chapel). A side's pews and its pillars are one group: a pillar stands in the clear floor of the pews by it, as in any aisled church */
     for (const p of pillars) p.group = `${n.id}-side-${p.x === xs[0] ? 1 : 2}`;
     const rows = [...ys].sort((a, b) => a - b);
-    for (const [k, py] of rows.entries()) { const y = py + 1, h = Math.min(rows[k + 1] ?? Infinity, y1) - y; if (h >= 1) for (const [i, x] of [xs[0] + 0.05, cx + 1].entries()) pew(x, y, 1.95, h, "rows of wooden pews facing the sanctuary", `${n.id}-side-${i + 1}`); }
+    for (const [k, py] of rows.entries()) { const y = py + 1, h = Math.min(rows[k + 1] ?? Infinity, y1) - y; if (h >= 1) for (const [i, x] of [xs[0] + 0.05, cx + 1].entries()) pew(x, y, 1.95, h, `a block of ${["", "one wooden pew", "two wooden pews", "three wooden pews"][h] ?? "wooden pews"} one behind the other, facing the sanctuary`, `${n.id}-side-${i + 1}`); }
     return out;
   }
   const bw = cx - 1 - (n.x + side), long = y1 - y0, blocks = chapel ? 1 : Math.ceil((long + 1) / 4); let left = long - (blocks - 1), y = y0;

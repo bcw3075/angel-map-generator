@@ -696,7 +696,12 @@ export function drawTop(p, g, W, H, n, extra = {}) {
         g.fillStyle = "#b9b09a"; g.beginPath(); g.ellipse(x + w / 2, y + h / 2, w * (long ? 0.38 : 0.26), h * (long ? 0.26 : 0.38), 0, 0, Math.PI * 2); g.fill(); } break; }
     case "altar": { border(shade(col, 0.6), n * 0.08); rect(n * 0.12, n * 0.12, W - n * 0.24, n * 0.1, shade(col, 1.2)); break; }
     case "statue": { g.clearRect(0, 0, W, H); rect(0, 0, W, H, shade(col, 0.8)); disc(W / 2, H / 2, Math.min(W, H) * 0.32, shade(col, 1.15)); disc(W / 2, H * 0.4, Math.min(W, H) * 0.14, shade(col, 1.3)); break; }
-    case "pillar": { g.clearRect(0, 0, W, H); disc(W / 2, H / 2, W / 2, shade(col, 0.85)); disc(W / 2, H / 2, W * 0.4, shade(col, 1.1)); break; }
+    case "pillar": { g.clearRect(0, 0, W, H); disc(W / 2, H / 2, W / 2, shade(col, 0.85)); disc(W / 2, H / 2, W * 0.4, shade(col, 1.1));
+      if (/broken-off/.test(p.label ?? "")) { /* 0.15.0: its top gone: a ragged dark core, cracks out to the rim and chips fallen on it */
+        g.fillStyle = shade(col, 0.55); g.beginPath(); for (let i = 0; i < 11; i++) { const a = i / 11 * Math.PI * 2, R = W * (0.2 + r() * 0.17); g.lineTo(W / 2 + Math.cos(a) * R, H / 2 + Math.sin(a) * R); } g.closePath(); g.fill();
+        for (let i = 0; i < 4; i++) { const a = r() * 7; line(W / 2 + Math.cos(a) * W * 0.2, H / 2 + Math.sin(a) * W * 0.2, W / 2 + Math.cos(a + 0.2) * W * 0.47, H / 2 + Math.sin(a + 0.2) * W * 0.47, shade(col, 0.4), n * 0.04); }
+        for (let i = 0; i < 6; i++) disc(W * (0.25 + r() * 0.5), H * (0.25 + r() * 0.5), W * (0.03 + r() * 0.05), shade(col, 0.9 + r() * 0.45)); }
+      break; }
     case "urn": { g.clearRect(0, 0, W, H); disc(W / 2, H / 2, W / 2, shade(col, 0.7)); disc(W / 2, H / 2, W * 0.42, shade(col, 1.05)); disc(W / 2, H / 2, W * 0.3, shade(col, 1.4)); disc(W / 2, H / 2, W * 0.2, "#1c1916"); break; }   /* (0.10.0: shoulder, pale rim, dark mouth) */
     case "bones": { g.clearRect(0, 0, W, H); for (let i = 0; i < 9; i++) { const x0 = W * r(), y0 = H * r(), a = r() * Math.PI; line(x0, y0, x0 + Math.cos(a) * n * 0.35, y0 + Math.sin(a) * n * 0.35, "#e2dac4", n * 0.06); } disc(W * 0.7, H * 0.4, n * 0.13, "#e8e0cc"); break; }
     /* castles part 2 (slice C): a murder hole's iron grate (a dark hole under a lattice of bars), the portcullis winch (a drum on its frame
@@ -1084,7 +1089,7 @@ export function buildScene(place, floor, doc = globalThis.document) {
     m.position.set((p.x + p.w / 2) * F, drop + (p.tex === "earth" ? 0.01 : p.tex === "grass" ? 0.0125 : 0.015), (p.y + p.h / 2) * F); m.receiveShadow = true; scene.add(m);
   }
   if (keep && place.yard?.paths?.length) { const m = new T.Mesh(new T.PlaneGeometry(W, H), pathSheet(place, place.yard.paths, drop < 0 ? 0.55 : 1, doc)); m.rotation.x = -Math.PI / 2; m.position.set(W / 2, drop + 0.02, H / 2); m.receiveShadow = true; if (!floor.below) scene.add(m); }
-  else if (out !== "earth" && out !== "rock") for (const p of (place.yard?.paths ?? []).filter(p => !p.court)) {
+  else if (out !== "earth" && out !== "rock") for (const p of (place.yard?.paths ?? []).filter(p => !p.court && !(drop < 0 && p.spur))) {   /* (0.15.0: no way worn to a well or a privy that a picture from above doesn't show) */
     const m = new T.Mesh(new T.PlaneGeometry(p.w * F, p.h * F), mat(drop < 0 ? shade(COLORS.path, 0.62) : COLORS.path)); m.rotation.x = -Math.PI / 2;
     m.position.set((p.x + p.w / 2) * F, drop + 0.02, (p.y + p.h / 2) * F); m.receiveShadow = true; scene.add(m);
   }
