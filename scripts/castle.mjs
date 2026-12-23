@@ -12,7 +12,7 @@ import { kindOf } from "./catalog.mjs";
 import { useZones, openingSquares, problems as placeProblems } from "./place.mjs";
 import { ridgeOf } from "./roofsheet.mjs";
 import { SOLID_IN, FACE_SOLID, FRAME_REACH } from "./frame.mjs";
-import { OPEN_TOP, WALLS, setPosts, wrapRing } from "./strong.mjs";
+import { OPEN_TOP, WALLS, setPosts, wrapRing, CLOSE_STOOL } from "./strong.mjs";
 import { prisonOf } from "./surroundings.mjs";
 import { landFits, landSpot, landTrees, groundOfLand, seasonOfLand } from "./yard.mjs";
 
@@ -200,12 +200,14 @@ export function castleShell(brief, { buildOne, words }) {
      R-sleep-window found it once its label no longer named the hall) */
   if (family === "keep") keepLights(built[parts.find(p => p.kind === "hall").id], wallSide, ["s"]);
   /* (0.16.0, Fable review 74: a hall's walls are too thin for a closet, so its chamber has a boxed stool instead) */
-  for (const f of built[parts.find(p => p.kind === "hall").id].floors) for (const q of f.pieces) if (q.kind === "garderobe") Object.assign(q, { label: "a close stool, a boxed wooden seat with a lid over a pot", color: "#7a5a3a", w: 0.8, h: 0.8, z: 2 });
+  for (const f of built[parts.find(p => p.kind === "hall")?.id]?.floors ?? []) for (const q of f.pieces) if (q.kind === "garderobe") Object.assign(q, CLOSE_STOOL);
   /* 0.16.0: the keep in its ring of solid stone, on every face and level (its upper storeys stand above the walk, so their wall comes up from
      the ground, against the curtain too) */
   /* (a range keep's garderobes drop down a free face: never against the curtain behind it, nor down the side the hall range stands against; a free keep's not before the hall's doors behind it, nor any on the front) */
   { const kp = parts.find(p => p.at === "keep"), T = WALLS.keep[brief.size], R0 = boxOf2(built[kp.id].floors.find(f => f.id === "ground")), hallP = parts.find(p => p.kind === "hall"), hallH = hallP ? boxOf2(built[hallP.id].floors.find(f => f.id === "ground")).h : 0, toHall = otherSide, fd = lineX(built[kp.id].floors.find(f => f.id === "ground").openings.find(o => o.front && o.kind === "door"));
-    const drop = (d, t) => (d === "s" ? (fd != null && Math.abs(t - fd) < 4 ? 100 : 10) : family === "keep" ? (d === "n" ? 10 : 0) : !Lay.ranges ? 0 : d === "n" || (d === toHall && t < R0.y - T + hallH) ? 100 : d !== toHall && t < R0.y - T + 8 ? 9 : 0);
+    /* (and never within four squares of the keep's own well, and better six, Fable review 75) */
+    const wl = built[kp.id].floors.find(f => f.id === "ground").pieces.find(q => q.kind === "wellhead"), foul = (d, t) => { if (!wl) return 0; const [x, y] = d === "n" ? [t, R0.y - 1] : d === "s" ? [t, R0.y + R0.h] : d === "w" ? [R0.x - 1, t] : [R0.x + R0.w, t]; const far = Math.hypot(x + 0.5 - wl.x - wl.w / 2, y + 0.5 - wl.y - wl.h / 2); return far < 4 ? 100 : Math.max(0, 6 - far) * 2; };
+    const drop = (d, t) => foul(d, t) + (d === "s" ? (fd != null && Math.abs(t - fd) < 4 ? 100 : 10) : family === "keep" ? (d === "n" ? 10 : 0) : !Lay.ranges ? 0 : d === "n" || (d === toHall && t < R0.y - T + hallH) ? 100 : d !== toHall && t < R0.y - T + 8 ? 9 : 0);
     built[kp.id] = ringKeep(built[kp.id], T, { lock: !cells && big, pit: brief.size === "large", drop }); }
   const box = Object.fromEntries(parts.map(p => [p.id, boxOf2(built[p.id].floors.find(f => f.id === "ground"))]));
   /* 2. the ward: column A against one side wall, back to front (the fort's: the storehouse in the back corner, the stable by the gate,

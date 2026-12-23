@@ -888,7 +888,11 @@ function solidRun(r, floor, block, yard = null) {
   const at = i => (along ? [r.x + i, r.y, 1, 1] : [r.x, r.y + i, 1, 1]);
   const win = i => { const [x, y] = at(i); return floor.openings.find(o => o.kind === "window" && o.inner && (o.a[1] === o.b[1] ? Math.min(o.a[0], o.b[0]) === x && (o.a[1] === y || o.a[1] === y + 1) : Math.min(o.a[1], o.b[1]) === y && (o.a[0] === x || o.a[0] === x + 1))); };
   if (floor.ruin) { const share = floor.ruin === "fallen" ? 0.35 : 0.55;
-    for (let i = 0; i < n; i++) { const [x, y] = at(i), w = win(i); for (const [dx, dy] of [[0, 0], [0.5, 0], [0, 0.5], [0.5, 0.5]]) { const q = w ? 0.3 : share + rs() * 0.42; block(x + dx, y + dy, 0.5, 0.5, 0, H0 * q, kind, 0.64 + q * 0.5); } }
+    for (let i = 0; i < n; i++) { const [x, y] = at(i), w = win(i);
+      /* (0.16.0, Fable review 75: a slit in a tower's broken ring is still a dark cut between its cheeks) */
+      if (w && r.ring) { const h = w.a[1] === w.b[1], g = w.slit ? 0.3 : 0.6, e = (1 - g) / 2; for (const u of [0, 1 - e]) { const q = share + rs() * 0.42; h ? block(x + u, y, e, 1, 0, H0 * q, kind, 0.64 + q * 0.5) : block(x, y + u, 1, e, 0, H0 * q, kind, 0.64 + q * 0.5); }
+        h ? block(x + e, y, g, 1, 0, 3, kind, 0.5) : block(x, y + e, 1, g, 0, 3, kind, 0.5); continue; }
+      for (const [dx, dy] of [[0, 0], [0.5, 0], [0, 0.5], [0.5, 0.5]]) { const q = w ? 0.3 : share + rs() * 0.42; block(x + dx, y + dy, 0.5, 0.5, 0, H0 * q, kind, 0.64 + q * 0.5); } }
     return; }
   let from = 0; const lay = (a, b) => { if (b > a) { const [x, y] = at(a); along ? block(x, y, b - a, 1, 0, H0, kind) : block(x, y, 1, b - a, 0, H0, kind); } };
   for (let i = 0; i < n; i++) { const o = win(i); if (!o) continue; lay(from, i); from = i + 1; const [x, y] = at(i), h = o.a[1] === o.b[1], g = o.slit ? 0.3 : 0.6, e = (1 - g) / 2;
@@ -1144,7 +1148,7 @@ export function buildScene(place, floor, doc = globalThis.document) {
     const m = new T.Mesh(new T.PlaneGeometry(r.w * F, r.h * F), mat(wayThrough ? "#c9c2b8" : r.floor === "walltop" && mas && !keep ? stoneTint(place) : "#ffffff", { map: tex }));   /* (a way through the wall: its floor the room's own running on, a little darker) */ m.rotation.x = -Math.PI / 2;
     m.position.set((r.x + r.w / 2) * F, 0.05, (r.y + r.h / 2) * F); m.receiveShadow = true; m.castShadow = drop < 0; scene.add(m);
     /* (0.16.0, Fable review 74: a curtain left for years is as mossed as its towers) */
-    if (r.floor === "walltop" && mas && !keep && place.lived === false) { const o = new T.Mesh(new T.PlaneGeometry(r.w * F, r.h * F), mat("#ffffff", { map: mossOver(r.w, r.h, `${place.id}|${r.id}`, doc), transparent: true })); o.rotation.x = -Math.PI / 2; o.position.set((r.x + r.w / 2) * F, 0.08, (r.y + r.h / 2) * F); scene.add(o); }
+    if ((r.floor === "walltop" || ["walk", "gateplatform"].includes(r.purpose)) && mas && !keep && place.lived === false) { const o = new T.Mesh(new T.PlaneGeometry(r.w * F, r.h * F), mat("#ffffff", { map: mossOver(r.w, r.h, `${place.id}|${r.id}`, doc), transparent: true })); o.rotation.x = -Math.PI / 2; o.position.set((r.x + r.w / 2) * F, 0.08, (r.y + r.h / 2) * F); scene.add(o); }
   });
   /* (a keep's spiral stands in its own turret, outside every room where a floor has partitions: flags under it, not the ground far below) */
   if (keep) for (const p of floor.pieces.filter(p => p.spiral)) { const m = new T.Mesh(new T.PlaneGeometry((p.w + 0.08) * F, (p.h + 0.08) * F), mat(shade(p.color ?? "#8a847a", 0.6))); m.rotation.x = -Math.PI / 2; m.position.set((p.x + p.w / 2) * F, 0.04, (p.y + p.h / 2) * F); m.receiveShadow = true; scene.add(m); }
@@ -1246,7 +1250,7 @@ export function buildScene(place, floor, doc = globalThis.document) {
       /* 0.7.0: an empty doorway (a ruin's, a crypt's archway): a stone threshold; a breach in a ruin: the wall's broken footing, a little stone
          left along the line. A crypt's archway has stone jambs (no timber) so the painter sees where it stops */
       const o = s.opening;
-      if (o?.broken) along(len, t, 0.3, 0.6, wm, { cast: false });
+      if (o?.broken && !o.keepBreach) along(len, t, 0.3, 0.6, wm, { cast: false });   /* (a breach through solid stone has no sill of its own: its scree is the footing) */
       /* 0.8.3 (Fable review 15, R83-15-4, and live R83-16-3): an archway has no threshold: from above, a grey stone strip the length of the gap
          was painted as a low wall across the landing's arch, even when the words said it was open. Its jambs show where it stops */
       else if (o?.way || o?.splay) { /* the inner end of a way or a recess through solid stone: the floor runs on */ }

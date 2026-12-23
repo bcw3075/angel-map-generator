@@ -35,6 +35,8 @@ const boxOf = sqs => { const xs = sqs.map(s => s[0]), ys = sqs.map(s => s[1]), x
 
 /* (what an archer may shoot over or sit on, so it may stand under a slit: a bench, a table, a desk and what goes with them) */
 const LOW_SEAT = new Set(["bench", "tablebench", "seat", "chair", "stool", "table", "desk", "nightstand"]);
+/** What a chamber has where no closet can stand in its wall. */
+export const CLOSE_STOOL = { label: "a close stool, a boxed wooden seat with a lid over a pot", color: "#7a5a3a", w: 0.8, h: 0.8, z: 2 };
 /** What the closets and the slits took from a room's walls is made good: a basket in a corner left bare, a rail of pegs or a hanging on a bare
     stretch. The furnishing's own rules decide where (`illegal`), its own check whether anything is missing (`deadSpace`). */
 function mendBare(floor, rooms, pieces) {
@@ -125,8 +127,10 @@ export function wrapRing(sh, R, T, { the = "the tower", openEdges = {}, cells = 
         /* (where the door leaves the least bare wall in the room; at the seat's old place first, on another wall or further along only for a better drop) */
         for (const u of [t, ...Array.from({ length: span[1] - span[0] }, (_, i) => span[0] + i).filter(u => u !== t).sort((m, n) => Math.abs(m - t) - Math.abs(n - t))]) { const away = own ? Math.max(0, Math.abs(u - t) - 1) : 4 + Math.abs(u - t); if (u < span[0] || u >= span[1] || ((!own || u !== t) && busy(u))) continue;
           let run = 0, worst = 0; for (let k = span[0]; k < span[1]; k++) { run = k === u || used(k) ? 0 : run + 1; worst = Math.max(worst, run); }
-          for (const s of [1, -1]) { const sqs = [ringSq(R, d, u, 0), ringSq(R, d, u + s, 0)]; if (u + s >= a && u + s < a + b && free(sqs) && !sqs.some(q => winSqs.has(k2(...q)))) ways.push({ d, t: u, s, sqs, worst: Math.max(worst, 3) + away + drop(d, u + s) }); } } }
+          for (const s of [1, -1]) { const sqs = [ringSq(R, d, u, 0), ringSq(R, d, u + s, 0)]; if (u + s >= a && u + s < a + b && free(sqs) && !sqs.some(q => winSqs.has(k2(...q)))) ways.push({ d, t: u, s, sqs, worst: Math.max(worst, 3) + away + drop(d, u + s), foul: drop(d, u + s) >= 100 }); } } }
       if (!ways.length) continue;
+      /* (no clean drop anywhere: the room keeps a close stool instead) */
+      if (ways.every(w => w.foul)) { Object.assign(p, { ...CLOSE_STOOL, x: r3(x + 0.1), y: r3(y + 0.1) }); continue; }
       const { d, t, s, sqs } = ways.sort((a, b) => a.worst - b.worst)[0], ns = d === "n" || d === "s", seat = sqs[1];
       for (const q of pieces.filter(q => q.kind === "pegs" && !q.on && hit(q, ringSq(R, d, t, -1)))) pieces.splice(pieces.indexOf(q), 1);
       /* (cloaks and gowns were hung by a garderobe: pegs on each wall of the room by the seat's old place that its moving left bare; a second bare stretch gets a hanging) */
