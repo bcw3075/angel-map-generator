@@ -39,11 +39,13 @@ The build window: what it asks for each kind of building, how it says it, what i
 - (wn-9) {unit} What a reading filled in is said as the form shows it.
 - (wn-10) {unit} The form scrolls and the bar doesn't; no colour or size of our own, no rule that reaches another window.
 - (wn-11) {live} As Angel with real clicks, dark and light: each kind shows its own questions, the bar's cost follows, no correcting notice after Build, and the scene's brief is what the window showed.
-- (wn-12) {live} Dragged, closed and opened again it is where it was left; opened over another window it stands beside it; the tool pressed twice gives one window; Enter in the layout number builds nothing.
+- (wn-12) {live} Dragged, closed and opened again it is where it was left; opened where another window's corner is, it stands a title bar down and right of it; the tool pressed twice gives one window; Enter in the layout number, or as it opens, builds nothing.
 - (wn-13) {live} "Place" with a spot to click: the hint, the click, and the brief's spot; with no overland sheet open, the hint says so.
 
 ## Traps
 - DialogV2 takes a textarea's `placeholder` and `maxlength` out of its content, and may call `render` twice: `wire` puts them back and runs once.
 - An empty tick box is almost invisible in Foundry's dark theme, and a "bright" button isn't bright in the light one: the style gives both Foundry's own stronger variables.
+- Foundry focuses the first `autofocus` after the render hooks, and DialogV2 puts it on the button: a `focus()` in `render` is overruled, and the next Enter built. The attribute is moved to the form's body (seen live on the first test build; the stand-in had the order wrong, so its test had passed).
+- A number field says `change` only when it is left: the layout number is read on `input` too. The page test pressed Tab after typing, as a person might not, and so passed.
 
 ## Open items

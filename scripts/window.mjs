@@ -128,6 +128,8 @@ export const CSS = `
 .amg-build .form-fields button { flex: 0 0 auto; width: auto; }
 .amg-build .form-fields label { flex: 0 0 auto; display: flex; align-items: center; gap: var(--spacer-4); cursor: var(--cursor-pointer); }
 .amg-build .form-fields > span:not(.hint) { flex: 0 0 auto; }
+.amg-build .dialog-content:focus { outline: none; box-shadow: none; }
+.amg-build textarea::placeholder { color: var(--color-form-hint); opacity: 0.75; }
 .amg-build textarea { width: 100%; min-height: 3.5rem; resize: vertical; font-family: inherit; }
 .amg-build input[type="checkbox"]:not(:checked) { --checkbox-background-color: var(--color-text-subtle); --checkbox-font-weight: unset; }
 .amg-build .amg-dot { display: inline-block; width: .6rem; height: .6rem; margin-right: .35rem; border-radius: 50%; background: var(--color-level-warning); }
@@ -205,6 +207,7 @@ export async function askBuild(last, { fixed = {}, faiths = [], sheet = null } =
 
 const tip = (el, text) => { if (text) el.dataset.tooltip = text; else delete el.dataset.tooltip; };
 const FIELDS = { means: "the owner's means", upper: "upper floors", entrance: "the way in", gate: "the gate", settlement: "the settlement", road: "the road", cellar: "the cellar" };
+const seedOf = text => Math.max(1, Math.round(Number(text) || 1));
 const costs = new Map();   /* costKey -> paintCount: a castle takes about a second to lay out */
 function wire(app, w, { fixed, sheet }) {
   const el = app.element, q = s => el.querySelector(s), get = n => q(`[name="${n}"]`), ask = q("[data-amg-ask]");
@@ -243,7 +246,9 @@ function wire(app, w, { fixed, sheet }) {
     sayCost(F.values);
     app.setPosition();   /* its height follows its questions: kept on the screen */
   };
-  el.addEventListener("change", ev => { const c = ev.target, n = c.name; if (!n || n === "words") return; w[n] = c.type === "checkbox" ? c.checked : n === "seed" ? Math.max(1, Math.round(Number(c.value) || 1)) : n === "upper" ? Number(c.value) : c.value; if (n === "seed") c.value = w.seed; if (!reading) said.textContent = ""; refresh(); });
+  el.addEventListener("change", ev => { const c = ev.target, n = c.name; if (!n || n === "words") return; w[n] = c.type === "checkbox" ? c.checked : n === "seed" ? seedOf(c.value) : n === "upper" ? Number(c.value) : c.value; if (n === "seed") c.value = w.seed; if (!reading) said.textContent = ""; refresh(); });
+  /* a number counts as it is typed, or a refused layout would stay refused until the field is left */
+  get("seed").addEventListener("input", ev => { w.seed = seedOf(ev.target.value); refresh(); });
   words.addEventListener("input", () => { w.words = words.value; canAsk(); });
   /* Enter in a field would press Build, which may spend money: only the button builds */
   el.addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target.matches("input, select")) ev.preventDefault(); });
@@ -264,8 +269,9 @@ function wire(app, w, { fixed, sheet }) {
   const on = Object.entries({ updateSetting: setting, createSetting: setting, canvasReady: again, createToken: token, updateToken: token, deleteToken: token }).map(([k, f]) => [k, Hooks.on(k, f)]);
   unhook = () => { clearTimeout(timer); for (const [k, id] of on) Hooks.off(k, id); };
   refresh();
-  /* the window itself holds the keyboard: a field would open with a ring round it, and the button would answer the next Enter */
-  el.tabIndex = -1; el.style.outline = "none"; el.focus();
+  /* the form's body holds the keyboard at first (arrows scroll it), not the button, which would answer the next Enter: Foundry focuses the
+     first `autofocus` of a window after its render hooks, and DialogV2 puts it on the button (seen live, 0.12.1) */
+  const body = q(".dialog-content"); ok.removeAttribute("autofocus"); body.tabIndex = -1; body.setAttribute("autofocus", ""); body.focus();
 }
 
 /** What a reading filled in, as the form now shows it, with what it couldn't read and what the words asked that the form can't do. */

@@ -9,5 +9,6 @@ const SUITES = [["critic", "tools/critic/critic.mjs"], ["keep tests", "tools/tes
 const ledger = await run("ledger", "python3", ["tools/ledger/ledger.py", "check"]), suites = SUITES.map(([name, file]) => run(name, process.execPath, [file], { ONLY: "", SCRIPTS: "" }));
 const shards = await Promise.all(Array.from({ length: K }, (_, i) => run(`unit ${i + 1} of ${K}`, process.execPath, ["tools/test/unit.mjs"], { SHARD: `${i}/${K}`, ONLY: "" }))), side = await Promise.all(suites);
 const counts = shards.map(s => s.out.match(/unit: (\d+) passed of (\d+)/)).map(m => (m ? [+m[1], +m[2]] : null)), all = counts[0]?.[1], sum = counts.reduce((a, x) => a + (x?.[0] ?? 0), 0);
+const bad = [["ledger", ledger], ...SUITES.map(([name], i) => [name, side[i]]), ...shards.map((s, i) => [`unit ${i + 1}`, s])].filter(([, s]) => s.code !== 0).map(([name]) => name);   /* named last: the gate prints only the end */
 const good = ledger.code === 0 && side.every(s => s.code === 0) && shards.every(s => s.code === 0) && counts.every(x => x && x[1] === all) && sum === all;
-console.log(`all: ${good ? "passed" : "FAILED"}, ${sum} of ${all ?? "?"} unit tests in ${Math.round((Date.now() - t0) / 1000)} s`); process.exitCode = good ? 0 : 1;
+console.log(`all: ${good ? "passed" : `FAILED (${bad.join(", ") || "the count"})`}, ${sum} of ${all ?? "?"} unit tests in ${Math.round((Date.now() - t0) / 1000)} s`); process.exitCode = good ? 0 : 1;

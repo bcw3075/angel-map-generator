@@ -33,7 +33,7 @@ class DialogV2 {
     a.close = () => end(null); const end = v => { a.rendered = false; instances.delete(a); e.remove(); done(v); };
     e.querySelector("form").addEventListener("submit", ev => { ev.preventDefault(); const v = {}; for (const f of ev.target.elements) if (f.name) v[f.name] = f.type === "checkbox" ? f.checked : f.value; window.result = v; end(v); });
     e.querySelector("[data-action=close]").onclick = () => end(null);
-    document.body.append(e); a.rendered = true; instances.set(a, a); e.querySelector("[autofocus]").focus(); o.render({}, a); o.render({}, a); }); }
+    document.body.append(e); a.rendered = true; instances.set(a, a); o.render({}, a); o.render({}, a); e.querySelector("[autofocus]")?.focus(); }); }   /* Foundry's own order: the focus after the render hooks */
 }
 globalThis.foundry = { utils: { escapeHTML: s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;") }, applications: { instances, api: { DialogV2 } } };
 const { askBuild } = await import("/scripts/window.mjs"), { testSmithy } = await import("/scripts/place.mjs");
@@ -57,7 +57,7 @@ const label = p => text(p, ".form-footer button span");
 const t = async (name, f) => { try { await f(); n++; } catch (e) { fails.push(name); console.log(`FAIL ${name}\n  ${String(e.message).split("\n").slice(0, 8).join("\n  ")}`); } };
 const TESTS = [
   ["picks show and hide their questions, the price follows, and the button says what it does", async () => {
-    const p = await open(); assert.ok(await p.evaluate(() => document.activeElement.classList.contains("amg-build"))); assert.equal(await label(p), "Build and paint"); await costDone(p); assert.match(await cost(p), /^About /);
+    const p = await open(); assert.ok(await p.evaluate(() => document.activeElement.classList.contains("dialog-content"))); assert.equal(await label(p), "Build and paint"); await costDone(p); assert.match(await cost(p), /^About /);
     await p.selectOption("[name=kind]", "crypt"); assert.ok((await rows(p)).includes("entrance")); assert.ok(!(await rows(p)).includes("power"));
     await p.selectOption("[name=kind]", "castle"); await p.selectOption("[name=size]", "small"); assert.ok((await rows(p)).includes("onepicture"));
     await p.selectOption("[name=painter]", "none"); assert.ok(!(await rows(p)).includes("onepicture")); assert.equal(await cost(p), "No cost"); assert.equal(await label(p), "Build"); await p.close(); }],
@@ -65,7 +65,7 @@ const TESTS = [
     const p = await open({ painter: "practice" }); await p.selectOption("[name=upper]", "2"); await p.check("[name=cellar]"); await p.selectOption("[name=kind]", "crypt"); await p.selectOption("[name=kind]", "house"); assert.equal(await p.inputValue("[name=upper]"), "2"); assert.ok(await p.isChecked("[name=cellar]"));
     await p.selectOption("[name=kind]", "tower"); await p.fill("[name=seed]", "0"); await p.click(".form-footer button"); const r = await p.evaluate(() => done); assert.deepEqual([r.kind, r.upper, r.cellar, r.painter, r.kept.upper, r.kept.cellar, r.kept.seed], ["tower", "2", false, "practice", 2, true, 1]); await p.close(); }],
   ["Enter in a field builds nothing; Enter on the button does; a second press opens no second window; closing gives nothing", async () => {
-    const p = await open(); await p.focus("[name=seed]"); await p.keyboard.press("Enter"); await p.focus("[name=kind]"); await p.keyboard.press("Enter"); await p.focus("[name=road]"); await p.keyboard.press("Enter"); assert.equal(await p.locator(".amg-build").count(), 1); assert.equal(await p.evaluate(() => window.result), undefined);
+    const p = await open(); await costDone(p); await p.keyboard.press("Enter"); assert.equal(await p.locator(".amg-build").count(), 1, "Enter as it opens"); await p.focus("[name=seed]"); await p.keyboard.press("Enter"); await p.focus("[name=kind]"); await p.keyboard.press("Enter"); await p.focus("[name=road]"); await p.keyboard.press("Enter"); assert.equal(await p.locator(".amg-build").count(), 1); assert.equal(await p.evaluate(() => window.result), undefined);
     await p.evaluate(() => { const d = done; openWindow(); window.done = d; }); assert.equal(await p.locator(".amg-build").count(), 1); assert.equal(await p.evaluate(() => window.front), 1);
     await p.click("[data-action=close]"); assert.equal(await p.evaluate(() => done), null); await p.evaluate(() => openWindow()); await costDone(p); await p.focus(".form-footer button"); await p.keyboard.press("Enter"); assert.equal((await p.evaluate(() => done)).kind, "house"); await p.close(); }],
   ["the words: the button waits for some, one press asks once, and a failed reading is said and can be tried again", async () => {
@@ -81,7 +81,7 @@ const TESTS = [
     const p = await open({ kind: "castle", size: "small" }); await costDone(p); assert.deepEqual(await p.evaluate(() => { const m = document.querySelector("[name=means]"); m.value = "grand"; m.dispatchEvent(new Event("change", { bubbles: true })); return [document.querySelector(".amg-bar b").textContent, document.querySelector(".form-footer button").disabled]; }), ["Working out the cost...", true]); await costDone(p); assert.ok(await p.isEnabled(".form-footer button"));
     await p.click("[data-action=close]"); await p.evaluate(() => openWindow({ kind: "smithy", size: "small", means: "grand", upper: 2 })); await p.waitForFunction(() => /doesn't work/.test(document.querySelector(".amg-bar b").textContent)); assert.ok(await p.isDisabled(".form-footer button"));
     await p.selectOption("[name=painter]", "none"); await p.waitForFunction(() => /doesn't work/.test(document.querySelector(".amg-bar b").textContent)); assert.ok(await p.isDisabled(".form-footer button"));
-    await p.selectOption("[name=size]", "large"); await p.selectOption("[name=means]", "humble"); await p.waitForFunction(() => /doesn't work/.test(document.querySelector(".amg-bar b").textContent)); await p.fill("[name=seed]", "4"); await p.keyboard.press("Tab"); await costDone(p); assert.equal(await cost(p), "No cost"); assert.ok(await p.isEnabled(".form-footer button"));
+    await p.selectOption("[name=size]", "large"); await p.selectOption("[name=means]", "humble"); await p.waitForFunction(() => /doesn't work/.test(document.querySelector(".amg-bar b").textContent)); await p.fill("[name=seed]", "4"); await costDone(p); assert.equal(await cost(p), "No cost"); assert.ok(await p.isEnabled(".form-footer button"));
     await p.click("[data-action=close]"); await p.evaluate(() => { ui.notifications.error = m => { window.said = m; }; delete val.paintStats; const g = game.settings.get; game.settings.get = (m, k) => { if (k === "paintStats") throw new Error("gone"); return g(m, k); }; openWindow(); }); assert.equal(await p.evaluate(() => done), null); assert.match(await p.evaluate(() => said), /couldn't be drawn: gone/); await p.close(); }],
   ["Build is on the screen and the form scrolls at every size, for the longest form there is", async () => {
     if (!CSS) return void console.log("  not measured: the sizes need FOUNDRY_CSS");
