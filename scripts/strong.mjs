@@ -60,10 +60,10 @@ function clearSlits(f, R, pieces, openings, move) {
 
 /** Sets the ring round a furnished part. `sh` { floors, ... } with its rooms inside the box `R` on every level; `T` squares thick; `the` what it
     is called ("the keep"). `openEdges` { floor id: ["o|l|t"] }: edges of an open top left without a parapet (a platform open to the walk).
-    `moveSlits` false: a slit stays where it was put (a wall tower's looks past the curtain). `noDrop(d, t)`: a garderobe has no outer face to
-    drop down there (the curtain or the hall stands against it). `cells` (`lockUp`): rooms cut into the ring's inner squares, { floor id: [{ room, squares, door, pieces }] }. A window whose recess would run
+    `moveSlits` false: a slit stays where it was put (a wall tower's looks past the curtain). `drop(d, t)`: how bad square t of a face is
+    to drop a garderobe down (100 where the curtain or the hall stands against it). `cells` (`lockUp`): rooms cut into the ring's inner squares, { floor id: [{ room, squares, door, pieces }] }. A window whose recess would run
     into a flue, a passage or such a room is left out (`dropped`). Returns the part with new floors; its box is then `R` grown by T. */
-export function wrapRing(sh, R, T, { the = "the tower", openEdges = {}, cells = {}, moveSlits = true, noDrop = () => false } = {}) {
+export function wrapRing(sh, R, T, { the = "the tower", openEdges = {}, cells = {}, moveSlits = true, drop = () => 0 } = {}) {
   const O = grow(R, T), dropped = [];
   const floors = sh.floors.map(f => {
     const rooms = f.rooms.map(r => ({ ...r })), openings = f.openings.map(o => ({ ...o })), pieces = f.pieces.map(p => ({ ...p })), added = [], taken = new Set(), under = (f.elev ?? 0) < 0;
@@ -104,14 +104,16 @@ export function wrapRing(sh, R, T, { the = "the tower", openEdges = {}, cells = 
     const winSqs = new Set(openings.filter(o => o.kind === "window" && !o.cut).flatMap(o => { const q = lineOf(o), d = sideOn(R, q); return d ? [-1, 0, 1].map(s => k2(...ringSq(R, d, q.t + s, 0))) : []; }));
     const hit = (q, [u, v]) => q.x < u + 0.98 && u + 0.02 < q.x + q.w && q.y < v + 0.98 && v + 0.02 < q.y + q.h;
     if (T > 1) for (const p of pieces.filter(p => p.kind === "garderobe")) { const x = Math.floor(p.x + p.w / 2), y = Math.floor(p.y + p.h / 2), ways = [];
-      for (const d of ["n", "w", "e", "s"]) { const ns = d === "n" || d === "s", t = ns ? x : y, last = ringSq(R, d, t, -1); if (last[0] !== x || last[1] !== y) continue;
-        const room = rooms.find(r => inR(r, x, y)), span = room && (ns ? [room.x, room.x + room.w] : [room.y, room.y + room.h]), [a, b] = ns ? [R.x, R.w] : [R.y, R.h]; if (!span) continue;
+      const room = rooms.find(r => inR(r, x, y)); if (!room) continue;
+      for (const d of ["n", "w", "e", "s"]) { const ns = d === "n" || d === "s", t = ns ? x : y, own = String(ringSq(R, d, t, -1)) === `${x},${y}`;
+        if (!own && !(d === "n" ? room.y === R.y : d === "w" ? room.x === R.x : d === "e" ? room.x + room.w === R.x + R.w : room.y + room.h === R.y + R.h)) continue;
+        const span = room && (ns ? [room.x, room.x + room.w] : [room.y, room.y + room.h]), [a, b] = ns ? [R.x, R.w] : [R.y, R.h]; if (!span) continue;
         const busy = u => pieces.some(q => q !== p && !q.on && hit(q, ringSq(R, d, u, -1)));
         const used = u => busy(u) || openings.some(o => { const q = lineOf(o); return sideOn(R, q) === d && q.t === u; });
-        /* (where the door leaves the least bare wall in the room; at the seat's old place first) */
-        for (const u of [t, t - 1, t + 1]) { if (u < span[0] || u >= span[1] || (u !== t && busy(u))) continue;
+        /* (where the door leaves the least bare wall in the room; at the seat's old place first, on another wall or further along only for a better drop) */
+        for (const u of [t, ...Array.from({ length: span[1] - span[0] }, (_, i) => span[0] + i).filter(u => u !== t).sort((m, n) => Math.abs(m - t) - Math.abs(n - t))]) { const away = own ? Math.max(0, Math.abs(u - t) - 1) : 4 + Math.abs(u - t); if (u < span[0] || u >= span[1] || ((!own || u !== t) && busy(u))) continue;
           let run = 0, worst = 0; for (let k = span[0]; k < span[1]; k++) { run = k === u || used(k) ? 0 : run + 1; worst = Math.max(worst, run); }
-          for (const s of [1, -1]) { const sqs = [ringSq(R, d, u, 0), ringSq(R, d, u + s, 0)]; if (u + s >= a && u + s < a + b && free(sqs) && !sqs.some(q => winSqs.has(k2(...q)))) ways.push({ d, t: u, s, sqs, worst: Math.max(worst, 3) + (noDrop(d, u) ? 100 : 0) }); } } }
+          for (const s of [1, -1]) { const sqs = [ringSq(R, d, u, 0), ringSq(R, d, u + s, 0)]; if (u + s >= a && u + s < a + b && free(sqs) && !sqs.some(q => winSqs.has(k2(...q)))) ways.push({ d, t: u, s, sqs, worst: Math.max(worst, 3) + away + drop(d, u + s) }); } } }
       if (!ways.length) continue;
       const { d, t, s, sqs } = ways.sort((a, b) => a.worst - b.worst)[0], ns = d === "n" || d === "s", seat = sqs[1];
       /* (cloaks and gowns were hung by a garderobe: pegs on each wall of the room by the seat's old place that its moving left bare; a second bare stretch gets a hanging) */
@@ -187,7 +189,7 @@ export function setPosts(sh, { spans = CLEAR_SPAN, skip = () => false, back = nu
       for (const a of ds) for (const b of ds) if (a.s + b.s === "ns" || a.s + b.s === "we") { const lo = Math.max(a.q.t, b.q.t), hi = Math.min(a.q.t + a.q.n, b.q.t + b.q.n); if (hi > lo) for (let t = lo; t <= hi; t++) facing.add(`${a.s + b.s === "ns" ? "x" : "y"}${t}`); } }
     const tries = [];
     /* one row, or two where the room is over two spans across */
-    const lines = []; for (let c = 1; c < S; c++) if (S <= 2 * spans) { if (c <= spans && S - c <= spans) lines.push([c]); } else for (let c2 = c + 2; c2 < S; c2++) if (c <= spans && c2 - c <= spans && S - c2 <= spans) lines.push([c, c2]);
+    const lines = []; for (let c = 1; c < S; c++) if (S <= 2 * spans) { if (S > 3 && (c < 2 || S - c < 2)) continue;   /* (Fable review 73: a post a step off a wall holds nothing) */ if (c <= spans && S - c <= spans) lines.push([c]); } else for (let c2 = c + 2; c2 < S; c2++) if (c <= spans && c2 - c <= spans && S - c2 <= spans) lines.push([c, c2]);
     const off = c => { const far = wide ? back === "e" : back === "s", mine = back && (wide ? "we" : "ns").includes(back); return !mine || (far ? S - c : c) >= 3; };
     for (const cs of lines.filter(cs => cs.every(off))) for (const row of rowsFor(L, least)) {
       let ok = true, cost = cs.reduce((m, c, j) => m + Math.abs(c - (j + 1) * S / (cs.length + 1)) * 0.6, 0) + row.reduce((m, t, j) => m + Math.abs(t - (j + 1) * L / (row.length + 1)) * 0.2, 0) + row.filter((t, j) => j && t - row[j - 1] < 3).length * 0.5 /* (a whole bay between two posts takes a table) */; const posts = new Set();

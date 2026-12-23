@@ -3608,7 +3608,7 @@ t("cs-49 (castles part 4, slice F) the keep castle: in the 72 medium castles see
     for (const q of g.pieces.filter(q => q.bld == null && !/torch/.test(q.id))) assert.ok(!hitsB(L, q), `${tag}: ${q.id} in the keep's lane`);
     assert.ok(Math.abs(K.x + K.w / 2 - (I.x + I.w / 2)) <= 3, `${tag}: the keep near the middle of the width`); assert.ok(K.y + K.h / 2 <= I.y + I.h / 2, `${tag}: the keep in the back half`);
     const kd = g.openings.find(o => o.bld === "keep" && o.kind === "door" && o.front); assert.ok(kd && kd.a[1] === kd.b[1] && kd.a[1] === K.y + K.h, `${tag}: the keep's door toward the gate`);
-    assert.ok(H.y === I.y && H.x <= I.x + 1 && H.x + H.w >= I.x + I.w - 1, `${tag}: the hall range wall to wall`);
+    assert.ok(H.y === I.y && Math.min(H.x - I.x, I.x + I.w - H.x - H.w) <= 2 && Math.max(H.x - I.x, I.x + I.w - H.x - H.w) <= 8, `${tag}: the hall range from the curtain to the service side`);
     const hr = g.rooms.filter(r => r.bld === "hall"), ch = hr.find(r => r.kit === "lordchamber"), gh = hr.find(r => r.purpose === "greathall"), kc = hr.find(r => r.purpose === "kitchen"), pn = hr.find(r => r.kit === "pantry");
     assert.ok(ch && gh && kc && pn && ch.h === H.h, `${tag}: the chamber block the range's depth`);
     const order = [ch, gh, pn, kc].map(r => r.x + r.w / 2); assert.ok(order.every((v, i) => !i || v > order[i - 1]) || order.every((v, i) => !i || v < order[i - 1]) || Math.abs(order[2] - order[3]) < 0.01 && (order[0] - order[1]) * (order[1] - order[2]) > 0, `${tag}: chamber block, hall, pantry, kitchen in one row`);

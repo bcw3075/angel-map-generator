@@ -873,7 +873,7 @@ function keepStone(place, scene, doc, [atX, atY] = [0, 0]) {
   block.flags = flags; block.scene = scene; block.doc = doc; return block;
 }
 /** 0.16.0 (Fable review 71): a castle's curtain is one stone with its towers, so its wall top leans to their colour. */
-function stoneTint(place) { const c = new T.Color((KEEP_STONE[place.brief?.means] ?? KEEP_STONE.comfortable)[0]), m = Math.max(c.r, c.g, c.b); return `#${c.multiplyScalar(1 / m).getHexString()}`; }
+function stoneTint(place) { const c = new T.Color((KEEP_STONE[place.brief?.means] ?? KEEP_STONE.comfortable)[0]), b = new T.Color(COLORS.walltop); return c.setRGB(Math.min(1.7, c.r / b.r), Math.min(1.7, c.g / b.g), Math.min(1.7, c.b / b.b)); }
 /** A keep's solid room (a run of the tower's wall, the yard wall under its walk, a gate tower's flank): a block of masonry as high as the
     walls, a slot through it at a slit or small window, its top broken off at every height in a ruin. */
 function solidRun(r, floor, block, yard = null) {
