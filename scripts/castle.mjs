@@ -820,7 +820,9 @@ function dressWard(place, { g, I, G, boxes, doors, reserved, big, size }) {
   const span = parts => Math.max(...parts.map(q => q.u + q.w));
   const bbox = ps => { const x = Math.min(...ps.map(p => p.x)), y = Math.min(...ps.map(p => p.y)); return { x, y, w: Math.max(...ps.map(p => p.x + p.w)) - x, h: Math.max(...ps.map(p => p.y + p.h)) - y }; };
   /* no stacked thing against a window of its wall */
-  const winFree = (W, ps) => !W.own || wins.every(o => { const [mx, my] = [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2];
+  /* (0.16.0, and nothing tall on the squares before any slit, whoever's: the gatehouses' and keeps' new ones look along the ward) */
+  const winSquares = wins.flatMap(openingSquares), slitFree = ps => ps.every(p => !kindOf(p).tall || !winSquares.some(q => overlap(p, q, 0)));
+  const winFree = (W, ps) => !slitFree(ps) ? false : !W.own || wins.every(o => { const [mx, my] = [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2];
     if (W.ax === "y" ? Math.abs(my - W.c) > 0.01 : Math.abs(mx - W.c) > 0.01) return true; const Bx = bbox(ps);
     /* (the window's whole span and a fifth of a square either side) */
     const lo = W.ax === "y" ? Math.min(o.a[0], o.b[0]) : Math.min(o.a[1], o.b[1]), hi = W.ax === "y" ? Math.max(o.a[0], o.b[0]) : Math.max(o.a[1], o.b[1]);
@@ -836,7 +838,7 @@ function dressWard(place, { g, I, G, boxes, doors, reserved, big, size }) {
     for (const base of ways) { const bb = bbox(base); for (let dy = -8; dy <= 8; dy += 0.25) for (let dx = -8; dx <= 8; dx += 0.25) spots.push({ base, dx: at0[0] + dx - bb.w / 2 - bb.x, dy: at0[1] + dy - bb.h / 2 - bb.y, s: Math.hypot(dx, dy) }); }
     spots.sort((a, b) => a.s - b.s);
     for (const { base, dx, dy } of spots) { const ps = base.map(q => ({ ...q, x: r3(q.x + dx), y: r3(q.y + dy) })), bx = bbox(ps);
-      if (gapOf(bx, B(own).box) > 2.5 || ps.some(p => Math.min(...place.buildings.map(b => gapOf(p, b.box)), p.x - I.x, p.y - I.y, I.x + I.w - p.x - p.w, I.y + I.h - p.y - p.h) > 2.9) || cbl.some(z => overlap(bx, z, 0.1)) || !fitsW(bx, null, 0.5) || !hayOk(ps) || !alongOk(ps) || !(opts.ok ?? (() => true))(ps)) continue;
+      if (gapOf(bx, B(own).box) > 2.5 || ps.some(p => Math.min(...place.buildings.map(b => gapOf(p, b.box)), p.x - I.x, p.y - I.y, I.x + I.w - p.x - p.w, I.y + I.h - p.y - p.h) > 2.9) || cbl.some(z => overlap(bx, z, 0.1)) || !fitsW(bx, null, 0.5) || !slitFree(ps) || !hayOk(ps) || !alongOk(ps) || !(opts.ok ?? (() => true))(ps)) continue;
       const out = ps.map((p, i) => ({ id: parts.length > 1 ? `yard-ward-${thing}~${parts[i].part ?? i + 1}` : `yard-ward-${thing}`, ...p }));
       for (const p of out) delete p.part;
       g.pieces.push(...out); added.push(...out); return out; }

@@ -85,14 +85,15 @@ export function wrapRing(sh, R, T, { the = "the tower", openEdges = {}, cells = 
           for (const s of [1, -1]) { const sqs = [ringSq(R, d, u, 0), ringSq(R, d, u + s, 0)]; if (u + s >= a && u + s < a + b && free(sqs) && !sqs.some(q => winSqs.has(k2(...q)))) ways.push({ d, t: u, s, sqs, worst: Math.max(worst, 3) }); } } }
       if (!ways.length) continue;
       const { d, t, s, sqs } = ways.sort((a, b) => a.worst - b.worst)[0], ns = d === "n" || d === "s", seat = sqs[1];
-      /* (cloaks and gowns were hung by a garderobe: pegs on each wall of the room by the seat's old place that its moving left bare) */
+      /* (cloaks and gowns were hung by a garderobe: pegs on each wall of the room by the seat's old place that its moving left bare; a second bare stretch gets a hanging) */
       const Q = rooms.find(r => inR(r, x, y));
-      for (const w of ["n", "s", "w", "e"]) { const h = w === "n" || w === "s"; if (!inR(Q, x, y) || (w === "n" ? y !== Q.y : w === "s" ? y !== Q.y + Q.h - 1 : w === "w" ? x !== Q.x : x !== Q.x + Q.w - 1)) continue;
+      for (const w of ["n", "s", "w", "e"]) { const h = w === "n" || w === "s"; if (!inR(Q, x, y) || (w === "n" ? y - Q.y : w === "s" ? Q.y + Q.h - 1 - y : w === "w" ? x - Q.x : Q.x + Q.w - 1 - x) > 1) continue;
         const l = lineAt(Q, w, 0), taken = k => (w === d && k === t) || openings.some(o => { const q = lineOf(o); return q.o === (h ? "h" : "v") && q.l === l && k >= q.t && k < q.t + q.n; }) || pieces.some(q => q !== p && !q.on && !kindOf(q).flat && hit(q, ringSq(Q, w, k, -1)));
-        let run = [], best = []; for (let k = h ? Q.x : Q.y; k < (h ? Q.x + Q.w : Q.y + Q.h); k++) { run = taken(k) ? [] : [...run, k]; if (run.length > best.length) best = run; }
-        if (best.length < 4) continue;
-        const m = (best[0] + best.at(-1) + 1) / 2, [ex, ey] = ringSq(Q, w, best[0], -1), L = 1.4, D = 0.2; pieces.push({ id: `${p.id}-pegs-${w}`, kind: "pegs", label: "a rail of wall pegs hung with cloaks and gowns by the garderobe", z: 5, color: "#4f5a3a", ...(p.bld != null ? { bld: p.bld } : {}),
-          face: { n: "s", s: "n", w: "e", e: "w" }[w], ...(h ? { x: r3(m - L / 2), y: r3(w === "n" ? ey + 0.1 : ey + 0.9 - D), w: L, h: D } : { x: r3(w === "w" ? ex + 0.1 : ex + 0.9 - D), y: r3(m - L / 2), w: D, h: L }) }); }
+        for (let hung = 0; hung < 3; hung++) {
+          let run = [], best = []; for (let k = h ? Q.x : Q.y; k < (h ? Q.x + Q.w : Q.y + Q.h); k++) { run = taken(k) ? [] : [...run, k]; if (run.length > best.length) best = run; }
+          if (best.length < 4) break;
+          const m = (best[0] + best.at(-1) + 1) / 2, [ex, ey] = ringSq(Q, w, best[0], -1), L = 1.4, D = 0.2; pieces.push({ id: `${p.id}-pegs-${w}${hung || ""}`, kind: "pegs", label: hung ? "a hanging tapestry" : "a rail of wall pegs hung with cloaks and gowns by the garderobe", z: 5, color: "#4f5a3a", ...(p.bld != null ? { bld: p.bld } : {}),
+          face: { n: "s", s: "n", w: "e", e: "w" }[w], ...(h ? { x: r3(m - L / 2), y: r3(w === "n" ? ey + 0.1 : ey + 0.9 - D), w: L, h: D } : { x: r3(w === "w" ? ex + 0.1 : ex + 0.9 - D), y: r3(m - L / 2), w: D, h: L }) }); } }
       add(`garderobe-${sqs[0].map((v, i) => v - [R.x, R.y][i]).join("_")}`, "garderobe", sqs, "the garderobe, a closet in the thickness of the wall");
       openings.push({ kind: "door", ...unit(ns ? "h" : "v", lineAt(R, d, 0), t), ...(f.walls.find(w => w.bld != null) ? { bld: f.walls.find(w => w.bld != null).bld } : {}), label: "the door of the garderobe", cut: true });
       Object.assign(p, { x: seat[0] + 0.1, y: seat[1] + 0.1, w: 0.8, h: 0.8, z: 3, keep: true, label: "a garderobe: a stone seat with a wooden lid over a chute through the wall", face: ns ? (s > 0 ? "w" : "e") : (s > 0 ? "n" : "s") }); }
