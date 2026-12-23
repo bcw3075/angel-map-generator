@@ -1248,10 +1248,12 @@ export function buildScene(place, floor, doc = globalThis.document) {
          crooked, some are gone */
       if (kind === "shutters") { along(len - 0.7, t * 0.5, 3.33, 0.06, sillM, { cast: false }); scene.add(box(horiz ? 0.4 : t, 0.3, horiz ? t : 0.4, frameM, cx, 3.5, cz, { cast: false }));
         const mx = (s.a[0] + s.b[0]) / 2, my = (s.a[1] + s.b[1]) / 2, out = horiz ? (roomAt(floor, mx, my - 0.5) && !roomAt(floor, mx, my + 0.5) ? 1 : -1) : roomAt(floor, mx - 0.5, my) && !roomAt(floor, mx + 0.5, my) ? 1 : -1, old = agedRoofs(place) ? rng(hashOf(`${mx}|${my}`)) : null;
-        for (const e of [-1, 1]) { const luck = old ? old() : 1; if (luck < 0.25) continue;
+        const shut = /shutters closed/.test(s.opening?.label ?? "");   /* (a mill's, over its wheel) */
+        if (shut) for (const e of [-1, 1]) scene.add(box(horiz ? len / 2 - 0.25 : t * 0.5, 0.3, horiz ? t * 0.5 : len / 2 - 0.25, mat(SHUTTER), cx + (horiz ? (e * len) / 4 : 0), 3.7, cz + (horiz ? 0 : (e * len) / 4), { cast: false }));
+        else for (const e of [-1, 1]) { const luck = old ? old() : 1; if (luck < 0.12) continue;
           const leaf = new T.Group(), Ls = 2.3; for (const [i, m] of [[0, 1.08], [1, 0.94], [2, 1.02]]) leaf.add(box(Ls / 3 - 0.05, 2.6, 0.62, mat(shade(old ? "#857a68" : SHUTTER, m)), (i + 0.5) * Ls / 3, 0, 0)); for (const u of [0.35, Ls - 0.35]) leaf.add(box(0.14, 0.1, 0.62, mat(shade(SHUTTER, 0.4)), u, 1.32, 0, { cast: false }));
-          const ix = mx + (horiz ? e : -out * 0.5), iy = my + (horiz ? -out * 0.5 : e), ox = ix + (horiz ? 0 : out), oy = iy + (horiz ? out : 0), flat = roomAt(floor, ix, iy) && !roomAt(floor, ox, oy);
-          const a = !flat ? 1.45 : luck < 0.6 ? 0.45 : 0.06, dir = horiz ? Math.atan2(-out * Math.sin(a), e * Math.cos(a)) : Math.atan2(-e * Math.cos(a), out * Math.sin(a)); leaf.rotation.y = dir;
+          const ix = mx + (horiz ? e : -out * 0.5), iy = my + (horiz ? -out * 0.5 : e), ox = ix + (horiz ? 0 : out), oy = iy + (horiz ? out : 0), flat = roomAt(floor, ix, iy) && !roomAt(floor, ox, oy) && !floor.pieces.some(p => p.kind === "chimney" && ox > p.x - 0.3 && ox < p.x + p.w + 0.3 && oy > p.y - 0.3 && oy < p.y + p.h + 0.3);
+          const a = !flat ? 1.45 : luck < 0.42 ? 0.45 : 0.06, dir = horiz ? Math.atan2(-out * Math.sin(a), e * Math.cos(a)) : Math.atan2(-e * Math.cos(a), out * Math.sin(a)); leaf.rotation.y = dir;
           leaf.position.set(cx + (horiz ? e * (len / 2 - 0.1) : out * (t / 2 + 0.34)), 4.3, cz + (horiz ? out * (t / 2 + 0.34) : e * (len / 2 - 0.1))); scene.add(leaf); } }
       const mid = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2], off = horiz ? [[0, -0.5], [0, 0.5]] : [[-0.5, 0], [0.5, 0]];
       for (const [dx, dy] of off) if (roomAt(floor, mid[0] + dx, mid[1] + dy)) {

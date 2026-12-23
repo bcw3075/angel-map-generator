@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { COUNTRIES, SETTLEMENTS, HOUSEHOLDS, GROWS, HOME, FITS, FAMILY, FARM_BUILDINGS, CLASSES, COVERS, fitsOf, noticesOf, prisonOf, householdOf, farmBuildingsOf, classOf, MATERIALS, WALLS, STONY_WALLS, materialsOf, glazingOf, litRoom, countryOfLand } from "../../scripts/surroundings.mjs";
 import { placeFromBrief, shellFromBrief, normalBrief, BUILDINGS, HIDDEN, WORKS, ROOMS } from "../../scripts/brief.mjs";
 import { paintPrompt, lightStrength } from "../../scripts/place.mjs";
+import { bareSquares, lookPrompt } from "../../scripts/check.mjs";
 import { framesOf, framed } from "../../scripts/frame.mjs";
 import { wallsInAFight } from "../../scripts/fight.mjs";
 import { COVERING, COVER_SHORT } from "../../scripts/roofsheet.mjs";
@@ -167,6 +168,9 @@ t("sr-21 a room with a working fire has shutters whatever the means; a splayed r
 t("sr-22 years with nobody there show on roofs and windows, in words; a watermill's race is said from its upper floors, and stands in a frame where the frame shows it", () => {
   const a = build({ kind: "farm", size: "medium", upper: 1, condition: "abandoned" }), k = build({ kind: "farm", size: "medium", upper: 1 }), up = q => paintPrompt(q, q.floors.find(f => f.id === "upper")); assert.match(up(a), /thatched with straw, grey and sagging/); assert.match(up(a), /hanging crooked and a few gone/); assert.doesNotMatch(up(k), /sagging|crooked/);
   const m = build({ kind: "mill", power: "water", size: "medium", upper: 1 }), f = m.floors.find(q => q.outside === "below"); assert.match(up(m), /stone-edged millrace/); assert.ok(!/millrace/.test(up(k)));
+  /* the painting's check never takes the race for something added */
+  assert.ok(m.race.wheel); assert.ok(!bareSquares(m, f).some(q => q.x + 1 > m.race.x && q.x < m.race.x + m.race.w)); assert.match(lookPrompt(m, f), /stone-edged millrace/); assert.doesNotMatch(up(build({ kind: "keep", size: "small", condition: "abandoned" })), /hanging crooked|panes broken/);
+  if (f.openings.some(o => /shutters closed/.test(o.label ?? ""))) assert.match(up(m), /has its shutters closed/);
   for (const R of framesOf(m, f)) { const v = framed(m, f, R), r = v.place.race; assert.equal(/stone-edged millrace/.test(paintPrompt(v.place, v.floor)), !!r); if (r) assert.ok(r.x >= 0 && r.x + r.w <= R.w + 0.01 && r.h <= R.h + 0.01); }
 });
 t("sr-23 overlapping lights in one room are weaker, one alone keeps its strength; the fight read counts each window once, a thick wall's too, and none in a ruin", () => {

@@ -195,7 +195,7 @@ export function stampFacts(place, rooms) {
   }
   stampWindows(place); stampRoofs(place);
   /* dry country's own ground, as its walls and roofs are its own; every other place's ground is a spot's, read from the land, or grass */
-  if (place.brief?.country === "dry" && place.yard && !place.yard.groundWords) place.yard = { ...place.yard, ...DRY_GROUND };
+  if (place.brief?.country === "dry" && !place.castle && !place.keep && place.yard && !place.yard.groundWords) place.yard = { ...place.yard, ...DRY_GROUND };
   return place;
 }
 

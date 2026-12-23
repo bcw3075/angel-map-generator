@@ -3,7 +3,7 @@
    or much busier means the painter put something there. Doors and windows that came back looking like solid wall are reported too.
    The geometry is never read from the painting: this only judges it against the model. The pixel part is pure (it takes RGBA pixels), so
    the tests run it on real paintings; `loadCropped` is its browser part. */
-import { roomAt, segments, whereIn, roomInventory, padTo, standing, stairClear, groundAt } from "./place.mjs";
+import { raceBelow, roomAt, segments, whereIn, roomInventory, padTo, standing, stairClear, groundAt } from "./place.mjs";
 import { kindOf } from "./catalog.mjs";
 
 export const SAMPLE = 16;          /* pixels a square the painting is shrunk to */
@@ -32,6 +32,7 @@ export function bareSquares(place, floor = place.floors[0]) {
        them they read as darker, and the repaint asked for "plain grass" there and turned the roof into lawn. So a roof and the square
        round its edge are never a bare square */
     if ((floor.roofs ?? []).some(r => hit(r, sq))) continue;
+    if (floor.outside === "below" && place.race && hit(place.race, sq)) continue;   /* 0.14.0: nor is a watermill's race, drawn far below: "plain yard" there would paint the water out */
     out.push({ x, y, zone: "outside" });
   }
   return out;
@@ -211,7 +212,7 @@ function lookInventory(place, floor, pad) {
   const at = p => `${Math.round(100 * (pad.ox + p.x + p.w / 2) / pad.cols)}% across and ${Math.round(100 * (pad.oy + p.y + p.h / 2) / pad.rows)}% down`;
   const out = floor.pieces.filter(p => !p.on && !p.part && !roomAt(floor, p.x + p.w / 2, p.y + p.h / 2)).map(p => `${p.label} at about ${at(p)}`);
   const under = floor.outside === "rock" || floor.outside === "earth";
-  return [...lines, under ? `- Outside the walls: ${groundAt(place, floor)}, with nothing in it: no passage, steps or room.` : `- Outside on the grass: ${out.length ? out.join("; ") : "nothing but the paths"}.`];
+  return [...lines, under ? `- Outside the walls: ${groundAt(place, floor)}, with nothing in it: no passage, steps or room.` : `- Outside on the grass: ${out.length ? out.join("; ") + (floor.outside === "below" ? raceBelow(place) : "") : `nothing but the paths${floor.outside === "below" ? raceBelow(place) : ""}`}.`];
 }
 
 /** The look's chimney count: how many stone stacks the render has, and that any other is added furniture. */
