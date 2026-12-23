@@ -226,6 +226,7 @@ t("sf-1 a temple's nave is 6 wide with no pillar, or 10 with two rows a bay of 3
     if (n.w === 6) say(!posts.length, "pillars in a nave one roof spans");
     else { say([...new Set(posts.map(q => q.x - n.x))].sort((a, c) => a - c).join() === "2,7", `rows at ${posts.map(q => q.x - n.x)}`); const ys = [...new Set(posts.map(q => q.y))].sort((a, c) => a - c);
       say(ys.length * 2 === posts.length && ys.length >= 3 && ys.slice(1).every((y, i) => y - ys[i] === 4), `bays at ${ys}`); say(ys[0] - n.y <= 5 && n.y + n.h - ys.at(-1) - 1 <= 5, "an end bay left long"); say(posts.every(q => q.bears), "a pillar that bears nothing"); }
+    say(g.pieces.some(q => q.kind === "font"), "no font: something in the nave keeps every later piece out");
     const mid = n.x + n.w / 2; say(!g.pieces.some(q => !q.on && !kindOf(q).flat && roomAt(g, ...[q.x + q.w / 2, q.y + q.h / 2]) === n && hitR(q, { x: mid - 1, y: n.y, w: 2, h: n.h }) && q.kind !== "rug" && q.kind !== "altar"), "the middle way shut");
     const free = (x, y) => !g.pieces.some(q => !q.on && !kindOf(q).flat && q.kind !== "rug" && hitR(q, { x, y, w: 1, h: 1 }, 0.1)); let clear = 0; for (let x = n.x; x < n.x + n.w; x++) for (let y = n.y; y < n.y + n.h; y++) clear += free(x, y); say(clear >= 0.4 * n.w * n.h, `${clear} of ${n.w * n.h} squares clear`);
     for (const x of [n.x + 1, n.x + n.w - 2]) { let run = 0; for (let y = n.y; y < n.y + n.h; y++) { run = pews.some(q => hitR(q, { x, y, w: 1, h: 1 }, 0.1)) ? run + 1 : 0; if (run > 3) { say(false, "four rows of pews with no way through"); break; } } } }

@@ -466,10 +466,11 @@ function templePews(n, chapel = false, pillars = []) {
   const pew = (x, y, w, h, label, group) => out.push({ id: `pews-${out.length + 1}`, kind: "pew", label, x: r3b(x), y: r3b(y), w: r3b(w), h: r3b(h), z: 2.5, color: "#7b5634", face: "n", keep: true, ...(group ? { group } : {}) });
   if (pillars.length) {
     const xs = [...new Set(pillars.map(p => p.x))].sort((a, b) => a - b), ys = new Set(pillars.map(p => p.y));
-    /* three rows a bay, open floor in the pillars' own rows (Fable picture review 1: with two a bay a great temple seated fewer than a village
+    /* a block of three rows a bay, open floor in the pillars' own rows (Fable picture review 1: with two a bay a great temple seated fewer than a village
        chapel). A side's pews and its pillars are one group: a pillar stands in the clear floor of the pews by it, as in any aisled church */
     for (const p of pillars) p.group = `${n.id}-side-${p.x === xs[0] ? 1 : 2}`;
-    for (let y = y0; y < y1; y++) if (!ys.has(y) && y > Math.min(...ys)) for (const [i, x] of [xs[0] + 0.05, cx + 1].entries()) pew(x, y, 1.95, 1, "a wooden pew facing the sanctuary", `${n.id}-side-${i + 1}`);
+    const rows = [...ys].sort((a, b) => a - b);
+    for (const [k, py] of rows.entries()) { const y = py + 1, h = Math.min(rows[k + 1] ?? Infinity, y1) - y; if (h >= 1) for (const [i, x] of [xs[0] + 0.05, cx + 1].entries()) pew(x, y, 1.95, h, "rows of wooden pews facing the sanctuary", `${n.id}-side-${i + 1}`); }
     return out;
   }
   const bw = cx - 1 - (n.x + side), long = y1 - y0, blocks = chapel ? 1 : Math.ceil((long + 1) / 4); let left = long - (blocks - 1), y = y0;
