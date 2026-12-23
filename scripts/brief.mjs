@@ -816,11 +816,12 @@ export function shellFromBrief(input) {
   /* 0.8.0 (Fable review 1): from the kitchen first (the cook's door to the woodpile and the well), and none from a guard tower (one door) */
   const real = rooms.filter(r => r.purpose !== "corridor" && r.purpose !== "entrance");
   if (real.length >= 3 && B0.backDoor !== false) {
-    const pref = ["kitchen", "dairy", "store", "living", "corridor", "vestry", "priestroom"], cands = rooms.filter(r => pref.includes(r.purpose) && r.zone !== "public").sort((a, b) => pref.indexOf(a.purpose) - pref.indexOf(b.purpose));
+    /* (0.18.0: a home whose wing and lean-to stand round its kitchen goes out behind from the main room, across from the front door) */
+    const pref = home ? ["kitchen", "living", "dairy", "store"] : ["kitchen", "dairy", "store", "living", "corridor", "vestry", "priestroom"], cands = rooms.filter(r => pref.includes(r.purpose) && (home || r.zone !== "public")).sort((a, b) => pref.indexOf(a.purpose) - pref.indexOf(b.purpose));
     let done = false;
     /* Fable review 2: a kitchen with no back or side wall free (an inn's, in the front strip) has its door at the far end of the front wall,
        a side door to the yard, before any store's */
-    const doorSides = r => B0.backFrom ? outer(r).filter(s => B0.backFrom.includes(s.side)) : [...outer(r).filter(s => s.side !== "s").sort((a, b) => (b.side === "n") - (a.side === "n")), ...(r.purpose === "kitchen" && B0.entry ? outer(r).filter(s => s.side === "s") : [])];
+    const doorSides = r => B0.backFrom ? outer(r).filter(s => B0.backFrom.includes(s.side)) : [...outer(r).filter(s => s.side !== "s").sort((a, b) => (b.side === "n") - (a.side === "n")), ...(r.purpose === "kitchen" && B0.entry && !home ? outer(r).filter(s => s.side === "s") : [])];
     for (const r of cands) { for (const s of doorSides(r)) {
       /* a kitchen's back door keeps to one end of its wall, leaving the middle to the cooking hearth */
       const t = spot(ops, s.o, s.l, s.t0, s.t1, 1, r.purpose === "kitchen" ? 0.15 : 0.5, "door", rand); if (t == null) continue;

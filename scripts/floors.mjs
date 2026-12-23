@@ -456,7 +456,7 @@ export function addFloors(shell, brief, { reserved = [], rand, upWord, upFrom, u
 /** The cellar: the steps down along a wall of the best room for them (`DOWN_FROM`), and the cellar under that room's whole strip. */
 function cellarFor(ground, blocked, brief, rand, shell) {
   /* 0.18.0: a kitchen that holds the loft's ladder has no floor left for cellar steps as well */
-  const from = shell?.ranges && brief.loft ? ["living", "dairy", "kitchen", "store"] : DOWN_FROM;
+  const from = !shell?.ranges ? DOWN_FROM : brief.loft ? ["living", "dairy", "kitchen", "store"] : ["kitchen", "dairy", "living", "store", "parlour"];
   const F = footprintOf(ground), cands = [];
   for (const r of ground.rooms.filter(q => from.includes(q.purpose))) {
     for (const o of ["h", "v"]) {

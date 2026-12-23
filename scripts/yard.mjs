@@ -256,7 +256,7 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
        whole length */
     const inRoom = (x, y) => floor.rooms.some(r => x >= r.x - 1.2 && x <= r.x + r.w + 1.2 && y >= r.y - 1.2 && y <= r.y + r.h + 1.2 && (x >= r.x - 0.05 && x <= r.x + r.w + 0.05 || y >= r.y - 0.05 && y <= r.y + r.h + 0.05));
     const alongWall = at => (at.w < at.h ? [[at.x + at.w / 2, at.y + 0.1], [at.x + at.w / 2, at.y + at.h - 0.1]] : [[at.x + 0.1, at.y + at.h / 2], [at.x + at.w - 0.1, at.y + at.h / 2]]).every(([x, y]) => inRoom(x, y));
-    for (const d of [...backs.filter(x => /kitchen/.test(x.o.label ?? "")), ...backs.filter(x => !/kitchen/.test(x.o.label ?? ""))]) {
+    for (const d of [...backs.filter(x => /kitchen/.test(x.o.label ?? "")), ...backs.filter(x => !/kitchen/.test(x.o.label ?? ""))].filter(d => !main || d.side !== "s")) {   /* (a home's kitchen door may be on the front: not there) */
       const along = d.side === "n" || d.side === "s", pw = along ? 2 : 0.9, ph = along ? 0.9 : 2;
       let got = null;
       for (const off of [1.8, -1.8, 2.8, -2.8, 3.8, -3.8, 4.8, -4.8]) { const at = beside(d, pw, ph, off); if (wins.some(w => overlap({ ...at, w: pw, h: ph }, w, 0)) || !alongWall({ ...at, w: pw, h: ph })) continue; got = putClear({ ...pile, w: pw, h: ph, ...at }); if (got) { got.off = off; break; } }
@@ -281,7 +281,7 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
       const d = backs.find(x => /kitchen/.test(x.o.label ?? "")) ?? backs[0] ?? front, spots = [];
       for (const r of ranges) {
         for (const x of [r.x - 1, r.x + r.w + 0.1]) for (let k = 0.3; k + 2 <= r.h - 0.3; k += 0.5) spots.push({ x, y: r.y + k, w: 0.9, h: 2 });
-        for (const y of r === main ? [r.y - 1] : [r.y - 1, r.y + r.h + 0.1]) for (let k = 0.3; k + 2 <= r.w - 0.3; k += 0.5) spots.push({ x: r.x + k, y, w: 2, h: 0.9 });
+        for (const y of r === main ? [r.y - 1] : [r.y - 1, r.y + r.h + 0.1].filter(y => y < main.y + main.h)) for (let k = 0.3; k + 2 <= r.w - 0.3; k += 0.5) spots.push({ x: r.x + k, y, w: 2, h: 0.9 });
       }
       const far = q => Math.hypot(q.x + q.w / 2 - d.sq.x - 0.5, q.y + q.h / 2 - d.sq.y - 0.5); let got = null;
       for (const at of spots.filter(at => !wins.some(w => overlap(at, w, 0.1)) && alongWall(at)).sort((p, q) => far(p) - far(q))) { got = putClear({ ...pile, ...at }); if (got) break; }

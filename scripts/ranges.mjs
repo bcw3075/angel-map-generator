@@ -67,14 +67,14 @@ export function homePlan(brief, rand) {
     first = room("parlour", 0, 0, 6 + Math.min(big, 1) + (d === 5 && turn < 0.5 ? 1 : 0), d, up ? {} : { kit: "parlourbed", label: "the parlour with the best bed" });
     main = up > 1 ? 10 : 9;
   } else {
-    first = room("kitchen", 0, 0, loft || big || up > 1 ? 6 : 5, d);
-    main = form === "grown" || up ? 8 + (up > 1 ? 1 : 0) + ((big === 2 && !hands) || brief.cellar ? 1 : 0) : 7 + Math.min(big, 1) + (turn < 0.3 ? 1 : 0);
+    first = room("kitchen", 0, 0, loft || big || up > 1 || brief.cellar ? 6 : 5, d);
+    main = form === "grown" ? 9 + (up > 1 || (big === 2 && !hands) ? 1 : 0) : up ? 8 + (up > 1 ? 1 : 0) + (big === 2 && !hands || brief.cellar ? 1 : 0) : 7 + Math.min(big, 1) + (turn < 0.3 ? 1 : 0);
   }
   const kb = first.w;
   const living = room("living", kb, 0, main, d, { label: form === "cottage" ? "the main room (kitchen and hearth)" : form === "town" ? "the hall" : "the main room", ...(form === "cottage" ? {} : { kit: "houseplace" }) });
   let L = kb + main;
   if (form === "three" || form === "grown") {
-    end = room("bedroom", L, 0, Math.min(6 + (big === 2 ? 1 : 0) + (d === 5 && side < 0.4 ? 1 : 0), LONGEST - L), d, { label: "the parlour with the best bed", kit: "parlourbed" }); L += end.w;
+    end = room("bedroom", L, 0, Math.min(6 + (form === "grown" ? 0 : (big === 2 ? 1 : 0) + (d === 5 && side < 0.4 ? 1 : 0)), LONGEST - L), d, { label: "the parlour with the best bed", kit: "parlourbed" }); L += end.w;
   }
   const study = form === "town" && brief.size === "large", twoWings = study && (brief.means === "grand" || turn < 0.5);
   if (study && !twoWings) { end = room("study", L, 0, 5, d); L += 5; }
@@ -189,8 +189,8 @@ export function homeFloors(shell, brief, plan, { reserved, rand, X0, Y0 }) {
     if (thru) { const c = R("chamber-c", "bedroom", top ? null : large ? null : "guestroom", top ? "the end chamber" : large ? "the young couple's chamber" : "the guest chamber", cols(plan.bay + split, rest - split)); if (top) { c.kit = "dryloft"; c.purpose = "store"; c.zone = "service"; c.label = "the drying loft"; } rooms.push(c);
       ops.push(door("v", vx(plan.bay + split), m.y + (rand() < 0.5 ? 1 : m.h - 2), b.label, c.label)); }
     const made = floor(id, FLOOR_NAMES[id], rooms, ops, roofsOf(below), [f, ...(f2 ? [f2] : [])].filter(g => !(top && g === f)));
-    /* one chamber has a fire of its own, on the great stack that rises past it: never a poor house's, never the garret's */
-    const S = plan.stack; if (!top && S && brief.means !== "humble" && X0 + S.x === (a.x < kb ? a.x + a.w : a.x)) { const west = a.x < kb, x = X0 + S.x;
+    /* one chamber has a fire of its own, on the great stack that rises past it: never a poor house's, never the garret's, nor a chamber too small for bed and fire */
+    const S = plan.stack; if (!top && S && a.w >= 6 && brief.means !== "humble" && X0 + S.x === (a.x < kb ? a.x + a.w : a.x)) { const west = a.x < kb, x = X0 + S.x;
       made.pieces.push({ id: "upper-flue-fire", kind: "hearth", label: "a small fireplace in the wall, a few coals in its grate", x: Math.round((west ? x - 1.1 : x + 0.5) * 1000) / 1000, y: Math.round((Y0 + S.y - 0.6) * 1000) / 1000, w: 0.6, h: 1.2, z: 3.5, color: "#7d776e",
         face: west ? "w" : "e", glow: "#ff8a20", keep: true, stack: "house-stack" });
       made.lights.push({ kind: "hearth", fixture: "upper-flue-fire", x: west ? x - 1.3 : x + 1.3, y: Y0 + S.y, bright: 5, dim: 15, color: "#ff8a20" }); }
