@@ -6,7 +6,7 @@
 import { ID } from "./ids.mjs";
 import { BUILDINGS, SIZES, MEANS, CONDITIONS, ROOMS } from "./brief.mjs";
 import { ENTRANCES } from "./crypt.mjs";
-import { SETTLEMENTS } from "./surroundings.mjs";
+import { COUNTRIES, SETTLEMENTS } from "./surroundings.mjs";
 
 export const SETTING = "describeAsk";
 export const WAIT_MS = 120000;         /* the dialog gives up after this; the bridge gives a reading three tries of 30 s and two pauses, about 105 s */
@@ -38,6 +38,7 @@ gate (a castle only): ${Object.entries(GATES).map(([k, v]) => `"${k}" (${v})`).j
 power (a mill only): "water" (a water wheel), "wind" (sails).
 settlement (what it stands in): ${Object.entries(SETTLEMENTS).map(([k, v]) => `"${k}" (${v})`).join(", ")}, or "" (wherever such a building is usual).
 road: true or false (it stands on a busy through road).
+country (the land round it, which sets what its walls and roof are made of): ${Object.entries(COUNTRIES).map(([k, v]) => `"${k}" (${v})`).join(", ")}, or "" (nothing said).
 
 Rules:
 - Pick the kind whose purpose fits best (a forge or blacksmith is "smithy"; a store, trader or general goods is "shop"; a home, cottage or a farmhouse on its own is "house"; a farm, farmstead, homestead or a farmhouse with its barn is "farm"; an inn, tavern, alehouse, coaching inn or roadhouse is "inn"; a manor, manor house, hall, mansion or a lord's country house is "manor"; a temple, chapel, church, shrine building or priory is "temple"; a guard tower, watchtower, lookout tower or keep's tower is "tower"; a mill, watermill, windmill or grist mill is "mill"; a castle, fort, fortress, stronghold or citadel is "castle"; a keep, tower house, peel tower, donjon or great tower standing without a castle round it is "keep").
@@ -45,6 +46,7 @@ Rules:
 - A castle's gate: open, raised or welcoming is "open"; barred, locked, sealed or under siege is "barred"; with no hint, "shut". Leave gate out for any other kind.
 - A mill's power: a watermill, a water wheel, a mill by a river or stream is "water"; a windmill or sails is "wind"; with no hint, "water". Leave power out for any other kind.
 - Settlement: only from the words: a hamlet or village is "village"; a market town or just "town" is "smalltown"; a big or walled town is "largetown"; a city or capital is "city"; lonely, remote, in the woods or miles from anyone is "alone"; with no hint, "". Road: a highway, trade road, crossroads, coaching stop or roadside place is true; with no hint, false.
+- Country: only from the words: fields, meadows or farms round it is "farmland"; in or by a wood or forest is "forest"; hills, moor, mountains or a rocky coast is "stony"; a marsh, fen, swamp, river bank or lake shore is "wet"; desert or dry plains is "dry"; what it is built of can tell too (a log cabin "forest", a sod-roofed hut "stony", a mud-brick house "dry"); with no hint, "".
 - Kinds with their own floors: an inn and a manor have 1 or 2 upper floors (with no hint 1); a mill 1 or 2 (with no hint 1); a guard tower always 2 (its top is an open roof); a temple 0; a temple, a tower and a mill have no cellar. A castle and a keep have all their floors, vaults and cells of their own: upper 0 and cellar false, whatever the words ask, and no note about it. A temple's or a castle chapel's god or faith is picked on the form by the game master: say in "notes" which faith the words named, if any.
 - Pick the size from how big it sounds or how many rooms are asked for; with no hint, "medium". Means: with no hint, "humble". Condition: with no hint, "kept"; deserted or empty is "abandoned"; shabby, old or run-down but lived in is "worn"; a ruin, ruined, roofless or tumbledown building is "crumbling", and one mostly fallen down to low walls or foundations is "fallen".
 - A crypt, tomb, catacomb, mausoleum, burial vault or barrow is "crypt". Its condition: with no hint "abandoned"; cared for, visited or candle-lit is "tended"; cultists, necromancers, undead, desecrated or haunted is "defiled". Its entrance: under a chapel, a mausoleum or a tomb house, or with no hint, "house"; just the crypt, a hidden way in or steps from the surface is "none". A crypt has no upper floors and no cellar.
@@ -54,10 +56,10 @@ Rules:
 - If the words describe no building at all, answer {"none": "why, in one sentence"}.
 
 Answer with one JSON object and nothing else:
-{"kind": "...", "size": "...", "means": "...", "condition": "...", "entrance": "house", "upper": 0, "cellar": false, "power": "water", "gate": "shut", "settlement": "", "road": false, "notes": "..."}`;
+{"kind": "...", "size": "...", "means": "...", "condition": "...", "entrance": "house", "upper": 0, "cellar": false, "power": "water", "gate": "shut", "settlement": "", "road": false, "country": "", "notes": "..."}`;
 }
 
-/** An answer, checked against the form: `{ values: { kind, size, means, condition, upper, cellar, settlement, road }, notes, unread: [fields] }` or `{ error }`.
+/** An answer, checked against the form: `{ values: { kind, size, means, condition, upper, cellar, settlement, road, country? }, notes, unread: [fields] }` or `{ error }`.
     A field with a value the form doesn't have is left out (the form keeps what it had) and named in `unread`. */
 export function readAnswer(a) {
   if (!a || typeof a !== "object" || Array.isArray(a)) return { error: "Claude's answer wasn't a reading of the form." };
@@ -78,6 +80,8 @@ export function readAnswer(a) {
   /* 0.12.0: what it stands in ("" is no hint: wherever such a building is usual), and whether on a busy road */
   const s = String(a.settlement ?? "").trim().toLowerCase(); if (s === "" || Object.hasOwn(SETTLEMENTS, s)) values.settlement = s; else unread.push("settlement");
   if (typeof a.road === "boolean") values.road = a.road; else if (a.road == null) values.road = false; else unread.push("road");
+  /* 0.14.0: the country round it (nothing said leaves the form as it was) */
+  const c = String(a.country ?? "").trim().toLowerCase(); if (Object.hasOwn(COUNTRIES, c)) values.country = c; else if (c) unread.push("country");
   return { values, notes: typeof a.notes === "string" ? a.notes.trim().slice(0, 500) : "", unread };
 }
 

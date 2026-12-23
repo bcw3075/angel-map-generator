@@ -19,7 +19,7 @@
    "title": "The photograph", "version": "0.13.0"
   },
   "RP-2": {
-   "title": "Materials and shutters"
+   "title": "Materials and shutters", "version": "0.14.0"
   },
   "RP-3": {
    "title": "Small faults"
@@ -1059,7 +1059,6 @@
     "farmwork": "RP-8",
     "castle": "RP-4"
    },
-   "facts": "RP-2",
    "taught": []
   },
   {
@@ -1111,7 +1110,6 @@
    "waits": {
     "all": "RP-3"
    },
-   "facts": "RP-2",
    "taught": []
   },
   {
@@ -1166,7 +1164,6 @@
     ],
     "crypts": true
    },
-   "facts": "RP-2",
    "taught": []
   },
   {
@@ -1187,7 +1184,6 @@
     ],
     "crypts": true
    },
-   "facts": "RP-2",
    "taught": []
   },
   {

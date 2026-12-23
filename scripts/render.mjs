@@ -868,7 +868,7 @@ function solidRun(r, floor, block, yard = null) {
     for (const u of [0, 1 - e]) h ? block(x + u, y, e, 1, 0, H0, kind) : block(x, y + u, 1, e, 0, H0, kind);
     h ? block(x + e, y, g, 1, 0, 3, kind, 0.62) : block(x, y + e, 1, g, 0, 3, kind, 0.62);
     /* 0.10.0: a small window (no slit) shows its wooden frame and pale pane at the wall's outer face, as a window seat's does */
-    if (!o.slit) { const in0 = h ? o.a[1] === y : o.a[0] === x, v = (h ? y : x) + (in0 ? 0.76 : 0.24), u = (h ? x : y) + 0.5, F = SQ_FT; for (const [l, t, y1, c] of [[g, 0.3, 3.4, COLORS.frame], [g - 0.14, 0.13, 3.55, COLORS.glass]]) block.scene.add(box((h ? l : t) * F, 0.3, (h ? t : l) * F, mat(c), (h ? u : v) * F, y1, (h ? v : u) * F, { cast: false })); } }
+    if (!o.slit) { const in0 = h ? o.a[1] === y : o.a[0] === x, v = (h ? y : x) + (in0 ? 0.76 : 0.24), u = (h ? x : y) + 0.5, F = SQ_FT; for (const [l, t, y1, c] of [[g, 0.3, 3.4, COLORS.frame], [g - 0.14, 0.13, 3.55, o.glazing === "shutters" ? "#3a2c1e" : COLORS.glass], ...(o.glazing === "small" ? [[0.04, 0.13, 3.65, "#33373b"]] : [])]) block.scene.add(box((h ? l : t) * F, 0.3, (h ? t : l) * F, mat(c), (h ? u : v) * F, y1, (h ? v : u) * F, { cast: false })); } }
   lay(from, n);
   /* seen from above the yard wall's walk keeps its flags, and its battlements on the outer side (0.10.0, second drafts: in the yard's own
      photograph the walk its words tell of was a bare rubble wall, and was painted as one) */
@@ -919,17 +919,37 @@ function slopeTex(L, D, tone, poly, doc, cover = "shingles", lean = false) {
 }
 /** The same slope in a keep's own covering: stone slabs (thick, of every width, the courses deep at the eave and shallower up to the ridge),
     slates (small and even) or thatch (straw combed down the fall). Each slope one even tone (`tone`), its eave in shade. */
-const COVER_COL = { slabs: "#7d7a72", slate: "#5f6a74", thatch: "#a88e54" };
+/* 0.14.0 (what 30 roofs by map makers and in photographs show, docs/features/render.md): clay tiles in small courses, each its own tone; boards
+   side by side down the fall in two tiers, dark gaps between; reed greyer and closer than straw, its eave cut straight; turf in tufts inside a
+   kerb of stones; packed earth, pale and flat (`flatRoof`). */
+const COVER_COL = { slabs: "#7d7a72", slate: "#5f6a74", thatch: "#a88e54", tile: "#96543d", board: "#8b7c69", reed: "#8f8264", sod: "#75803f", earth: "#b9a079" };
+/* a slope's own pattern: `s` along the eave, `t` up to the ridge, both in feet */
+const COVER_DRAW = {
+  tile(g, L, D, k, Y, col, r) { for (let t = 0, i = 0; t < D; t += 1.05, i++) { for (let s = (i % 2) * -0.4; s < L; s += 0.8) { g.fillStyle = shade(col, 0.8 + r() * 0.42); g.fillRect(s * k, Y(t + 1.05), 0.8 * k, 1.05 * k); g.fillStyle = shade(col, 0.5); g.fillRect((s + 0.8) * k - k * 0.05, Y(t + 1.05), k * 0.09, 1.05 * k); }
+      g.fillStyle = shade(col, 1.3); g.fillRect(0, Y(t) - k * 0.24, L * k, k * 0.13); g.fillStyle = shade(col, 0.42); g.fillRect(0, Y(t) - k * 0.09, L * k, k * 0.2); } },
+  board(g, L, D, k, Y, col, r) { const mid = D * 0.5; for (const [lo, hi] of D > 5 ? [[0, mid], [mid, D]] : [[0, D]]) for (let s = 0; s < L;) { const w = Math.min(L - s, 0.85 + r() * 0.75), foot = lo ? lo - r() * 0.7 : 0, q = 0.82 + r() * 0.36;
+      g.fillStyle = shade(col, q); g.fillRect(s * k, Y(hi), w * k, (hi - foot) * k);
+      for (let i = 0; i < 3; i++) { g.fillStyle = shade(col, q * (0.86 + r() * 0.2)); g.fillRect((s + 0.12 + r() * Math.max(0.1, w - 0.3)) * k, Y(hi), k * 0.07, (hi - foot) * k); }
+      g.fillStyle = shade(col, 0.3); g.fillRect((s + w) * k - k * 0.09, Y(hi), k * 0.17, (hi - foot) * k); if (lo) { g.fillStyle = shade(col, 0.34); g.fillRect(s * k, Y(foot) - k * 0.02, w * k, k * 0.24); } s += w; } },
+  reed(g, L, D, k, Y, col, r) { for (let i = 0; i < L * D * 7; i++) { const s = r() * L, t = r() * D, l = 1 + r() * 1.6; g.strokeStyle = shade(col, 0.78 + r() * 0.42); g.lineWidth = k * 0.06; g.beginPath(); g.moveTo(s * k, Y(t)); g.lineTo((s + (r() - 0.5) * 0.1) * k, Y(t - l)); g.stroke(); } },
+  sod(g, L, D, k, Y, col, r) { for (let i = 0; i < L * D * 0.08; i++) { /* patches: dry, mossy and fresh, each a cloud of small clumps with no edge of its own */
+      const s0 = r() * L, t0 = r() * D, R = 1 + r() * 2.2, c = ["rgba(184,164,94,.2)", "rgba(46,60,26,.2)", "rgba(148,158,84,.18)"][Math.floor(r() * 3)]; for (let j = 0; j < R * R * 9; j++) { const a = r() * 7, d = R * Math.sqrt(r()) * (0.6 + r() * 0.6); g.fillStyle = c; g.beginPath(); g.ellipse((s0 + Math.cos(a) * d) * k, Y(t0 + Math.sin(a) * d), (0.15 + r() * 0.3) * k, (0.1 + r() * 0.2) * k, r() * 3, 0, 7); g.fill(); } }
+    for (let i = 0; i < L * D * 9; i++) { const s = r() * L, t = r() * D, a = (r() - 0.5) * 1.6; g.strokeStyle = r() < 0.25 ? shade("#b8a45e", 0.7 + r() * 0.5) : shade(col, 0.6 + r() * 0.8); g.lineWidth = k * 0.07; g.beginPath(); g.moveTo(s * k, Y(t)); g.lineTo((s + a * 0.35) * k, Y(t - 0.35 - r() * 0.4)); g.stroke(); } }
+};
 function coverTex(L, D, tone, poly, doc, cover, lean = false) {
   const k = Math.min(14, 2048 / Math.max(L, D)), W = Math.max(8, Math.ceil(L * k)), H = Math.max(8, Math.ceil(D * k)), c = doc.createElement("canvas"); c.width = W; c.height = H;
   const g = c.getContext("2d"), col = shade(COVER_COL[cover], tone * 1.15), Y = t => H - t * k, r = rng(hashOf(`${cover}|${L}|${D}|${tone}`));
   g.fillStyle = col; g.fillRect(0, 0, W, H);
-  if (cover === "thatch") for (let i = 0; i < L * D * 5; i++) { const s = r() * L, t = r() * D, l = 0.8 + r() * 1.4; g.strokeStyle = shade(col, 0.6 + r() * 0.75); g.lineWidth = k * 0.09; g.beginPath(); g.moveTo(s * k, Y(t)); g.lineTo((s + (r() - 0.5) * 0.25) * k, Y(t - l)); g.stroke(); }
+  if (COVER_DRAW[cover]) COVER_DRAW[cover](g, L, D, k, Y, col, r);
+  else if (cover === "thatch") for (let i = 0; i < L * D * 5; i++) { const s = r() * L, t = r() * D, l = 0.8 + r() * 1.4; g.strokeStyle = shade(col, 0.6 + r() * 0.75); g.lineWidth = k * 0.09; g.beginPath(); g.moveTo(s * k, Y(t)); g.lineTo((s + (r() - 0.5) * 0.25) * k, Y(t - l)); g.stroke(); }
   else for (let t = 0; t < D;) { const d = cover === "slate" ? 0.8 : lean ? 2.4 - 1.5 * (t / D) : 1.9 - 0.95 * (t / D);
       for (let s = -r(); s < L;) { const w = cover === "slate" ? 0.8 : d * (0.8 + r() * 0.8), q = 0.84 + r() * 0.34;
         g.fillStyle = shade(col, q); g.fillRect(s * k, Y(t + d), w * k, d * k); g.fillStyle = shade(col, q * 1.3); g.fillRect(s * k, Y(t) - k * 0.26, w * k, k * 0.14); g.fillStyle = shade(col, 0.34); g.fillRect((s + w) * k - k * 0.07, Y(t + d), k * 0.14, d * k); s += w; }
       g.fillStyle = shade(col, 0.3); g.fillRect(0, Y(t) - k * 0.1, W, k * 0.22); t += d; }
   const fall = g.createLinearGradient(0, 0, 0, H); for (const [at, q] of lean ? [[0, "rgba(255,250,236,.14)"], [0.35, "rgba(255,250,236,.04)"], [0.6, "rgba(0,0,0,.05)"], [1, "rgba(0,0,0,.3)"]] : [[0, "rgba(0,0,0,0)"], [0.8, "rgba(0,0,0,.04)"], [1, "rgba(0,0,0,.3)"]]) fall.addColorStop(at, q);   /* (a lean-to's one slope has no other side to tell it from a floor: a little paler at the wall, a little darker at the eaves; 0.13.0: no steeper than that, or the ramp itself reads as light from the wall's side) */   /* (Fable, second look: a ramp to a pale ridge on both sides read as a barrel; a slope is a plane, one even tone, its eave alone in shade) */ g.fillStyle = fall; g.fillRect(0, 0, W, H);
+  /* the eave: a turf roof's kerb of flat stones; a reed roof's cut edge, one dark straight band; straw's ragged fringe is its strokes */
+  if (cover === "sod") for (let s = 0; s < L;) { const w = Math.min(L - s, 0.9 + r() * 1.1), q = 0.85 + r() * 0.4; g.fillStyle = shade("#5d574c", tone); g.fillRect(s * k, Y(0.95), w * k, 0.95 * k); g.fillStyle = shade("#97907f", tone * q); g.fillRect((s + 0.05) * k, Y(0.88), (w - 0.12) * k, 0.72 * k); s += w; }
+  if (cover === "reed") { g.fillStyle = shade(col, 0.42); g.fillRect(0, Y(0.5), W, k * 0.5); }
   g.strokeStyle = shade(col, 0.3); g.lineWidth = k * 0.4; g.beginPath(); poly.slice(1).forEach(([s, t], i) => i ? g.lineTo(s * k, Y(t)) : g.moveTo(s * k, Y(t))); g.lineTo(poly[0][0] * k, Y(poly[0][1])); g.stroke();
   const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; return mat("#ffffff", { map: tx });
 }
@@ -953,8 +973,8 @@ function pitchedRoof(r, floor, scene, doc) {
     scene.add(face(poly.map(at), poly.map(([s, t]) => [s / L, t / D]), slopeTex(L, D, tone, poly, doc, cover, form === "leanto")));
   };
   const cap = (a0, a1, b) => { const [cx, , cz] = P((a0 + a1) / 2, b, 0), L = Math.max(0.6, a1 - a0);
-    scene.add(box(along ? L : 1.2, 0.3, along ? 1.2 : L, mat(cover === "shingles" ? shade(COLORS.roof, 0.3) : shade(base, 0.95)), cx, top + 0.1, cz, { receive: false }));
-    if (cover === "slabs" || cover === "slate") for (let a = a0 + 1.8; a < a1 - 0.4; a += 1.8) { const [jx, , jz] = P(a, b, 0); scene.add(box(along ? 0.12 : 1.2, 0.02, along ? 1.2 : 0.12, mat(shade(base, 0.4)), jx, top + 0.27, jz, { cast: false })); } };
+    scene.add(box(along ? L : 1.2, 0.3, along ? 1.2 : L, mat(cover === "shingles" ? shade(COLORS.roof, 0.3) : shade(base, { tile: 1.22, reed: 0.62, board: 1.12, sod: 1.12 }[cover] ?? 0.95)), cx, top + 0.1, cz, { receive: false }));
+    if (cover === "slabs" || cover === "slate" || cover === "tile") for (let a = a0 + 1.8; a < a1 - 0.4; a += 1.8) { const [jx, , jz] = P(a, b, 0); scene.add(box(along ? 0.12 : 1.2, 0.02, along ? 1.2 : 0.12, mat(shade(base, 0.4)), jx, top + 0.27, jz, { cast: false })); } };
   if (form === "leanto") {
     const hiB = high === "n" || high === "w" ? 0 : Lb;
     hiB ? slope([0, 0], [1, 0], [0, 1], La, Lb, [[0, 0], [La, 0], [La, Lb], [0, Lb]]) : slope([La, Lb], [-1, 0], [0, -1], La, Lb, [[0, 0], [La, 0], [La, Lb], [0, Lb]]);
@@ -966,6 +986,21 @@ function pitchedRoof(r, floor, scene, doc) {
   if (form === "hip") { slope([0, Lb], [0, -1], [1, 0], Lb, h, [[0, 0], [Lb, 0], [Lb / 2, h]]); slope([La, 0], [0, 1], [-1, 0], Lb, h, [[0, 0], [Lb, 0], [Lb / 2, h]]); }
   else for (const a of [0, La]) scene.add(face([P(a, 0, eave), P(a, Lb, eave), P(a, Lb / 2, top)], [[0, 0], [1, 0], [0.5, 1]], mat(shade(base, 0.55))));   /* the gable ends */
   if (La - 2 * end > 0.01) cap(end, La - end, Lb / 2);
+}
+
+/** 0.14.0: an earth roof: flat, pale and smooth, a low rim of the same earth round it that throws its own shade. */
+function flatRoof(r, scene, doc) {
+  const F = SQ_FT, W = r.w * F, D = r.h * F, x = (r.x + r.w / 2) * F, z = (r.y + r.h / 2) * F, top = -1.9 - 10 * ((r.below ?? 1) - 1), col = COVER_COL.earth, k = Math.min(12, 2048 / Math.max(W, D)), q = rng(hashOf(`earth|${W}|${D}`));
+  const c = doc.createElement("canvas"); c.width = Math.ceil(W * k); c.height = Math.ceil(D * k); const g = c.getContext("2d"); g.fillStyle = col; g.fillRect(0, 0, c.width, c.height);
+  for (let i = 0; i < W * D * 0.06; i++) { const R = (2 + q() * 4) * k, x0 = q() * c.width, y0 = q() * c.height, gr = g.createRadialGradient(x0, y0, 0, x0, y0, R), pale = q() < 0.5; gr.addColorStop(0, pale ? "rgba(255,240,205,.2)" : "rgba(80,58,30,.15)"); gr.addColorStop(1, pale ? "rgba(255,240,205,0)" : "rgba(80,58,30,0)"); g.fillStyle = gr; g.fillRect(x0 - R, y0 - R, 2 * R, 2 * R); }
+  for (let i = 0; i < W * D * 3; i++) { g.fillStyle = q() < 0.5 ? "rgba(255,244,215,.16)" : "rgba(70,50,28,.14)"; g.fillRect(q() * c.width, q() * c.height, k * 0.14, k * 0.1); }
+  g.strokeStyle = "rgba(70,50,28,.35)"; g.lineWidth = k * 0.07; for (let i = 0; i < W * D / 130; i++) { let a = q() * c.width, b = q() * c.height, way = q() * 7; g.beginPath(); g.moveTo(a, b); for (let j = 0; j < 7; j++) { way += (q() - 0.5) * 0.9; a += Math.cos(way) * 0.7 * k; b += Math.sin(way) * 0.7 * k; g.lineTo(a, b); } g.stroke(); }   /* hairline cracks */
+  const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; const side = mat(shade(col, 0.6)), m = new T.Mesh(new T.BoxGeometry(W, 1, D), [side, side, mat("#ffffff", { map: tx }), side, side, side]);
+  m.position.set(x, top - 0.5, z); m.castShadow = m.receiveShadow = true; scene.add(m);
+  const rim = mat(shade(col, 1.12)), t = 0.9; for (const [w, d, cx, cz] of [[W, t, x, z - D / 2 + t / 2], [W, t, x, z + D / 2 - t / 2], [t, D, x - W / 2 + t / 2, z], [t, D, x + W / 2 - t / 2, z]]) scene.add(box(w, 1, d, rim, cx, top + 0.5, cz));
+  /* the rim's own shade on the roof, on the light's side (from nearly overhead the sun alone hardly draws it) */
+  const sh = new T.MeshBasicMaterial({ color: new T.Color("#3a2a16"), transparent: true, opacity: 0.32, depthWrite: false }), e = 0.7;
+  for (const [w, d, cx, cz] of [[W - 2 * t, e, x, SUN.z < 0 ? z - D / 2 + t + e / 2 : z + D / 2 - t - e / 2], [e, D - 2 * t, SUN.x < 0 ? x - W / 2 + t + e / 2 : x + W / 2 - t - e / 2, z]]) { const p = new T.Mesh(new T.PlaneGeometry(w, d), sh); p.rotation.x = -Math.PI / 2; p.position.set(cx, top + 0.04, cz); scene.add(p); }
 }
 
 /** Castles part 3, run 2: the top of a gable roof seen from above (`r.ridge` "x" or "y": the ridge along the middle that way): two slopes of
@@ -992,6 +1027,7 @@ export const SUN = { x: -3, y: 120, z: -5 };
 /** The side the light comes from, as a compass word ("nw"): written on each scene as it is built, so a later check can tell which light it has. */
 export const lightSide = ({ x, z } = SUN) => `${z < 0 ? "n" : z > 0 ? "s" : ""}${x < 0 ? "w" : x > 0 ? "e" : ""}`;
 
+const SHUTTER = "#a27c50";   /* 0.14.0: plain weathered boards, lighter than the frame so they show on the ground outside */
 /** Builds the 3D scene of one floor. Units are feet: x to the right, z downwards on the map, y up. */
 export function buildScene(place, floor, doc = globalThis.document) {
   const scene = new T.Scene(), F = SQ_FT, W = place.cols * F, H = place.rows * F, pad = padTo(place);
@@ -1021,10 +1057,12 @@ export function buildScene(place, floor, doc = globalThis.document) {
      the plain slab it was. The roof sheet's swatch (roofsheet.mjs, `bld` "sheet") keeps its drawn gable exactly: the painted sheet is cut
      by the swatch's own geometry, so its photograph must not move, nor the tint of the grass round it (the sheet's key is the photograph's own bytes) */
   for (const r of floor.roofs ?? []) {
-    if (keep && drop < 0 && (r.form === "leanto" || r.form === "hip")) { const sh = r.form === "leanto" ? roofShape(r, floor).high : null;
-      for (const [o, q] of [[1.6, 0.16], [1, 0.2], [0.5, 0.25]]) { const away = { n: SUN.z > 0, s: SUN.z < 0, e: SUN.x < 0, w: SUN.x > 0 }, k = {}; for (const sd of "nsew") k[sd] = sd === sh ? 0 : away[sd] ? o : -o;   /* (the eaves shade the ground on the sides away from the light, never where the wall stands) */
+    /* the eaves' shade on the ground (0.14.0: under every building's roof, not a keep's alone; a turret's roof on a tower stands on no ground, and
+       the roof sheet's photograph is its key in the store) */
+    if (drop < 0 && r.bld !== "sheet" && !r.flat && r.form !== "slab" && (keep ? r.form === "leanto" || r.form === "hip" : (r.below ?? 1) >= 1)) { const sh = r.form === "leanto" ? roofShape(r, floor).high : null;
+      for (const [o, q] of keep ? [[1.6, 0.16], [1, 0.2], [0.5, 0.25]] : [[2, 0.07], [1.7, 0.08], [1.4, 0.09], [1.1, 0.1], [0.8, 0.11], [0.5, 0.12]]) { const away = { n: SUN.z > 0, s: SUN.z < 0, e: SUN.x < 0, w: SUN.x > 0 }, k = {}; for (const sd of "nsew") k[sd] = sd === sh ? 0 : away[sd] ? o : -o;   /* (the eaves shade the ground on the sides away from the light, never where the wall stands) */
         const m = new T.Mesh(new T.PlaneGeometry(r.w * F + k.w + k.e, r.h * F + k.n + k.s), new T.MeshBasicMaterial({ color: new T.Color("#10160a"), transparent: true, opacity: q, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set((r.x + r.w / 2) * F + (k.e - k.w) / 2, drop + 0.04, (r.y + r.h / 2) * F + (k.s - k.n) / 2); scene.add(m); } }
-    if (r.bld !== "sheet" && !r.flat && r.form !== "slab") { pitchedRoof(r, floor, scene, doc); continue; }
+    if (r.bld !== "sheet" && !r.flat && r.form !== "slab") { r.form === "flat" ? flatRoof(r, scene, doc) : pitchedRoof(r, floor, scene, doc); continue; }
     const side = mat(shade(COLORS.roof, 0.7)), m = new T.Mesh(new T.BoxGeometry(r.w * F, 1, r.h * F), r.flat ? mat(COLORS.walltop) : r.form === "slab" ? mat(COLORS.stone) : [side, side, ridgeTop(r, doc), side, side, side]);
     m.position.set((r.x + r.w / 2) * F, -1.5 - 10 * ((r.below ?? 1) - 1), (r.y + r.h / 2) * F); m.receiveShadow = true; scene.add(m);   /* `below`: storeys down (review 6) */
   }
@@ -1043,7 +1081,7 @@ export function buildScene(place, floor, doc = globalThis.document) {
   /* (a keep's spiral stands in its own turret, outside every room where a floor has partitions: flags under it, not the ground far below) */
   if (keep) for (const p of floor.pieces.filter(p => p.spiral)) { const m = new T.Mesh(new T.PlaneGeometry((p.w + 0.08) * F, (p.h + 0.08) * F), mat(shade(p.color ?? "#8a847a", 0.6))); m.rotation.x = -Math.PI / 2; m.position.set((p.x + p.w / 2) * F, 0.04, (p.y + p.h / 2) * F); m.receiveShadow = true; scene.add(m); }
   /* walls, doors and windows from the cut segments */
-  const wallM = mat(COLORS.wall), topM = mat(COLORS.wallTop), thM = mat(COLORS.threshold), frameM = mat(COLORS.frame), glassM = mat(COLORS.glass, { roughness: 0.15 });
+  const wallM = mat(COLORS.wall), topM = mat(COLORS.wallTop), thM = mat(COLORS.threshold), frameM = mat(COLORS.frame), glassM = mat(COLORS.glass, { roughness: 0.15 }), leadM = mat("#33373b"), sillM = mat("#3a2c1e");
   /* the daylight patch fades out from the window, so it reads as light and never as a mat or a box */
   const dayC = doc.createElement("canvas"); dayC.width = 64; dayC.height = 64; { const g = dayC.getContext("2d"), gr = g.createLinearGradient(0, 0, 0, 64);
     gr.addColorStop(0, "rgba(255,244,200,0.55)"); gr.addColorStop(1, "rgba(255,244,200,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }
@@ -1169,7 +1207,17 @@ export function buildScene(place, floor, doc = globalThis.document) {
       /* a window: low wall, a light frame across the wall's whole thickness, a wide pane, and daylight on the floor inside */
       along(len, t, 1.5, 3, wallM);
       if (!floor.ruin) along(len, t, 3.15, 0.3, frameM, { cast: false });   /* a ruin's window hole has no frame left either (review 0.7.0) */
-      if (!floor.ruin) along(len - 0.8, t * 0.45, 3.35, 0.1, glassM, { cast: false });   /* 0.7.0: a ruin's window hole has no glass */
+      const kind = floor.ruin ? "hole" : s.opening?.glazing ?? "glass";   /* (0.14.0: a model from before says nothing: glass, as it was) */
+      if (kind === "glass" || kind === "small") along(len - 0.8, t * 0.45, 3.35, 0.1, glassM, { cast: false });   /* 0.7.0: a ruin's window hole has no glass */
+      /* small panes: the lead between them, across the pane and along its middle */
+      if (kind === "small") { const n = 5, step = (len - 0.8) / n, at = (u, L, a, m) => scene.add(box(horiz ? L : a, 0.08, horiz ? a : L, m, cx + (horiz ? u : 0), 3.46, cz + (horiz ? 0 : u), { cast: false })); for (let i = 1; i < n; i++) at(-(len - 0.8) / 2 + i * step, 0.2, t * 0.45, leadM); at(0, len - 0.8, 0.12, leadM); }
+      /* plain board shutters and no glass: the sill bare, a leaf standing open at each end outside, out over the ground */
+      if (kind === "shutters") { along(len - 0.7, t * 0.5, 3.33, 0.06, sillM, { cast: false });
+        const mx = (s.a[0] + s.b[0]) / 2, my = (s.a[1] + s.b[1]) / 2, out = horiz ? (roomAt(floor, mx, my - 0.5) && !roomAt(floor, mx, my + 0.5) ? 1 : -1) : roomAt(floor, mx - 0.5, my) && !roomAt(floor, mx + 0.5, my) ? 1 : -1;
+        for (const e of [-1, 1]) { const leaf = new T.Group(), Ls = 2.4; for (const [i, m] of [[0, 1.08], [1, 0.94], [2, 1.02]]) leaf.add(box(Ls / 3 - 0.05, 2.6, 0.5, mat(shade(SHUTTER, m)), (i + 0.5) * Ls / 3, 0, 0)); leaf.add(box(Ls, 0.1, 0.14, mat(shade(SHUTTER, 0.55)), Ls / 2, 1.32, 0, { cast: false }));
+          /* hinged at the frame's end on the wall's outer face, swung well past square to it */
+          const a = 0.95, dir = horiz ? Math.atan2(-out * Math.sin(a), e * Math.cos(a)) : Math.atan2(-e * Math.cos(a), out * Math.sin(a)); leaf.rotation.y = dir;
+          leaf.position.set(cx + (horiz ? e * (len / 2 - 0.15) : out * (t / 2 + 0.05)), 4.3, cz + (horiz ? out * (t / 2 + 0.05) : e * (len / 2 - 0.15))); scene.add(leaf); } }
       const mid = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2], off = horiz ? [[0, -0.5], [0, 0.5]] : [[-0.5, 0], [0.5, 0]];
       for (const [dx, dy] of off) if (roomAt(floor, mid[0] + dx, mid[1] + dy)) {
         /* a plane 3.5 ft deep into the room, its texture's top (the bright edge) at the window */

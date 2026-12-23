@@ -34,18 +34,18 @@ const overlap = (a, b, m = 0) => a.x < b.x + b.w + m && b.x < a.x + a.w + m && a
    wooden stair (a barn of medium size and up). `windows`: one-square windows on the long sides. */
 export const OUTBUILDINGS = {
   barn: { cls: "farmwork", label: "the barn", short: "barn", purpose: "barn", floor: "earth", sizes: { small: [7, 9], medium: [8, 10], large: [9, 12] }, ends: true, loft: { small: false, medium: true, large: true }, windows: 2,
-    words: { humble: "timber barn", comfortable: "big timber barn on a stone footing", grand: "great stone-footed barn" } },
+    words: { humble: "barn", comfortable: "big barn", grand: "great barn" } },
   shed: { cls: "farmwork", label: "the shed", short: "tool shed", purpose: "shed", floor: "earth", sizes: { small: [4, 4], medium: [4, 5], large: [4, 5] }, windows: 1,
     /* Fable review 2: no cart in it and a one-square door, so not a cart shed (the farm cart stands in the yard) */
     words: { humble: "tool shed", comfortable: "tool shed", grand: "tool shed and workshop" } },
   granary: { cls: "farmwork", label: "the granary", short: "granary", purpose: "granary", floor: "planks", sizes: { small: [4, 5], medium: [5, 5], large: [5, 6] }, windows: 0,
-    words: { humble: "small granary", comfortable: "granary", grand: "stone granary" } },
+    words: { humble: "small granary", comfortable: "granary", grand: "big granary" } },
   /* 0.8.0, the inn's stable and the manor's coach house: one room of stalls, a pair of doors in a gable end for a horse and cart */
   stable: { cls: "farmwork", label: "the stable", short: "stable", purpose: "stable", floor: "earth", sizes: { small: [7, 9], medium: [8, 10], large: [9, 12] }, ends: "front", windows: 2,
-    words: { humble: "small timber stable", comfortable: "stable", grand: "long stone stable" } },
+    words: { humble: "small stable", comfortable: "stable", grand: "long stable" } },
   /* 0.8.0: a seven-wide coach house, so the coach lies end-on to its doors with two stalls past it (6 wide left no room for both) */
   coachhouse: { cls: "farmwork", label: "the coach house", short: "coach house", purpose: "stable", kit: "coachhouse", floor: "earth", sizes: { small: [7, 9], medium: [8, 10], large: [9, 11] }, ends: "front", windows: 2,
-    words: { humble: "coach house and stable", comfortable: "coach house and stable", grand: "stone coach house and stable" } },
+    words: { humble: "coach house and stable", comfortable: "coach house and stable", grand: "fine coach house and stable" } },
   /* 0.9.0 (castle.mjs): a fort's storehouse against the curtain's inner face, its door to the ward; no windows (stores are kept dark and dry) */
   storehouse: { cls: "farmwork", label: "the storehouse", short: "storehouse", purpose: "store", kit: "fortstore", floor: "stone", sizes: { small: [5, 6], medium: [6, 8], large: [7, 10] }, windows: 0,
     words: { humble: "timber storehouse", comfortable: "stone storehouse", grand: "stone storehouse" } },

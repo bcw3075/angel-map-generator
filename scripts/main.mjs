@@ -19,7 +19,7 @@ import { lightNow } from "./clock.mjs";
 import { STANDS, surveySheet, pickSpot, landAt, standWords } from "./stand.mjs";
 import { landProblems } from "./yard.mjs";
 import { registerDescribe, describe, describeSystem, readAnswer, pending as describePending, answer as describeAnswer, clearStaleAsk } from "./describe.mjs";
-import { SETTLEMENTS } from "./surroundings.mjs";
+import { COUNTRIES, countryOfLand, SETTLEMENTS } from "./surroundings.mjs";
 import { askBuild, windowSettings } from "./window.mjs";
 
 const OWN_GROUP = "angelMapGenerator";
@@ -88,7 +88,7 @@ const BUILDINGS = {
 /* the dialog (0.3.0, the shell from a brief): what kind of building, how big, the owner's means, its condition and a layout number; the
    0.2.0 fixed buildings stay at the foot of the list for comparison. Each choice keeps its last value on this page, so a second build
    with the next layout number is one change and a press. */
-let lastBrief = { kind: "house", size: "medium", means: "humble", condition: "kept", entrance: "house", seed: 1, upper: 0, cellar: false, paint: true, stand: "none", power: "water", faith: "", settlement: "", road: false };
+let lastBrief = { kind: "house", size: "medium", means: "humble", condition: "kept", entrance: "house", seed: 1, upper: 0, cellar: false, paint: true, stand: "none", power: "water", faith: "", settlement: "", country: "farmland", road: false };
 /** The world's faiths for a temple (0.8.0), each { id, name, look }. */
 const faiths = () => (game.settings.get(ID, "faiths") ?? []).filter(f => f && f.id && f.name).map(f => ({ id: String(f.id), name: String(f.name), look: String(f.look ?? "") }));   /* strings, as the form gives back (review 0.8.0 R2-13) */
 async function buildDialog() {
@@ -106,13 +106,13 @@ async function buildDialog() {
   const upper = Math.max(0, Math.min(2, Math.round(Number(data.upper) || 0))), cellar = !!data.cellar;
   /* what the window is opened with next time: every pick made in it, a hidden question's too */
   const L = data.kept ?? data;
-  lastBrief = { kind: L.kind, size: L.size, means: L.means, condition: L.condition, entrance: L.entrance, seed, upper: Math.max(0, Math.min(2, Math.round(Number(L.upper) || 0))), cellar: !!L.cellar, paint, onepicture: !!L.onepicture, words: String(L.words ?? ""), stand: ss && STANDS[L.stand] ? L.stand : (lastBrief.stand ?? "none"), power: L.power === "wind" ? "wind" : "water", faith: String(L.faith ?? ""), gate: ["open", "barred"].includes(L.gate) ? L.gate : "shut", settlement: Object.hasOwn(SETTLEMENTS, L.settlement) ? L.settlement : "", road: !!L.road };
+  lastBrief = { kind: L.kind, size: L.size, means: L.means, condition: L.condition, entrance: L.entrance, seed, upper: Math.max(0, Math.min(2, Math.round(Number(L.upper) || 0))), cellar: !!L.cellar, paint, onepicture: !!L.onepicture, words: String(L.words ?? ""), stand: ss && STANDS[L.stand] ? L.stand : (lastBrief.stand ?? "none"), power: L.power === "wind" ? "wind" : "water", faith: String(L.faith ?? ""), gate: ["open", "barred"].includes(L.gate) ? L.gate : "shut", country: Object.hasOwn(COUNTRIES, L.country) ? L.country : "farmland", settlement: Object.hasOwn(SETTLEMENTS, L.settlement) ? L.settlement : "", road: !!L.road };
   const faith = faiths().find(f => f.id === data.faith);
   let place, what;
   if (String(data.kind).startsWith("fixed:")) { const b = BUILDINGS[data.kind.slice(6)] ?? BUILDINGS.smithy; place = b.make(seed); what = b.label.replace(/ \(.*\)$/, "");
     if (data.stand && data.stand !== "none") ui.notifications.info("The fixed test buildings stand nowhere in particular: the spot is only for a building from a brief."); }   /* review 0.5.2 #6 */
   else {
-    const brief = normalBrief({ kind: data.kind, size: data.size, means: data.means, condition: data.condition, entrance: data.entrance, seed, upper, cellar, power: data.power, frames: !data.onepicture, gate: data.gate, settlement: data.settlement, road: !!data.road,   /* castles part 2 (slice C): the gate open, shut or barred */   /* Fable review 21: a castle is painted building by building unless the tick asks one picture a floor */
+    const brief = normalBrief({ kind: data.kind, size: data.size, means: data.means, condition: data.condition, entrance: data.entrance, seed, upper, cellar, power: data.power, frames: !data.onepicture, gate: data.gate, settlement: data.settlement, country: L.country, road: !!data.road,   /* castles part 2 (slice C): the gate open, shut or barred */   /* Fable review 21: a castle is painted building by building unless the tick asks one picture a floor */
      
       ...(faith ? { faith: faith.id, faithName: faith.name, faithLook: faith.look } : {}) });
     /* 0.7.0: say when the brief changed a choice that didn't fit (a crypt's state on a house, a ruin's upper floors) */
@@ -134,7 +134,8 @@ async function buildDialog() {
     if (ss && data.stand === "click" && !spot) return ui.notifications.info("No spot picked: nothing built.");
     let land = null;
     if (spot) { const shell = footprintOf(brief); land = await landAt(spot, shell.cols, shell.rows, calendarNow().yearFrac);
-      const lp = landProblems(land, shell); if (lp.stop) throw new Error(lp.stop); for (const w of lp.warn) ui.notifications.warn(w); }
+      const lp = landProblems(land, shell); if (lp.stop) throw new Error(lp.stop); for (const w of lp.warn) ui.notifications.warn(w);
+      brief.country = countryOfLand(land); }   /* 0.14.0: what it is built of comes from the land it stands on */
     place = placeFromBrief(brief, { land }); what = place.name;
     if (place.spot) ui.notifications.info(standWords(place));
     const bad = briefProblems(place); if (bad.length) throw new Error(`That layout breaks the brief's rules: ${bad.join(" ")} Try another layout number.`);
@@ -149,13 +150,12 @@ async function buildDialog() {
   if (paint && size === "1K" && !place.site && Math.max(place.cols, place.rows) > 22) ui.notifications.info(`This building is ${place.cols} squares wide: the "Painting size" setting at 2K paints it sharper (about 5 cents).`);
   /* 0.9.0: how many paintings, about what they cost and how long, before it starts (the castles design) */
   /* 0.9.0 (cheaper painting): about how many, from this world's own paid paintings once there are enough (store.mjs `estimate`) */
-  if (paint && practice) ui.notifications.info("Practice run: no paintings are paid for.");
-  else if (paint && draft) ui.notifications.info(`Draft run: painted on the PC's painter (${draftWords(draftSeenNow())}), at no cost ($0.00); never repainted, for test runs only.`);
-  else if (paint) { const e = estimate(paintCount(place), game.settings.get(ID, "paintStats"), size);
-    ui.notifications.info(`This place needs about ${e.pictures} paintings (about $${e.dollars.toFixed(2)}; at most ${e.most}, about $${e.mostDollars.toFixed(2)}). ${e.measured ? `From the ${e.paid} paintings paid for in this world so far.` : "From earlier builds' averages."} Pictures already in the store are reused and cost nothing. About ${Math.ceil(e.pictures * 0.75)} minutes.${e.pictures > 30 ? " That is more than the bridge's 30 an hour: the build waits for the limit and goes on by itself." : ""}`, { permanent: e.pictures > 15 }); }
-  ui.notifications.info(`Building ${what[0].toLowerCase()}${what.slice(1)}...`);
+  /* 0.14.0 (MG-8): on the panel's card, which stays while it builds, instead of two notices over it */
+  const cost = e => `about ${e.pictures} paintings, about $${e.dollars.toFixed(2)} (at most ${e.most}, $${e.mostDollars.toFixed(2)}), pictures already in the store free, about ${Math.ceil(e.pictures * 0.75)} minutes${e.pictures > 30 ? "; more than the bridge's 30 an hour, so it waits for the limit and goes on by itself" : ""}`;
+  const run = !paint ? "" : practice ? "practice run, nothing is paid" : draft ? `a draft on the PC's painter (${draftWords(draftSeenNow())}), $0.00, never repainted`
+    : cost(estimate(paintCount(place), game.settings.get(ID, "paintStats"), size));
   /* the panel shows the build until the paint ask takes over (progress.mjs) */
-  const end = local(what, "Building the 3D model and its photograph, then uploading it");
+  const end = local(what, `Building the 3D model and its photograph, then uploading it${run ? ` (painting: ${run})` : ""}`);
   let r; try { r = await buildPlace(place, { paint, size, fresh, practice, draft }); end(); } catch (e) { end(e); throw e; }
   if (r.paintError) ui.notifications.warn(`"${r.name}" is built, but its painting couldn't be asked: ${r.paintError} The scene shows its photographs; nothing was painted.`, { permanent: true });   /* 0.11.1 (bug check 8) */
   ui.notifications.info(`Built "${r.name}": ${r.floors.length > 1 ? `${r.floors.length} floors, ${r.regions} ${r.regions === 1 ? "flight" : "flights"} of stairs, ` : ""}${r.walls} walls (${r.furniture?.walls ?? 0} of them round furniture), ${r.lights} lights${r.furniture?.slowSquares ? `, ${r.furniture.slowSquares} squares of furniture to climb over` : ""}.${paint && !r.paintError ? " The painting is on its way: the panel at the top shows each step until it is done." : ""}`);

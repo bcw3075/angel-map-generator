@@ -4,7 +4,9 @@
    - `FITS`: where each kind of building is usual, and `fitsOf` / `noticesOf` for a brief.
    - `householdOf`: who sleeps there. `FARM_BUILDINGS`: a farm's buildings by what it grows or keeps.
    - `CLASSES` and `stampFacts`: the class, cover and span each finished place carries, so a check never reads a kind's or a room's name.
-   Nothing here changes what is built: later releases read these tables. */
+   - 0.14.0: `materialsOf` and `GLAZING`: what walls and roofs are made of and what is in the windows, by the country, the means and the
+     class; `countryOfLand`: the country read from the land a place stands on. `stampFacts` writes them on every place.
+   Nothing here moves a wall, a door or a piece. */
 
 /* ---------- the five facts ---------- */
 export const COUNTRIES = { farmland: "Open farmland", forest: "Forest", stony: "Stony hills or rock", wet: "Wet ground (marsh, river side)", dry: "Dry country" };
@@ -113,6 +115,56 @@ export function entryFacts(e, means) {
   const span = e.span && typeof e.span === "object" ? e.span[means] : e.span;
   return { ...(e.cover ? { cover: e.cover } : {}), ...(span ? { span } : {}), ...(e.best ? { best: true } : {}), ...(e.hotWork ? { hotWork: true } : {}) };
 }
+/* ---------- 0.14.0: what it is built of ----------
+   The owner (2026-12-22): "I would honestly use whatever materials is most common in the area". The country gives what is at hand, the means
+   how well it is used. Dry country is thin: one study picture and no measured plans, so it is never read from a spot. [walls, roof] each. */
+export const WALLS = {
+  frame: "a timber frame filled with pale clay daub", footed: "a timber frame on a stone footing", log: "squared logs laid one on another", framestone: "timber frame over a stone lower wall",
+  fieldstone: "rough fieldstone", mortared: "mortared fieldstone", dressed: "dressed stone", mudbrick: "sun-dried mud brick", limewashed: "limewashed mud brick"
+};
+/** Which walls read as stone to the painters (the rest as timber): frame.mjs `draftWalls`. */
+export const STONY_WALLS = ["fieldstone", "mortared", "dressed", "mudbrick", "limewashed"];
+export const MATERIALS = {
+  farmland: { humble: ["frame", "thatch"], comfortable: ["footed", "thatch"], grand: ["footed", "tile"] },
+  forest: { humble: ["log", "board"], comfortable: ["frame", "shingles"], grand: ["framestone", "shingles"] },
+  stony: { humble: ["fieldstone", "sod"], comfortable: ["mortared", "slabs"], grand: ["dressed", "slate"] },
+  wet: { humble: ["frame", "reed"], comfortable: ["footed", "reed"], grand: ["footed", "tile"] },
+  dry: { humble: ["mudbrick", "earth"], comfortable: ["limewashed", "earth"], grand: ["limewashed", "earth"] }
+};
+const STONE_BY = { humble: "fieldstone", comfortable: "mortared", grand: "dressed" }, THATCHES = ["thatch", "reed"];
+/** What one part is built of: { walls, roof }. A strong or a holy part keeps its stone walls, a holy one takes the rich household's roof, and
+    no fire that works all day burns under thatch. */
+export function materialsOf({ country, means }, { cls = null, hotWork = false } = {}) {
+  const T = MATERIALS[country] ?? MATERIALS.farmland, [w, r] = T[means] ?? T.humble, stone = cls === "strong" || cls === "holy", roof = stone ? T.grand[1] : r;
+  return { walls: stone ? STONE_BY[means] ?? STONE_BY.humble : w, roof: hotWork && THATCHES.includes(roof) ? "shingles" : roof };
+}
+
+/* what stands in a window: plain board shutters and no glass, small leaded panes, or glass. By class and means: [everywhere, the best room]. */
+const same = g => [g, g];
+export const GLAZING = {
+  dwelling: { humble: same("shutters"), comfortable: same("small"), grand: same("glass") },
+  trade: { humble: ["shutters", "small"], comfortable: same("small"), grand: same("glass") },
+  great: { humble: ["shutters", "small"], comfortable: same("small"), grand: same("glass") },
+  holy: { humble: same("small"), comfortable: same("glass"), grand: same("glass") },
+  farmwork: { humble: same("shutters"), comfortable: same("shutters"), grand: same("shutters") },
+  strong: { humble: same("small"), comfortable: same("small"), grand: ["small", "glass"] }
+};
+/** What is in a window of a class of building: "shutters", "small" or "glass", null where none belongs (under the ground). A strong place's best
+    rooms are its halls and chambers, and the window seats off them; every other class's the one its kind marks `best`. */
+export const glazingOf = (cls, means, room = null) => { const g = (GLAZING[cls] ?? {})[means]; if (!g) return null;
+  return g[room?.best || (cls === "strong" && (["public", "private"].includes(room?.zone) || room?.purpose === "embrasure")) ? 1 : 0]; };
+
+/* Survey Sheet's terrain codes (its land.mjs T; the read's `grids.terrain`) */
+const TERRAIN = ["fields", "rough", "woods", "old", "damp", "water", "hills", "bad", "crag", "snow"];
+const COUNTRY_OF = { fields: "farmland", rough: "farmland", woods: "forest", old: "forest", damp: "wet", hills: "stony", bad: "stony", crag: "stony", snow: "stony" };
+/** The country a read of the land lies in: what most of it is, over the whole read (water aside: a river runs through any country). The
+    commonest country, not the commonest terrain, so woods and old woods count together. */
+export function countryOfLand(land) {
+  const names = land?.terrainCodes ? Object.fromEntries(Object.entries(land.terrainCodes).map(([k, v]) => [v, k])) : TERRAIN, mix = {};
+  for (const t of land?.grids?.terrain ?? []) { const c = COUNTRY_OF[names[t] ?? "rough"] ?? (names[t] === "water" ? null : "farmland"); if (c) mix[c] = (mix[c] ?? 0) + 1; }
+  return Object.entries(mix).sort((a, b) => b[1] - a[1])[0]?.[0] ?? COUNTRY_OF[land?.ground?.main] ?? "farmland";
+}
+
 /** The class of a room: its level's own, else its building's, else the place's. */
 export const classOf = (place, floor, room) => floor.cls ?? (room.bld != null ? place.buildings?.find(b => b.id === room.bld)?.cls : undefined) ?? place.cls ?? null;
 
@@ -134,5 +186,51 @@ export function stampFacts(place, rooms) {
       }
     }
   }
+  stampWindows(place); stampRoofs(place);
   return place;
+}
+
+/* the rooms an opening is cut into, and the one it lights */
+const roomsAt = (f, o) => { const h = o.a[1] === o.b[1], x = (o.a[0] + o.b[0]) / 2, y = (o.a[1] + o.b[1]) / 2; return (h ? [[x, y - 0.5], [x, y + 0.5]] : [[x - 0.5, y], [x + 0.5, y]]).map(([px, py]) => f.rooms.find(r => px > r.x && px < r.x + r.w && py > r.y && py < r.y + r.h)).filter(Boolean); };
+export const litRoom = (f, o) => { const rs = roomsAt(f, o); return rs.find(r => !r.solid && r.cover !== "solid" && (o.bld == null || r.bld === o.bld)) ?? rs.find(r => !r.solid && r.cover !== "solid") ?? null; };
+/** Writes on every window what is in it (`glazing`): "slit" for an arrow slit, else the table's. A window through a keep's thick wall is two
+    openings: the outer face, which lights no room itself, takes what its inner face has. */
+function stampWindows(place) {
+  const means = place.brief?.means ?? "humble";
+  for (const f of place.floors) {
+    const wins = f.openings.filter(o => o.kind === "window"), mid = o => [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2], blind = [];
+    for (const o of wins) { const r = o.slit ? null : litRoom(f, o); if (o.slit) o.glazing = "slit"; else if (!r) blind.push(o); else o.glazing = glazingOf(classOf(place, f, r), means, r) ?? "shutters"; }
+    for (const o of blind) { const [x, y] = mid(o), near = wins.filter(q => !blind.includes(q) && !q.slit).map(q => { const [a, b] = mid(q); return { q, d: Math.hypot(a - x, b - y) }; }).filter(e => e.d < 1.6).sort((a, b) => a.d - b.d)[0];
+      const cls = place.buildings?.find(b => b.id === o.bld)?.cls ?? place.cls; o.glazing = near?.q.glazing ?? glazingOf(cls, means) ?? "shutters"; }
+  }
+}
+
+/* what an old castle or keep label says its roof is of (roofsheet.mjs `coveringOf` reads the same words) */
+const saidCover = r => (/thatch/.test(r.label ?? "") ? "thatch" : /slate/.test(r.label ?? "") ? "slate" : /stone slab/.test(r.label ?? "") ? "slabs" : "shingles");
+/** Writes what each part above ground is built of and how it is roofed: `materials` { walls, roof } and `roofRecords`, one a range: { box, form,
+    cover, stacks }, on each building of a site (on the place itself when it is one building), whether or not a picture shows the roof. Every roof a
+    floor shows gets the same `cover`. A castle's and a keep's keep the roofs their own builders gave them, and their own stone. `form` "open": a
+    platform walled by its parapet; "flat": an earth roof. */
+function stampRoofs(place) {
+  const own = !!(place.castle || place.keep), brief = place.brief ?? {}, up = place.floors.filter(f => (f.elev ?? 0) >= 0), parts = place.buildings?.length ? place.buildings : [null];
+  const boxOf = q => ({ x: q.x, y: q.y, w: q.w, h: q.h }), k = b => [b.x, b.y, b.w, b.h].map(v => Math.round(v * 100)).join(), once = list => [...new Map(list.map(b => [k(b), b])).values()];
+  for (const B of parts) {
+    const mine = q => (B ? q.bld === B.id : true), home = B ?? place, floors = up.map(f => ({ f, rooms: f.rooms.filter(r => mine(r) && !r.solid) })).filter(e => e.rooms.length); if (!floors.length) continue;
+    const top = floors.at(0) && floors.reduce((a, b) => ((b.f.elev ?? 0) > (a.f.elev ?? 0) ? b : a)), ground = floors.reduce((a, b) => ((b.f.elev ?? 0) < (a.f.elev ?? 0) ? b : a));
+    const cls = B?.cls ?? ground.f.cls ?? place.cls, stacks = once(up.flatMap(f => f.pieces.filter(p => p.kind === "chimney" && mine(p)).map(boxOf)));
+    const shown = up.flatMap(f => (f.roofs ?? []).filter(r => !r.flat && mine(r))), open = top.rooms.every(r => r.cover === "open");
+    const M = materialsOf(brief, { cls, hotWork: floors.some(e => e.rooms.some(r => r.hotWork)) }), cover = own ? null : M.roof, earth = cover === "earth";
+    if (!own) home.materials = M;
+    for (const r of shown) { r.cover = own ? saidCover(r) : cover; if (earth) r.form = "flat"; }
+    const x0 = Math.min(...top.rooms.map(r => r.x)), y0 = Math.min(...top.rooms.map(r => r.y)), x1 = Math.max(...top.rooms.map(r => r.x + r.w)), y1 = Math.max(...top.rooms.map(r => r.y + r.h));
+    const records = once(shown.map(boxOf)).map(b => { const r = shown.find(q => k(q) === k(b)); return { box: b, form: r.form ?? "gable", cover: r.cover }; });
+    /* the range over its own top floor, where no roof seen from another floor is that one (a building alone, a workshop's lean-to beside it) */
+    if (!records.some(r => r.box.x <= x0 + 0.01 && r.box.y <= y0 + 0.01 && r.box.x + r.box.w >= x1 - 0.01 && r.box.y + r.box.h >= y1 - 0.01) && !(own && records.length && !open))
+      records.unshift({ box: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, form: open ? "open" : earth ? "flat" : !own && (brief.means === "grand" || brief.kind === "manor") ? "hip" : "gable", cover: open ? "flags" : own ? "shingles" : cover });
+    const hit = (a, b) => a.x < b.x + b.w + 0.3 && b.x < a.x + a.w + 0.3 && a.y < b.y + b.h + 0.3 && b.y < a.y + a.h + 0.3;
+    home.roofRecords = records.map((r, i) => ({ ...r, stacks: stacks.filter(s => hit(s, r.box) || (i === 0 && !records.some(q => hit(s, q.box)))) }));
+  }
+  /* a castle's own walls, in no building: open to the sky */
+  if (own && place.buildings?.length) { const r = up.flatMap(f => f.rooms.filter(r => r.bld == null)); if (r.length) { const x = Math.min(...r.map(q => q.x)), y = Math.min(...r.map(q => q.y));
+    place.roofRecords = [{ box: { x, y, w: Math.max(...r.map(q => q.x + q.w)) - x, h: Math.max(...r.map(q => q.y + q.h)) - y }, form: "open", cover: "flags", stacks: [] }]; } }
 }

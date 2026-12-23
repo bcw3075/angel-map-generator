@@ -348,7 +348,7 @@ export function keepShell(brief, { words }) {
         const { d, s } = outerOf(x, y), rid = roomAt(...s).id, id = `seat-${x}-${y}`;
         room(id, "embrasure", TR(x, y, 1, 1), `the window seat off ${roomLabel(L, rid)}`);
         face("gap", x, y, BACK[d], { label: "the open side of the window seat's recess", bld: "tower" });
-        face("window", x, y, d, { label: brief.means === "humble" ? "a small window with wooden shutters at the end of the window seat" : brief.means === "grand" ? "a glazed window with leaded panes at the end of the window seat" : "a half-glazed window with shutters at the end of the window seat", bld: "tower" });
+        face("window", x, y, d, { label: brief.means === "humble" ? "a small leaded window with wooden shutters at the end of the window seat" : brief.means === "grand" ? "a glazed window with leaded panes at the end of the window seat" : "a half-glazed window with shutters at the end of the window seat", bld: "tower" });
         const ns = d === "n" || d === "s";
         for (const [k, sd] of [[1, 0], [2, 1]]) pieces.push({ id: `tower-${id}-${k}`, kind: "windowseat", label: brief.means === "humble" ? "a plain stone bench along the side of the window recess" : "a stone window seat with a cushion along the side of the recess", ...TR(ns ? x + (sd ? 0.68 : 0.04) : x + 0.1, ns ? y + 0.1 : y + (sd ? 0.68 : 0.04), ns ? 0.28 : 0.8, ns ? 0.8 : 0.28), z: 1.5, color: "#8a847a", keep: true });
         used.add(k2(x, y));

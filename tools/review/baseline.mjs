@@ -4,7 +4,8 @@
    power and a crypt's ways in; hashes the place's JSON, each floor's painter prompt and frames, and the castle's culling floors.
    A castle gets a second hash, its ward: everything on the ground that is not the keep's (the lean-tos, the gate, the wall stair, the
    dressing, the paths), so the fort's ward is shown unchanged while its keep grows.
-   baseline-0.11.1.json is the current one for every kind (0.10.0's still holds the words of every kept place but castles and keeps: only lights and places left for years changed since); the baseline-before-castles-* files stay as they were written, and still hold the
+   baseline-0.14.0.json is the current one (0.14.0 changed every place's words: what its walls, roofs and windows are of); its places are 0.11.1's but for those facts, which `stripped` leaves out.
+   baseline-0.11.1.json was the one before for every kind (0.10.0's still holds the words of every kept place but castles and keeps: only lights and places left for years changed since); the baseline-before-castles-* files stay as they were written, and still hold the
    small fort's ward and culling floors (0.9.2 gave roofs a form and every prompt its setting and signs of use, so their other hashes are old; 0.10.0 says "a heap of hay" for "a stack of hay").
      node tools/review/baseline.mjs write FILE   writes the hashes
      node tools/review/baseline.mjs check FILE   compares with FILE; prints each brief that differs, exits 1 when any does (0.12.0: a castle's
@@ -54,9 +55,13 @@ export function wardOf(p) {
 
 /** The fields 0.12.0 added, by where they stand. Named by place, so an older field of the same name elsewhere is still compared. */
 export const FACTS = { brief: ["country", "settlement", "road", "household", "grows"], part: ["cls"], level: ["cls"], room: ["cls", "cover", "span", "best", "inWall", "hotWork", "axis"], piece: ["job", "hay", "bears", "sleeps"] };
+/** The fields 0.14.0 added (what walls, roofs and windows are of), and the outbuildings' words it took the material out of, each read by its old name. */
+const FACTS_14 = { part: ["materials", "roofRecords"], opening: ["glazing"], roof: ["cover"] };
+const KIND_WAS = { barn: "timber barn", "big barn": "big timber barn on a stone footing", "great barn": "great stone-footed barn", "big granary": "stone granary", "small stable": "small timber stable", "long stable": "long stone stable", "fine coach house and stable": "stone coach house and stable" };
 /** A copy of a place without those facts. */
 export function stripped(place) {
   const p = JSON.parse(JSON.stringify(place)), off = (o, ks) => { if (o) for (const k of ks) delete o[k]; };
+  off(p, FACTS_14.part); for (const b of p.buildings ?? []) { off(b, FACTS_14.part); b.kind = KIND_WAS[b.kind] ?? b.kind; } for (const f of p.floors) { for (const o of f.openings) { off(o, FACTS_14.opening); if (o.label) o.label = o.label.replace("a small leaded window with wooden shutters", "a small window with wooden shutters"); } for (const q of f.roofs ?? []) off(q, FACTS_14.roof); }
   off(p.brief, FACTS.brief); for (const b of p.buildings ?? []) off(b, FACTS.part);
   delete p.cls;   /* a lone building's own class */
   for (const f of p.floors) { off(f, FACTS.level); for (const r of f.rooms) off(r, FACTS.room); for (const q of f.pieces) off(q, FACTS.piece); }

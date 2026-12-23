@@ -11,6 +11,7 @@ import { YARD } from "./brief.mjs";
 import { kindOf } from "./catalog.mjs";
 import { SEASON_WORDS } from "./yard.mjs";
 import { SITE_MARGIN } from "./site.mjs";
+import { STONY_WALLS } from "./surroundings.mjs";
 import { sheetOfPlace, roofShape, roofWords, coveringOf, COVERING } from "./roofsheet.mjs";
 import { groundSetting, kindShort, conditionOf, meansOf } from "./lived.mjs";
 
@@ -523,7 +524,7 @@ export function surroundPrompt(place, floor) {
       /* 0.8.2: a roof's chimney, counted, where the render shows its stack */
       ...(stacks.length ? [`Chimneys: exactly ${["one", "two", "three", "four"][stacks.length - 1] ?? stacks.length}: ${stacks.map(p => `${p.label.replace(/^the /, "the top of the ")}, rising through the roof exactly where the render shows a stone stack, with its capped top and a little soot`).join("; ")}. No other chimney or stack anywhere.`] : []),
       /* 0.9.0 (Fable review 22, C3-1: the stable's shaded slope came out as turf): both slopes said as shingles */
-      ...(roofs.length ? [`${roofs.length > 1 ? "Each roof" : "The roof"} is of ${COVERING[cover][0]}, keeps the form named and shown in the render, and fills exactly the shape the render shows, edge to edge: every slope, the sunlit and the shaded, darker ones, is ${COVERING[cover][1]} from its top to its eaves, and it is never grass, ground, a garden or a floor, and no bigger or smaller than the render shows.`] : []),
+      ...(roofs.length ? [`${roofs.length > 1 ? "Each roof" : "The roof"} is of ${COVERING[cover][0]}, keeps the form named and shown in the render, and fills exactly the shape the render shows, edge to edge: ${cover === "earth" ? `it is ${COVERING[cover][1]} all over, level from rim to rim` : `every slope, the sunlit and the shaded, darker ones, is ${COVERING[cover][1]} from its top to its eaves`}, and it is never ${cover === "sod" ? "a lawn or open ground: its straight eaves, its ridge and its two slopes stand clear of the grass below" : "grass, ground, a garden or a floor"}, and no bigger or smaller than the render shows.`] : []),
       K ? K.above : `There is NO other building anywhere in this picture: no walls, no floor, no rooms and no furniture${stacks.length ? "" : " and no chimney"}. Paint nothing${roofs.length ? " else" : ""} where the render shows plain ground.`,
       "Light: soft, even daylight from straight above.",
       "Style: rich painted textures; edges are made by colour and shadow, as in a gouache or oil painting, with no drawn lines and no black ink outlines. No grid lines, no text, no labels, no border, no frame."
@@ -609,6 +610,8 @@ export const DRAFT_MAIN = 0.6;
 export function draftWalls(place, floor, R = null) {
   const out = floor?.outside ?? "yard", B = R?.bld != null ? place.buildings?.find(b => b.id === R.bld) : null, words = String(B?.kind ?? place.kind ?? "");
   if (out === "rock" || out === "earth" || floor?.ruin || place.castle) return "stone";
+  /* 0.14.0: what the part is built of says it (a site seen whole goes by its main building) */
+  const M = (B ?? place).materials ?? (B ? null : place.buildings?.[0]?.materials); if (M) return STONY_WALLS.includes(M.walls) ? "stone" : "timber";
   return /\bstone\b/i.test(words) && !/\btimber\b/i.test(words) ? "stone" : "timber";
 }
 /** The main floor of some rooms for the draft painter ("stone", "wood" or "dirt"): the word covering DRAFT_MAIN of their area, or null

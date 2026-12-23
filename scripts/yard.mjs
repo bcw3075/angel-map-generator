@@ -77,7 +77,7 @@ export function shrubOfLand(land, main) {
   if ((main === "woods" || main === "old") && top) return `a young ${top} sapling`;
   return live.length ? `a young ${top} sapling` : "a blackthorn bush";
 }
-const TREE_COLOR = { oak: "#56642f", beech: "#6e7a36", birch: "#8a9a45", willow: "#7d8e50", pine: "#3e5230", hemlock: "#2f4232" };
+const TREE_COLOR = { oak: "#56642f", beech: "#6e7a36", birch: "#8a9a45", willow: "#7d8e50", pine: "#3e5230", hemlock: "#2f4232", spruce: "#365043" };
 /** The land's trees that stand in the yard: where the land has them, at their own spot, crowns kept off the building, the paths, the squares
     before every door and the yard's other pieces, and inside the map. A crown wider than the yard is drawn smaller (three squares across at
     most: the yard is three squares deep), and the painter is told its true size. Biggest first; at most MAX_TREES. */

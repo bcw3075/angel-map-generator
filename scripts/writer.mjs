@@ -193,7 +193,7 @@ export async function askUnfinished() {
   const half = s => s?.getFlag(ID, "building")?.by === game.user.id;
   for (const { id } of game.scenes.filter(half)) {
     const s = game.scenes.get(id); if (!half(s)) continue;
-    const yes = await foundry.applications.api.DialogV2.confirm({ window: { title: "Angel's Map Generator: a half-made scene" },
+    const yes = await foundry.applications.api.DialogV2.confirm({ window: { title: "Map Generator: a half-made scene" },
       content: `<p>The page was closed or reloaded while <b>${foundry.utils.escapeHTML(s.name)}</b> was being built, so that scene is only half made: walls, stairs, lights or pictures may be missing.</p><p>Delete it, and build it again? (If another page of yours is still building it, close this question.)</p>`,
       yes: { label: "Delete the half-made scene", default: false }, no: { label: "Keep it", default: true }, rejectClose: false });
     /* looked at again after the answer: another page may have finished or deleted it meanwhile */

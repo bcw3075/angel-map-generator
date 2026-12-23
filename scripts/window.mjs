@@ -4,7 +4,7 @@ import { ID } from "./ids.mjs";
 import { BUILDINGS as KINDS, SIZES, MEANS, CONDITIONS, normalBrief, placeFromBrief } from "./brief.mjs";
 import { ENTRANCES } from "./crypt.mjs";
 import { STANDS } from "./stand.mjs";
-import { SETTLEMENTS, noticesOf } from "./surroundings.mjs";
+import { COUNTRIES, SETTLEMENTS, noticesOf } from "./surroundings.mjs";
 import { GATES, TEXT_MAX, describe } from "./describe.mjs";
 import { paintCount } from "./frame.mjs";
 import { estimate, draftWords, draftSeenNow } from "./store.mjs";
@@ -21,7 +21,7 @@ const UPPERS = ["No upper floors", "One upper floor", "Two upper floors"];
 /** Which questions fit which choices (MG-2): the one table. `w` is what the window holds, `K` the kind's row in brief.mjs (null for a fixed
     test building, which only the layout number changes, and the hand-placed one nothing). */
 export const ASKS = {
-  size: (w, K) => !!K, means: (w, K) => !!K, condition: (w, K) => !!K, floors: (w, K) => !!K, settlement: (w, K) => !!K, road: (w, K) => !!K, stand: (w, K) => !!K,
+  size: (w, K) => !!K, means: (w, K) => !!K, condition: (w, K) => !!K, floors: (w, K) => !!K, settlement: (w, K) => !!K, country: (w, K) => !!K && !K.castle && !K.keep && !(K.crypt && w.entrance === "none"), road: (w, K) => !!K, stand: (w, K) => !!K,
   entrance: (w, K) => !!K?.crypt, power: (w, K) => !!K?.power, faith: (w, K) => !!K?.faith, gate: (w, K) => !!K?.castle,
   seed: w => w.kind !== "fixed:hand",
   onepicture: (w, K) => !!K?.castle && w.size === "small" && w.painter !== "none",
@@ -50,7 +50,7 @@ export function floorsFor({ kind, size, means, condition, entrance = "house" }) 
 /** Everything the window shows for what it holds: which rows (`show`), each list's choices (`options`: [value, label, greyed]), the values as
     they will be built (`values`), and the words (`hints`, `plain`, `labels`). `w` keeps the last pick of a hidden or changed question. */
 export function formFor(w, { size: paint = "1K", price = 0, draft = {}, sheet = true, onSheet = true, party = true } = {}) {
-  const fixed = isFixed(w.kind), K = fixed ? null : KINDS[w.kind] ?? KINDS.house, kind = fixed ? w.kind : KINDS[w.kind] ? w.kind : "house", values = { ...w, kind }, hints = {}, options = {}, plain = {}, blocks = {}, labels = { means: K?.crypt ? "Family's means" : "Owner's means", faith: K?.castle ? "Chapel's faith" : "Faith" };
+  const fixed = isFixed(w.kind), K = fixed ? null : KINDS[w.kind] ?? KINDS.house, kind = fixed ? w.kind : KINDS[w.kind] ? w.kind : "house", values = { ...w, kind }, locked = {}, hints = {}, options = {}, plain = {}, blocks = {}, labels = { means: K?.crypt ? "Family's means" : "Owner's means", faith: K?.castle ? "Chapel's faith" : "Faith" };
   const row = (table, off = {}) => Object.entries(table).map(([k, v]) => [k, `${v.label ?? v}${off[k] ? ` (${off[k]})` : ""}`, !!off[k]]);
   if (K) {
     /* no large keep yet: the brief builds the small one, so the window offers the bigger of the two there are */
@@ -83,8 +83,11 @@ export function formFor(w, { size: paint = "1K", price = 0, draft = {}, sheet = 
   const show = Object.fromEntries(Object.entries(ASKS).map(([k, f]) => [k, !!f(values, K)]));
   show.stand &&= sheet;
   if (!show.stand) { values.stand = "none"; delete blocks.stand; }
+  /* 0.14.0: standing on a spot, the country is the land's own (main.mjs reads it before the build), so the question is greyed and says so */
+  const spot = values.stand && values.stand !== "none"; locked.country = !!spot;
+  hints.country = spot ? "Read from the spot when you press Build." : "What walls and roofs are made of there.";
   values.onepicture = show.onepicture && !!w.onepicture; values.fresh = show.fresh && !!w.fresh;
-  return { show, options, values, hints, plain, labels, blocks, dot: values.painter === "draft" ? { ready, words: `PC painter ${draftWords(draft).replace(/ \(.*\)$/, "")}` } : null, bright: values.painter === "paid" };
+  return { show, locked, options, values, hints, plain, labels, blocks, dot: values.painter === "draft" ? { ready, words: `PC painter ${draftWords(draft).replace(/ \(.*\)$/, "")}` } : null, bright: values.painter === "paid" };
 }
 
 /** Money as said on the bar: cents under a dollar, dollars above. */
@@ -115,7 +118,7 @@ export const CSS = `
 .amg-build .window-content { padding: 0; }
 .amg-build .dialog-content { flex: 1 1 auto; min-height: 0; max-height: calc(100vh - 130px); overflow-y: auto; gap: var(--spacer-8); padding: var(--spacer-16); }
 .amg-build [hidden], .amg-build .hint:empty { display: none !important; }
-.amg-build .amg-sec { margin: var(--spacer-8) 0 0; padding: 0 0 var(--spacer-4); border: 0; border-bottom: 1px solid var(--amg-line); font-family: var(--font-sans); font-size: var(--font-size-14); font-weight: bold; color: var(--color-text-emphatic); }
+.amg-build .amg-sec { margin: var(--spacer-8) 0 0; padding: 0 0 var(--spacer-4); border: 0; border-bottom: 1px solid var(--amg-line); font-family: var(--font-sans); font-size: var(--font-size-16); font-weight: bold; color: var(--color-text-emphatic); }
 .amg-build .standard-form .form-group { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 2px var(--spacer-8); align-items: center; }
 .amg-build .hint { text-align: left; }
 .amg-build .form-group > .hint, .amg-build .form-group > .form-fields { grid-column: 2; }
@@ -167,6 +170,7 @@ function markup(w, fixed, faiths) {
     <h3 class="amg-sec" data-amg-where>Where it stands</h3>
     ${rowOf("settlement", "Settlement", fill("settlement", { "": "Wherever such a building is usual", ...SETTLEMENTS }, w.settlement ?? ""))}
     ${tickRow("road", "On a busy through road")}
+    ${rowOf("country", "The country round it", fill("country", COUNTRIES, w.country ?? "farmland"))}
     ${rowOf("stand", "Place", fill("stand", STANDS, w.stand ?? "none"))}
     ${rowOf("seed", "Layout number", `<input type="number" name="seed" id="amg-seed" value="${esc(w.seed)}" min="1" step="1">`)}
     <h3 class="amg-sec">Painting</h3>
@@ -206,7 +210,7 @@ export async function askBuild(last, { fixed = {}, faiths = [], sheet = null } =
 }
 
 const tip = (el, text) => { if (text) el.dataset.tooltip = text; else delete el.dataset.tooltip; };
-const FIELDS = { means: "the owner's means", upper: "upper floors", entrance: "the way in", gate: "the gate", settlement: "the settlement", road: "the road", cellar: "the cellar" };
+const FIELDS = { means: "the owner's means", upper: "upper floors", entrance: "the way in", gate: "the gate", settlement: "the settlement", country: "the country round it", road: "the road", cellar: "the cellar" };
 const seedOf = text => Math.max(1, Math.round(Number(text) || 1));
 const costs = new Map();   /* costKey -> paintCount: a castle takes about a second to lay out */
 function wire(app, w, { fixed, sheet }) {
@@ -235,6 +239,7 @@ function wire(app, w, { fixed, sheet }) {
     for (const [name, rows] of Object.entries(F.options)) { const s = get(name), sig = JSON.stringify(rows); if (s.dataset.sig !== sig) { s.dataset.sig = sig; s.replaceChildren(...rows.map(([v, l, off]) => Object.assign(document.createElement("option"), { value: v, textContent: l, disabled: off }))); } }
     for (const [name, v] of Object.entries(F.values)) { const c = get(name); if (!c || name === "words" || name === "seed") continue; if (c.type === "checkbox") c.checked = !!v; else c.value = String(v); }
     for (const [name, on] of Object.entries(F.show)) q(`[data-amg-row="${name}"]`).hidden = !on;
+    for (const [name, off] of Object.entries(F.locked)) get(name).disabled = off;
     for (const [name, text] of Object.entries(F.hints)) q(`[data-amg-hint="${name}"]`).textContent = text;
     for (const [name, words] of Object.entries(F.labels)) q(`[data-amg-row="${name}"] > label`).textContent = words;
     q('[data-amg-hint="stand"]').classList.toggle("amg-bad", !!F.blocks.stand); q("[data-amg-where]").hidden = !F.show.settlement;
@@ -277,6 +282,6 @@ function wire(app, w, { fixed, sheet }) {
 /** What a reading filled in, as the form now shows it, with what it couldn't read and what the words asked that the form can't do. */
 export function filledWords(r, v) {
   const R = r.values, K = KINDS[v.kind], own = K?.castle || K?.keep, parts = [short(K?.label ?? ""), SIZES[v.size], MEANS[v.means]?.label, condWords(CONDITIONS[v.condition]), R.entrance ? ENTRANCES[R.entrance] : "", R.power ? `${R.power} power` : "", R.gate ? `the gate: ${GATES[R.gate].toLowerCase()}` : "",
-    R.settlement ? SETTLEMENTS[R.settlement].toLowerCase() : "", R.road ? "on a busy through road" : "", own ? "its own floors" : ["no upper floor", "one upper floor", "two upper floors"][v.upper], own ? "" : v.cellar ? "a cellar" : "no cellar"].filter(Boolean);
+    R.settlement ? SETTLEMENTS[R.settlement].toLowerCase() : "", R.road ? "on a busy through road" : "", R.country && !own && v.stand === "none" ? COUNTRIES[R.country].replace(/ \(.*\)$/, "").toLowerCase() : "", own ? "its own floors" : ["no upper floor", "one upper floor", "two upper floors"][v.upper], own ? "" : v.cellar ? "a cellar" : "no cellar"].filter(Boolean);
   return [`Filled in: ${parts.join(", ")}.`, r.unread.length ? `Not read, so left as it was: ${r.unread.map(f => FIELDS[f] ?? `the ${f}`).join(", ")}.` : "", r.notes ?? ""].filter(Boolean).join(" ");
 }

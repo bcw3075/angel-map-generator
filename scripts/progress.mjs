@@ -121,6 +121,17 @@ export function local(name, text, expect = EXPECT.build) {
   };
 }
 
+/** 0.14.0 (MG-8): a step of a build that this page's panel already shows isn't said again by a notice (they stacked five deep over the card);
+    with no card up for the scene it is said as before. Warnings and results always are. */
+export function stepNote(scene, words) { if (items.has(scene?.id)) console.info(`${ID} | ${words}`); else ui.notifications.info(words); }
+
+/** Something this page waits for the GM to do on the map (a click on a spot): a card that stays until `end()` is called. */
+export function waitFor(name, text) {
+  const key = `ask-${Date.now()}-${Math.random()}`;
+  items.set(key, { name, stage: { kind: "ask", text } }); draw();
+  return () => { items.delete(key); draw(); };
+}
+
 /** The asking GM's page settles a check that ended without writing one (it wasn't this page's to do, or it threw). */
 export function settle(scene, err = null) {
   const it = items.get(scene?.id); if (!it || it.stage.step !== "check") return;
@@ -162,6 +173,7 @@ function draw() {
 #${ID}-progress .amg-bar{height:8px;border-radius:4px;background:#3a342c;overflow:hidden;margin-top:6px}
 #${ID}-progress .amg-fill{height:100%;background:#c9a227;transition:width .9s linear}
 #${ID}-progress .amg-slow .amg-fill{background:repeating-linear-gradient(45deg,#c9a227 0 10px,#e0c35a 10px 20px);animation:${ID}-slide 1s linear infinite}
+#${ID}-progress .amg-ask{border-color:#c9a227;font-size:var(--font-size-14,14px)}
 #${ID}-progress .amg-done{border-color:#4f7a4f}#${ID}-progress .amg-failed{border-color:#a04040}`;
       document.head.append(css);
     }
@@ -175,7 +187,7 @@ function draw() {
   const sig = JSON.stringify(rows.map(r => [r.k, r.it.name, r.s.kind, r.s.text, r.slow]));
   if (el.dataset.sig !== sig) {
     el.dataset.sig = sig;
-    el.innerHTML = rows.map(({ k, it, s, slow }) => s.kind !== "active"
+    el.innerHTML = rows.map(({ k, it, s, slow }) => s.kind === "ask" ? `<div class="amg-card amg-ask"><div class="amg-head"><b>${esc(it.name)}</b></div><div>${esc(s.text)}</div></div>` : s.kind !== "active"
       ? `<div class="amg-card amg-${s.kind}"><div class="amg-head"><b>${esc(it.name)}</b><button type="button" class="amg-close" data-close="${esc(k)}" aria-label="Close" data-tooltip="Close">×</button></div><div>${esc(s.text)}</div></div>`
       : `<div class="amg-card${slow ? " amg-slow" : ""}" data-key="${esc(k)}"><div class="amg-head"><b>${esc(it.name)}</b><span class="amg-time"></span></div><div>${esc(s.text)}${slow ? " <i>(taking longer than usual; still working)</i>" : "..."}</div><div class="amg-bar"><div class="amg-fill" style="width:0%"></div></div></div>`).join("");
   }

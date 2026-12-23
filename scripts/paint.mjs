@@ -5,7 +5,7 @@
 import { ID, FLAG } from "./ids.mjs";
 import { requestPaint, requestSheet, sheetScene, upload, levelOf, frameAt } from "./writer.mjs";
 import { padTo, roomAt } from "./place.mjs";
-import { settle } from "./progress.mjs";
+import { settle, stepNote } from "./progress.mjs";
 import { paintedDoors } from "./doors.mjs";
 import { requestStairs, afterStairs, layBest, layPhoto, TRIES, spillWords } from "./stairs.mjs";
 import { framed, matchTone, roofHome, copyTransform, sheetRoofs, laySharp, keepOff, OFF_PAD, PIECE_PAD, LAY_SIGMA, LAY_IN, LAID_BLUR, CUT_PAD, CUT_BLUR } from "./frame.mjs";
@@ -141,16 +141,17 @@ async function offerMore(scene, p) {
     /* 0.11.1: a refusal for good: the best there is stays on this floor or flight, and nothing more is asked */
     if (!p.bench && still(scene, p)) { await scene.update({ [`flags.${ID}.paint.stopped`]: true }); await onFailed(scene, scene.getFlag(ID, "paint"), { again: false, stop: true }); }
     return false; }
-  ui.notifications.info(`${scene.name}: the bridge's painting limit for this hour is reached. Waiting: the same painting is asked again in ${LIMIT_WAIT_MIN} minutes, until the hour allows it (try ${w.n} of ${LIMIT_TRIES}).`);
+  stepNote(scene, `${scene.name}: the bridge's painting limit for this hour is reached. Waiting: the same painting is asked again in ${LIMIT_WAIT_MIN} minutes, until the hour allows it (try ${w.n} of ${LIMIT_TRIES}).`);
   /* 0.11.1: one that couldn't be sent waits on, as a refused one does (it ended the build) */
   setTimeout(() => { if (!game.scenes.has(scene.id)) return; resend(scene, p).catch(e => { console.warn(`${ID} | asking again`, e); return offerMore(scene, p); }).catch(e => ui.notifications.warn(`${scene.name}: the painting couldn't be asked again (${e.message}).`)); }, LIMIT_WAIT_MIN * 60e3);
   if (w.n > 1 || asking.has(scene.id)) return false;
   asking.add(scene.id);
   let ok;
   try {
-    ok = await foundry.applications.api.DialogV2.confirm({ window: { title: "Angel's Map Generator: hourly limit" },
+    ok = await foundry.applications.api.DialogV2.confirm({ window: { title: "Map Generator: hourly painting limit" },
       content: `<p>The bridge's limit of paintings an hour is reached. It guards against a fault painting over and over.</p><p>The build waits and asks again every ${LIMIT_WAIT_MIN} minutes. If you are working hard on maps, allow ${GRANT_STEP} more this hour and paint <b>${foundry.utils.escapeHTML(scene.name)}</b> now?</p>`,
-      yes: { label: `Allow ${GRANT_STEP} more this hour`, default: true }, no: { label: "Wait" }, rejectClose: false });
+      /* 0.14.0: it opens by itself, over whatever is being typed: Enter waits, and only a press on its own button allows more spending */
+      yes: { label: `Allow ${GRANT_STEP} more this hour`, default: false }, no: { label: "Wait", default: true }, rejectClose: false });
   } finally { asking.delete(scene.id); }
   if (!ok) return false;
   const extra = await grantMore();
@@ -304,12 +305,12 @@ export function noticePaint(scene, changed) {
         : now.draftPaid ? `a draft ask painted by the PAID painter (${now.model || "image model"}, about $${(now.cost || 0).toFixed(3)}, ${Math.round(now.seconds || 0)} s)`
         : now.draftMode && now.standIn ? `stand-in (the PC's draft painter is ${now.standIn.state}: the unpainted photograph, no cost)` : now.draftMode ? `draft painting (free${draftRoundWords(now)})`
         : `painted (${now.model || "image model"}, about $${(now.cost || 0).toFixed(3)}, ${Math.round(now.seconds || 0)} s)`;
-      ui.notifications.info(`${scene.name}: ${how}.${ours ? " Checking it against the model..." : ""}`);
+      stepNote(scene, `${scene.name}: ${how}.${ours ? " Checking it against the model..." : ""}`);
     }
     if (ours) onDone(scene, now).catch(e => { console.error(`${ID} | after the painting`, e); settle(scene, e); });
   } else if (p.state === "failed") {
     /* 0.11.1 (bug check 1): a refusal for the hourly limit is a wait, never "the painting failed" */
-    if (now.limit === "hour") { if (ours) offerMore(scene, now).catch(e => ui.notifications.error(e.message)); else ui.notifications.info(`${scene.name}: the bridge's painting limit for this hour is reached; the build waits for it.`); }
+    if (now.limit === "hour") { if (ours) offerMore(scene, now).catch(e => ui.notifications.error(e.message)); else stepNote(scene, `${scene.name}: the bridge's painting limit for this hour is reached; the build waits for it.`); }
     else if (ours) onFailed(scene, now).catch(e => { console.error(`${ID} | after a failed painting`, e); ui.notifications.warn(`${scene.name}: the painting failed. ${now.reason}`); });
     else ui.notifications.warn(`${scene.name}: the painting failed. ${now.reason}`);
   }
@@ -352,12 +353,12 @@ async function onDone(scene, now) {
     }
     if (!r) return;
     /* test build 4: the painter strayed outside the stairs' squares, so that flight is being painted once more; nothing is laid on yet */
-    if (r.again) { ui.notifications.info(`${name}: the painter went outside the squares of the ${stairWords(scene, now.stairs)}; painting them once more (try ${r.attempt} of ${TRIES}).`); return; }
+    if (r.again) { stepNote(scene, `${name}: the painter went outside the squares of the ${stairWords(scene, now.stairs)}; painting them once more (try ${r.attempt} of ${TRIES}).`); return; }
     settle(scene);
     /* 0.8.2 (u-22): which floor, by how much, and which try is kept; kept on screen until the GM closes it */
     if (r.spill && r.spill.worst > r.spill.limit && r.spill.tries > 1) { const fl = id => String(scene.getFlag(ID, FLAG)?.model?.floors?.find(f => f.id === id)?.name ?? id ?? "floor").toLowerCase(), st = scene.getFlag(ID, FLAG)?.model?.stairs?.find(f => f.id === now.stairs);
       ui.notifications.warn(`${name}: the ${stairWords(scene, now.stairs)} ${spillWords(r.spill, `the ${fl(st?.lower)}`, `the ${fl(st?.upper)}`)}`, { permanent: true }); }
-    ui.notifications.info(`${name}: the ${stairWords(scene, now.stairs)} are painted on both floors.`);
+    stepNote(scene, `${name}: the ${stairWords(scene, now.stairs)} are painted on both floors.`);
     return carryOn(scene, now);
   }
   if (now.part === "roofsheet") {
@@ -494,7 +495,7 @@ async function carryOn(scene, p) {
   if (fr && !fr.last) {
     try {
       await twice(() => requestPaint(scene, p.floor, { size: p.size, queue: p.queue ?? null, fi: fr.fi + 1, ...modeOf(p), link: { from: p.seq } }));
-      ui.notifications.info(`${scene.name}: now building ${fr.fi + 2} of ${fr.count} on the ${floorWords(scene, p.floor)}.`); return p.floor;
+      stepNote(scene, `${scene.name}: now building ${fr.fi + 2} of ${fr.count} on the ${floorWords(scene, p.floor)}.`); return p.floor;
     } catch (e) {
       if (e.gone) return null;
       if (e.noStore) return notKept(scene, p);
@@ -666,7 +667,7 @@ export async function afterPaint(scene, { last = false } = {}) {
     if (check.sheetRoofs) tallySheet(scene, check.sheetRoofs);
     /* 0.8.0: a site's next building on this floor is painted now, laid on this join; the doors and the next floor wait for the last one */
     if (fr && !fr.last) {
-      if (!check.joinFailed) ui.notifications.info(`${scene.name}: building ${fr.fi + 1} of ${fr.count} on this floor is painted and laid on the ground (${j.runs} doubtful squares).`);
+      if (!check.joinFailed) stepNote(scene, `${scene.name}: building ${fr.fi + 1} of ${fr.count} on this floor is painted and laid on the ground (${j.runs} doubtful squares).`);
       await carryOn(scene, p); return check;
     }
     /* 0.3.1: the doors Foundry draws take their colour from the painting that was kept (doors.mjs) */
@@ -677,10 +678,10 @@ export async function afterPaint(scene, { last = false } = {}) {
     if (check.repaintFailed) { ui.notifications.warn(`${scene.name}: ${j.runs} doubtful squares${major ? ` and ${major} piece(s) added, moved or missing` : ""}, and the repaint couldn't be asked (${check.repaintFailed}); this painting is kept.${doors}`); return check; }
     const lookWords = looked ? (major ? ` The look found ${major} piece(s) added, moved or missing.` : " The look found nothing added, moved or missing.") : ` (${check.look.none}.)`;
     const lostWords = lost.length ? ` It changed ${lost.map(x => x.label).join(", ")} without being asked, each counted as ${CHANGE.lost / 4} pieces lost.` : compared?.error ? ` (The repaint couldn't be compared with the first painting: ${compared.error}.)` : "";
-    if (p.draftMode && !p.practice) ui.notifications.info(`${scene.name}: the ${p.standIn ? "stand-in" : p.draftPaid ? "painting (a draft ask the paid painter painted)" : "draft"} is kept (${j.runs} doubtful squares${needsRepaint(j) ? `, over the ${LIMITS.allowed} allowed` : ""}); a draft is never repainted.${doors}`);
+    if (p.draftMode && !p.practice) stepNote(scene, `${scene.name}: the ${p.standIn ? "stand-in" : p.draftPaid ? "painting (a draft ask the paid painter painted)" : "draft"} is kept (${j.runs} doubtful squares${needsRepaint(j) ? `, over the ${LIMITS.allowed} allowed` : ""}); a draft is never repainted.${doors}`);
     else if (round >= 2) ui.notifications[lost.length || keepFirst ? "warn" : "info"](`${scene.name}: the repaint has ${j.runs} doubtful squares and ${major} piece(s) added, moved or missing, against ${p.first?.runs ?? "?"} squares before.${lostWords} Kept the ${keepFirst ? "first" : "second"} painting.${doors}`);
     else if (needsRepaint(j) || major) ui.notifications.warn(`${scene.name}: ${j.runs} doubtful squares.${lookWords} This painting came back over an hour ago, or before the world was last started, so it is kept without a repaint (paint it again from the API if you want).${doors}`);
-    else ui.notifications.info(`${scene.name}: the painting matches the model (${j.runs} doubtful squares, up to ${LIMITS.allowed} allowed).${lookWords}${doors}`);
+    else stepNote(scene, `${scene.name}: the painting matches the model (${j.runs} doubtful squares, up to ${LIMITS.allowed} allowed).${lookWords}${doors}`);
     return check;
   } finally { checking.delete(k); }
 }
@@ -705,7 +706,7 @@ export async function afterSheet(scene) {
     if (was?.painted !== p.path) await scene.update({ [`flags.${ID}.${FLAG}.sheets.${p.sheet}.painted`]: p.path, [`flags.${ID}.${FLAG}.sheets.${p.sheet}.key`]: p.key ?? null, [`flags.${ID}.${FLAG}.sheets.${p.sheet}.seq`]: p.seq });
     const how = p.reused ? "taken from the store" : p.practice ? "a practice stand-in" : p.standIn ? "a stand-in (the PC's draft painter didn't paint it)" : p.draftPaid ? "painted by the paid painter (a draft ask)" : p.draftMode ? "a draft" : "painted";
     if (p.alone) { ui.notifications.info(`${scene.name}: the roof sheet is ${how}: ${p.path}`); return { path: p.path }; }
-    ui.notifications.info(`${scene.name}: the roof sheet is ${how}; every roof of the castle is laid from it at no cost.`);
+    stepNote(scene, `${scene.name}: the roof sheet is ${how}; every roof of the castle is laid from it at no cost.`);
     await askLevel(scene, p);
     return { path: p.path };
   } finally { sheeting.delete(k); }
@@ -780,7 +781,7 @@ export async function afterSurround(scene) {
     if (!still(scene, p)) return null;
     await scene.update({ [`flags.${ID}.${FLAG}.floors.${p.floor}.frame.surround`]: path });
     /* independent review (L2): a draft's ground is drafted; a stand-in is the photograph */
-    ui.notifications.info(`${scene.name}: ${p.standIn ? "the photograph stands in for the ground round the building (the PC's draft painter didn't paint it)" : p.draftMode && !p.practice && !p.draftPaid ? "the ground round the building is drafted" : "the ground round the building is painted"}; now the building itself.`);
+    stepNote(scene, `${scene.name}: ${p.standIn ? "the photograph stands in for the ground round the building (the PC's draft painter didn't paint it)" : p.draftMode && !p.practice && !p.draftPaid ? "the ground round the building is drafted" : "the ground round the building is painted"}; now the building itself.`);
     await askLevel(scene, p);
     return { path };
   } finally { surrounding.delete(k); }
@@ -871,12 +872,12 @@ async function stairsFailed(scene, now, { again = true } = {}) {
   const words = stairWords(scene, now.stairs);
   try {
     const laid = await layBest(scene).catch(e => { console.warn(`${ID} | the stairs' best sheet`, e); return null; });
-    if (laid) return ui.notifications.info(`${scene.name}: the ${words} are painted on both floors from an earlier try.`);
+    if (laid) return stepNote(scene, `${scene.name}: the ${words} are painted on both floors from an earlier try.`);
     /* another run on this page laid it, or a newer ask took the scene (review): nothing more to do here */
     const cur = scene.getFlag(ID, "paint"); if (cur?.seq !== now.seq || !mine(cur) || cur.placed) return;
     /* 0.9.1 (the draft painter): a draft's flight is never asked again */
     if (again && !now.draftMode && !now.best && (now.attempt ?? 1) < 2 && !now.expired && scene.getFlag(ID, "paint")?.seq === now.seq) {
-      try { await requestStairs(scene, now.stairs, { size: now.size, queue: now.queue ?? null, attempt: 2, ...modeOf(now), link: { from: now.seq } }); return ui.notifications.info(`${scene.name}: asking for the ${words} once more.`); }
+      try { await requestStairs(scene, now.stairs, { size: now.size, queue: now.queue ?? null, attempt: 2, ...modeOf(now), link: { from: now.seq } }); return stepNote(scene, `${scene.name}: asking for the ${words} once more.`); }
       catch (e) { if (e.gone) return; console.warn(`${ID} | the stairs asked again`, e); }
     }
     if (await layPhoto(scene, now.stairs)) return ui.notifications.warn(`${scene.name}: the ${words} couldn't be painted; the plain picture's stairs mark their squares on both floors (api.paint.stairs paints them again).`);
@@ -907,7 +908,7 @@ export async function paintNext(scene, { force = false } = {}) {
     /* 0.11.1 (bug check 4, 13): a floor that can't be sent (its level deleted, say) is said and passed over; it held up every floor after it */
     try { await (force ? f => f() : twice)(() => requestPaint(scene, next, { size: q.size ?? "1K", queue: q.rev ?? null, ...modeOf(q), link: link() })); }
     catch (e) { if (e.gone) return null; if (force) throw e; if (e.noStore) return notKept(scene, p); ui.notifications.warn(`${scene.name}: the ${floorWords(scene, next)} couldn't be sent to the painter (${e.message}); it isn't painted.`); continue; }
-    ui.notifications.info(`${scene.name}: now painting the ${floorWords(scene, next)}.`);
+    stepNote(scene, `${scene.name}: now painting the ${floorWords(scene, next)}.`);
     return next;
   }
   /* 0.4.1: once every floor is painted and checked, each flight's close-ups (stairs.mjs), one after another */
@@ -923,7 +924,7 @@ export async function paintNext(scene, { force = false } = {}) {
       ui.notifications.warn(`${scene.name}: the ${stairWords(scene, flight)} couldn't be sent to the painter (${e.message}); ${marked ? "the plain picture's stairs mark their squares" : "the floors show no stairs there"}.`);
       continue;
     }
-    ui.notifications.info(`${scene.name}: now painting the ${stairWords(scene, flight)} close up, so they line up on both floors.`);
+    stepNote(scene, `${scene.name}: now painting the ${stairWords(scene, flight)} close up, so they line up on both floors.`);
     return flight;
   }
   await scene.update(done);
@@ -989,7 +990,7 @@ export async function resume(scene) {
     if (!forBridge(p)) return answerLeftover(scene);
     if (!pastLaunch(p)) return null;
     if (tooOld(p) || (p.relaunched ?? 0) >= RELAUNCHES) return scene.update({ [`flags.${ID}.paint`]: { ...p, state: "failed", reason: RESTARTED, done: Date.now() } });   /* noticePaint goes on from there */
-    ui.notifications.info(`${scene.name}: the world was started again while it was being painted; the same painting is asked for again.`);
+    stepNote(scene, `${scene.name}: the world was started again while it was being painted; the same painting is asked for again.`);
     return resend(scene, p, { relaunch: true });
   }
   if (p.state === "failed") {

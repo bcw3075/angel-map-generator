@@ -2,8 +2,9 @@
    the rules that wait, and the fight guard: node tools/test/surroundings.mjs    No packages. ONLY='<regex>' runs the tests whose names match. */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { COUNTRIES, SETTLEMENTS, HOUSEHOLDS, GROWS, HOME, FITS, FAMILY, FARM_BUILDINGS, CLASSES, COVERS, fitsOf, noticesOf, prisonOf, householdOf, farmBuildingsOf, classOf } from "../../scripts/surroundings.mjs";
+import { COUNTRIES, SETTLEMENTS, HOUSEHOLDS, GROWS, HOME, FITS, FAMILY, FARM_BUILDINGS, CLASSES, COVERS, fitsOf, noticesOf, prisonOf, householdOf, farmBuildingsOf, classOf, MATERIALS, WALLS, STONY_WALLS, materialsOf, glazingOf, litRoom, countryOfLand } from "../../scripts/surroundings.mjs";
 import { placeFromBrief, shellFromBrief, normalBrief, BUILDINGS, HIDDEN, WORKS, ROOMS } from "../../scripts/brief.mjs";
+import { COVERING, COVER_SHORT } from "../../scripts/roofsheet.mjs";
 import { OUTBUILDINGS } from "../../scripts/site.mjs";
 import { KINDS, kindOf } from "../../scripts/catalog.mjs";
 import { sleepersOf } from "../../scripts/furnish.mjs";
@@ -24,8 +25,8 @@ t("sr-1 a brief that says nothing gets each fact's default, by kind; one it says
   const d = normalBrief({ kind: "inn", country: "moon", settlement: "__proto__", road: "off", household: 3 }); assert.deepEqual([d.country, d.settlement, d.road, d.household], ["farmland", "smalltown", false, "small"]);
   assert.deepEqual(normalBrief(c), c, "a filled brief fills to itself");
 });
-t("sr-2 the facts change nothing that is built: a place is the same whatever its five facts say, but for the brief it carries", () => {
-  const bare = b => { const { brief, ...rest } = placeFromBrief(b); return JSON.stringify(rest); };
+t("sr-2 the facts move nothing that is built: a place is the same whatever its five facts say, but for the brief it carries and, since 0.14.0, what its walls and roofs are of", () => {
+  const bare = b => { const p = placeFromBrief(b); delete p.brief; for (const q of [p, ...(p.buildings ?? [])]) { delete q.materials; delete q.roofRecords; } for (const f of p.floors) for (const r of f.roofs ?? []) { delete r.cover; delete r.form; } return JSON.stringify(p); };
   for (const [i, kind] of Object.keys(BUILDINGS).entries()) { const b = { kind, size: SIZES[i % 3], means: MEANS[i % 3], seed: 3, upper: 1 }, k = i => Object.keys([COUNTRIES, SETTLEMENTS, HOUSEHOLDS, GROWS][i]);
     assert.equal(bare({ ...b, country: k(0)[(i % 4) + 1], settlement: k(1)[(i + 2) % 5], road: true, household: k(2)[i % 2], grows: k(3)[(i % 3) + 1] }), bare(b), kind); }
 });
@@ -110,7 +111,8 @@ t("sr-11 C42: two rooms deep under one roof fails; a wing at right angles, aisle
   assert.match(said(D("dwelling", [room(2, 2, 12, 5), room(2, 7, 12, 5)])), /10 by 10/); assert.deepEqual(D("dwelling", [room(2, 2, 12, 5), room(2, 7, 5, 8)]), [], "an L"); assert.deepEqual(D("dwelling", [room(2, 2, 20, 6)]), []);
   const aisled = room(2, 2, 10, 14), rows = [4, 10].flatMap(x => [5, 8, 11, 14].map(y => post(x, y))); assert.deepEqual(D("farmwork", [aisled], { pieces: rows }), []); assert.equal(D("dwelling", [aisled], { pieces: rows }).length, 1); assert.equal(D("farmwork", [aisled]).length, 1);
   assert.deepEqual(D("great", [room(2, 2, 16, 6), room(2, 8, 16, 2)]), [], "a hallway along the outside"); assert.equal(D("trade", [room(2, 2, 16, 6), room(2, 8, 16, 2)]).length, 1); assert.equal(D("great", [room(2, 2, 16, 5), room(2, 7, 16, 2), room(2, 9, 16, 5)]).length, 1, "one between two rows is a block");
-  assert.deepEqual(D("strong", [room(2, 2, 5, 12), room(7, 2, 5, 12)]), [], "a spine wall"); const g = D("great", [room(2, 2, 5, 12), room(7, 2, 5, 12)]); assert.ok(g.length === 1 && g[0].missing, "two ranges of a great house: no roof records yet");
+  assert.deepEqual(D("strong", [room(2, 2, 5, 12), room(7, 2, 5, 12)]), [], "a spine wall"); const g = D("great", [room(2, 2, 5, 12), room(7, 2, 5, 12)]); assert.ok(g.length === 1 && !g[0].missing && /ranges side by side/.test(g[0].said), "two ranges of a great house under one roof");
+  const rec = { box: {}, form: "gable", cover: "tile", stacks: [] }; assert.deepEqual(D("great", [room(2, 2, 5, 12), room(7, 2, 5, 12)], { b: { roofRecords: [rec, rec] } }), [], "each its own roof");
   assert.match(said(D("great", [room(2, 2, 26, 8, { span: 8 }), room(2, 10, 26, 8)])), /is 8 by 8 under one roof .*at most 6/); const own = D("great", [room(2, 2, 26, 8, { span: 8 }), room(2, 10, 26, 8)]); assert.ok(own.length === 1 && !own[0].missing, "a range 8 deep of ordinary rooms, whatever the hall in the other range may be");
   const two = fake("dwelling", [room(2, 2, 12, 5), room(2, 7, 12, 5, { bld: "c" })]); two.buildings.push({ id: "c", cls: "farmwork" }); assert.match(said(R.oneSpanDeep(two)), /b and c/); two.floors[0].rooms[1].y = 9; assert.deepEqual(R.oneSpanDeep(two), [], "standing apart");
 });
@@ -124,10 +126,34 @@ t("sr-13 C44: a fire with no stack over it on the next floor fails, one whose st
   assert.match(said(F([fire, stack], []).filter(h => !h.missing)), /no stack over it on upper/); assert.deepEqual(F([fire, stack], [stack]).map(h => !!h.missing), [true]);
   assert.deepEqual(F([fire, stack], [stack], { roofRecords: [{ box: r, form: "gable", stacks: [stack] }] }), []); assert.match(said(F([fire, stack], [stack], { roofRecords: [{ box: r, form: "gable", stacks: [] }] })), /on its roof/);
 });
-t("sr-14 C45 to C47: a strong part that doesn't say its walls' thickness is counted as a missing fact; once it does, a room within that of the outside fails; windows and roofs likewise wait for their records", () => {
+t("sr-14 C45 to C47: a strong part that doesn't say its walls' thickness is counted as a missing fact; once it does, a room within that of the outside fails; a window or a part that says nothing, or not what the table gives, fails", () => {
   const solid = [[2, 2, 10, 1], [2, 11, 10, 1], [2, 3, 1, 8], [11, 3, 1, 8]].map(([x, y, w, h]) => room(x, y, w, h, { solid: true, cover: "solid" })), W = (wall, P) => R.solidWalls(fake("strong", [room(3, 3, 8, 8), ...solid], { b: { wall } }), P);
   assert.ok(W(undefined)[0].missing); assert.deepEqual(W(1), []); assert.match(said(W(2)), /within its outer wall's 2/); assert.deepEqual(R.solidWalls({ ...fake("strong", [room(3, 3, 8, 8)]), keep: {} }, { standing: [{ place: "keep", bld: "b" }] }), []);
-  const p = fake("dwelling", [room(2, 2, 6, 6)], { openings: [{ kind: "window", a: [3, 2], b: [4, 2], bld: "b" }] }); assert.ok(R.glazed(p)[0].missing && R.roofed(p)[0].missing); p.floors[0].openings[0].glazing = "shutters"; p.buildings[0].roofRecords = [{}]; assert.deepEqual([...R.glazed(p), ...R.roofed(p)], []);
+  const p = fake("dwelling", [room(2, 2, 6, 6)], { openings: [{ kind: "window", a: [3, 2], b: [4, 2], bld: "b" }] }); p.brief = { country: "wet", means: "humble" };
+  assert.match(said(R.glazed(p)), /don't say what is in them/); assert.match(said(R.roofed(p)), /has no roof record/); const w = p.floors[0].openings[0], rec = { box: { x: 2, y: 2, w: 6, h: 6 }, form: "gable", cover: "reed", stacks: [] };
+  w.glazing = "glass"; p.buildings[0].roofRecords = [{ ...rec, cover: "shingles" }]; assert.match(said(R.glazed(p)), /are "glass" where the table gives "shutters"/); assert.match(said(R.roofed(p)), /shingles where the table gives reed/);
+  w.glazing = "shutters"; p.buildings[0].roofRecords = [rec]; assert.deepEqual([...R.glazed(p), ...R.roofed(p)], []); p.floors[0].rooms[0].hotWork = true; assert.match(said(R.roofed(p)), /reed where the table gives shingles/, "a fire that works all day, under thatch");
+});
+t("sr-18 materials: every country and means says walls and a roof the painter has words for and the photograph draws; strong and holy keep stone; no thatch over a working fire; every class says what is in its windows", () => {
+  assert.deepEqual(Object.keys(MATERIALS), Object.keys(COUNTRIES));
+  for (const country of Object.keys(COUNTRIES)) for (const means of MEANS) { const [w, r] = MATERIALS[country][means]; assert.ok(WALLS[w] && COVERING[r] && COVER_SHORT[r], `${country} ${means}`);
+    for (const cls of CLASSES) { const m = materialsOf({ country, means }, { cls }); if (cls === "strong" || cls === "holy") { assert.ok(STONY_WALLS.includes(m.walls)); assert.equal(m.roof, MATERIALS[country].grand[1]); } else assert.deepEqual([m.walls, m.roof], [w, r]); }
+    assert.ok(!["thatch", "reed"].includes(materialsOf({ country, means }, { cls: "trade", hotWork: true }).roof)); }
+  for (const cls of CLASSES.filter(c => c !== "under")) for (const means of MEANS) assert.ok(["shutters", "small", "glass"].includes(glazingOf(cls, means)), `${cls} ${means}`); assert.equal(glazingOf("under", "grand"), null);
+  assert.equal(glazingOf("great", "humble", { best: true }), "small"); assert.equal(glazingOf("great", "humble", {}), "shutters"); assert.equal(glazingOf("farmwork", "grand"), "shutters");
+  const inn = build({ kind: "inn", means: "humble", size: "medium" }), of = id => inn.floors.find(f => f.id === "ground").openings.filter(o => o.kind === "window" && litRoom(inn.floors.find(f => f.id === "ground"), o)?.id === id).map(o => o.glazing), best = inn.floors[0].rooms.find(r => r.best);
+  assert.ok(of(best.id).length && of(best.id).every(g => g === "small"), "an inn's common room has panes"); assert.ok(inn.floors.flatMap(f => f.openings).some(o => o.glazing === "shutters"), "its other rooms shutters");
+});
+t("sr-19 the country is read from the land: what most of it is, the woods counted together, water aside; dry country never", () => {
+  const land = (...n) => ({ cols: 10, rows: 10, grids: { terrain: n.flatMap(([c, k]) => Array(k).fill(c)) } });
+  assert.equal(countryOfLand(land([0, 40], [2, 30], [3, 30])), "forest"); assert.equal(countryOfLand(land([5, 90], [4, 10])), "wet"); assert.equal(countryOfLand(land([1, 60], [6, 40])), "farmland");
+  for (const c of [6, 7, 8, 9]) assert.equal(countryOfLand(land([c, 100])), "stony"); assert.equal(countryOfLand({ ...land([7, 100]), terrainCodes: { woods: 7 } }), "forest", "the read's own codes win"); assert.equal(countryOfLand(null), "farmland");
+});
+t("sr-20 roof records: one a range on every part above ground, a workshop's lean-to its own; an earth roof is flat; the roofs a floor shows say the same cover; a stack stands on its roof", () => {
+  const s = build({ kind: "smithy", size: "medium", upper: 1, seed: 3 }); assert.deepEqual(s.roofRecords.map(r => r.form), ["gable", "leanto"]); assert.ok(s.roofRecords.every(r => r.cover === "shingles"), "farmland's thatch is kept off a forge"); assert.equal(s.roofRecords.flatMap(r => r.stacks).length, 2);
+  for (const means of MEANS) { const f = build({ kind: "farm", size: "medium", means, country: "dry", upper: 1 }); for (const b of f.buildings) assert.ok(b.roofRecords.length === 1 && b.roofRecords[0].form === "flat" && b.roofRecords[0].cover === "earth", b.id); assert.ok(f.floors.flatMap(q => q.roofs ?? []).every(r => r.cover === "earth" && r.form === "flat")); }
+  const k = build({ kind: "keep", size: "small", means: "humble" }); assert.ok(k.buildings.every(b => b.roofRecords?.length)); assert.ok(k.buildings.filter(b => b.id !== "tower" && b.id !== "gate").every(b => b.roofRecords.every(r => r.cover === "thatch")), "a keep's keep their own builder's covers");
+  assert.equal(build({ kind: "tower" }).roofRecords[0].form, "open");
 });
 t("sr-15 C49 to C51: a household short of beds is told, a full one not; a farm's buildings are the table's once they say what they are; a race without a spillway fails", () => {
   const p = build({ kind: "house", upper: 1 }); assert.ok(R.bedsForAll(p).every(h => h.missing), "only who chose its floors is unsaid"); for (const f of p.floors) f.pieces = f.pieces.filter(q => q.kind !== "bed"); assert.match(said(R.bedsForAll(p)), /beds for 0 of a household of 5/);

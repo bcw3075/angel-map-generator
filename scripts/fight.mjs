@@ -173,6 +173,12 @@ export function fightSummary(floor, bounds = {}) {
   return { blocks: pieces.filter(p => p.role === "block").length, slows: pieces.filter(p => p.role === "slow").length,
     squares: slowRects(floor, bounds).reduce((m, r) => m + r.w * r.h, 0), pieces: pieces.map(({ shape, ...q }) => q), ...wallsInAFight(floor) };
 }
+/** What a window is in a fight, by what is in it (surroundings.mjs `glazing`). */
+export const WINDOWS = {
+  shutters: { shots: "when open", said: "shutters, no pane: an arrow or a spell passes when they stand open" },
+  small: { shots: "no", said: "small panes: stop an arrow and a spell, sight passes" },
+  glass: { shots: "no", said: "glass: stops an arrow and a spell, sight passes" }
+};
 /** Castles part 2 (slice C): a castle's ways in a fight, on a floor that has them (nothing is added on one that hasn't): the gate's leaves
     and each portcullis with its state and numbers (`gates`: Hardness and HP; a portcullis's Athletics DC to lift it and DC to climb its
     bars), the murder holes' grates (`grates`, named: walked on, seen and struck through from the winch room) and the arrow slits
@@ -189,5 +195,9 @@ export function wallsInAFight(floor) {
   /* (a castle's, whose every opening carries its building: a lone tower's read is as it was) */
   const slits = (floor.openings ?? []).filter(o => o.slit && o.bld && !o.inner).map(o => ({ bld: o.bld, at: at(o), cover: "greater" }));
   if (slits.length) out.slits = slits;
+  /* 0.14.0: what is in each window, and what that means to an arrow or a spell. The module's own reading, for the GM (docs/features/fight.md):
+     the walls Foundry gets are the same for every kind */
+  if (!floor.ruin) { const n = {}; for (const o of floor.openings ?? []) if (o.kind === "window" && WINDOWS[o.glazing]) n[o.glazing] = (n[o.glazing] ?? 0) + 1;
+    const list = Object.entries(n).map(([glazing, count]) => ({ glazing, count, ...WINDOWS[glazing] })); if (list.length) out.windows = list; }
   return out;
 }

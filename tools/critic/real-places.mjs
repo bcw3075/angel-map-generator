@@ -3,7 +3,7 @@
    or a room's name. Each returns [{ value, said, keys, missing? }]: `keys` say which of the rule's waits the hit falls under (waits.mjs);
    `missing` is a fact a later release adds, counted apart so a check that can't look yet never reads as a pass. */
 import { kindOf } from "../../scripts/catalog.mjs";
-import { classOf, householdOf, farmBuildingsOf, fitsOf, FITS, SETTLEMENTS } from "../../scripts/surroundings.mjs";
+import { classOf, householdOf, farmBuildingsOf, fitsOf, FITS, SETTLEMENTS, materialsOf, glazingOf, litRoom } from "../../scripts/surroundings.mjs";
 import { sleepersOf } from "../../scripts/furnish.mjs";
 
 const E = 0.01, mid = q => [q.x + q.w / 2, q.y + q.h / 2];
@@ -103,7 +103,9 @@ export function oneSpanDeep(place, P = { max: 6, hallway: 2, shared: 3 }) {
       /* walled into strips, what is told is the worst strip, by its own limit */
       const worst = fits ? null : cuts.map(c => c.map(own).filter(o => o.n > o.max).sort((a, b) => b.n - a.n)).sort((a, b) => a[0].n - b[0].n)[0]?.[0] ?? { n, max: limit };
       if (fits && C === "strong") continue;   /* a spine wall */
-      out.push(fits ? { value: n, keys, missing: true, said: `${name} (${f.id}) is ${n} deep in ranges side by side, with no roof record each` } : { value: worst.n, keys, said: `${name} (${f.id}) is ${worst.n} by ${worst.n} under one roof (one span deep: at most ${worst.max})` }); } }
+      const roofs = [...blds].flatMap(b => roofsOf(place, b || null) ?? []).length;
+      if (fits && roofs >= Math.ceil(n / limit - E)) continue;   /* 0.14.0: ranges side by side, each under its own roof */
+      out.push(fits ? { value: n, keys, said: `${name} (${f.id}) is ${n} deep in ranges side by side under ${roofs === 1 ? "one roof" : `${roofs} roofs`}` } : { value: worst.n, keys, said: `${name} (${f.id}) is ${worst.n} by ${worst.n} under one roof (one span deep: at most ${worst.max})` }); } }
   return out;
 }
 
@@ -146,11 +148,28 @@ export function solidWalls(place, P = {}) {
 }
 
 /* ---------- C46, C47: windows and roofs carry their records ---------- */
+/* what the table gives a part, asked by class and means and never read off the place's own `materials` */
+const tableOf = (place, p) => materialsOf(place.brief ?? {}, { cls: p.cls, hotWork: p.floors.some(({ rooms }) => rooms.some(r => r.hotWork)) });
+/** Every window says what is in it, and says what the table gives it (a labelled window seat of a keep too). */
 export function glazed(place) {
-  const n = new Map(); for (const f of place.floors) for (const o of f.openings) if (o.kind === "window" && !o.glazing) n.set(o.bld ?? "", (n.get(o.bld ?? "") ?? 0) + 1);
-  return [...n].map(([b, k]) => ({ value: k, missing: true, keys: [], said: `${b || partName(place)}: ${k} windows don't say what is in them` }));
+  const n = new Map(), wrong = new Map(), means = place.brief?.means, add = (m, k) => m.set(k, (m.get(k) ?? 0) + 1);
+  for (const f of place.floors) for (const o of f.openings) { if (o.kind !== "window") continue; const b = o.bld ?? ""; if (!o.glazing) { add(n, b); continue; }
+    const r = litRoom(f, o), want = o.slit ? "slit" : r && means ? glazingOf(classOf(place, f, r), means, r) ?? "shutters" : null; if (want && o.glazing !== want) add(wrong, `${b}|${o.glazing}|${want}`); }
+  return [...[...n].map(([b, k]) => ({ value: k, keys: [], said: `${b || partName(place)}: ${k} windows don't say what is in them` })),
+    ...[...wrong].map(([w, k]) => { const [b, has, want] = w.split("|"); return { value: k, keys: [], said: `${b || partName(place)}: ${k} windows are "${has}" where the table gives "${want}"` }; })];
 }
-export const roofed = place => [...new Set(aboveGround(place).map(p => p.bld))].filter(b => !roofsOf(place, b)).map(b => ({ value: 0, missing: true, keys: [], said: `${partName(place, b)} has no roof record` }));
+/** Every part above ground has a record a range, and outside a castle and a keep each is covered with what the table gives, no fire that works all
+    day under thatch, and every roof a floor shows says the same cover. */
+export function roofed(place) {
+  const out = [], own = !!(place.castle || place.keep), seen = new Set();
+  for (const p of aboveGround(place)) { const name = partName(place, p.bld); if (seen.has(p.bld)) continue; seen.add(p.bld);
+    const recs = roofsOf(place, p.bld); if (!recs) { out.push({ value: 0, keys: [], said: `${name} has no roof record` }); continue; }
+    for (const r of recs) if (!r.box || !r.form || !r.cover || !Array.isArray(r.stacks)) out.push({ value: 0, keys: [], said: `${name} has a roof record without its box, form, cover or stacks` });
+    if (own || !place.brief) continue; const want = tableOf(place, p).roof;
+    for (const r of recs) if (r.form !== "open" && r.cover !== want) out.push({ value: 0, keys: [], said: `${name} is roofed with ${r.cover} where the table gives ${want}` });
+    for (const f of place.floors) for (const r of f.roofs ?? []) if ((r.bld ?? null) === p.bld && !r.flat && r.cover !== want) out.push({ value: 0, keys: [], said: `${name}'s roof on ${f.id} says ${r.cover ?? "nothing"} where the table gives ${want}` }); }
+  return out;
+}
 
 /* ---------- C48: the right kind for the settlement (the table, asked once) ---------- */
 /** `kinds`: every kind the builder offers; `defaults`: a normal brief of each with nothing said. */

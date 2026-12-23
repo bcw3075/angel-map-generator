@@ -17,15 +17,24 @@ export const SWATCH = { roof: { x: 2, y: 2, w: 12, h: 10 }, margin: 2, cols: 16,
     roof), the edges come from the edge bands. */
 export const BANDS = { IN: 0.15, E: 0.75, G: 0.75, R: 0.5 };
 
-/** What a roof is covered with, read from its own label (a keep says it: "of stone slabs", "of slate", "of thatch"); wooden shingles where it says nothing. */
-export const coveringOf = r => { const L = String(r.label ?? ""); return /thatch/.test(L) ? "thatch" : /slate/.test(L) ? "slate" : /stone slab/.test(L) ? "slabs" : "shingles"; };
+/** What a roof is covered with: its own `cover` (0.14.0, surroundings.mjs), else read from its label (a keep says it: "of stone slabs", "of slate",
+    "of thatch"); wooden shingles where it says nothing, as every roof before 0.14.0 was. */
+export const coveringOf = r => { if (r.cover && COVERING[r.cover]) return r.cover; const L = String(r.label ?? ""); return /thatch/.test(L) ? "thatch" : /slate/.test(L) ? "slate" : /stone slab/.test(L) ? "slabs" : "shingles"; };
 /** The coverings in the painter's words: what it is of, and what its slopes are made of. */
 export const COVERING = {
   shingles: ["old wooden shingles seen from above, in courses", "shingles"],
   slabs: ["thick grey stone slabs seen from above, laid in overlapping courses, the biggest along the eaves and smaller toward the ridge, mossy at the edges", "stone slabs"],
   slate: ["blue-grey slates seen from above, in small even courses", "slates"],
-  thatch: ["thick straw thatch seen from above, combed down the slope from the ridge, with a stitched ridge", "thatch"]
+  thatch: ["thick straw thatch seen from above, combed down the slope from the ridge, with a stitched ridge", "thatch"],
+  tile: ["small red-brown clay tiles seen from above, in even courses, each tile a little lighter or darker than the next, with a paler line of ridge tiles", "clay tiles"],
+  board: ["wide weathered grey-brown boards seen from above, laid side by side and running down the slope from the ridge to the eaves, of uneven widths", "boards"],
+  sod: ["old turf laid as a roof, seen from above: short tufted grass and moss, green going to dry yellow, held along its eaves by a kerb of flat stones", "turf inside its stone kerb"],
+  reed: ["thick grey-brown reed thatch seen from above, smooth and close, combed down the slope, cut straight along its eaves, with a darker ridge cap", "reed thatch"],
+  earth: ["pale packed earth, smoothed level by hand, with a low raised rim of the same earth all round its edge", "packed earth"]
 };
+/** The same in a few words, for a roof named among others. */
+export const COVER_SHORT = { shingles: "shingled", slabs: "roofed with grey stone slabs", slate: "roofed with blue-grey slates", thatch: "thatched with straw", tile: "roofed with small red-brown clay tiles",
+  board: "roofed with weathered boards running down the slope", sod: "roofed with old tufted turf inside a stone kerb (a roof, not a lawn)", reed: "thatched with grey-brown reed", earth: "of smooth pale packed earth with a low rim" };
 
 /** The roofing material by the castle's means: wooden shingles at every means, today's words (no other material has been asked for). */
 export const MATERIAL = { humble: "shingles", comfortable: "shingles", grand: "shingles" };
@@ -60,7 +69,7 @@ export function roofShape(r, floor) {
 /** A pitched roof's form in the picture's own terms, "" for a flat one. Pure. */
 export function roofWords(r, floor) {
   const { form, high, along } = roofShape(r, floor), way = along ? "left to right" : "top to bottom";
-  if (form === "flat") return "";
+  if (form === "flat") return r.flat ? "" : "a flat roof with a low rim round it";
   if (form === "leanto") return `a lean-to roof, high against the wall along its ${{ n: "top", s: "bottom", w: "left", e: "right" }[high]} edge and sloping down away from it`;
   if (form === "hip") return (along ? r.w - r.h : r.h - r.w) < 0.5 ? "a hipped roof, its four slopes meeting at a point" : `a hipped roof, its short ridge running ${way}`;
   return `a gabled roof, its ridge running ${way}`;

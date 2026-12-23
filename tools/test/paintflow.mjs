@@ -50,7 +50,7 @@ async function world(brief, { dirty = false, policy = ok, uploadFails = () => fa
   globalThis.fetch = async u => { const b = files.get(String(u).split("?")[0]); return b ? { ok: true, status: 200, arrayBuffer: async () => b.slice().buffer, json: async () => JSON.parse(new TextDecoder().decode(b)) } : { ok: false, status: 404 }; };
   const upload = async (s, d, f) => { if (here.getStore()?.closed) await new Promise(() => {}); w.uploads.push(f.name); w.last = Date.now(); if (uploadFails(f.name, w)) throw new Error("upload failed (stand-in)"); const p = `${d}/${f.name}`; files.set(p, new Uint8Array(await f.arrayBuffer())); return { path: p }; };
   globalThis.foundry = { data: { operators: { ForcedReplacement: { create: v => new Rep(v) }, ForcedDeletion: { create: () => new Del() } } }, utils: { escapeHTML: x => x },
-    applications: { api: { DialogV2: { confirm: async () => { w.notes.push("DIALOG hourly limit"); return w.confirm; } } }, apps: { FilePicker: { implementation: { createDirectory: async () => {}, upload } } } } };
+    applications: { api: { DialogV2: { confirm: async o => { w.notes.push("DIALOG hourly limit"); w.question = o; return w.confirm; } } }, apps: { FilePicker: { implementation: { createDirectory: async () => {}, upload } } } } };
   const settings = w.settings = { paintMode: "paid", paintFix: "contain", draftSeen: {}, draftWaitS: 0, paintGrant: {}, paintModel: "", paintSize: "1K", paintStats: null };
   globalThis.game = w.game = { user: { id: "gm", isGM: true }, users: { activeGM: { isSelf: true } }, world: { id: "w", lastPlayed: "L" }, time: { get serverTime() { return Date.now() + w.skew; } },
     scenes: { get: id => w.scenes.find(s => s.id === id), has: id => w.scenes.some(s => s.id === id), get contents() { return w.scenes; }, find: f => w.scenes.find(f) }, settings: { get: (m, k) => settings[k] ?? null, set: async (m, k, v) => { settings[k] = v; } } };
@@ -125,6 +125,13 @@ await t("pf-2 a build waiting out the hourly limit goes on after the page is loa
   assert.equal(w.F("paint").limit, "hour"); assert.deepEqual(w.said(/painting failed/), []);
   const { stageOf } = await mod("progress.mjs", 1), now = { server: w.game.time.serverTime, local: Date.now() }; assert.equal(stageOf(w.F("paint"), now).kind, "active"); assert.match(stageOf(w.F("paint"), now).text, /[Ww]aiting for the bridge's hourly/);
   w.confirm = true; await w.reload(); whole(w, "after the limit"); assert.equal(w.asks.length, 4, w.words());
+});
+await t("pf-2b (MG-8) Enter on the hourly question waits: the button that allows more spending is never the default, and an answer of Wait, or none, allows nothing", async () => {
+  for (const answer of [false, null]) {
+    const w = await world(HOUSE, { policy: (q, i) => (i === 1 ? { failed: "limit", limit: "hour" } : ok()) }); w.confirm = answer; await w.build();
+    assert.equal(w.question.no.default, true); assert.equal(w.question.yes.default, false); assert.match(w.question.no.label, /^Wait$/); assert.match(w.question.window.title, /^Map Generator: /);
+    assert.deepEqual(w.settings.paintGrant, {}); assert.equal(w.asks.length, 2, w.words());
+  }
 });
 await t("pf-3 a limit that never lifts: after the last try the wait ends truly, nothing more is asked, and a reload doesn't start it again", async () => {
   const w = await world(HOUSE, { policy: (q, i) => (i >= 1 ? { failed: "limit", limit: "hour" } : ok()) }), real = globalThis.setTimeout;

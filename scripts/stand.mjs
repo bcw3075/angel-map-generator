@@ -2,6 +2,7 @@
    overland sheet or the World Map) and Survey Sheet's read of the land there (its api.readLand). Foundry glue; the yard's use of the read
    is pure (yard.mjs). Survey Sheet missing or too old: the choice isn't offered and the place stands nowhere in particular, as before. */
 import { LAND_SCHEMAS } from "./yard.mjs";
+import { waitFor } from "./progress.mjs";
 
 const SS = "lythara-survey-sheet";
 export const STANDS = { none: "Nowhere in particular", party: "Where the party is", click: "A spot I click on an overland sheet" };
@@ -26,7 +27,7 @@ export async function pickSpot(choice) {
   if (!scene || !api.worldPoint(scene, { x: 0, y: 0 })) throw new Error("Open an overland sheet (or the World Map) first, then build again and click the spot.");
   if (picking) throw new Error("A spot is already being picked: click it on the sheet, or right-click to cancel that one first.");
   picking = true;
-  const note = ui.notifications.info("Click where the building stands on this sheet (right-click to cancel).", { permanent: true });
+  const said = waitFor("Map Generator: pick the spot", "Click where the building stands on this sheet. A right click cancels.");   /* 0.14.0 (MG-8): stays until it is done */
   try {
     return await new Promise(res => {
       let timer = null;
@@ -41,7 +42,7 @@ export async function pickSpot(choice) {
       canvas.stage.on("pointerdown", h);
       timer = setTimeout(() => done(null), 120000);
     });
-  } finally { picking = false; ui.notifications.remove?.(note); }
+  } finally { picking = false; said(); }
 }
 
 /** Survey Sheet's read of the land at a spot, the place's own size, centred on it (so a square of the read is the same square of the place). */
@@ -57,5 +58,5 @@ export function standWords(place) {
   const s = place.spot; if (!s) return "";
   const trees = place.floors.find(f => f.id === "ground")?.pieces.filter(p => p.kind === "tree").length ?? 0;
   const ew = `${Math.abs(s.x).toFixed(2)} mi ${s.x < 0 ? "west" : "east"}`, ns = `${Math.abs(s.y).toFixed(2)} mi ${s.y < 0 ? "south" : "north"}`;
-  return `Standing ${ew} and ${ns} of the world origin, ${s.elev} ft up: ${place.yard.groundWords}, ${trees ? `${trees} tree${trees > 1 ? "s" : ""} of the land in the yard` : "no trees in the yard"}, ${place.yard.season}.`;
+  return `Standing ${ew} and ${ns} of the world origin, ${s.elev} ft up: ${place.yard.groundWords}, ${trees ? `${trees} tree${trees > 1 ? "s" : ""} of the land in the yard` : "no trees in the yard"}, ${place.yard.season}.${place.brief?.country && !place.castle && !place.keep ? ` Built of what is at hand in ${{ farmland: "open farmland", forest: "a forest", stony: "stony hills", wet: "wet ground", dry: "dry country" }[place.brief.country]}.` : ""}`;
 }
