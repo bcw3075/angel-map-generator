@@ -180,7 +180,7 @@ function readLevel(place, f, floors) {
   const over = p => [...floors].filter(g => (g.elev ?? 0) > (f.elev ?? 0)).sort((a, b) => (a.elev ?? 0) - (b.elev ?? 0)).find(g => hatch(g, p)) ?? null, hatchId = (g, t) => `hatch ${g.id} ${t.id ?? `${t.x} ${t.y}`}`;
 
   /* the ways to another floor: { space, way } */
-  const climbs = [], rope = p => p.kind === "trapdoor" && !p.entry && /\brope\b/.test(p.label ?? "") && /\boverhead\b/.test(p.label);   /* (a pit's hatch seen from below, a rope down from it) */
+  const climbs = [], rope = p => p.kind === "trapdoor" && /\brope\b/.test(p.label ?? "") && /\boverhead\b/.test(p.label);   /* (a pit's hatch seen from below, a rope down from it) */
   for (const st of place.stairs ?? []) { const up = st.lower === f.id; if (!up && st.upper !== f.id) continue; const p = f.pieces.find(q => q.stair === st.id || q.serves?.includes(st.id)); if (!p) continue;
     const to = floors.find(g => g.id === (up ? st.upper : st.lower)), spiral = !!st.spiral, wide = spiral ? 1 : Math.max(1, Math.round(Math.min(st.w, st.h))), stands = spaceOf(p.x + p.w / 2, p.y + p.h / 2);
     /* where it opens: a spiral by its door, a flight by the square before its foot or its head */

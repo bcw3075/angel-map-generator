@@ -102,7 +102,7 @@ The five kinds' pieces: a bar, bunks, the millstones and hopper, a race, a font,
 - (fi-20) {unit} The place is never changed by reading it; one made by an older version, or with a kind nobody knows, is still read.
 - (fi-23) {unit} A ruin: no ceiling where the roof is gone, its breaches, low walls and empty windows told, its pieces named whole.
 - (fi-24) {unit} A room with no window is named, a silted race is slow ground, a cold flame is no fire in the notice.
-- (fi-25) {unit} Two rooms of one id are both told; a pit's hatch with a rope is a way both up and down.
+- (fi-25) {unit} Two rooms of one id are both told; a pit's hatch with a rope is a way both up and down. (The hatch in the test is the saved place's own, `entry` and all: a made-up one without it hid that the first fix didn't work.)
 - (fi-21) {live} In PF2 Test: the Build notice's fight line and `api.fight.read` on a smithy, an inn, a keep and a crypt match the map; "too small for a Large token" looked at on the grid.
 - (fi-22) {live} A fight played on a smithy and an inn, with real drags as the player: did the place do what the read said?
 
