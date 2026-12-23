@@ -147,7 +147,7 @@ function landingDoors(rooms, hall, o, blocked, rand, shared = { used: new Set(),
 
 /** Windows on an upper or top floor: one square each, outside walls only, by the room's class and the owner's means, never at an end square,
     never on a chimney's stretch (`reserved`). */
-function upperWindows(rooms, means, reserved, doors, avoid = new Set()) {   /* avoid: squares a flight stands on (Fable review 7) */
+export function upperWindows(rooms, means, reserved, doors, avoid = new Set()) {   /* avoid: squares a flight stands on (Fable review 7) */
   const out = [];
   const inAny = (x, y) => rooms.some(r => inRect(r, x, y));
   const doorEnds = new Set(doors.flatMap(d => [k2(...d.a), k2(...d.b)]));
@@ -398,7 +398,7 @@ export function upCandidates(ground, U, blocked, fromRooms, rand) {
     the building has no room for them. `reserved`: the ground floor's hearth and forge walls (brief.mjs), kept free of windows above too. */
 export function addFloors(shell, brief, { reserved = [], rand, upWord, upFrom, upKit, master }) {
   const ground = shell.floors[0], up = Math.max(0, Math.min(2, Math.round(Number(brief.upper) || 0))), stone = true;
-  shell.stairs = [];
+  shell.stairs ??= [];
   const blocked = blockedOn(ground, reserved);
   if (up > 0) {
     const from = ground.rooms.some(r => r.purpose === "smithy") ? ["living", "corridor"] : upFrom ?? UP_FROM;
@@ -443,7 +443,7 @@ export function addFloors(shell, brief, { reserved = [], rand, upWord, upFrom, u
     for (const p of made.f ? [...made.f.squares, made.f.foot] : []) blocked.add(k2(...p));
   }
   if (brief.cellar) {
-    const c = cellarFor(ground, blocked, brief, rand);
+    const c = cellarFor(ground, blocked, brief, rand, shell);
     if (!c) throw new Error(`This ${brief.size} building has no room for cellar steps; try another layout number.`);
     const s = stairPieces(c.f, "stair-cellar", "cellar", "ground", stone);
     c.floor.pieces.push(s[0]); ground.pieces.push(s[1]); clearWindows(ground, c.f);
@@ -454,9 +454,11 @@ export function addFloors(shell, brief, { reserved = [], rand, upWord, upFrom, u
 }
 
 /** The cellar: the steps down along a wall of the best room for them (`DOWN_FROM`), and the cellar under that room's whole strip. */
-function cellarFor(ground, blocked, brief, rand) {
+function cellarFor(ground, blocked, brief, rand, shell) {
+  /* 0.18.0: a kitchen that holds the loft's ladder has no floor left for cellar steps as well */
+  const from = shell?.ranges && brief.loft ? ["living", "dairy", "kitchen", "store"] : DOWN_FROM;
   const F = footprintOf(ground), cands = [];
-  for (const r of ground.rooms.filter(q => DOWN_FROM.includes(q.purpose))) {
+  for (const r of ground.rooms.filter(q => from.includes(q.purpose))) {
     for (const o of ["h", "v"]) {
       const [t0r, t1r] = o === "h" ? [r.x, r.x + r.w] : [r.y, r.y + r.h], edges = o === "h" ? [r.y, r.y + r.h - 1] : [r.x, r.x + r.w - 1];
       for (const c of new Set(edges)) for (let t0 = t0r; t0 + FLIGHT <= t1r; t0++) for (const dir of [1, -1]) {
@@ -464,12 +466,14 @@ function cellarFor(ground, blocked, brief, rand) {
         const f = flight(o, c, t0, dir), above = [...f.squares, f.head];
         if (counterWall(ground, r, o, c) || !above.every(p => roomOf(ground.rooms, ...p) === r) || above.some(p => blocked.has(k2(...p)))) continue;
         /* the cellar: the room's strip across the whole building */
-        const C = o === "h" ? { x: F.x, y: r.y, w: F.w, h: r.h } : { x: r.x, y: F.y, w: r.w, h: F.h };
+        /* 0.18.0: under a home it is no wider than the range the room is in (`ranges`), for its vault spans no more than a roof does */
+        const R = (shell?.ranges ?? []).find(q => r.x >= q.x && r.y >= q.y && r.x + r.w <= q.x + q.w && r.y + r.h <= q.y + q.h) ?? F;
+        const C = o === "h" ? { x: R.x, y: r.y, w: R.w, h: r.h } : { x: r.x, y: R.y, w: r.w, h: R.h };
         if (Math.min(C.w, C.h) < 3) continue;
         const [fx, fy] = f.foot; if (!inRect(C, fx, fy)) continue;
         const outerWall = o === "h" ? (c === F.y || c === F.y + F.h - 1) : (c === F.x || c === F.x + F.w - 1);
         const t = Math.min(t0 - t0r, t1r - (t0 + FLIGHT));
-        cands.push({ f, C, s: DOWN_FROM.indexOf(r.purpose) * 3 - (outerWall ? 1 : 0) + Math.min(t, 3) * 0.3 + rand() * 0.5 });
+        cands.push({ f, C, s: from.indexOf(r.purpose) * 3 + (shell?.ranges && C.w * C.h < 25 ? 20 : 0) - (outerWall ? 1 : 0) + Math.min(t, 3) * 0.3 + rand() * 0.5 });
       }
     }
   }

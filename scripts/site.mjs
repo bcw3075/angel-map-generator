@@ -14,6 +14,7 @@ import { yardPieces, landFits, landSpot } from "./yard.mjs";
 import { walk, runsOf } from "./paths.mjs";
 import { kindOf } from "./catalog.mjs";
 import { useZones, openingSquares } from "./place.mjs";
+import { householdOf } from "./surroundings.mjs";
 
 /** Squares of open yard kept between any two buildings of a site (the design's "at least 3 clear squares between buildings so a fight can
     move", plus one so each building's painting frame (SITE_MARGIN round it) never reaches its neighbour's). */
@@ -193,11 +194,11 @@ export function moveInto(shell, bid, dx, dy) {
     rooms: f.rooms.map(r => ({ ...r, id: P(r.id), x: r.x + dx, y: r.y + dy, bld: bid })),
     walls: f.walls.map(w => ({ ...w, a: pt(w.a), b: pt(w.b), bld: bid })),
     openings: f.openings.map(o => ({ ...o, a: pt(o.a), b: pt(o.b), bld: bid, ...(o.pair ? { pair: P(o.pair) } : {}) })),
-    pieces: f.pieces.map(p => ({ ...p, x: r3(p.x + dx), y: r3(p.y + dy), bld: bid, id: P(p.id), ...(p.on ? { on: P(p.on) } : {}), ...(p.part ? { part: P(p.part) } : {}), ...(p.group ? { group: P(p.group) } : {}), ...(p.stair ? { stair: P(p.stair) } : {}), ...(p.serves ? { serves: p.serves.map(P) } : {}) })),
+    pieces: f.pieces.map(p => ({ ...p, x: r3(p.x + dx), y: r3(p.y + dy), bld: bid, id: P(p.id), ...(p.on ? { on: P(p.on) } : {}), ...(p.part ? { part: P(p.part) } : {}), ...(p.group ? { group: P(p.group) } : {}), ...(p.stair ? { stair: P(p.stair) } : {}), ...(p.serves ? { serves: p.serves.map(P) } : {}), ...(p.stack ? { stack: P(p.stack) } : {}) })),
     lights: (f.lights ?? []).map(l => ({ ...l, x: r3(l.x + dx), y: r3(l.y + dy), bld: bid, fixture: P(l.fixture) })),
     ...(f.roofs ? { roofs: f.roofs.map(r => ({ ...r, x: r.x + dx, y: r.y + dy, bld: bid })) } : {}) }));
   const stairs = (shell.stairs ?? []).map(s => ({ ...s, id: P(s.id), x: s.x + dx, y: s.y + dy, bld: bid }));
-  return { floors, stairs };
+  return { floors, stairs, ...(shell.ranges ? { ranges: shell.ranges.map(r => ({ ...r, x: r.x + dx, y: r.y + dy })) } : {}) };
 }
 
 /** The box a building's ground floor covers. */
@@ -212,7 +213,9 @@ export function siteShell(brief, { buildOne, words, ruin = false }) {
   /* 1. each building alone. The barn runs up the map, its great doors facing the approach */
   const built = {};
   for (const [i, part] of parts.entries()) {
-    if (part.kind) built[part.id] = buildOne({ kind: part.kind, size: part.sizeBy?.[brief.means] ?? part.size, means: brief.means, condition: brief.condition, seed: brief.seed + i * 101, upper: i === 0 ? brief.upper : 0, cellar: i === 0 ? brief.cellar : false, power: brief.power, alone: true, farm: brief.kind === "farm" });
+    if (part.kind) built[part.id] = buildOne({ kind: part.kind, size: part.sizeBy?.[brief.means] ?? part.size, means: brief.means, condition: brief.condition, seed: brief.seed + i * 101, upper: i === 0 ? brief.upper : 0, cellar: i === 0 ? brief.cellar : false, power: brief.power, alone: true, farm: brief.kind === "farm",
+      /* 0.18.0: a home is planned for who lives in it and where it stands; the farmhouse takes the farm's own choice of floors, any other house its household's */
+      household: brief.household, settlement: brief.settlement, country: brief.country, ...(brief.kind === "farm" ? { hands: householdOf(brief).hands, floorsBy: brief.floorsBy } : part.kind === "house" ? { floorsBy: "household" } : {}) });
     /* a stable's or coach house's great doors face the approach too (Fable review 1: lying across the map, its gable doors faced the map's
        edge); a shed or granary may lie either way, its door facing down the map */
     else { const along = part.out === "barn" || part.out === "stable" || part.out === "coachhouse" ? (rand(), "v") : rand() < 0.5 ? "h" : "v";
@@ -233,7 +236,7 @@ export function siteShell(brief, { buildOne, words, ruin = false }) {
       L.rooms.push(...f.rooms); L.walls.push(...f.walls); L.openings.push(...f.openings); L.pieces.push(...f.pieces); L.lights.push(...f.lights); L.roofs.push(...(f.roofs ?? []));
     }
     const kindWords = part.kind ? (part.kind === "house" && brief.kind === "farm" ? FARMHOUSE[brief.means] : part.name ? `${b.kind.replace(/ ?village house| ?town house/, "")} ${part.name}`.trim() : b.kind) : OUTBUILDINGS[part.out].words[brief.means];
-    buildings.push({ id: part.id, kind: kindWords, box: { x: at[part.id].x, y: at[part.id].y, w: bx.w, h: bx.h }, floors: b.floors.map(f => f.id), cls: b.cls ?? OUTBUILDINGS[part.out].cls, main: i === 0 || (brief.kind === "mill" && part.kind === "house") });   /* Fable review 4: the miller's house has its own yard (firewood, bench) */
+    buildings.push({ id: part.id, kind: kindWords, box: { x: at[part.id].x, y: at[part.id].y, w: bx.w, h: bx.h }, floors: b.floors.map(f => f.id), cls: b.cls ?? OUTBUILDINGS[part.out].cls, main: i === 0 || (brief.kind === "mill" && part.kind === "house"), ...(moved.ranges ? { ranges: moved.ranges } : {}) });   /* Fable review 4: the miller's house has its own yard (firewood, bench) */
   }
   /* 3. a building with no floor at a level shows there as its roof, a storey (or two) below */
   for (const L of Object.values(levels)) {
@@ -243,6 +246,8 @@ export function siteShell(brief, { buildOne, words, ruin = false }) {
       /* builder detail, slice 1: the roof's form (render.mjs models it): a manor's, and every building of a grand household's, hipped;
          every other a gable along its longer side */
       const part = parts.find(p => p.id === bd.id), form = part.kind === "manor" || brief.means === "grand" ? "hip" : "gable";
+      /* 0.18.0: a home shows a roof over each of its ranges, not one over the box they stand in */
+      if (bd.ranges) { L.roofs.push(...bd.ranges.map(r => ({ x: r.x, y: r.y, w: r.w, h: r.h, form: r.form, ridge: r.ridge, range: r.id, label: r.id === "main" ? `the roof of the ${partName(brief.kind, part)}` : `${r.label}, at the ${partName(brief.kind, part)}`, below: Math.max(1, Math.round((L.elev - (r.id === "main" ? top : 0)) / 10)), bld: bd.id }))); continue; }
       L.roofs.push({ ...bd.box, label: `the roof of the ${partName(brief.kind, part)}`, below: Math.max(1, Math.round((L.elev - top) / 10)), bld: bd.id, form });
     }
     if (!L.roofs.length) delete L.roofs;
