@@ -179,7 +179,7 @@ function rubble(f, R, level, rand, place) {
   let n = 0;
   for (const r of f.rooms) {
     const want = Math.max(1, Math.round(r.w * r.h / R.rubbleEvery));
-    const clearOf = list => { let c = 0; for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) if (!list.some(p => standsUp(p) && !kindOf(p).walk && hits(p, { x, y, w: 1, h: 1 }))) c++; return c; };
+    const clearOf = list => { let c = 0; for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) if (!list.some(p => standsUp(p) && !kindOf(p).walk && !p.post && hits(p, { x, y, w: 1, h: 1 }))) c++; return c; };
     for (let k = 0; k < want; k++) {
       const big = rand() < 0.4, w = big ? 1.7 : 0.9, h = 0.9, tries = [];
       for (let x = r.x; x + w <= r.x + r.w + EPS; x++) for (let y = r.y; y + h <= r.y + r.h + EPS; y++) {

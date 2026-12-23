@@ -47,7 +47,7 @@ export function wrapRing(sh, R, T, { the = "the tower", openEdges = {}, cells = 
     const tops = rooms.filter(r => OPEN_TOP.has(r.purpose));
     for (const r of tops) { const x0 = r.x === R.x ? O.x : r.x, y0 = r.y === R.y ? O.y : r.y, x1 = r.x + r.w === R.x + R.w ? O.x + O.w : r.x + r.w, y1 = r.y + r.h === R.y + R.h ? O.y + O.h : r.y + r.h;
       for (const p of pieces.filter(p => /flagpole/.test(p.label ?? "") && inR(r, p.x + p.w / 2, p.y + p.h / 2))) { p.x = r3(p.x + (p.x + p.w / 2 < r.x + r.w / 2 ? x0 - r.x : x1 - r.x - r.w)); p.y = r3(p.y + (p.y + p.h / 2 < r.y + r.h / 2 ? y0 - r.y : y1 - r.y - r.h)); }
-      Object.assign(r, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }); take(squaresOf(r).filter(([x, y]) => !inR(R, x, y))); }
+      Object.assign(r, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }); for (const p of pieces.filter(p => p.kind === "chimney" && !inR(R, p.x + p.w / 2, p.y + p.h / 2) && inR(r, p.x + p.w / 2, p.y + p.h / 2))) p.onWall = true; take(squaresOf(r).filter(([x, y]) => !inR(R, x, y))); }
     /* a flue in the wall behind its fire: on a closed level a dark shaft in the stone, its stack only where the wall's top is open */
     const flue = new Set();
     for (const p of pieces.filter(p => p.kind === "chimney")) for (const [x, y] of squaresOf({ x: Math.floor(p.x + E), y: Math.floor(p.y + E), w: Math.ceil(p.x + p.w - E) - Math.floor(p.x + E), h: Math.ceil(p.y + p.h - E) - Math.floor(p.y + E) })) if (!inR(R, x, y) && inR(O, x, y) && !taken.has(k2(x, y))) { flue.add(k2(x, y)); p.inWall = true; }
@@ -111,9 +111,10 @@ export function setPosts(sh, { spans = CLEAR_SPAN, skip = () => false, back = nu
   const floors = [...sh.floors].sort((a, b) => (a.elev ?? 0) - (b.elev ?? 0)), H = POST / 2;
   const near = (x, y, r, m) => x > r.x - m && x < r.x + r.w + m && y > r.y - m && y < r.y + r.h + m;
   const onWall = floors.map(f => (x, y) => f.rooms.some(r => r.solid && near(x, y, r, 0)) || f.walls.some(w => near(x, y, { x: Math.min(w.a[0], w.b[0]), y: Math.min(w.a[1], w.b[1]), w: Math.abs(w.a[0] - w.b[0]), h: Math.abs(w.a[1] - w.b[1]) }, E)));
-  /* the squares inside each door and round each flight: a post at their corner is a last choice */
+  /* the squares inside each door and at a flight's ends: a post at their corner is a last choice */
   const kept = floors.map(f => [...f.openings.filter(o => o.kind === "door" || o.kind === "gap").flatMap(o => { const q = lineOf(o); return [q.o === "h" ? { x: q.t, y: q.l - 1, w: q.n, h: 2 } : { x: q.l - 1, y: q.t, w: 2, h: q.n }]; }),
-    ...f.pieces.filter(p => ["stairs", "stairwell", "spiral", "ladder"].includes(p.kind)).map(p => ({ x: Math.floor(p.x + E) - 1, y: Math.floor(p.y + E) - 1, w: Math.ceil(p.w) + 2, h: Math.ceil(p.h) + 2 }))]);
+    ...f.pieces.filter(p => ["stairs", "stairwell", "spiral", "ladder"].includes(p.kind)).map(p => { const long = ["stairs", "stairwell"].includes(p.kind) && p.w !== p.h, i = long && p.h > p.w ? 0 : 1, j = long && p.w > p.h ? 0 : 1;   /* (a flight's ends, a spiral all round) */
+      return { x: Math.floor(p.x + E) - i, y: Math.floor(p.y + E) - j, w: Math.ceil(p.w) + 2 * i, h: Math.ceil(p.h) + 2 * j }; })]);
   const inWay = (f, x, y) => f.pieces.some(p => !p.on && !kindOf(p).hung && near(x, y, p, H + 0.02));
   const rooms = floors.flatMap((f, i) => f.rooms.filter(r => !r.solid && !r.inWall && !OPEN_TOP.has(r.purpose) && !skip(r, f) && Math.min(r.w, r.h) > spans).map(r => ({ f, i, r })));
   if (!rooms.length) return 0;
@@ -126,7 +127,7 @@ export function setPosts(sh, { spans = CLEAR_SPAN, skip = () => false, back = nu
     const lines = []; for (let c = 1; c < S; c++) if (S <= 2 * spans) { if (c <= spans && S - c <= spans) lines.push([c]); } else for (let c2 = c + 2; c2 < S; c2++) if (c <= spans && c2 - c <= spans && S - c2 <= spans) lines.push([c, c2]);
     const off = c => { const far = wide ? back === "e" : back === "s", mine = back && (wide ? "we" : "ns").includes(back); return !mine || (far ? S - c : c) >= 3; };
     for (const cs of lines.filter(cs => cs.every(off))) for (const row of rowsFor(L, least)) {
-      let ok = true, cost = cs.reduce((m, c, j) => m + Math.abs(c - (j + 1) * S / (cs.length + 1)) * 0.6, 0) + row.reduce((m, t, j) => m + Math.abs(t - (j + 1) * L / (row.length + 1)) * 0.2, 0); const posts = new Set();
+      let ok = true, cost = cs.reduce((m, c, j) => m + Math.abs(c - (j + 1) * S / (cs.length + 1)) * 0.6, 0) + row.reduce((m, t, j) => m + Math.abs(t - (j + 1) * L / (row.length + 1)) * 0.2, 0) + row.filter((t, j) => j && t - row[j - 1] < 3).length * 0.5 /* (a whole bay between two posts takes a table) */; const posts = new Set();
       for (const [x, y] of cs.flatMap(c => row.map(t => at(c, t)))) { if (facing.has(`x${x}`) || facing.has(`y${y}`)) { ok = false; break; }
         for (let j = i; j >= 0; j--) { if (!floors[j].rooms.length) continue; if (j < i && onWall[j](x, y)) break; if (inWay(floors[j], x, y)) { ok = false; break; } posts.add(`${j}|${x}|${y}`); }
         if (!ok) break; }

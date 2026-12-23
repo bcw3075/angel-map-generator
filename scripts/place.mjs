@@ -246,8 +246,9 @@ export function placementProblems(place, floor = place.floors[0], { quality = tr
     if (p.on || k.hung) continue;
     /* inside one room, or outside every room */
     const inside = floor.rooms.filter(r => hits(p, r));
-    /* an outside piece may touch the wall's thickness (a chimney), no more */
-    if (k.outside) { if (!p.niche) for (const r of inside) if (!(p.kind === "gateleaf" && r.purpose === "gate") && Math.min(Math.min(p.x + p.w, r.x + r.w) - Math.max(p.x, r.x), Math.min(p.y + p.h, r.y + r.h) - Math.max(p.y, r.y)) > 0.25) bad.push(`${name(p)} reaches into ${r.label}.`); }
+    /* an outside piece may touch the wall's thickness (a chimney), no more (0.16.0: a strong part's flue runs in its solid ring, its stack
+       stands on that wall's top) */
+    if (k.outside) { if (!p.niche) for (const r of inside) if (!(p.kind === "gateleaf" && r.purpose === "gate") && !(p.kind === "chimney" && (r.ring || p.onWall)) && Math.min(Math.min(p.x + p.w, r.x + r.w) - Math.max(p.x, r.x), Math.min(p.y + p.h, r.y + r.h) - Math.max(p.y, r.y)) > 0.25) bad.push(`${name(p)} reaches into ${r.label}.`); }
     else if (inside.length > 1 || (inside.length === 1 && (p.x < inside[0].x - EPS || p.y < inside[0].y - EPS || p.x + p.w > inside[0].x + inside[0].w + EPS || p.y + p.h > inside[0].y + inside[0].h + EPS)))
       bad.push(`${name(p)} crosses a wall.`);
   }
@@ -262,14 +263,14 @@ export function placementProblems(place, floor = place.floors[0], { quality = tr
   const clipTo = (z, r) => { if (!r) return z; const x0 = Math.max(z.x, r.x), y0 = Math.max(z.y, r.y), x1 = Math.min(z.x + z.w, r.x + r.w), y1 = Math.min(z.y + z.h, r.y + r.h); return x1 - x0 > EPS && y1 - y0 > EPS ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null; };
   for (const p of stand) { const pr = kindOf(p).outside ? null : roomOf(p);
     for (const z0 of useZones(p)) { const z = clipTo(z0, pr); if (!z) continue;
-      for (const q of stand) if (q !== p && !q.walled && !sameGroup(p, q) && onFloor(q).some(qf => hits(qf, z))) bad.push(`${name(q)} stands in the clear floor ${name(p)} needs.`); } }
+      for (const q of stand) if (q !== p && !q.walled && !q.post && !sameGroup(p, q) && onFloor(q).some(qf => hits(qf, z))) bad.push(`${name(q)} stands in the clear floor ${name(p)} needs.`); } }
   for (const o of doors) for (const sq of openingSquares(o)) for (const q of stand) if (hits(q, sq) && !(q.walled && o.spiral) && !q.niche && !(o.foot && q.stair)) bad.push(`${name(q)} stands in front of ${o.label ?? "a door"}.`);
   for (const o of windows) for (const sq of openingSquares(o)) for (const q of stand) if (kindOf(q).tall && hits(q, sq)) bad.push(`${name(q)} is tall and stands against a window at ${o.a}.`);
-  /* room to fight: at least two fifths of a room's squares fully clear (a third in store rooms) */
+  /* room to fight: at least two fifths of a room's squares fully clear (a third in store rooms); a post on a crossing of the grid (strong.mjs) takes no square */
   for (const r of floor.rooms) {
     if (r.solid) continue;   /* (solid stone: nobody fights in it) */
     let clear = 0;
-    for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) if (!stand.some(q => !kindOf(q).walk && !q.niche && hits(q, { x, y, w: 1, h: 1 }))) clear++;
+    for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) if (!stand.some(q => !kindOf(q).walk && !q.niche && !q.post && hits(q, { x, y, w: 1, h: 1 }))) clear++;
     const need = clearShare(r) * r.w * r.h;
     if (clear < need) bad.push(`${r.label} has only ${clear} clear squares of ${r.w * r.h}.`);
   }
@@ -289,7 +290,7 @@ export function deadSpace(floor) {
     if (r.zone === "wall" || r.purpose === "gate") continue;   /* 0.9.0: a castle's wall (its stone, its walk, the stair's landing) and gate passage are kept clear to move and fight on */
     /* a room already as full as its fighting floor allows (a stable of stalls): what is bare is the floor kept to fight on (0.8.0) */
     let clear = 0;
-    for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) if (!any.some(q => !kindOf(q).walk && hits(q, { x, y, w: 1, h: 1 }))) clear++;
+    for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) if (!any.some(q => !kindOf(q).walk && !q.post && hits(q, { x, y, w: 1, h: 1 }))) clear++;
     if (clear < clearShare(r) * r.w * r.h + 4) continue;   /* a filler can straddle four squares */
     const corners = [["top-left", r.x, r.y, 1, 1], ["top-right", r.x + r.w, r.y, -1, 1], ["bottom-left", r.x, r.y + r.h, 1, -1], ["bottom-right", r.x + r.w, r.y + r.h, -1, -1]];
     for (const [word, cx, cy, dx, dy] of corners) {

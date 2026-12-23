@@ -16,7 +16,7 @@ import { castleShell, dressCastle, CASTLES, castlePartName, castleFamily, FAMILY
 import { keepShell, dressKeep, ruinKeep } from "./keep.mjs";
 import { GREAT_WORDS } from "./greattower.mjs";
 import { addPosts, bayLength, pillarSquares } from "./posts.mjs";
-import { ringTower, ruinRing, setPosts } from "./strong.mjs";
+import { WALLS, ringTower, ruinRing, setPosts } from "./strong.mjs";
 import { surroundingsOf, entryFacts, stampFacts } from "./surroundings.mjs";
 /* a crypt's words by means, and its ways in (0.7.0; crypt.mjs re-exports them) */
 export const CRYPT_WORDS = { humble: "family tomb", comfortable: "village catacomb", grand: "noble family's crypt" };
@@ -935,7 +935,10 @@ function cryptNames(brief) {
 
 /** The place's size and rooms before its yard, for reading the land it will stand on: a keep is turned to its layout number's way round only
     once its yard is laid, so its own is the finished place. */
-export const footprintOf = brief => (kindDef(brief.kind).keep ? placeFromBrief(brief) : shellFromBrief(brief));
+export const footprintOf = brief => {
+  const K = kindDef(brief.kind); if (K.keep) return placeFromBrief(brief); const sh = shellFromBrief(brief);
+  return K.solidWall && !K.site && !K.castle ? { ...sh, cols: sh.cols + 2 * WALLS.tower, rows: sh.rows + 2 * WALLS.tower } : sh;   /* (0.16.0: a guard tower's map grows by its ring) */
+};
 
 /** A whole place from a brief: the shell, furnished, and dark and cold when abandoned (no lights, no glowing fires). 0.7.0: a ruin's walls
     broken and its furniture wrecked (ruin.mjs); a crypt by its own engine (crypt.mjs), its tomb house's yard dressed as any. */

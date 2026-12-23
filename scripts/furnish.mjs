@@ -2075,7 +2075,7 @@ export function reachable(floor, r, pieces) {
   /* 0.4.0: stairs and a stairwell are walked on, not round: they block nothing, and a room on a cellar or an upper floor is entered by them */
   /* 0.8.1 (Fable review 2 of the bunk rows): a flight is walked onto only at the end it faces (the stairs' foot, the stairwell's head: a
      railed hole or a climb along the rest), so it blocks like a piece and its way in is the square off that end */
-  const stairs = pieces.filter(p => p.stair && hits(p, r)), block = pieces.filter(p => ((stands(p) && !kindOf(p).walk) || p.stair) && hits(p, r));
+  const stairs = pieces.filter(p => p.stair && hits(p, r)), block = pieces.filter(p => !p.post && ((stands(p) && !kindOf(p).walk) || p.stair) && hits(p, r));   /* (0.16.0: a post on a crossing of the grid shuts no square) */
   const mouth = p => { const f = p.face, cx = Math.floor(p.x + p.w / 2), cy = Math.floor(p.y + p.h / 2);
     return f === "e" ? { x: Math.round(p.x + p.w), y: cy, w: 1, h: 1 } : f === "w" ? { x: Math.round(p.x) - 1, y: cy, w: 1, h: 1 } : f === "s" ? { x: cx, y: Math.round(p.y + p.h), w: 1, h: 1 } : f === "n" ? { x: cx, y: Math.round(p.y) - 1, w: 1, h: 1 } : { x: Math.floor(p.x), y: Math.floor(p.y), w: 1, h: 1 }; };
   for (let i = 0; i < W; i++) { free[i] = []; for (let j = 0; j < Ht; j++) { const c = { x: r.x + i / H + 0.05, y: r.y + j / H + 0.05, w: 1 / H - 0.1, h: 1 / H - 0.1 }; free[i][j] = !block.some(p => hits(p, c)); } }
@@ -2131,7 +2131,7 @@ export function illegal(floor, r, p, pieces) {
     if (useZone(q).some(z => hits(p, z))) return `in ${q.id}'s clear floor`;
     /* (an outside piece only where it reaches past the wall's thickness into the room, as the check counts it) */
     const qf = !kindOf(q).outside ? q : (() => { const b = { x: Math.max(q.x, r.x + 0.25), y: Math.max(q.y, r.y + 0.25), x1: Math.min(q.x + q.w, r.x + r.w - 0.25), y1: Math.min(q.y + q.h, r.y + r.h - 0.25) }; return b.x1 - b.x > EPS && b.y1 - b.y > EPS ? { x: b.x, y: b.y, w: b.x1 - b.x, h: b.y1 - b.y } : null; })();
-    if (qf && useZone(p).some(z => hits(qf, z))) return `its clear floor holds ${q.id}`;
+    if (qf && !q.post && useZone(p).some(z => hits(qf, z))) return `its clear floor holds ${q.id}`;
   }
   /* a hung piece (pegs) never hangs across a door or a window */
   /* 0.8.1 (Fable review 5 of the bunk rows): nothing hung over a flight, where no one can reach it */
@@ -2606,7 +2606,7 @@ function renamer(rooms) {
 }
 const roomToFight = (r, pieces, margin = 1) => {
   /* a flight of stairs is walked on (0.4.0): it takes nothing from the fighting floor */
-  let clear = 0; for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) if (!pieces.some(q => stands(q) && !kindOf(q).walk && hits(q, { x, y, w: 1, h: 1 }))) clear++;
+  let clear = 0; for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) if (!pieces.some(q => stands(q) && !kindOf(q).walk && !q.post && hits(q, { x, y, w: 1, h: 1 }))) clear++;
   return clear >= clearShare(r) * r.w * r.h + margin;
 };
 /** Bare corners and bare wall stretches (place.mjs `deadSpace`'s own measure), as boxes a filler should touch. */
