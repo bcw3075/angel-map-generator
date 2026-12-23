@@ -498,7 +498,9 @@ function hallLayout(R, brief, mk, X0, Y0, lowEnd, span, chamber = 0) {
     : [{ w: Wh, rows: [[great, 0, D]] }, { w: 5, rows: [[pantry, 0, 3], [kitchen, 3, 5]] }];
   /* castles part 4, slice C (Fable C-1: the hall range runs the whole width between the side curtains): a medium range hall `span` squares
      long in all, the squares past its own length shared between the kitchen's end (the larger half) and the great hall */
-  if (span && brief.size !== "large" && span > Wh + 5) { const extra = span - Wh - 5; parts[1].w += Math.ceil(extra / 2); parts[0].w += Math.floor(extra / 2); }
+  if (span && brief.size !== "large" && span > Wh + 5) { const extra = span - Wh - 5, k = chamber ? Math.min(5, Math.ceil(extra / 2)) : Math.ceil(extra / 2); parts[1].w += k; parts[0].w += extra - k;
+    /* (0.16.0: a keep castle's range runs the ward's whole width between its thicker towers: over nine squares of kitchen the pantry parts into a pantry and a buttery, the buttery by the hall) */
+    if (chamber && parts[1].w > 9) { const w = parts[1].w, b = Math.floor(w / 2), low = lowEnd === "e"; parts[1].rows = [[pantry, 0, 3, low ? b : 0, w - b], [{ purpose: "store", kit: "buttery", zone: "service", label: "the buttery" }, 0, 3, low ? 0 : w - b, b], [kitchen, 3, 5]]; } }
   /* (castles part 4, slice G: a great castle's hall range wall to wall in its inner ward, the squares past its own length the great hall's) */
   if (span && brief.size === "large" && span > Wh + 12) parts[0].w += span - Wh - 12;
   /* castles part 4, slice F (the keep castle): a chamber block `chamber` squares long at the high end, the hall range's whole depth, the
@@ -508,7 +510,7 @@ function hallLayout(R, brief, mk, X0, Y0, lowEnd, span, chamber = 0) {
   if (chamber) parts.unshift({ w: chamber, rows: [[{ purpose: "bedroom", kit: "lordchamber", zone: "private", label: brief.means === "grand" ? "the guest chamber" : "the steward's chamber" }, 0, D]] });
   const W = parts.reduce((a, q) => a + q.w, 0), made = new Map();
   let x = lowEnd === "e" ? X0 : X0 + W;
-  for (const q of parts) { const x0 = lowEnd === "e" ? x : x - q.w; for (const [e, y, h] of q.rows) made.set(e, mk(e, x0, Y0 + y, q.w, h)); x = lowEnd === "e" ? x + q.w : x - q.w; }
+  for (const q of parts) { const x0 = lowEnd === "e" ? x : x - q.w; for (const [e, y, h, dx = 0, w = q.w] of q.rows) made.set(e, mk(e, x0 + dx, Y0 + y, w, h)); x = lowEnd === "e" ? x + q.w : x - q.w; }
   const G = made.get(great), arches = [], lowX = lowEnd === "e" ? G.x + G.w : G.x;
   let door;
   if (screens) {

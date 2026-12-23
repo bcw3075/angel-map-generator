@@ -54,7 +54,8 @@ export function hallOrder(place) {
     if (Math.abs(ch.h - hall0.h) > E || Math.abs(ch.y - hall0.y) > E) out.push({ value: 0, said: "the chamber block is not the hall range's whole depth" });
     const gm = [G.x + G.w / 2, G.y + G.h / 2], across = Math.abs(gm[1] - I.y - I.h) <= G.h || Math.abs(gm[1] - I.y) <= G.h;
     const span = across ? [I.x, I.x + I.w] : [I.y, I.y + I.h], hs = across ? [hall0.x, hall0.x + hall0.w] : [hall0.y, hall0.y + hall0.h];
-    if (hs[0] - span[0] > 1 + E || span[1] - hs[1] > 1 + E) out.push({ value: 0, said: "the keep castle's hall range does not run wall to wall" });
+    /* (0.16.0: the corner towers, a square thicker, have their doors down the side of the ward: two squares each end stay open for them) */
+    if (hs[0] - span[0] > 2 + E || span[1] - hs[1] > 2 + E) out.push({ value: 0, said: "the keep castle's hall range does not run wall to wall" });
     return [...out, ...hallOrder({ ...place, castle: { ...place.castle, family: null }, buildings: place.buildings.map(b => b.id === "keep" ? { ...b, box: { x: ch.x, y: ch.y, w: ch.w, h: ch.h } } : b.id === "hall" ? { ...b, box: rest(b.box, ch) } : b),
       floors: [{ ...g, rooms: g.rooms.map(r => r === ch ? { ...r, bld: "keep-block" } : r) }, ...place.floors.slice(1)] }).map(o => ({ ...o, said: o.said.replace(/keep block|keep/g, "chamber block") }))];
   }

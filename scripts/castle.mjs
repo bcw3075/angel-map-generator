@@ -12,7 +12,7 @@ import { kindOf } from "./catalog.mjs";
 import { useZones, openingSquares, problems as placeProblems } from "./place.mjs";
 import { ridgeOf } from "./roofsheet.mjs";
 import { SOLID_IN, FACE_SOLID, FRAME_REACH } from "./frame.mjs";
-import { OPEN_TOP, WALLS, setPosts, wrapRing, CLOSE_STOOL } from "./strong.mjs";
+import { OPEN_TOP, WALLS, setPosts, wrapRing, mendBare, CLOSE_STOOL } from "./strong.mjs";
 import { prisonOf } from "./surroundings.mjs";
 import { landFits, landSpot, landTrees, groundOfLand, seasonOfLand } from "./yard.mjs";
 
@@ -93,7 +93,7 @@ export const LAYOUT = {
      tower's two squares in the ward), the keep's rooms and the hall range `range` squares long together (0.16.0: the ward is as wide as its walls
      need, `gateNeed`; the hall range keeps its length), the wall stair's foot `off` squares
      from the gate's edge (against the gatehouse's flank) on the side away from the keep and the barracks (slice J, L39-5) */
-  medium: { colGap: 1, rowGap: 2, corner: 2, front: 4, keepSide: 4, open: OPEN + 3, band: 0, stair: "A", off: 8, wide: true, keepGap: 2, muster: [10, 8], ranges: true, range: 30, court: 2, families: ["court", "hallside", "keep"], bare: 10, strip: 4, chamber: 7, lane: 3, kitchenCourt: 4 },
+  medium: { colGap: 1, rowGap: 2, corner: 2, front: 4, keepSide: 4, open: OPEN + 3, band: 0, stair: "A", off: 8, wide: true, keepGap: 2, muster: [10, 8], ranges: true, range: 30, keepRange: 36, court: 2, families: ["court", "hallside", "keep"], bare: 10, strip: 4, chamber: 7, lane: 3, kitchenCourt: 4 },
   /* castles part 4, slice G: the great castle of two wards (`wards`: 2): ranges as the medium court castle, the inner ward at least `inner` deep and the outer `outer`, the cross wall `T` thick between them;
      the wall stairs' feet against the gatehouse's flanks (`off`) */
   large: { colGap: 1, rowGap: 2, corner: 2, front: 4, keepSide: 4, open: OPEN + 3, band: 0, stair: "both", off: 9, wide: true, keepGap: 2, muster: [14, 10], drill: true, ranges: true, wards: 2, range: 36, court: 2, families: ["great"], inner: 22, outer: 22 }
@@ -163,7 +163,7 @@ export function castleShell(brief, { buildOne, words }) {
   for (const [i, part] of parts.entries()) {
     /* castles part 2 (slice B): a bigger castle's hall has its kitchen at the keep's end; its chapel is dressed for the brief's faith; no
        fire's stack against the curtain (`fireBlind`) */
-    const more = big ? { fireBlind: true, ...(part.kind === "hall" ? { lowEnd: otherSide, ...(Lay.ranges ? family === "keep" ? { span: Lay.range - Lay.chamber, chamber: Lay.chamber } : { span: Lay.range - boxOf2(built[parts[0].id].floors.find(f => f.id === "ground")).w } : {}) } : {}), ...(part.kind === "temple" && brief.faith ? { faith: brief.faith, faithName: brief.faithName, faithLook: brief.faithLook } : {}), ...(part.kind === "temple" ? { chapel: true } : {}) } : {};   /* Fable review 25 (B1-1): a garrison chapel's size */
+    const more = big ? { fireBlind: true, ...(part.kind === "hall" ? { lowEnd: otherSide, ...(Lay.ranges ? family === "keep" ? { span: Lay.keepRange - Lay.chamber, chamber: Lay.chamber } : { span: Lay.range - boxOf2(built[parts[0].id].floors.find(f => f.id === "ground")).w } : {}) } : {}), ...(part.kind === "temple" && brief.faith ? { faith: brief.faith, faithName: brief.faithName, faithLook: brief.faithLook } : {}), ...(part.kind === "temple" ? { chapel: true } : {}) } : {};   /* Fable review 25 (B1-1): a garrison chapel's size */
     /* castles part 4, slice B: a range keep has one court face for its door and its fires (blind on the curtain and its party walls), so on
        a draw that leaves a fire unplaced it is built again at the next draws (at most four more) until it is furnished whole */
     if (part.kind) for (let k = 0; k < (Lay.ranges && part.at === "keep" ? 8 : Lay.wards && part.kind === "hall" ? 12 : 1); k++) { built[part.id] = buildOne({ kind: part.kind, size: part.size, means: brief.means, condition: brief.condition, seed: brief.seed + i * 101 + k * 7919, upper: 2, cellar: false, alone: true, blind: blindOf(part), ...(part.keep ? { keep: part.keep, cells, ...(!cells && !big ? { lockup: true } : {}) } : {}), ...more });
@@ -201,6 +201,7 @@ export function castleShell(brief, { buildOne, words }) {
   if (family === "keep") keepLights(built[parts.find(p => p.kind === "hall").id], wallSide, ["s"]);
   /* (0.16.0, Fable review 74: a hall's walls are too thin for a closet, so its chamber has a boxed stool instead) */
   for (const f of built[parts.find(p => p.kind === "hall")?.id]?.floors ?? []) for (const q of f.pieces) if (q.kind === "garderobe") Object.assign(q, CLOSE_STOOL);
+  if (family === "keep") for (const f of built[parts.find(p => p.kind === "hall").id].floors) mendBare(f, f.rooms, f.pieces);
   /* 0.16.0: the keep in its ring of solid stone, on every face and level (its upper storeys stand above the walk, so their wall comes up from
      the ground, against the curtain too) */
   /* (a range keep's garderobes drop down a free face: never against the curtain behind it, nor down the side the hall range stands against; a free keep's not before the hall's doors behind it, nor any on the front) */

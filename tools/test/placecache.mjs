@@ -13,7 +13,7 @@ import { placeFromBrief as lay } from "../../scripts/brief.mjs";
 const PRE = "amg-places-", dir = new URL("../../scripts/", import.meta.url), h = createHash("sha256").update(process.version);
 for (const f of readdirSync(dir).filter(f => f.endsWith(".mjs")).sort()) h.update(f).update(readFileSync(new URL(f, dir)));
 const mine = PRE + h.digest("hex").slice(0, 24), home = join(tmpdir(), mine), OFF = !!process.env.NOCACHE;
-if (!OFF) { mkdirSync(home, { recursive: true }); for (const d of readdirSync(tmpdir())) if (d.startsWith(PRE) && d !== mine) rmSync(join(tmpdir(), d), { recursive: true, force: true }); }
+if (!OFF) { mkdirSync(home, { recursive: true }); for (const d of readdirSync(tmpdir())) if (d.startsWith(PRE) && d !== mine) { try { rmSync(join(tmpdir(), d), { recursive: true, force: true }); } catch { /* another run still writes there: the next one clears it */ } } }
 
 let asked = new Set();
 /** Called as each test starts. */
