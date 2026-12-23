@@ -99,9 +99,9 @@ const PLANS = {
     hearth: [2.8, 4.8], kitchen: [2.5, 4.95], table: { x: 1.75, y: 3, w: 0.85, h: 1.9, chairs: "w" }, breach: [2, 6, 3],
     bar: { w: 18, h: 16, walk: "s" },
     yards: [
-      { gate: 10, flight: 8, leanTos: [{ id: "bakehouse", rect: [13, 0, 5, 5], door: "s", at: 13 }, { id: "stable", rect: [14, 5, 4, 6], door: "w", at: 8 }, { id: "brewhouse", rect: [14, 11, 4, 4], door: "w", at: 13 }, { id: "byre", rect: [0, 11, 6, 4], door: "n", at: 3 }] },
+      { gate: 10, flight: 8, leanTos: [{ id: "bakehouse", rect: [13, 0, 5, 5], door: "s", at: 13 }, { id: "brewhouse", rect: [14, 5, 4, 4], door: "w", at: 7 }, { id: "stable", rect: [14, 9, 4, 6], door: "w", at: 12 }, { id: "byre", rect: [0, 11, 6, 4], door: "n", at: 3 }] },
       { gate: 11, flight: 8, leanTos: [{ id: "bakehouse", rect: [13, 0, 5, 5], door: "s", at: 13 }, { id: "brewhouse", rect: [14, 5, 4, 4], door: "w", at: 7 }, { id: "stable", rect: [14, 9, 4, 6], door: "w", at: 12 }, { id: "byre", rect: [0, 11, 6, 4], door: "n", at: 3 }] },
-      { gate: 11, flight: 9, leanTos: [{ id: "bakehouse", rect: [13, 0, 5, 5], door: "s", at: 13 }, { id: "stable", rect: [14, 5, 4, 6], door: "w", at: 8 }, { id: "brewhouse", rect: [14, 11, 4, 4], door: "w", at: 13 }, { id: "byre", rect: [0, 10, 4, 5], door: "e", at: 12 }] }
+      { gate: 11, flight: 9, leanTos: [{ id: "bakehouse", rect: [13, 0, 5, 5], door: "s", at: 13 }, { id: "brewhouse", rect: [14, 5, 4, 4], door: "w", at: 7 }, { id: "stable", rect: [14, 9, 4, 6], door: "w", at: 12 }, { id: "byre", rect: [0, 10, 4, 5], door: "e", at: 12 }] }
     ],
     levels: [
       { id: "ground", rooms: [{ id: "kitchen", purpose: "kitchen", cover: "vaulted", kit: "thkitchen", rect: [1, 1, 4, 5], kitchen: true, label: "the vaulted kitchen" },
@@ -747,7 +747,7 @@ export function dressKeep(place, land = null, { spotsOnly = false } = {}) {
   for (const p of pieces.filter(p => ["seat", "woodpile", "garden"].includes(p.kind))) delete p.face;
   /* what fills the yard's empty corners: the hay rick by the byre or the stable, the hens' coop against a wall */
   const beast = bd ?? sd ?? td;
-  const rick = put({ id: "yard-rick", kind: "haystack", label: worn("a thatched hay rick for the beasts", "a slumped hay rick, rotted black"), z: 6, color: "#b89a50" }, [2, 1.7].flatMap(s => near(...beast, s, s, 9)).filter(s => [[0, 0], [1, 0], [0, 1], [1, 1]].some(([i, j]) => solidAt(Math.floor(s.x + i * s.w + (i ? 0.7 : -0.7)), Math.floor(s.y + j * s.h + (j ? 0.7 : -0.7))))).filter(s => g.rooms.every(r => r.bld !== "tower" || gap(s, r) >= 2) && (!K.great || ((!muck || gap(s, muck) >= 3) && g.rooms.every(r => !["brewhouse", "bakehouse"].includes(r.bld) || gap(s, r) >= 3)))));   /* (a great tower's yard has room to keep it off the muck; hay well off the tower: a fire at its foot) */ void rick;
+  const rick = put({ id: "yard-rick", kind: "haystack", label: worn("a thatched hay rick for the beasts", "a slumped hay rick, rotted black"), z: 6, color: "#b89a50" }, [2, 1.7].flatMap(s => near(...beast, s, s, 9)).filter(s => [[0, 0], [1, 0], [0, 1], [1, 1]].some(([i, j]) => solidAt(Math.floor(s.x + i * s.w + (i ? 0.7 : -0.7)), Math.floor(s.y + j * s.h + (j ? 0.7 : -0.7))))).filter(s => g.rooms.every(r => r.bld !== "tower" || gap(s, r) >= 2) && (!K.great || ((!muck || gap(s, muck) >= 3) && g.rooms.every(r => !["brewhouse", "bakehouse"].includes(r.bld) || gap(s, r) >= 4)))));   /* (a great tower's yard has room to keep it off the muck; hay well off the tower: a fire at its foot) */ void rick;
   put({ id: "yard-coop", kind: "coop", label: worn("a small timber hen coop", "a small, empty timber hen coop, its door hanging and its hens long gone"), z: 3.5, color: "#7a5a3a" }, against(td[0], td[1] + 5, 1.3, 1));
   for (const p of pieces.filter(p => ["cart", "coop"].includes(p.kind))) delete p.face;
   if (spotsOnly) return Object.fromEntries(pieces.map(({ id, x, y, w, h, face }) => [id, { x, y, w, h, ...(face ? { face } : {}) }]));

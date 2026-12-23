@@ -87,19 +87,21 @@ export function oneSpanDeep(place, P = { max: 6, hallway: 2, shared: 3 }) {
     const list = [...parts.values()], touch = (a, b) => a.rooms.some(p => b.rooms.some(q => { const ox = Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x), oy = Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y); return (Math.abs(ox) < E && oy >= P.shared - E) || (Math.abs(oy) < E && ox >= P.shared - E); }));
     for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (!([...list[i].cls].every(heavy) && [...list[j].cls].every(heavy)) && touch(list[i], list[j])) {
       for (const b of list[j].blds) list[i].blds.add(b); for (const c of list[j].cls) list[i].cls.add(c); list[i].rooms.push(...list[j].rooms); list.splice(j, 1); j = i; }
-    for (const { blds, cls, rooms } of list) { const C = [...cls][0], cells = [], limit = Math.max(P.max, ...rooms.map(r => r.span ?? 0)), aisles = ![...cls].some(c => c === "dwelling" || c === "trade");
+    for (const { blds, cls, rooms } of list) { const C = [...cls][0], cells = [], limit = Math.max(P.max, ...rooms.map(r => r.span ?? 0)), aisled = r => !["dwelling", "trade"].includes(classOf(place, f, r));
       const all = new Set(rooms.flatMap(cellsOf));
       for (const r of rooms) {
         /* a great house's hallway on the outer side of its rooms is no second room deep */
         if (cls.has("great") && Math.min(r.w, r.h) <= P.hallway && Math.max(r.w, r.h) > 2 * Math.min(r.w, r.h)) { const v = r.w < r.h, free = d => { let n = 0; for (let t = 0; t < Math.max(r.w, r.h); t++) if (!all.has(v ? `${d < 0 ? r.x - 1 : r.x + r.w},${r.y + t}` : `${r.x + t},${d < 0 ? r.y - 1 : r.y + r.h}`)) n++; return n / Math.max(r.w, r.h); };
           if (free(-1) > 0.8 || free(1) > 0.8) continue; }
-        const rows = aisles ? rowsOf(f, r) : []; if (!rows.length) { cells.push(...cellsOf(r)); continue; }
+        const rows = aisled(r) ? rowsOf(f, r) : []; if (!rows.length) { cells.push(...cellsOf(r)); continue; }
         /* an aisled room counts by its widest strip */
         const at = [0, ...rows.flatMap(x => [x.lo, x.hi]), Math.min(r.w, r.h)], s = []; for (let i = 0; i < at.length; i += 2) s.push([at[i], at[i + 1]]); const w = s.reduce((a, b) => (b[1] - b[0] > a[1] - a[0] + E ? b : a));
         cells.push(...cellsOf(r).filter(k => { const [x, y] = k.split(",").map(Number), t = r.w <= r.h ? x + 0.5 - r.x : y + 0.5 - r.y; return t > w[0] && t < w[1]; })); }
       const n = largestSquare(cells); if (n <= limit) continue;
       const cuts = [...cls].every(heavy) ? cutByWalls(f, blds, cells) : [], own = s => { const S = new Set(s); return { n: largestSquare(s), max: Math.max(P.max, ...rooms.filter(r => cellsOf(r).some(k => S.has(k))).map(r => r.span ?? 0)) }; },
-        fits = cuts.some(c => c.every(s => { const o = own(s); return o.n <= o.max; })), name = [...blds].map(b => b || partName(place)).join(" and "), keys = keysOf(place, C);
+        ok = s => { const o = own(s); return o.n <= o.max; },
+        /* (0.16.0: a strong part's strip parted again by a wall across its whole width: the beams of each room rest on walls) */
+        fits = cuts.some(c => c.every(s => ok(s) || (C === "strong" && cutByWalls(f, blds, s).some(d => d.every(ok))))), name = [...blds].map(b => b || partName(place)).join(" and "), keys = keysOf(place, C);
       /* walled into strips, what is told is the worst strip, by its own limit */
       const worst = fits ? null : cuts.map(c => c.map(own).filter(o => o.n > o.max).sort((a, b) => b.n - a.n)).sort((a, b) => a[0].n - b[0].n)[0]?.[0] ?? { n, max: limit };
       if (fits && C === "strong") continue;   /* a spine wall */
@@ -142,7 +144,8 @@ export function solidWalls(place, P = {}) {
   const out = [];
   for (const p of partsOf(place).filter(p => p.cls === "strong" && !(P.standing ?? []).some(x => place[x.place] && p.bld === x.bld))) { const keys = keysOf(place, "strong"), T = (place.buildings?.find(b => b.id === p.bld) ?? place).wall;
     if (!(T > 0)) { out.push({ value: 0, missing: true, keys, said: `${partName(place, p.bld)} doesn't say how thick its walls are` }); continue; }
-    for (const { f, rooms } of p.floors) { const foot = new Set(f.rooms.filter(r => (r.bld ?? null) === p.bld && r.cover !== "open").flatMap(cellsOf)); let n = 0;
+    for (const { f, rooms } of p.floors) { /* (its outer wall is its outline's: a gatehouse's open platform between its two gate rooms is inside it) */
+      const foot = new Set(f.rooms.filter(r => (r.bld ?? null) === p.bld).flatMap(cellsOf)); let n = 0;
       for (const k of rooms.flatMap(cellsOf)) { const [x, y] = k.split(",").map(Number); let near = false; for (let i = -T; i <= T && !near; i++) for (let j = -T; j <= T && !near; j++) if (!foot.has(`${x + i},${y + j}`)) near = true; if (near) n++; }
       if (n) out.push({ value: n, keys, said: `${partName(place, p.bld)} (${f.id}): ${n} squares of its rooms lie within its outer wall's ${T}` }); } }
   return out;

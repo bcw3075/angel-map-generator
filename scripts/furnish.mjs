@@ -17,6 +17,8 @@ const FOOTLOCKER = { label: "a soldier's footlocker", w: 1.0, h: 0.5, z: 2, colo
    color, id, want: scoring wishes, count, group, glow, surface, light, part (chairs of a table), water, head (a bed's head: "wall") }.
    want: outside (an outside wall), window ("under" | "away"), near: [id, at most squares], far: [id, at least], door: "away" | "near",
    middle (towards the room's middle), long (the room's longer walls), opposite: id (the wall across from that piece's), mirror: [id, wall piece] (0.8.2: across the axis running to that wall piece). */
+/** The rooms whose fire works all day (brief.mjs `hotWork`): hay keeps four squares off them. */
+export const HOT_WORK = new Set(["smithy", "bakehouse", "brewhouse"]);
 const C = { wood: "#7b5634", dark: "#5a3c22", mid: "#6e4a2c", iron: "#2e3033", stone: "#7d776e", brick: "#7a3b2a", cloth: "#8a3b30" };
 /* 0.8.3 (Fable review 10: the house's chimney rose past a box room and no bedroom had a fire): a bedroom upstairs that the ground floor's stack
    rises past has a small fire on that stack, in a house of comfortable means or better (`flue`: only against the stack, no stack of its own) */
@@ -2210,6 +2212,10 @@ function candidates0(floor, r, step, placed) {
       box.face = FACE[head]; }
     if (box) { box.x = Math.min(Math.max(box.x, r.x + 0.05), r.x + r.w - box.w - 0.05); box.y = Math.min(Math.max(box.y, r.y + 0.05), r.y + r.h - box.h - 0.05); out.push({ ...box, face: box.face ?? f }); }
   }
+  /* 0.16.0 (C53, the owner's rule of fire and hay): in a castle or a keep no hay within four squares of a room that does hot work, whether it
+     stands on the same floor plan or against this building's end (`fires`, castle.mjs) */
+  if (kindOf(step).hay) { const hot = [...floor.rooms.filter(q => q !== r && HOT_WORK.has(q.purpose)), ...(r.fires === "n" ? [{ x: r.x, y: r.y, w: r.w, h: 0 }] : r.fires === "s" ? [{ x: r.x, y: r.y + r.h, w: r.w, h: 0 }] : [])];
+    return out.filter(c => hot.every(q => gap(c, q) >= 4)); }
   return out;
 }
 
@@ -2374,7 +2380,7 @@ export function furnish(shell, { seed = 1 } = {}) {
   const all = (seats, dine = 4) => { const place = JSON.parse(JSON.stringify(shell)), missed = [], skipped = [];
     /* castles part 2 (slice B): a room's `blind` faces (no fire's stack there) are not kept with the place, so carried past the copy here */
     /* (castles part 4, slice B, Fable B-5: and a castle range's `back`, its curtain side: a stable's stalls stand in one row along it) */
-    shell.floors.forEach((f, i) => f.rooms.forEach((r, j) => { for (const k of ["blind", "back"]) if (r[k]) Object.defineProperty(place.floors[i].rooms[j], k, { value: r[k], enumerable: false, configurable: true }); }));
+    shell.floors.forEach((f, i) => f.rooms.forEach((r, j) => { for (const k of ["blind", "back", "fires"]) if (r[k]) Object.defineProperty(place.floors[i].rooms[j], k, { value: r[k], enumerable: false, configurable: true }); }));
     /* 0.4.0: every floor, the ground floor first with the stream of numbers it always had (so a building's ground floor is furnished the same
        with or without floors); each other floor has its own */
     for (const floor of place.floors) furnishFloor(place, floor, rng(hashOf((floor.elev ?? 0) === 0 ? `${place.id}|${seed}` : `${place.id}|${seed}|${floor.id}`)), missed, skipped, seats, dine);

@@ -105,8 +105,9 @@ function rowsFor(L, least) {
 /** Timber posts in a part laid out but not yet furnished, in every roofed room whose short side is over 6 (a vault carries itself, an open top has
     nothing over it): a row along the room, each post on a crossing of the grid, so it takes no square, and each standing on a post, a wall or
     solid stone on every level below. The rows of all its rooms are picked together, so the fewest posts carry them all; the furnishing then
-    goes round them. `skip(room)` leaves a room out. Adds the pieces to `sh.floors`; in place. Returns how many. */
-export function setPosts(sh, { spans = CLEAR_SPAN, skip = () => false, label = "a stout oak post on a stone pad, holding up the beams" } = {}) {
+    goes round them. `skip(room)` leaves a room out; `back` (a stable: the side its stalls stand along) keeps the row three squares or more off
+    that wall, clear of the horses' heels. Adds the pieces to `sh.floors`; in place. Returns how many. */
+export function setPosts(sh, { spans = CLEAR_SPAN, skip = () => false, back = null, label = "a stout oak post on a stone pad, holding up the beams" } = {}) {
   const floors = [...sh.floors].sort((a, b) => (a.elev ?? 0) - (b.elev ?? 0)), H = POST / 2;
   const near = (x, y, r, m) => x > r.x - m && x < r.x + r.w + m && y > r.y - m && y < r.y + r.h + m;
   const onWall = floors.map(f => (x, y) => f.rooms.some(r => r.solid && near(x, y, r, 0)) || f.walls.some(w => near(x, y, { x: Math.min(w.a[0], w.b[0]), y: Math.min(w.a[1], w.b[1]), w: Math.abs(w.a[0] - w.b[0]), h: Math.abs(w.a[1] - w.b[1]) }, E)));
@@ -123,7 +124,8 @@ export function setPosts(sh, { spans = CLEAR_SPAN, skip = () => false, label = "
     const tries = [];
     /* one row, or two where the room is over two spans across */
     const lines = []; for (let c = 1; c < S; c++) if (S <= 2 * spans) { if (c <= spans && S - c <= spans) lines.push([c]); } else for (let c2 = c + 2; c2 < S; c2++) if (c <= spans && c2 - c <= spans && S - c2 <= spans) lines.push([c, c2]);
-    for (const cs of lines) for (const row of rowsFor(L, least)) {
+    const off = c => { const far = wide ? back === "e" : back === "s", mine = back && (wide ? "we" : "ns").includes(back); return !mine || (far ? S - c : c) >= 3; };
+    for (const cs of lines.filter(cs => cs.every(off))) for (const row of rowsFor(L, least)) {
       let ok = true, cost = cs.reduce((m, c, j) => m + Math.abs(c - (j + 1) * S / (cs.length + 1)) * 0.6, 0) + row.reduce((m, t, j) => m + Math.abs(t - (j + 1) * L / (row.length + 1)) * 0.2, 0); const posts = new Set();
       for (const [x, y] of cs.flatMap(c => row.map(t => at(c, t)))) { if (facing.has(`x${x}`) || facing.has(`y${y}`)) { ok = false; break; }
         for (let j = i; j >= 0; j--) { if (!floors[j].rooms.length) continue; if (j < i && onWall[j](x, y)) break; if (inWay(floors[j], x, y)) { ok = false; break; } posts.add(`${j}|${x}|${y}`); }

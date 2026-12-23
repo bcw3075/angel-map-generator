@@ -5,14 +5,14 @@
    storehouse, a well in the open ward. Every element of a building carries `bld`, as on a site, so each is painted in its own frame on an
    upper level and checked on its own; the wall's rooms carry none (they are painted with the ground).
    Pure logic, no Foundry globals: the unit tests run it over every brief and many layout numbers. The same brief gives the same castle. */
-import { furnish } from "./furnish.mjs";
+import { furnish, HOT_WORK } from "./furnish.mjs";
 import { carryChimneys, stairPieces, flight, boxOf, FLOOR_NAMES, SPIRAL, spiralSquares, spiralFront, spiralStair } from "./floors.mjs";
 import { outbuildingShell, OUTBUILDINGS, moveInto, boxOf2, GAP, SITE_MARGIN } from "./site.mjs";
 import { kindOf } from "./catalog.mjs";
 import { useZones, openingSquares, problems as placeProblems } from "./place.mjs";
 import { ridgeOf } from "./roofsheet.mjs";
 import { SOLID_IN, FACE_SOLID, FRAME_REACH } from "./frame.mjs";
-import { WALLS, wrapRing } from "./strong.mjs";
+import { WALLS, setPosts, wrapRing } from "./strong.mjs";
 import { prisonOf } from "./surroundings.mjs";
 import { landFits, landSpot, landTrees, groundOfLand, seasonOfLand } from "./yard.mjs";
 
@@ -174,6 +174,10 @@ export function castleShell(brief, { buildOne, words }) {
       if (!(built[part.id].furnished?.missed ?? []).length && !(Lay.wards && part.at === "keep" && built[part.id].floors.some(f => placeProblems(built[part.id], f).some(x => /are bare/.test(x)))) && !(Lay.wards && part.kind === "hall" && endStack(built[part.id]))) break; }   /* castles part 2: the keep a storey above the curtain, its cells under it */
     else { const sh = outbuildingShell(part.out, part.size, brief.means, part.along, brief.seed + i * 101, { loft: false, blind: blindOf(part), ...(Lay.ranges ? { door: { keepSide: otherSide, farSide: wallSide, gate: "n", crossIn: "n", crossOut: "s" }[part.side], ...(part.dims ? { dims: part.dims } : {}), ...(part.out === "smithy" ? { windows: 0, doorEnd: "s" } : {}), ...(part.out === "stable" ? { courtDoor: true } : {}) } : colOf(part) && big ? { door: colOf(part) === "A" ? otherSide : wallSide } : {}) });
       if (big) for (const r of sh.floors[0].rooms) Object.defineProperty(r, "blind", { value: [...blindOf(part), ...gapFaces(part)], enumerable: false, configurable: true });
+      /* 0.16.0: a stable over 6 wide on one row of posts behind the horses; hay at the end away from the smithy it stands against */
+      if (part.out === "stable") { setPosts(sh, { back: blindOf(part)[0], label: "a stout oak post, holding up the stable's roof beams" });
+        const col = parts.filter(p => p.side && p.side === part.side && p.ward === part.ward), i = col.indexOf(part), hot = p => p?.out === "smithy", end = hot(col[i - 1]) ? "n" : hot(col[i + 1]) ? "s" : null;
+        if (end) for (const r of sh.floors[0].rooms) Object.defineProperty(r, "fires", { value: end, enumerable: false, configurable: true }); }
       /* (castles part 4, slice B, Fable B-5: a range's back is its curtain face; a stable's stalls stand in one row along it, furnish.mjs) */
       if (Lay.ranges) for (const r of sh.floors[0].rooms) Object.defineProperty(r, "back", { value: blindOf(part)[0], enumerable: false, configurable: true });
       built[part.id] = carryChimneys(furnish({ ...sh, id: `out-${part.out}-${part.size}-${brief.means}`, brief: { kind: part.out, means: brief.means, site: "castle" } }, { seed: brief.seed + i * 101 })); }
@@ -992,7 +996,7 @@ function dressWard(place, { g, I, G, boxes, doors, reserved, big, size }) {
   const st = B("stable"), muck = g.pieces.find(p => p.id === "yard-stable-muck");
   if (st) {
     lay("hayrick", [{ u: 0, v: 0, w: 2, h: 2, kind: "haystack", z: 7, color: "#c8a85a", label: L("a round hay rick for the horses, thatched against the rain", "a round hay rick, its thatch thin", "a rotted, blackened old hay rick") }],
-      sidesAll(st.box), { far: muck ? mid(muck) : null, gap: 0.3, ok: ps => !muck || gapOf(bbox(ps), muck) >= 1.2 });   /* (castles part 4, slice E: never on the muck heap, cs-43) */
+      sidesAll(st.box), { far: muck ? mid(muck) : null, gap: 0.3, ok: ps => (!muck || gapOf(bbox(ps), muck) >= 1.2) && g.rooms.every(r => !HOT_WORK.has(r.purpose) || gapOf(bbox(ps), r) >= 4) });   /* (castles part 4, slice E: never on the muck heap, cs-43) */
     if (!dead) { const sdr = doorOf("stable"), front = sidesOf(st.box).filter(W => sdr && (W.ax === "y" ? Math.abs(sdr[1] - W.c) < 0.01 : Math.abs(sdr[0] - W.c) < 0.01));
       const rail = [{ u: 0, v: 0, w: 1.6, h: 0.3, kind: "rail", z: 3.5, color: "#7a5636", label: L("a hitching rail along the stable's front", "a hitching rail along the stable's front, worn smooth", "") }];
       /* (its front first; where the corner's ground, the doors' squares and the path leave no room, along its ward side) */
@@ -1216,7 +1220,7 @@ function keepLights(shell, wallSide, faces = null) {
   const FACE = { n: ["h", B.y, -1], s: ["h", B.y + B.h, 0], w: ["v", B.x, -1], e: ["v", B.x + B.w, 0] };
   const hit = (a, b) => a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01;
   for (const f of shell.floors) {
-    const free = faces ? (f.id === "cellar" ? [] : faces.map(side => [side, false])) : f.id === "upper" ? [["s", false], ["n", true]] : f.id === "top" ? [["s", false], ["n", true], [wallSide, true]] : [];
+    const free = faces ? (f.id === "cellar" ? [] : faces.map(side => [side, false])) : f.id === "upper" ? [["s", false], [wallSide, true]] : f.id === "top" ? [["s", false], ["n", true], [wallSide, true]] : [];
     for (const r of f.rooms.filter(r => r.purpose === "bedroom" || r.purpose === "bunkroom")) {
       const edge = o => { const h = o.a[1] === o.b[1], l = h ? o.a[1] : o.a[0], t = h ? Math.min(o.a[0], o.b[0]) : Math.min(o.a[1], o.b[1]);
         return h ? (l === r.y || l === r.y + r.h) && t >= r.x && t < r.x + r.w : (l === r.x || l === r.x + r.w) && t >= r.y && t < r.y + r.h; };
@@ -1468,7 +1472,7 @@ function gatehouseShell(GH, gx, { size, yi1, east }, brief) {
     const TW = { ...W }, TE = { ...E }, ts = spines("top-spine", yWalk, { label: "the gate tower's door onto the platform over the gate" });
     t = lvl("top", 20, [room("top-walk-w", "towerwalk", "gatewalkw", "wall", "the west gate tower's fighting room", TW), room("top-walk-e", "towerwalk", "gatewalke", "wall", "the east gate tower's fighting room", TE),
       room("top-platform", "gateplatform", "gateplatformL", "wall", "the gatehouse's fighting platform over the gate, between its towers", P), ...ts.flatMap(q => q.rooms)],
-      [...sides(TW, "outer"), ...sides(TE, "outer"), ...ts.flatMap(q => q.walls), { a: [gx, GH.y], b: [gx + 2, GH.y], kind: "parapet" }, { a: [gx, yOut], b: [gx + 2, yOut], kind: "parapet" }],
+      [...sides({ ...TW, w: TW.w + 1 }, "outer").filter(w => w.a[0] === TW.x || w.b[0] === TW.x), ...sides({ ...TE, x: TE.x - 1, w: TE.w + 1 }, "outer").filter(w => Math.max(w.a[0], w.b[0]) === TE.x + TE.w), ...ts.flatMap(q => q.walls), { a: [gx, GH.y], b: [gx + 2, GH.y], kind: "parapet" }, { a: [gx, yOut], b: [gx + 2, yOut], kind: "parapet" }],
       [{ kind: "door", ...unitOp("v", GH.x, yWalk), walk: true, label: "the gate tower's stout iron-bound door onto the wall walk" }, { kind: "door", ...unitOp("v", GH.x + GH.w, yWalk), walk: true, label: "the gate tower's stout iron-bound door onto the wall walk" },
         ...ts.flatMap(q => q.openings),
         ...[TW, TE].map(F => slitIn({ o: "h", l: yOut, t0: F.x, t1: F.x + F.w, B0: F.x, B1: F.x + F.w }, GH, sp)).filter(Boolean)], "below");
