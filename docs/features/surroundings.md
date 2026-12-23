@@ -38,6 +38,7 @@ What a place stands in and who lives there: five facts on the brief, the tables 
 - **0.14.0, what is in a window:** `glazingOf(cls, means, room)` gives "shutters", "small" or "glass", written on every window opening as `glazing` (a slit is "slit", a window no room is behind follows the one beside it). A strong place's best rooms are its halls, chambers and the window seats off them.
 - **0.14.0, the country from a spot:** `countryOfLand(land)` reads Survey Sheet's terrain grid: the commonest country, not the commonest terrain, so woods and old woods count together; water is left aside.
 - **An old stored place** has none of these fields and is painted as it was: shingles, glass and the old wall words (0.14.0's rule for every new word).
+- 0.15.0: the holy class waits no longer (C41, C42), and C44 (stacks), C51 (spillway) and C52 (paths) fail for every class. A roof's record carries its `stacks`; a keep's bake oven has a flue through its lean-to.
 
 ## Checks
 - (sr-1) {unit} A brief that says nothing gets each fact's default by kind; one it says is kept; an unknown value falls back; only a farm grows anything.

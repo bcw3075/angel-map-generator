@@ -2,24 +2,24 @@
 
 Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow is in README.md.
 
-544 findings, 62 rules (37 checked by the critic, 13 by a unit test, 12 by eye), 0 exceptions.
+626 findings, 62 rules (37 checked by the critic, 13 by a unit test, 12 by eye), 0 exceptions.
 
 ## Kinds of mistake
 
 | Kind | Findings | Principle |
 |---|---|---|
-| K1 | 28 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
-| K2 | 40 | Light and warmth: every room people use has a window where it has outside wall, a light at night, and a fire where its rank expects one; windows never touch, sit along a flight, or all share one wall. |
-| K3 | 38 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
+| K1 | 30 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
+| K2 | 41 | Light and warmth: every room people use has a window where it has outside wall, a light at night, and a fire where its rank expects one; windows never touch, sit along a flight, or all share one wall. |
+| K3 | 40 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
 | K4 | 15 | Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts. |
-| K5 | 69 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
-| K6 | 10 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
-| K7 | 64 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
-| K8 | 58 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
-| K9 | 21 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
-| K10 | 156 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
-| K11 | 33 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
-| K12 | 12 | A real place: its spans, ranges, walls, fires, beds, farm buildings, water and paths are what such a building has where it stands, for who lives there; planned from the facts (class, cover, span, settlement, household), never patched after. |
+| K5 | 72 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
+| K6 | 13 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
+| K7 | 65 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
+| K8 | 89 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
+| K9 | 23 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
+| K10 | 185 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
+| K11 | 35 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
+| K12 | 18 | A real place: its spans, ranges, walls, fires, beds, farm buildings, water and paths are what such a building has where it stands, for who lives there; planned from the facts (class, cover, span, settlement, household), never patched after. |
 
 ## Rules
 
@@ -297,3 +297,24 @@ Per case its latest line and the one before it, so a change shows (tools/ledger/
 - R56-8 (K12, deferred): C50 compares whole sets: today's shed and granary, a lean-to cow house and stalls facing cart doors aren't looked at.
 - R59-2 (K10, deferred): A gabled or hipped roof seen from the floor above casts no shade on the ground, though walls and lean-tos do.
 - R60-2 (K10, accepted): A ruined humble or comfortable keep's stumps are within 2 to 6 L* of the grass.
+- R61-8 (K10, not-a-fault): The smithy says two roofs and shows one.
+- R62-7 (K12, accepted): A humble inn's common room has small leaded panes.
+- R62-10 (K12, deferred): Dry yards keep a flower bed and green shrubs.
+- R62-11 (K8, deferred): An abandoned farm's flower bed blooms.
+- R63-1 (K10, deferred): The miller's house roof shows no chimney from the mill's whole upper floor.
+- R63-7 (K8, accepted): Dry ruins say grass grows through the floor.
+- R65-4 (K12, declined): Design: a nave 12 wide for the richest temples.
+- R65-5 (K12, declined): Design: narrow the race to one square so the channel costs no ground.
+- R65-6 (K8, deferred): Design: low-water words for a race in a dry country.
+- R65-7 (K2, declined): Design: two ovens of a great castle's bakehouse on one stack.
+- R66-2 (K10, not-a-fault): No upper floor's words name the stacks on the roofs below.
+- R66-4 (K10, not-a-fault): No upper floor's words say the mill's water.
+- R66-5 (K11, declined): A grand crypt's chapel has pews on one side only.
+- R66-6 (K6, accepted): The race's sluice stands more than a square and a half above the wheel.
+- R66-8 (K3, declined): Means hardly show in the nave's size.
+- R67-1 (K10, not-a-fault): A roof frame's chimney stands against the wrong wall in its words.
+- R67-3 (K1, accepted): The middle way of a pillared nave is nine squares with no way across but over a pew.
+- R67-5 (K10, deferred): The footbridge, the plank and the gates are missing from the mill's upper pictures.
+- R68-1 (K5, accepted): The path down a house's chimney side touches the stack's foot.
+- R68-2 (K10, accepted): From upstairs a path ends at a wall whose door isn't on that floor.
+- R68-4 (K7, deferred): A ruined temple's sanctuary shows no altar.

@@ -3773,7 +3773,9 @@ await ta("dp-u1 draftFacts over the fixed sample places: a smithy, a farm, a cry
   assert.deepEqual(facts("fort-keep").x, { setting: "indoor", walls: "stone", floor: "stone" });
   assert.deepEqual(facts("fort-stable").x, { setting: "indoor", walls: "stone", floor: "dirt" }, "a castle's stable: stone walls, an earth floor");
   assert.deepEqual(facts("fort-guardroom").x, { setting: "indoor", walls: "stone", floor: "wood" });
-  assert.deepEqual(facts("inn-roof").x, { setting: "roof" });
+  assert.deepEqual(facts("inn-roof").x, { setting: "roof-thatch" }, "0.15.0: a roof's covering by name");
+  for (const [country, means, want] of [["dry", "humble", "roof-earth"], ["forest", "comfortable", "roof"]]) { const p = placeFromBrief({ kind: "inn", size: "medium", means, condition: "kept", seed: 1, country }), f = p.floors.find(f => f.id === "upper"), R = framesOf(p, f).find(R => R.roof), x = draftFacts(p, f, { part: "frame", frame: R }); assert.equal(x.setting, want, `${f.roofs[0].cover}`);
+    const old = { ...f, roofs: f.roofs.map(({ cover, ...r }) => r) }; assert.equal(draftFacts({ ...p, floors: [old] }, old, { part: "frame", frame: R }).setting, "roof", "a place from before the coverings"); }
   assert.deepEqual(facts("house-stairs").x, { setting: "indoor", stairs: true, walls: "timber", floor: "wood" });
   assert.deepEqual(facts("house-upper").x, { setting: "indoor", walls: "timber", floor: "wood" });
   /* the roof sheet, a cellar, a floor of open roof tops, the farm's barn by itself (its words say timber) */
@@ -3809,13 +3811,13 @@ await ta("dp-u1 draftFacts over the fixed sample places: a smithy, a farm, a cry
   assert.deepEqual(draftFacts(court, "ground", { part: "frame", frame: fr("ground", "gatehouse") }), { setting: "indoor", walls: "stone", floor: "stone" });
   for (const F of court.stairs.filter(s => s.bld != null && s.lower === "top")) assert.equal("walls" in draftFacts(court, "top", { flight: F }), true, `${F.id}: the tower's walk room read`);
   /* every answer is only the fields the bridge passes, each a short word, walls and floor together or neither */
-  const allowed = (x, id) => { assert.ok(Object.keys(x).every(k => ["setting", "walls", "floor", "stairs"].includes(k)), id); assert.ok(["indoor", "roof", "yard", "under"].includes(x.setting), id);
+  const allowed = (x, id) => { assert.ok(Object.keys(x).every(k => ["setting", "walls", "floor", "stairs"].includes(k)), id); assert.ok(/^(indoor|yard|under|roof(-(thatch|reed|tile|sod|slabs|slate|board|earth))?)$/.test(x.setting), id);
     assert.equal("walls" in x, "floor" in x, `${id}: walls and floor together`); if (x.walls) assert.ok(["stone", "timber"].includes(x.walls) && ["stone", "wood", "dirt"].includes(x.floor), id); if ("stairs" in x) assert.equal(x.stairs, true, id); };
   for (const P of [fort, court, one, cel, farm]) { for (const f of P.floors) { allowed(draftFacts(P, f), `${P.kind} ${f.id}`); allowed(draftFacts(P, f, { part: "surround" }), `${P.kind} ${f.id} surround`);
     for (const R of framesOf(P, f)) allowed(draftFacts(P, f, { part: "frame", frame: R }), `${P.kind} ${f.id} ${R.bld}`); }
     for (const F of P.stairs ?? []) allowed(draftFacts(P, F.lower, { flight: F }), `${P.kind} ${F.id}`); }
   for (const id of CASE_IDS) { const { x } = facts(id);
-    assert.ok(Object.keys(x).every(k => ["setting", "walls", "floor", "stairs"].includes(k)), id); assert.ok(["indoor", "roof", "yard", "under"].includes(x.setting), id);
+    assert.ok(Object.keys(x).every(k => ["setting", "walls", "floor", "stairs"].includes(k)), id); assert.ok(/^(indoor|yard|under|roof(-(thatch|reed|tile|sod|slabs|slate|board|earth))?)$/.test(x.setting), id);
     assert.equal("walls" in x, "floor" in x, `${id}: walls and floor together`); if (x.walls) assert.ok(["stone", "timber"].includes(x.walls) && ["stone", "wood", "dirt"].includes(x.floor), id); }
   assert.deepEqual([DRAFT_FLOORS.planks, DRAFT_FLOORS.boards, DRAFT_FLOORS.flagstones, DRAFT_FLOORS.cobbles, DRAFT_FLOORS.tiles, DRAFT_FLOORS.earth, DRAFT_FLOORS.straw, DRAFT_FLOORS.walltop], ["wood", "wood", "stone", "stone", "stone", "dirt", "dirt", undefined]);
 });

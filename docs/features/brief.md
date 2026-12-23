@@ -1,6 +1,6 @@
 ---
 feature: brief
-files: [scripts/brief.mjs]
+files: [scripts/brief.mjs, scripts/posts.mjs]
 functions: []
 dependsOn: [furnish, place]
 since: 0.3.0
@@ -38,6 +38,9 @@ The shell from a brief: the GM picks what kind of building, its size, the owner'
 - **0.9.0, castles** (castle.md): the brief's new kind `castle` (a small stone fort at first; a ruined one is built as abandoned, and the dialog says so; slice B below builds medium and large); its rooms curtain, gate, landing and walk; `input.blind` drops windows on a face that touches the curtain before the furnishing; the back-door rule reads a part's own kind (`b.type`).
 - **Castles part 2, slice B** (castle.md): every castle size is built (`normalBrief` keeps the size; the dialog's "built as a small fort" notice is gone); the castle's label names the three sizes and its `rooms` words for medium and large are what "describe it" reads; `CASTLE_WORDS` names a medium castle and a great castle (the small one keeps "fort"); `faith: true`, so the chapel is dressed from the brief's faith. `HIDDEN` holds kinds a castle builds that a GM never picks alone (kept out of `BUILDINGS`, the dialog and "describe it"): `hall`, laid out by `hallLayout` on one axis (medium: the great hall, then the pantry over the kitchen; large: the hall, the screens passage, the pantry, the passage to the kitchen and the buttery, then the kitchen), its tables, dais and benches laid by `hallPieces` as kept pieces. `kindDef(kind)` reads either table. `KEEPS` gives a bigger keep's ground rooms (medium: guardroom, armoury, store; large adds the second store); `roomList(brief, rand, keep)` takes them when `keep` is a size. `input.fireBlind` marks the faces against the curtain on the rooms (non-enumerable `blind`), `input.lowEnd` turns the hall's low end. New `ROOMS`: `bakehouse`, `kennels`.
 - **Castles part 2, slice C** (castle.md): `WORKS` holds the castle's works (`walltower`, `gatehouse`; hidden, no back door) and `kindDef` reads it too; `normalBrief` keeps a castle's `gate` (`open`, `shut` or `barred`, default `shut`; a small fort's brief keeps it only when not shut, so its place is unchanged); the castle's label says "with four wall towers and a gatehouse" (six at large). New `ROOMS`: `towerwalk`, `lodge`, `winchroom`, `gateplatform` (small); `gate` is small.
+- **0.15.0: a wide nave has two rows of pillars** (the owner, 2026-12-22, asked whether a wide room should get a row of posts or pillars: "Sure"): a nave of up to 96 squares is 6 wide with none and longer; a bigger one is 10 wide, aisle 2, pillar 1, middle 4, pillar 1, aisle 2, and 13, 15 or 17 long so its bays are three squares and its two ends alike. The 8-wide naves are gone. Pews stand in blocks of three rows a bay, in the pillars' own line and one square in; the pillars' rows, both aisles and the middle two squares from door to altar stay open. Not taken, from the review: a nave 12 wide (its map would pass what one painting holds) and the next length up for a rich temple (the length answers to the floor area).
+- **0.15.0: only the temple's nave** (the plan's cut): inns, manors, barns and stables get their posts when their layouts are drawn again.
+
 ## How it works
 - `shellFromBrief(brief)` returns a shell (rooms, walls, openings, no pieces) on a map with three squares of yard round the building (two before 0.5.1); `placeFromBrief(brief)` furnishes it (furnish.mjs), when abandoned takes the lights and the fires' glow away, and since 0.5.1 dresses the yard (yard.md). `normalBrief` fills and checks a brief; `briefProblems(place)` checks the brief's own rules (room shapes, dead ends, the back door, two doors into one square), on top of place.mjs `problems`.
 - The data: `ROOMS` (each purpose's zone, area range, narrowest side, longest shape, floor, window rate, fire width, dead end), `BUILDINGS` (each kind's rooms per size, front strip and back strip, grouped per front room or one run; which rooms have a double front door), `SIZES`, `MEANS`, `CONDITIONS`.
@@ -69,6 +72,10 @@ The **five kinds of 0.8.0**: `BUILDINGS` gives each its rooms by size (`front`/`
 - 0.11.1: a place left for years says so in every label: fires are cold, tables no longer laid, food dried or gone, buckets, troughs and bins empty, chests forced or rusted, straw rotted (`aged`, `stale`). A fouled place's food is spoiled by the same rule (`spoiled`). bc-9 walks every label of every abandoned, crumbling and fallen place, so a new piece whose words forget the years fails there.
 - 0.11.1 (reviews): the same for what lives and what is locked: the dog pens are empty, the keys gone from their hook, tables no longer polished or scrubbed, no coins on a counter, and the doors of a left castle's cells and strongroom are no longer locked (a gate the GM asked for barred stays so).
 
+## How it works, 0.15.0
+- `posts.mjs` `addPosts(floor)` runs after the shell and before the furnishing, on every room that asks (`posts: { aisle, label }`, taken off the room as it is used), so all later furniture stands clear of the pillars. `pillarSquares(long)` says where a row stands, `bayLength(want)` which length a nave takes. A pillar is an ordinary tall piece (`bears: true`) and blocks in a fight.
+- `templePews` lays the blocks; a side's pillars and pews are one `group`, so a pillar may stand in the clear floor before or behind a block. A block, not a row at a time: a middle row by itself can't be walked up to, and one unreachable piece keeps every later piece out of the room (the font went missing).
+
 ## Checks
 - (bc-17) {unit} Nothing alive, polished, scrubbed, locked or left lying of worth in a place left for years; in a kept one the hounds and the locks stay.
 - (bc-9) {unit} No word of a place left for years or ruined contradicts its state: no fire, no fresh food, no laid table, no rotted stone, nothing garbled.
@@ -89,6 +96,7 @@ The **five kinds of 0.8.0**: `BUILDINGS` gives each its rooms by size (`front`/`
 - (br-8) {live} {player} As Test Player in one of those buildings, with real drags: the token walks in by the front door, reaches every room, stops at walls and windows, and goes out by the back door.
 - (br-9) {live} Rhea's look at the first buildings from a brief: each reads as a real house, smithy or shop of its means.
 - (br-10) {unit} An abandoned house, smithy and shop (large, grand, three layouts, a cellar and an upper floor) have no fresh food words in any label, surface or prompt, keep the same pieces as the kept building, and words with no food (the wine cellar, a grindstone) are untouched; an abandoned comfortable shop isn't called well-kept.
+- (sf-1) {unit} Every temple's nave: 6 wide with no pillar, or 10 with two rows a bay of 3 apart; the middle way open, a font by the door, no more than three pew rows together, two fifths of the floor clear.
 
 ## Traps
 - A room's clear floor and room to fight need room: sizes from small hand-drawn maps leave no room for the pieces (see Decisions).

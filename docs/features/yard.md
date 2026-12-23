@@ -1,6 +1,6 @@
 ---
 feature: yard
-files: [scripts/yard.mjs]
+files: [scripts/yard.mjs, scripts/paths.mjs]
 functions: []
 dependsOn: [place, brief, render]
 since: 0.5.1
@@ -28,6 +28,8 @@ The yard: what stands round a building from a brief (by its kind, means and cond
 
 - **0.9.0:** `landTrees` is shared with castle.mjs (a castle's trees stand outside its wall only).
 - **0.9.0, castles part 3, run 5:** a castle's ward is dressed at its edges by castle.mjs `dressWard` (castle.md): kitchen garden, woodpile, stores, cart, hay rick, rail and the rest, from the catalogue's yard kinds and a new `dovecote`. A garden bed is flat and blocks nothing; a fence slows; the rest as their kinds already do (fight.mjs).
+- **0.15.0: every path leads somewhere** (plan S-12): a path goes round a chimney's foot by moving the whole run, never under it, and a way one square wide is worn from the well, then from the privy, to the nearest path. Both are laid after the yard is dressed, so no piece moves. An abandoned or ruined place gets no such way: nobody walks it. Castles and keeps keep their own court's paths.
+
 ## How it works
 - `yardPieces(place, floor, brief)` → `{ pieces, lights }`: each piece is tried at its place and a few others and kept only where it stays on the map, outside the building, off every path, clear of a square and a half before every outside door and of the chimneys and pieces already there; a piece that fits nowhere is left out. A double doorway is measured from its middle. Ids start `yard-`. `dressYard(place)` adds them to the ground floor of a place from a brief (brief.mjs `placeFromBrief`, after the abandoned pass, so an abandoned shop's lanterns get no light).
 - 0.5.2: `yardPieces(place, floor, brief, land)` and `dressYard(place, land)` take Survey Sheet's read (`LAND_SCHEMAS` it knows; same size as the place); `groundOfLand`, `GROUND`, `shrubOfLand`, `seasonOfLand` (snow over a quarter or a snowfield, leaves under 0.3 winter, turning autumn, coming out spring, else summer), `MAX_TREES`, `landProblems` (stop when the building's squares are over a quarter water; warn for water in the yard). The catalogue's `tree` (round, outside) is drawn by render.mjs as leafy clumps, a conifer's star of boughs, or bare branches (`bare`: a broadleaf in winter or snow, or dead).
@@ -43,6 +45,10 @@ Whether a yard is kept comes from `place.lived` before the brief's condition, so
 
 By the front door, 0.8.0: a temple a stone bench, a tower a water barrel; an inn's, manor's and mill's yards are dressed in site.mjs (a hitching rail, flowers, sacks). The main building's yard avoids a watermill's race. A site's yard pieces are left out of any piece's clear floor (a manor parlour's table reaches out through its wall).
 
+## How it works, 0.15.0
+- `paths.mjs`: `walk` finds a way over the squares it is told are clear (shortest, fewest turns); site.mjs `sitePaths` uses it for the doors' paths, `wearSpurs(place)` for the well's and privy's (`spur` on the path's record), round every piece, building and water. Squares on the map's edge cost half a step more, so they are used only where that saves a long way round. The last bit reaches the piece itself, never across a hedge. A way over 30 squares is left out.
+- The painter is told "and a narrow one to the well and the privy"; a picture from an upper floor shows neither those two nor the ways to them.
+
 ## Checks
 - (yd-1) {unit} Every brief (kind, size, means, kept and abandoned, layouts 1 to 4): something by the front door (a house's bench, a shop's lanterns, a smithy's trough; an inn's hitching rail, a manor's flowers, a mill's sacks, a temple's stone bench, a tower's water barrel), a shrub, nothing off the map, in the building or on a path (a fence crosses its path by its gap); two lit lanterns only by a kept shop and one by a kept inn, each with its fixture; an abandoned yard's pieces say so; the prompt lists the yard.
 - (yd-2) {unit} The season: snow on the coldest day, summer on the warmest, spring and autumn by the half of the year, winter between, snow sooner far north; the prompt carries the season's words.
@@ -50,6 +56,7 @@ By the front door, 0.8.0: a temple a stone bench, a tower a water barrel; an inn
 - (yd-5) {unit} A yard on a spot, every kind and size on fields, woods, needled old growth, wet ground and hills, kept and abandoned: the front door's piece still there, trees only where the land has them and named by kind, crowns at most three squares, off the building, the squares before every door and the other pieces, trunks off the paths; the prompt says the land's ground; the spot, ground and season set; the edge planting from the land.
 - (yd-6) {unit} The season from the spot (snow, winter, autumn, spring, summer, a snowfield always snow); a building in water refused, water in the yard warned; winter trees bare; a read of an unknown schema or the wrong size refused; no spot, the 0.5.1 yard unchanged.
 - (yd-4) {live} The shop at night: its two lanterns lit by the clock (hidden by day), their light outside only.
+- (sf-5) {unit} Every path of every yard leads somewhere: none under a chimney or through a piece, a building or the water; in a kept place the well and the privy are reached; none in a place long empty.
 
 ## Traps
 - A yard piece is also checked by place.mjs `problems` (clear floor of every piece, the doors' squares), which the build runs: a tree crown in a trough's clear floor failed it (0.5.2 review). Anything new in the yard keeps off `useZones` of every piece, and yd-5 runs `problems` and `briefProblems` on each build.

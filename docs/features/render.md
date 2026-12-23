@@ -89,6 +89,11 @@ Rock outside a crypt is a bedrock texture with no paths. A ruin's standing walls
 - A window with no `glazing` (a place stored before 0.14.0) is drawn with glass, a roof with no cover as shingles.
 - **Small marks:** a shutter is about a quarter of a square deep: under what a painter can be trusted to recognise. If it is lost, the GM still has the fight read's words (fight.md); the painting check doesn't count shutters.
 
+## How it works, 0.15.0
+- **Stacks on roofs seen from above** (`roofStacks`, roofsheet.mjs, from each roof's record): beside the wall at the eaves for a fire on an outside wall, through the roof for one inside.
+- **Shapes:** a footbridge is boards laid across with a beam along each side (it was a rug's shape); a gate in the water is a thin board on edge between two posts; a side channel has stone along its sides and runs open into the race; silted water is mud, weeds and small pools; a broken-off pillar has a ragged dark core, cracks and chips.
+- The upper floors' ground shows the spillway beside the race. The footbridge, the plank and the gates are not drawn there yet.
+
 ## Checks
 - (ph-1) {unit} The light has one side, the upper left: the sun a little north-west of overhead, that side as the scene's stamp, and a turned roof's lit slope on its west.
 - (ph-2) {unit} A gable's slopes meet at the ridge whichever way it runs.
@@ -105,6 +110,7 @@ Rock outside a crypt is a bedrock texture with no paths. A ruin's standing walls
 - (rn-2) {live} On a GM's page in Foundry the photograph is made beside Foundry's own canvas without breaking it (the map still draws and pans afterwards), and the time it took is reported.
 - (bd-1) {unit} `goodsOf` on a dozen real labels: the goods in the label's order, the state, and how many an emptied rack still holds.
 - (bd-L2) {live} A place built in Foundry on the release: its walls, doors and lights are the same as the model's (counted and compared, none moved by the new roofs, stalls and flights), and the level's picture lines up with them.
+- (sf-3) {unit} A fire has its stack on every floor over it, and on the roof of its part where an upper floor looks down on that: drawn, counted, said and known to the look, once each.
 
 ## Traps
 - `shade` multiplies linear light, so a factor f looks about f^(1/2.2) as bright to the eye: 0.5 is not half as bright but about 0.73, and 3 is about 1.65 times. Work out a ramp of treads or a shaded slope for the eye first, then raise it to 2.2.

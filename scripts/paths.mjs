@@ -54,7 +54,7 @@ const reach = ([x, y], q) => {
     way a square wide from the well, then the privy, to the nearest path, round everything that stands in the yard. One with no clear way within
     SPUR_MOST squares gets none; one a path already passes needs none. Adds them to `place.yard.paths`; in place. */
 export function wearSpurs(place) {
-  const g = place.floors.find(f => f.outside === "yard"), paths = place.yard?.paths; if (!g || !paths?.length) return place;
+  const g = place.floors.find(f => f.outside === "yard"), paths = place.yard?.paths; if (!g || !paths?.length || place.lived === false) return place;   /* (nobody walks to the well of a house left for years) */
   /* whatever stands out there, a barrel by the wall too (its kind is no yard kind) */
   const out = g.pieces.filter(q => !kindOf(q).walk && !g.rooms.some(r => meetsBox(r, q))), S = place.race?.spill, water = [place.race, ...(S ? [...S.runs, ...S.legs] : [])].filter(Boolean);
   const stop = [...g.rooms, ...out, ...water], on = (x, y) => paths.some(p => meets(x, y, p));

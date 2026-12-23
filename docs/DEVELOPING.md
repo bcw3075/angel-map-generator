@@ -33,7 +33,7 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | Feature | Doc | Owns | Checks |
 |---|---|---|---|
 | bench | `docs/features/bench.md` | scripts/bench.mjs, tools/bench/cases.json, tools/bench/waivers.json | 10 |
-| brief | `docs/features/brief.md` | scripts/brief.mjs | 19 |
+| brief | `docs/features/brief.md` | scripts/brief.mjs, scripts/posts.mjs | 20 |
 | castle | `docs/features/castle.md` | scripts/castle.mjs, tools/review/baseline-0.10.0.json, tools/review/baseline-0.11.1.json, tools/review/baseline-before-castles-h.json, tools/review/baseline.mjs, tools/review/baseline-before-castles-a.json, tools/review/baseline-before-castles-b.json, tools/review/baseline-before-castles-c.json, tools/review/baseline-before-castles-e.json, tools/review/shots.mjs, tools/review/baseline-before-castles-f.json, tools/review/sheetshots.mjs, tools/review/baseline-before-castles-g.json | 49 |
 | check | `docs/features/check.md` | scripts/check.mjs | 16 |
 | clock | `docs/features/clock.md` | scripts/clock.mjs, scripts/lighting.mjs | 13 |
@@ -50,16 +50,16 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | mask | `docs/features/mask.md` | scripts/mask.mjs | 14 |
 | module | `docs/features/module.md` | scripts/main.mjs, scripts/ids.mjs, module.json, tools/test/unit.mjs, tools/setup/calendar-off.js | 10 |
 | paint | `docs/features/paint.md` | scripts/paint.mjs | 39 |
-| place | `docs/features/place.md` | scripts/place.mjs, scripts/catalog.mjs | 16 |
+| place | `docs/features/place.md` | scripts/place.mjs, scripts/catalog.mjs | 17 |
 | progress | `docs/features/progress.md` | scripts/progress.mjs | 5 |
-| render | `docs/features/render.md` | scripts/render.mjs, scripts/vendor/three.mjs, tools/review/small.mjs, tools/test/render.mjs, tools/build-three.sh, tools/three-entry.mjs | 15 |
+| render | `docs/features/render.md` | scripts/render.mjs, scripts/vendor/three.mjs, tools/review/small.mjs, tools/test/render.mjs, tools/build-three.sh, tools/three-entry.mjs | 16 |
 | ruin | `docs/features/ruin.md` | scripts/ruin.mjs | 8 |
-| site | `docs/features/site.md` | scripts/site.mjs | 8 |
+| site | `docs/features/site.md` | scripts/site.mjs | 10 |
 | spot | `docs/features/spot.md` | scripts/stand.mjs | 5 |
 | stairs | `docs/features/stairs.md` | scripts/stairs.mjs | 9 |
 | store | `docs/features/store.md` | scripts/store.mjs | 9 |
 | surroundings | `docs/features/surroundings.md` | scripts/surroundings.mjs, tools/critic/real-places.mjs, tools/critic/waits.mjs, tools/critic/fight-guard.mjs, tools/ledger/fight-baseline.json, tools/test/surroundings.mjs, tools/review/geometry.mjs, tools/review/geometry-0.11.1.json, tools/review/pool.mjs | 30 |
 | window | `docs/features/window.md` | scripts/window.mjs, tools/test/window.mjs, tools/test/windowpage.mjs | 14 |
 | writer | `docs/features/writer.md` | scripts/writer.mjs | 10 |
-| yard | `docs/features/yard.md` | scripts/yard.mjs | 6 |
+| yard | `docs/features/yard.md` | scripts/yard.mjs, scripts/paths.mjs | 7 |
 <!-- feature-index:end -->
