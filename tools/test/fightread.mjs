@@ -109,6 +109,12 @@ t("fi-24 a room with no window is named, a silted race is slow ground, a cold fl
   const race = { id: "r", kind: "race", label: "a silted, weedy millrace", x: 12, y: 2, w: 1, h: 6 }; assert.equal(read({ pieces: [race] }, { lived: false }).outside.silted, true); assert.equal(read({ pieces: [race] }).outside.silted, undefined);
   const cold = read({ pieces: [{ id: "b", kind: "brazier", label: "an iron brazier burning with a cold green-blue flame", x: 3, y: 3, w: 0.8, h: 0.8 }] }); assert.equal(cold.of("hall").hazards[0].cold, true); assert.doesNotMatch(cold.line, /fire/);
 });
+t("fi-25 found on places already built: two rooms of one id are both told whole, a pit's hatch with a rope is a way both up and down", () => {
+  const two = [room("store", 2, 2, 6, 6, { label: "the pantry" }), room("store", 8, 2, 3, 6, { label: "the buttery" })], r = read({ rooms: two, walls: two.flatMap(box), openings: [door([4, 8], [5, 8]), door([8, 3], [8, 4])] });
+  assert.deepEqual(r.rooms.map(x => [x.id, x.comesIn]), [["store", "Medium"], ["store-2", "Medium"]]); assert.deepEqual(r.rooms.map(x => x.ways.map(w => w.to).sort()), [["outside", "store-2"], ["store"]]);
+  const p = made(); p.floors[0].pieces = [{ id: "h", kind: "trapdoor", label: "the hatch high overhead in the pit's vault, a knotted rope hanging from it", x: 3, y: 3, w: 0.9, h: 0.9 }]; p.floors.push({ ...p.floors[0], id: "upper", name: "Upper", elev: 10, outside: "below", pieces: [{ id: "t", kind: "trapdoor", label: "the trapdoor over the pit, an iron-bound hatch", x: 3, y: 3, w: 0.9, h: 0.9 }] });
+  const f = fightRead(p), up = f.ground.rooms[0].ways.find(w => w.floor), down = f.upper.rooms[0].ways.find(w => w.floor); assert.deepEqual([up.what, up.up, down.what, down.up, up.stair === down.stair], ["rope and trapdoor", true, "trapdoor and rope", false, true]);
+});
 t("fi-17 the strong places (reviews 78 and 79): every slit in a room, a shut door told behind an open grille, the falls and parapets of a walk, a well in its niche, murder holes from below, a stair's squares not clear, a stair behind its door", () => {
   const of = (kind, more = {}) => { const p = placeFromBrief({ kind, size: "medium", means: "comfortable", seed: 1, condition: "kept", ...more }), r = fightRead(p); return { p, r, rooms: Object.values(r).flatMap(l => l.rooms), text: fightWords(p, r).flatMap(w => w.lines).join("\n") }; };
   const tower = of("tower"), castle = of("castle"), keep = of("keep"), old = of("keep", { size: "small", condition: "abandoned" });

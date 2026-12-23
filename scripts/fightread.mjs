@@ -34,7 +34,7 @@ const lets = o => openNow(o) || o.kind === "portcullis" || !!o.bars;   /* sight 
 const usable = w => !w.locked && !w.down;
 const sameWay = o => (o.pair ? `pair ${o.pair}` : null);
 const at = (L, x, y) => (x < 0 || y < 0 || x >= L.cols || y >= L.rows ? -1 : Math.floor(y) * L.cols + Math.floor(x));
-const idOf = s => s.room?.id ?? (s.ward ? `ward ${s.cells[0]}` : "room");
+const idOf = s => s.id ?? s.room?.id ?? (s.ward ? `ward ${s.cells[0]}` : "room");
 /* a room's name without the words its photograph needed */
 const named = label => String(label ?? "the room").split(/[,:]/)[0].trim();
 const called = f => (f?.name ? `the ${named(f.name).replace(/^the /i, "").toLowerCase()}` : "the next floor");
@@ -77,6 +77,8 @@ function merged(L, S) {
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { const k = y * cols + x; if (x + 1 < cols) look(k, k + 1, 1, x + 1, y); if (y + 1 < rows) look(k, k + cols, 0, y + 1, x); }
   const order = [...new Set(root.map((_, i) => find(i)))], to = root.map((_, i) => order.indexOf(find(i)));
   const spaces = order.map(i => { const mine = L.spaces.filter((_, j) => find(j) === i); return mine.length === 1 ? mine[0] : { ...L.spaces[i], many: mine.map(s => s.room), cells: mine.flatMap(s => s.cells), clear: mine.flatMap(s => s.clear) }; });
+  /* two rooms of one id (a medium castle's pantry and buttery, 0.16.0) are told apart, or one would take the other's place */
+  const ids = new Map(); for (const s of spaces) { if (!s.room) continue; const n = (ids.get(s.room.id) ?? 0) + 1; ids.set(s.room.id, n); if (n > 1) s.id = `${s.room.id}-${n}`; }
   return { ...L, spaces, of: L.of.map(v => (v < 0 ? v : to[v])) };
 }
 /* the box round a space, in squares */
@@ -178,7 +180,7 @@ function readLevel(place, f, floors) {
   const over = p => [...floors].filter(g => (g.elev ?? 0) > (f.elev ?? 0)).sort((a, b) => (a.elev ?? 0) - (b.elev ?? 0)).find(g => hatch(g, p)) ?? null, hatchId = (g, t) => `hatch ${g.id} ${t.id ?? `${t.x} ${t.y}`}`;
 
   /* the ways to another floor: { space, way } */
-  const climbs = [];
+  const climbs = [], rope = p => p.kind === "trapdoor" && !p.entry && /\brope\b/.test(p.label ?? "") && /\boverhead\b/.test(p.label);   /* (a pit's hatch seen from below, a rope down from it) */
   for (const st of place.stairs ?? []) { const up = st.lower === f.id; if (!up && st.upper !== f.id) continue; const p = f.pieces.find(q => q.stair === st.id || q.serves?.includes(st.id)); if (!p) continue;
     const to = floors.find(g => g.id === (up ? st.upper : st.lower)), spiral = !!st.spiral, wide = spiral ? 1 : Math.max(1, Math.round(Math.min(st.w, st.h))), stands = spaceOf(p.x + p.w / 2, p.y + p.h / 2);
     /* where it opens: a spiral by its door, a flight by the square before its foot or its head */
@@ -190,8 +192,8 @@ function readLevel(place, f, floors) {
     if (s == null || (through(s) && stands >= 0)) s = stands;
     climbs.push({ space: s, way: { stair: st.id, to: to?.id ?? null, toName: `${up ? "up" : "down"} to ${called(to)}`, what: spiral ? "spiral stair" : "stair", up, wide, at: [st.x + st.w / 2, st.y + st.h / 2], floor: true, open: !shut, sees: false } }); }
   for (const p of f.pieces) { const c = spaceOf(p.x + p.w / 2, p.y + p.h / 2);
-    if (p.kind === "ladder" && !p.stair) { const g = over(p); if (g) climbs.push({ space: c, way: { stair: hatchId(g, hatch(g, p)), to: g.id, toName: `up to ${called(g)}`, what: "ladder and trapdoor", up: true, wide: 1, at: [p.x + p.w / 2, p.y + p.h / 2], floor: true, open: false, sees: false } }); }
-    if (p.kind === "trapdoor" && !p.entry) { const g = lower(p); if (g?.pieces.some(q => q.kind === "ladder" && near(p, q))) climbs.push({ space: c, way: { stair: hatchId(f, p), to: g.id, toName: `down to ${called(g)}`, what: "trapdoor and ladder", up: false, wide: 1, at: [p.x + p.w / 2, p.y + p.h / 2], floor: true, open: opensDown(p), sees: false } }); } }
+    if ((p.kind === "ladder" && !p.stair) || rope(p)) { const g = over(p); if (g) climbs.push({ space: c, way: { stair: hatchId(g, hatch(g, p)), to: g.id, toName: `up to ${called(g)}`, what: rope(p) ? "rope and trapdoor" : "ladder and trapdoor", up: true, wide: 1, at: [p.x + p.w / 2, p.y + p.h / 2], floor: true, open: false, sees: false } }); }
+    if (p.kind === "trapdoor" && !p.entry && !rope(p)) { const g = lower(p), by = g?.pieces.find(q => (q.kind === "ladder" || rope(q)) && near(p, q)); if (by) climbs.push({ space: c, way: { stair: hatchId(f, p), to: g.id, toName: `down to ${called(g)}`, what: rope(by) ? "trapdoor and rope" : "trapdoor and ladder", up: false, wide: 1, at: [p.x + p.w / 2, p.y + p.h / 2], floor: true, open: opensDown(p), sees: false } }); } }
 
   /* from a space, each way with the passages in the wall walked through to what lies past them */
   const from = i => { const out = [];
@@ -275,7 +277,7 @@ const usual = a => { const n = new Map(); for (const x of a) n.set(x, (n.get(x) 
 /* a label's first words, without what the photograph needed said */
 const NAMED = { race: "the millrace", spillway: "the mill's side channel", portcullis: "the portcullis", yett: "the yett" }, MANY = { bench: "benches", shelves: "sets of shelves", bellpost: "bells", alarmbell: "bells", ossuary: "ossuaries", hay: "heaps of hay", statue: "statues or stands", privy: "privies" };
 const short = h => NAMED[h.piece ?? h.kind] ?? (s => s.match(/^.{9,}?(?=,|:| with | hung from | on an? | over | burning)/)?.[0] ?? s)(String(h.what).replace(/\b(collapsed|rotted), (?=rotted|broken|leaning)/, "$1 and ")).trim(), several = (n, kind) => `${n} ${MANY[kind] ?? `${kind}s`}`;
-const wayWords = (w, into, k = 1) => `${w.locked ? "locked " : ""}${w.down ? "lowered " : ""}${w.what === "gate" && !w.open ? "shut " : ""}${w.what}${k > 1 ? (w.what === "breach" ? "es" : "s") : ""}${w.also ? ` and ${w.also}` : ""}${w.what === "spiral stair" && !w.open ? " behind a door" : ""} ${w.floor ? w.toName : w.to === "outside" ? "to the outside" : `${into} ${w.toName}`}${w.wide > 1 ? ` (${w.wide} squares wide)` : ""}${w.via ? " by a passage in the wall" : ""}${w.hole ? " (a murder hole over it)" : ""}`;
+const wayWords = (w, into, k = 1) => `${w.locked ? "locked " : ""}${w.down ? "lowered " : ""}${w.what === "gate" && !w.open ? "shut " : ""}${w.what}${k > 1 ? (w.what === "breach" ? "es" : "s") : ""}${w.also ? ` and ${w.also}` : ""}${w.what === "spiral stair" && !w.open ? " behind a door" : ""} ${w.floor ? w.toName : w.to === "outside" ? "to the outside" : `${into} ${w.toName}`}${w.wide > 1 ? ` (${w.wide} squares wide${["double door", "gate"].includes(w.what) && !w.open ? ", two leaves" : ""})` : ""}${w.via ? " by a passage in the wall" : ""}${w.hole ? " (a murder hole over it)" : ""}`;
 const waysWords = (ways, into = "to") => { const by = new Map(); for (const w of ways) { const s = wayWords(w, into); if (!by.has(s)) by.set(s, []); by.get(s).push(w); } return list([...by].map(([s, v]) => (v.length > 1 ? `${v.length} ${wayWords(v[0], into, v.length)}` : s))); };
 const lightWords = l => `${l.day.word === "bright" ? "" : `by day ${l.day.word}, `}${l.evening.word === l.night.word ? `by night ${l.night.word}` : `in the evening ${l.evening.word}, in the dead of night ${l.night.word}`}`;
 function extras(x) {

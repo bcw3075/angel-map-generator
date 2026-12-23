@@ -41,7 +41,7 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | describe | `docs/features/describe.md` | scripts/describe.mjs | 7 |
 | doors | `docs/features/doors.md` | scripts/doors.mjs | 3 |
 | draft | `docs/features/draft.md` | scripts/vote.mjs | 29 |
-| fight | `docs/features/fight.md` | scripts/fight.mjs, scripts/fightgrid.mjs, scripts/fightread.mjs, tools/test/fightread.mjs | 26 |
+| fight | `docs/features/fight.md` | scripts/fight.mjs, scripts/fightgrid.mjs, scripts/fightread.mjs, tools/test/fightread.mjs | 27 |
 | floors | `docs/features/floors.md` | scripts/floors.mjs | 9 |
 | frame | `docs/features/frame.md` | scripts/frame.mjs, scripts/roofsheet.mjs | 10 |
 | furnish | `docs/features/furnish.md` | scripts/furnish.mjs | 6 |
