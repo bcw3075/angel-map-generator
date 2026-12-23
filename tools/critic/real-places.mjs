@@ -150,11 +150,12 @@ export function solidWalls(place, P = {}) {
 /* ---------- C46, C47: windows and roofs carry their records ---------- */
 /* what the table gives a part, asked by class and means and never read off the place's own `materials` */
 const tableOf = (place, p) => materialsOf(place.brief ?? {}, { cls: p.cls, hotWork: p.floors.some(({ rooms }) => rooms.some(r => r.hotWork)) });
-/** Every window says what is in it, and says what the table gives it (a labelled window seat of a keep too). */
+/** Every window says what is in it, and says what the table gives it (a labelled window seat of a keep too); one said shut for
+    good, as over a mill's wheel, has shutters whatever the table gives. */
 export function glazed(place) {
   const n = new Map(), wrong = new Map(), means = place.brief?.means, add = (m, k) => m.set(k, (m.get(k) ?? 0) + 1);
   for (const f of place.floors) for (const o of f.openings) { if (o.kind !== "window") continue; const b = o.bld ?? ""; if (!o.glazing) { add(n, b); continue; }
-    const r = litRoom(f, o), want = o.slit ? "slit" : r && means ? glazingOf(classOf(place, f, r), means, r) ?? "shutters" : null; if (want && o.glazing !== want) add(wrong, `${b}|${o.glazing}|${want}`); }
+    const r = litRoom(f, o), want = o.slit ? "slit" : /shutters closed/.test(o.label ?? "") ? "shutters" : r && means ? glazingOf(classOf(place, f, r), means, r) ?? "shutters" : null; if (want && o.glazing !== want) add(wrong, `${b}|${o.glazing}|${want}`); }
   return [...[...n].map(([b, k]) => ({ value: k, keys: [], said: `${b || partName(place)}: ${k} windows don't say what is in them` })),
     ...[...wrong].map(([w, k]) => { const [b, has, want] = w.split("|"); return { value: k, keys: [], said: `${b || partName(place)}: ${k} windows are "${has}" where the table gives "${want}"` }; })];
 }

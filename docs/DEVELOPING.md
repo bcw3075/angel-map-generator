@@ -38,7 +38,7 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | check | `docs/features/check.md` | scripts/check.mjs | 16 |
 | clock | `docs/features/clock.md` | scripts/clock.mjs, scripts/lighting.mjs | 13 |
 | crypt | `docs/features/crypt.md` | scripts/crypt.mjs | 10 |
-| describe | `docs/features/describe.md` | scripts/describe.mjs | 6 |
+| describe | `docs/features/describe.md` | scripts/describe.mjs | 7 |
 | doors | `docs/features/doors.md` | scripts/doors.mjs | 3 |
 | draft | `docs/features/draft.md` | scripts/vote.mjs | 29 |
 | fight | `docs/features/fight.md` | scripts/fight.mjs | 10 |
@@ -49,17 +49,17 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | lived | `docs/features/lived.md` | scripts/lived.mjs | 7 |
 | mask | `docs/features/mask.md` | scripts/mask.mjs | 14 |
 | module | `docs/features/module.md` | scripts/main.mjs, scripts/ids.mjs, module.json, tools/test/unit.mjs, tools/setup/calendar-off.js | 10 |
-| paint | `docs/features/paint.md` | scripts/paint.mjs | 37 |
+| paint | `docs/features/paint.md` | scripts/paint.mjs | 39 |
 | place | `docs/features/place.md` | scripts/place.mjs, scripts/catalog.mjs | 16 |
-| progress | `docs/features/progress.md` | scripts/progress.mjs | 4 |
+| progress | `docs/features/progress.md` | scripts/progress.mjs | 5 |
 | render | `docs/features/render.md` | scripts/render.mjs, scripts/vendor/three.mjs, tools/review/small.mjs, tools/test/render.mjs, tools/build-three.sh, tools/three-entry.mjs | 15 |
 | ruin | `docs/features/ruin.md` | scripts/ruin.mjs | 8 |
 | site | `docs/features/site.md` | scripts/site.mjs | 8 |
-| spot | `docs/features/spot.md` | scripts/stand.mjs | 4 |
+| spot | `docs/features/spot.md` | scripts/stand.mjs | 5 |
 | stairs | `docs/features/stairs.md` | scripts/stairs.mjs | 9 |
 | store | `docs/features/store.md` | scripts/store.mjs | 9 |
-| surroundings | `docs/features/surroundings.md` | scripts/surroundings.mjs, tools/critic/real-places.mjs, tools/critic/waits.mjs, tools/critic/fight-guard.mjs, tools/ledger/fight-baseline.json, tools/test/surroundings.mjs, tools/review/geometry.mjs, tools/review/geometry-0.11.1.json, tools/review/pool.mjs | 23 |
-| window | `docs/features/window.md` | scripts/window.mjs, tools/test/window.mjs, tools/test/windowpage.mjs | 13 |
+| surroundings | `docs/features/surroundings.md` | scripts/surroundings.mjs, tools/critic/real-places.mjs, tools/critic/waits.mjs, tools/critic/fight-guard.mjs, tools/ledger/fight-baseline.json, tools/test/surroundings.mjs, tools/review/geometry.mjs, tools/review/geometry-0.11.1.json, tools/review/pool.mjs | 30 |
+| window | `docs/features/window.md` | scripts/window.mjs, tools/test/window.mjs, tools/test/windowpage.mjs | 14 |
 | writer | `docs/features/writer.md` | scripts/writer.mjs | 10 |
 | yard | `docs/features/yard.md` | scripts/yard.mjs | 6 |
 <!-- feature-index:end -->

@@ -83,7 +83,7 @@ A **parapet** (a tower's roof, floors.md) is 3.5 ft in `WALL_H`, so `foundryWall
 
 ## How it works, 0.14.0
 - **The window words come from each window's `glazing`** (`PANES`; `PANES_SHORT` where a keep's prompt is long; `PANES_OLD` for a place left for years): one sentence for each kind the floor has. A ruin's are holes, a place stored before says glass, as it was painted.
-- **The wall words come from `materials.walls`**: one sentence when a site is all of one, else each stone or timber part named; an upper floor says only the frame. The words against a painted footing say the stonework is no wider than the wall.
+- **The wall words come from each part's `materials`** (its `walls`): one sentence when a site is all of one, else each stone or timber part named; an upper floor says only the frame. The words against a painted footing say the stonework is no wider than the wall.
 - **What the roofs are covered with is said once** when all are alike (`coverSaid`, roofsheet.mjs `COVER`), and not again on each roof. A country's or a settlement's name is never in a prompt, only the material.
 - `agedRoofs(place)`: a dwelling left for years has old roof and window words. `raceBelow(place, floor)`: a watermill's race as seen from an upper floor.
 - **`lightStrength(floor)`**: Foundry adds the colours of lights that overlap, and two braziers a few squares apart bleached a pale crypt floor. Lights whose bright parts overlap in one room share the strength of one, by how far they overlap; one alone keeps its own.
