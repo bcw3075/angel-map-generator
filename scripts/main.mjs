@@ -159,7 +159,7 @@ async function buildDialog() {
   const end = local(what, `Building the 3D model and its photograph, then uploading it${run ? ` (painting: ${run})` : ""}`);
   let r; try { r = await buildPlace(place, { paint, size, fresh, practice, draft }); end(); } catch (e) { end(e); throw e; }
   if (r.paintError) ui.notifications.warn(`"${r.name}" is built, but its painting couldn't be asked: ${r.paintError} The scene shows its photographs; nothing was painted.`, { permanent: true });   /* 0.11.1 (bug check 8) */
-  ui.notifications.info(`Built "${r.name}": ${r.floors.length > 1 ? `${r.floors.length} floors, ${r.regions} ${r.regions === 1 ? "flight" : "flights"} of stairs, ` : ""}${r.walls} walls (${r.furniture?.walls ?? 0} of them round furniture), ${r.lights} lights${r.furniture?.slowSquares ? `, ${r.furniture.slowSquares} squares of furniture to climb over` : ""}.${paint && !r.paintError ? " The painting is on its way: the panel at the top shows each step until it is done." : ""}`);
+  ui.notifications.info(`Built "${r.name}": ${r.floors.length > 1 ? `${r.floors.length} floors, ${r.regions} ${r.regions === 1 ? "flight" : "flights"} of stairs, ` : ""}${r.walls} walls (${r.furniture?.walls ?? 0} of them round furniture), ${r.lights} lights${r.furniture?.slowSquares ? `, ${r.furniture.slowSquares} squares of slow ground` : ""}.${paint && !r.paintError ? " The painting is on its way: the panel at the top shows each step until it is done." : ""}`);
 }
 
 Hooks.on("updateScene", (scene, changed) => {

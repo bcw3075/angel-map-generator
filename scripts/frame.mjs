@@ -648,7 +648,6 @@ export function draftFacts(place, floor, opts = {}) {
   const bld = opts.frame?.bld ?? (typeof opts.flight === "string" ? place?.stairs?.find(s => s.id === opts.flight) : opts.flight)?.bld, B = bld != null ? place?.buildings?.find(b => b.id === bld) : null;
   return { ...pictureFacts(place, floor, opts), kind: kindShort(B ? { ...place, kind: B.kind ?? place.kind } : { ...place, kind: place?.kind ?? "building" }), means: meansOf(place), condition: conditionOf(place) };
 }
-const DRAFT_COVERS = new Set(["thatch", "reed", "tile", "sod", "slabs", "slate", "board", "earth"]);
 /* what the picture shows, in the trainer's words */
 function pictureFacts(place, floor, { part = null, flight = null, frame = null } = {}) {
   const fl = typeof floor === "string" ? place?.floors?.find(f => f.id === floor) : floor;
@@ -661,9 +660,7 @@ function pictureFacts(place, floor, { part = null, flight = null, frame = null }
     if (place?.castle && F?.bld == null) return { setting: "yard", stairs: true };   /* a castle's stone steps up the curtain's inner face, in the open ward */
     return { setting: "indoor", stairs: true, ...(low ? known(low, roomsOf(low, F?.bld), F?.bld != null ? { bld: F.bld } : null) : {}) };
   }
-  if (part === "roofsheet") return { setting: "roof" };
-  /* 0.15.0: a roof's covering by name, where its record says one the trainer has a word for (it paints a plain "roof" as shingles) */
-  if (frame?.roof) { const c = place?.castle ? null : fl?.roofs?.find(r => r.bld === frame.bld && r.cover)?.cover; return { setting: DRAFT_COVERS.has(c) ? `roof-${c}` : "roof" }; }
+  if (part === "roofsheet" || frame?.roof) return { setting: "roof" };
   if (under(fl)) return { setting: "under", walls: "stone", floor: "stone" };
   if (part === "surround" || (place?.castle && !frame)) return { setting: "yard" };
   const rooms = roomsOf(fl, frame?.bld);

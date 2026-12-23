@@ -2,7 +2,7 @@
 
 Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow is in README.md.
 
-626 findings, 62 rules (37 checked by the critic, 13 by a unit test, 12 by eye), 0 exceptions.
+630 findings, 62 rules (37 checked by the critic, 13 by a unit test, 12 by eye), 0 exceptions.
 
 ## Kinds of mistake
 
@@ -12,10 +12,10 @@ Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow
 | K2 | 41 | Light and warmth: every room people use has a window where it has outside wall, a light at night, and a fire where its rank expects one; windows never touch, sit along a flight, or all share one wall. |
 | K3 | 40 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
 | K4 | 15 | Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts. |
-| K5 | 72 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
+| K5 | 73 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
 | K6 | 13 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
 | K7 | 65 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
-| K8 | 89 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
+| K8 | 92 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
 | K9 | 23 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
 | K10 | 185 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
 | K11 | 35 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
@@ -318,3 +318,5 @@ Per case its latest line and the one before it, so a change shows (tools/ledger/
 - R68-1 (K5, accepted): The path down a house's chimney side touches the stack's foot.
 - R68-2 (K10, accepted): From upstairs a path ends at a wall whose door isn't on that floor.
 - R68-4 (K7, deferred): A ruined temple's sanctuary shows no altar.
+- R70-3 (K5, accepted): A guard tower's worn way to the privy behind it runs most of the way round the tower, 23 to 27 squares.
+- R70-4 (K8, accepted): The whole-map words of a large mill left to rot pass 8,000 characters (8,207 at most).

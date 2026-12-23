@@ -161,7 +161,7 @@ export function furnitureWalls(floor, { px, ox, oy, S, scope, gen, visioner = "p
     or null when nothing slows. `levels`/`elevation` are the floor's (a building of one floor passes none). */
 export function slowRegion(floor, { px, ox, oy, scope, gen, cols, rows, levels = null, elevation = null }) {
   const rects = slowRects(floor, { cols, rows }); if (!rects.length) return null;
-  const name = "Furniture: difficult terrain";
+  const name = "Difficult terrain";
   return { name, color: "#8a6a44", visibility: 0, ...(levels ? { levels } : {}), ...(elevation ? { elevation } : {}),
     shapes: rects.map(r => ({ type: "rectangle", x: Math.round(ox + r.x * px), y: Math.round(oy + r.y * px), width: r.w * px, height: r.h * px, rotation: 0, hole: false })),
     behaviors: [{ name, type: "modifyMovementCost", system: { difficulties: { walk: 2, travel: 2, fly: 1, swim: 1, burrow: 1, deploy: 1 } } }],
