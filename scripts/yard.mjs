@@ -280,8 +280,8 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
     if (main && !pieces.some(q => q.id === "yard-woodpile")) {
       const d = backs.find(x => /kitchen/.test(x.o.label ?? "")) ?? backs[0] ?? front, spots = [];
       for (const r of ranges) {
-        for (const x of [r.x - 1.02, r.x + r.w + 0.12]) for (let k = 0.3; k + 2 <= r.h - 0.3; k += 0.5) spots.push({ x, y: r.y + k, w: 0.9, h: 2 });
-        for (const y of r === main ? [r.y - 1.02] : [r.y - 1.02, r.y + r.h + 0.12]) for (let k = 0.3; k + 2 <= r.w - 0.3; k += 0.5) spots.push({ x: r.x + k, y, w: 2, h: 0.9 });
+        for (const x of [r.x - 1, r.x + r.w + 0.1]) for (let k = 0.3; k + 2 <= r.h - 0.3; k += 0.5) spots.push({ x, y: r.y + k, w: 0.9, h: 2 });
+        for (const y of r === main ? [r.y - 1] : [r.y - 1, r.y + r.h + 0.1]) for (let k = 0.3; k + 2 <= r.w - 0.3; k += 0.5) spots.push({ x: r.x + k, y, w: 2, h: 0.9 });
       }
       const far = q => Math.hypot(q.x + q.w / 2 - d.sq.x - 0.5, q.y + q.h / 2 - d.sq.y - 0.5); let got = null;
       for (const at of spots.filter(at => !wins.some(w => overlap(at, w, 0.1)) && alongWall(at)).sort((p, q) => far(p) - far(q))) { got = putClear({ ...pile, ...at }); if (got) break; }

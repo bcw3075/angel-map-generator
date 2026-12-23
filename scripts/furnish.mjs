@@ -2506,8 +2506,9 @@ export function furnish(shell, { seed = 1 } = {}) {
   /* 0.8.3 (Fable review 10: twelve beds and one table for four): furnished once to count the household's beds, then again with the main
      room's table for that many when it is more than four */
   let { place, missed, skipped } = all(4, 4);
-  const n = sleepersOf(place);
-  const living = place.floors.some(f => f.rooms.some(r => kitOf(r) === PURPOSES.living)), parlour = place.floors.some(f => f.rooms.some(r => kitOf(r) === PURPOSES.parlour))
+  /* (0.18.0: a home's main room, a houseplace, is where the whole household eats: a double bed counts its two) */
+  const home = place.floors.some(f => f.rooms.some(r => kitOf(r) === PURPOSES.houseplace)), n = sleepersOf(place, { doubles: home });
+  const living = home || place.floors.some(f => f.rooms.some(r => kitOf(r) === PURPOSES.living)), parlour = place.floors.some(f => f.rooms.some(r => kitOf(r) === PURPOSES.parlour))
     && !place.floors.some(f => f.rooms.some(r => ["dining", "greathall", "taproom"].some(k => PURPOSES[k] && kitOf(r) === PURPOSES[k])));   /* a manor dines in its dining room or great hall */
   if (n > 4 && (living || parlour)) ({ place, missed, skipped } = all(living ? n : 4, living ? 4 : n));
   /* Fable review 9 (a humble manor's master bedchamber with a curtained four-poster, carved chairs and chests, a polished coach): a manor of

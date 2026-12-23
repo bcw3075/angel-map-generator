@@ -236,7 +236,7 @@ export function siteShell(brief, { buildOne, words, ruin = false }) {
       const L = levels[f.id] ??= { id: f.id, name: f.name, elev: f.elev, height: f.height ?? 10, outside: f.outside, rooms: [], walls: [], openings: [], pieces: [], lights: [], roofs: [] };
       L.rooms.push(...f.rooms); L.walls.push(...f.walls); L.openings.push(...f.openings); L.pieces.push(...f.pieces); L.lights.push(...f.lights); L.roofs.push(...(f.roofs ?? []));
     }
-    const kindWords = part.kind ? (part.kind === "house" && brief.kind === "farm" ? FARMHOUSE[brief.means] : part.name ? `${b.kind.replace(/ ?village house| ?town house/, "")} ${part.name}`.trim() : b.kind) : OUTBUILDINGS[part.out].words[brief.means];
+    const kindWords = part.kind ? (part.kind === "house" && brief.kind === "farm" ? FARMHOUSE[brief.means] : part.name ? `${b.kind.replace(/ ?(village|town|country) house/, "")} ${part.name}`.trim() : b.kind) : OUTBUILDINGS[part.out].words[brief.means];
     buildings.push({ id: part.id, kind: kindWords, box: { x: at[part.id].x, y: at[part.id].y, w: bx.w, h: bx.h }, floors: b.floors.map(f => f.id), cls: b.cls ?? OUTBUILDINGS[part.out].cls, main: i === 0 || (brief.kind === "mill" && part.kind === "house"), ...(moved.ranges ? { ranges: moved.ranges } : {}) });   /* Fable review 4: the miller's house has its own yard (firewood, bench) */
   }
   /* 3. a building with no floor at a level shows there as its roof, a storey (or two) below */

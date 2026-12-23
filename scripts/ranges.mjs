@@ -133,7 +133,7 @@ export function stackPieces(plan, ids, X0, Y0) {
   for (const r of [S.a, S.b]) {
     const west = r.x < S.x, cook = r.purpose === "kitchen", len = cook ? 2.2 : 2, deep = 0.8;
     out.push({ id: `${ids.get(r)}-hearth`, kind: "hearth", label: cook ? "a wide cooking hearth with a pot on its hook" : r.purpose === "parlour" ? "a stone fireplace with a log fire burning" : "a broad stone fireplace with a log fire burning", x: r3(west ? x - 0.5 - deep : x + 0.5), y: r3(cy - len / 2), w: deep, h: len, z: 4, color: "#7d776e",
-      face: west ? "w" : "e", glow: "#ff8a20", keep: true, stack: "house-stack", _light: { kind: "hearth", bright: 20, dim: 40, color: "#ff8a20", at: "mouth" } });
+      face: west ? "w" : "e", glow: "#ff8a20", keep: true, stack: "house-stack" });
   }
   return out;
 }
@@ -150,8 +150,10 @@ export function homeFloors(shell, brief, plan, { reserved, rand, X0, Y0 }) {
     const avoid = new Set([...under, ...flights.flatMap(g => g.squares.map(p => p.join(",")))]);
     const windows = upperWindows(rooms, brief.means, reserved, openings, avoid);
     /* the flights take the stair's outside walls, all but the squares at their feet and heads: a small window over one of those lights the stair */
-    const S = rooms.find(r => /-(?:landing|stair)$/.test(r.id)), lit = S && windows.some(o => o.a[1] === o.b[1] && (o.a[1] === S.y || o.a[1] === m.y + m.h) && o.a[0] >= S.x && o.b[0] <= S.x + S.w);
-    if (S && !lit) for (const [l, y] of [[m.y, m.y], [m.y + m.h, m.y + m.h - 1]].filter(([l]) => l === S.y || l === S.y + S.h)) { const x = [S.x, S.x + S.w - 1].find(x => !avoid.has(`${x},${y}`) && !avoid.has(`${x},${l === m.y ? y - 1 : y + 1}`) && !windows.some(o => o.a[1] === l && o.b[1] === l && o.a[0] <= x + 1 && o.b[0] >= x)); if (x !== undefined) { windows.push({ kind: "window", a: [x, l], b: [x + 1, l] }); break; } }
+    const S = rooms.find(r => /-(?:landing|stair)$/.test(r.id)), lit = S && windows.some(o => o.a[1] === o.b[1] && [S.y, S.y + S.h].includes(o.a[1]) && [m.y, m.y + m.h].includes(o.a[1]) && o.a[0] >= S.x && o.b[0] <= S.x + S.w);
+    /* (or, where every one of those is taken, a stair window over the flight going down) */
+    const over = flights.slice(0, 1).flatMap(g => g.squares.map(p => p[0])).sort((p, q) => p - q);
+    if (S && !lit) for (const [l, y] of [[m.y, m.y], [m.y + m.h, m.y + m.h - 1]].filter(([l]) => l === S.y || l === S.y + S.h)) { const out = l === m.y ? y - 1 : y + 1, x = [...[S.x, S.x + S.w - 1].filter(x => !avoid.has(`${x},${y}`)), ...over].find(x => x >= S.x && x < S.x + S.w && !avoid.has(`${x},${out}`) && !windows.some(o => o.a[1] === l && o.b[1] === l && o.a[0] <= x + 1 && o.b[0] >= x)); if (x !== undefined) { windows.push({ kind: "window", a: [x, l], b: [x + 1, l] }); break; } }
     return { id, name, elev: ELEV[id], height: 10, outside: "below", rooms, walls: wallsOf(rooms), openings: [...openings, ...windows], pieces: [], lights: [], roofs };
   };
   const door = (o, l, t, a, b) => ({ kind: "door", ...(o === "h" ? { a: [t, l], b: [t + 1, l] } : { a: [l, t], b: [l, t + 1] }), label: `the door between ${a} and ${b}` });
@@ -186,7 +188,13 @@ export function homeFloors(shell, brief, plan, { reserved, rand, X0, Y0 }) {
     rooms.push(b);
     if (thru) { const c = R("chamber-c", "bedroom", top ? null : large ? null : "guestroom", top ? "the end chamber" : large ? "the young couple's chamber" : "the guest chamber", cols(plan.bay + split, rest - split)); if (top) { c.kit = "dryloft"; c.purpose = "store"; c.zone = "service"; c.label = "the drying loft"; } rooms.push(c);
       ops.push(door("v", vx(plan.bay + split), m.y + (rand() < 0.5 ? 1 : m.h - 2), b.label, c.label)); }
-    return floor(id, FLOOR_NAMES[id], rooms, ops, roofsOf(below), [f, ...(f2 ? [f2] : [])].filter(g => !(top && g === f)));
+    const made = floor(id, FLOOR_NAMES[id], rooms, ops, roofsOf(below), [f, ...(f2 ? [f2] : [])].filter(g => !(top && g === f)));
+    /* one chamber has a fire of its own, on the great stack that rises past it: never a poor house's, never the garret's */
+    const S = plan.stack; if (!top && S && brief.means !== "humble" && X0 + S.x === (a.x < kb ? a.x + a.w : a.x)) { const west = a.x < kb, x = X0 + S.x;
+      made.pieces.push({ id: "upper-flue-fire", kind: "hearth", label: "a small fireplace in the wall, a few coals in its grate", x: Math.round((west ? x - 1.1 : x + 0.5) * 1000) / 1000, y: Math.round((Y0 + S.y - 0.6) * 1000) / 1000, w: 0.6, h: 1.2, z: 3.5, color: "#7d776e",
+        face: west ? "w" : "e", glow: "#ff8a20", keep: true, stack: "house-stack" });
+      made.lights.push({ kind: "hearth", fixture: "upper-flue-fire", x: west ? x - 1.3 : x + 1.3, y: Y0 + S.y, bright: 5, dim: 15, color: "#ff8a20" }); }
+    return made;
   };
   const u = lay("upper", 1), s1 = name(f, "stair-upper", "ground", "upper"); ground.pieces.push(s1[0]); u.pieces.push(s1[1]); clearWindows(ground, f); shell.floors.push(u);
   shell.stairs.push({ id: "stair-upper", lower: "ground", upper: "upper", ...boxOf(f) });

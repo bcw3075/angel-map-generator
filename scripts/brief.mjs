@@ -345,7 +345,7 @@ export function normalBrief(b = {}) {
   Object.assign(out, surroundingsOf(b, out));
   /* 0.18.0: a home's floors, by its household unless a number was picked: { upper, loft, floorsBy }. A brief already read once keeps who chose. */
   if (HOMES.has(out.kind)) {
-    const own = b.floorsBy === "household" || !["0", "1", "2"].includes(String(b.upper ?? ""));
+    const own = b.floorsBy === "household" || b.upper == null || String(b.upper).trim() === "" || !Number.isFinite(Number(b.upper));
     if (own) Object.assign(out, floorsFor(out));
     out.floorsBy = own ? "household" : "gm";
     if (CONDITIONS[out.condition].ruin) Object.assign(out, { upper: 0, loft: false });
@@ -355,8 +355,10 @@ export function normalBrief(b = {}) {
 }
 /** The kinds whose floors go by the household: a house, and a farm (its farmhouse). */
 export const HOMES = new Set(["house", "farm"]);
+/** What a house is called where it stands: a village house, a town house, or a country house out on its own. */
+const houseWords = (w, brief) => w.replace(/(village|town) house$/, `${{ alone: "country", village: "village" }[brief.settlement] ?? "town"} house`);
 /** A kind's words for a brief: a mill says water or wind. */
-export const kindWordsOf = brief => { const w = (CASTLE_WORDS[brief.size] && kindDef(brief.kind).castle ? CASTLE_WORDS[brief.size] : kindDef(brief.kind).keep && brief.size === "medium" ? GREAT_WORDS : kindDef(brief.kind).words)[brief.means]; return brief.power ? w.replace(/mill$/, brief.power === "wind" ? "windmill" : "watermill") : w; };
+export const kindWordsOf = brief => { const w0 = (CASTLE_WORDS[brief.size] && kindDef(brief.kind).castle ? CASTLE_WORDS[brief.size] : kindDef(brief.kind).keep && brief.size === "medium" ? GREAT_WORDS : kindDef(brief.kind).words)[brief.means]; const w = brief.kind === "house" && brief.settlement ? houseWords(w0, brief) : w0; return brief.power ? w.replace(/mill$/, brief.power === "wind" ? "windmill" : "watermill") : w; };
 
 /* ---------- 1. the rooms' sizes and the strips ---------- */
 /** The room list of a brief, each with its purpose, zone, label, wanted area and strip. */
