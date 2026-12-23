@@ -21,6 +21,7 @@ The build window: what it asks for each kind of building, how it says it, what i
 - **One window at a time:** pressing the tool again brings the open one to the front.
 - **0.14.0: "The country round it"** sits under the settlement, with what each country gives in a few words. A castle, a keep and a crypt with no house over it aren't asked: nothing of theirs answers to it. With a spot picked under Place it is greyed and says "Read from the spot when you press Build."
 - **0.14.0: headings are 16 px**, one size in all our modules' windows.
+- **0.18.0: "Household"** shows for a house and a farm that aren't ruins: a small family or a large one, with who gets a bed in the line under it. "By the household" is the first choice under Floors and says what that is ("a sleeping loft"); picking a number the household wouldn't build is kept, with one line saying what would be usual.
 
 ## How it works
 - `askBuild(last, { fixed, faiths, sheet })` opens a DialogV2 on `last` and gives back the form's values with `kept` (every pick, hidden ones too), or null. main.mjs `buildDialog` does the rest.
@@ -48,6 +49,7 @@ The build window: what it asks for each kind of building, how it says it, what i
 - (wn-12) {live} Dragged, closed and opened again it is where it was left; opened where another window's corner is, it stands a title bar down and right of it; the tool pressed twice gives one window; Enter in the layout number, or as it opens, builds nothing.
 - (wn-13) {live} "Place" with a spot to click: the hint, the click, and the brief's spot; with no overland sheet open, the hint says so.
 - (wn-14) {live} With real clicks: the country shows for a house and not for a castle or a keep; picked, it is on the scene's brief; with a spot to click it is greyed and says why.
+- (wn-15) {unit} The household shows for a house and a farm, not for a ruin or another kind; its line says who gets a bed; "By the household" says its floors, and a picked number that is unusual gets one line.
 
 ## Traps
 - DialogV2 takes a textarea's `placeholder` and `maxlength` out of its content, and may call `render` twice: `wire` puts them back and runs once.

@@ -43,7 +43,7 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | draft | `docs/features/draft.md` | scripts/vote.mjs | 29 |
 | fight | `docs/features/fight.md` | scripts/fight.mjs, scripts/fightgrid.mjs, scripts/fightread.mjs, tools/test/fightread.mjs | 27 |
 | floors | `docs/features/floors.md` | scripts/floors.mjs | 9 |
-| frame | `docs/features/frame.md` | scripts/frame.mjs, scripts/roofsheet.mjs | 10 |
+| frame | `docs/features/frame.md` | scripts/frame.mjs, scripts/roofsheet.mjs | 11 |
 | furnish | `docs/features/furnish.md` | scripts/furnish.mjs | 6 |
 | keep | `docs/features/keep.md` | scripts/keep.mjs, scripts/greattower.mjs | 74 |
 | lived | `docs/features/lived.md` | scripts/lived.mjs | 7 |
@@ -52,6 +52,7 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | paint | `docs/features/paint.md` | scripts/paint.mjs | 39 |
 | place | `docs/features/place.md` | scripts/place.mjs, scripts/catalog.mjs | 17 |
 | progress | `docs/features/progress.md` | scripts/progress.mjs | 5 |
+| ranges | `docs/features/ranges.md` | scripts/ranges.mjs | 5 |
 | render | `docs/features/render.md` | scripts/render.mjs, scripts/vendor/three.mjs, tools/review/small.mjs, tools/test/render.mjs, tools/build-three.sh, tools/three-entry.mjs | 16 |
 | ruin | `docs/features/ruin.md` | scripts/ruin.mjs | 8 |
 | site | `docs/features/site.md` | scripts/site.mjs | 10 |
@@ -60,7 +61,7 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | store | `docs/features/store.md` | scripts/store.mjs | 9 |
 | strong | `docs/features/strong.md` | scripts/strong.mjs | 7 |
 | surroundings | `docs/features/surroundings.md` | scripts/surroundings.mjs, tools/critic/real-places.mjs, tools/critic/waits.mjs, tools/critic/fight-guard.mjs, tools/ledger/fight-baseline.json, tools/test/surroundings.mjs, tools/review/geometry.mjs, tools/review/geometry-0.11.1.json, tools/review/pool.mjs | 30 |
-| window | `docs/features/window.md` | scripts/window.mjs, tools/test/window.mjs, tools/test/windowpage.mjs | 14 |
+| window | `docs/features/window.md` | scripts/window.mjs, tools/test/window.mjs, tools/test/windowpage.mjs | 15 |
 | writer | `docs/features/writer.md` | scripts/writer.mjs | 10 |
 | yard | `docs/features/yard.md` | scripts/yard.mjs, scripts/paths.mjs | 7 |
 <!-- feature-index:end -->
