@@ -41,6 +41,8 @@ export function wrapRing(sh, R, T, { the = "the tower", openEdges = {}, cells = 
   const O = grow(R, T), dropped = [];
   const floors = sh.floors.map(f => {
     const rooms = f.rooms.map(r => ({ ...r })), openings = f.openings.map(o => ({ ...o })), pieces = f.pieces.map(p => ({ ...p })), added = [], taken = new Set(), under = (f.elev ?? 0) < 0;
+    /* (what stands by the parapet goes out with it, `rim` the way out) */
+    const lights = (f.lights ?? []).map(l => ({ ...l })); for (const p of pieces.filter(p => p.rim)) { const [dx, dy] = OUT[p.rim]; for (const q of [p, ...lights.filter(l => l.fixture === p.id)]) { q.x = r3(q.x + dx * T); q.y = r3(q.y + dy * T); } delete p.rim; }
     const take = sqs => { for (const [x, y] of sqs) taken.add(k2(x, y)); };
     const add = (id, purpose, sqs, label, more = {}) => { added.push({ id: `ring-${id}`, purpose, zone: "wall", label, ...boxOf(sqs), floor: "stone", inWall: true, ring: true, ...more }); take(sqs); return added.at(-1); };
     /* an open top grows to the wall's outer face, its parapet there; its flag's pole with it */
@@ -76,7 +78,8 @@ export function wrapRing(sh, R, T, { the = "the tower", openEdges = {}, cells = 
       openings.push({ ...o, ...unit(q.o, lineAt(R, d, T - 1), q.t), inner: true, cut: true });
       Object.assign(o, unit(q.o, lineAt(R, d, T), q.t), { cut: true }); }
     /* what is left of the ring is stone */
-    const rest = squaresOf(O).filter(([x, y]) => !inR(R, x, y) && !taken.has(k2(x, y))).map(p => k2(...p));
+    const open4 = rooms.length > 0 && rooms.every(r => OPEN_TOP.has(r.purpose));   /* (only open tops here: what they leave is the open air over a lower part) */
+    const rest = open4 ? [] : squaresOf(O).filter(([x, y]) => !inR(R, x, y) && !taken.has(k2(x, y))).map(p => k2(...p));
     for (const q of [...lone, ...decompose(rest)]) added.push({ id: `ring-${q.x - R.x}_${q.y - R.y}`, purpose: "wallstone", zone: "wall", solid: true, ring: true, label: under ? `the foundation of ${the}'s wall, solid stone` : `the thickness of ${the}'s wall cut through: solid masonry, dressed faces and a rubble core`, ...q, floor: "walltop" });
     /* the wall lines: those inside the box as they were, but for the box's own outline; the ring's from the rooms either side */
     const outline = w => { const q = lineOf(w); return !!sideOn(R, q); }, bld = f.walls.find(w => w.bld != null)?.bld, open = new Set(openEdges[f.id] ?? []);
@@ -90,7 +93,7 @@ export function wrapRing(sh, R, T, { the = "the tower", openEdges = {}, cells = 
         const e = edges.at(-1); if (e && e.o === o && e.l === l && e.kind === kind && e.t1 === t) e.t1 = t + 1; else edges.push({ o, l, kind, t0: t, t1: t + 1 }); } }
     const walls = [...f.walls.filter(w => !outline(w)), ...edges.map(e => ({ ...unit(e.o, e.l, e.t0, e.t1 - e.t0), kind: e.kind, ...(bld != null ? { bld } : {}) }))];
     for (const o of openings) delete o.cut;
-    return { ...f, rooms: [...rooms, ...added], walls, openings: openings.filter(o => !o.gone), pieces };
+    return { ...f, rooms: [...rooms, ...added], walls, openings: openings.filter(o => !o.gone), pieces, lights };
   });
   return { ...sh, floors, ...(dropped.length ? { dropped } : {}) };
 }
