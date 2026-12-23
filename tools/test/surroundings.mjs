@@ -37,16 +37,17 @@ t("sr-2 the facts move nothing that is built: a place is the same whatever its f
 t("sr-3 every kind says where it is usual in every settlement, and stands by default where it is; an unusual cell says why", () => {
   const all = [...Object.keys(BUILDINGS), "tavern", "shrine", "chapel", "burial", "palace"]; assert.deepEqual(Object.keys(FITS).sort(), all.sort());
   const table = R.fitsTable(Object.keys(BUILDINGS), Object.keys(BUILDINGS).flatMap(kind => SIZES.map(size => normalBrief({ kind, size }))));
-  assert.deepEqual([...new Set(table.flatMap(h => h.keys))], ["castle"], said(table)); assert.equal(table.length, 2, "only a castle's cells wait");
+  assert.deepEqual(table, [], said(table));
   assert.ok(R.fitsTable(["bathhouse"], []).some(h => /bathhouse has no row/.test(h.said)), "a new kind must say where it belongs");
   for (const kind of Object.keys(FITS)) for (const settlement of Object.keys(SETTLEMENTS)) for (const size of ["medium"]) { const f = fitsOf({ kind, size, settlement, road: false }); if (!f.usual) assert.ok(f.why.length > 20, `${kind} ${settlement}: no reason`); }
   assert.ok(R.fitsTable([], [{ ...normalBrief({ kind: "inn" }), settlement: "alone" }]).length === 1, "a default where it is unusual is found");
 });
-t("sr-4 the dialog's lines: an inn off a busy road, a staffed temple or a wayside chapel in a village, a crypt under one, a farm in a city, a bigger castle's cells away from a large town; nothing where all is usual, and the pick is never changed", () => {
+t("sr-4 the dialog's lines: an inn off a busy road, a staffed temple or a wayside chapel in a village, a crypt under one, a farm in a city, which prison a castle gets and how to get cells; nothing where all is usual, and the pick is never changed", () => {
   const say = b => noticesOf(normalBrief(b)); const one = (b, re) => { const s = say(b); assert.equal(s.length, 1, `${JSON.stringify(b)}: ${s}`); assert.match(s[0], re); assert.doesNotMatch(s[0], /undefined|null/); };
   one({ kind: "inn", settlement: "village" }, /keeps a tavern/); one({ kind: "temple", settlement: "village" }, /shrine/); one({ kind: "temple", size: "small", settlement: "village" }, /a chapel there serves/);
-  one({ kind: "crypt", settlement: "village" }, /burial ground/); one({ kind: "farm", settlement: "city" }, /outside a city/); one({ kind: "castle", size: "medium" }, /just a strong room by the guard/); one({ kind: "castle", size: "large", settlement: "smalltown" }, /strong room and a pit/);
-  for (const b of [{ kind: "inn", settlement: "village", road: true }, { kind: "inn" }, { kind: "castle", size: "small" }, { kind: "castle", size: "large", settlement: "city" }, { kind: "castle", size: "medium", settlement: "largetown" }, { kind: "crypt" }, { kind: "temple", size: "small" }]) assert.deepEqual(say(b), [], JSON.stringify(b));
+  one({ kind: "crypt", settlement: "village" }, /burial ground/); one({ kind: "farm", settlement: "city" }, /outside a city/); one({ kind: "castle", size: "medium" }, /just a strong room by the guard, as.*pick a large town or a city/); one({ kind: "castle", size: "small" }, /just a strong room/); one({ kind: "castle", size: "large", settlement: "smalltown" }, /strong room by the guard and a pit/);
+  one({ kind: "castle", size: "large", settlement: "city" }, /a row of cells/); one({ kind: "castle", size: "medium", settlement: "largetown" }, /a row of cells/);
+  for (const b of [{ kind: "inn", settlement: "village", road: true }, { kind: "inn" }, { kind: "crypt" }, { kind: "temple", size: "small" }]) assert.deepEqual(say(b), [], JSON.stringify(b));
   assert.deepEqual([prisonOf({ settlement: "city", size: "small" }), prisonOf({ settlement: "alone", size: "large" })], ["cells", "strong room and pit"]);
   const b = normalBrief({ kind: "inn", settlement: "village" }); noticesOf(b); assert.deepEqual([b.kind, b.settlement], ["inn", "village"]);
 });

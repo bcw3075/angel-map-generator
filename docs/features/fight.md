@@ -46,6 +46,10 @@ The five kinds' pieces: a bar, bunks, the millstones and hopper, a race, a font,
 ## How it works, 0.14.0
 - `fightSummary` gives `windows`: for each kind of glazing on the floor, how many windows and the words (`WINDOWS`). A window through a thick wall counts once (its inner opening is left out), a slit is told with the slits, a ruin has none.
 
+## How it works, 0.16.0
+- A strong part's wall is solid stone (strong.md), so `wallsInAFight` names `chokes`: each door's passage through it (one square wide on purpose, with its building, place and length; nothing Large or bigger gets into a guard tower, a wall tower or a keep that way, while a gate's own passage stays two squares wide) and `recesses`: how many one-square window and slit recesses a defender can stand in. This module's own reading, for the GM.
+- Posts that hold a floor up block like any pillar and are thin: a token stands in their square's rest, so the furnishing counts them as taking no square.
+
 ## Checks
 - (bc-8) {unit} Every piece laid is a kind the catalogue holds, with a drawing of its own, and every standing one has its part in a fight.
 - (bc-11) {unit} A token can walk from outside into every room of every place, and no open square is shut in by the furniture.
