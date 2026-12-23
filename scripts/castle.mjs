@@ -953,6 +953,8 @@ function dressWard(place, { g, I, G, boxes, doors, reserved, big, size }) {
     const kRoom = courtWays && g.rooms.find(r => r.bld === "hall" && r.purpose === "kitchen"), stW = place.castle?.wards ? B("bakehouse") : B("store");
     if (big && courtWays) { const pile = [woodParts[0]], wk = { near: kd, gap: 0.1, wide: false, windows: false };
       const got = lay("woodpile", pile, sidesAll(kitchen.box), { ...wk, ok: ps => offCbl(ps) && (!kRoom || (b => b.x >= kRoom.x - 0.5 && b.x + b.w <= kRoom.x + kRoom.w + 0.5)(bbox(ps))) })
+        /* (0.16.0: a keep castle's kitchen front holds its door, its butt and its garden: a shorter stack beside them, never across the ward) */
+        || (place.castle?.family === "keep" && lay("woodpile", [{ ...pile[0], w: 2.2, label: pile[0].label.replace("a long stack", "a stack") }], sidesAll(kitchen.box), { ...wk, ok: offCbl }))
         || (place.castle?.wards && lay("woodpile", pile, sidesAll(kitchen.box), { ...wk, ok: offCbl, max: 12 }))
         || (stW && lay("woodpile", pile, sidesAll(stW.box), { ...wk, near: place.castle?.wards ? kd : sd0(), ok: offCbl, ...(place.castle?.wards ? { max: 12 } : {}) })) || lay("woodpile", pile, curtain, { ...wk, ok: offCbl, ...(place.castle?.wards ? { max: 12 } : {}) });
       /* (the stump on its own, within two squares of the pile, off the cobbles) */
@@ -1175,7 +1177,7 @@ const shrink = (B, T) => ({ x: B.x + T, y: B.y + T, w: B.w - 2 * T, h: B.h - 2 *
 const gateRing = (GH, size, yWalk) => ({ ring: { T: WALLS.gatehouse, the: "the gatehouse", ...(size === "medium" ? { openEdges: { top: [GH.x, GH.x + GH.w].flatMap(l => Array.from({ length: CURTAIN_T }, (_, i) => ["v", l, yWalk + i])) } } : {}) } });
 /** A castle's one strong room, where it has no row of cells (surroundings.mjs `prisonOf`): what it is called, and its door. */
 export const LOCKUP = "the strong room, the castle's lock-up";
-export const LOCKUP_DOOR = "the solid iron-bound door of the castle's lock-up, barred on the guards' side, locked";
+export const LOCKUP_DOOR = "the solid iron-bound door of the castle's lock-up, a bar on the guards' side, locked";
 /* the column of a front door in a south face, or null */
 const lineX = o => (o && o.a[1] === o.b[1] ? Math.min(o.a[0], o.b[0]) : null);
 /** Where a bigger castle's lock-up lies in the thickness of its keep's wall: three squares in a row (`deep` 2: two rows) beside one end of the

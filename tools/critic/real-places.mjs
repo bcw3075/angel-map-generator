@@ -3,7 +3,7 @@
    or a room's name. Each returns [{ value, said, keys, missing? }]: `keys` say which of the rule's waits the hit falls under (waits.mjs);
    `missing` is a fact a later release adds, counted apart so a check that can't look yet never reads as a pass. */
 import { kindOf } from "../../scripts/catalog.mjs";
-import { classOf, householdOf, farmBuildingsOf, fitsOf, FITS, SETTLEMENTS, materialsOf, glazingOf, litRoom } from "../../scripts/surroundings.mjs";
+import { classOf, householdOf, farmBuildingsOf, fitsOf, prisonOf, FITS, SETTLEMENTS, materialsOf, glazingOf, litRoom } from "../../scripts/surroundings.mjs";
 import { sleepersOf } from "../../scripts/furnish.mjs";
 
 const E = 0.01, mid = q => [q.x + q.w / 2, q.y + q.h / 2];
@@ -52,12 +52,16 @@ export function spans(place) {
     const below = place.floors.filter(g => (g.elev ?? 0) < (f.elev ?? 0) && g.rooms.some(x => x.bld === r.bld)).sort((a, b) => (b.elev ?? 0) - (a.elev ?? 0))[0];
     const ds = f.openings.filter(o => o.kind === "door" || o.kind === "gap").map(o => ({ o, s: sideOf(o, r) })).filter(d => d.s), ends = (o, i) => [Math.min(o.a[i], o.b[i]), Math.max(o.a[i], o.b[i])];
     for (const q of posts) { const [x, y] = mid(q);
-      if (below && !below.pieces.some(p => (p.bears ?? kindOf(p).bears) && meets(p, q)) && !below.rooms.some(g => g.solid && x > g.x && x < g.x + g.w && y > g.y && y < g.y + g.h)
+      /* (0.16.0: where nothing is dug under it, as beside a pit prison, it stands on the ground) */
+      const dug = below && !((below.elev ?? 0) < 0 && !below.rooms.some(g => x > g.x - E && x < g.x + g.w + E && y > g.y - E && y < g.y + g.h + E));
+      if (dug && !below.pieces.some(p => (p.bears ?? kindOf(p).bears) && meets(p, q)) && !below.rooms.some(g => g.solid && x > g.x && x < g.x + g.w && y > g.y && y < g.y + g.h)
         && !below.walls.some(w => { const [x0, x1] = [w.a[0], w.b[0]].sort((a, b) => a - b), [y0, y1] = [w.a[1], w.b[1]].sort((a, b) => a - b); return x > x0 - q.w / 2 - E && x < x1 + q.w / 2 + E && y > y0 - q.h / 2 - E && y < y1 + q.h / 2 + E; }))
         out.push({ value: 0, keys, said: `${q.id} (${f.id}) carries weight with nothing under it on ${below.id}` });
       if (r.axis) { const [[ax, ay], [bx, by]] = r.axis; if (boxGap(q, { x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(bx - ax), h: Math.abs(by - ay) }) < E) out.push({ value: 0, keys, said: `${q.id} (${f.id}) stands on ${r.label}'s middle line` }); }
       for (const [p, s] of [["n", "s"], ["w", "e"]]) for (const a of ds.filter(d => d.s === p)) for (const b of ds.filter(d => d.s === s)) { const i = p === "n" ? 0 : 1, [a0, a1] = ends(a.o, i), [b0, b1] = ends(b.o, i), lo = Math.max(a0, b0), hi = Math.min(a1, b1);
-        if (hi - lo > E && (i ? q.y : q.x) < hi - E && (i ? q.y + q.h : q.x + q.w) > lo + E) out.push({ value: 0, keys, said: `${q.id} (${f.id}) stands between two facing doors of ${r.label}` }); } } }
+        /* (0.16.0: a post on the grid's crossing at the edge of the doors' line leaves the way open: it takes half its own width, a fifth of a square) */
+        const into = Math.min(hi, i ? q.y + q.h : q.x + q.w) - Math.max(lo, i ? q.y : q.x);
+        if (into > (q.post ? q.w / 2 : 0) + E) out.push({ value: 0, keys, said: `${q.id} (${f.id}) stands between two facing doors of ${r.label}` }); } } }
   return out;
 }
 
@@ -188,7 +192,7 @@ export function fitsTable(kinds, defaults) {
 
 /** A castle's prison is the one its settlement gives it (0.16.0): rows of barred cells only in a large town or a city. */
 export function prisonFits(place) {
-  if (!place.castle || !place.brief) return []; const cells = place.floors.flatMap(f => f.rooms).filter(r => r.purpose === "cell" && !r.inWall).length, pit = place.floors.some(f => f.rooms.some(r => r.purpose === "pit")), lock = place.floors.some(f => f.rooms.some(r => r.id === "keep-lockup")), want = prisonOf(place.brief);
+  if (!place.castle || !place.brief) return []; const cells = place.floors.flatMap(f => f.rooms).filter(r => r.purpose === "cell" && r.id !== "keep-lockup").length, pit = place.floors.some(f => f.rooms.some(r => r.purpose === "pit")), lock = place.floors.some(f => f.rooms.some(r => r.id === "keep-lockup")), want = prisonOf(place.brief);
   const has = cells ? "cells" : lock && pit ? "strong room and pit" : lock ? "strong room" : "nothing"; return has === want ? [] : [{ value: cells, keys: ["castle"], said: `a castle at "${place.brief.settlement}" has ${has} for a prison, where its settlement gives it ${want}` }];
 }
 

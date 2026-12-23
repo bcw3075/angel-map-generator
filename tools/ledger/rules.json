@@ -1121,6 +1121,21 @@
       "place": "keep",
       "bld": "gate",
       "why": "a keep's own gate tower stays as it was released (the design, 2026-12-22)"
+     },
+     {
+      "place": "keep",
+      "bld": "tower",
+      "why": "a released keep draws its own thick walls (keep.mjs, greattower.mjs) and stays as it was released (the plan, RP-4)"
+     },
+     {
+      "place": "keep",
+      "bld": null,
+      "why": "the gate passage through the yard's wall, solid blocks beside it: no building of its own"
+     },
+     {
+      "place": "castle",
+      "bld": null,
+      "why": "the gate passage through a small fort's curtain and the stair landings on it: the curtain is solid blocks, no building of its own"
      }
     ]
    },

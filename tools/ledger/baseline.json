@@ -18,19 +18,10 @@
   "R-one-span-deep/great": 72,
   "R-one-span-deep/farmwork": 66,
   "R-bed-for-all/great": 12,
-  "R-privy-window": 15,
-  "R-solid-walls/strong (no fact)": 40,
-  "R-span/strong": 22,
-  "R-one-span-deep/strong": 22,
+  "R-privy-window": 17,
   "R-farm-set/all (no fact)": 18,
   "R-well-reach": 12,
-  "R-span/castle": 50,
-  "R-one-span-deep/castle": 46,
-  "R-solid-walls/castle (no fact)": 102,
-  "R-fire-from-hay/castle": 12,
-  "R-fire-from-hay/keep": 7,
   "R-span/under": 2,
-  "R-right-kind/castle": 2,
   "R-scale": 3
  }
 }

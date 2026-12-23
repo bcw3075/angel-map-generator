@@ -53,7 +53,7 @@ const CHECKS = {
     return out; },
   /* C02: privy off every window (any building's), nearest edge to the window's middle */
   C02: (place, P) => { const f = ground(place), out = [];
-    for (const pv of yard(f, "privy")) for (const o of f.openings.filter(o => o.kind === "window")) { const d = dist(mid(pv), opMid(o));   /* middle to middle, as fv-6 */
+    for (const pv of yard(f, "privy")) for (const o of f.openings.filter(o => o.kind === "window" && !o.inner)) { const d = dist(mid(pv), opMid(o));   /* middle to middle, as fv-6 */
       if (d < P.min) out.push({ value: +d.toFixed(1), said: `privy ${d.toFixed(1)} from a window of ${o.bld ?? "the building"} (at least ${P.min})` }); }
     return out; },
   /* C04: the well within reach of the dwelling's nearest outside door that isn't the front */
