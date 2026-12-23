@@ -12,7 +12,7 @@ import { kindOf } from "./catalog.mjs";
 import { useZones, openingSquares, problems as placeProblems } from "./place.mjs";
 import { ridgeOf } from "./roofsheet.mjs";
 import { SOLID_IN, FACE_SOLID, FRAME_REACH } from "./frame.mjs";
-import { WALLS, setPosts, wrapRing } from "./strong.mjs";
+import { OPEN_TOP, WALLS, setPosts, wrapRing } from "./strong.mjs";
 import { prisonOf } from "./surroundings.mjs";
 import { landFits, landSpot, landTrees, groundOfLand, seasonOfLand } from "./yard.mjs";
 
@@ -192,7 +192,7 @@ export function castleShell(brief, { buildOne, words }) {
   /* (castles part 4, slice I, ledger round 38: a range keep's sleeping rooms get back the windows its blind faces and its court stacks took) */
   /* (castles part 4, slice J, ledger L39-3: a keep castle's keep stands free, its lane open all round, so it is blind on no face (`blindOf`):
      its windows and fires go where the keep's own rule puts them, and a sleeping room still left without takes a court window on any face) */
-  if (Lay.ranges) keepLights(built[parts.find(p => p.at === "keep").id], wallSide, family === "keep" ? ["s", "n", "w", "e"] : null);
+  if (Lay.ranges) keepLights(built[parts.find(p => p.at === "keep").id], wallSide, family === "keep" ? ["s", "n", "w", "e"] : null, true);
   /* (and its hall range's chamber, blind on the curtain and the side curtain, takes a court window if it has none: slice J, the critic's
      R-sleep-window found it once its label no longer named the hall) */
   if (family === "keep") keepLights(built[parts.find(p => p.kind === "hall").id], wallSide, ["s"]);
@@ -229,7 +229,7 @@ export function castleShell(brief, { buildOne, words }) {
      its door, the wall stair and its bay or the gate range, the gatehouse's flank; a great castle's cross wall too: the mid-wall tower, the
      barracks and the inner gate tower on one side, the drill ground on the other. The gate stands in the middle, or as near it as these let it */
   const gateNeed = () => { const F = GATEHOUSE[brief.size].flank, end = TOWER_IN + 1, stair = end + 1 + Lay.off + 9 - 2, on = side => Math.max(0, ...parts.filter(p => p.side === side).map(p => box[p.id].w));
-    const l = Math.max(Lay.stair === "both" ? end + Lay.off + 8 : 0, end + F + on("gate"), Lay.wards ? MID_CLEAR + 12 + 2 : 0), r = Math.max(stair, Lay.wards ? MID_CLEAR + on("crossOut") + INNER_GATE.w - 3 : 0);
+    /* (the bay two squares off the tower: its open edge reached the laid squares) */ const l = Math.max(Lay.stair === "both" ? end + Lay.off + 9 : 0, end + F + on("gate"), Lay.wards ? MID_CLEAR + 12 + 2 : 0), r = Math.max(stair, Lay.wards ? MID_CLEAR + on("crossOut") + INNER_GATE.w - 3 : 0);
     return { l, r, w: l + 2 + r }; };
   /* castles part 4, slice A (real plans: ranges on the curtain, small inner wards): the medium ward is as wide as its walls need
      and as deep as the deeper side wall's ranges, each range against the curtain and its neighbours, `Lay.corner` clear of each corner tower */
@@ -249,7 +249,7 @@ export function castleShell(brief, { buildOne, words }) {
     const top = Lay.court ?? 0, kTop = (family === "keep" ? hallD : K.h) + top, fTop = hallD + top + (family === "keep" ? Lay.kitchenCourt : 0);
     /* castles part 4, slice E: a hall-side castle's chapel the court castle's two-square lane below the keep (one square left the keep's door and fire no clear court), and the keep's flank below it bare curtain for
        `Lay.bare` squares or more down to the barracks' row (the ward grown for it when the service flank is shorter) */
-    const gD = Math.max(0, ...gR.map(p => box[p.id].h)), H0 = Math.max(kTop + run(kS) + gD + (family === "hallside" ? Lay.bare : 1), fTop + run(fS) + TOWER_IN);
+    const gD = Math.max(0, ...gR.map(p => box[p.id].h)), H0 = Math.max(kTop + run(kS) + gD + (family === "hallside" ? Lay.bare : kS.length && endDoor(kS.at(-1)) ? 2 : 1), fTop + run(fS) + TOWER_IN);
     /* castles part 4, slice F: a keep castle's keep stands free `Lay.lane` squares below the hall range, its middle in the ward's back half
        and the gatehouse's ward face `Lay.lane` squares and more past its front (the gate's court before its door) */
     const H = family === "keep" ? Math.max(H0, 2 * (hallD + Lay.lane) + K.h, hallD + Lay.lane + K.h + Lay.lane + 2 + GATEHOUSE.medium.into) : H0;
@@ -1225,18 +1225,21 @@ function outwardRuns(B, O) {
     square on any free wall is left without. (The first storey stands at the walk's own level, so a room there with no court wall takes an
     arrow slit in the north face, looking along the wall walk: the large keep's bunk room of the lord's guard.) With `faces` (slice J, L39-3) a
     room on any storey left without takes a window onto the court in one of those faces, never a slit: a keep castle's free keep (no walk
-    against it, all four) and its hall range's chamber (the court face). */
-function keepLights(shell, wallSide, faces = null) {
+    against it, all four) and its hall range's chamber (the court face). 0.16.0 (Fable review 71): with `loops` every other room of the
+    keep, the stair and the closets aside, then takes an arrow slit in each free wall that has no opening yet, the ground floor's too: a
+    thick-walled keep was left all but blind, its armoury and store with none. */
+function keepLights(shell, wallSide, faces = null, loops = false) {
   const B = boxOf2(shell.floors.find(f => f.id === "ground"));
   const FACE = { n: ["h", B.y, -1], s: ["h", B.y + B.h, 0], w: ["v", B.x, -1], e: ["v", B.x + B.w, 0] };
   const hit = (a, b) => a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01;
   for (const f of shell.floors) {
     const free = faces ? (f.id === "cellar" ? [] : faces.map(side => [side, false])) : f.id === "upper" ? [["s", false], [wallSide, true]] : f.id === "top" ? [["s", false], ["n", true], [wallSide, true]] : [];
-    for (const r of f.rooms.filter(r => r.purpose === "bedroom" || r.purpose === "bunkroom")) {
+    const light = (r, free, all) => {
       const edge = o => { const h = o.a[1] === o.b[1], l = h ? o.a[1] : o.a[0], t = h ? Math.min(o.a[0], o.b[0]) : Math.min(o.a[1], o.b[1]);
         return h ? (l === r.y || l === r.y + r.h) && t >= r.x && t < r.x + r.w : (l === r.x || l === r.x + r.w) && t >= r.y && t < r.y + r.h; };
-      if (f.openings.some(o => o.kind === "window" && edge(o))) continue;
+      if (!all && f.openings.some(o => o.kind === "window" && edge(o))) return;
       for (const [side, slit] of free) {
+        if (all && f.openings.some(x => x.kind === "window" && edge(x) && (x.a[1] === x.b[1] ? "h" : "v") === FACE[side][0] && (x.a[1] === x.b[1] ? x.a[1] : x.a[0]) === FACE[side][1])) continue;
         const [o, l, d] = FACE[side], [r0, r1] = o === "h" ? [r.x, r.x + r.w] : [r.y, r.y + r.h];
         if ((o === "h" ? (side === "n" ? r.y : r.y + r.h) : (side === "w" ? r.x : r.x + r.w)) !== l) continue;
         const [b0, b1] = o === "h" ? [B.x, B.x + B.w] : [B.y, B.y + B.h], mid = (r0 + r1) / 2, ts = [...Array(r1 - r0)].map((_, i) => r0 + i).filter(t => t > b0 && t < b1 - 1).sort((p, q) => Math.abs(p + 0.5 - mid) - Math.abs(q + 0.5 - mid) || p - q);
@@ -1250,9 +1253,14 @@ function keepLights(shell, wallSide, faces = null) {
         const t = ts.find(ok(false)) ?? ts.find(ok(true));
         if (t === undefined) continue;
         f.openings.push({ kind: "window", ...unitOp(o, l, t), ...(slit ? { slit: true, label: "an arrow slit" } : { label: "a narrow window onto the court" }) });
-        break;
+        if (!all) return;
       }
-    }
+    };
+    const rooms = f.rooms.filter(r => !r.inWall && !OPEN_TOP.has(r.purpose));
+    for (const r of rooms.filter(r => r.purpose === "bedroom" || r.purpose === "bunkroom")) light(r, free, false);
+    if (!loops || f.id === "cellar") continue;
+    const outer = (faces ?? (f.id === "top" ? ["s", "n", wallSide] : ["s", wallSide])).map(side => [side, true]);
+    for (const r of rooms.filter(r => r.w * r.h >= 6 && !/^(stairway|corridor)$/.test(r.purpose))) light(r, outer, true);
   }
 }
 /** 0.11.1 (bug check, 11): a building's fires are placed before its neighbours stand, so a stack could reach a hair into the square before a
@@ -1456,13 +1464,15 @@ function gatehouseShell(GH, gx, { size, yi1, east }, brief) {
     { kind: "door", ...unitOp("h", GH.y, GH.x), label: "the door of the gate guardroom, from the ward" },
     { kind: "door", ...unitOp("h", GH.y, GH.x + GH.w - 1), label: "the door of the porter's lodge, from the ward" },
     ...(large ? [{ kind: "door", ...unitOp("h", GH.y + 3, E.x + 1), label: "the door between the porter's lodge and the arms store" }] : [])];
+  /* 0.16.0 (Fable review 71): a slit from each gate room down the approach, and from the towers' outward sides, so the watch sees who stands at the gate */
+  const stubs = outwardRuns(GH, { x: -1e4, y: -1e4, w: 2e4, h: yOut - D.out + T2 + 1e4 }).filter(r => r.o === "v").map(r => slitIn(r, GH, sp)).filter(Boolean);
+  gOpen.push(...[W, E].map(F => slitIn({ o: "h", l: yOut, t0: F.x, t1: F.x + F.w, B0: F.x, B1: F.x + F.w }, GH, sp)).filter(Boolean), ...stubs.map(o => ({ ...o })));
   const g = lvl("ground", 0, gRooms, gWalls, gOpen, "yard");
   g.pieces.push(...guardPieces(W, lived));
   /* the first storey: the winch room, slits in the front face (none with a spiral behind it), at large in the gate towers' outward sides */
   /* (Fable review 26: and one over the passage itself, so the winch room shoots down on whoever stands at the leaves; the ten-wide medium
      winch room's front wall was bare for four squares without it) */
   const front = [W, P, E].map(F => slitIn({ o: "h", l: yOut, t0: F.x, t1: F.x + F.w, B0: F.x, B1: F.x + F.w }, GH, sp)).filter(Boolean);
-  const stubs = outwardRuns(GH, { x: -1e4, y: -1e4, w: 2e4, h: yOut - D.out + T2 + 1e4 }).filter(r => r.o === "v").map(r => slitIn(r, GH, sp)).filter(Boolean);
   const u = lvl("upper", 10, [room("upper-winch", "winchroom", large ? "winchroomL" : "winchroom", "public", "the winch room over the gate passage", GH)], sides(GH, "outer"), [...front, ...stubs].map(o => ({ ...o })), "below");
   const winch = (id, y, which) => ({ id, kind: "winch", label: `the portcullis winch${which}: a great wooden drum on a frame, its chains running down through a slot in the floor`, x: gx - 0.3, y: r3(y), w: 2.6, h: 0.8, z: 4, color: "#6e4a2c", keep: true });
   const rowA = GH.y + (large ? 2 : 1), rowB = large ? rowA + 1 : yOut - 1;   /* (0.16.0: medium's second hole over the trap between the leaves and the portcullis) */

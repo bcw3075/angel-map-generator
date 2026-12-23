@@ -16,7 +16,7 @@ export const POST = 0.4;
 export const CLEAR_SPAN = 6;
 const E = 1e-6, k2 = (x, y) => `${x},${y}`, r3 = v => Math.round(v * 1000) / 1000;
 const OUT = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] };
-const OPEN_TOP = new Set(["rooftop", "gateplatform"]);
+export const OPEN_TOP = new Set(["rooftop", "gateplatform"]);
 const inR = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 const squaresOf = r => { const out = []; for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) out.push([x, y]); return out; };
 const unit = (o, l, t, n = 1) => (o === "h" ? { a: [t, l], b: [t + n, l] } : { a: [l, t], b: [l, t + n] });
@@ -40,7 +40,13 @@ export function wrapRing(sh, R, T, { the = "the tower", openEdges = {}, cells = 
   const floors = sh.floors.map(f => {
     const rooms = f.rooms.map(r => ({ ...r })), openings = f.openings.map(o => ({ ...o })), pieces = f.pieces.map(p => ({ ...p })), added = [], taken = new Set(), under = (f.elev ?? 0) < 0;
     /* (what stands by the parapet goes out with it, `rim` the way out) */
-    const lights = (f.lights ?? []).map(l => ({ ...l })); for (const p of pieces.filter(p => p.rim)) { const [dx, dy] = OUT[p.rim]; for (const q of [p, ...lights.filter(l => l.fixture === p.id)]) { q.x = r3(q.x + dx * T); q.y = r3(q.y + dy * T); } delete p.rim; }
+    const lights = (f.lights ?? []).map(l => ({ ...l })), out0 = new Set(pieces.filter(p => p.rim)); for (const p of out0) { const [dx, dy] = OUT[p.rim]; for (const q of [p, ...lights.filter(l => l.fixture === p.id)]) { q.x = r3(q.x + dx * T); q.y = r3(q.y + dy * T); } delete p.rim; }
+    /* (and what an open top keeps against its parapet: crates, stones, a rack; never the stair's turret, a stack or a flag's pole) */
+    const FIXED = new Set(["spiral", "chimney", "grate", "trapdoor", "ladder", "stairs", "stairwell"]), meets = (a, b) => a.x < b.x + b.w - 0.02 && b.x < a.x + a.w - 0.02 && a.y < b.y + b.h - 0.02 && b.y < a.y + a.h - 0.02;
+    for (const r of rooms.filter(r => OPEN_TOP.has(r.purpose))) for (const p of pieces.filter(p => !p.on && !p.part && !out0.has(p) && !FIXED.has(p.kind) && !/flagpole/.test(p.label ?? "") && inR(r, p.x + p.w / 2, p.y + p.h / 2))) {
+      const dx = p.x - R.x < 0.3 && r.x === R.x ? -T : R.x + R.w - p.x - p.w < 0.3 && r.x + r.w === R.x + R.w ? T : 0, dy = p.y - R.y < 0.3 && r.y === R.y ? -T : R.y + R.h - p.y - p.h < 0.3 && r.y + r.h === R.y + R.h ? T : 0; if (!dx && !dy) continue;
+      const at = { x: r3(p.x + dx), y: r3(p.y + dy), w: p.w, h: p.h }; if (pieces.some(q => q !== p && q.on !== p.id && !kindOf(q).flat && meets(at, q))) continue;
+      for (const q of [...pieces.filter(q => q.on === p.id || q.part === p.id), ...lights.filter(l => l.fixture === p.id), p]) { q.x = r3(q.x + dx); q.y = r3(q.y + dy); } }
     const take = sqs => { for (const [x, y] of sqs) taken.add(k2(x, y)); };
     const add = (id, purpose, sqs, label, more = {}) => { added.push({ id: `ring-${id}`, purpose, zone: "wall", label, ...boxOf(sqs), floor: "stone", inWall: true, ring: true, ...more }); take(sqs); return added.at(-1); };
     /* an open top grows to the wall's outer face, its parapet there; its flag's pole with it */
@@ -65,6 +71,31 @@ export function wrapRing(sh, R, T, { the = "the tower", openEdges = {}, cells = 
       add(`way-${sqs[0].map((v, i) => v - [R.x, R.y][i]).join("_")}`, "wallpass", sqs, `the passage through the thickness of the wall at ${(o.label ?? "the door").replace(/^(a|an|the) /, "the ")}`);
       const at = { a: o.a, b: o.b }; Object.assign(o, unit(q.o, lineAt(R, d, T), q.t), { cut: true });
       openings.push({ kind: "gap", ...at, ...(o.bld != null ? { bld: o.bld } : {}), way: true, label: "the open inner end of the passage through the wall", cut: true }); }
+    /* a garderobe against the wall goes into it where the wall is two squares or more thick: a doorway, and the seat round the turn */
+    const winSqs = new Set(openings.filter(o => o.kind === "window" && !o.cut).flatMap(o => { const q = lineOf(o), d = sideOn(R, q); return d ? [-1, 0, 1].map(s => k2(...ringSq(R, d, q.t + s, 0))) : []; }));
+    const hit = (q, [u, v]) => q.x < u + 0.98 && u + 0.02 < q.x + q.w && q.y < v + 0.98 && v + 0.02 < q.y + q.h;
+    if (T > 1) for (const p of pieces.filter(p => p.kind === "garderobe")) { const x = Math.floor(p.x + p.w / 2), y = Math.floor(p.y + p.h / 2), ways = [];
+      for (const d of ["n", "w", "e", "s"]) { const ns = d === "n" || d === "s", t = ns ? x : y, last = ringSq(R, d, t, -1); if (last[0] !== x || last[1] !== y) continue;
+        const room = rooms.find(r => inR(r, x, y)), span = room && (ns ? [room.x, room.x + room.w] : [room.y, room.y + room.h]), [a, b] = ns ? [R.x, R.w] : [R.y, R.h]; if (!span) continue;
+        const busy = u => pieces.some(q => q !== p && !q.on && hit(q, ringSq(R, d, u, -1)));
+        const used = u => busy(u) || openings.some(o => { const q = lineOf(o); return sideOn(R, q) === d && q.t === u; });
+        /* (where the door leaves the least bare wall in the room; at the seat's old place first) */
+        for (const u of [t, t - 1, t + 1]) { if (u < span[0] || u >= span[1] || (u !== t && busy(u))) continue;
+          let run = 0, worst = 0; for (let k = span[0]; k < span[1]; k++) { run = k === u || used(k) ? 0 : run + 1; worst = Math.max(worst, run); }
+          for (const s of [1, -1]) { const sqs = [ringSq(R, d, u, 0), ringSq(R, d, u + s, 0)]; if (u + s >= a && u + s < a + b && free(sqs) && !sqs.some(q => winSqs.has(k2(...q)))) ways.push({ d, t: u, s, sqs, worst: Math.max(worst, 3) }); } } }
+      if (!ways.length) continue;
+      const { d, t, s, sqs } = ways.sort((a, b) => a.worst - b.worst)[0], ns = d === "n" || d === "s", seat = sqs[1];
+      /* (cloaks and gowns were hung by a garderobe: pegs on each wall of the room by the seat's old place that its moving left bare) */
+      const Q = rooms.find(r => inR(r, x, y));
+      for (const w of ["n", "s", "w", "e"]) { const h = w === "n" || w === "s"; if (!inR(Q, x, y) || (w === "n" ? y !== Q.y : w === "s" ? y !== Q.y + Q.h - 1 : w === "w" ? x !== Q.x : x !== Q.x + Q.w - 1)) continue;
+        const l = lineAt(Q, w, 0), taken = k => (w === d && k === t) || openings.some(o => { const q = lineOf(o); return q.o === (h ? "h" : "v") && q.l === l && k >= q.t && k < q.t + q.n; }) || pieces.some(q => q !== p && !q.on && !kindOf(q).flat && hit(q, ringSq(Q, w, k, -1)));
+        let run = [], best = []; for (let k = h ? Q.x : Q.y; k < (h ? Q.x + Q.w : Q.y + Q.h); k++) { run = taken(k) ? [] : [...run, k]; if (run.length > best.length) best = run; }
+        if (best.length < 4) continue;
+        const m = (best[0] + best.at(-1) + 1) / 2, [ex, ey] = ringSq(Q, w, best[0], -1), L = 1.4, D = 0.2; pieces.push({ id: `${p.id}-pegs-${w}`, kind: "pegs", label: "a rail of wall pegs hung with cloaks and gowns by the garderobe", z: 5, color: "#4f5a3a", ...(p.bld != null ? { bld: p.bld } : {}),
+          face: { n: "s", s: "n", w: "e", e: "w" }[w], ...(h ? { x: r3(m - L / 2), y: r3(w === "n" ? ey + 0.1 : ey + 0.9 - D), w: L, h: D } : { x: r3(w === "w" ? ex + 0.1 : ex + 0.9 - D), y: r3(m - L / 2), w: D, h: L }) }); }
+      add(`garderobe-${sqs[0].map((v, i) => v - [R.x, R.y][i]).join("_")}`, "garderobe", sqs, "the garderobe, a closet in the thickness of the wall");
+      openings.push({ kind: "door", ...unit(ns ? "h" : "v", lineAt(R, d, 0), t), ...(f.walls.find(w => w.bld != null) ? { bld: f.walls.find(w => w.bld != null).bld } : {}), label: "the door of the garderobe", cut: true });
+      Object.assign(p, { x: seat[0] + 0.1, y: seat[1] + 0.1, w: 0.8, h: 0.8, z: 3, keep: true, label: "a garderobe: a stone seat with a wooden lid over a chute through the wall", face: ns ? (s > 0 ? "w" : "e") : (s > 0 ? "n" : "s") }); }
     const lone = [];
     for (const o of openings.filter(o => o.kind === "window" && !o.cut)) { const q = lineOf(o), d = sideOn(R, q); if (!d) continue;
       const sqs = Array.from({ length: T }, (_, i) => ringSq(R, d, q.t, i)), last = sqs.at(-1), side = [-1, 1].map(s => ringSq(R, d, q.t + s, T - 1)).filter(p => free([p]));
@@ -78,16 +109,18 @@ export function wrapRing(sh, R, T, { the = "the tower", openEdges = {}, cells = 
     /* what is left of the ring is stone */
     const open4 = rooms.length > 0 && rooms.every(r => OPEN_TOP.has(r.purpose));   /* (only open tops here: what they leave is the open air over a lower part) */
     const rest = open4 ? [] : squaresOf(O).filter(([x, y]) => !inR(R, x, y) && !taken.has(k2(x, y))).map(p => k2(...p));
+    /* (0.16.0, Fable review 71: under the ground, what the rooms leave inside the footings is their stone too, not a dark gap) */
+    if (under && rooms.length) rest.push(...squaresOf(R).filter(([x, y]) => !rooms.some(r => inR(r, x, y))).map(p => k2(...p)));
     for (const q of [...lone, ...decompose(rest)]) added.push({ id: `ring-${q.x - R.x}_${q.y - R.y}`, purpose: "wallstone", zone: "wall", solid: true, ring: true, label: under ? `the foundation of ${the}'s wall, solid stone` : `the thickness of ${the}'s wall cut through: solid masonry, dressed faces and a rubble core`, ...q, floor: "walltop" });
     /* the wall lines: those inside the box as they were, but for the box's own outline; the ring's from the rooms either side */
     const outline = w => { const q = lineOf(w); return !!sideOn(R, q); }, bld = f.walls.find(w => w.bld != null)?.bld, open = new Set(openEdges[f.id] ?? []);
     const all = [...rooms, ...added], at = new Map(); for (const r of all) for (const [x, y] of squaresOf(r)) if (!at.has(k2(x, y)) || r.ring) at.set(k2(x, y), r);
-    const kindOf = (A, B) => { if (!A && !B) return null; if (A === B || (A?.solid && B?.solid)) return null; if (A?.purpose === "gate" && B?.purpose === "gate") return null;
+    const edgeKind = (A, B) => { if (!A && !B) return null; if (A === B || (A?.solid && B?.solid)) return null; if (A?.purpose === "gate" && B?.purpose === "gate") return null;
       const oa = A && OPEN_TOP.has(A.purpose), ob = B && OPEN_TOP.has(B.purpose); if (oa && ob) return null; if ((oa && !B) || (ob && !A)) return "parapet"; return "outer"; };
     const edges = [];
     for (const o of ["h", "v"]) { const [l0, l1, t0, t1] = o === "h" ? [O.y, O.y + O.h, O.x, O.x + O.w] : [O.x, O.x + O.w, O.y, O.y + O.h];
       for (let l = l0; l <= l1; l++) for (let t = t0; t < t1; t++) { const [p, q] = o === "h" ? [[t, l - 1], [t, l]] : [[l - 1, t], [l, t]]; if ((!inR(O, ...p) || inR(R, ...p)) && (!inR(O, ...q) || inR(R, ...q))) continue;   /* (no ring square on either side) */
-        const inO = s => (inR(O, ...s) ? at.get(k2(...s)) : null), kind = kindOf(inO(p), inO(q)); if (!kind || open.has(`${o}|${l}|${t}`)) continue;
+        const inO = s => (inR(O, ...s) ? at.get(k2(...s)) : null), kind = edgeKind(inO(p), inO(q)); if (!kind || open.has(`${o}|${l}|${t}`)) continue;
         const e = edges.at(-1); if (e && e.o === o && e.l === l && e.kind === kind && e.t1 === t) e.t1 = t + 1; else edges.push({ o, l, kind, t0: t, t1: t + 1 }); } }
     const walls = [...f.walls.filter(w => !outline(w)), ...edges.map(e => ({ ...unit(e.o, e.l, e.t0, e.t1 - e.t0), kind: e.kind, ...(bld != null ? { bld } : {}) }))];
     for (const o of openings) delete o.cut;
@@ -136,9 +169,12 @@ export function setPosts(sh, { spans = CLEAR_SPAN, skip = () => false, back = nu
     return tries.sort((a, b) => a.cost + a.posts.size - b.cost - b.posts.size).slice(0, 40); });
   /* the cheapest set of rows together: a post for each crossing, more for one at a door or a stair */
   const price = k => { const [j, x, y] = k.split("|").map(Number); return 1.5 + (kept[j].some(q => near(x, y, q, E)) ? 3 : 0); };
+  /* (Fable review 71: two rows a square apart read as a thicket: every two posts of a level stand two squares apart or more) */
+  const at3 = new Map(), parts3 = k => at3.get(k) ?? at3.set(k, k.split("|").map(Number)).get(k), crowds = (k, set) => { const [j, x, y] = parts3(k); for (const q of set) { const [i, u, v] = parts3(q); if (i === j && Math.hypot(u - x, v - y) < 1.9) return true; } return false; };
   let best = null; const go = (n, set, cost) => { if (best && cost >= best.cost) return; if (n === options.length) { best = { set, cost }; return; }
-    for (const o of options[n]) { const more = [...o.posts].filter(k => !set.has(k)); go(n + 1, new Set([...set, ...more]), cost + o.cost + more.reduce((a, k) => a + price(k), 0)); } };
+    for (const o of options[n]) { const more = [...o.posts].filter(k => !set.has(k)); if (more.some(k => crowds(k, set))) continue; go(n + 1, new Set([...set, ...more]), cost + o.cost + more.reduce((a, k) => a + price(k), 0)); } };
   go(0, new Set(), 0);
+  if (!best) throw new Error("No set of posts stands clear of one another; try another layout number.");
   for (const [n, k] of [...best.set].entries()) { const [j, x, y] = k.split("|").map(Number); floors[j].pieces.push({ id: `${floors[j].id}-post-${n + 1}`, kind: "pillar", bears: true, post: true, label, x: r3(x - H), y: r3(y - H), w: POST, h: POST, z: 10, color: "#6f4a2a", keep: true }); }
   return best.set.size;
 }

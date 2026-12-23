@@ -284,8 +284,9 @@ export function deadSpace(floor) {
   /* 0.7.0: a ruin (its furniture mostly gone) and a crypt (bare stone chambers) are sparse by nature: no dead space to fill */
   if (floor.sparse) return [];
   /* (a keep's yett, an iron grille standing open inside its door, is a doorway too: the corner beside it is the way in) */
-  const bad = [], any = floor.pieces.filter(p => !kindOf(p).flat && !p.on), doors = floor.openings.filter(o => o.kind === "door" || o.kind === "portcullis");
+  const bad = [], any = floor.pieces.filter(p => !kindOf(p).flat && !p.on), doors = floor.openings.filter(o => o.kind === "door" || o.kind === "portcullis" || o.way);
   for (const r of floor.rooms) {
+    if (r.purpose === "cell") continue;   /* (a lock-up's walls are bare: a pallet, a bucket and a ring are all a prisoner gets) */
     if (r.purpose === "corridor") continue;   /* a hallway is for walking (0.3.0): its bare walls are not dead space */
     if (r.purpose === "rooftop") continue;   /* an open fighting roof: the parapet is where the defenders stand (0.8.0) */
     if (r.zone === "wall" || r.purpose === "gate") continue;   /* 0.9.0: a castle's wall (its stone, its walk, the stair's landing) and gate passage are kept clear to move and fight on */

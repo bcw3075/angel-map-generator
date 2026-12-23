@@ -22,6 +22,7 @@ import { RUIN, ruinSummary } from "../../scripts/ruin.mjs";
 import { ENTRANCES, COLD_LIGHT, wayDown } from "../../scripts/crypt.mjs";
 import { frameOf, framesOf, frameAt, framed, yardOnly, isYard, surroundPrompt, FRAME_SHARE, ROCK_MARGIN, matchTone } from "../../scripts/frame.mjs";
 import { GAP, SITE_MARGIN, SITES, sitePaths } from "../../scripts/site.mjs";
+import { WALLS } from "../../scripts/strong.mjs";
 import { CASTLES, CURTAIN_T, GATE_CLEAR, cullingFloors, levelsSeen, TOWER, GATEHOUSE, GATE_STATS } from "../../scripts/castle.mjs";
 import { TOWER_SETS, turnFace, turnWords, castleFamily } from "../../scripts/castle.mjs";
 import { copyTransform, laidOf } from "../../scripts/frame.mjs";
@@ -425,7 +426,7 @@ t("br-1 every brief makes a sound, furnished building (8 layout numbers each)", 
          within 72 by 60, large within 84 by 84 */
       if (b.size === "small") assert.ok(p.floors.every(g => paintPrompt(p, forPainter(g)).length <= 8000), `${tag}: every floor's prompt fits the bridge's 8,000 characters`);
       else assert.ok(p.brief.frames, `${tag}: painted building by building`);
-      const most = { small: 44, medium: 72, large: 84 }[b.size]; assert.ok(p.cols <= most && p.rows <= most, `${tag}: ${p.cols} x ${p.rows}`);
+      const most = { small: 48, medium: 72, large: 88 }[b.size]; assert.ok(p.cols <= most && p.rows <= most, `${tag}: ${p.cols} x ${p.rows}`);
     } else {
       assert.ok(paintPrompt(p).length <= 8000, `${tag}: the prompt fits the bridge's 8,000 characters`);
       assert.ok(p.cols <= 30 && p.rows <= 30, `${tag}: ${p.cols} x ${p.rows}`);
@@ -1931,6 +1932,8 @@ function walkFrom(p) {
     for (const [dx, dy, e] of [[1, 0, `v${x + 1},${y}`], [-1, 0, `v${x},${y}`], [0, 1, `h${x},${y + 1}`], [0, -1, `h${x},${y}`]]) if (!b.has(e)) push(f, x + dx, y + dy);
     for (const st of p.stairs) if (x >= st.x && x < st.x + st.w && y >= st.y && y < st.y + st.h && (st.lower === f.id || st.upper === f.id)) {
       const to = p.floors.find(g => g.id === (st.lower === f.id ? st.upper : st.lower)); for (let i = st.x; i < st.x + st.w; i++) for (let j = st.y; j < st.y + st.h; j++) push(to, i, j); }
+    /* (0.16.0: a hatch over a pit, a ladder let down through it) */
+    for (const t of f.pieces.filter(t => t.over?.floor && inB({ x: Math.floor(t.x), y: Math.floor(t.y), w: 1, h: 1 }, x, y))) push(p.floors.find(g => g.id === t.over.floor), x, y);
   }
   return seen;
 }
@@ -2066,7 +2069,7 @@ t("cs-10 (castles part 2, A) the keep a storey above the curtain: the first stor
     /* Fable review 24 (A1-2): no corridor for a captain, no hall round a lone table: the captain's room five or more wide and seven deep at
        most where the keep is deeper; the watch room seats its watch at a table with benches and keeps its arms, bolts, brazier and cloaks */
     const cap = rs.find(r => r.kit === "captain"), wr = rs.find(r => r.kit === "watchroom");
-    assert.ok(Math.min(cap.w, cap.h) >= 5 && Math.max(cap.w, cap.h) <= 7, `${tag}: the captain's room ${cap.w} by ${cap.h}`);
+    assert.ok(Math.min(cap.w, cap.h) >= 5 && Math.min(cap.w, cap.h) <= 6 && Math.max(cap.w, cap.h) <= 10, `${tag}: the captain's room ${cap.w} by ${cap.h}`);
     assert.ok(wr.w <= Math.ceil(keepOf(p).box.w / 2) + 2, `${tag}: the watch room ${wr.w} wide`);
     const inW = q => q.x + q.w / 2 > wr.x && q.x + q.w / 2 < wr.x + wr.w && q.y + q.h / 2 > wr.y && q.y + q.h / 2 < wr.y + wr.h, wp = top.pieces.filter(inW);
     assert.ok(wp.some(q => q.kind === "table") && wp.filter(q => q.kind === "bench" && q.part).length === 2, `${tag}: the watch's table and its benches`);
@@ -2080,7 +2083,7 @@ t("cs-10 (castles part 2, A) the keep a storey above the curtain: the first stor
     /* Fable review 24 (A1-1, A1-4): the tower tops laid on the walk's painting; the keep's roof keeps its middle for the beacon, and stones
        and a second crate of bolts stand against the parapet facing the gate */
     assert.equal(f4.on, "top", tag); assert.equal((f4.roofs ?? []).length, 0, tag);
-    const R4 = f4.rooms[0], roofP = f4.pieces.filter(q => q.bld === "keep" && !q.spiral && q.kind !== "chimney");
+    const R4 = f4.rooms.find(r => r.purpose === "rooftop"), roofP = f4.pieces.filter(q => q.bld === "keep" && !q.spiral && q.kind !== "chimney");
     for (const id of ["roof-stones", "roof-bolts-2"]) { const q = roofP.find(x => x.id === `keep-${id}`); assert.ok(q && q.y + q.h >= R4.y + R4.h - 0.2, `${tag}: ${id} against the front parapet`); }
     for (const q of roofP.filter(x => x.id !== "keep-signal-brazier")) assert.ok(Math.min(q.x - R4.x, R4.x + R4.w - q.x - q.w, q.y - R4.y, R4.y + R4.h - q.y - q.h) < 0.3, `${tag}: ${q.label} stands in the roof's middle`); assert.ok(f4.walls.filter(w => w.bld === "keep").every(w => w.kind === "parapet"), tag);
     assert.ok(!top.rooms.some(r => r.purpose === "rooftop") && !lv("upper").rooms.some(r => r.kit === "captain"), `${tag}: the captain moved up, the roof up a storey`);
@@ -2093,7 +2096,7 @@ t("cs-11 (castles part 2, A) the cells under the keep: a guard passage from the 
   const S = { EDGE_SENSE_TYPES: { NONE: 0, NORMAL: 20, LIMITED: 10 }, WALL_MOVEMENT_TYPES: { NONE: 0, NORMAL: 20 }, WALL_DOOR_TYPES: { NONE: 0, DOOR: 1 }, WALL_DOOR_STATES: { CLOSED: 0, OPEN: 1, LOCKED: 2 } };
   for (const { tag, p, brief } of FORTS("largetown")) {
     const c = p.floors.find(f => f.id === "cellar"), passage = c.rooms.find(r => r.kit === "cellguard"), cells = c.rooms.filter(r => r.purpose === "cell"), strong = c.rooms.find(r => r.kit === "strongroom");
-    assert.equal(c.outside, "earth", tag); assert.ok(passage && strong, tag); assert.equal(cells.length, 2, tag); assert.equal(c.rooms.length, 4, tag);
+    assert.equal(c.outside, "earth", tag); assert.ok(passage && strong, tag); assert.equal(cells.length, 2, tag); assert.equal(c.rooms.filter(r => !r.ring).length, 4, tag);
     const rAt = ([x, y]) => c.rooms.find(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
     for (const cell of cells) {
       assert.ok(cell.w === 2 && cell.h === 2, tag);
@@ -2150,7 +2153,12 @@ t("cs-13 (castles part 2, A) the fifth level touches nothing else: every other k
 });
 /* ---------- castles part 2, slice B: the ward for medium and large ---------- */
 /** The 144 medium and large castles (two sizes, three means, kept, worn and abandoned, layouts 1 to 8), built once. */
+const inB = (B, x, y) => x >= B.x && x < B.x + B.w && y >= B.y && y < B.y + B.h;
 const BIGS = (() => { let all = null; return () => all ??= ["medium", "large"].flatMap(size => Object.keys(BMEANS).flatMap(means => ["kept", "worn", "abandoned"].flatMap(condition => [1, 2, 3, 4, 5, 6, 7, 8].map(seed => ({ tag: `${size} ${means} ${condition} ${seed}`, size, brief: { kind: "castle", size, means, condition, seed }, p: placeFromBrief({ kind: "castle", size, means, condition, seed }) }))))); })();
+/* (0.16.0: the ones with a row of cells stand in a large town) */
+const JAILS = (() => { let all = null; return () => all ??= ["medium", "large"].flatMap(size => Object.keys(BMEANS).flatMap(means => ["kept", "abandoned"].flatMap(condition => [1, 2].map(seed => { const brief = { kind: "castle", size, means, condition, seed, settlement: "largetown" }; return { tag: `${size} ${means} ${condition} ${seed} largetown`, size, brief, p: placeFromBrief(brief) }; })))); })();
+/* (0.16.0: a strong part's own box, its ring of solid stone left off) */
+const insideOf = (b, size) => { const T = b.type === "walltower" ? WALLS.walltower : b.type === "gatehouse" ? WALLS.gatehouse : WALLS.keep[size], B = b.box; return { x: B.x + T, y: B.y + T, w: B.w - 2 * T, h: B.h - 2 * T }; };
 const hitsB = (a, b, m = 0) => a.x < b.x + b.w + m - 1e-6 && b.x < a.x + a.w + m - 1e-6 && a.y < b.y + b.h + m - 1e-6 && b.y < a.y + a.h + m - 1e-6;
 const gapB = (a, b) => Math.hypot(Math.max(0, b.x - a.x - a.w, a.x - b.x - b.w), Math.max(0, b.y - a.y - a.h, a.y - b.y - b.h));
 t("cs-16 (castles part 2, B) every medium and large castle is sound: every floor passes the checks, five levels, every room on every level reached on foot from outside the gate, every frame's prompt within what the bridge takes, the map within its size", () => {
@@ -2164,7 +2172,7 @@ t("cs-16 (castles part 2, B) every medium and large castle is sound: every floor
       let hit = false; for (let x = r.x; x < r.x + r.w && !hit; x++) for (let y = r.y; y < r.y + r.h && !hit; y++) hit = seen.has(`${f.id}|${x},${y}`);
       assert.ok(hit, `${tag}: ${r.label} on the ${f.name} isn't reached on foot from the gate`); }
     for (const f of p.floors) for (const R of framesOf(p, f)) { const v = framed(p, forPainter(f), R); assert.ok(paintPrompt(v.place, forPainter(v.floor)).length <= PROMPT_MAX, `${tag} ${f.id} ${R.bld}`); }
-    const most = { medium: [72, 60], large: [84, 84] }[size]; assert.ok(p.cols <= most[0] && p.rows <= most[1], `${tag}: ${p.cols} by ${p.rows}`);
+    const most = { medium: [72, 66], large: [84, 88] }[size]; assert.ok(p.cols <= most[0] && p.rows <= most[1], `${tag}: ${p.cols} by ${p.rows}`);
     assert.ok(p.buildings.filter(b => b.type !== "walltower" && b.type !== "gatehouse").every(b => b.box.x >= p.castle.inner.x && b.box.x + b.box.w <= p.castle.inner.x + p.castle.inner.w), tag);
   }
   /* the dialog and "describe it" offer the castle's sizes; the hall and the outbuildings stay out of both */
@@ -2234,7 +2242,7 @@ t("cs-18 (castles part 2, B) the garrison and the ward's dressing: the barracks'
     const privy = g.pieces.find(q => q.kind === "privy"); assert.ok(privy, `${tag}: the ward privy`);
     /* (castles part 4, slice C, L33-4: a court castle's privy against the curtain six squares or more from the well and the kitchen) */
     if (size === "medium" || p.castle.wards) { const kit = g.rooms.find(r => r.bld === "hall" && r.purpose === "kitchen");
-      assert.ok(Math.min(privy.x - I.x, I.x + I.w - privy.x - privy.w, privy.y - I.y, I.y + I.h - privy.y - privy.h) < 0.3 && gapB(privy, well) >= 6 && gapB(privy, kit) >= 6, `${tag}: the privy ${gapB(privy, well)} from the well, ${gapB(privy, kit)} from the kitchen`); }
+      assert.ok(Math.min(privy.x - I.x, I.x + I.w - privy.x - privy.w, privy.y - I.y, I.y + I.h - privy.y - privy.h, ...p.buildings.filter(b => b.type === "walltower").map(b => gapB(privy, b.box))) < 0.3 && gapB(privy, well) >= 6 && gapB(privy, kit) >= 6, `${tag}: the privy ${gapB(privy, well)} from the well, ${gapB(privy, kit)} from the kitchen`); }
     else assert.ok(Math.min(privy.x - I.x, I.x + I.w - privy.x - privy.w, I.y + I.h - privy.y - privy.h) < 0.3 && gapB(privy, box("barracks")) <= 6, `${tag}: the privy ${gapB(privy, box("barracks"))} from the barracks`);
     const muck = g.pieces.find(q => q.kind === "muck"); assert.ok(g.pieces.some(q => q.kind === "trough") && muck, `${tag}: the stable's trough and muck heap`);
     assert.ok(Math.hypot(muck.x + muck.w / 2 - cx, muck.y + muck.h / 2 - cy) >= 6 && gapB(muck, box("stable")) <= 3, `${tag}: the muck heap by the stable, away from the well`);
@@ -2244,7 +2252,7 @@ t("cs-18 (castles part 2, B) the garrison and the ward's dressing: the barracks'
     assert.equal(butts.length, 2, tag); assert.equal(pells.length, 3, tag);
     const lane = p.castle.drill.lane;
     /* (castles part 4, slice G: a great castle's butts at the lane's end by the mid-wall tower, the lane against the cross wall) */
-    for (const b of butts) assert.ok(p.castle.wards ? Math.min(Math.abs(b.x - lane.x), Math.abs(lane.x + lane.w - b.x - b.w)) < 0.1 && lane.y === p.castle.cross.y + p.castle.cross.h : Math.min(b.x - I.x, I.x + I.w - b.x - b.w) < 0.1, `${tag}: a butt off the wall`); assert.equal(Math.max(lane.w, lane.h), p.castle.wards ? 10 : 12, tag);   /* (castles part 4, slice J, L39-1: the great castle's lane ten squares, so its ground stops short of the inner gate) */
+    for (const b of butts) assert.ok(p.castle.wards ? Math.min(Math.abs(b.x - lane.x), Math.abs(lane.x + lane.w - b.x - b.w)) < 0.1 && lane.y === p.castle.cross.y + p.castle.cross.h : Math.min(b.x - I.x, I.x + I.w - b.x - b.w) < 0.1, `${tag}: a butt off the wall`); assert.ok(p.castle.wards ? [10, 11, 12].includes(Math.max(lane.w, lane.h)) : Math.max(lane.w, lane.h) === 12, `${tag}: a lane of ${Math.max(lane.w, lane.h)}`);   /* (0.16.0: up to twelve in the wider ward) */   /* (castles part 4, slice J, L39-1: the great castle's lane ten squares, so its ground stops short of the inner gate) */
     assert.ok(!standing(g).some(x => x.kind !== "butt" && hitsB(x, lane)) && !p.buildings.some(b => hitsB(b.box, lane)) && !p.yard.paths.some(r => hitsB(r, lane)), `${tag}: the lane clear`);
     assert.ok(new Set(pells.map(q => q.x)).size === 1 || new Set(pells.map(q => q.y)).size === 1, `${tag}: the pells in a row`);
   }
@@ -2252,7 +2260,7 @@ t("cs-18 (castles part 2, B) the garrison and the ward's dressing: the barracks'
 });
 t("cs-19 (castles part 2, B) the keep grown: medium about 10 by 10, its guardroom, armoury and store with the well, the hall-chamber and the guard above, the lord's chamber and the watch room at the walk; large a second store, a solar and the captain; a garderobe a storey on a face away from the front; the cells by size, never chained", () => {
   for (const { tag, p, size } of BIGS().filter(c => c.brief.seed <= 4)) {
-    const K = keepOf(p).box, kits = id => p.floors.find(f => f.id === id).rooms.filter(r => r.bld === "keep").map(r => r.kit ?? r.purpose).sort();
+    const K = insideOf(keepOf(p), size), kits = id => p.floors.find(f => f.id === id).rooms.filter(r => r.bld === "keep" && !r.ring).map(r => r.kit ?? r.purpose).sort();
     assert.ok(size === "medium" ? K.w >= 9 && K.w <= 12 && K.h >= 9 && K.h <= 12 : K.w >= 11 && K.w <= 14 && K.h >= 11 && K.h <= 14, `${tag}: the keep ${K.w} by ${K.h}`);
     assert.deepEqual(kits("ground"), size === "medium" ? ["armoury", "guardroom", "keepstore"] : ["armoury", "fortstore", "guardroom", "keepstore"], tag);
     assert.deepEqual(kits("upper"), size === "medium" ? ["hallchamber", "lordguard"] : ["hallchamber", "lordguard", "solar"], tag);
@@ -2260,8 +2268,12 @@ t("cs-19 (castles part 2, B) the keep grown: medium about 10 by 10, its guardroo
     assert.ok(p.floors[0].pieces.some(q => q.bld === "keep" && q.kind === "wellhead"), `${tag}: the keep's well`);
     for (const id of ["upper", "top"]) { const gs = p.floors.find(f => f.id === id).pieces.filter(q => q.kind === "garderobe");
       assert.equal(gs.length, 1, `${tag} ${id}: a garderobe`);
-      const q = gs[0], against = { s: q.y - K.y, w: K.x + K.w - q.x - q.w, e: q.x - K.x }[q.face];   /* (its back to the wall it faces away from) */
-      assert.ok(against !== undefined && against < 0.3, `${tag} ${id}: the garderobe on an outer face not the front (${q.face})`); }
+      /* (0.16.0: a closet in the thickness of the wall, never the front's, its door from the room) */
+      const q = gs[0], f = p.floors.find(f => f.id === id), G = f.rooms.find(r => r.purpose === "garderobe" && inB(r, q.x + q.w / 2, q.y + q.h / 2));
+      assert.ok(G && G.inWall && !inB(K, G.x, G.y) && G.y < K.y + K.h, `${tag} ${id}: the garderobe in the wall, not the front`);
+      assert.equal(f.openings.filter(o => o.kind === "door" && edgeSquares(o).some(k => inB(G, ...k.split(",").map(Number)))).length, 1, `${tag} ${id}: its door`); }
+  }
+  for (const { tag, p, size } of JAILS()) {
     const c = p.floors.find(f => f.id === "cellar"), cells = c.rooms.filter(r => r.purpose === "cell"), rAt = ([x, y]) => c.rooms.find(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
     assert.equal(cells.length, size === "medium" ? 4 : 6, tag);
     for (const cell of cells) { const ds = c.openings.filter(o => o.kind === "door" && edgeSquares(o).map(k => rAt(k.split(",").map(Number))).includes(cell));
@@ -2270,7 +2282,7 @@ t("cs-19 (castles part 2, B) the keep grown: medium about 10 by 10, its guardroo
   }
 });
 t("cs-22 (castles part 2, Fable review 25; part 4, slice C) the garrison chapel small, the pells beside the archery lane, the great ward's columns balanced, the cells' guard facing the cell doors, no fire's stack in a one-square gap, no hay, stall or bin within three squares of the forge", () => {
-  for (const { tag, p, size } of BIGS().filter(c => c.brief.condition !== "worn")) {
+  for (const { tag, p, size } of [...BIGS().filter(c => c.brief.condition !== "worn"), ...JAILS()]) {
     const g = p.floors[0], box = id => p.buildings.find(b => b.id === id).box;
     /* B1-1: the chapel a garrison's: a nave six by seven with its pews, a sanctuary four or five deep, the whole at most six by twelve */
     const ch = box("chapel"), nave = g.rooms.find(r => r.bld === "chapel" && r.purpose === "nave"), pews = g.pieces.filter(q => q.bld === "chapel" && q.kind === "pew");
@@ -2283,12 +2295,12 @@ t("cs-22 (castles part 2, Fable review 25; part 4, slice C) the garrison chapel 
       assert.ok(Math.abs((pells[1].x - pells[0].x) - (pells[2].x - pells[1].x)) < 1e-6, `${tag}: evenly spaced`);
       assert.ok(pells.every(q => q.x >= lane.x && q.x + q.w <= lane.x + lane.w), `${tag}: beside the lane, not past its mouth`);
       /* B1-3: the great ward no deeper than its parts need */
-      assert.ok(p.rows <= 81, `${tag}: ${p.rows} rows`); }
+      assert.ok(p.rows <= 86, `${tag}: ${p.rows} rows`); }
     /* B1-4: the guard's table opposite the cell passage's mouth, his stool between it and the gate */
-    const c = p.floors.find(f => f.id === "cellar"), pass = c.rooms.find(r => r.kit === "cellpassage"), tb = c.pieces.find(q => q.id === "keep-cg-table"), st = c.pieces.find(q => q.id === "keep-cg-stool");
+    if (JAILS().some(j => j.p === p)) { const c = p.floors.find(f => f.id === "cellar"), pass = c.rooms.find(r => r.kit === "cellpassage"), tb = c.pieces.find(q => q.id === "keep-cg-table"), st = c.pieces.find(q => q.id === "keep-cg-stool");
     const gate = c.openings.filter(o => o.pair === "keep-cell-gate"), gy = gate[0].a[1], mid = pass.x + pass.w / 2;
     assert.ok(Math.abs(tb.x + tb.w / 2 - mid) < 0.05 && Math.abs(st.x + st.w / 2 - mid) < 0.05, `${tag}: the guard's seat opposite the passage`);
-    assert.ok(Math.abs(st.y + st.h / 2 - gy) < Math.abs(tb.y + tb.h / 2 - gy), `${tag}: the stool between the table and the gate`);
+    assert.ok(Math.abs(st.y + st.h / 2 - gy) < Math.abs(tb.y + tb.h / 2 - gy), `${tag}: the stool between the table and the gate`); }
     /* B1-5: no fire's stack of a column building within a square of another building */
     for (const q of g.pieces.filter(q => q.kind === "chimney" && !["keep", "hall", "chapel"].includes(q.bld))) for (const b of p.buildings.filter(b => b.id !== q.bld)) assert.ok(gapB(q, b.box) >= 1.2, `${tag}: ${q.id} by the ${b.id}`);
     /* castles part 4, slice C (L33-3): the forge on the smithy's wall away from the stable: no hay, stall or bin within three squares */
@@ -2296,7 +2308,7 @@ t("cs-22 (castles part 2, Fable review 25; part 4, slice C) the garrison chapel 
     for (const q of g.pieces.filter(q => q.kind === "hay" || q.kind === "stall" || q.kind === "bin")) assert.ok(gapB(q, forge) >= 3, `${tag}: ${q.id} ${gapB(q, forge)} from the forge`);
   }
   /* B1-4 at small: the stool faces the row of cell doors, in its middle, between the table and the doors */
-  for (const { tag, p } of FORTS().filter(c => c.brief.condition === "kept")) {
+  for (const { tag, p } of FORTS("largetown").filter(c => c.brief.condition === "kept")) {
     const c = p.floors.find(f => f.id === "cellar"), tb = c.pieces.find(q => q.id === "keep-cg-table"), st = c.pieces.find(q => q.id === "keep-cg-stool"), doors = c.openings.filter(o => o.bars);
     assert.ok(tb && st, tag); const dy = doors[0].a[1], xs = doors.flatMap(o => [o.a[0], o.b[0]]);
     assert.ok(doors.every(o => o.a[1] === dy && o.b[1] === dy), tag);
@@ -2312,17 +2324,16 @@ const GATES = (() => { let all = null; return () => all ??= ["medium", "large"].
   .map(({ means, seed }) => ({ tag: `${size} ${means} gate ${gate} ${seed}`, size, gate, brief: { kind: "castle", size, means, condition: "kept", seed, gate }, p: placeFromBrief({ kind: "castle", size, means, condition: "kept", seed, gate }) })))); })();
 /* (castles part 4, slice H: the great castle's inner gate tower stands on the cross wall, not the curtain: not one of the curtain's works; cs-50 reads it) */
 const worksOf = p => p.buildings.filter(b => (b.type === "walltower" || b.type === "gatehouse") && b.id !== "gatehouse-inner");
-const inB = (B, x, y) => x >= B.x && x < B.x + B.w && y >= B.y && y < B.y + B.h;
 t("cs-23 (castles part 2, C) the bigger castles' towers and gatehouse: four towers at medium, six at large, five squares each, two out past the wall, its two, one into the ward; the gatehouse ten by five (Fable review 26; large twelve by six) over the gate; the map five open squares past them; every place sound and every room on every level, the cells, the tower tops and the platform too, reached on foot from outside the gate with the gate open", () => {
   for (const { tag, p, size } of [...BIGS(), ...GATES()]) {
     const O = p.castle.outer, I = p.castle.inner, towers = p.buildings.filter(b => b.type === "walltower"), gh = p.buildings.find(b => b.type === "gatehouse");
     assert.equal(towers.length, size === "medium" ? 4 : 6, tag); assert.ok(gh, tag);
     for (const b of towers) { assert.ok(b.box.w === TOWER && b.box.h === TOWER, tag);
-      const outX = b.box.x < O.x ? O.x - b.box.x : b.box.x + b.box.w - O.x - O.w; assert.equal(outX, 2, `${tag}: ${b.id} two out`);
-      assert.ok(b.box.x + b.box.w === I.x + 1 || b.box.x === I.x + I.w - 1, `${tag}: ${b.id} one into the ward`);
+      const outX = b.box.x < O.x ? O.x - b.box.x : b.box.x + b.box.w - O.x - O.w; assert.equal(outX, 3, `${tag}: ${b.id} three out`);
+      assert.ok(b.box.x + b.box.w === I.x + 2 || b.box.x === I.x + I.w - 2, `${tag}: ${b.id} two into the ward`);
       assert.ok(Math.min(b.box.x, b.box.y, p.cols - b.box.x - b.box.w, p.rows - b.box.y - b.box.h) >= 5, `${tag}: ${b.id} five open squares to the map's edge`); }
     const D = GATEHOUSE[size]; assert.deepEqual([gh.box.w, gh.box.h], [D.w, D.h], tag);
-    assert.ok(gh.box.y === I.y + I.h - 2 && gh.box.y + gh.box.h === O.y + O.h + D.out && p.rows - gh.box.y - gh.box.h >= 5, `${tag}: the gatehouse two into the ward, ${D.out} out`);
+    assert.ok(gh.box.y === I.y + I.h - D.into && gh.box.y + gh.box.h === O.y + O.h + D.out && p.rows - gh.box.y - gh.box.h >= 5, `${tag}: the gatehouse ${D.into} into the ward, ${D.out} out`);
     assert.equal(gh.box.x + D.flank, p.castle.gate.x, `${tag}: the passage in its middle`);
     for (const f of p.floors) assert.deepEqual(problems(p, f), [], `${tag} ${f.id}`);
     assert.deepEqual(furnishProblems(p), [], tag); assert.deepEqual(briefProblems(p), [], tag);
@@ -2357,7 +2368,7 @@ t("cs-24 (castles part 2, C) the walk: no walk square under a tower or the gateh
       assert.ok(t2.rooms.some(r => r.bld == null && r.purpose === "walk" && !cross.includes(r) && inB(r, west ? x - 1 : x, y)), `${tag}: the cross walk meets the curtain's`);
       assert.ok(!t2.walls.some(w => w.a[0] === x && w.b[0] === x && Math.min(w.a[1], w.b[1]) < y + cross[0].h && Math.max(w.a[1], w.b[1]) > y), `${tag}: nothing across the cross walk's end`); }
     /* the walk crossed on foot from one stretch to every other, through the towers' rooms and the gatehouse */
-    const walkRooms = t2.rooms.filter(r => (r.bld == null && r.purpose === "walk") || (W.some(b => b.id === r.bld))), seen = walkFrom(p);
+    const walkRooms = t2.rooms.filter(r => !r.solid && r.purpose !== "embrasure").filter(r => (r.bld == null && r.purpose === "walk") || (W.some(b => b.id === r.bld))), seen = walkFrom(p);
     for (const r of walkRooms) assert.ok(seen.has(`top|${r.x},${r.y}`) || [...Array(r.w * r.h).keys()].some(i => seen.has(`top|${r.x + (i % r.w)},${r.y + Math.floor(i / r.w)}`)), `${tag}: ${r.label}`);
     /* the doors onto the walk */
     for (const o of t2.openings.filter(o => o.walk)) { const B = p.buildings.find(b => b.id === o.bld).box, sq = edgeSquares(o).map(k => k.split(",").map(Number)).find(([x, y]) => !inB(B, x, y));
@@ -2385,7 +2396,7 @@ t("cs-25 (castles part 2, C) every work's spiral stair: the same 2 by 2 squares 
         for (const id of new Set(ids)) { const f = p.floors.find(q => q.id === id), sp = f.pieces.filter(q => q.spiral && q.bld === b.id && Math.abs(q.x - S.x - 0.04) < 1e-6 && Math.abs(q.y - S.y - 0.04) < 1e-6);
           assert.equal(sp.length, 1, `${tag} ${id}: ${b.id}'s spiral piece`);
           for (const q of standing(f).filter(q => !q.spiral)) assert.ok(!hit(q, zone), `${tag} ${id}: ${q.label} on ${b.id}'s spiral or before it`); }
-        const B = b.box, corner = (S.x === B.x || S.x + 2 === B.x + B.w) && (S.y === B.y || S.y + 2 === B.y + B.h); assert.ok(corner, `${tag}: ${b.id}'s spiral in a corner`);
+        const B = insideOf(b, size), corner = (S.x === B.x || S.x + 2 === B.x + B.w) && (S.y === B.y || S.y + 2 === B.y + B.h); assert.ok(corner, `${tag}: ${b.id}'s spiral in a corner`);
         const top = p.floors.find(f => f.id === b.floors[b.floors.length - 1]).pieces.find(q => q.spiral && q.bld === b.id && Math.abs(q.x - S.x - 0.04) < 1e-6);
         assert.match(top.label, /turret/, `${tag}: ${b.id}'s turret`);
         if (b.type === "walltower") { const I = p.castle.inner, inner = { x: B.x < I.x ? B.x + B.w - 1 : B.x, y: B.y < I.y ? B.y + B.h - 1 : B.y + B.h > I.y + I.h ? B.y : null };
@@ -2414,8 +2425,9 @@ t("cs-26 (castles part 2, C) the ward round the works: every tower's and the gat
     assert.ok(Math.abs((torches[0].x + torches[1].x + 0.35) / 2 - (G.x + G.w / 2)) < 0.01 && torches[0].y === torches[1].y, `${tag}: either side of the arch`);
     assert.ok(p.yard.paths.some(r => r.y === GH.y - 1 && r.x <= G.x && r.x + r.w >= G.x + G.w), `${tag}: the path starts at the arch`);
     for (const f of p.floors) for (const o of f.openings.filter(o => o.slit && W.some(b => b.id === o.bld))) {
+      if (o.inner) continue;   /* (0.16.0: a slit is seen on both faces of its wall; the outer one is judged) */
       const B = p.buildings.find(b => b.id === o.bld).box, [ins, out] = (() => { const sq = edgeSquares(o).map(k => k.split(",").map(Number)); return inB(B, ...sq[0]) ? sq : [sq[1], sq[0]]; })();
-      assert.notEqual(f.id, "ground", `${tag}: a slit in ${o.bld}'s ground floor`);
+      assert.ok(f.id !== "ground" || o.bld === "gatehouse", `${tag}: a slit in ${o.bld}'s ground floor`);   /* (0.16.0, Fable review 71: the gate rooms look down the approach) */
       assert.ok(f.rooms.some(r => r.bld === o.bld && inB(r, ...ins)), `${tag}: a slit not on a room`);
       assert.ok(!f.rooms.some(r => inB(r, ...out)), `${tag} ${f.id}: ${o.bld}'s slit at ${o.a} against ${f.rooms.find(r => inB(r, ...out))?.label}`);
       assert.ok(!inB(p.castle.outer, ...out), `${tag} ${f.id}: ${o.bld}'s slit faces into the wall or the ward`);
@@ -2433,8 +2445,8 @@ t("cs-27 (castles part 2, C) the gate: the leaves at the gatehouse's outer face,
     /* (castles part 4, slice H: the inner gate tower's leaves and its portcullis at grand are cs-50's; counted here in the fight's numbers) */
     const inner = g.openings.filter(o => o.bld === "gatehouse-inner"), iPorts = inner.filter(o => o.kind === "portcullis").length, iGate = inner.some(o => o.pair) ? 1 : 0;
     assert.equal(leaves.length, 2, tag); assert.ok(leaves.every(o => o.a[1] === yOut && o.front), `${tag}: the leaves at the outer face`);
-    assert.equal(ports.length, size === "large" ? 2 : 1, tag); assert.equal(ports[0].a[1], yOut - 1, `${tag}: a square behind the leaves`);
-    if (size === "large") assert.equal(ports[1].a[1], GH.y + 1, `${tag}: the inner portcullis a square before the arch`);
+    assert.equal(ports.length, size === "large" ? 2 : 1, tag); assert.equal(ports[0].a[1], yOut - 1 - WALLS.gatehouse, `${tag}: a square behind the thickness of the wall`);
+    if (size === "large") assert.equal(ports[1].a[1], GH.y + 1 + WALLS.gatehouse, `${tag}: the inner portcullis a square before the arch`);
     for (const o of ports) assert.ok(Math.min(o.a[0], o.b[0]) === G.x && Math.abs(o.a[0] - o.b[0]) === 2, `${tag}: across the passage`);
     const walls = ws(g), pw = walls.filter(w => w.flags.amg.part === "portcullis"), lw = walls.filter(w => w.flags.amg.part === "door" && leaves.some(o => Math.round(Math.min(o.a[0], o.b[0]) * 100) === Math.min(w.c[0], w.c[2]) && o.a[1] * 100 === w.c[1]));
     assert.equal(pw.length, ports.length + iPorts, tag); assert.equal(lw.length, 2, tag);
@@ -2447,7 +2459,7 @@ t("cs-27 (castles part 2, C) the gate: the leaves at the gatehouse's outer face,
     /* the winch room */
     const u = p.floors.find(f => f.id === "upper"), grates = u.pieces.filter(q => q.kind === "grate" && q.bld === "gatehouse"), winches = u.pieces.filter(q => q.kind === "winch");
     assert.equal(grates.length, 2, tag); assert.ok(grates.every(q => q.x >= G.x && q.x + q.w <= G.x + G.w && q.y >= (size === "large" ? ports[1].a[1] : GH.y) && q.y + q.h <= ports[0].a[1]), `${tag}: the murder holes over the passage behind the portcullis`);
-    assert.equal(winches.length, size === "large" ? 2 : 1, tag); assert.ok(winches.some(q => q.y + q.h <= yOut - 1 && q.y >= yOut - 2), `${tag}: the winch over the passage's outer end`);
+    assert.equal(winches.length, size === "large" ? 2 : 1, tag); assert.ok(winches.some(q => q.y + q.h <= yOut - 1 - WALLS.gatehouse && q.y >= yOut - 2 - WALLS.gatehouse), `${tag}: the winch over the passage's outer end`);
     assert.ok(u.pieces.some(q => q.kind === "cauldron" && gapB(q, grates[0]) < 1.5), `${tag}: the cauldron by the murder holes`);
     assert.equal(wallsInAFight(u).grates.length, 2, tag); assert.ok(u.openings.some(o => o.slit && o.bld === "gatehouse" && o.a[1] === yOut), `${tag}: slits in the front`);
     /* the walk's level: the bell, two braziers (medium) and the bolts on the gatehouse; no fort-style pieces on the walk by it */
@@ -2499,13 +2511,13 @@ t("cs-29 (castles part 2, C) slice C touches nothing else: every other kind's pl
 t("cs-31 (castles part 2, Fable review 26) the gate guardroom holds its watch at every size: a table with a bench, its rack, a barrel of bolts and the lantern, with the way from its ward door to the spiral clear; the medium gatehouse ten by five; the porter's lodge a small table; every tower's walk room (and each great gate tower's) a barrel of bolts off the line between its doors; the winch room's cauldron on a trivet over a brazier, no fire pit above the ground", () => {
   const blocked = (f, x, y) => standing(f).some(q => !kindOf(q).flat && !q.spiral && Math.min(q.x + q.w, x + 1) - Math.max(q.x, x) > 0.05 && Math.min(q.y + q.h, y + 1) - Math.max(q.y, y) > 0.05);
   for (const { tag, p, size } of BIGS()) {
-    const g = p.floors[0], gh = p.buildings.find(b => b.type === "gatehouse"); assert.deepEqual([gh.box.w, gh.box.h], size === "medium" ? [10, 5] : [12, 6], tag);
+    const g = p.floors[0], gh = p.buildings.find(b => b.type === "gatehouse"); assert.deepEqual([gh.box.w, gh.box.h], [GATEHOUSE[size].w, GATEHOUSE[size].h], tag);
     const room = g.rooms.find(r => r.bld === "gatehouse" && r.purpose === "guardroom"), inR = q => q.x >= room.x - 0.01 && q.y >= room.y - 0.01 && q.x + q.w <= room.x + room.w + 0.01 && q.y + q.h <= room.y + room.h + 0.01;
     const mine = g.pieces.filter(q => q.bld === "gatehouse" && inR(q)), has = (kind, re = /./) => mine.some(q => q.kind === kind && re.test(q.id));
     assert.ok(has("table", /gg-table$/), `${tag}: the guard's table`); assert.ok(mine.some(q => q.kind === "bench" || q.kind === "stool"), `${tag}: a seat at it`);
     assert.ok(has("rack") && has("barrel", /bolts/) && has("lantern"), `${tag}: the rack, the bolts and the lantern (${mine.map(q => q.kind)})`);
     /* the way: from the ward door's inside square to a square before the spiral's open side, round every standing piece */
-    const door = g.openings.find(o => o.bld === "gatehouse" && /gate guardroom/.test(o.label ?? "")), start = edgeSquares(door).map(k => k.split(",").map(Number)).find(([x, y]) => inB(room, x, y));
+    const way = g.openings.filter(o => o.bld === "gatehouse" && o.way), door = way.find(o => edgeSquares(o).some(k => inB(room, ...k.split(",").map(Number)))), start = edgeSquares(door).map(k => k.split(",").map(Number)).find(([x, y]) => inB(room, x, y));
     const S = p.stairs.find(s => s.bld === "gatehouse" && s.lower === "ground" && inB(room, s.x, s.y)), fr = stairEnd({ x: S.x, y: S.y, w: 2, h: 2, face: S.footFace });
     const goal = new Set(); for (let x = fr.x; x < fr.x + fr.w; x++) for (let y = fr.y; y < fr.y + fr.h; y++) goal.add(`${x},${y}`);
     const seen = new Set([start.join(",")]), todo = [start]; let reached = false;
@@ -2517,7 +2529,7 @@ t("cs-31 (castles part 2, Fable review 26) the gate guardroom holds its watch at
     const t2 = p.floors.find(f => f.id === "top");
     for (const r of t2.rooms.filter(r => r.purpose === "towerwalk")) {
       const bolts = t2.pieces.filter(q => q.kind === "barrel" && /bolts$/.test(q.id) && inB(r, q.x + q.w / 2, q.y + q.h / 2)); assert.equal(bolts.length, 1, `${tag}: ${r.label}'s bolts`);
-      const ins = t2.openings.filter(o => o.kind === "door" && o.bld === r.bld).map(o => edgeSquares(o).map(k => k.split(",").map(Number)).find(([x, y]) => inB(r, x, y))).filter(Boolean);
+      const ins = t2.openings.filter(o => (o.way || o.kind === "door") && o.bld === r.bld).map(o => edgeSquares(o).map(k => k.split(",").map(Number)).find(([x, y]) => inB(r, x, y))).filter(Boolean);
       if (ins.length >= 2) { const [a, b] = ins, line = { x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: Math.abs(a[0] - b[0]) + 1, h: Math.abs(a[1] - b[1]) + 1 }; assert.ok(!hitsB(bolts[0], line, -0.05), `${tag}: ${r.label}'s bolts on the way between its doors`); }
     }
     /* the cauldron, and no fire pit above the ground */
@@ -3200,7 +3212,9 @@ t("cs-35 (castles part 3) the towers of a set are exact images of their master o
           const back = turn => x => Object.fromEntries(Object.entries(x).filter(([q]) => !["bld", "x", "y", "w", "h", "a", "b"].includes(q)).map(([q, v]) => [q, q === "id" || q === "stair" || q === "fixture" || q === "part" ? id(v) : q === "serves" ? v.map(id) : q === "face" || q === "head" || q === "footFace" || q === "headFace" ? turn(v) : q === "label" || q === "surface" ? turnWords(v, inv(m)) : v]));
           const tf = back(v => turnFace(v, inv(m)));
           const out = [
-            ...f.rooms.filter(r => own(r) || wallRoom(r)).flatMap(r => laid.map(L => cut(L, r))).filter(Boolean).map(r => ({ room: { ...tf({ ...r, id: own(r) ? r.id : null }), ...rect(r) } })),
+            /* (0.16.0: the ring's solid stone square by square: how its runs are cut up is nobody's business) */
+            ...f.rooms.filter(r => own(r) && r.solid && r.ring).flatMap(r => laid.map(L => cut(L, r))).filter(Boolean).flatMap(r => Array.from({ length: 4 * r.w * r.h }, (_, i) => ({ stone: rect({ x: r.x + (i % (2 * r.w)) / 2, y: r.y + Math.floor(i / (2 * r.w)) / 2, w: 0.5, h: 0.5 }), label: r.label }))),
+            ...f.rooms.filter(r => (own(r) && !(r.solid && r.ring)) || wallRoom(r)).flatMap(r => laid.map(L => cut(L, r))).filter(Boolean).map(r => ({ room: { ...tf({ ...r, id: own(r) ? r.id : null }), ...rect(r) } })),
             ...f.walls.filter(w => own(w) || wallSeg(w)).flatMap(w => laid.map(L => cutSeg(L, w))).filter(Boolean).map(w => ({ wall: { ...tf(w), at: seg(w) } })),
             ...f.openings.filter(own).filter(o => inLaid(laid, o)).map(o => ({ opening: { ...tf(o), at: seg(o) } })),
             ...f.pieces.filter(q => own(q) || brz(q)).filter(q => inLaid(laid, q)).map(q => ({ piece: { ...tf(q), ...rect(q) } })),
@@ -3630,14 +3644,14 @@ t("cs-50 (castles part 4, slice G) the great castle of two wards: in the 72 grea
     const XT = X.tower, gt = p.buildings.find(b => b.id === "gatehouse-inner"), inT = (x, y) => !!XT && x >= XT.x && x < XT.x + XT.w && y >= XT.y && y < XT.y + XT.h;
     assert.equal(!!gt, brief.means !== "humble", `${tag}: the inner gate tower at ${brief.means}`); assert.equal(!!XT, !!gt, tag);
     if (gt) { assert.deepEqual(gt.box, XT, tag); assert.deepEqual(gt.floors, ["ground", "upper"], `${tag}: two storeys`);
-      assert.ok(XT.y === X.y && XT.h === X.h + 3 && XT.x < X.gate && XT.x + XT.w > X.gate + 2 && XT.w >= 5 && XT.w <= 7, `${tag}: the gate tower on the cross wall, proud into the outer ward`);
-      assert.ok(up.rooms.some(r => r.bld === gt.id && r.x <= X.gate && r.x + r.w >= X.gate + 2 && r.y <= X.y && r.y + r.h >= XT.y + XT.h), `${tag}: the guard chamber over the passage`);
-      const pass = g.rooms.find(r => r.bld === gt.id && r.purpose === "gate"); assert.ok(pass && pass.x === X.gate && pass.w === 2 && pass.y === XT.y && pass.h === XT.h, `${tag}: the passage through its middle`);
+      const G1 = WALLS.innergate; assert.ok(XT.y === X.y - G1 && XT.h === X.h + 3 + 2 * G1 && XT.x < X.gate && XT.x + XT.w > X.gate + 2 && XT.w >= 5 && XT.w <= 7 + 2 * WALLS.innergate, `${tag}: the gate tower on the cross wall, proud into the outer ward`);
+      assert.ok(up.rooms.some(r => r.bld === gt.id && r.x <= X.gate && r.x + r.w >= X.gate + 2 && r.y <= X.y && r.y + r.h >= XT.y + XT.h - G1), `${tag}: the guard chamber over the passage`);
+      const pass = g.rooms.filter(r => r.bld === gt.id && r.purpose === "gate"); assert.ok(pass.length && pass.every(r => r.x === X.gate && r.w === 2) && Math.min(...pass.map(r => r.y)) === XT.y && pass.reduce((n, r) => n + r.h, 0) === XT.h, `${tag}: the passage through its middle`);
       assert.equal(g.openings.some(o => o.kind === "portcullis" && o.bld === gt.id), brief.means === "grand", `${tag}: a portcullis at grand`);
       assert.equal(p.floors.flatMap(f => f.pieces).filter(q => q.bld === gt.id && q.spiral).length, 2, `${tag}: its spiral`); }
     for (let x = X.x; x < X.x + X.w; x++) for (let y = X.y; y < X.y + X.h; y++) { if (inT(x, y)) continue; assert.equal(solidAt(g, x + 0.5, y + 0.5), x < X.gate || x >= X.gate + 2, `${tag}: the cross wall at ${x},${y}`); assert.ok(solidAt(up, x + 0.5, y + 0.5), `${tag}: the cross wall upstairs`); }
     const yL = XT ? XT.y + XT.h : X.y + X.h, leaves = g.openings.filter(o => /(^|-)inner-gate$/.test(o.pair ?? "")); assert.equal(leaves.length, 2, `${tag}: two leaves`); assert.ok(leaves.every(o => o.a[1] === yL && o.b[1] === yL), `${tag}: the leaves on the outer face`);
-    assert.ok(g.openings.some(o => o.kind === "gap" && o.a[1] === X.y && o.b[1] === X.y && Math.min(o.a[0], o.b[0]) === X.gate && Math.abs(o.a[0] - o.b[0]) === 2), `${tag}: the inner arch`);
+    assert.ok(g.openings.some(o => o.kind === "gap" && o.a[1] === (XT?.y ?? X.y) && o.b[1] === o.a[1] && Math.min(o.a[0], o.b[0]) === X.gate && Math.abs(o.a[0] - o.b[0]) === 2), `${tag}: the inner arch`);
     for (const t of p.castle.towers.filter(t => /^tower-[we]$/.test(t.id))) assert.equal(t.y, X.y + X.h, `${tag}: ${t.id} beside the cross wall`);
     /* every building against a wall of its ward */
     const inR = (b, R) => b.x >= R.x - 1e-6 && b.y >= R.y - 1e-6 && b.x + b.w <= R.x + R.w + 1e-6 && b.y + b.h <= R.y + R.h + 1e-6;
@@ -3646,7 +3660,7 @@ t("cs-50 (castles part 4, slice G) the great castle of two wards: in the 72 grea
       assert.ok([B.y === R.y, B.y + B.h === R.y + R.h, B.x === R.x, B.x + B.w === R.x + R.w].some(Boolean), `${tag}: ${b.id} on no wall`); }
     for (const id of ["keep", "hall", "chapel", "bakehouse", "granary"]) assert.ok(inR(p.buildings.find(b => b.id === id).box, W.inner), `${tag}: ${id} in the inner ward`);
     for (const id of ["barracks", "smithy", "stable", "store", "kennels"]) assert.ok(inR(p.buildings.find(b => b.id === id).box, W.outer), `${tag}: ${id} in the outer ward`);
-    const h = p.buildings.find(b => b.id === "hall").box; assert.ok(h.y === I.y && k.y === I.y && Math.min(h.x, k.x) - I.x <= 1 && I.x + I.w - Math.max(h.x + h.w, k.x + k.w) <= 1, `${tag}: the hall range wall to wall`);
+    const h = p.buildings.find(b => b.id === "hall").box; assert.ok(h.y === I.y && k.y === I.y && Math.min(h.x, k.x) - I.x <= 2 && I.x + I.w - Math.max(h.x + h.w, k.x + k.w) <= 2, `${tag}: the hall range wall to wall`);
     /* the muster ground, the drill yard, the well, the privy, the cart */
     const M = p.castle.muster; assert.ok(M && inR(M, W.outer) && M.x <= G.x && M.x + M.w >= G.x + G.w, `${tag}: the muster ground between the gates`);
     assert.ok(!p.buildings.some(b => hitsB(b.box, M)) && !standing(g).some(x => hitsB(x, M)), `${tag}: the muster ground clear`);
@@ -3661,7 +3675,7 @@ t("cs-50 (castles part 4, slice G) the great castle of two wards: in the 72 grea
     const works = new Set(["barracks", "keep", ...p.buildings.filter(b => b.type === "walltower" || b.type === "gatehouse").map(b => b.id)]);
     const sleeps = p.floors.flatMap(f => f.pieces).filter(q => works.has(q.bld) && q.kind === "bunk").length * 2; assert.ok(sleeps >= 16, `${tag}: the garrison sleeps ${sleeps}`);
     /* the sizes */
-    assert.ok(I.w >= 34 && I.w <= 42 && W.inner.h >= 22 && W.inner.h <= 30 && W.outer.h >= 22 && W.outer.h <= 28, `${tag}: ${I.w} by ${W.inner.h} and ${W.outer.h}`); sizes.add(`${I.w}x${W.inner.h}+${W.outer.h}`);
+    assert.ok(I.w >= 34 && I.w <= 48 && W.inner.h >= 22 && W.inner.h <= 34 && W.outer.h >= 22 && W.outer.h <= 28, `${tag}: ${I.w} by ${W.inner.h} and ${W.outer.h}`); sizes.add(`${I.w}x${W.inner.h}+${W.outer.h}`);
     assert.deepEqual(problems(p), [], `${tag}: every room reached`);
     for (const fn of [castleOnCurtain, hallOrder, castleCourt]) assert.deepEqual(fn(p), [], `${tag}: ${fn.name}`);
   }

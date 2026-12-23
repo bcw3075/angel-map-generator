@@ -696,7 +696,10 @@ export function drawTop(p, g, W, H, n, extra = {}) {
         g.fillStyle = "#b9b09a"; g.beginPath(); g.ellipse(x + w / 2, y + h / 2, w * (long ? 0.38 : 0.26), h * (long ? 0.26 : 0.38), 0, 0, Math.PI * 2); g.fill(); } break; }
     case "altar": { border(shade(col, 0.6), n * 0.08); rect(n * 0.12, n * 0.12, W - n * 0.24, n * 0.1, shade(col, 1.2)); break; }
     case "statue": { g.clearRect(0, 0, W, H); rect(0, 0, W, H, shade(col, 0.8)); disc(W / 2, H / 2, Math.min(W, H) * 0.32, shade(col, 1.15)); disc(W / 2, H * 0.4, Math.min(W, H) * 0.14, shade(col, 1.3)); break; }
-    case "pillar": { g.clearRect(0, 0, W, H); disc(W / 2, H / 2, W / 2, shade(col, 0.85)); disc(W / 2, H / 2, W * 0.4, shade(col, 1.1));
+    case "pillar": { g.clearRect(0, 0, W, H);
+      if (p.post) { /* 0.16.0 (Fable review 71: read as one more stool): a square post's end grain, dark, its rings and a check across it */
+        rect(0, 0, W, H, shade(col, 0.42)); rect(W * 0.1, H * 0.1, W * 0.8, H * 0.8, shade(col, 0.62)); g.strokeStyle = shade(col, 0.4); g.lineWidth = Math.max(1, W * 0.05); for (const q of [0.14, 0.28]) { g.beginPath(); g.arc(W / 2, H / 2, W * q, 0, Math.PI * 2); g.stroke(); } line(W * 0.5, H * 0.5, W * 0.86, H * 0.3, shade(col, 0.3), W * 0.05); break; }
+      disc(W / 2, H / 2, W / 2, shade(col, 0.85)); disc(W / 2, H / 2, W * 0.4, shade(col, 1.1));
       if (/broken-off/.test(p.label ?? "")) { /* 0.15.0: its top gone: a ragged dark core, cracks out to the rim and chips fallen on it */
         g.fillStyle = shade(col, 0.55); g.beginPath(); for (let i = 0; i < 11; i++) { const a = i / 11 * Math.PI * 2, R = W * (0.2 + r() * 0.17); g.lineTo(W / 2 + Math.cos(a) * R, H / 2 + Math.sin(a) * R); } g.closePath(); g.fill();
         for (let i = 0; i < 4; i++) { const a = r() * 7; line(W / 2 + Math.cos(a) * W * 0.2, H / 2 + Math.sin(a) * W * 0.2, W / 2 + Math.cos(a + 0.2) * W * 0.47, H / 2 + Math.sin(a + 0.2) * W * 0.47, shade(col, 0.4), n * 0.04); }
@@ -869,6 +872,8 @@ function keepStone(place, scene, doc, [atX, atY] = [0, 0]) {
     m.position.set((x + w / 2) * F, (y0 + y1) / 2, (y + h / 2) * F); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
   block.flags = flags; block.scene = scene; block.doc = doc; return block;
 }
+/** 0.16.0 (Fable review 71): a castle's curtain is one stone with its towers, so its wall top leans to their colour. */
+function stoneTint(place) { const c = new T.Color((KEEP_STONE[place.brief?.means] ?? KEEP_STONE.comfortable)[0]), m = Math.max(c.r, c.g, c.b); return `#${c.multiplyScalar(1 / m).getHexString()}`; }
 /** A keep's solid room (a run of the tower's wall, the yard wall under its walk, a gate tower's flank): a block of masonry as high as the
     walls, a slot through it at a slit or small window, its top broken off at every height in a ruin. */
 function solidRun(r, floor, block, yard = null) {
@@ -1129,7 +1134,7 @@ export function buildScene(place, floor, doc = globalThis.document) {
       const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; const m = new T.Mesh(new T.PlaneGeometry(r.w * F, r.h * F), mat("#ffffff", { map: tx, transparent: true })); m.rotation.x = -Math.PI / 2; m.position.set((r.x + r.w / 2) * F, 0.07, (r.y + r.h / 2) * F); scene.add(m); }
     if (keep && r.id === "yardwalk-stairhead") return;   /* (the steps themselves show there: yardBelow) */
     const tex = floorTexture(r.floor, 11 + i, doc), wayThrough = mas && r.purpose === "wallpass" && !floor.ruin; tex.repeat.set(r.w / 2, r.h / 2);
-    const m = new T.Mesh(new T.PlaneGeometry(r.w * F, r.h * F), mat(wayThrough ? "#c9c2b8" : "#ffffff", { map: tex }));   /* (a way through the wall: its floor the room's own running on, a little darker) */ m.rotation.x = -Math.PI / 2;
+    const m = new T.Mesh(new T.PlaneGeometry(r.w * F, r.h * F), mat(wayThrough ? "#c9c2b8" : r.floor === "walltop" && mas && !keep ? stoneTint(place) : "#ffffff", { map: tex }));   /* (a way through the wall: its floor the room's own running on, a little darker) */ m.rotation.x = -Math.PI / 2;
     m.position.set((r.x + r.w / 2) * F, 0.05, (r.y + r.h / 2) * F); m.receiveShadow = true; m.castShadow = drop < 0; scene.add(m);
   });
   /* (a keep's spiral stands in its own turret, outside every room where a floor has partitions: flags under it, not the ground far below) */
@@ -1500,6 +1505,8 @@ export function buildScene(place, floor, doc = globalThis.document) {
       const cv = doc.createElement("canvas"); cv.width = Math.round(p.w * 128); cv.height = Math.round(p.h * 128); drawHeap(p, heap, cv.getContext("2d"), cv.width, cv.height, 128);
       const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace;
       const m = new T.Mesh(new T.PlaneGeometry(w, d), mat("#ffffff", { map: tx, transparent: true, alphaTest: 0.4 })); m.rotation.x = -Math.PI / 2; m.position.set(x, base + 0.3, z); m.castShadow = m.receiveShadow = true; scene.add(m);
+    } else if (p.post) {   /* 0.16.0: a square post turned a little proud of its pale stone pad, so it is no stool */
+      scene.add(box(w * 1.7, 0.35, d * 1.7, mat("#c3bcae"), x, base + 0.17, z), box(w * 0.95, hgt - 0.35, d * 0.95, [side, side, top, side, side, side], x, base + 0.35 + (hgt - 0.35) / 2, z));
     } else if (k.round || k.shape === "candle") {
       const c = new T.Mesh(new T.CylinderGeometry(w / 2, w / 2, hgt, 28), [side, top, side]); c.position.set(x, base + hgt / 2, z); c.castShadow = c.receiveShadow = !k.flat; scene.add(c);
     } else if (k.shape === "sack") {
