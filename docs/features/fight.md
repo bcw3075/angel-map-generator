@@ -60,6 +60,7 @@ The five kinds' pieces: a bar, bunks, the millstones and hopper, a race, a font,
 
 ## Traps
 - A creature standing on a low piece counts as behind it for Visioner (the line from inside the ring crosses it). The GM can set cover by hand; see Open items.
+- A kind called slow in `ROLES` slows nobody if the step that reads it skips flat pieces (the millrace, 0.8.0 to 0.14.0). Test the squares Foundry is given (`slowRects`), not the table.
 
 ## Open items
 - A creature standing on a table or bed gets cover from it against everyone (the line leaves through its own ring). A fix needs Visioner to know who stands where: look again if it matters in play.

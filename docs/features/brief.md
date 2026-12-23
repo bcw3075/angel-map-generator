@@ -101,6 +101,7 @@ The **five kinds of 0.8.0**: `BUILDINGS` gives each its rooms by size (`front`/`
 ## Traps
 - A room's clear floor and room to fight need room: sizes from small hand-drawn maps leave no room for the pieces (see Decisions).
 - The bridge cuts a prompt at 8,000 characters: a large building's piece list goes in the short form (place.mjs `paintPrompt`).
+- A piece nobody can walk to makes the furnisher refuse every later piece in that room (0.15.0: pews laid one row at a time cost the nave its font and statue). Lay a row of like things as one block.
 
 ## Open items
 - How Rhea wants to ask in words (a box Claude reads into the brief through the bridge, or the form only): asked 2026-12-08 on a decision card; the notes box is built once she answers.
