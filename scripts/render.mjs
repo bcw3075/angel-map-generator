@@ -600,7 +600,12 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       const mud = /silted/.test(p.label ?? ""), e = n * 0.12, on = s => ((p.open ?? (p.kind === "race" ? "ns" : "")).includes(s) ? 0 : e); rect(0, 0, W, H, mud ? "#5b554c" : dark); const x0 = on("w"), y0 = on("n"), w0 = W - x0 - on("e"), h0 = H - y0 - on("s"); rect(x0, y0, w0, h0, mud ? "#4a4237" : "#3d6f86");
       if (mud) for (let i = 0, m = Math.round(w0 * h0 / (n * n) * 5); i < m; i++) { const X = x0 + n * 0.12 + r() * (w0 - n * 0.24), Y = y0 + n * 0.12 + r() * (h0 - n * 0.24); disc(X, Y, n * (0.05 + r() * 0.09), i % 3 ? "#5d6b3c" : "#40565c"); }   /* weeds and standing water, as its words say */
       break; }
-    case "trough": { border(dark, n * 0.12); rect(n * 0.12, n * 0.12, W - n * 0.24, H - n * 0.24, "#3d6f86"); break; }
+    case "trough": if (/kneading/.test(p.label ?? "")) { /* (a baker's trough held water: floured boards, lumps of dough) */
+        const b = n * 0.1; rect(0, 0, W, H, shade(col, 0.6)); rect(b, b, W - 2 * b, H - 2 * b, "#d9ccb0"); for (let i = 0; i < 3; i++) { const u = (0.25 + i * 0.25) * (long ? W : H), v = (long ? H : W) * 0.5, R = Math.min(W, H) * 0.2; disc(long ? u : v, long ? v : u, R * 1.12, "#a8946c"); disc(long ? u : v, long ? v : u, R, "#eadcb8"); } break; }
+      if (p.kind === "trough") { /* (a blue bar in a thin frame was painted as a cart, a bed or a glazed box: a thick pale rim, dark water low inside it, a few ripples) */
+        const b = n * 0.13; rect(0, 0, W, H, shade(col, 0.75)); rect(b * 0.2, b * 0.2, W - b * 0.4, H - b * 0.4, shade(col, 1.45)); rect(b, b, W - 2 * b, H - 2 * b, "#1f3338"); rect(b * 1.5, b * 1.5, W - 2.5 * b, H - 2.5 * b, "#35606b");
+        for (let i = 0; i < 3; i++) { const u = (0.25 + i * 0.25) * (long ? W : H), v = (long ? H : W) * (0.42 + (i % 2) * 0.16), l = n * 0.13; g.strokeStyle = "rgba(205,225,228,.75)"; g.lineWidth = n * 0.02; g.beginPath(); long ? (g.moveTo(u - l, v), g.quadraticCurveTo(u, v - n * 0.05, u + l, v)) : (g.moveTo(v, u - l), g.quadraticCurveTo(v - n * 0.05, u, v, u + l)); g.stroke(); } break; }
+      { border(dark, n * 0.12); rect(n * 0.12, n * 0.12, W - n * 0.24, H - n * 0.24, "#3d6f86"); break; }
     case "coal": {
       /* (0.10.0: flat black came back as a grey cloth. Black lumps heaped in the bin, each with a glint) */
       border(dark, n * 0.1); rect(n * 0.1, n * 0.1, W - n * 0.2, H - n * 0.2, "#0c0c0d");
@@ -614,11 +619,19 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       for (let i = 0; i < 25; i++) disc((W - pw) / 2 + r() * pw, (H - ph) / 2 + r() * ph, n * (0.03 + r() * 0.05), p.glow ? (r() > .4 ? "#ff6a10" : "#ffc040") : (r() > .4 ? "#5a5550" : "#8a857e"));
       if (extra.keep && /\bpot\b/.test(p.label ?? "")) drawCrane(p, g, W, H, n);
       break; }
-    case "chimney": { for (let y = 0; y < H; y += n * 0.2) line(0, y, W, y, shade(col, 0.75), 1); border(shade(col, 0.7)); if (!p.solid) rect(W * 0.25, H * 0.3, W * 0.5, H * 0.4, "#2a2420"); break; }   /* (solid: the stack's foot below its first fire) */
+    case "chimney": { /* (a brown box with ruled lines was painted as a wooden one, 11 of 24: grey cut stones in pale lime, larger at the rim, a sooty flue in a dressed stone edge) */
+      const G = "#97948b", c = Math.max(2, Math.round(W / (n * 0.3))), d = Math.max(2, Math.round(H / (n * 0.24))), m = Math.max(1.5, n * 0.025); rect(0, 0, W, H, "#cfc9bb");
+      for (let j = 0; j < d; j++) for (let i = -1; i < c; i++) { const x = (i + (j % 2) * 0.5) * W / c + m, y = j * H / d + m; rect(Math.max(m, x), y, Math.min(W - m, x + W / c - 2 * m) - Math.max(m, x), H / d - 2 * m, shade(G, 0.78 + r() * 0.4)); }
+      if (!p.solid) { const q = n * 0.09, x = W * 0.28, y = H * 0.3, w = W * 0.44, h = H * 0.4; rect(x - q, y - q, w + 2 * q, h + 2 * q, shade(G, 0.55)); rect(x - q * 0.75, y - q * 0.75, w + q * 1.5, h + q * 1.5, shade(G, 1.25)); rect(x, y, w, h, "#15110e"); }
+      border(shade(G, 0.5), Math.max(1.5, n * 0.03)); break; }   /* (solid: the stack's foot below its first fire) */
     case "anvil": { rect(0, 0, W, H, col); break; }
     case "bellows": { g.fillStyle = shade("#6b4a2c", 0.9); g.fillRect(0, 0, W, H); g.fillStyle = "#4a2e1a"; g.beginPath(); g.ellipse(W * 0.42, H / 2, W * 0.38, H * 0.42, 0, 0, Math.PI * 2); g.fill(); rect(W * 0.78, H * 0.42, W * 0.22, H * 0.16, "#2e2e2e"); break; }
     case "grindstone": { grain(long); border(); g.fillStyle = "#9c968c"; g.beginPath(); g.ellipse(W / 2, H / 2, W * 0.18, H * 0.42, 0, 0, Math.PI * 2); g.fill(); break; }
-    case "barstock": { rect(0, 0, W, H, shade("#6b4a2c", 0.9)); for (let i = 1; i < 7; i++) line(n * 0.08, (H * i) / 7, W - n * 0.08, (H * i) / 7, "#5d6064", n * 0.05); break; }
+    case "barstock": if (p.kind === "axle") { /* (drawn as a bundle of iron bars it was painted as a run of water: one great round timber, light along its back, iron hoops round it) */
+        for (let i = 0; i < 12; i++) { const f = 0.62 + 0.75 * Math.sin((i + 0.5) / 12 * Math.PI), c = shade("#8a5f38", f); long ? rect(0, H * i / 12, W, H / 12 + 1, c) : rect(W * i / 12, 0, W / 12 + 1, H, c); }
+        for (let i = 0; i < 5; i++) { const t = 0.15 + r() * 0.7, u = r() * 0.5; long ? line(W * u, H * t, W * (u + 0.45), H * t, "#5a3b21", n * 0.015) : line(W * t, H * u, W * t, H * (u + 0.45), "#5a3b21", n * 0.015); }
+        const m = Math.max(2, Math.round((long ? W : H) / (n * 1.1))); for (let i = 0; i <= m; i++) { const u = n * 0.05 + i / m * ((long ? W : H) - n * 0.2); long ? rect(u, 0, n * 0.1, H, "#2f2d2c") : rect(0, u, W, n * 0.1, "#2f2d2c"); } break; }
+      { rect(0, 0, W, H, shade("#6b4a2c", 0.9)); for (let i = 1; i < 7; i++) line(n * 0.08, (H * i) / 7, W - n * 0.08, (H * i) / 7, "#5d6064", n * 0.05); break; }
     case "woodbox": case "woodpile": { border(dark); for (let i = 0; i < 14; i++) { g.fillStyle = r() > .5 ? "#8a6a44" : "#6e5034"; g.beginPath(); g.ellipse(n * 0.15 + r() * (W - n * 0.3), n * 0.15 + r() * (H - n * 0.3), n * 0.12, n * 0.09, r() * 3, 0, Math.PI * 2); g.fill(); } break; }
     /* 0.5.1, the yard */
     case "seat": { grain(long); border(); break; }
@@ -688,7 +701,10 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       for (let y = 0; y < H; y += n * 0.3) { line(0, y, W, y, shade(col, 0.6), n * 0.04); const o = (Math.round(y / (n * 0.3)) % 2) * n * 0.25; for (let x = o; x < W; x += n * 0.5) line(x, y, x, y + n * 0.3, shade(col, 0.7), n * 0.02); }
       border(shade(col, 0.5), n * 0.08); break; }
     /* 0.7.0: ruins and crypts */
-    case "rubble": { g.clearRect(0, 0, W, H); for (let i = 0; i < 26; i++) { const rx = W * (0.1 + r() * 0.8), ry = H * (0.1 + r() * 0.8), rr = n * (0.06 + r() * 0.12); g.fillStyle = ["#8a8378", "#6f695f", "#9c958a", "#5e4a36"][Math.floor(r() * 4)]; g.beginPath(); g.ellipse(rx, ry, rr * 1.3, rr, r() * 3, 0, Math.PI * 2); g.fill(); } break; }
+    case "rubble": { g.clearRect(0, 0, W, H); /* (round blobs, some of them brown, were painted as cattle and sacks: broken stones, angular, all grey, each with its lit face, big ones over small) */
+      const list = Array.from({ length: Math.max(16, Math.round(W * H / (n * n) * 22)) }, () => { const a = n * (0.05 + 0.15 * Math.pow(r(), 1.8)), b = r() * 7, d = Math.sqrt(r()) * 0.5; return [Math.max(a * 1.3, Math.min(W - a * 1.3, W * (0.5 + Math.cos(b) * d))), Math.max(a * 1.3, Math.min(H - a * 1.3, H * (0.5 + Math.sin(b) * d))), a]; }).sort((p1, p2) => p1[2] - p2[2]);
+      for (const [x, y, a] of list) { const m = 5 + Math.floor(r() * 2), t = r() * 7, c = shade("#8f897c", 0.75 + r() * 0.5), pts = Array.from({ length: m }, (_, i) => { const q = t + (i + 0.5 * r()) / m * Math.PI * 2; return [Math.cos(q) * a * 1.15, Math.sin(q) * a * 0.9]; });
+        for (const [o, k0, f] of [[a * 0.16 + 1, 1, "#36322c"], [0, 1, c], [-a * 0.1, 0.55, shade(c, 1.25)]]) { g.fillStyle = f; g.beginPath(); for (const [u, v] of pts) g.lineTo(x + u * k0 + o, y + v * k0 + o); g.closePath(); g.fill(); } } break; }
     case "sarcophagus": { border(shade(col, 0.6), n * 0.08); const b = n * 0.14; rect(b, b, W - 2 * b, H - 2 * b, shade(col, 1.1)); g.strokeStyle = shade(col, 0.7); g.lineWidth = n * 0.03; g.strokeRect(b * 1.6, b * 1.6, W - 3.2 * b, H - 3.2 * b); break; }
     case "niches": { rect(0, 0, W, H, "#4a4640"); const m = Math.max(1, Math.round((long ? W : H) / (n * 0.7))); for (let i = 0; i < m; i++) { const a = (i + 0.15) * (long ? W : H) / m, L = 0.7 * (long ? W : H) / m; const [x, y, w, h] = long ? [a, H * 0.15, L, H * 0.7] : [W * 0.15, a, W * 0.7, L];
         /* (0.10.0: black strips came back as wooden rails. Each niche edged in pale stone, a shrouded body lying in it) */

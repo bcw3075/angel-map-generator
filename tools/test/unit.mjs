@@ -244,6 +244,12 @@ t("ck-2 a door painted over as wall is reported", () => {
   assert.ok(j2.doors.filter(d => d.likeWall && d.a[1] === 14).length === 2, JSON.stringify(j2.doors));
   assert.equal(LIMITS.allowed, 2);
 });
+t("ck-13 an arrow slit is never said to look like solid wall; an ordinary window still is", () => {
+  const tower = placeFromBrief({ kind: "tower", size: "small", means: "comfortable", condition: "kept", seed: 1 }), g = tower.floors.find(f => f.id === "ground");
+  assert.ok(g.openings.some(o => o.slit));
+  const j = judgePixels(tower, g, { data: new Uint8ClampedArray(tower.cols * SAMPLE * tower.rows * SAMPLE * 4).fill(150), width: tower.cols * SAMPLE, height: tower.rows * SAMPLE }); assert.equal(j.windows.length, 0); assert.ok(j.doors.length >= 2);
+  assert.ok(judgePixels(place, floor, picture(() => [150, 150, 150])).windows.some(w => w.likeWall));
+});
 t("ck-5 the look: its prompt lists the model's pieces with where the render shows them, and asks for JSON", () => {
   const p = lookPrompt(place, floor);
   assert.match(p, /Picture 1 is the render/); assert.match(p, /Picture 2 is the painting/);
