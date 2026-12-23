@@ -72,6 +72,8 @@ Rock outside a crypt is a bedrock texture with no paths. A ruin's standing walls
 - 0.11.1: **pews are rows** (`pewRows`): a bench with its back every square, floor between them, facing the altar. **A water wheel** is two rims with paddles between them on an iron axle, seen on edge from above. Both had been one slab with slanting lines across it.
 - 0.11.1: a basket of coal is a basket of coal; casks have their rounded ends (MG-11). Food gone bad (its label says spoiled, rotted or mouldy) is drawn dull grey-brown on its shelf or hook, never in a fresh loaf's colour.
 
+- 0.17.0: `burns` moved to catalog.mjs, unchanged, so the fight read can use it without three.js; render.mjs still hands it on.
+
 ## How it works, 0.13.0
 - `SUN` is the light's one home: the sun lamp, `pitchedRoof`'s slope tone and `lightSide()` ("nw", stamped on each scene, writer.md) read it. The soft shade under a keep's lean-to and hipped eaves lies on the sides away from it. Drawn to match it, by hand: `ridgeTop`'s lit slope, a turned roof laid from the sheet (frame.md), and the small shadows drawn on a piece's own top, which already fell right and down. A flight's ramp of light follows the flight, not the sun.
 - A lean-to's fall from pale at the wall to dark at the eaves is gentle: steeper, the ramp itself read as light from the wall's side (Fable, 0.13.0).

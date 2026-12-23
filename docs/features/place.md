@@ -45,6 +45,8 @@ The place model: a built place as plain data, and everything derived from it (wa
 - 0.5.2: the prompt's outside line says the yard's ground (`yard.groundWords`, from the land on a spot, else grass), and on ground that isn't grass the season's words speak of growth, not grass.
 - **Chimneys in the paint prompt (0.6.1):** a chimney against an outside wall is said with its place (percent across and down, like the yard's pieces), and a line of its own counts them: "Chimneys: exactly one, where the render shows it; no other chimney or stone stack anywhere" ("none" when a floor has none; a cellar's prompt says nothing of chimneys). Said only by its wall, Google painted a second stack on a house's side wall in 0.5.1 and 0.5.2, kept through the repaint; Rhea didn't like it (2026-12-11, 10:47 PM).
 
+- 0.17.0: every kind also says what hurts (`hazard`) and what it is good for (`handy`); `burns` and `opensDown`, whether a piece's state makes it so, live beside `KINDS` (fight.md).
+
 ## How it works, 0.4.0
 - `problems(place, floor)` enters the ground floor from outside and needs a front door there; a cellar or upper floor is entered from its stair squares (and has no stairs to it is a problem), and each flight of `place.stairs` must have its piece on this floor on the same squares with its use side in a room. Walk pieces (stairs) count as no obstacle in the room-to-fight count.
 - The paint prompt says which floor it is ("the upper floor of ..., seen from above with the roof taken off", "the cellar of ..."), what lies outside (the yard far below and the roofs just under the floor; solid dark earth), how stairs and a stairwell look, no windows when there are none, and in the short form says the commonest floor once; surfaces are listed once each.

@@ -1,5 +1,6 @@
 /* Angel's Map Generator: settings, hooks, the left-bar buttons and the API. */
-import { fightOf, fightSummary } from "./fight.mjs";
+import { fightOf } from "./fight.mjs";
+import { fightRead, fightWords, fightLine, BASIS } from "./fightread.mjs";
 import { ID, FLAG } from "./ids.mjs";
 import { testSmithy, problems, paintPrompt, PROMPT_MAX, forPainter } from "./place.mjs";
 import { framesOf, framed, paintCount } from "./frame.mjs";
@@ -159,8 +160,13 @@ async function buildDialog() {
   const end = local(what, `Building the 3D model and its photograph, then uploading it${run ? ` (painting: ${run})` : ""}`);
   let r; try { r = await buildPlace(place, { paint, size, fresh, practice, draft }); end(); } catch (e) { end(e); throw e; }
   if (r.paintError) ui.notifications.warn(`"${r.name}" is built, but its painting couldn't be asked: ${r.paintError} The scene shows its photographs; nothing was painted.`, { permanent: true });   /* 0.11.1 (bug check 8) */
-  ui.notifications.info(`Built "${r.name}": ${r.floors.length > 1 ? `${r.floors.length} floors, ${r.regions} ${r.regions === 1 ? "flight" : "flights"} of stairs, ` : ""}${r.walls} walls (${r.furniture?.walls ?? 0} of them round furniture), ${r.lights} lights${r.furniture?.slowSquares ? `, ${r.furniture.slowSquares} squares of slow ground` : ""}.${paint && !r.paintError ? " The painting is on its way: the panel at the top shows each step until it is done." : ""}`);
+  ui.notifications.info(`Built "${r.name}": ${r.floors.length > 1 ? `${r.floors.length} floors, ${r.regions} ${r.regions === 1 ? "flight" : "flights"} of stairs, ` : ""}${r.walls} walls (${r.furniture?.walls ?? 0} of them round furniture), ${r.lights} lights${r.furniture?.slowSquares ? `, ${r.furniture.slowSquares} squares of slow ground` : ""}.${inAFight(place)}${paint && !r.paintError ? " The painting is on its way: the panel at the top shows each step until it is done." : ""}`);
 }
+
+/* 0.17.0: the fight read's own line for the Build notice; a fault in it never spoils a build that is done */
+function inAFight(place) { try { const s = fightLine(fightRead(place)); return s ? ` ${s}` : ""; } catch (e) { console.warn(`${ID} | the fight read`, e); return ""; } }
+/** The model a scene was built from, or null. */
+const modelAt = id => game.scenes.get(id)?.getFlag(ID, FLAG)?.model ?? null;
 
 Hooks.on("updateScene", (scene, changed) => {
   /* the panel first: a fault in either must not stop the other */
@@ -222,7 +228,8 @@ Hooks.once("ready", () => {
     roof: { sheet: roofSheetAlone, mock: roofMock, of: sheetFor },
     place: id => game.scenes.get(id)?.getFlag(ID, FLAG) ?? null,
     /* 0.6.0: what a built place's furniture does in a fight, floor by floor (fight.mjs): which pieces block, which slow, the cover each gives */
-    fight: { of: fightOf, read: id => { const m = game.scenes.get(id)?.getFlag(ID, FLAG)?.model; return m ? Object.fromEntries(m.floors.map(f => [f.id, fightSummary(f, { cols: m.cols, rows: m.rows })])) : null; } },
+    /* 0.17.0: and room by room, what the place allows (fightread.mjs): `read` as data, `words` as sentences, `basis` which of it is a rule */
+    fight: { of: fightOf, read: id => { const m = modelAt(id); return m ? fightRead(m) : null; }, words: id => { const m = modelAt(id); return m ? fightWords(m) : null; }, basis: BASIS },
     /* 0.5.0: the darkness and lights by the game clock (lighting.mjs); `sync` one scene or, with none, every built place */
     clock: { now: calendarNow, moment: momentFor, lightNow, sync: s => s ? syncClock(typeof s === "string" ? game.scenes.get(s) : s) : syncAll() }
   };

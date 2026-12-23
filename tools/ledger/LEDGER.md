@@ -2,24 +2,24 @@
 
 Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow is in README.md.
 
-630 findings, 62 rules (37 checked by the critic, 13 by a unit test, 12 by eye), 0 exceptions.
+744 findings, 62 rules (37 checked by the critic, 13 by a unit test, 12 by eye), 0 exceptions.
 
 ## Kinds of mistake
 
 | Kind | Findings | Principle |
 |---|---|---|
-| K1 | 30 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
-| K2 | 41 | Light and warmth: every room people use has a window where it has outside wall, a light at night, and a fire where its rank expects one; windows never touch, sit along a flight, or all share one wall. |
-| K3 | 40 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
+| K1 | 32 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
+| K2 | 47 | Light and warmth: every room people use has a window where it has outside wall, a light at night, and a fire where its rank expects one; windows never touch, sit along a flight, or all share one wall. |
+| K3 | 42 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
 | K4 | 15 | Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts. |
-| K5 | 73 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
+| K5 | 90 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
 | K6 | 13 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
-| K7 | 65 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
-| K8 | 92 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
-| K9 | 23 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
-| K10 | 185 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
-| K11 | 35 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
-| K12 | 18 | A real place: its spans, ranges, walls, fires, beds, farm buildings, water and paths are what such a building has where it stands, for who lives there; planned from the facts (class, cover, span, settlement, household), never patched after. |
+| K7 | 69 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
+| K8 | 135 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
+| K9 | 30 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
+| K10 | 198 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
+| K11 | 42 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
+| K12 | 31 | A real place: its spans, ranges, walls, fires, beds, farm buildings, water and paths are what such a building has where it stands, for who lives there; planned from the facts (class, cover, span, settlement, household), never patched after. |
 
 ## Rules
 
@@ -320,3 +320,35 @@ Per case its latest line and the one before it, so a change shows (tools/ledger/
 - R68-4 (K7, deferred): A ruined temple's sanctuary shows no altar.
 - R70-3 (K5, accepted): A guard tower's worn way to the privy behind it runs most of the way round the tower, 23 to 27 squares.
 - R70-4 (K8, accepted): The whole-map words of a large mill left to rot pass 8,000 characters (8,207 at most).
+- R71-2 (K12, accepted): The keep's north wall is doubled against the curtain, 3 to 5 squares of stone.
+- R71-8 (K2, accepted): A great keep's top north slit looks onto the wall walk.
+- R71-9 (K10, accepted): The fourth level shows no curtain or roofs round it.
+- R72-8 (K11, declined): A stable post stands half a square before a stall's mouth (small and great castle).
+- R72-9 (K2, declined): A grand keep's lord warms himself at braziers though the stack runs up his wall.
+- R72-11 (K5, declined): The woodpile stands across the kitchen window; a privy stands 0.75 square from the garden.
+- R72-14 (K1, declined): The cells' strongroom is reached only through the barred passage.
+- R73-8 (K12, declined): Upper slits on the keep's alley face look at the curtain.
+- R73-10 (K7, declined): Posts touch the ends of tables in three rooms.
+- R74-1 (K9, not-a-fault): The ruined tower sample was not a ruin.
+- R74-5 (K5, declined): A free keep's lord's garderobe is on its front face.
+- R74-7 (K12, declined): A small keep's guardroom has four posts in one row and two in the next.
+- R74-8 (K11, declined): A post stands beside a table's long side.
+- R74-9 (K5, declined): A humble medium castle's privy is close to the chapel's door.
+- R75-4 (K10, deferred): A wrecked chest in a fallen tower reads as a pit.
+- R75-6 (K12, deferred): A fallen tower looks too whole for two storeys come down.
+- R75-7 (K10, deferred): A ruin's fallen stair shows no tread; its privy stands whole.
+- R75-8 (K11, declined): A bench stands under a wall tower's slit on the walk's level.
+- R75-9 (K11, declined): The lord's bed crosses the mouth of an embrasure in a free keep.
+- R75-10 (K12, declined): A range keep's front wall holds the door, the flue and a slit within five squares.
+- R75-11 (K5, declined): A garderobe falls into the alley beside a range keep.
+- R77-5 (K10, deferred): Two thirds of a small city keep's cellar is one slab of dressed stone, not earth.
+- R77-6 (K7, deferred): A post stands between a bed and its footlocker in the upper bunkroom.
+- R77-7 (K12, deferred): A small city keep has no privy on a living floor.
+- R77-8 (K8, deferred): A water butt said to be at the keep's corner stands mid-wall.
+- R77-9 (K11, deferred): A crumbling tower's one post stands a square before its fireplace.
+- R77-10 (K7, deferred): A keep castle's kitchen has one hearth, no oven, and three small garden beds.
+- R77-11 (K1, deferred): The guards' bunk room in a keep is reached through the lord's hall.
+- R79-8 (K8, deferred): The mill's footbridge, a roof hatch to shut, beacons to light and a yard gate's Hardness aren't told; a ladder is told in the pit it is pulled from; a flight's head can be told a room off.
+- R80-5 (K8, deferred): A tower house's caphouse is not told as cover on its roof, and a great castle's keep roof is named only 'the open roof'.
+- R81-6 (K8, deferred): A sealed chamber's door is a plain door; a great tower's ground level is headed the basement.
+- R82-4 (K8, deferred): Touching holes of different sorts (a doorway beside a breach) are told apart.

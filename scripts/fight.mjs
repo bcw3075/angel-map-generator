@@ -181,7 +181,7 @@ export function fightSummary(floor, bounds = {}) {
 export const WINDOWS = {
   shutters: { shots: "when open", said: "shutters, no pane: an arrow or a spell passes when they stand open" },
   small: { shots: "no", said: "small panes: stop an arrow and a spell, sight passes" },
-  glass: { shots: "no", said: "glass: stops an arrow and a spell, sight passes" }
+  glass: { shots: "no", said: "glass panes: stop an arrow and a spell, sight passes" }
 };
 /** Castles part 2 (slice C): a castle's ways in a fight, on a floor that has them (nothing is added on one that hasn't): the gate's leaves
     and each portcullis with its state and numbers (`gates`: Hardness and HP; a portcullis's Athletics DC to lift it and DC to climb its
@@ -196,8 +196,8 @@ export function wallsInAFight(floor) {
   if (gates.length) out.gates = gates;
   const grates = (floor.pieces ?? []).filter(p => p.kind === "grate").map(p => ({ id: p.id, label: p.label, at: [p.x + p.w / 2, p.y + p.h / 2] }));
   if (grates.length) out.grates = grates;
-  /* (a castle's, whose every opening carries its building: a lone tower's read is as it was) */
-  const slits = (floor.openings ?? []).filter(o => o.slit && o.bld && !o.inner).map(o => ({ bld: o.bld, at: at(o), cover: "greater" }));
+  /* (0.17.0: a lone tower's too, which carry no building; until then its read told nobody it had any) */
+  const slits = (floor.openings ?? []).filter(o => o.slit && !o.inner).map(o => ({ ...(o.bld ? { bld: o.bld } : {}), at: at(o), cover: "greater" }));
   if (slits.length) out.slits = slits;
   /* 0.16.0: the ways through a wall of solid stone, one square wide on purpose (a gate's passage stays two), and the recesses its windows and
      slits stand in, for the GM: who fits, and what a defender has there. The module's own reading (docs/features/fight.md) */

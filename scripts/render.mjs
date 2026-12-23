@@ -6,7 +6,8 @@
    padded to the image model's ratio. Runs in any browser with WebGL; no Foundry globals, so the render test runs it as is. */
 import * as T from "./vendor/three.mjs";
 import { agedRoofs, segments, SQ_FT, WALL_T, WALL_H, wallHeight, roomAt, padTo, same } from "./place.mjs";
-import { kindOf } from "./catalog.mjs";
+import { kindOf, burns } from "./catalog.mjs";
+export { burns };
 import { roofShape, coveringOf, roofStacks } from "./roofsheet.mjs";
 
 const COLORS = { grass: "#7f9d55", path: "#9b8462", cobble: "#8b857b", earth: "#8a7558", deepEarth: "#4a3c2e", roof: "#6d5a4a", planks: "#9a6b3f", stone: "#898782",
@@ -385,8 +386,6 @@ function laidPewter(p, g, W, H, n, r) {
 /* 0.11.1 (bug check, 5): a dry trough and a dead stall are drawn dry and dead in every kind of place, not in keeps alone */
 const DRY = /\bdry\b|\bdried\b/, DEAD_STRAW = /\bempty\b|rotted|long gone/;
 function gone(p, dark = false) { const sh = kindOf(p).shape, L = p.label ?? ""; return sh === "trough" ? dark || DRY.test(L) : sh === "stall" ? DEAD_STRAW.test(L) : false; }
-/** Whether a piece that can hold a fire is drawn burning: never in a place left empty, nor one put out (`lit` false) or only laid ready. */
-export function burns(p, dark = false) { return !dark && p.lit !== false && !/\bcold\b(?! green)|stacked with wood/.test(p.label ?? ""); }
 function drawKeepTop(p, g, W, H, n, r, extra) {
   const L = String(p.label ?? ""), sh = kindOf(p).shape, long = W >= H, col = p.color ?? "#777";
   const rect = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
