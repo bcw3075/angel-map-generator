@@ -199,11 +199,13 @@ export function castleShell(brief, { buildOne, words }) {
   /* (and its hall range's chamber, blind on the curtain and the side curtain, takes a court window if it has none: slice J, the critic's
      R-sleep-window found it once its label no longer named the hall) */
   if (family === "keep") keepLights(built[parts.find(p => p.kind === "hall").id], wallSide, ["s"]);
+  /* (0.16.0, Fable review 74: a hall's walls are too thin for a closet, so its chamber has a boxed stool instead) */
+  for (const f of built[parts.find(p => p.kind === "hall").id].floors) for (const q of f.pieces) if (q.kind === "garderobe") Object.assign(q, { label: "a close stool, a boxed wooden seat with a lid over a pot", color: "#7a5a3a", w: 0.8, h: 0.8, z: 2 });
   /* 0.16.0: the keep in its ring of solid stone, on every face and level (its upper storeys stand above the walk, so their wall comes up from
      the ground, against the curtain too) */
-  /* (a range keep's garderobes drop down a free face: never against the curtain behind it, nor down the side the hall range stands against) */
+  /* (a range keep's garderobes drop down a free face: never against the curtain behind it, nor down the side the hall range stands against; a free keep's not before the hall's doors behind it, nor any on the front) */
   { const kp = parts.find(p => p.at === "keep"), T = WALLS.keep[brief.size], R0 = boxOf2(built[kp.id].floors.find(f => f.id === "ground")), hallP = parts.find(p => p.kind === "hall"), hallH = hallP ? boxOf2(built[hallP.id].floors.find(f => f.id === "ground")).h : 0, toHall = otherSide, fd = lineX(built[kp.id].floors.find(f => f.id === "ground").openings.find(o => o.front && o.kind === "door"));
-    const drop = (d, t) => (d === "s" ? (fd != null && Math.abs(t - fd) < 4 ? 100 : 6) : !Lay.ranges || family === "keep" ? 0 : d === "n" || (d === toHall && t < R0.y - T + hallH) ? 100 : d !== toHall && t < R0.y - T + 8 ? 3 : 0);
+    const drop = (d, t) => (d === "s" ? (fd != null && Math.abs(t - fd) < 4 ? 100 : 10) : family === "keep" ? (d === "n" ? 10 : 0) : !Lay.ranges ? 0 : d === "n" || (d === toHall && t < R0.y - T + hallH) ? 100 : d !== toHall && t < R0.y - T + 8 ? 9 : 0);
     built[kp.id] = ringKeep(built[kp.id], T, { lock: !cells && big, pit: brief.size === "large", drop }); }
   const box = Object.fromEntries(parts.map(p => [p.id, boxOf2(built[p.id].floors.find(f => f.id === "ground"))]));
   /* 2. the ward: column A against one side wall, back to front (the fort's: the storehouse in the back corner, the stable by the gate,
@@ -259,7 +261,7 @@ export function castleShell(brief, { buildOne, words }) {
     const gD = Math.max(0, ...gR.map(p => box[p.id].h)), H0 = Math.max(kTop + run(kS) + gD + (family === "hallside" ? Lay.bare : kS.length && endDoor(kS.at(-1)) ? 2 : 1), fTop + run(fS) + TOWER_IN);
     /* castles part 4, slice F: a keep castle's keep stands free `Lay.lane` squares below the hall range, its middle in the ward's back half
        and the gatehouse's ward face `Lay.lane` squares and more past its front (the gate's court before its door) */
-    const H = family === "keep" ? Math.max(H0, 2 * (hallD + Lay.lane) + K.h, hallD + Lay.lane + K.h + Lay.lane + 2 + GATEHOUSE.medium.into) : H0;
+    const H = family === "keep" ? Math.max(H0, 2 * (hallD + Lay.lane) + K.h, hallD + Lay.lane + K.h + 1 + Lay.muster[1] + 3 + GATEHOUSE.medium.into)   /* (the muster ground lies between the keep's door and the gate) */ : H0;
     return { kS, fS, hallP, gR, W: Math.max(gateNeed().w, Lay.corner * 2 + (family === "keep" ? 0 : K.w) + box[hallP.id].w), H, hallD, kY: ys(kS, kTop), fY: ys(fS, fTop) }; })() : null;
   if (R) { Wi = R.W; Hi = R.H; }
   /* castles part 4, slice G (real great castles: two wards, every building against a wall, the open ground in the outer ward's middle): the
@@ -1091,8 +1093,8 @@ function dressBig(place, Lay, { g, I, G, boxes, doors, reserved, kept, worn }) {
   if (Lay.band) { const y0 = I.y + Math.floor(I.h / 2) - Math.floor(Lay.band / 2); reserved.push({ x: I.x, y: y0, w: 4, h: Lay.band }, { x: I.x + I.w - 4, y: y0, w: 4, h: Lay.band }); }
   const stairs = [...g.rooms.filter(r => /^stair-base/.test(r.id)), ...g.pieces.filter(q => q.stair)];
   const paths = place.yard.paths, inWard = r => r.x >= I.x && r.y >= I.y && r.x + r.w <= I.x + I.w && r.y + r.h <= I.y + I.h;
-  const clear = (r, pathsToo) => inWard(r) && !boxes.some(b => overlap(r, b, 1)) && !stairs.some(q => overlap(r, q, 1)) && !doors.some(d => overlap(r, d, 0))
-    && !reserved.some(z => overlap(r, z, 0)) && !g.pieces.some(q => overlap(r, q, 0.3)) && (!pathsToo || !paths.some(q => overlap(r, q, 0)));
+  const clear = (r, pathsToo, lane) => inWard(r) && !boxes.some(b => overlap(r, b, 1)) && !stairs.some(q => overlap(r, q, 1)) && !doors.some(d => overlap(r, d, 0))
+    && !reserved.some(z => !(lane && z.lane) && overlap(r, z, 0)) && !g.pieces.some(q => overlap(r, q, 0.3)) && (!pathsToo || !paths.some(q => overlap(r, q, 0)));
   const gapTo = (r, q) => Math.hypot(Math.max(0, q.x - r.x - r.w, r.x - q.x - q.w), Math.max(0, q.y - r.y - r.h, r.y - q.y - q.h));
   const D = place.castle.drill;
   if (D) {
@@ -1111,7 +1113,7 @@ function dressBig(place, Lay, { g, I, G, boxes, doors, reserved, kept, worn }) {
   for (let y = I.y; y < I.y + I.h; y++) for (let x = I.x; x < I.x + I.w; x++) if (clear({ x, y, w: 1, h: 1 })) { sx += x + 0.5; sy += y + 0.5; n++; }
   const tx = OW ? G.x + G.w / 2 : n ? sx / n : I.x + I.w / 2, ty = OW ? (OW.y + (GH ? GH.y : OW.y + OW.h)) / 2 : n ? sy / n : I.y + I.h / 2; let mb = null;
   for (const [w, h] of [[MW, MH], [MH, MW]]) { for (let y = MI.y; y + h <= MI.y + MI.h; y++) for (let x = MI.x; x + w <= MI.x + MI.w; x++) {
-    const r = { x, y, w, h }; if (!clear(r)) continue; const d = Math.hypot(x + w / 2 - tx, y + h / 2 - ty); if (!mb || d < mb.d - 1e-9) mb = { r, d }; }
+    const r = { x, y, w, h }; if (!clear(r, false, true)) continue; const d = Math.hypot(x + w / 2 - tx, y + h / 2 - ty); if (!mb || d < mb.d - 1e-9) mb = { r, d }; }
     if (mb) break; }
   if (mb) { place.castle.muster = mb.r; reserved.push({ ...mb.r }); }
 }

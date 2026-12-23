@@ -873,6 +873,13 @@ function keepStone(place, scene, doc, [atX, atY] = [0, 0]) {
   block.flags = flags; block.scene = scene; block.doc = doc; return block;
 }
 /** 0.16.0 (Fable review 71): a castle's curtain is one stone with its towers, so its wall top leans to their colour. */
+/** Lichen and damp over a stretch of wall top left for years, `w` by `h` squares, as on the rings' masonry; clear between. */
+function mossOver(w, h, seed, doc) {
+  const k = 32, c = doc.createElement("canvas"); c.width = w * k; c.height = h * k; const g = c.getContext("2d"), r = rng(hashOf(`moss|${seed}`));
+  for (let i = 0; i < w * h * 1.4; i++) { const x = r() * c.width, y = r() * c.height, q = (0.08 + r() * r() * 0.5) * k, f = ["74,96,40", "72,64,50", "88,104,52"][i % 3];
+    for (let j = 0, n = 6 + Math.floor(r() * 7); j < n; j++) { const px = x + (r() - 0.5) * q * 1.7, py = y + (r() - 0.5) * q * 1.7, pr = q * (0.25 + r() * 0.4), s = g.createRadialGradient(px, py, pr * 0.3, px, py, pr); s.addColorStop(0, `rgba(${f},.27)`); s.addColorStop(1, `rgba(${f},0)`); g.fillStyle = s; g.fillRect(px - pr, py - pr, 2 * pr, 2 * pr); } }
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
+}
 function stoneTint(place) { const c = new T.Color((KEEP_STONE[place.brief?.means] ?? KEEP_STONE.comfortable)[0]), b = new T.Color(COLORS.walltop); return c.setRGB(Math.min(1.7, c.r / b.r), Math.min(1.7, c.g / b.g), Math.min(1.7, c.b / b.b)); }
 /** A keep's solid room (a run of the tower's wall, the yard wall under its walk, a gate tower's flank): a block of masonry as high as the
     walls, a slot through it at a slit or small window, its top broken off at every height in a ruin. */
@@ -1136,6 +1143,8 @@ export function buildScene(place, floor, doc = globalThis.document) {
     const tex = floorTexture(r.floor, 11 + i, doc), wayThrough = mas && r.purpose === "wallpass" && !floor.ruin; tex.repeat.set(r.w / 2, r.h / 2);
     const m = new T.Mesh(new T.PlaneGeometry(r.w * F, r.h * F), mat(wayThrough ? "#c9c2b8" : r.floor === "walltop" && mas && !keep ? stoneTint(place) : "#ffffff", { map: tex }));   /* (a way through the wall: its floor the room's own running on, a little darker) */ m.rotation.x = -Math.PI / 2;
     m.position.set((r.x + r.w / 2) * F, 0.05, (r.y + r.h / 2) * F); m.receiveShadow = true; m.castShadow = drop < 0; scene.add(m);
+    /* (0.16.0, Fable review 74: a curtain left for years is as mossed as its towers) */
+    if (r.floor === "walltop" && mas && !keep && place.lived === false) { const o = new T.Mesh(new T.PlaneGeometry(r.w * F, r.h * F), mat("#ffffff", { map: mossOver(r.w, r.h, `${place.id}|${r.id}`, doc), transparent: true })); o.rotation.x = -Math.PI / 2; o.position.set((r.x + r.w / 2) * F, 0.08, (r.y + r.h / 2) * F); scene.add(o); }
   });
   /* (a keep's spiral stands in its own turret, outside every room where a floor has partitions: flags under it, not the ground far below) */
   if (keep) for (const p of floor.pieces.filter(p => p.spiral)) { const m = new T.Mesh(new T.PlaneGeometry((p.w + 0.08) * F, (p.h + 0.08) * F), mat(shade(p.color ?? "#8a847a", 0.6))); m.rotation.x = -Math.PI / 2; m.position.set((p.x + p.w / 2) * F, 0.04, (p.y + p.h / 2) * F); m.receiveShadow = true; scene.add(m); }

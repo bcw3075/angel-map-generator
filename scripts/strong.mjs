@@ -35,6 +35,18 @@ const boxOf = sqs => { const xs = sqs.map(s => s[0]), ys = sqs.map(s => s[1]), x
 
 /* (what an archer may shoot over or sit on, so it may stand under a slit: a bench, a table, a desk and what goes with them) */
 const LOW_SEAT = new Set(["bench", "tablebench", "seat", "chair", "stool", "table", "desk", "nightstand"]);
+/** What the closets and the slits took from a room's walls is made good: a basket in a corner left bare, a rail of pegs or a hanging on a bare
+    stretch. The furnishing's own rules decide where (`illegal`), its own check whether anything is missing (`deadSpace`). */
+function mendBare(floor, rooms, pieces) {
+  for (const r of rooms.filter(r => !r.inWall && !r.solid && r.zone !== "wall" && !OPEN_TOP.has(r.purpose))) {
+    const bare = ps => deadSpace({ ...floor, rooms: [r], pieces: ps }).length, bed = pieces.some(p => p.kind === "bed" && inR(r, p.x + p.w / 2, p.y + p.h / 2)), bld = pieces.find(p => p.bld != null)?.bld;
+    const at = (w, d) => [...Array.from({ length: 4 * r.w }, (_, i) => r.x + i / 4 + 0.1).flatMap(x => [{ x, y: r.y + 0.1, w, h: d, face: "s" }, { x, y: r.y + r.h - d - 0.1, w, h: d, face: "n" }]), ...Array.from({ length: 4 * r.h }, (_, i) => r.y + i / 4 + 0.1).flatMap(y => [{ x: r.x + 0.1, y, w: d, h: w, face: "e" }, { x: r.x + r.w - d - 0.1, y, w: d, h: w, face: "w" }])];
+    const fills = [{ kind: "pegs", label: bed ? "a hanging tapestry" : "a rail of wall pegs hung with belts and straps", z: 5, color: "#4f5a3a", spots: at(1.6, 0.2) }, { kind: "basket", label: bed ? "a basket of mending" : "a basket of rags and grease", z: 2, color: "#a08a60", spots: at(0.6, 0.6) }];
+    for (let round = 0, was = bare(pieces); was && round < 4; round++) {
+      let best = null; for (const { spots, ...q } of fills) for (const s of spots) { const p = { id: `${r.id}-mend-${round + 1}`, ...q, ...(bld != null ? { bld } : {}), ...s, x: r3(s.x), y: r3(s.y) }; if (best || illegal(floor, r, p, pieces)) continue; if (bare([...pieces, p]) < was) best = p; }
+      if (!best) break; pieces.push(best); was = bare(pieces); }
+  }
+}
 /** Keeps the square inside every window of a furnished part clear, so somebody can stand at it (Fable review 72: bunks lay across the slits and
     barrels filled the embrasures' mouths). What stands there moves along its wall, up to two squares; a piece with no room to move (a bunk
     in its row) stays and, where `move` allows, the slit goes to the nearest clear square of the same room's wall instead. */
@@ -108,7 +120,7 @@ export function wrapRing(sh, R, T, { the = "the tower", openEdges = {}, cells = 
       for (const d of ["n", "w", "e", "s"]) { const ns = d === "n" || d === "s", t = ns ? x : y, own = String(ringSq(R, d, t, -1)) === `${x},${y}`;
         if (!own && !(d === "n" ? room.y === R.y : d === "w" ? room.x === R.x : d === "e" ? room.x + room.w === R.x + R.w : room.y + room.h === R.y + R.h)) continue;
         const span = room && (ns ? [room.x, room.x + room.w] : [room.y, room.y + room.h]), [a, b] = ns ? [R.x, R.w] : [R.y, R.h]; if (!span) continue;
-        const busy = u => pieces.some(q => q !== p && !q.on && hit(q, ringSq(R, d, u, -1)));
+        const busy = u => pieces.some(q => q !== p && !q.on && q.kind !== "pegs" && hit(q, ringSq(R, d, u, -1)));   /* (a hanging or a rail of pegs makes way for the closet's door) */
         const used = u => busy(u) || openings.some(o => { const q = lineOf(o); return sideOn(R, q) === d && q.t === u; });
         /* (where the door leaves the least bare wall in the room; at the seat's old place first, on another wall or further along only for a better drop) */
         for (const u of [t, ...Array.from({ length: span[1] - span[0] }, (_, i) => span[0] + i).filter(u => u !== t).sort((m, n) => Math.abs(m - t) - Math.abs(n - t))]) { const away = own ? Math.max(0, Math.abs(u - t) - 1) : 4 + Math.abs(u - t); if (u < span[0] || u >= span[1] || ((!own || u !== t) && busy(u))) continue;
@@ -116,6 +128,7 @@ export function wrapRing(sh, R, T, { the = "the tower", openEdges = {}, cells = 
           for (const s of [1, -1]) { const sqs = [ringSq(R, d, u, 0), ringSq(R, d, u + s, 0)]; if (u + s >= a && u + s < a + b && free(sqs) && !sqs.some(q => winSqs.has(k2(...q)))) ways.push({ d, t: u, s, sqs, worst: Math.max(worst, 3) + away + drop(d, u + s) }); } } }
       if (!ways.length) continue;
       const { d, t, s, sqs } = ways.sort((a, b) => a.worst - b.worst)[0], ns = d === "n" || d === "s", seat = sqs[1];
+      for (const q of pieces.filter(q => q.kind === "pegs" && !q.on && hit(q, ringSq(R, d, t, -1)))) pieces.splice(pieces.indexOf(q), 1);
       /* (cloaks and gowns were hung by a garderobe: pegs on each wall of the room by the seat's old place that its moving left bare; a second bare stretch gets a hanging) */
       const Q = rooms.find(r => inR(r, x, y));
       for (const w of ["n", "s", "w", "e"]) { const h = w === "n" || w === "s"; if (!inR(Q, x, y) || (w === "n" ? y - Q.y : w === "s" ? Q.y + Q.h - 1 - y : w === "w" ? x - Q.x : Q.x + Q.w - 1 - x) > 1) continue;
@@ -128,6 +141,7 @@ export function wrapRing(sh, R, T, { the = "the tower", openEdges = {}, cells = 
       add(`garderobe-${sqs[0].map((v, i) => v - [R.x, R.y][i]).join("_")}`, "garderobe", sqs, "the garderobe, a closet in the thickness of the wall");
       openings.push({ kind: "door", ...unit(ns ? "h" : "v", lineAt(R, d, 0), t), ...(f.walls.find(w => w.bld != null) ? { bld: f.walls.find(w => w.bld != null).bld } : {}), label: "the door of the garderobe", cut: true });
       Object.assign(p, { x: seat[0] + 0.1, y: seat[1] + 0.1, w: 0.8, h: 0.8, z: 3, keep: true, label: "a garderobe: a stone seat with a wooden lid over a chute through the wall", face: ns ? (s > 0 ? "w" : "e") : (s > 0 ? "n" : "s") }); }
+    mendBare({ ...f, openings }, rooms, pieces);
     const lone = [];
     for (const o of openings.filter(o => o.kind === "window" && !o.cut)) { const q = lineOf(o), d = sideOn(R, q); if (!d) continue;
       const sqs = Array.from({ length: T }, (_, i) => ringSq(R, d, q.t, i)), last = sqs.at(-1), side = [-1, 1].map(s => ringSq(R, d, q.t + s, T - 1)).filter(p => free([p]));
