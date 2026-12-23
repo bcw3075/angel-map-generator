@@ -31,7 +31,7 @@ The build window: what it asks for each kind of building, how it says it, what i
 - **The look** is a `<style>` this file adds to the page once: Foundry's variables only, every rule under `.amg-build`.
 
 ## How it works, 0.16.0
-- A castle's line about its prison shows at once, not only once a settlement is picked, because it says how to get cells.
+- A castle's line about its prison shows at once, not only once a settlement is picked, because it says how to get cells. Its floors line names cells or a pit only where it has them (`prisonOf`), and `costKey` holds its prison: cells are a level more to paint, so a city's castle has a price of its own.
 
 ## Checks
 - (wn-1) {unit} Only the questions that fit the kind are asked; a fixed test building asks for nothing but the layout number.

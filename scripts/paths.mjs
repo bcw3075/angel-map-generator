@@ -6,8 +6,9 @@ const key = (x, y) => `${x},${y}`;
 const DIRS = [[0, 1], [0, -1], [1, 0], [-1, 0]];
 /** What a turn costs beside a step's 1: enough that a path goes round a chimney by moving the whole run out, never by a kink. */
 const TURN = 0.6;
-/** The longest spur worn, in squares walked: past that nobody goes that way (it is left out). */
-const SPUR_MOST = 30;
+/** The longest spur worn, in squares walked: past that nobody goes that way (it is left out). A tower in its solid ring is that much further
+    round, a thickness each way at every corner (0.16.0). */
+const SPUR_MOST = 30, SPUR_RING = 8;
 
 /** The way from one of `from` ([[x, y]…]) to the first square `done(x, y)` says yes to, over squares `clear(x, y)`: its squares, start and end
     included, or null. `toll(x, y)`: what a square costs beside a step's 1. */
@@ -66,7 +67,7 @@ export function wearSpurs(place) {
     /* (never from the far side of a hedge that stands between) */
     const barred = r => stop.some(o => o !== q && r.x + r.w > o.x + 0.05 && r.x < o.x + o.w - 0.05 && r.y + r.h > o.y + 0.05 && r.y < o.y + o.h - 0.05);
     const from = beside(q).filter(([x, y]) => clear(x, y) && !reach([x, y], q).some(barred)); if (from.some(([x, y]) => on(x, y))) continue;
-    const way = walk({ from, clear, done: on, most: SPUR_MOST, toll }); if (way) paths.push(...runsOf(way.slice(0, -1).map(([x, y]) => key(x, y))).map(r => ({ ...r, spur: q.kind })), ...reach(way[0], q));
+    const way = walk({ from, clear, done: on, most: SPUR_MOST + SPUR_RING * (place.wall ?? 0), toll }); if (way) paths.push(...runsOf(way.slice(0, -1).map(([x, y]) => key(x, y))).map(r => ({ ...r, spur: q.kind })), ...reach(way[0], q));
   }
   return place;
 }

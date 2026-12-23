@@ -558,6 +558,10 @@ function sameOnce(lines) {
    long lists (`short`), last (`tops` false: a great defiled crypt's, 8,040 characters without it) what lies on which top and, where the floor
    has no stairwell, the words on one, and a keep's second sentence on its chimneys and its low walls; the setting sentence always stays */
 const SIGN_ROOM = PROMPT_MAX - 200;
+/* (0.16.0: a small abandoned castle's whole ground floor again, 8,158 characters with its solid keep and its posts: what the words say a second time) */
+const SAID_TWICE = [[" Nothing in or around a doorway: no door leaf, open or shut, and no porch, step or awning; the path outside runs right up to the threshold.", " No porch, step or awning at a doorway."],
+  [", the broad band of cut masonry round the rooms: paint it as", ": paint it as"], [" folded back flat against the outside of the wall, one on each side of the opening,", " folded back flat against the outside of the wall,"],
+  [" Each is an empty gap exactly as wide as the render shows, from post to post; the floor runs through it.", ""], [", from post to post: the two timber posts in the render mark its ends and the wall runs right up to them.", ": the two timber posts in the render mark its ends."], [" (the wall is solid stone below)", ""]];
 export function paintPrompt(place, floor = place.floors[0], opts = {}) {
   let o = opts, t = promptText(place, floor, o);
   if (t.length > SIGN_ROOM) { o = { ...opts, short: true }; t = promptText(place, floor, o); }
@@ -565,7 +569,7 @@ export function paintPrompt(place, floor = place.floors[0], opts = {}) {
     /* past even that, a repaint's list of bare spots is cut from its end */
     /* (0.11.1, bug check 14: a small abandoned castle's whole ground floor, 8,121 characters with none of either: its doorways not said one by one) */
     const few = promptText(place, floor, { ...o, tops: false, bare: [] }).length > PROMPT_MAX;
-    for (let bare = opts.bare ?? []; ; bare = bare.slice(0, -1)) { t = promptText(place, floor, { ...o, tops: false, few, bare }); if (t.length <= PROMPT_MAX || !bare.length) return t; }
+    for (let bare = opts.bare ?? []; ; bare = bare.slice(0, -1)) { t = promptText(place, floor, { ...o, tops: false, few, bare }); if (few) for (const [a, b] of SAID_TWICE) t = t.replace(a, b); if (t.length <= PROMPT_MAX || !bare.length) return t; }
   }
   const room = SIGN_ROOM - t.length - 45;   /* (the setting sentence's own words about named signs) */
   return room > 0 ? promptText(place, floor, { ...o, signs: room }) : t;

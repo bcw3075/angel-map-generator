@@ -63,7 +63,8 @@ function clearSlits(f, R, pieces, openings, move) {
       /* (failing its own wall, a small thing goes to another wall of the room) */
       const wallwise = p.w <= 1 && p.h <= 1 ? [[0.1, null], [r.w - p.w - 0.1, null], [null, 0.1], [null, r.h - p.h - 0.1]].flatMap(([u, v]) => Array.from({ length: 4 * (u == null ? r.w : r.h) }, (_, i) => [u == null ? r.x + i / 4 + 0.1 - p.x : r.x + u - p.x, v == null ? r.y + i / 4 + 0.1 - p.y : r.y + v - p.y])).sort((a, b) => Math.hypot(...a) - Math.hypot(...b)) : [];
       const spot = [...spots.sort((a, b) => Math.abs(a[0] + a[1]) - Math.abs(b[0] + b[1])), ...wallwise].find(([dx, dy]) => { const at = { ...p, x: r3(p.x + dx), y: r3(p.y + dy) }; return !hit(at, sq) && !wins.some(w => hit(at, sqAt(side(w), lineOf(w).t))) && !illegal(floor, r, at, pieces.filter(x => x !== p && !mates.includes(x))) && bare(at) <= bare0; });
-      if (spot) for (const x of [p, ...mates, ...(f.lights ?? []).filter(l => l.fixture === p.id)]) { x.x = r3(x.x + spot[0]); x.y = r3(x.y + spot[1]); } }
+      if (spot) for (const x of [p, ...mates, ...(f.lights ?? []).filter(l => l.fixture === p.id)]) { x.x = r3(x.x + spot[0]); x.y = r3(x.y + spot[1]);
+        if (x.fixture === p.id && !(x.x > r.x && x.x < r.x + r.w && x.y > r.y && x.y < r.y + r.h)) { x.x = r3(p.x + p.w / 2); x.y = r3(p.y + p.h / 2); }   /* (its light, a step before it, never in the stone) */ } }
     if (!move || !inWay(sq).length) continue;
     const run = q.o === "h" ? [r.x, r.x + r.w] : [r.y, r.y + r.h], tall = s => pieces.some(p => (kindOf(p).tall || p.kind === "spiral") && hit(p, s, 0.02));
     const t = Array.from({ length: run[1] - run[0] }, (_, i) => run[0] + i).sort((a, b) => Math.abs(a - q.t) - Math.abs(b - q.t)).find(t => { const s = sqAt(d, t), [ox, oy] = ringSq(R, d, t, 0), out = { x: ox, y: oy, w: 1, h: 1 };
@@ -193,11 +194,14 @@ export function setPosts(sh, { spans = CLEAR_SPAN, skip = () => false, back = nu
   const floors = [...sh.floors].sort((a, b) => (a.elev ?? 0) - (b.elev ?? 0)), H = POST / 2;
   const near = (x, y, r, m) => x > r.x - m && x < r.x + r.w + m && y > r.y - m && y < r.y + r.h + m;
   const onWall = floors.map(f => (x, y) => f.rooms.some(r => r.solid && near(x, y, r, 0)) || f.walls.some(w => near(x, y, { x: Math.min(w.a[0], w.b[0]), y: Math.min(w.a[1], w.b[1]), w: Math.abs(w.a[0] - w.b[0]), h: Math.abs(w.a[1] - w.b[1]) }, E)));
+  /* (under a post where no cellar room is dug there is only ground, solid stone once the ring is set: it stands on that) */
+  const undug = (f, x, y) => (f.elev ?? 0) < 0 && !f.rooms.some(r => near(x, y, r, E));
   /* the squares inside each door and at a flight's ends: a post at their corner is a last choice */
   const kept = floors.map(f => [...f.openings.filter(o => o.kind === "door" || o.kind === "gap").flatMap(o => { const q = lineOf(o); return [q.o === "h" ? { x: q.t, y: q.l - 1, w: q.n, h: 2 } : { x: q.l - 1, y: q.t, w: 2, h: q.n }]; }),
     ...f.pieces.filter(p => ["stairs", "stairwell", "spiral", "ladder"].includes(p.kind)).map(p => { const long = ["stairs", "stairwell"].includes(p.kind) && p.w !== p.h, i = long && p.h > p.w ? 0 : 1, j = long && p.w > p.h ? 0 : 1;   /* (a flight's ends, a spiral all round) */
       return { x: Math.floor(p.x + E) - i, y: Math.floor(p.y + E) - j, w: Math.ceil(p.w) + 2 * i, h: Math.ceil(p.h) + 2 * j }; })]);
-  const inWay = (f, x, y) => f.pieces.some(p => !p.on && !kindOf(p).hung && near(x, y, p, H + 0.02));
+  /* (never at the corner of a door's own square: it would stand in the door) */
+  const inWay = (f, x, y) => f.pieces.some(p => !p.on && !kindOf(p).hung && near(x, y, p, H + 0.02)) || f.openings.some(o => { if (o.kind !== "door") return false; const q = lineOf(o); return near(x, y, q.o === "h" ? { x: q.t, y: q.l - 1, w: q.n, h: 2 } : { x: q.l - 1, y: q.t, w: 2, h: q.n }, E); });
   const rooms = floors.flatMap((f, i) => f.rooms.filter(r => !r.solid && !r.inWall && !OPEN_TOP.has(r.purpose) && !skip(r, f) && Math.min(r.w, r.h) > spans).map(r => ({ f, i, r })));
   if (!rooms.length) return 0;
   const options = rooms.map(({ f, i, r }) => {
@@ -211,7 +215,7 @@ export function setPosts(sh, { spans = CLEAR_SPAN, skip = () => false, back = nu
     for (const cs of lines.filter(cs => cs.every(off))) for (const row of rowsFor(L, least)) {
       let ok = true, cost = cs.reduce((m, c, j) => m + Math.abs(c - (j + 1) * S / (cs.length + 1)) * 0.6, 0) + row.reduce((m, t, j) => m + Math.abs(t - (j + 1) * L / (row.length + 1)) * 0.2, 0) + row.filter((t, j) => j && t - row[j - 1] < 3).length * 0.5 /* (a whole bay between two posts takes a table) */; const posts = new Set();
       for (const [x, y] of cs.flatMap(c => row.map(t => at(c, t)))) { if (facing.has(`x${x}`) || facing.has(`y${y}`)) { ok = false; break; }
-        for (let j = i; j >= 0; j--) { if (!floors[j].rooms.length) continue; if (j < i && onWall[j](x, y)) break; if (inWay(floors[j], x, y)) { ok = false; break; } posts.add(`${j}|${x}|${y}`); }
+        for (let j = i; j >= 0; j--) { if (!floors[j].rooms.length) continue; if (j < i && (onWall[j](x, y) || undug(floors[j], x, y))) break; if (inWay(floors[j], x, y)) { ok = false; break; } posts.add(`${j}|${x}|${y}`); }
         if (!ok) break; }
       if (ok) tries.push({ cost, posts }); }
     if (!tries.length) throw new Error(`No row of posts stands clear in ${r.label}; try another layout number.`);
@@ -220,7 +224,11 @@ export function setPosts(sh, { spans = CLEAR_SPAN, skip = () => false, back = nu
   const price = k => { const [j, x, y] = k.split("|").map(Number); return 1.5 + (kept[j].some(q => near(x, y, q, E)) ? 3 : 0); };
   /* (Fable review 71: two rows a square apart read as a thicket: every two posts of a level stand two squares apart or more) */
   const at3 = new Map(), parts3 = k => at3.get(k) ?? at3.set(k, k.split("|").map(Number)).get(k), crowds = (k, set) => { const [j, x, y] = parts3(k); for (const q of set) { const [i, u, v] = parts3(q); if (i === j && Math.hypot(u - x, v - y) < 1.9) return true; } return false; };
-  let best = null; const go = (n, set, cost) => { if (best && cost >= best.cost) return; if (n === options.length) { best = { set, cost }; return; }
+  /* (Fable review 77: the posts that carry an upper room's row down through a room stood staggered in it, like stumps: every line of posts in one
+     room past what its width wants costs) */
+  const all = floors.map(f => f.rooms.filter(r => !r.solid && !r.inWall)), strays = set => { const by = new Map(); for (const k of set) { const [j, x, y] = parts3(k), i = all[j].findIndex(r => near(x, y, r, -E)); if (i < 0) continue; const q = `${j}|${i}`; (by.get(q) ?? by.set(q, []).get(q)).push([x, y]); }
+    let c = 0; for (const [q, ps] of by) { const [j, i] = q.split("|").map(Number), r = all[j][i], n = Math.min(new Set(ps.map(p => p[0])).size, new Set(ps.map(p => p[1])).size); c += 2 * Math.max(0, n - (Math.min(r.w, r.h) > 2 * spans ? 2 : 1)); } return c; };
+  let best = null; const go = (n, set, cost) => { if (best && cost >= best.cost) return; if (n === options.length) { const c = cost + strays(set); if (!best || c < best.cost) best = { set, cost: c }; return; }
     for (const o of options[n]) { const more = [...o.posts].filter(k => !set.has(k)); if (more.some(k => crowds(k, set))) continue; go(n + 1, new Set([...set, ...more]), cost + o.cost + more.reduce((a, k) => a + price(k), 0)); } };
   go(0, new Set(), 0);
   if (!best) throw new Error("No set of posts stands clear of one another; try another layout number.");
@@ -254,21 +262,24 @@ export function ruinRing(place, level, rand) {
   const T = place.wall, O = boxOf(f.rooms.flatMap(squaresOf)), R = grow(O, -T), held = new Set(f.rooms.filter(r => r.solid && f.openings.some(o => o.kind === "window" && sideOn(r, lineOf(o)))).flatMap(squaresOf).map(s => k2(...s)));
   const stands = p => { const k = kindOf(p); return !k.flat && !k.hung && !p.on && p.kind !== "rubble"; }, over = (p, x, y) => p.x < x + 1 && x < p.x + p.w && p.y < y + 1 && y < p.y + p.h, onSq = (x, y) => f.pieces.some(p => stands(p) && over(p, x, y));
   const fixed = (x, y) => f.pieces.some(p => stands(p) && over(p, x, y) && (p.keep || ["hearth", "chimney", "forge", "tree"].includes(p.kind)));
-  /* where it can fall: first two or three squares wide with stone each side and both its faces clear, then one, then with what stands there buried */
+  /* where it can fall: first two or three squares wide with stone each side and both its faces clear, then burying what stands there, then one square */
+  /* (Fable review 77: never within two squares of the way in, where the pier between would not stand and nobody gains a way in) */
+  const ways = f.openings.filter(o => (o.kind === "door" || o.front) && sideOn(O, lineOf(o))).map(o => ({ o, q: lineOf(o), s: sideOn(O, lineOf(o)) })), byDoor = (d, t, n) => ways.some(w => w.s === d && t < w.q.t + w.q.n + 2 && w.q.t < t + n + 2);
   const spotsOf = (lo, bury) => { const out = []; for (const d of ["n", "s", "w", "e"]) for (let n = Math.max(lo, 1); n <= (lo > 1 ? F.wide[1] : 1); n++) { const [a, L] = d === "n" || d === "s" ? [R.x, R.w] : [R.y, R.h];
-    for (let t = a + 1; t + n < a + L; t++) { const run = Array.from({ length: n }, (_, i) => t + i), sqs = run.flatMap(u => Array.from({ length: T }, (_, i) => ringSq(R, d, u, i))), ends = [t - 1, t + n].flatMap(u => Array.from({ length: T }, (_, i) => ringSq(R, d, u, i)));
+    for (let t = a + 1; t + n < a + L; t++) { if (byDoor(d, t, n)) continue; const run = Array.from({ length: n }, (_, i) => t + i), sqs = run.flatMap(u => Array.from({ length: T }, (_, i) => ringSq(R, d, u, i))), ends = [t - 1, t + n].flatMap(u => Array.from({ length: T }, (_, i) => ringSq(R, d, u, i)));
       const inn = run.map(u => ringSq(R, d, u, -1)), face = run.map(u => ringSq(R, d, u, T)), full = [...inn, ...face];
       if (![...sqs, ...ends].every(s => solid(...s)) || sqs.some(s => held.has(k2(...s)) || onSq(...s)) || full.some(s => (bury ? fixed(...s) : onSq(...s)))) continue;
       if (new Set(inn.map(s => f.rooms.findIndex(r => inR(r, ...s)))).size === 1) out.push({ d, t, n, sqs, full }); } } return out; };
-  const spots = [[F.wide[0]], [1], [F.wide[0], true], [1, true]].map(a => spotsOf(...a)).find(l => l.length) ?? [];
-  const got = []; while (got.length < F.n) { const left = spots.filter(s => !got.some(g => g.d === s.d && s.t < g.t + g.n + 2 && g.t < s.t + s.n + 2)); if (!left.length) break;
-    const fresh = left.filter(s => !got.some(g => g.d === s.d)), from = fresh.length ? fresh : left; got.push(from[Math.floor(rand() * from.length)]); }
+  /* (each next choice only while the wall has fallen in fewer places than it should) */
+  const got = []; for (const a of [[F.wide[0]], [F.wide[0], true], [1], [1, true]]) { const spots = got.length < F.n ? spotsOf(...a) : []; while (got.length < F.n) { const left = spots.filter(s => !got.some(g => g.d === s.d && s.t < g.t + g.n + 2 && g.t < s.t + s.n + 2)); if (!left.length) break;
+    /* (on a side of its own, and not straight across from another: twins on one row read as doorways) */
+    const fresh = left.filter(s => !got.some(g => g.d === s.d)), sides = fresh.length ? fresh : left, odd = sides.filter(s => !got.some(g => "ns".includes(g.d) === "ns".includes(s.d) && s.t < g.t + g.n && g.t < s.t + s.n)), from = odd.length ? odd : sides; got.push(from[Math.floor(rand() * from.length)]); } }
   if (!got.length) throw new Error("No stretch of this tower's wall can fall clear; try another layout number.");
   f.pieces = f.pieces.filter(p => !(stands(p) || p.kind === "rubble") || !got.some(g => g.full.some(q => over(p, ...q))));
   const down = new Set(got.flatMap(g => g.sqs.map(s => k2(...s)))), loose = f.rooms.filter(r => r.solid && !squaresOf(r).some(s => held.has(k2(...s)))), proto = loose[0];
   f.rooms = [...f.rooms.filter(r => !loose.includes(r)), ...decompose(loose.flatMap(squaresOf).map(s => k2(...s)).filter(k => !down.has(k))).map(q => ({ ...proto, ...q, id: `ring-${q.x - R.x}_${q.y - R.y}` }))];
   for (const [i, g] of got.entries()) { const b = boxOf(g.sqs), ns = g.d === "n" || g.d === "s", say = "a breach in the tower's wall, its stones fallen to the footing";
-    f.rooms.push({ id: `ring-breach-${i + 1}`, purpose: "wallpass", zone: "wall", label: "a breach broken through the tower's wall to the footing, heaped with fallen stone", ...b, floor: "earth", inWall: true, ring: true, cover: "open", span: 6, cls: proto.cls });
+    f.rooms.push({ id: `ring-breach-${i + 1}`, purpose: "wallpass", zone: "wall", label: "a breach broken through the tower's wall to the footing, heaped with fallen stone", ...b, floor: "earth", inWall: true, ring: true, breach: true, cover: "open", span: 6, cls: proto.cls });
     for (const l of [0, T]) f.openings.push({ kind: "gap", ...unit(ns ? "h" : "v", lineAt(R, g.d, l), g.t, g.n), broken: true, keepBreach: true, label: say });
     for (const u of [g.t, g.t + g.n]) f.walls.push({ ...(ns ? unit("v", u, b.y, b.h) : unit("h", u, b.x, b.w)), kind: "outer" });
     const fan = (id, q, face) => { if (q.w > 0.4 && q.h > 0.4) f.pieces.push({ id, kind: "scree", label: "the tower's fallen stones spread in a fan from the breach", x: r3(q.x), y: r3(q.y), w: r3(q.w), h: r3(q.h), z: 0.1, color: "#857d70", face }); };

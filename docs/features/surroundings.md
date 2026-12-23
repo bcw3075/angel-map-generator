@@ -41,6 +41,7 @@ What a place stands in and who lives there: five facts on the brief, the tables 
 - 0.15.0: the holy class waits no longer (C41, C42), and C44 (stacks), C51 (spillway) and C52 (paths) fail for every class. A roof's record carries its `stacks`; a keep's bake oven has a flue through its lean-to.
 
 ## How it works, 0.16.0
+- A castle's ward roofs carry their stacks on the pictures from above (`roofs[].stacks`), as other places' have since 0.15.0; a keep's still show only its flues.
 - `prisonOf(brief)`: cells in a large town or a city; a strong room by the guard elsewhere, with a pit under it at a great castle. The builder follows it at every size. `noticesOf` says which prison a castle gets and that a large town or a city gives cells; the default castle has none.
 
 ## Checks

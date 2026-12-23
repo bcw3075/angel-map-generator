@@ -197,7 +197,7 @@ t("bc-16 (MG-16) a hand-made floor with no list of lights passes the checks and 
 
 /* ---- 0.11.1, the reviews of its fixes ---- */
 t("bc-17 (review 8, 11) nothing alive, polished, scrubbed, locked or left lying of worth in a place left for years; kept, the hounds and the locks stay", () => {
-  const bad = [], CASTLES = ["humble", "comfortable", "grand"].flatMap(means => [1, 3].map(seed => ({ kind: "castle", size: "large", means, seed }))), USED = /\bhounds?\b|\basleep\b|\bpolished(?! by)|\bscrubbed\b|\bring of keys\b|\bfew coins\b|bucket of tongs|leashes and collars/;
+  const bad = [], CASTLES = ["humble", "comfortable", "grand"].flatMap(means => [1, 3].map(seed => ({ kind: "castle", size: "large", means, seed, settlement: "city" }))), USED = /\bhounds?\b|\basleep\b|\bpolished(?! by)|\bscrubbed\b|\bring of keys\b|\bfew coins\b|bucket of tongs|leashes and collars/;
   const look = (p, b) => { for (const f of p.floors) { for (const q of f.pieces) if (USED.test(`${q.label} ${q.surface ?? ""}`)) bad.push(`${tag(b)} ${f.id}: ${q.label} / ${q.surface ?? ""}`); if (b.gate !== "barred") for (const o of f.openings) if (o.kind === "door" && o.locked) bad.push(`${tag(b)} ${f.id}: ${o.label}, locked`); } };
   each(look, isDead); let hounds = 0, locks = 0;
   for (const c of CASTLES) { const b = { ...c, condition: "abandoned" }; look(build(b), b); const k = build({ ...c, condition: "kept" }); for (const f of k.floors) { hounds += f.pieces.filter(q => /hound/.test(q.label)).length; locks += f.openings.filter(o => o.locked).length; } }

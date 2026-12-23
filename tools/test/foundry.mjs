@@ -39,12 +39,12 @@ await t("wr-4 a build refused at any step says so and leaves no scene; a refused
 });
 
 await t("wr-5 a floor under earth or rock is dark at any hour (a cellar, a castle's cells, a crypt), a vault above ground is not; its lights burn by day while people are up", async () => {
-  for (const [b, want] of [[{ kind: "house", size: "medium", cellar: true, upper: 1 }, ["Cellar"]], [{ kind: "castle" }, ["Cells"]], [{ kind: "crypt", condition: "tended" }, ["Crypt"]], [{ kind: "keep" }, []], [{ kind: "house" }, []]]) {
+  for (const [b, want] of [[{ kind: "house", size: "medium", cellar: true, upper: 1 }, ["Cellar"]], [{ kind: "castle", settlement: "city" }, ["Cells"]], [{ kind: "castle" }, []], [{ kind: "crypt", condition: "tended" }, ["Crypt"]], [{ kind: "keep" }, []], [{ kind: "house" }, []]]) {
     const s = await built(b), dark = part(s, "underground");
     assert.deepEqual(dark.map(r => r.name), want.map(w => `Underground: ${w}`), b.kind);
     for (const r of dark) { const lv = s.levels.get(r.levels[0]); assert.equal(r.levels.length, 1); assert.deepEqual([r.elevation.bottom, r.elevation.top], [lv.elevation.bottom, lv.elevation.top]); assert.equal(r.behaviors[0].type, "adjustDarknessLevel"); assert.equal(r.behaviors[0].system.modifier, 1); }
   }
-  const s = await built({ kind: "castle" }), lamps = s.lights.filter(l => flag(l, "gen") === "cellar"); assert.ok(lamps.length, "the cells' lantern");
+  const s = await built({ kind: "castle", settlement: "city" }), lamps = s.lights.filter(l => flag(l, "gen") === "cellar"); assert.ok(lamps.length, "the cells' lantern");
   await at(12); assert.ok(lamps.every(l => !l.hidden), "lit at noon");
 });
 

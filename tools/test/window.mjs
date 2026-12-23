@@ -46,10 +46,10 @@ t("wn-3 a pick made for one kind is still held after another kind that can't hav
 
 t("wn-4 the floors are said in words where there is no choice, with why", () => {
   const f = w => { const F = form(w); return [F.plain.upper, F.plain.cellar, F.hints.floors].filter(Boolean).join(" | "); };
-  assert.match(f({ kind: "castle" }), /^Its own: cells/); assert.match(f({ kind: "keep" }), /^Its own: vaults/); assert.match(f({ kind: "tower" }), /^Two upper floors, no cellar \| A guard tower is always this high/);
+  assert.match(f({ kind: "castle", settlement: "city" }), /^Its own: cells/); assert.match(f({ kind: "castle", settlement: "village", size: "small" }), /^Its own: two storeys/); assert.match(f({ kind: "castle", size: "large" }), /^Its own: a pit prison, two storeys/); assert.match(f({ kind: "keep" }), /^Its own: vaults/); assert.match(f({ kind: "tower" }), /^Two upper floors, no cellar \| A guard tower is always this high/);
   assert.match(f({ kind: "temple" }), /^No upper floors or cellar$/); assert.match(f({ kind: "mill" }), /No cellar \| A mill has at least one upper floor and never a cellar\./); assert.match(f({ kind: "inn" }), /^An inn has at least one upper floor\.$/);
   assert.match(f({ kind: "house", condition: "crumbling" }), /No upper floors \| A ruin's upper floors fell in\.$/); assert.match(f({ kind: "crypt" }), /^The crypt, under its tomb house$/); assert.equal(f({ kind: "house" }), "");
-  const o = form({ kind: "smithy", size: "small" }); assert.notEqual(costKey(form({ kind: "smithy", size: "small", means: "grand", upper: 2 }).values), costKey(form({ kind: "smithy", size: "small", means: "grand", upper: 2, seed: 2 }).values)); assert.match(form({ kind: "smithy", size: "large" }).hints.floors, /some layout numbers only/); assert.equal(form({ kind: "castle" }).hints.settlement, ""); assert.match(form({ kind: "castle", settlement: "alone" }).hints.settlement, /row of cells/); assert.match(o.hints.floors, /no room for two upper floors/); assert.deepEqual(o.options.upper.at(-1), ["2", "Two upper floors (no room)", true]);
+  const o = form({ kind: "smithy", size: "small" }); assert.notEqual(costKey(form({ kind: "smithy", size: "small", means: "grand", upper: 2 }).values), costKey(form({ kind: "smithy", size: "small", means: "grand", upper: 2, seed: 2 }).values)); assert.match(form({ kind: "smithy", size: "large" }).hints.floors, /some layout numbers only/); assert.match(form({ kind: "castle" }).hints.settlement, /row of cells/); assert.match(form({ kind: "castle", settlement: "alone" }).hints.settlement, /row of cells/); assert.match(o.hints.floors, /no room for two upper floors/); assert.deepEqual(o.options.upper.at(-1), ["2", "Two upper floors (no room)", true]);
   assert.match(form({ kind: "smithy", size: "small", means: "grand" }).hints.floors, /almost never fit/);
   const keep = form({ kind: "keep", size: "large" }); assert.equal(keep.values.size, "medium"); assert.match(keep.options.size.at(-1)[1], /not built yet/); assert.ok(keep.options.size.at(-1)[2]);
   assert.ok(form({ kind: "castle" }).options.condition.filter(o => CONDITIONS[o[0]].ruin).every(o => o[2]));
@@ -71,7 +71,8 @@ t("wn-7 the cost: in words, and the same for every pick the cost's key leaves ou
   const count = v => JSON.stringify(paintCount(placeFromBrief({ ...v, frames: !v.onepicture })));
   for (const b of [{ kind: "house" }, { kind: "shop" }, { kind: "farm" }, { kind: "mill" }, { kind: "castle", size: "small" }, { kind: "temple" }]) {
     const base = form(b).values, was = count(base);
-    for (const d of [{ seed: 4 }, { road: true }, { gate: "barred" }, ...Object.keys(SETTLEMENTS).map(settlement => ({ settlement }))]) { const v = form({ ...b, ...d }).values; assert.equal(costKey(v), costKey(base)); assert.equal(count(v), was, `${b.kind} ${JSON.stringify(d)}`); }
+    for (const d of [{ seed: 4 }, { road: true }, { gate: "barred" }, ...Object.keys(SETTLEMENTS).map(settlement => ({ settlement }))]) { const v = form({ ...b, ...d }).values; if (b.kind === "castle" && ["largetown", "city"].includes(v.settlement)) { assert.notEqual(costKey(v), costKey(base), "0.16.0: cells are more to paint"); assert.notEqual(count(v), was); continue; }
+      assert.equal(costKey(v), costKey(base)); assert.equal(count(v), was, `${b.kind} ${JSON.stringify(d)}`); }
   }
 });
 

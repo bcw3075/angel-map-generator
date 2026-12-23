@@ -48,7 +48,8 @@ The five kinds' pieces: a bar, bunks, the millstones and hopper, a race, a font,
 
 ## How it works, 0.16.0
 - A strong part's wall is solid stone (strong.md), so `wallsInAFight` names `chokes`: each door's passage through it (one square wide on purpose, with its building, place and length; nothing Large or bigger gets into a guard tower, a wall tower or a keep that way, while a gate's own passage stays two squares wide) and `recesses`: how many one-square window and slit recesses a defender can stand in. This module's own reading, for the GM.
-- Posts that hold a floor up block like any pillar and are thin: a token stands in their square's rest, so the furnishing counts them as taking no square.
+- Posts that hold a floor up (`post`) have a part of their own, `post`: they stand on the crossings of the grid, two feet across, and stop, slow and hide nobody, not on a diagonal step either; whoever stands behind one has lesser cover, as behind a thin trunk. (Until bug check round 76 their walls stopped every diagonal step past them.) The furnishing counts them as taking no square.
+- A ruined tower's breaches (`breach`) are ways through the wall and not passages: `chokes` leaves them out.
 
 ## Checks
 - (bc-8) {unit} Every piece laid is a kind the catalogue holds, with a drawing of its own, and every standing one has its part in a fight.

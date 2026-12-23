@@ -49,6 +49,9 @@ By the front door, 0.8.0: a temple a stone bench, a tower a water barrel; an inn
 - `paths.mjs`: `walk` finds a way over the squares it is told are clear (shortest, fewest turns); site.mjs `sitePaths` uses it for the doors' paths, `wearSpurs(place)` for the well's and privy's (`spur` on the path's record), round every piece, building and water. Squares on the map's edge cost half a step more, so they are used only where that saves a long way round. The last bit reaches the piece itself, never across a hedge. A way over 30 squares is left out.
 - The painter is told "and a narrow one to the well and the privy"; a picture from an upper floor shows neither those two nor the ways to them.
 
+## How it works, 0.16.0
+- A privy's or a well's way round a tower in its solid ring may be `SPUR_RING` squares longer for each square of the wall's thickness; without it a large tower's privy had no way at all.
+
 ## Checks
 - (yd-1) {unit} Every brief (kind, size, means, kept and abandoned, layouts 1 to 4): something by the front door (a house's bench, a shop's lanterns, a smithy's trough; an inn's hitching rail, a manor's flowers, a mill's sacks, a temple's stone bench, a tower's water barrel), a shrub, nothing off the map, in the building or on a path (a fence crosses its path by its gap); two lit lanterns only by a kept shop and one by a kept inn, each with its fixture; an abandoned yard's pieces say so; the prompt lists the yard.
 - (yd-2) {unit} The season: snow on the coldest day, summer on the warmest, spring and autumn by the half of the year, winter between, snow sooner far north; the prompt carries the season's words.

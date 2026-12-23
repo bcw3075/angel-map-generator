@@ -23,6 +23,8 @@ The solid stone walls of a strong place: a guard tower's, a wall tower's, a gate
 - `setPosts(shell)` runs before the furnishing, which then goes round them (`post: true`, `bears: true`, 0.4 square across). The rows of all rooms are picked together, fewest posts first. A stable's row keeps three squares off the stalls' wall (`back`).
 - `ringTower` is the lone guard tower; `ruinRing` lets part of a ring fall in a ruin (breaches, rubble, open to the ground).
 - Below ground the ring's inside is stone wherever no room uses it.
+- `setPosts` never sets a post at a door's corner, and prices every line of posts in a room past what its width wants, so an upper room's row doesn't come down as stray stumps where another choice stands. A grand small castle's three-floored keep can still hold a few.
+- `ruinRing`: wide gaps before narrow, each on a side of its own, none straight across from another or within two squares of the door on its side.
 
 ## Checks
 - (sg-1) {unit} Every ring is whole: each strong part's outer band is solid stone, a cut-in room or an opening's way, `WALLS` thick, on every level; each door and window goes right through.
@@ -30,9 +32,11 @@ The solid stone walls of a strong place: a guard tower's, a wall tower's, a gate
 - (sg-3) {unit} Posts: none wanted at 6 across, some at 7; none nearer than 1.9 to another or 2 to a wall; each stands over a post, a wall or stone.
 - (sg-4) {unit} No barrel, sack, chest, rack, shelf, crate or fire on the square inside a slit but in 3 of 100 at most (where the room has no better place).
 - (sg-5) {unit} The prison: cells under a castle's keep only in a large town or a city; else one strong room with one locked door, over a pit with its trapdoor at a great castle. `HOT_WORK` is the rooms brief.mjs marks `hotWork`. (The garderobes: cs-19.)
+- (sg-7) {unit} Round 76's bugs: castles of every size build in every settlement with nothing standing wrong (a post under which no cellar is dug stands on the ground, and none stands at a door's corner), no light lies in the stone, a post stops nobody, a fallen tower is broken in two places or more (three wherever the walls between its slits, corners and door leave room), none within two squares of the door on its side, and none is read as a passage.
 - (sg-6) {live} As Angel and Test Player: a guard tower and a medium castle: a token walks through the wall at the door's passage, is stopped by the stone beside it, and sees out of a slit; a post stops nobody.
 
 ## Traps
+- A castle has a cellar only in a large town or a city: a sweep on the default settlement never builds one. Sweep each size in a city too, through `problems` (bug check, round 76: every small castle there refused to build).
 - A door's opening stands on the ring's OUTER face after the ring is set; the room's side has the `way` gap. A check that asks which rooms a door joins must follow the passage.
 - `problems` with `quality: false` leaves out bare walls and corners: use the default to see them.
 - The pictures of a set of wall towers are one picture turned: nothing of the ward, not even the wall stair's bay, may come within two squares of a corner tower.

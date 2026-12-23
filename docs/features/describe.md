@@ -36,6 +36,9 @@ The five kinds are offered with their rooms by size (`b.rooms`) and a rule each:
 - 0.11.1: the ask keeps the world's `launch`. One from an earlier launch, or older than the wait, is never read, and the active GM's page closes it as it loads (`clearStaleAsk`; one still young is looked at again once its time is up), so the GM's words don't stay in a setting every page receives.
 - 0.12.0: the reading fills "Its settlement" (`settlement`, "" when the words give no hint: wherever such a building is usual) and "On a busy through road" (`road`); one it can't match is named unread, one left out is no hint.
 
+## How it works, 0.16.0
+- A castle's prison follows its settlement: the reader is told to keep the settlement the words name and, where they ask for cells or a dungeon in a lone castle, to say in its notes that a large town or a city gives it cells.
+
 ## Checks
 - (dc-1) {unit} The prompt names every kind, size, means and condition; an answer fills only values the form has (case ignored), names the rest, and refuses no building, an unknown kind, a fixed test building and a non-object.
 - (dc-2) {live} As Angel in PF2 Test, plain words typed in the dialog fill the four choices sensibly within seconds, with a short note when they ask for something the form can't do; Build then builds from the filled form.

@@ -4,7 +4,7 @@ import { ID } from "./ids.mjs";
 import { BUILDINGS as KINDS, SIZES, MEANS, CONDITIONS, normalBrief, placeFromBrief } from "./brief.mjs";
 import { ENTRANCES } from "./crypt.mjs";
 import { STANDS } from "./stand.mjs";
-import { COUNTRIES, SETTLEMENTS, noticesOf } from "./surroundings.mjs";
+import { COUNTRIES, SETTLEMENTS, noticesOf, prisonOf } from "./surroundings.mjs";
 import { GATES, TEXT_MAX, describe } from "./describe.mjs";
 import { paintCount } from "./frame.mjs";
 import { estimate, draftWords, draftSeenNow } from "./store.mjs";
@@ -31,10 +31,10 @@ export const ASKS = {
 
 /** The floors a kind can have as picked (MG-3): { upper: the choices [n, label, why not], cellar: can it have one, plain: words instead of the
     choice, hint }. It says beforehand what `normalBrief` would change afterwards. */
-export function floorsFor({ kind, size, means, condition, entrance = "house" }) {
+export function floorsFor({ kind, size, means, condition, entrance = "house", settlement = "" }) {
   const K = KINDS[kind], ruin = !!CONDITIONS[condition]?.ruin;
   if (K.crypt) return { upper: [0], cellar: false, plain: entrance === "house" ? `The crypt, under its ${means === "grand" ? "chapel" : "tomb house"}` : "The crypt, with steps down to it", hint: "" };
-  if (K.castle) return { upper: [0], cellar: false, plain: "Its own: cells, two storeys, wall walk, tower tops", hint: "" };
+  if (K.castle) return { upper: [0], cellar: false, plain: `Its own: ${{ cells: "cells, ", "strong room and pit": "a pit prison, " }[prisonOf({ size, settlement })] ?? ""}two storeys, wall walk, tower tops`, hint: "" };
   const cellar = K.cellar !== false;
   if (ruin) return { upper: [0], cellar, plain: K.keep ? "The vaults only" : cellar ? "No upper floors" : "No upper floors or cellar", hint: "A ruin's upper floors fell in." };
   if (K.keep) return { upper: [0], cellar: false, plain: "Its own: vaults, hall, chambers, wall walk", hint: "" };
@@ -96,9 +96,10 @@ const money = d => (d < 0.995 ? `${Math.max(1, Math.round(d * 100))} cent${Math.
 export const costWords = e => `about ${money(e.dollars)}${e.mostDollars > e.dollars ? `, at most ${money(e.mostDollars)}` : ""}`;
 /** Whether some layout numbers of a pick can't be built: a smithy with two upper floors, the only one found (every kind but the castle, 0.12.1). */
 export const mayFail = v => v.kind === "smithy" && +v.upper === 2;
-/** What a place's paintings depend on: everything of its brief but the layout number (seen the same on every layout tried, 0.12.1), save in
+/** What a place's paintings depend on: everything of its brief but the layout number (seen the same on every layout tried, 0.12.1), a castle's settlement by the prison it
+    gives (cells are a level more to paint, 0.16.0), save in
     the one case where most layouts don't work at all. */
-export const costKey = v => (isFixed(v.kind) ? `${v.kind} ${v.seed}` : JSON.stringify([v.kind, v.size, v.means, v.condition, v.upper, v.cellar, v.entrance, v.power, v.onepicture, mayFail(v) ? v.seed : 0]));
+export const costKey = v => (isFixed(v.kind) ? `${v.kind} ${v.seed}` : JSON.stringify([v.kind, v.size, v.means, v.condition, v.upper, v.cellar, v.entrance, v.power, v.onepicture, mayFail(v) ? v.seed : 0, ...(v.kind === "castle" ? [prisonOf(v)] : [])]));
 
 /* ---------- where it opens (pure) ---------- */
 /** A place on the screen no open window's corner already takes: from `spot`, one title bar down and right at a time. */

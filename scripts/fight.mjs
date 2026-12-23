@@ -59,6 +59,9 @@ export function fightOf(p) {
   const k = kindOf(p), role = ROLES[p.kind] ?? (k.tall ? "block" : null);   /* an unknown tall kind blocks (review 0.6.0 #to-check) */
   /* 0.15.0: water lies flat and still slows (a flat kind is in ROLES only for that): until then a millrace was in the table and slowed nobody */
   if (!role || (k.flat && ROLES[p.kind] !== "slow") || k.hung || k.on || k.walk) return { role: null };
+  /* 0.16.0: a timber post on a crossing of the grid (strong.mjs `setPosts`), two feet across: nobody is stopped or slowed, not on a diagonal
+     either, and it hides nobody; whoever stands behind it has what a thin trunk gives */
+  if (p.post) return { role: "post", moves: false, sight: null, cover: "lesser", shape: { x: p.x, y: p.y, w: p.w, h: p.h } };
   if (p.kind === "tree") {
     const r = Number.isFinite(p.trunk) ? p.trunk : TRUNK.fallback;   /* a tree from before 0.6.0 has no trunk size */
     if (r < TRUNK.none) return { role: null, trunk: r };
@@ -199,9 +202,9 @@ export function wallsInAFight(floor) {
   /* 0.16.0: the ways through a wall of solid stone, one square wide on purpose (a gate's passage stays two), and the recesses its windows and
      slits stand in, for the GM: who fits, and what a defender has there. The module's own reading (docs/features/fight.md) */
   const ring = (floor.rooms ?? []).filter(r => r.ring), thick = r => Math.max(r.w, r.h);
-  const chokes = ring.filter(r => r.purpose === "wallpass").map(r => ({ ...(r.bld ? { bld: r.bld } : {}), label: r.label, at: [r.x + r.w / 2, r.y + r.h / 2], long: thick(r) }));
+  const chokes = ring.filter(r => r.purpose === "wallpass" && !r.breach).map(r => ({ ...(r.bld ? { bld: r.bld } : {}), label: r.label, at: [r.x + r.w / 2, r.y + r.h / 2], long: thick(r) }));
   if (chokes.length) out.chokes = { ways: chokes, wide: 1, said: "a passage one square wide through a solid stone wall: one fights there at a time, and nothing Large or bigger gets through" };
-  const nooks = ring.filter(r => r.purpose === "embrasure").length; if (nooks) out.recesses = { count: nooks, said: "a window's or a slit's recess in the thick wall: one square, stone on both sides, a defender's place" };
+  const nooks = ring.filter(r => r.purpose === "embrasure").length; if (nooks) out.recesses = { count: nooks, said: "a window's or a slit's recess in the thick wall: one square wide, stone on both sides, a defender's place" };
   /* 0.14.0: what is in each window, and what that means to an arrow or a spell. The module's own reading, for the GM (docs/features/fight.md):
      the walls Foundry gets are the same for every kind */
   if (!floor.ruin) { const n = {}; for (const o of floor.openings ?? []) if (o.kind === "window" && !o.inner && WINDOWS[o.glazing]) n[o.glazing] = (n[o.glazing] ?? 0) + 1;

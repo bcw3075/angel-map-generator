@@ -249,9 +249,9 @@ function stampRoofs(place) {
       const w = Math.min(1, q.w), h = Math.min(1, q.h), said = ground.f.rooms.find(r => mine(r) && over(r, q))?.label ?? "the room";
       tops.push({ x: Math.round((q.x + (q.w - w) / 2) * 1000) / 1000, y: Math.round((q.y + (q.h - h) / 2) * 1000) / 1000, w, h, z: 16, label: `the ${q.kind === "hearth" ? "fire" : q.kind}'s stone chimney over ${said}`, color: place.keep ? "#85837d" : "#6b5a50", id: `${q.id}-flue`, flue: true }); }
     home.roofRecords = records.map(r => ({ ...r, stacks: tops.filter(s => hit(s, r.box) || (nearest(s) === r && !records.some(q => hit(s, q.box)))).map(boxOf) }));
-    /* and what a picture of a floor above shows of them: the stacks of every lower roof it sees, but for those this floor carries itself */
-    if (!place.castle) for (const f of up) for (const r of f.roofs ?? []) if (!r.flat && mine(r)) { const rec = home.roofRecords.find(q => k(q.box) === k(boxOf(r)));
-      const seen = tops.filter(s => (rec?.stacks ?? []).some(b => k(b) === k(s)) && (s.flue || !own) && !f.pieces.some(p => p.kind === "chimney" && over(p, s))); if (seen.length) r.stacks = seen.map(({ flue, ...s }) => s); }
+    /* and what a picture of a floor above shows of them: the stacks of every lower roof it sees, but for those this floor carries itself (0.16.0: a castle's ward buildings too) */
+    for (const f of up) for (const r of f.roofs ?? []) if (!r.flat && mine(r)) { const rec = home.roofRecords.find(q => k(q.box) === k(boxOf(r)));
+      const seen = tops.filter(s => (rec?.stacks ?? []).some(b => k(b) === k(s)) && (s.flue || !place.keep) && !f.pieces.some(p => p.kind === "chimney" && over(p, s))); if (seen.length) r.stacks = seen.map(({ flue, ...s }) => s); }
   }
   /* a castle's own walls, in no building: open to the sky */
   if (own && place.buildings?.length) { const r = up.flatMap(f => f.rooms.filter(r => r.bld == null)); if (r.length) { const x = Math.min(...r.map(q => q.x)), y = Math.min(...r.map(q => q.y));
