@@ -8,6 +8,7 @@
 import { furnish } from "./furnish.mjs";
 import { addFloors, openFloors, carryChimneys, FLOOR_NAMES } from "./floors.mjs";
 import { dressYard } from "./yard.mjs";
+import { wearSpurs } from "./paths.mjs";
 import { ruinPlace, RUIN } from "./ruin.mjs";
 import { cryptFromBrief, cryptShell } from "./crypt.mjs";
 import { siteShell, dressSite, SITES, OUTBUILDINGS, partName } from "./site.mjs";
@@ -933,7 +934,7 @@ export function placeFromBrief(input, { land = null } = {}) {
   if (kindDef(brief.kind).crypt) {
     const place = cryptFromBrief(brief, cryptNames(brief));
     place.cls = kindDef(brief.kind).cls;
-    return stampFacts(place.yard ? dressYard(place, land) : place, ROOMS);
+    return stampFacts(place.yard ? wearSpurs(dressYard(place, land)) : place, ROOMS);
   }
   /* keeps: furnished in keep.mjs; dark and cold when not lived in, as any; its own yard; a ruin's breaches kept out of solid stone */
   if (kindDef(brief.kind).keep) {
@@ -951,7 +952,7 @@ export function placeFromBrief(input, { land = null } = {}) {
   if (!CONDITIONS[brief.condition].lived) leftAlone(place);
   /* 0.5.1: the yard round it (an abandoned one's pieces broken and overgrown, its lanterns dark); 0.5.2: tied to a spot, it matches
      Survey Sheet's read of the land there (`land`, the place's own size, centred on it) */
-  if (place.castle) dressCastle(place, land); else if (site) dressSite(place, land); else dressYard(place, land);
+  if (place.castle) dressCastle(place, land); else wearSpurs(site ? dressSite(place, land) : dressYard(place, land));
   place.cls ??= kindDef(brief.kind).cls;
   stampFacts(place, ROOMS);   /* 0.12.0: before a ruin breaks it */
   return CONDITIONS[brief.condition].ruin ? ruinPlace(place, CONDITIONS[brief.condition].ruin, brief.seed) : place;

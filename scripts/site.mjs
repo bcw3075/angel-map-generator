@@ -11,6 +11,7 @@
 import { furnish } from "./furnish.mjs";
 import { carryChimneys, stairPieces, flight, boxOf, clearWindows, FLOOR_NAMES } from "./floors.mjs";
 import { yardPieces, landFits, landSpot } from "./yard.mjs";
+import { walk, runsOf } from "./paths.mjs";
 import { kindOf } from "./catalog.mjs";
 import { useZones, openingSquares } from "./place.mjs";
 
@@ -299,32 +300,18 @@ export function sitePaths(place) {
   const nearBld = (x, y, except) => place.buildings.some(b => b.id !== except && x >= b.box.x - 1 && x < b.box.x + b.box.w + 1 && y >= b.box.y - 1 && y < b.box.y + b.box.h + 1);
   const inBld = (x, y) => place.buildings.some(b => x >= b.box.x && x < b.box.x + b.box.w && y >= b.box.y && y < b.box.y + b.box.h);
   const path = new Set(), R = place.race, inRace = (x, y) => !!R && x + 1 > R.x && x < R.x + R.w;   /* never along a watermill's race */
+  const stacks = place.floors.find(f => f.id === "ground").pieces.filter(p => p.kind === "chimney"), underStack = (x, y) => stacks.some(q => overlap({ x, y, w: 1, h: 1 }, q, -0.05));   /* 0.15.0: nor through a chimney's foot */
   /* the main building's front door first, so the others join its path */
   const m0 = place.buildings[0].id, rank = d => (d.o.bld === m0 ? 1 : 0) + (d.o.front && d.o.bld === m0 ? 2 : 0);
   const doors = outsideDoors(place).sort((a, b) => rank(b) - rank(a));   /* the farmhouse's front door first, then its others (review 0.8.0 R-8) */
   const seenPair = new Set();
   for (const d of doors) {
     if (d.o.pair) { if (seenPair.has(d.o.pair)) { path.add(k(...d.sq)); continue; } seenPair.add(d.o.pair); }
-    /* breadth first from the door's outside square; costs: a step 1, leaving the line 0.3 more (straight runs) */
-    const start = d.sq, prev = new Map([[k(...start), null]]), q = [start]; let end = null;
-    while (q.length) {
-      const [x, y] = q.shift();
-      if (y === rows - 1 || (path.size && path.has(k(x, y)))) { end = [x, y]; break; }
-      for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
-        const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= cols || ny >= rows || prev.has(k(nx, ny))) continue;
-        if (inBld(nx, ny) || nearBld(nx, ny, d.o.bld) || inRace(nx, ny)) continue;
-        prev.set(k(nx, ny), [x, y]); q.push([nx, ny]);
-      }
-    }
-    if (!end) continue;
-    for (let c = end; c; c = prev.get(k(...c))) path.add(k(...c));
+    /* 0.15.0 (plan S-12): the fewest turns among the shortest (it was breadth first, which ran a path under the chimney beside it) */
+    const way = walk({ from: [d.sq], clear: (x, y) => x >= 0 && y >= 0 && x < cols && y < rows && !inBld(x, y) && !nearBld(x, y, d.o.bld) && !inRace(x, y) && !underStack(x, y), done: (x, y) => y === rows - 1 || path.has(k(x, y)) });
+    for (const [x, y] of way ?? []) path.add(k(x, y));
   }
-  /* as runs: each row's squares merged left to right */
-  const byRow = {}; for (const s of path) { const [x, y] = s.split(",").map(Number); (byRow[y] ??= []).push(x); }
-  const runs = [];
-  for (const [y, xs] of Object.entries(byRow)) { xs.sort((a, b) => a - b); let s0 = xs[0], prevX = xs[0];
-    for (const x of [...xs.slice(1), Infinity]) { if (x === prevX + 1) { prevX = x; continue; } runs.push({ x: s0, y: +y, w: prevX - s0 + 1, h: 1 }); s0 = x; prevX = x; } }
-  return runs;
+  return runsOf(path);
 }
 
 /** Dresses a site's yard (ground floor only): each house's own yard pieces as a lone house's (yard.mjs, kept off the other buildings), then

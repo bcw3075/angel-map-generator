@@ -465,14 +465,25 @@ export function roomInventory(floor, pad, { short = false, solid = false } = {})
     let items = here.map(p => p.on ? `${p.label} on ${(byId.get(p.on)?.label ?? "a table").replace(/^an? /, "the ").replace(/ with .*/, "")}` : `${lab(p)}${at(p)}`);
     /* short (0.7.1, review MG-22): a large defiled crypt's list was still over the bridge's 8,000 characters, and the bridge cut the light and
        style lines; so in the short list a label said several times in one room is said once with all its places */
-    if (short) { const g = new Map(), rest = [];
+    /* 0.15.0: a hall's pillars said once, counted by their rows, long list or short: a row is what the painter drops one of */
+    const posts = here.filter(p => p.bears && !p.on), rows = posts.length > 1 ? postRows(posts) : null;
+    if (rows) { const said = `${posts[0].label}, ${count(posts.length)} of them ${rows}${short ? "" : ":"} ${posts.map(p => at(p).trim()).join(short ? " " : ", ")}`, kept = here.map((p, i) => [p, items[i]]).filter(([p]) => !posts.includes(p));
+      items = [said, ...kept.map(([, l]) => l)]; here.splice(0, here.length, ...kept.map(([p]) => p)); }
+    if (short) { const g = new Map(), rest = [], first = rows ? items.shift() : null;
       for (const p of here) { if (p.on) { rest.push(items[here.indexOf(p)]); continue; } const e = g.get(lab(p)) ?? []; e.push(at(p).trim()); g.set(lab(p), e); }
-      items = [...[...g].map(([l, a]) => a.length > 1 ? `${l}, ${count(a.length)} of them ${a.join(" ")}` : `${l} ${a[0]}`), ...rest]; }
+      items = [...[...g].map(([l, a]) => a.length > 1 ? `${l}, ${count(a.length)} of them ${a.join(" ")}` : `${l} ${a[0]}`), ...rest]; if (first) items.unshift(first); }
     /* 0.7.1 live: the stairway's steps are laid on after the painting, so its render shows bare floor, and Google painted a flight twice
        its length running out through the end wall into the rock; so the line says what the room is and that it ends at its walls */
     const empty = r.purpose === "stairway" ? "bare floor (the steps down from above are added later, on this floor only); the room ends at its own walls, with solid rock beyond: no steps or passage run on past them" : r.purpose === "pit" ? "nothing at all: a sunk floor of bare, damp, dark earth, lower and darker than the rooms beside it, shut in by the solid wall on every side, with no doorway on this floor" : "nothing: bare floor";
     return { id: r.id, line: `- ${r.label}${r.floor === main ? "" : ` (floor of ${FLOOR_WORDS[r.floor] ?? r.floor})`}: ${items.join("; ") || empty}.` };
   });
+}
+
+/** How a hall's pillars stand, in words: "in two rows of three", its rows along the way that has the more in a line; "" where they make none. */
+function postRows(ps) {
+  const lines = k => { const m = new Map(); for (const p of ps) { const v = (p[k] + (k === "x" ? p.w : p.h) / 2).toFixed(1); m.set(v, (m.get(v) ?? 0) + 1); } return [...m.values()]; };
+  const best = [lines("x"), lines("y")].filter(l => l.every(n => n === l[0] && n > 1)).sort((a, b) => a.length - b.length)[0];
+  return best ? (best.length > 1 ? `in ${count(best.length)} rows of ${count(best[0])}` : "in one row") : "";
 }
 
 /** The floor most of a floor's rooms have. */
