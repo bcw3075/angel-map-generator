@@ -16,7 +16,7 @@
  },
  "releases": {
   "RP-P": {
-   "title": "The photograph"
+   "title": "The photograph", "version": "0.13.0"
   },
   "RP-2": {
    "title": "Materials and shutters"

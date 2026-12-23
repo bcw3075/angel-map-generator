@@ -40,7 +40,8 @@ import { askWords } from "../../scripts/writer.mjs";
 import { SHEET2, sheetOf } from "../../scripts/stairs.mjs";
 import { stubSquares } from "../../scripts/fight.mjs";
 import { CONDITIONS as BCONDS } from "../../scripts/brief.mjs";
-import { placeFromBrief, footprintOf, spoiled, shellFromBrief, briefProblems, wallsOf, normalBrief, BUILDINGS as BKINDS, SIZES as BSIZES, MEANS as BMEANS, ROOMS as BROOMS, HIDDEN as BHIDDEN, WORKS as BWORKS } from "../../scripts/brief.mjs";
+import { placeFromBrief, newTest } from "./placecache.mjs";
+import { footprintOf, spoiled, shellFromBrief, briefProblems, wallsOf, normalBrief, BUILDINGS as BKINDS, SIZES as BSIZES, MEANS as BMEANS, ROOMS as BROOMS, HIDDEN as BHIDDEN, WORKS as BWORKS } from "../../scripts/brief.mjs";
 import { WAYS, MASK_MODEL, GROW, SHEET_MARGIN, clampRects, rectsOfSpots, rectsOfSheet, maskWeights, containPixels, checkWay, heldLook, lookOfHeld } from "../../scripts/mask.mjs";
 import { REPAINT_FOR, wantsRepaint, repaintKinds, fixOf, keepsFirst, afterPaint, noticePaint, foundWords } from "../../scripts/paint.mjs";
 import { afterStairs } from "../../scripts/stairs.mjs";
@@ -51,7 +52,7 @@ import { freeDraft, checkOver } from "../../scripts/store.mjs";
 import { voteFacts, freeFloor, voteOf, voteWords, VOTE_REV, VOTE_MOST } from "../../scripts/vote.mjs";
 import { DRAFT_MODEL, storeKind, draftKey, draftStorable, sendAsk, askFacts, staleAfter, draftSeenSet, draftSeenNow, draftSeenOf, draftChanged, draftWords, storeIdle, tallyOf } from "../../scripts/store.mjs";
 import { fixJobs, recordWantsFix, fixNumbers, fixSummary, fixWords } from "../../scripts/bench.mjs";
-import { goodsOf, flatHeap } from "../../scripts/render.mjs";
+import { goodsOf, flatHeap, SUN, lightSide, slopeDepth } from "../../scripts/render.mjs";
 import { roofShape, roofWords } from "../../scripts/roofsheet.mjs";
 import { SIGNS, TIERS, EXCUSED, SETTING_HEAD, livedWords, groupOf, tierOf, kindShort, settingWords, groundSetting } from "../../scripts/lived.mjs";
 import { stairsWords } from "../../scripts/stairs.mjs";
@@ -61,7 +62,7 @@ import { stairsWords } from "../../scripts/stairs.mjs";
 let n = 0, seen = 0; const [SI, SK] = (process.env.SHARD ?? "0/1").split("/").map(Number), skip = name => (ONLY && !ONLY.test(name)) || seen++ % SK !== SI;
 const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null, KEEP = !!process.env.KEEP, failed = [];
 const failOf = (name, e) => { console.error(`FAIL: ${name}`); if (!KEEP) throw e; console.error(`  ${String(e?.message ?? e).split("\n")[0].slice(0, 400)}`); failed.push(name.split(" ")[0]); };
-const t = (name, f) => { if (skip(name)) return; try { f(); n++; } catch (e) { failOf(name, e); } };
+const t = (name, f) => { if (skip(name)) return; newTest(); try { f(); n++; } catch (e) { failOf(name, e); } };
 const dir = new URL("../../scripts/", import.meta.url);
 
 t("every script parses", () => { for (const f of readdirSync(dir)) if (f.endsWith(".mjs")) execFileSync(process.execPath, ["--check", new URL(f, dir).pathname]); });
@@ -2511,7 +2512,7 @@ t("cs-31 (castles part 2, Fable review 26) the gate guardroom holds its watch at
   }
 });
 /* ---------- 0.9.0 (cheaper painting): the store (store.mjs) ---------- */
-const ta = async (name, f) => { if (skip(name)) return; try { await f(); n++; } catch (e) { failOf(name, e); } };
+const ta = async (name, f) => { if (skip(name)) return; newTest(); try { await f(); n++; } catch (e) { failOf(name, e); } };
 await ta("rs-1 a store key is stable for equal inputs and changes with any one field; the sidecar's name", async () => {
   const base = { bytes: new Uint8Array([1, 2, 3, 4]), prompt: "paint it", look: "count it", aspect: "4:3", size: "1K", attempt: 1, sample: 1, practice: false };
   const k = await keyOf(base);
@@ -3415,18 +3416,28 @@ t("fr-4 (castles part 3, run 2) the nine-slice of a roof from the sheet covers i
   /* neighbours tile from different offsets */
   const a = sliceOps(14, 8, k, k, "10,4,14,8").ops.find(o => o.u === "field" && o.v === "slopeA"), b = sliceOps(14, 8, k, k, "10,13,14,8").ops.find(o => o.u === "field" && o.v === "slopeA");
   assert.notEqual(`${a.sx},${a.sy}`, `${b.sx},${b.sy}`);
-  /* placement: along x the slice is the box; along y it is turned a quarter clockwise (u down, v from the right), covering the box exactly */
+  /* placement: along x the slice is the box; along y it is turned a quarter counter-clockwise (u up, v from the left: the lit slope to the west), covering the box exactly */
   const s = 30, X = roofPlacement({ x: 2, y: 3, w: 7, h: 4, ridge: "x" }, s), Y = roofPlacement({ x: 2, y: 3, w: 4, h: 7, ridge: "y" }, s);
   assert.deepEqual([X.W, X.D, X.turned, X.transform], [7, 4, false, [1, 0, 0, 1, 60, 90]]);
-  assert.deepEqual([Y.W, Y.D, Y.turned, Y.transform], [7, 4, true, [0, 1, -1, 0, 180, 90]]);
+  assert.deepEqual([Y.W, Y.D, Y.turned, Y.transform], [7, 4, true, [0, -1, 1, 0, 60, 300]]);
   const at = (T, u, v) => [T[0] * u + T[2] * v + T[4], T[1] * u + T[3] * v + T[5]];
-  assert.deepEqual(at(Y.transform, 0, 0), [180, 90]); assert.deepEqual(at(Y.transform, 7 * s, 4 * s), [60, 300], "the turned slice fills the box from corner to corner");
+  assert.deepEqual(at(Y.transform, 0, 0), [60, 300]); assert.deepEqual(at(Y.transform, 7 * s, 4 * s), [180, 90], "the turned slice fills the box from corner to corner");
   /* layRoofs draws each roof through its placement, clipped to the box, darkened only below the swatch's storey */
   const calls = []; const ctx = new Proxy({}, { get: (t, q) => (q in t ? t[q] : (...a) => calls.push([q, ...a])), set: (t, q, v) => { t[q] = v; calls.push([`=${q}`, v]); return true; } });
   const mk = (w, h) => ({ width: w, height: h, getContext: () => new Proxy({}, { get: (t, q) => (q in t ? t[q] : () => {}), set: (t, q, v) => { t[q] = v; return true; } }) });
   assert.equal(layRoofs(ctx, s, { width: 16 * 40 }, [{ x: 2, y: 3, w: 7, h: 4, ridge: "x", dim: 1 }, { x: 2, y: 3, w: 4, h: 7, ridge: "y", dim: 0.88 }], mk), 2);
-  assert.deepEqual(calls.filter(c => c[0] === "setTransform" && c[1] !== 1 || (c[0] === "setTransform" && c[5] !== 0)).map(c => c.slice(1)), [[1, 0, 0, 1, 60, 90], [0, 1, -1, 0, 180, 90]]);
+  assert.deepEqual(calls.filter(c => c[0] === "setTransform" && c[1] !== 1 || (c[0] === "setTransform" && c[5] !== 0)).map(c => c.slice(1)), [[1, 0, 0, 1, 60, 90], [0, -1, 1, 0, 60, 300]]);
   assert.deepEqual(calls.filter(c => c[0] === "=fillStyle").map(c => c[1]), ["rgb(224,224,224)"], "one darkening, 0.88 for a roof a storey further down");
+});
+t("ph-1 (0.13.0) the light has one side, the upper left: the sun stands a little north-west of overhead, the scene is stamped with that side, and a roof laid from the sheet with its ridge north to south has the sheet's lit north slope on its west", () => {
+  assert.ok(SUN.x < 0 && SUN.z < 0 && SUN.y > 10 * Math.hypot(SUN.x, SUN.z), "a little north-west of straight overhead"); assert.equal(lightSide(), "nw");
+  assert.deepEqual([[3, 5], [-3, 5], [3, -5], [0, 5], [0, 0]].map(([x, z]) => lightSide({ x, z })), ["se", "sw", "ne", "s", ""]);
+  const s = 30, Y = roofPlacement({ x: 2, y: 3, w: 4, h: 7, ridge: "y" }, s), T = Y.transform, mid = v => T[0] * 105 + T[2] * v + T[4];
+  assert.ok(mid(30) < 120 && mid(90) > 120, "the slice's first (lit) slope west of the ridge, its second east");
+  const O = roofPlacement({ x: 2, y: 3, w: 4, h: 7, ridge: "y" }, s, "se").transform, old = v => O[0] * 105 + O[2] * v + O[4]; assert.ok(old(30) > 120 && old(90) < 120, "in a scene built before, lit from the south-east, its lit slope stays east");
+});
+t("ph-2 (0.13.0) a gable's two slopes meet at the ridge whichever way the ridge runs; a hip's stop at the shorter half, a lean-to's runs the whole way", () => {
+  for (const [La, Lb] of [[50, 30], [30, 50], [40, 40]]) { assert.equal(2 * slopeDepth("gable", La, Lb), Lb); assert.equal(2 * slopeDepth("hip", La, Lb), Math.min(La, Lb)); assert.equal(slopeDepth("leanto", La, Lb), Lb); }
 });
 /* ---------- castles part 3, run 3 (ledger L28-2): one owner for every outdoor piece, laid whole ---------- */
 t("fr-5 (castles part 3, run 3, ledger L28-2) in all 216 castles every outdoor piece of every framed level has exactly one painting that draws it and is laid whole by it (frame.mjs yardOwners over the real framesOf, framed, yardOnly and the join's lay): a frame's piece in its solid zone with every other frame's lay clear of it, a ground piece clear of every frame's lay; every castle's trough whole in exactly one painting, the one that draws it (castles part 4, slice F, L36-2: a medium castle's trough stands off the stable's cobbles, by its door, and is the ground's in 48 of 72, whole there; the small fort's and the great castle's the stable frame's, in its solid zone); every privy the ground's", () => {

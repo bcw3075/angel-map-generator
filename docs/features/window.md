@@ -9,6 +9,7 @@ The build window: what it asks for each kind of building, how it says it, what i
 
 ## Decisions
 - **Redrawn from the review of every window** (Rhea, 2026-12-22, 5:23 PM, shown the redraw: "Make all changes and then do another retest"): two columns under three headings, only the questions that fit the kind, hints in place of paragraphs, a bar at the foot that never scrolls with the cost and the one main button.
+- **0.13.0: section headings are bold sentence case over a hairline**, no spaced capitals: one heading style in all our modules' windows (the retest of every window, 2026-12-22).
 - **What a question depends on lives in one table** (`ASKS`), and what floors a kind can have in one function (`floorsFor`). Both read the kind's row in brief.mjs, so the window can't offer what the brief would change. The notices after Build stay as a safety net.
 - **A pick is kept while its question is hidden** and comes back with it: the window holds what was picked (`w`), and shows and gives back what will be built (`formFor(w).values`).
 - **One Painter choice of four** in place of a tick and a choice. "Don't paint" leaves the world's `paintMode` as it was; the other three set it, as before.

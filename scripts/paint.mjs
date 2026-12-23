@@ -755,7 +755,7 @@ export async function roofMock(sceneOrId, { src = null, show = false } = {}) {
     const list = sheetRoofs(model, f); if (!list.length) continue;
     const base = await load(String(st.floors?.[f.id]?.painted ?? st.floors?.[f.id]?.mapPhoto ?? st.floors?.[f.id]?.photo).split("?")[0]);
     const c = document.createElement("canvas"); c.width = base.width; c.height = base.height; const g = c.getContext("2d"); g.drawImage(base, 0, 0);
-    layRoofs(g, c.width / model.cols, sheet, list, (w, h) => { const q = document.createElement("canvas"); q.width = w; q.height = h; return q; });
+    layRoofs(g, c.width / model.cols, sheet, list, (w, h) => { const q = document.createElement("canvas"); q.width = w; q.height = h; return q; }, st.light ?? "se");
     const blob = await new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error("The browser couldn't make the picture.")), "image/jpeg", 0.92));
     out[f.id] = await upload(blob, `${scene.id}-${f.id}-roofmock-${Date.now().toString(36)}.jpg`);
     if (show) { const level = levelOf(scene, f.id); await level.update({ background: { ...level.toObject().background, src: out[f.id] } }); }
@@ -858,7 +858,7 @@ export async function joinFrame(scene, model, fr, src, seq, { tight = false, dim
   /* castles part 3, run 2 (castle roofs from one painted sheet): the level's roofs laid from the sheet at the level's own scale, each darkened
      by its storeys below (roofsheet.mjs `layRoofs`); a sheet that can't be loaded leaves them the ground's, and says so */
   if (roofs?.list.length) {
-    try { const { canvas: sh } = await loadCropped(roofs.src, roofs.place, roofs.pad); layRoofs(g, s, sh, roofs.list, (w, h) => { const q = document.createElement("canvas"); q.width = w; q.height = h; return q; }); }
+    try { const { canvas: sh } = await loadCropped(roofs.src, roofs.place, roofs.pad); layRoofs(g, s, sh, roofs.list, (w, h) => { const q = document.createElement("canvas"); q.width = w; q.height = h; return q; }, scene.getFlag(ID, FLAG)?.light ?? "se"); }
     catch (e) { console.warn(`${ID} | the roof sheet`, e); ui.notifications.warn(`${scene.name}: the roofs couldn't be laid from the roof sheet (${e.message}).`); }
   }
   const blob = await new Promise((ok, no) => c.toBlob(bl => bl ? ok(bl) : no(new Error("The browser couldn't make the picture.")), "image/jpeg", 0.92));

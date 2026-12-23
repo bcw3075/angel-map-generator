@@ -4,7 +4,7 @@
 import { countPrompt } from "./check.mjs";
 import { ID, FOLDER_NAME, PX, FLAG } from "./ids.mjs";
 import { problems, foundryWalls, foundryLights, paintPrompt, fixPrompt, padTo, forPainter } from "./place.mjs";
-import { photograph } from "./render.mjs";
+import { photograph, lightSide } from "./render.mjs";
 import { syncClock, calendarNow } from "./lighting.mjs";
 import { seasonOf } from "./yard.mjs";
 import { warmthOf } from "./clock.mjs";
@@ -97,7 +97,7 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
     environment: { globalLight: { enabled: true, darkness: { min: 0, max: 0.5 } } },
     ...(many ? { levels, initialLevel: ids[ground.id] } : {}),
     /* 0.11.1 (bug check 6): `building` until the last picture is on: a page that reloads halfway leaves it, and `askUnfinished` finds it */
-    flags: { pf2e: { syncDarkness: "disabled" }, [ID]: { building: { by: game.user.id }, [FLAG]: { schema: place.schema, model: place, rev, floors: Object.fromEntries(floors.map(f => [f.id, { photo: null, painted: null, pad: shots[f.id].pad, ...(many ? { level: ids[f.id] } : {}) }])) } } } });
+    flags: { pf2e: { syncDarkness: "disabled" }, [ID]: { building: { by: game.user.id }, [FLAG]: { schema: place.schema, model: place, rev, light: lightSide(), floors: Object.fromEntries(floors.map(f => [f.id, { photo: null, painted: null, pad: shots[f.id].pad, ...(many ? { level: ids[f.id] } : {}) }])) } } } });
   let made;
   try {
     /* each floor's level must be the one asked for, or every floor would land on one level unseen (review 5) */

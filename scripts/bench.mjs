@@ -10,6 +10,7 @@ import { placeFromBrief } from "./brief.mjs";
 import { framesOf, framed, frameAt } from "./frame.mjs";
 import { padTo, forPainter, segments } from "./place.mjs";
 import { askWords, buildPlace, requestPaint, upload } from "./writer.mjs";
+import { lightSide } from "./render.mjs";
 import { stairsWords, requestStairs, sheetOf, sheetSpill, placeholder, SPILL } from "./stairs.mjs";
 import { sha, storeGet, storeIdle } from "./store.mjs";
 import { paintView, judgeBoth, stale, fixOf, keepsFirst, REPAINT_FOR } from "./paint.mjs";
@@ -255,7 +256,7 @@ function paintedWhole(s) {
 /** The current scene of a brief (its model the brief's place now, and for a painted one painted whole), or null. */
 function currentOf(brief, painted) {
   const place = benchPlace(brief);
-  return benchOf(brief).find(s => sameModel(s.getFlag(ID, FLAG)?.model, place) && (!painted || (paintedWhole(s) && paintingOver(s)))) ?? null;
+  return benchOf(brief).find(s => sameModel(s.getFlag(ID, FLAG)?.model, place) && s.getFlag(ID, FLAG).light === lightSide() && (!painted || (paintedWhole(s) && paintingOver(s)))) ?? null;
 }
 
 /** Makes sure each case's scene exists and is current, in the scene folder "Painter benchmark": one scene a brief, flagged `bench`. A
@@ -270,7 +271,7 @@ export async function setup() {
     seen.set(key, { brief: c.brief, painted: !!c.painted });
   }
   for (const { brief, painted } of seen.values()) {
-    const place = benchPlace(brief), have = benchOf(brief), same = have.filter(s => sameModel(s.getFlag(ID, FLAG)?.model, place));
+    const place = benchPlace(brief), have = benchOf(brief), same = have.filter(s => sameModel(s.getFlag(ID, FLAG)?.model, place) && s.getFlag(ID, FLAG).light === lightSide());   /* (0.13.0: a scene lit from another side is stale: its photographs aren't today's) */
     let scene = currentOf(brief, painted), rebuilt = false;
     /* a painted build still going (setup called twice): waited for, never built twice */
     if (!scene && painted) { const going = same.find(s => !paintingOver(s)); if (going) { scene = await waitFor(going.id, paintingOver, BUILD_WAIT_MS, `The ${going.name}'s painting didn't end in ${BUILD_WAIT_MS / 60e3} minutes.`); } }
@@ -282,7 +283,7 @@ export async function setup() {
       if (painted) { ui.notifications.info(`Painter benchmark: ${scene.name} is being painted for the house cases; setup waits for it.`);
         await waitFor(scene.id, paintingOver, BUILD_WAIT_MS, `The ${scene.name}'s painting didn't end in ${BUILD_WAIT_MS / 60e3} minutes.`); }
     }
-    for (const s of have) if (s.id !== scene.id && !sameModel(s.getFlag(ID, FLAG)?.model, place) && s.getFlag(ID, "bench")) await s.delete();
+    for (const s of have) if (s.id !== scene.id && !same.includes(s) && s.getFlag(ID, "bench") && s.getFlag(ID, "paint")?.state !== "waiting") await s.delete();   /* (one still being painted is left for the next setup) */
     if (painted && !paintedWhole(scene)) ui.notifications.warn(`Painter benchmark: ${scene.name} isn't painted whole (a painting failed); its cases can't run until setup builds it again.`, { permanent: true });
     scenes.push({ brief, sceneId: scene.id, rebuilt, ...(painted ? { painted: paintedWhole(scene) } : {}) });
   }
@@ -320,7 +321,7 @@ export async function run({ cases = CASE_IDS, n = 5, batch = false, model = null
     if (busy?.state === "waiting" && !stale(busy)) throw new Error(`${scene.name} is still being painted; wait for it to finish.`);
     return { c, scene, a: caseAsk(benchPlace(c.brief), c) };
   });
-  RUN = { run: String(id), cases: list.map(c => c.id), n: k, batch: !!batch && !draft, ...(model && !draft ? { model: String(model) } : {}), ...(draft ? { draft: true } : {}), total: list.length * k, done: 0, finished: false, waiting: new Map(), started: Date.now(),
+  RUN = { light: lightSide(), run: String(id), cases: list.map(c => c.id), n: k, batch: !!batch && !draft, ...(model && !draft ? { model: String(model) } : {}), ...(draft ? { draft: true } : {}), total: list.length * k, done: 0, finished: false, waiting: new Map(), started: Date.now(),
     results: Object.fromEntries(list.map(c => [c.id, []])) };
   const R = RUN, byScene = new Map();
   for (const j of jobs) byScene.set(j.scene.id, [...(byScene.get(j.scene.id) ?? []), j]);
@@ -373,7 +374,8 @@ export async function fixes({ run: id = runId(), from, ways = WAYS, batch = fals
   for (const w of ways) checkWay(w);
   const wl = WAYS.filter(w => ways.includes(w)); if (!wl.length) throw new Error(`A fix is asked these ways: ${WAYS.join(", ")}.`);
   if (!/^[\w-]{1,40}$/.test(String(id))) throw new Error("A run's name is letters, digits, - and _ only.");
-  const src = await resultsOf(from), list = fixJobs(src.results, wl);
+  const src = await resultsOf(from); if (src.light !== lightSide()) throw new Error(`The run ${src.run} was painted from photographs lit from another side: run the benchmark again and fix that run.`);   /* (0.13.0) */
+  const list = fixJobs(src.results, wl);
   if (!list.length) throw new Error(`The run ${src.run} has no sample the build would repaint, and no flight's sheet.`);
   const jobs = list.map(x => {
     const c = caseOf(x.case), scene = currentOf(c.brief, c.painted);
@@ -385,7 +387,7 @@ export async function fixes({ run: id = runId(), from, ways = WAYS, batch = fals
     return { ...x, c, scene, a: caseAsk(benchPlace(c.brief), c), base, rec: x.flight ? null : base };
   });
   const cases = [...new Set(jobs.map(j => j.case))];
-  RUN = { run: String(id), from: src.run, ways: wl, cases, n: null, batch: !!batch, total: jobs.length, done: 0, finished: false, waiting: new Map(), started: Date.now(),
+  RUN = { light: lightSide(), run: String(id), from: src.run, ways: wl, cases, n: null, batch: !!batch, total: jobs.length, done: 0, finished: false, waiting: new Map(), started: Date.now(),
     results: Object.fromEntries(cases.map(k => [k, []])) };
   const R = RUN, byScene = new Map();
   for (const j of jobs) byScene.set(j.scene.id, [...(byScene.get(j.scene.id) ?? []), j]);
@@ -436,7 +438,7 @@ async function fixSample(R, { c, scene, a, rec, base, of, way }) {
 
 async function finish(R, err = null) {
   R.finished = true; R.ended = Date.now(); if (err) R.error = String(err.message ?? err);
-  const out = { run: R.run, build: game.modules.get(ID)?.version ?? "", cases: R.cases, n: R.n, batch: R.batch, ...(R.model ? { model: R.model } : {}), ...(R.draft ? { draft: true } : {}), ...(R.from ? { from: R.from, ways: R.ways } : {}), started: R.started, ended: R.ended, ...(R.error ? { error: R.error } : {}),
+  const out = { run: R.run, build: game.modules.get(ID)?.version ?? "", light: R.light, cases: R.cases, n: R.n, batch: R.batch, ...(R.model ? { model: R.model } : {}), ...(R.draft ? { draft: true } : {}), ...(R.from ? { from: R.from, ways: R.ways } : {}), started: R.started, ended: R.ended, ...(R.error ? { error: R.error } : {}),
     summary: Object.fromEntries(Object.entries(R.results).map(([k, v]) => [k, summarise(v)])), results: R.results };
   try { R.file = await upload(new Blob([JSON.stringify(out, null, 1)], { type: "application/json" }), `bench-run-${R.run}.json`); }
   catch (e) { console.warn(`${ID} | the benchmark's results`, e); ui.notifications.warn(`Painter benchmark ${R.run}: the results couldn't be uploaded (${e.message}); api.bench.status() still has them on this page.`); }
@@ -451,11 +453,11 @@ export function status() {
 }
 /** A run's results by case: this page's run, or one uploaded earlier (`bench-run-<run>.json` in the module's world folder). */
 async function resultsOf(id = null) {
-  if (RUN && (!id || id === RUN.run)) return { run: RUN.run, batch: RUN.batch, results: RUN.results };
+  if (RUN && (!id || id === RUN.run)) return { run: RUN.run, batch: RUN.batch, light: RUN.light, results: RUN.results };
   if (!id) throw new Error("No benchmark run on this page: name the run.");
   const r = await fetch(`worlds/${game.world.id}/${ID}/bench-run-${encodeURIComponent(id)}.json`, { cache: "no-store" });
   if (!r.ok) throw new Error(`There is no benchmark run "${id}" in the world folder (${r.status}).`);
-  const o = await r.json(); return { run: o.run, batch: !!o.batch, results: o.results ?? {} };
+  const o = await r.json(); return { run: o.run, batch: !!o.batch, light: o.light ?? "se", results: o.results ?? {} };
 }
 /** `summarise` of each case of a run. */
 /* 0.9.0 (slice C): a fix run's case also by way (`ways`: n, major before and after, lost, kept-second rate, cost) */

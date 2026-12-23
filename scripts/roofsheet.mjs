@@ -55,7 +55,7 @@ export function roofShape(r, floor) {
   if (r.flat || r.form === "flat") return { form: "flat", high: null, along: r.w >= r.h };
   const on = (x, y) => (floor?.rooms ?? []).some(q => x > q.x && x < q.x + q.w && y > q.y && y < q.y + q.h);
   const high = r.form === "leanto" ? r.high ?? ["n", "s", "w", "e"].find(sd => [0.3, 0.7].some(f => { const [x, y] = { n: [r.x + r.w * f, r.y - 0.5], s: [r.x + r.w * f, r.y + r.h + 0.5], w: [r.x - 0.5, r.y + r.h * f], e: [r.x + r.w + 0.5, r.y + r.h * f] }[sd]; return on(x, y); })) ?? null : null;
-  return { form: r.form === "leanto" && !high ? "gable" : r.form ?? "gable", high, along: high ? high === "n" || high === "s" : r.ridge ? r.ridge !== "y" : r.w >= r.h };
+  return { form: r.form === "leanto" && !high ? "gable" : r.form ?? "gable", high, along: high ? high === "n" || high === "s" : r.ridge && r.form !== "hip" ? r.ridge !== "y" : r.w >= r.h };   /* (a hip's ridge always lies along its longer side) */
 }
 /** A pitched roof's form in the picture's own terms, "" for a flat one. Pure. */
 export function roofWords(r, floor) {
@@ -156,22 +156,24 @@ export function sliceOps(W, D, kl, ks, seed = 0) {
 }
 
 /** A roof laid in the level's pixels: its box (squares), whether it is turned (ridge along y: the sheet turned a quarter), and the canvas
-    transform that puts the sliced roof (u along the ridge, v across) on it. Pure. */
-export function roofPlacement(roof, s) {
+    transform that puts the sliced roof (u along the ridge, v across) on it. `light`: the side the scene is lit from (its flag; a scene built
+    before 0.13.0 has none and was lit from the south-east), so a level joined again matches the levels beside it. Pure. */
+export function roofPlacement(roof, s, light = "nw") {
   const turned = (roof.ridge ?? ridgeOf(roof)) === "y", x0 = Math.round(roof.x * s), y0 = Math.round(roof.y * s), x1 = Math.round((roof.x + roof.w) * s), y1 = Math.round((roof.y + roof.h) * s);
-  /* the sliced canvas is exactly the box's pixels: along x it is the box; turned, a quarter clockwise: u runs down (y), v runs right to left */
+  /* the sliced canvas is exactly the box's pixels: along x it is the box; turned, a quarter counter-clockwise: u runs up, v runs left to right, so the sheet's
+     lit slope (its north one) lies to the west, the light's side (render.mjs `SUN`); in a scene lit from the east a quarter clockwise, to the east */
   return { W: turned ? roof.h : roof.w, D: turned ? roof.w : roof.h, px: { x0, y0, w: x1 - x0, h: y1 - y0 }, turned,
-    transform: turned ? [0, 1, -1, 0, x1, y0] : [1, 0, 0, 1, x0, y0] };
+    transform: !turned ? [1, 0, 0, 1, x0, y0] : light.includes("w") ? [0, -1, 1, 0, x0, y1] : [0, 1, -1, 0, x1, y0] };
 }
 
 /** Lays roofs on a level's picture `g` (a 2D context, `s` pixels a square) from a sheet (`sheet`, the painted swatch cropped to its map,
     any drawable with `width`), each roof { x, y, w, h, ridge, dim }: sliced at the level's scale, turned when its ridge runs along y, then
-    darkened by `dim` (frame.mjs `ROOF_DIM` a storey below the swatch's one), the eaves its sharp edge. `mk(w, h)` makes a scratch canvas.
-    Returns how many were laid. */
-export function layRoofs(g, s, sheet, roofs, mk) {
+    darkened by `dim` (frame.mjs `ROOF_DIM` a storey below the swatch's one), the eaves its sharp edge. `mk(w, h)` makes a scratch canvas;
+    `light` as roofPlacement's. Returns how many were laid. */
+export function layRoofs(g, s, sheet, roofs, mk, light = "nw") {
   const ks = sheet.width / SWATCH.cols; let n = 0;
   for (const r of roofs) {
-    const P = roofPlacement(r, s), cut = sliceOps(P.W, P.D, s, ks, `${r.x},${r.y},${r.w},${r.h}`);
+    const P = roofPlacement(r, s, light), cut = sliceOps(P.W, P.D, s, ks, `${r.x},${r.y},${r.w},${r.h}`);
     const c = mk(cut.w, cut.h), cg = c.getContext("2d"); cg.imageSmoothingQuality = "high";
     for (const o of cut.ops) cg.drawImage(sheet, o.sx, o.sy, o.sw, o.sh, o.dx, o.dy, o.dw, o.dh);
     g.save(); g.beginPath(); g.rect(P.px.x0, P.px.y0, P.px.w, P.px.h); g.clip();

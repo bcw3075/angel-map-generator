@@ -115,7 +115,7 @@ export const CSS = `
 .amg-build .window-content { padding: 0; }
 .amg-build .dialog-content { flex: 1 1 auto; min-height: 0; max-height: calc(100vh - 130px); overflow-y: auto; gap: var(--spacer-8); padding: var(--spacer-16); }
 .amg-build [hidden], .amg-build .hint:empty { display: none !important; }
-.amg-build .amg-sec { margin: var(--spacer-8) 0 0; padding: 0 0 var(--spacer-4); border: 0; border-bottom: 1px solid var(--amg-line); font-family: var(--font-sans); font-size: var(--font-size-14); font-weight: bold; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-text-emphatic); }
+.amg-build .amg-sec { margin: var(--spacer-8) 0 0; padding: 0 0 var(--spacer-4); border: 0; border-bottom: 1px solid var(--amg-line); font-family: var(--font-sans); font-size: var(--font-size-14); font-weight: bold; color: var(--color-text-emphatic); }
 .amg-build .standard-form .form-group { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 2px var(--spacer-8); align-items: center; }
 .amg-build .hint { text-align: left; }
 .amg-build .form-group > .hint, .amg-build .form-group > .form-fields { grid-column: 2; }

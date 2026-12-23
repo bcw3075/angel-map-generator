@@ -2,7 +2,7 @@
 
 Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow is in README.md.
 
-536 findings, 62 rules (37 checked by the critic, 13 by a unit test, 12 by eye), 0 exceptions.
+544 findings, 62 rules (37 checked by the critic, 13 by a unit test, 12 by eye), 0 exceptions.
 
 ## Kinds of mistake
 
@@ -17,7 +17,7 @@ Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow
 | K7 | 64 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
 | K8 | 58 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
 | K9 | 21 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
-| K10 | 148 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
+| K10 | 156 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
 | K11 | 33 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
 | K12 | 12 | A real place: its spans, ranges, walls, fires, beds, farm buildings, water and paths are what such a building has where it stands, for who lives there; planned from the facts (class, cover, span, settlement, household), never patched after. |
 
@@ -295,3 +295,5 @@ Per case its latest line and the one before it, so a change shows (tools/ledger/
 - R53-10 (K6, not-a-fault): Great tower: the yett stands at the inner end of the entrance passage.
 - R53-11 (K8, accepted): Great tower: the chapel's altar isn't on the east wall.
 - R56-8 (K12, deferred): C50 compares whole sets: today's shed and granary, a lean-to cow house and stalls facing cart doors aren't looked at.
+- R59-2 (K10, deferred): A gabled or hipped roof seen from the floor above casts no shade on the ground, though walls and lean-tos do.
+- R60-2 (K10, accepted): A ruined humble or comfortable keep's stumps are within 2 to 6 L* of the grass.

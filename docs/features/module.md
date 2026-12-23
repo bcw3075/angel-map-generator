@@ -18,7 +18,7 @@ The module itself: its setting, its hooks, the left-bar button and the API other
 - **Castles part 2, slice C:** the dialog's "A castle's gate" select (shut, open, barred; kept in the last brief) sets the brief's `gate` (castle.md).
 - **0.9.0 (cheaper painting):** the world setting `paintMode` (shown: paid, or practice at no cost) and the hidden `paintStats` (the paid paintings' running counts); the build dialog's "Painter" (paid or practice, written back to the setting) and "Paint fresh (don't reuse stored paintings)" (off each time, never remembered); the notice before a build says about how many paintings it takes and what they cost from the world's own counts, that stored pictures cost nothing, or in practice that nothing is paid for; the paint group's `store` in the API, and `fresh` and `sample` on its `request` and `stairs` (store.md).
 - **0.9.1 (the draft painter):** `paintMode` gains `draft` (draft.md), the dialog's Painter its third choice "Draft (free, the PC's painter)" with the PC painter's line; the hidden settings `draftSeen` (Object) and `draftWaitS` (Number); the API's `paint.draft` (`seen`, `get`) and `draft: true` beside `practice` in `build`, `paint.request`, `paint.stairs`, `roof.sheet` and `bench.run`.
-- **0.12.1, one Maps group on the left toolbar** (Rhea, 2026-12-22, 5:36 PM: two buttons, Fights and Maps): the tool is called "Build a building" and stands sixth in the group, after Survey Sheet's everyday five.
+- **0.12.1, one Maps group on the left toolbar** (Rhea, 2026-12-22, 5:36 PM: two buttons, Fights and Maps): the tool is called "Build a building" and stands sixth (seventh from 0.13.0, after Map key) in the group, after Survey Sheet's everyday five.
 - **0.12.1:** the build dialog is its own file and feature now (window.md): what it asks, says and looks like is there. The lines below about the dialog's rows tell when each came; where one stands and when it shows is window.md's.
 ## How it works
 - `init`: the world setting `paintSize` ("1K" or "2K"; shown), and `paintGrant` (hidden, an Object): the GM's override of the bridge's hourly painting limit, written only by a GM's press (paint.mjs); and `describeAsk` (hidden, an Object), the dialog's plain-words reading (describe.mjs).
@@ -55,7 +55,7 @@ The dialog offers the five new kinds, a row **A mill's power** (water or wind, s
 
 ## Checks
 - (md-1) {live} The module loads in PF2 Test with no console error on the bridge's page, Angel's and Test Player's; `api` is there; the setting shows in Configure Settings.
-- (md-2) {live} The house button shows as "Build a building" in Survey Sheet's Maps group, sixth in it, with Survey Sheet on, and only for GMs (Test Player sees no button).
+- (md-2) {live} The house button shows as "Build a building" in Survey Sheet's Maps group, seventh in it (after Map key), with Survey Sheet on, and only for GMs (Test Player sees no button).
 - (md-3) {unit} Hook handlers have block bodies; every script parses.
 - (md-4) {live} With the bridge's hourly limit reached, Angel's page offers "Allow 30 more this hour"; pressing it writes the grant, the ask goes again and is painted; "Not now" leaves the failure as it is.
 - (md-5) {unit} The build's notices: a keep's and a castle's own floors, the large keep, the guard tower's two upper floors, a ruined keep, the small smithy.

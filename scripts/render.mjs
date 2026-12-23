@@ -9,7 +9,7 @@ import { segments, SQ_FT, WALL_T, WALL_H, wallHeight, roomAt, padTo, same } from
 import { kindOf } from "./catalog.mjs";
 import { roofShape, coveringOf } from "./roofsheet.mjs";
 
-const COLORS = { grass: "#7f9d55", path: "#9b8462", cobble: "#8b857b", earth: "#8a7558", deepEarth: "#4a3c2e", roof: "#6d5a4a", planks: "#9a6b3f", stone: "#8c8a85",
+const COLORS = { grass: "#7f9d55", path: "#9b8462", cobble: "#8b857b", earth: "#8a7558", deepEarth: "#4a3c2e", roof: "#6d5a4a", planks: "#9a6b3f", stone: "#898782",
   wallTop: "#c9c1b4", walltop: "#a8a39a", lead: "#7d8895",   /* 0.9.0: a curtain wall's top seen from above (castle.mjs) */
   /* 0.5.2: the yard's ground by the land (yard.mjs GROUND) */
   rough: "#8a9157", litter: "#7a6a46", wet: "#5f7d4c", stony: "#8f9670", rock: "#8e897c", bedrock: "#3d3a36", wall: "#9e968a", threshold: "#57524b", frame: "#7a5a3a", glass: "#6fb0d4", daylight: "#fff4c8" };
@@ -814,14 +814,21 @@ function topMaterial(p, doc, extra) {
 }
 
 /* ---------- keeps (keep.mjs): a tower house's thick walls and its yard wall ---------- */
-/** One stone's colours by means: the tower's and, rougher and darker, the yard wall's. */
-const KEEP_STONE = { humble: ["#958c7c", "#7d7566"], comfortable: ["#9a9892", "#7f7c73"], grand: ["#b3aa99", "#8f8878"] };
-/** The top of a solid wall cut across: stones of every size laid in rough lime, never a grid of flags (3 squares to the texture's side). */
-function masonryCanvas(col, rough, doc) {
-  const S = 384, c = doc.createElement("canvas"); c.width = c.height = S; const g = c.getContext("2d"), r = rng(hashOf(col + rough));
-  g.fillStyle = shade(col, 0.5); g.fillRect(0, 0, S, S);
-  for (let y = 0; y < S;) { const hh = Math.min(S - y, (rough ? 14 : 18) + r() * (rough ? 16 : 22)); for (let x = -r() * 20; x < S;) { const w = (rough ? 14 : 20) + r() * (rough ? 24 : 44), j = () => (r() - 0.5) * (rough ? 7 : 5);
-      g.fillStyle = shade(col, 0.72 + r() * 0.5); g.beginPath(); g.moveTo(x + 2 + j(), y + 2 + j() / 2); g.lineTo(x + w - 2 + j(), y + 2 + j() / 2); g.lineTo(x + w - 2 + j(), y + hh - 2 + j() / 2); g.lineTo(x + 2 + j(), y + hh - 2 + j() / 2); g.closePath(); g.fill(); x += w; } y += hh; }
+/** One stone's colours by means: the tower's and, rougher, the yard wall's (a grand one's paler than the ground, as its words say). 0.13.0: a
+    tower's top lies clearly lighter than its flags and the grass; the means are told by hue and by the stones' size (`STONES`), not by darkness. */
+const KEEP_STONE = { humble: ["#c5b89c", "#7d7566"], comfortable: ["#bcbcb8", "#77746c"], grand: ["#dcd2bd", "#cfc6b4"] };
+/** A tower's stones by means, in pixels of the texture: [least height, more, least width, more]; "rough" the yard wall's. */
+const STONES = { humble: [12, 14, 13, 26], comfortable: [18, 22, 20, 44], grand: [24, 24, 34, 58], rough: [14, 16, 14, 24] };
+/** Squares to a side of the masonry's texture: wider on a stained wall, so its stains don't come round again every few squares. */
+const masonrySpan = old => (old ? 17 : 3);
+/** The top of a solid wall cut across: stones of every size laid in rough lime, never a grid of flags. */
+function masonryCanvas(col, size, old, doc) {
+  const rough = size === "rough", [h0, h1, w0, w1] = STONES[size] ?? STONES.comfortable, S = 128 * masonrySpan(old), c = doc.createElement("canvas"); c.width = c.height = S; const g = c.getContext("2d"), r = rng(hashOf(col + rough));   /* (`old`: a place left for years, its lime washed out, lichen and damp on the stones) */
+  g.fillStyle = shade(col, old ? 0.36 : 0.5); g.fillRect(0, 0, S, S);
+  for (let y = 0; y < S;) { const hh = Math.min(S - y, h0 + r() * h1); for (let x = -r() * 20; x < S;) { const w = w0 + r() * w1, j = () => (r() - 0.5) * (rough ? 7 : 5);
+      g.fillStyle = shade(col, (old ? 0.68 : 0.72) + r() * (old ? 0.42 : 0.5)); g.beginPath(); g.moveTo(x + 2 + j(), y + 2 + j() / 2); g.lineTo(x + w - 2 + j(), y + 2 + j() / 2); g.lineTo(x + w - 2 + j(), y + hh - 2 + j() / 2); g.lineTo(x + 2 + j(), y + hh - 2 + j() / 2); g.closePath(); g.fill(); x += w; } y += hh; }
+  if (old) for (let i = 0; i < 440; i++) { const x = r() * S, y = r() * S, q = 8 + r() * r() * 58, f = ["74,96,40", "72,64,50", "88,104,52"][i % 3], n = 7 + Math.floor(r() * 8);
+    for (let k = 0; k < n; k++) { const px = x + (r() - 0.5) * q * 1.7, py = y + (r() - 0.5) * q * 1.7, pr = q * (0.2 + r() * 0.35); for (const dx of px < pr ? [0, S] : px > S - pr ? [0, -S] : [0]) for (const dy of py < pr ? [0, S] : py > S - pr ? [0, -S] : [0]) { const s = g.createRadialGradient(px + dx, py + dy, pr * 0.3, px + dx, py + dy, pr); s.addColorStop(0, `rgba(${f},.27)`); s.addColorStop(1, `rgba(${f},0)`); g.fillStyle = s; g.beginPath(); g.arc(px + dx, py + dy, pr, 0, 7); g.fill(); } } }
   return c;
 }
 /** A keep's trodden paths, all of them on one clear sheet over the map (`paths` in squares, whole squares side by side): one worn track with a
@@ -837,10 +844,11 @@ function pathSheet(place, paths, tone, doc) {
 }
 /** Draws a keep's stone: `block` a box of solid masonry (squares), its top the cut stone laid true to the map so neighbours join. */
 function keepStone(place, scene, doc, [atX, atY] = [0, 0]) {
-  const F = SQ_FT, [tower, yard] = KEEP_STONE[place.brief?.means] ?? KEEP_STONE.comfortable, cv = {}, side = { t: mat(shade(tower, 0.75)), y: mat(shade(yard, 0.75)) };
+  const F = SQ_FT, [tower, yard] = KEEP_STONE[place.brief?.means] ?? KEEP_STONE.comfortable, cv = {}, old = place.lived === false, span = masonrySpan(old), side = { t: mat(shade(tower, 0.75)), y: mat(shade(yard, 0.75)) };
   const flags = (r, map, y) => { const m = new T.Mesh(new T.PlaneGeometry(r.w * F, r.h * F), mat("#ffffff", { map })); m.rotation.x = -Math.PI / 2; m.position.set((r.x + r.w / 2) * F, y + 0.03, (r.y + r.h / 2) * F); m.receiveShadow = true; scene.add(m); };
   const block = (x, y, w, h, y0, y1, kind = "t", tone = 1) => {
-    const t = new T.CanvasTexture(cv[kind] ??= masonryCanvas(kind === "t" ? tower : yard, kind !== "t", doc)); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.repeat.set(w / 3, h / 3); t.offset.set(((x + atX) / 3) % 1, (-(y + atY + h) / 3) % 1);
+    const base = (cv[kind] ??= Object.assign(new T.CanvasTexture(masonryCanvas(kind === "t" ? tower : yard, kind === "t" ? place.brief?.means : "rough", old, doc)), { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, colorSpace: T.SRGBColorSpace })), t = base.clone();   /* (a clone shares the picture: sent to the graphics card once, not once a block) */
+     t.repeat.set(w / span, h / span); t.offset.set(((x + atX) / span) % 1, (-(y + atY + h) / span) % 1);
     const v = Math.max(0, Math.min(255, Math.round(255 * tone))).toString(16).padStart(2, "0"), m = new T.Mesh(new T.BoxGeometry(w * F, y1 - y0, h * F), [side[kind], side[kind], mat(`#${v}${v}${v}`, { map: t }), side[kind], side[kind], side[kind]]);
     m.position.set((x + w / 2) * F, (y0 + y1) / 2, (y + h / 2) * F); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
   block.flags = flags; block.scene = scene; block.doc = doc; return block;
@@ -852,7 +860,7 @@ function solidRun(r, floor, block, yard = null) {
   const at = i => (along ? [r.x + i, r.y, 1, 1] : [r.x, r.y + i, 1, 1]);
   const win = i => { const [x, y] = at(i); return floor.openings.find(o => o.kind === "window" && o.inner && (o.a[1] === o.b[1] ? Math.min(o.a[0], o.b[0]) === x && (o.a[1] === y || o.a[1] === y + 1) : Math.min(o.a[1], o.b[1]) === y && (o.a[0] === x || o.a[0] === x + 1))); };
   if (floor.ruin) { const share = floor.ruin === "fallen" ? 0.35 : 0.55;
-    for (let i = 0; i < n; i++) { const [x, y] = at(i), w = win(i); for (const [dx, dy] of [[0, 0], [0.5, 0], [0, 0.5], [0.5, 0.5]]) { const q = w ? 0.3 : share + rs() * 0.42; block(x + dx, y + dy, 0.5, 0.5, 0, H0 * q, kind, 0.55 + q * 0.5); } }
+    for (let i = 0; i < n; i++) { const [x, y] = at(i), w = win(i); for (const [dx, dy] of [[0, 0], [0.5, 0], [0, 0.5], [0.5, 0.5]]) { const q = w ? 0.3 : share + rs() * 0.42; block(x + dx, y + dy, 0.5, 0.5, 0, H0 * q, kind, 0.64 + q * 0.5); } }
     return; }
   let from = 0; const lay = (a, b) => { if (b > a) { const [x, y] = at(a); along ? block(x, y, b - a, 1, 0, H0, kind) : block(x, y, 1, b - a, 0, H0, kind); } };
   for (let i = 0; i < n; i++) { const o = win(i); if (!o) continue; lay(from, i); from = i + 1; const [x, y] = at(i), h = o.a[1] === o.b[1], g = o.slit ? 0.3 : 0.6, e = (1 - g) / 2;
@@ -921,10 +929,14 @@ function coverTex(L, D, tone, poly, doc, cover, lean = false) {
       for (let s = -r(); s < L;) { const w = cover === "slate" ? 0.8 : d * (0.8 + r() * 0.8), q = 0.84 + r() * 0.34;
         g.fillStyle = shade(col, q); g.fillRect(s * k, Y(t + d), w * k, d * k); g.fillStyle = shade(col, q * 1.3); g.fillRect(s * k, Y(t) - k * 0.26, w * k, k * 0.14); g.fillStyle = shade(col, 0.34); g.fillRect((s + w) * k - k * 0.07, Y(t + d), k * 0.14, d * k); s += w; }
       g.fillStyle = shade(col, 0.3); g.fillRect(0, Y(t) - k * 0.1, W, k * 0.22); t += d; }
-  const fall = g.createLinearGradient(0, 0, 0, H); for (const [at, q] of lean ? [[0, "rgba(255,250,236,.3)"], [0.35, "rgba(255,250,236,.08)"], [0.6, "rgba(0,0,0,.1)"], [1, "rgba(0,0,0,.5)"]] : [[0, "rgba(0,0,0,0)"], [0.8, "rgba(0,0,0,.04)"], [1, "rgba(0,0,0,.3)"]]) fall.addColorStop(at, q);   /* (a lean-to's one slope has no other side to tell it from a floor: pale at the wall, falling to dark at the eaves) */   /* (Fable, second look: a ramp to a pale ridge on both sides read as a barrel; a slope is a plane, one even tone, its eave alone in shade) */ g.fillStyle = fall; g.fillRect(0, 0, W, H);
+  const fall = g.createLinearGradient(0, 0, 0, H); for (const [at, q] of lean ? [[0, "rgba(255,250,236,.14)"], [0.35, "rgba(255,250,236,.04)"], [0.6, "rgba(0,0,0,.05)"], [1, "rgba(0,0,0,.3)"]] : [[0, "rgba(0,0,0,0)"], [0.8, "rgba(0,0,0,.04)"], [1, "rgba(0,0,0,.3)"]]) fall.addColorStop(at, q);   /* (a lean-to's one slope has no other side to tell it from a floor: a little paler at the wall, a little darker at the eaves; 0.13.0: no steeper than that, or the ramp itself reads as light from the wall's side) */   /* (Fable, second look: a ramp to a pale ridge on both sides read as a barrel; a slope is a plane, one even tone, its eave alone in shade) */ g.fillStyle = fall; g.fillRect(0, 0, W, H);
   g.strokeStyle = shade(col, 0.3); g.lineWidth = k * 0.4; g.beginPath(); poly.slice(1).forEach(([s, t], i) => i ? g.lineTo(s * k, Y(t)) : g.moveTo(s * k, Y(t))); g.lineTo(poly[0][0] * k, Y(poly[0][1])); g.stroke();
   const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; return mat("#ffffff", { map: tx });
 }
+/** How far one slope runs from its eave, in feet, on a roof `La` along its ridge by `Lb` across: a gable's always to the middle, also when its
+    ridge is set across the longer side (0.13.0: it stopped short there and left a gap at the ridge). */
+export const slopeDepth = (form, La, Lb) => (form === "leanto" ? Lb : (form === "hip" ? Math.min(Lb, La) : Lb) / 2);
+
 /** A pitched roof (`r.form`: gable, hip or leanto) as real faces in the roof's own rectangle, its ridge just under the old slab's top (a
     storey down, `below`): a gable two slopes meeting at a ridge cap with its gable ends, a hip four faces, a lean-to one slope from its high
     edge (where this floor's rooms stand against it: the taller wall) with the flashing along it. The ridge runs along `r.ridge` where the
@@ -933,11 +945,10 @@ function pitchedRoof(r, floor, scene, doc) {
   const F = SQ_FT, x0 = r.x * F, z0 = r.y * F, top = -1.35 - 10 * ((r.below ?? 1) - 1), { form, high, along } = roofShape(r, floor), cover = coveringOf(r), base = COVER_COL[cover] ?? COLORS.roof;   /* (0.9.2: the words read the same shape) */
   /* the roof's own frame: a along the ridge, b across it; P to the world (x, y, z) */
   const La = (along ? r.w : r.h) * F, Lb = (along ? r.h : r.w) * F, P = (a, b, y) => (along ? [x0 + a, y, z0 + b] : [x0 + b, y, z0 + a]);
-  const D0 = form === "leanto" ? Lb : Math.min(Lb, La) / 2, rise = Math.min(4, D0 * (form === "leanto" ? 0.35 : 0.6)), eave = top - rise;
-  /* one slope: its eave from O along sd, rising along td for D feet to the ridge; its tone by how far it faces the sun (render's sun: east
-     and a little more south of overhead) */
+  const D0 = slopeDepth(form, La, Lb), rise = Math.min(4, D0 * (form === "leanto" ? 0.35 : 0.6)), eave = top - rise;
+  /* one slope: its eave from O along sd, rising along td for D feet to the ridge; its tone by whether it faces the sun (`SUN`) */
   const slope = (O, sd, td, L, D, poly) => {
-    const w = along ? [td[0], td[1]] : [td[1], td[0]], tone = 0.85 - 0.3 * Math.sign(w[0] * 0.51 + w[1] * 0.86);   /* (slice 2, B1-2: whichever way it faces, the shaded slope about two thirds as bright to the eye, not a pit) */
+    const w = along ? [td[0], td[1]] : [td[1], td[0]], tone = 0.85 - 0.3 * Math.sign(w[0] * SUN.x + w[1] * SUN.z);   /* (slice 2, B1-2: whichever way it faces, the shaded slope about two thirds as bright to the eye, not a pit) */
     const at = ([s, t]) => P(O[0] + s * sd[0] + t * td[0], O[1] + s * sd[1] + t * td[1], eave + (rise * t) / D);
     scene.add(face(poly.map(at), poly.map(([s, t]) => [s / L, t / D]), slopeTex(L, D, tone, poly, doc, cover, form === "leanto")));
   };
@@ -958,12 +969,12 @@ function pitchedRoof(r, floor, scene, doc) {
 }
 
 /** Castles part 3, run 2: the top of a gable roof seen from above (`r.ridge` "x" or "y": the ridge along the middle that way): two slopes of
-    shingle courses parallel to the ridge, the second slope a little darker, a ridge strip between them and a darker band at the eaves. */
+    shingle courses parallel to the ridge, the slope away from the sun (`SUN`) a little darker, a ridge strip between them and a darker band at the eaves. */
 function ridgeTop(r, doc) {
   const n = 64, W = Math.max(8, Math.round(r.w * n)), H = Math.max(8, Math.round(r.h * n)), c = doc.createElement("canvas"); c.width = W; c.height = H;
   const g = c.getContext("2d"), along = r.ridge !== "y", L = along ? W : H, A = along ? H : W, col = COLORS.roof;
-  /* drawn with the ridge along x on a turned context when it runs along y */
-  if (!along) { g.translate(W, 0); g.rotate(Math.PI / 2); }
+  /* drawn with the ridge along x, its lit slope to the north, on a context turned a quarter back when the ridge runs along y, the lit slope to the west */
+  if (!along) { g.translate(0, H); g.rotate(-Math.PI / 2); }
   const rect = (x, y, w, h, f) => { g.fillStyle = f; g.fillRect(x, y, w, h); }, line = (x0, y0, x1, y1, f, wd) => { g.strokeStyle = f; g.lineWidth = wd; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
   const mid = A / 2, course = n * 0.3;
   rect(0, 0, L, mid, shade(col, 1.08)); rect(0, mid, L, A - mid, shade(col, 0.86));
@@ -973,6 +984,13 @@ function ridgeTop(r, doc) {
   g.strokeStyle = shade(col, 0.5); g.lineWidth = n * 0.08; g.strokeRect(n * 0.04, n * 0.04, L - n * 0.08, A - n * 0.08);
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return mat("#ffffff", { map: t });
 }
+
+/** Where the sun stands, in feet from the middle of the map: a little north-west of straight overhead, so the north and west slopes are lit and
+    every shadow falls right and down. The one home of the light's side (docs/features/render.md): the sun, the roofs' slopes and `lightSide`
+    read it; `ridgeTop` and roofsheet.mjs `roofPlacement` draw their lit slope to match; shadows drawn on a piece's own top fall the same way. */
+export const SUN = { x: -3, y: 120, z: -5 };
+/** The side the light comes from, as a compass word ("nw"): written on each scene as it is built, so a later check can tell which light it has. */
+export const lightSide = ({ x, z } = SUN) => `${z < 0 ? "n" : z > 0 ? "s" : ""}${x < 0 ? "w" : x > 0 ? "e" : ""}`;
 
 /** Builds the 3D scene of one floor. Units are feet: x to the right, z downwards on the map, y up. */
 export function buildScene(place, floor, doc = globalThis.document) {
@@ -984,27 +1002,27 @@ export function buildScene(place, floor, doc = globalThis.document) {
   const GW = (pad.cols + 4) * F, GH = (pad.rows + 4) * F, out = floor.outside ?? "yard", drop = out === "below" ? -Math.max(10, floor.elev ?? 10) : 0;
   /* the yard far below is shaded a little darker, and the rooms' floors cast the building's shadow on it, so it reads as further away */
   const keep = place.keep ? { block: keepStone(place, scene, doc, floor.at), solid: (x, y) => floor.rooms.some(r => r.solid && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) } : null;   /* (keeps alone: solid masonry, the thin yard wall, the yard seen from above) */
-  const ground = new T.Mesh(new T.PlaneGeometry(GW, GH), mat(drop < 0 ? "#b8b8b8" : "#ffffff", { map: floorTexture(out === "earth" ? "deepEarth" : out === "rock" ? "bedrock" : COLORS[place.yard?.ground] ? place.yard.ground : "grass", 7, doc) }));
+  const ground = new T.Mesh(new T.PlaneGeometry(GW, GH), mat(drop < 0 ? (place.kind === "roof sheet" ? "#b8b8b8" : "#a0a0a0") : "#ffffff", { map: floorTexture(out === "earth" ? "deepEarth" : out === "rock" ? "bedrock" : COLORS[place.yard?.ground] ? place.yard.ground : "grass", 7, doc) }));
   ground.rotation.x = -Math.PI / 2; ground.position.set(W / 2, drop, H / 2); ground.receiveShadow = true; if (!floor.below) scene.add(ground);
   ground.material.map.repeat.set(GW / F / 3, GH / F / 3);
   /* castles part 4, slice C: a court castle's ground inside the curtain (beaten earth, cobbles before the doors), under the paths */
   if (out !== "earth" && out !== "rock") for (const p of place.yard?.patches ?? []) {
-    const m = new T.Mesh(new T.PlaneGeometry(p.w * F, p.h * F), mat(COLORS[p.tex] ?? COLORS.earth)); m.rotation.x = -Math.PI / 2;
+    const m = new T.Mesh(new T.PlaneGeometry(p.w * F, p.h * F), mat(shade(COLORS[p.tex] ?? COLORS.earth, drop < 0 ? 0.62 : 1))); m.rotation.x = -Math.PI / 2;
     m.position.set((p.x + p.w / 2) * F, drop + (p.tex === "earth" ? 0.01 : p.tex === "grass" ? 0.0125 : 0.015), (p.y + p.h / 2) * F); m.receiveShadow = true; scene.add(m);
   }
-  if (keep && place.yard?.paths?.length) { const m = new T.Mesh(new T.PlaneGeometry(W, H), pathSheet(place, place.yard.paths, drop < 0 ? 0.6 : 1, doc)); m.rotation.x = -Math.PI / 2; m.position.set(W / 2, drop + 0.02, H / 2); m.receiveShadow = true; if (!floor.below) scene.add(m); }
+  if (keep && place.yard?.paths?.length) { const m = new T.Mesh(new T.PlaneGeometry(W, H), pathSheet(place, place.yard.paths, drop < 0 ? 0.55 : 1, doc)); m.rotation.x = -Math.PI / 2; m.position.set(W / 2, drop + 0.02, H / 2); m.receiveShadow = true; if (!floor.below) scene.add(m); }
   else if (out !== "earth" && out !== "rock") for (const p of (place.yard?.paths ?? []).filter(p => !p.court)) {
-    const m = new T.Mesh(new T.PlaneGeometry(p.w * F, p.h * F), mat(COLORS.path)); m.rotation.x = -Math.PI / 2;
+    const m = new T.Mesh(new T.PlaneGeometry(p.w * F, p.h * F), mat(drop < 0 ? shade(COLORS.path, 0.62) : COLORS.path)); m.rotation.x = -Math.PI / 2;
     m.position.set((p.x + p.w / 2) * F, drop + 0.02, (p.y + p.h / 2) * F); m.receiveShadow = true; scene.add(m);
   }
   if (keep && out === "below" && (place.keepGround || place.floors.some(f => (f.elev ?? 0) === 0))) yardBelow(place, floor, scene, doc);
   /* the roof of the rooms below that no upper floor covers (a smithy's workshop), a building with no floor this high: just under this floor's
      level. Builder detail, slice 1: modelled by its form (pitchedRoof); a flat one (a castle's walk over its gate: C1-1) or a stone slab is
      the plain slab it was. The roof sheet's swatch (roofsheet.mjs, `bld` "sheet") keeps its drawn gable exactly: the painted sheet is cut
-     by the swatch's own geometry, so its photograph must not move */
+     by the swatch's own geometry, so its photograph must not move, nor the tint of the grass round it (the sheet's key is the photograph's own bytes) */
   for (const r of floor.roofs ?? []) {
     if (keep && drop < 0 && (r.form === "leanto" || r.form === "hip")) { const sh = r.form === "leanto" ? roofShape(r, floor).high : null;
-      for (const [o, q] of [[1.6, 0.16], [1, 0.2], [0.5, 0.25]]) { const k = { n: o, s: o, e: o, w: o }, lo = { n: "s", s: "n", e: "w", w: "e" }[sh]; if (sh) for (const sd of "nsew") if (sd !== lo) k[sd] = 0;   /* (a lean-to's eaves shade the ground on its low side alone) */
+      for (const [o, q] of [[1.6, 0.16], [1, 0.2], [0.5, 0.25]]) { const away = { n: SUN.z > 0, s: SUN.z < 0, e: SUN.x < 0, w: SUN.x > 0 }, k = {}; for (const sd of "nsew") k[sd] = sd === sh ? 0 : away[sd] ? o : -o;   /* (the eaves shade the ground on the sides away from the light, never where the wall stands) */
         const m = new T.Mesh(new T.PlaneGeometry(r.w * F + k.w + k.e, r.h * F + k.n + k.s), new T.MeshBasicMaterial({ color: new T.Color("#10160a"), transparent: true, opacity: q, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set((r.x + r.w / 2) * F + (k.e - k.w) / 2, drop + 0.04, (r.y + r.h / 2) * F + (k.s - k.n) / 2); scene.add(m); } }
     if (r.bld !== "sheet" && !r.flat && r.form !== "slab") { pitchedRoof(r, floor, scene, doc); continue; }
     const side = mat(shade(COLORS.roof, 0.7)), m = new T.Mesh(new T.BoxGeometry(r.w * F, 1, r.h * F), r.flat ? mat(COLORS.walltop) : r.form === "slab" ? mat(COLORS.stone) : [side, side, ridgeTop(r, doc), side, side, side]);
@@ -1406,7 +1424,7 @@ export function buildScene(place, floor, doc = globalThis.document) {
   if (floor.below) return { scene, W, H, pad };   /* (a keep's yard, to be set under an upper level: lit there) */
   /* light from almost straight above (about 87 degrees high) with short soft shadows, a strong sky fill, and the fires' own small glow */
   scene.add(new T.HemisphereLight(0xeef2ff, 0x6a5a40, 1.7));
-  const sun = new T.DirectionalLight(0xfff4e2, 1.6); sun.position.set(W / 2 + 3, 120, H / 2 + 5); sun.target.position.set(W / 2, 0, H / 2);
+  const sun = new T.DirectionalLight(0xfff4e2, 1.6); sun.position.set(W / 2 + SUN.x, SUN.y, H / 2 + SUN.z); sun.target.position.set(W / 2, 0, H / 2);
   sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.radius = 6; sun.shadow.bias = -0.0005;
   Object.assign(sun.shadow.camera, { left: -W, right: W, top: H, bottom: -H, near: 1, far: 300 }); scene.add(sun); scene.add(sun.target);
   for (const l of floor.lights ?? []) if (l.kind === "forge" || l.kind === "hearth" || l.kind === "brazier") {

@@ -3,7 +3,7 @@
    Foundry does with it: that is a live check. Not a test itself. */
 import { register } from "node:module";
 /* render.mjs as writer.mjs imports it is a stub; everything else is the real file */
-const STUB = `export async function photograph(place) { const blob = new Blob(["x"], { type: "image/jpeg" }); return { blob, map: blob, pad: { cols: place.cols, rows: place.rows, dx: 0, dy: 0, aspect: "1:1" } }; }`;
+const STUB = `export const lightSide = () => "nw"; export async function photograph(place) { const blob = new Blob(["x"], { type: "image/jpeg" }); return { blob, map: blob, pad: { cols: place.cols, rows: place.rows, dx: 0, dy: 0, aspect: "1:1" } }; }`;
 const js = s => `data:text/javascript,${encodeURIComponent(s)}`;
 register(js(`export async function resolve(s, c, n) { return /\\/render\\.mjs$/.test(s) && /writer\\.mjs/.test(c.parentURL ?? "") ? { url: ${JSON.stringify(js(STUB))}, shortCircuit: true } : n(s, c); }`));
 

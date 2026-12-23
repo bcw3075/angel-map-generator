@@ -67,7 +67,7 @@ Hooks.once("setup", () => {
 function addButtons(controls) {
   if (!game.user.isGM) return;
   const tools = {
-    mapgenBuild: { name: "mapgenBuild", title: "Build a building", icon: "fa-solid fa-house-chimney", button: true, order: 6,   /* 0.12.1 (MG-9): after Survey Sheet's own five, before its last two */
+    mapgenBuild: { name: "mapgenBuild", title: "Build a building", icon: "fa-solid fa-house-chimney", button: true, order: 7,   /* 0.12.1 (MG-9): after Survey Sheet's own six (0.13.0: its Map key is 6 since its 0.25.1), before its last two */
       onChange: () => { buildDialog().catch(e => ui.notifications.error(e.message)); } }
   };
   const group = controls.lythara;

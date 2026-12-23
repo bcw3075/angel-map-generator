@@ -120,7 +120,7 @@ await t("cl-13 when the time moves again while an update is still going round, t
 });
 
 await t("md-9 the button opens the build window, one at a time, and what is picked is kept for the next: a hidden question's pick, and the painter apart from \"Don't paint\"", async () => {
-  const c = { notes: { order: 5 }, lythara: { tools: {} } }; Hooks.call("getSceneControlButtons", c); const b = c.lythara.tools.mapgenBuild; assert.deepEqual([b.title, b.order, c.angelMapGenerator], ["Build a building", 6, undefined]);
+  const c = { notes: { order: 5 }, lythara: { tools: {} } }; Hooks.call("getSceneControlButtons", c); const b = c.lythara.tools.mapgenBuild; assert.deepEqual([b.title, b.order, c.angelMapGenerator], ["Build a building", 7, undefined]);
   answers.input = null; dialogs.length = 0; b.onChange(); b.onChange(); await wait(20); assert.equal(dialogs.length, 1, "one window"); assert.deepEqual(dialogs[0].classes, ["amg-build"]); assert.match(dialogs[0].window.title, /new building/);
   await game.settings.set(ID, "paintMode", "draft"); await press({ painter: "none", kind: "shop" }); assert.equal(game.settings.get(ID, "paintMode"), "draft", "no painting leaves the world's painter"); 
   await press({ painter: "practice", kind: "shop", seed: 3 }); assert.equal(game.settings.get(ID, "paintMode"), "practice");
