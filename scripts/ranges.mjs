@@ -32,6 +32,16 @@ export function floorsFor(b) {
   }
 }
 
+/** The floors a home has, in words: what the window says beside "By the household", and a notice. */
+export const floorsWords = b => (b.loft ? "a sleeping loft" : ["one floor", "an upper floor", "two upper floors"][b.upper ?? 0]);
+/** One line when the floors a GM picked for a home aren't what its household would build, or "". Nothing picked is changed. */
+export function unusualFloors(b) {
+  if (b.floorsBy !== "gm") return "";
+  const f = floorsFor(b); if (f.upper === (b.upper ?? 0) || (f.loft && !b.upper)) return "";
+  const who = `${b.household === "large" ? "A large" : "A small"} family ${TOWNS.has(b.settlement) && !isFarm(b) ? "in a town" : b.means === "grand" ? "of such means" : isFarm(b) ? "on a farm" : "in the country"}`;
+  return `${who} usually has ${floorsWords(f)}. Built with ${b.upper ? floorsWords({ upper: b.upper }) : "no upper floor"}, as you picked.`;
+}
+
 /** The plan of a home: { W, D, rooms, ranges, stack, flight, ladder, doors, form }. Squares from the building's own corner. */
 export function homePlan(brief, rand) {
   const form = programmeOf(brief), up = brief.upper ?? 0, loft = !!brief.loft && !up, hands = brief.farm ? brief.hands ?? 0 : 0;
@@ -74,7 +84,7 @@ export function homePlan(brief, rand) {
   const wing = (x, w, parts, label) => { let y = 0, h = 0; const made = parts.map(([p, hh, more]) => { y -= hh; h += hh; return room(p, x, y, w, hh, more); }); range(ranges.some(r => r.id === "wing") ? "wing-2" : "wing", x, y, w, h, "y", roof, label); return made; };
   if (form === "town") {
     const w = brief.means === "humble" ? 5 : some(5, 6), x = Math.min(Math.max(past, L - w - (study && !twoWings ? 2 : 0)), L - w), staff = brief.means === "grand";
-    wing(x, w, [["kitchen", w === 5 ? some(6, 7) : 6, {}], ...(staff ? [["dairy", 4, { label: "the scullery", kit: "scullery" }], ["bedroom", 5, hands ? { label: "the farmhands' chamber", kit: "farmhands" } : { label: "the servants' chamber", kit: "servants" }]] : [["store", 3 + Math.min(big, 1), {}]])], "the lower roof of the kitchen wing");
+    wing(x, w, [["kitchen", w === 5 ? some(6, 7) : 6, {}], ...(staff ? [["dairy", 4, { label: "the scullery", kit: "scullery" }], ["bedroom", hands > 2 ? 6 : 5, hands ? { label: "the farmhands' chamber", kit: "farmhands" } : { label: "the servants' chamber", kit: "servants" }]] : [["store", 3 + Math.min(big, 1), {}]])], "the lower roof of the kitchen wing");
     if (twoWings) { const sw = Math.min(first.w, 6); wing(0, sw, [["study", 5, {}]], "the lower roof of the study's wing"); }
   } else if (form === "grown" || hands > 2) {
     const w = some(5, 6), old = form === "grown", behindMain = main - (up ? bay : 1) >= 4 && side < 0.5, x = behindMain ? Math.min(past, L - w) : 0;
@@ -155,7 +165,7 @@ export function homeFloors(shell, brief, plan, { reserved, rand, X0, Y0 }) {
   /* the stair's bay, on the main room's side of the partition, and the chambers either side of it */
   const kb = X0 + (plan.flip ? plan.living.x + plan.living.w : plan.living.x), dir = plan.flip ? -1 : 1, cols = (from, n) => (dir > 0 ? { x: kb + from, w: n } : { x: kb - from - n, w: n });
   const A = plan.first.w, rest = m.w - A - plan.bay, split = rest >= 9 && rest > m.h ? Math.floor(rest / 2) : 0;
-  const large = brief.household === "large", town = plan.form === "town", farm = brief.farm && (brief.hands ?? 0) > 0 && !plan.rooms.some(r => r.kit === "farmhands"), maid = !brief.farm && brief.means !== "humble";
+  const large = brief.household === "large", town = plan.form === "town", farm = brief.farm && (brief.hands ?? 0) > 0 && !plan.rooms.some(r => r.kit === "farmhands"), maid = brief.farm ? brief.means === "grand" : brief.means !== "humble";   /* (a rich farm has its dairymaid) */
   const lay = (id, below) => {
     const top = id === "top", R = (key, purpose, kit, label, c, y = m.y, h = m.h) => ({ id: `${id}-${key}`, purpose, ...(kit ? { kit } : {}), zone: purpose === "corridor" ? "corridor" : purpose === "store" ? "service" : "private", label, ...c, y, h, floor: "planks" });
     const rooms = [], ops = [], vx = n => (dir > 0 ? kb + n : kb - n), row = m.y + 1;

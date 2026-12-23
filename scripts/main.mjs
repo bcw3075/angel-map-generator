@@ -6,7 +6,7 @@ import { testSmithy, problems, paintPrompt, PROMPT_MAX, forPainter } from "./pla
 import { framesOf, framed, paintCount } from "./frame.mjs";
 import { furnish, furnishProblems, smithyShell, houseShell, shopShell } from "./furnish.mjs";
 import { buildPlace, requestPaint, askUnfinished } from "./writer.mjs";
-import { placeFromBrief, shellFromBrief, footprintOf, briefProblems, normalBrief, BUILDINGS as KINDS, SIZES, MEANS, CONDITIONS } from "./brief.mjs";
+import { placeFromBrief, shellFromBrief, footprintOf, briefProblems, normalBrief, BUILDINGS as KINDS, SIZES, MEANS, CONDITIONS, HOMES } from "./brief.mjs";
 import { track, trackAll, forget, local } from "./progress.mjs";
 import { requestStairs, afterStairs } from "./stairs.mjs";
 import { pending, answer, noticePaint, showPhoto, expireAsks, afterPaint, checkLeftovers, dropRunning, grantMore, liveGrant, requestLook, lookAnswer, paintNext, roofSheetAlone, roofMock } from "./paint.mjs";
@@ -20,7 +20,7 @@ import { lightNow } from "./clock.mjs";
 import { STANDS, surveySheet, pickSpot, landAt, standWords } from "./stand.mjs";
 import { landProblems } from "./yard.mjs";
 import { registerDescribe, describe, describeSystem, readAnswer, pending as describePending, answer as describeAnswer, clearStaleAsk } from "./describe.mjs";
-import { COUNTRIES, countryOfLand, SETTLEMENTS } from "./surroundings.mjs";
+import { COUNTRIES, countryOfLand, SETTLEMENTS, HOUSEHOLDS } from "./surroundings.mjs";
 import { askBuild, windowSettings } from "./window.mjs";
 
 const OWN_GROUP = "angelMapGenerator";
@@ -89,7 +89,7 @@ const BUILDINGS = {
 /* the dialog (0.3.0, the shell from a brief): what kind of building, how big, the owner's means, its condition and a layout number; the
    0.2.0 fixed buildings stay at the foot of the list for comparison. Each choice keeps its last value on this page, so a second build
    with the next layout number is one change and a press. */
-let lastBrief = { kind: "house", size: "medium", means: "humble", condition: "kept", entrance: "house", seed: 1, upper: 0, cellar: false, paint: true, stand: "none", power: "water", faith: "", settlement: "", country: "farmland", road: false };
+let lastBrief = { kind: "house", size: "medium", means: "humble", condition: "kept", entrance: "house", seed: 1, household: "small", upper: "", cellar: false, paint: true, stand: "none", power: "water", faith: "", settlement: "", country: "farmland", road: false };
 /** The world's faiths for a temple (0.8.0), each { id, name, look }. */
 const faiths = () => (game.settings.get(ID, "faiths") ?? []).filter(f => f && f.id && f.name).map(f => ({ id: String(f.id), name: String(f.name), look: String(f.look ?? "") }));   /* strings, as the form gives back (review 0.8.0 R2-13) */
 async function buildDialog() {
@@ -104,16 +104,17 @@ async function buildDialog() {
     practice = painter === "practice", draft = painter === "draft", fresh = !!data.fresh;
   if (painter !== mode) await game.settings.set(ID, "paintMode", painter);
   const seed = Math.max(1, Math.round(Number(data.seed) || 1));
-  const upper = Math.max(0, Math.min(2, Math.round(Number(data.upper) || 0))), cellar = !!data.cellar;
+  /* 0.18.0: "" is "by the household", a home's own choice (normalBrief reads it); any other kind counts it as none */
+  const floorsOf = (v, kind) => (v === "" && HOMES.has(kind) ? "" : Math.max(0, Math.min(2, Math.round(Number(v) || 0)))), upper = floorsOf(data.upper, data.kind), cellar = !!data.cellar;
   /* what the window is opened with next time: every pick made in it, a hidden question's too */
   const L = data.kept ?? data;
-  lastBrief = { kind: L.kind, size: L.size, means: L.means, condition: L.condition, entrance: L.entrance, seed, upper: Math.max(0, Math.min(2, Math.round(Number(L.upper) || 0))), cellar: !!L.cellar, paint, onepicture: !!L.onepicture, words: String(L.words ?? ""), stand: ss && STANDS[L.stand] ? L.stand : (lastBrief.stand ?? "none"), power: L.power === "wind" ? "wind" : "water", faith: String(L.faith ?? ""), gate: ["open", "barred"].includes(L.gate) ? L.gate : "shut", country: Object.hasOwn(COUNTRIES, L.country) ? L.country : "farmland", settlement: Object.hasOwn(SETTLEMENTS, L.settlement) ? L.settlement : "", road: !!L.road };
+  lastBrief = { kind: L.kind, size: L.size, means: L.means, condition: L.condition, entrance: L.entrance, seed, household: Object.hasOwn(HOUSEHOLDS, L.household) ? L.household : "small", upper: L.upper === "" ? "" : Math.max(0, Math.min(2, Math.round(Number(L.upper) || 0))), cellar: !!L.cellar, paint, onepicture: !!L.onepicture, words: String(L.words ?? ""), stand: ss && STANDS[L.stand] ? L.stand : (lastBrief.stand ?? "none"), power: L.power === "wind" ? "wind" : "water", faith: String(L.faith ?? ""), gate: ["open", "barred"].includes(L.gate) ? L.gate : "shut", country: Object.hasOwn(COUNTRIES, L.country) ? L.country : "farmland", settlement: Object.hasOwn(SETTLEMENTS, L.settlement) ? L.settlement : "", road: !!L.road };
   const faith = faiths().find(f => f.id === data.faith);
   let place, what;
   if (String(data.kind).startsWith("fixed:")) { const b = BUILDINGS[data.kind.slice(6)] ?? BUILDINGS.smithy; place = b.make(seed); what = b.label.replace(/ \(.*\)$/, "");
     if (data.stand && data.stand !== "none") ui.notifications.info("The fixed test buildings stand nowhere in particular: the spot is only for a building from a brief."); }   /* review 0.5.2 #6 */
   else {
-    const brief = normalBrief({ kind: data.kind, size: data.size, means: data.means, condition: data.condition, entrance: data.entrance, seed, upper, cellar, power: data.power, frames: !data.onepicture, gate: data.gate, settlement: data.settlement, country: L.country, road: !!data.road,   /* castles part 2 (slice C): the gate open, shut or barred */   /* Fable review 21: a castle is painted building by building unless the tick asks one picture a floor */
+    const brief = normalBrief({ kind: data.kind, size: data.size, means: data.means, condition: data.condition, entrance: data.entrance, seed, upper, household: L.household, cellar, power: data.power, frames: !data.onepicture, gate: data.gate, settlement: data.settlement, country: L.country, road: !!data.road,   /* castles part 2 (slice C): the gate open, shut or barred */   /* Fable review 21: a castle is painted building by building unless the tick asks one picture a floor */
      
       ...(faith ? { faith: faith.id, faithName: faith.name, faithLook: faith.look } : {}) });
     /* 0.7.0: say when the brief changed a choice that didn't fit (a crypt's state on a house, a ruin's upper floors) */
@@ -125,7 +126,7 @@ async function buildDialog() {
     /* (places 12: another layout number never helps here; a grand one fits now and then) */
     if (brief.kind === "smithy" && brief.size === "small" && brief.upper === 2 && brief.means !== "grand") throw new Error("A small smithy has no room for two upper floors: pick one upper floor, or a bigger size.");
     if (ownFloors) { if (upper || cellar) ui.notifications.info(`A ${K.castle ? "castle" : "keep"} has its own floors: the Upper floors and Cellar choices don't change it.`); }
-    else if (brief.upper !== upper || brief.cellar !== cellar) ui.notifications.info(KINDS[brief.kind].crypt ? "A crypt has no upper floors or cellar: built without them."
+    else if ((upper !== "" && brief.upper !== upper) || brief.cellar !== cellar) ui.notifications.info(KINDS[brief.kind].crypt ? "A crypt has no upper floors or cellar: built without them."
       : CONDITIONS[brief.condition].ruin ? `A ruin's upper floors fell in: built without them${cellar && !brief.cellar ? ", and with no cellar" : ""}.`
       : `${/^[aeiou]/i.test(KINDS[brief.kind].label) ? "An" : "A"} ${KINDS[brief.kind].label.replace(/ \(.*\)$/, "").toLowerCase()} is built with ${["no upper floor", "one upper floor", "two upper floors"][brief.upper]}${brief.cellar ? " and a cellar" : cellar ? " and no cellar" : ""}.`);
     if (data.onepicture && brief.kind === "castle" && brief.frames) ui.notifications.info("A medium or large castle is painted building by building: its whole ground is too much for one picture.");   /* castles part 2 (slice B) */

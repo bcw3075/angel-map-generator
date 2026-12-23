@@ -302,8 +302,10 @@ function outsideDoors(place) {
     approach along the bottom edge of the map, joining paths already laid where it meets them. Returned as one-square-high or -wide runs. */
 export function sitePaths(place) {
   const cols = place.cols, rows = place.rows, k = (x, y) => `${x},${y}`;
-  const nearBld = (x, y, except) => place.buildings.some(b => b.id !== except && x >= b.box.x - 1 && x < b.box.x + b.box.w + 1 && y >= b.box.y - 1 && y < b.box.y + b.box.h + 1);
-  const inBld = (x, y) => place.buildings.some(b => x >= b.box.x && x < b.box.x + b.box.w && y >= b.box.y && y < b.box.y + b.box.h);
+  /* (0.18.0: a home is its ranges: a door may open into the corner between two of them) */
+  const near = (q, x, y, m) => x >= q.x - m && x < q.x + q.w + m && y >= q.y - m && y < q.y + q.h + m, boxes = b => b.ranges ?? [b.box];
+  const nearBld = (x, y, except) => place.buildings.some(b => b.id !== except && boxes(b).some(q => near(q, x, y, 1)));
+  const inBld = (x, y) => place.buildings.some(b => boxes(b).some(q => near(q, x, y, 0)));
   const path = new Set(), R = place.race, inRace = (x, y) => !!R && x + 1 > R.x && x < R.x + R.w;   /* never along a watermill's race */
   const stacks = place.floors.find(f => f.id === "ground").pieces.filter(p => p.kind === "chimney"), underStack = (x, y) => stacks.some(q => overlap({ x, y, w: 1, h: 1 }, q, -0.05));   /* 0.15.0: nor through a chimney's foot */
   /* the main building's front door first, so the others join its path */
@@ -327,7 +329,7 @@ export function dressSite(place, land = null) {
   const boxes = place.buildings.map(b => ({ ...b.box, bld: b.id }));
   for (const [i, bd] of place.buildings.entries()) {
     if (!bd.main) continue;   /* the main building is a house of a kind brief.mjs knows */
-    const own = { ...g, rooms: g.rooms.filter(r => r.bld === bd.id), openings: g.openings.filter(o => o.bld === bd.id) };
+    const own = { ...g, rooms: g.rooms.filter(r => r.bld === bd.id), openings: g.openings.filter(o => o.bld === bd.id), ...(bd.ranges ? { ranges: bd.ranges } : {}) };
     const kind = place.brief.kind === "farm" || i > 0 ? "house" : place.brief.kind;
     const { pieces, lights, ground, season } = yardPieces(place, own, { ...brief, kind }, land, { avoid: [...boxes.filter(b => b.bld !== bd.id), ...(place.race ? [{ x: place.race.x - (place.race.west ? SPILL_W : 0), y: 0, w: place.race.w + SPILL_W, h: place.rows }] : []), ...outsideDoors(place).filter(d => d.o.bld !== bd.id).map(d => ({ x: d.sq[0], y: d.sq[1], w: 1, h: 1 }))], corners: i === 0 });   /* and the squares before the other buildings' doors (review 0.8.0 R-14), and a watermill's race */
     /* review 0.8.0 R-4: the house's fence runs along its own front only (not across the barn's), and a yard piece that would lie across a

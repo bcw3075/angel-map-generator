@@ -110,25 +110,36 @@ function doorSide(o, b) {
   return x0 === b.x0 ? { side: "w", sq: { x: x0 - 1, y: Math.min(y0, y1) } } : { side: "e", sq: { x: x0, y: Math.min(y0, y1) } };
 }
 
+/** 0.18.0: the same for a home of several ranges (ranges.mjs), whose doors may open into a corner between two of them: the side is the one with no
+    room. `wall`: the range the door is in, whose wall it stands on. Null for a door between two rooms. */
+function doorOfRanges(o, floor, ranges) {
+  const [x0, y0] = o.a, [x1, y1] = o.b, x = Math.min(x0, x1), y = Math.min(y0, y1), h = y0 === y1, inside = (q, px, py) => px > q.x && px < q.x + q.w && py > q.y && py < q.y + q.h;
+  const at = (dx, dy) => floor.rooms.some(r => inside(r, x + 0.5 + dx, y + 0.5 + dy)), a = h ? at(0, -1) : at(-1, 0), b = at(0, 0); if (a === b) return null;
+  const sq = b ? (h ? { x, y: y - 1 } : { x: x - 1, y }) : { x, y }, own = b ? { x, y } : h ? { x, y: y - 1 } : { x: x - 1, y };
+  return { side: h ? (b ? "n" : "s") : b ? "w" : "e", sq, wall: ranges.find(r => inside(r, own.x + 0.5, own.y + 0.5)) };
+}
+
 /** Lays out the yard of a place from a brief (ground floor only): returns { pieces, lights } to add. `brief` gives kind, means and
     condition. Each piece is checked against the paths, the squares in front of every door, the building, the chimneys and the map's edge;
     a piece that fits nowhere is left out. */
 export function yardPieces(place, floor, brief, land = null, { avoid = [], corners = true } = {}) {
+  /* (a home's own walls: its ranges, and its front range for what stands at the front) */
+  const ranges = floor.ranges ?? (place.site ? null : place.ranges) ?? null, main = ranges?.find(r => r.id === "main");
   const b = bounds(floor), cols = place.cols, rows = place.rows, kept = place.crypt ? place.crypt === "tended" : place.lived ?? brief.condition !== "abandoned";   /* 0.7.0: a ruin isn't lived in either (place.lived); only a tended crypt's yard is kept (a defiled one's is neglected, review 0.7.0) */
   const taken = [...(place.yard?.paths ?? []).map(p => ({ ...p, path: true })), ...floor.pieces.filter(p => kindOf(p).outside).map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h }))];
-  const doors = floor.openings.filter(o => o.kind === "door").map(o => ({ o, ...doorSide(o, b) })).filter(d => d.sq.x < b.x0 || d.sq.x >= b.x1 || d.sq.y < b.y0 || d.sq.y >= b.y1);
+  const doors = floor.openings.filter(o => o.kind === "door").map(o => { const d = ranges ? doorOfRanges(o, floor, ranges) : doorSide(o, b); return d && { o, ...d }; }).filter(d => d && (ranges || d.sq.x < b.x0 || d.sq.x >= b.x1 || d.sq.y < b.y0 || d.sq.y >= b.y1));
   for (const d of doors) taken.push({ x: d.sq.x - 0.5, y: d.sq.y - 0.5, w: 2, h: 2 });   /* a square and a half clear before every outside door */
   /* 0.8.0: on a site, the other buildings and a square round them (site.mjs) */
   for (const a of avoid) taken.push({ x: a.x - 1, y: a.y - 1, w: a.w + 2, h: a.h + 2 });
-  const house = { x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0 };
-  const fits = r => r.x >= 0.2 && r.y >= 0.2 && r.x + r.w <= cols - 0.2 && r.y + r.h <= rows - 0.2 && !overlap(r, house, -0.05) && !taken.some(t => overlap(r, t, 0.05));
+  const house = { x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0 }, walls = ranges ?? [house];
+  const fits = r => r.x >= 0.2 && r.y >= 0.2 && r.x + r.w <= cols - 0.2 && r.y + r.h <= rows - 0.2 && !walls.some(q => overlap(r, q, -0.05)) && !taken.some(t => overlap(r, t, 0.05));
   const pieces = [], lights = [];
   const ground = land ? groundOfLand(land, floor) : null, season = land ? seasonOfLand(land.season, ground.main) : null;
   const put = (p, opts = []) => { for (const at of [p, ...opts]) { const q = { ...p, ...at, x: r3(at.x ?? p.x), y: r3(at.y ?? p.y) }; if (fits(q)) { pieces.push(q); taken.push(q); return q; } } return null; };
   /* along a wall of the building, just outside it, beside a door: `off` squares from the door's square, toward + or - along the wall */
   /* a piece that would reach past the end of that wall is no place (review 0.5.1 #12): it goes off the map, so `fits` refuses it */
   const beside = (d, w, h, off, gap = 0.12) => {
-    const { side, sq } = d, along = side === "n" || side === "s";
+    const { side, sq } = d, along = side === "n" || side === "s", b = d.wall ? { x0: d.wall.x, y0: d.wall.y, x1: d.wall.x + d.wall.w, y1: d.wall.y + d.wall.h } : { x0: house.x, y0: house.y, x1: house.x + house.w, y1: house.y + house.h };
     const r = along ? { x: sq.x + 0.5 + off - w / 2, y: side === "s" ? b.y1 + gap : b.y0 - gap - h, w, h } : { x: side === "e" ? b.x1 + gap : b.x0 - gap - w, y: sq.y + 0.5 + off - h / 2, w, h };
     const past = along ? r.x < b.x0 - 0.01 || r.x + r.w > b.x1 + 0.01 : r.y < b.y0 - 0.01 || r.y + r.h > b.y1 + 0.01;
     return past ? { ...r, x: -99 } : r;
@@ -146,7 +157,8 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
       const bench = { id: "yard-bench", kind: "seat", label: worn("a wooden bench against the wall beside the front door", "a broken bench against the wall beside the front door"), ...lie(front.side, 1.6, 0.5), z: 1.5, color: "#7a5636", face: front.side };
       for (const off of [1.8, -1.8, 2.6, -2.6]) { const at = beside(front, bench.w, bench.h, off); if (put({ ...bench, ...at })) break; }
       const barrel = { id: "yard-rain-barrel", kind: "barrel", label: worn("a rain barrel", "a rotted, empty rain barrel"), w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" };
-      const corners = [[b.x0 - 0.92, b.y1 - 0.8], [b.x1 + 0.12, b.y1 - 0.8], [b.x0 - 0.92, b.y0], [b.x1 + 0.12, b.y0]].sort((p, q) => Math.hypot(p[0] - front.sq.x, p[1] - front.sq.y) - Math.hypot(q[0] - front.sq.x, q[1] - front.sq.y));
+      const f = main ? { x0: main.x, y0: main.y, x1: main.x + main.w, y1: main.y + main.h } : b;
+      const corners = [[f.x0 - 0.92, f.y1 - 0.8], [f.x1 + 0.12, f.y1 - 0.8], [f.x0 - 0.92, f.y0], [f.x1 + 0.12, f.y0]].sort((p, q) => Math.hypot(p[0] - front.sq.x, p[1] - front.sq.y) - Math.hypot(q[0] - front.sq.x, q[1] - front.sq.y));
       put({ ...barrel, x: corners[0][0], y: corners[0][1] }, corners.slice(1).map(([x, y]) => ({ x, y })));
     }
     /* 0.8.0: a temple has a stone bench by its door for those who wait; a tower a water barrel for the watch */
@@ -269,7 +281,15 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
   if (brief.kind === "house" && brief.means !== "grand") {
     const g = { id: "yard-garden", kind: "garden", label: worn("a kitchen garden of a few dug rows of vegetables", "an overgrown, weed-choked garden plot"), w: 3, h: 2, z: 0.4, color: "#5e4630" };
     const y = Math.max(0.4, b.y0 - 0.6 - g.h);
-    put({ ...g, x: b.x0 + 0.6, y }, [{ x: b.x1 - 0.6 - g.w, y }, { x: (b.x0 + b.x1) / 2 - g.w / 2, y }]);
+    /* (behind a home's front range first, in the corner its wing shelters) */
+    const nook = main && main.y > b.y0 ? [0.6, 1.6].flatMap(up => [main.x + 0.6, main.x + main.w - 0.6 - g.w, main.x + main.w / 2 - g.w / 2].map(x => ({ x, y: main.y - up - g.h }))) : [];
+    put({ ...g, x: b.x0 + 0.6, y, ...nook[0] }, [...nook.slice(1), { x: b.x0 + 0.6, y }, { x: b.x1 - 0.6 - g.w, y }, { x: (b.x0 + b.x1) / 2 - g.w / 2, y }]);
+  }
+  /* 0.18.0: a home alone in its yard has its privy out behind: the spot farthest from its doors and windows that the back yard has */
+  if (main && !place.site && !place.crypt) {
+    const wins = floor.openings.filter(o => o.kind === "window").map(o => [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2]), far = (x, y) => Math.min(...doors.map(d => Math.hypot(x + 0.6 - d.sq.x - 0.5, y + 0.6 - d.sq.y - 0.5)), ...wins.map(([wx, wy]) => 1.5 * Math.hypot(x + 0.6 - wx, y + 0.6 - wy)), 9);
+    const spots = []; for (let x = 0.4; x + 1.6 <= cols; x += 0.5) for (let y = 0.4; y + 1.2 <= main.y; y += 0.5) if (far(x, y) >= 3) spots.push({ x, y, d: far(x, y) });
+    spots.sort((p, q) => q.d - p.d); if (spots.length) put({ id: "yard-privy", kind: "privy", label: worn("a little wooden privy with a crescent cut in its door", "a rotted, leaning wooden privy"), w: 1.2, h: 1.2, z: 7, color: "#7a5636", x: spots[0].x, y: spots[0].y }, spots.slice(1).map(({ x, y }) => ({ x, y })));
   }
   /* 0.5.2: the land's trees, at their own spots, after what stands by the doors and behind (those belong to the household) and before the
      edge planting. A crown may overhang a path or the map's edge (it is above them), never the building or a door's clear squares; its trunk stands on open yard. */
@@ -277,7 +297,7 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
     const paths = taken.filter(t => t.path);
     const fitsTree = q => { const tx = q.x + q.w / 2, ty = q.y + q.h / 2, trunk = { x: tx - 0.3, y: ty - 0.3, w: 0.6, h: 0.6 };
       if (tx < 0.4 || ty < 0.4 || tx > cols - 0.4 || ty > rows - 0.4) return false;
-      if (overlap(q, house, 0.15)) return false;
+      if (walls.some(w => overlap(q, w, 0.15))) return false;
       if (paths.some(p => overlap(trunk, p, 0.1))) return false;
       if (taken.some(t => !t.path && overlap(q, t, 0.05))) return false;
       /* nor over the clear floor another piece needs (a trough's front, a bench's seat): place.mjs `problems` refuses it (review 0.5.2 #3) */
