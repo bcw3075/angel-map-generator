@@ -50,3 +50,4 @@ The build window: what it asks for each kind of building, how it says it, what i
 - A number field says `change` only when it is left: the layout number is read on `input` too. The page test pressed Tab after typing, as a person might not, and so passed.
 
 ## Open items
+- **From 0.13.0's live look at what stands round a build** (worst first, none changed yet): in the hourly limit's question Enter presses "Allow 30 more this hour", which can spend: Wait should be the default. The blue notices stack up to five deep over the progress card and repeat what it says. The click-the-spot step is one notice that fades: it wants a line that stays until the click. The questions' titles say "Angel's Map Generator", the build window "Map Generator".

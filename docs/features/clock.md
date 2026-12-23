@@ -48,3 +48,4 @@ A light with `always` (a crypt's candles and braziers) burns day and night when 
 
 ## Open items
 - Since 0.5.2 a place on a spot sets `model.spot` (spot.md), so its darkness follows the spot's latitude; checked live in sp-3.
+- Two bright lights a few squares apart bleach a pale stone floor (a crypt's burial hall, 0.13.0, seen as a player): a white token is told only by its outline there, and the pieces lose their marks. Lights that overlap in one room want less strength each.
