@@ -244,7 +244,7 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
     }
   }
   /* by a back door of a house or smithy: the woodpile and the chopping stump (the fire's fuel, near the kitchen) */
-  if (backs.length && brief.kind !== "shop" && brief.kind !== "mill") {   /* Fable review 4: a mill keeps no fire (flour dust); its firewood is the miller's house's */
+  if ((backs.length || main) && brief.kind !== "shop" && brief.kind !== "mill") {   /* Fable review 4: a mill keeps no fire (flour dust); its firewood is the miller's house's */
     /* Fable review 6 (an inn's firewood at its guests' yard door, the far end from the kitchen): by the kitchen's door when there is one */
     const pile = { id: "yard-woodpile", kind: "woodpile", label: worn("a stack of split firewood", "a rotted heap of old firewood"), w: 2, h: 0.9, z: 3, color: "#7a5a3a" };
     /* never stacked up under a window (Fable review 1) */
@@ -266,7 +266,7 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
       if (!got && /kitchen|priest/.test(d.o.label ?? "")) for (const gap of [1.0, 1.15]) { for (const off of [2, -2, 3, -3]) { got = putClear({ ...pile, w: qw, h: qh, ...beside(d, qw, qh, off, gap) }); if (got) { got.off = off; break; } } if (got) break; }
       /* Fable review 8 (a humble miller's house with no firewood: its short back wall a window and a path): against a side wall without a
          window, nearest the back */
-      if (!got && d === backs[backs.length - 1] && !pieces.some(q => q.id === "yard-woodpile")) {
+      if (!got && !main && d === backs[backs.length - 1] && !pieces.some(q => q.id === "yard-woodpile")) {
         const back = d.side, spots = [];
         for (const x of [b.x0 - 0.12 - 0.9, b.x1 + 0.12]) for (let k = 0.3; k + 2 <= b.y1 - b.y0 - 0.3; k += 0.5) spots.push({ x, y: back === "s" ? b.y1 - 2 - k : b.y0 + k, w: 0.9, h: 2 });
         for (const y of [b.y0 - 0.12 - 0.9, b.y1 + 0.12]) for (let k = 0.3; k + 2 <= b.x1 - b.x0 - 0.3; k += 0.5) spots.push({ y, x: back === "e" ? b.x1 - 2 - k : b.x0 + k, w: 2, h: 0.9 });
@@ -275,6 +275,17 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
       }
       /* the stump goes with the woodpile, out from the wall beside it (never alone) */
       if (got) { const o = got.off; delete got.off; for (const off of [o, o + Math.sign(o), o - Math.sign(o) * 0.6]) if (putClear({ ...stump, ...beside(d, 0.8, 0.8, off, 1.1) })) break; break; }   /* (1.1 out: inside its frame on a site) */
+    }
+    /* 0.18.0: a home of several ranges, or one with a front door only: against any wall of it but the front one, the nearest to its back door */
+    if (main && !pieces.some(q => q.id === "yard-woodpile")) {
+      const d = backs.find(x => /kitchen/.test(x.o.label ?? "")) ?? backs[0] ?? front, spots = [];
+      for (const r of ranges) {
+        for (const x of [r.x - 1.02, r.x + r.w + 0.12]) for (let k = 0.3; k + 2 <= r.h - 0.3; k += 0.5) spots.push({ x, y: r.y + k, w: 0.9, h: 2 });
+        for (const y of r === main ? [r.y - 1.02] : [r.y - 1.02, r.y + r.h + 0.12]) for (let k = 0.3; k + 2 <= r.w - 0.3; k += 0.5) spots.push({ x: r.x + k, y, w: 2, h: 0.9 });
+      }
+      const far = q => Math.hypot(q.x + q.w / 2 - d.sq.x - 0.5, q.y + q.h / 2 - d.sq.y - 0.5); let got = null;
+      for (const at of spots.filter(at => !wins.some(w => overlap(at, w, 0.1)) && alongWall(at)).sort((p, q) => far(p) - far(q))) { got = putClear({ ...pile, ...at }); if (got) break; }
+      if (got) for (const [dx, dy] of [[0, -1.1], [0, got.h + 0.3], [-1.1, 0], [got.w + 0.3, 0], [1.2, -1.1]]) if (putClear({ ...stump, x: got.x + dx, y: got.y + dy })) break;
     }
   }
   /* a kitchen garden behind a house of humble or comfortable means: rows of greens in a dug plot, in the back yard */

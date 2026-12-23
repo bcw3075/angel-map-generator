@@ -15,7 +15,7 @@ const form = (w, ctx) => formFor({ ...HELD, ...w }, { price: 0.034, ...ctx }), s
 const EVERY = ["country", "size", "means", "condition", "floors", "settlement", "road", "stand", "seed"];
 
 t("wn-1 only the questions that fit the kind are asked: way in, power, faith, gate and the one picture where they mean something, and nothing but the layout number for a fixed test building", () => {
-  const extra = { crypt: ["entrance"], mill: ["power"], temple: ["faith"], castle: ["faith", "gate"] };
+  const extra = { crypt: ["entrance"], mill: ["power"], temple: ["faith"], house: ["household"], farm: ["household"], castle: ["faith", "gate"] };
   for (const k of Object.keys(BUILDINGS)) assert.deepEqual(shown(form({ kind: k, painter: "practice" })), [...EVERY, ...(extra[k] ?? [])].filter(q => q !== "country" || !["castle", "keep"].includes(k)).sort(), k);
   assert.ok(!form({ kind: "crypt", entrance: "none" }).show.country, "a crypt with nothing above ground has no walls to choose");
   assert.ok(form({ kind: "castle", size: "small" }).show.onepicture); assert.ok(!form({ kind: "castle", size: "small", painter: "none" }).show.onepicture); assert.ok(!form({ kind: "castle", onepicture: true }).values.onepicture);
@@ -72,8 +72,19 @@ t("wn-7 the cost: in words, and the same for every pick the cost's key leaves ou
   for (const b of [{ kind: "house" }, { kind: "shop" }, { kind: "farm" }, { kind: "mill" }, { kind: "castle", size: "small" }, { kind: "temple" }]) {
     const base = form(b).values, was = count(base);
     for (const d of [{ seed: 4 }, { road: true }, { gate: "barred" }, ...Object.keys(SETTLEMENTS).map(settlement => ({ settlement }))]) { const v = form({ ...b, ...d }).values; if (b.kind === "castle" && ["largetown", "city"].includes(v.settlement)) { assert.notEqual(costKey(v), costKey(base), "0.16.0: cells are more to paint"); assert.notEqual(count(v), was); continue; }
+      /* 0.18.0: a home's rooms and wings go by its settlement and layout number, so its key holds them */
+      if (["house", "farm"].includes(b.kind) && (d.seed || (d.settlement && d.settlement !== base.settlement))) { assert.notEqual(costKey(v), costKey(base)); continue; }
       assert.equal(costKey(v), costKey(base)); assert.equal(count(v), was, `${b.kind} ${JSON.stringify(d)}`); }
   }
+});
+
+t("wn-15 a home's floors go by its household until a number is picked, said beforehand, and an unusual pick is told and kept", () => {
+  const F = w => form({ upper: "", household: "small", ...w }), first = w => F(w).options.upper[0];
+  assert.deepEqual(first({}), ["", "By the household (a sleeping loft)", false]); assert.equal(F({}).values.upper, ""); assert.equal(normalBrief(F({}).values).floorsBy, "household"); assert.equal(normalBrief(F({}).values).loft, true);
+  assert.match(first({ household: "large" })[1], /an upper floor/); assert.match(first({ household: "large", settlement: "city" })[1], /two upper floors/); assert.match(first({ settlement: "smalltown" })[1], /an upper floor/);
+  const own = F({ upper: 2 }); assert.equal(own.values.upper, 2); assert.equal(normalBrief(own.values).floorsBy, "gm"); assert.match(own.hints.floors, /^A small family in the country usually has a sleeping loft\. Built with two upper floors, as you picked\.$/);
+  assert.equal(F({ upper: 1, household: "large" }).hints.floors, ""); assert.match(F({ kind: "farm", size: "large" }).hints.household, /and for 4 farm hands/);
+  assert.equal(form({ kind: "smithy", upper: "" }).values.upper, 0); assert.equal(form({ kind: "inn", upper: "" }).values.upper, 1); assert.ok(!F({ condition: "fallen" }).show.household); assert.equal(F({ condition: "fallen" }).values.upper, 0);
 });
 
 t("wn-8 it opens where it was left, never exactly over another window, and always on the screen", () => {

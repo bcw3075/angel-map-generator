@@ -38,7 +38,9 @@ const onBox = (pt, b) => { const e = 0.01, [x, y] = pt; return ((Math.abs(x - b.
 /* a room's walls that face outside: those on its building's outer box */
 const outerSides = (place, r) => { const b = boxOf(place, r.bld), e = 0.01, s = [];
   if (Math.abs(r.x - b.x) < e) s.push("w"); if (Math.abs(r.x + r.w - b.x - b.w) < e) s.push("e"); if (Math.abs(r.y - b.y) < e) s.push("n"); if (Math.abs(r.y + r.h - b.y - b.h) < e) s.push("s"); return s; };
-const outsideDoors = (place, f, bld) => f.openings.filter(o => o.kind === "door" && (!bld || o.bld === bld) && onBox(opMid(o), boxOf(place, o.bld)));
+/* (0.18.0: a home of several ranges has doors into the corner between two of them: outside is where one side has no room) */
+const openSide = (f, o) => { const [x, y] = opMid(o), up = o.a[0] === o.b[0], at = s => f.rooms.some(r => { const px = up ? x + s : x, py = up ? y : y + s; return px > r.x && px < r.x + r.w && py > r.y && py < r.y + r.h; }); return at(-0.5) !== at(0.5); };
+const outsideDoors = (place, f, bld) => f.openings.filter(o => o.kind === "door" && (!bld || o.bld === bld) && (onBox(opMid(o), boxOf(place, o.bld)) || ((place.buildings?.find(b => b.id === o.bld) ?? place).ranges && openSide(f, o))));
 const yard = (f, kind) => f.pieces.filter(q => q.id?.startsWith("yard-") && q.kind === kind);
 const ground = place => place.floors.find(f => (f.elev ?? 0) === 0) ?? place.floors[0];
 const SLEEP = /\b(bedroom|guest|servant|bunk|dormitor|farmhand|children|priest|maid|groom)/;   /* (at a word's start: "the strongroom" is no groom's room) */

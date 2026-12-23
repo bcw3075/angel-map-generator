@@ -3,6 +3,7 @@
    or a room's name. Each returns [{ value, said, keys, missing? }]: `keys` say which of the rule's waits the hit falls under (waits.mjs);
    `missing` is a fact a later release adds, counted apart so a check that can't look yet never reads as a pass. */
 import { kindOf } from "../../scripts/catalog.mjs";
+import { floorsFor } from "../../scripts/ranges.mjs";
 import { classOf, householdOf, farmBuildingsOf, fitsOf, prisonOf, FITS, SETTLEMENTS, materialsOf, glazingOf, litRoom } from "../../scripts/surroundings.mjs";
 import { sleepersOf } from "../../scripts/furnish.mjs";
 
@@ -199,8 +200,9 @@ export function prisonFits(place) {
 /* ---------- C49: a bed for everyone ---------- */
 export function bedsForAll(place) {
   if (!place.lived) return []; const h = householdOf(place.brief); if (!h) return []; const n = sleepersOf(place, { doubles: true });
-  /* (its other half, upper floors within the household's limit, needs the brief to say whether the GM or the builder chose them) */
-  const floors = place.cls === "dwelling" ? [{ value: 0, missing: true, keys: [], said: "the brief doesn't say who chose its floors" }] : [];
+  /* 0.18.0: and its floors within what the household builds, unless the GM picked them */
+  const b = place.brief, limit = b.floorsBy === "household" ? floorsFor(b).upper : null, up = place.floors.filter(f => (f.elev ?? 0) > 0 && !f.rooms.some(r => r.purpose === "sleeploft")).length;
+  const floors = place.cls !== "dwelling" ? [] : !b.floorsBy ? [{ value: 0, missing: true, keys: [], said: "the brief doesn't say who chose its floors" }] : limit != null && up > limit ? [{ value: up, keys: ["dwelling"], said: `${up} upper floors where its household builds ${limit}` }] : [];
   return n < h.need ? [...floors, { value: n, keys: [place.cls], said: `beds for ${n} of a household of ${h.need} (family ${h.family.join(" to ")}, servants ${h.servants}, hands ${h.hands}, priest ${h.priest})` }] : floors;
 }
 

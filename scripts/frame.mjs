@@ -61,8 +61,9 @@ export function framesOf(place, floor) {
   if (place.castle && (floor.elev ?? 0) === 0 && !place.brief?.frames) return [];
   /* (the curtain wall's rooms belong to no building: painted with the ground, never framed) */
   const Rs = [...new Set(floor.rooms.map(r => r.bld))].filter(b => b != null).map(b => {
+    /* (0.18.0: and a home's lower ranges, whose roofs its upper floor looks down on) */
     /* (a great tower's forebuilding is lower than the tower: its lean-to roof is in the picture of the floors above it) */
-    const rs = [...floor.rooms.filter(r => r.bld === b), ...(place.keep?.great && out === "below" ? (floor.roofs ?? []).filter(r => r.bld === b) : [])];
+    const rs = [...floor.rooms.filter(r => r.bld === b), ...(out === "below" && (place.keep?.great || place.buildings.find(q => q.id === b)?.ranges) ? (floor.roofs ?? []).filter(r => r.bld === b) : [])];
     const x0 = Math.max(0, Math.min(...rs.map(r => r.x)) - m), y0 = Math.max(0, Math.min(...rs.map(r => r.y)) - m);
     const x1 = Math.min(place.cols, Math.max(...rs.map(r => r.x + r.w)) + m), y1 = Math.min(place.rows, Math.max(...rs.map(r => r.y + r.h)) + m);
     return { x: Math.floor(x0), y: Math.floor(y0), w: Math.ceil(x1) - Math.floor(x0), h: Math.ceil(y1) - Math.floor(y0), m, bld: b };
@@ -72,7 +73,10 @@ export function framesOf(place, floor) {
     const x = Math.min(B.x, ...rs.map(r => r.x)), y = Math.min(B.y, ...rs.map(r => r.y)), x1 = Math.max(B.x + B.w, ...rs.map(r => r.x + r.w)), y1 = Math.max(B.y + B.h, ...rs.map(r => r.y + r.h)); if (x < B.x || y < B.y || x1 > B.x + B.w || y1 > B.y + B.h) R.box = { x, y, w: x1 - x, h: y1 - y }; }
   /* 0.8.0 (Rhea, 2026-12-15, 4:06 PM, on the sample farm: "the ground is completely different between the two"): an upper floor keeps the
      ground floor's own painted yard, so a building with no floor this high gets a frame of its own in which only its roof is painted */
-  if (out === "below") for (const r of (floor.roofs ?? []).filter(r => r.bld != null && !Rs.some(R => R.bld === r.bld))) {
+  /* (0.18.0: a home of several ranges with no floor this high: one frame round all its roofs) */
+  const alone = new Map(); if (out === "below") for (const r of (floor.roofs ?? []).filter(r => r.bld != null && !Rs.some(R => R.bld === r.bld))) { const at = r.range ? r.bld : Symbol(), q = alone.get(at); if (!q) { alone.set(at, { ...r }); continue; }
+    const x = Math.min(q.x, r.x), y = Math.min(q.y, r.y); Object.assign(q, { w: Math.max(q.x + q.w, r.x + r.w) - x, h: Math.max(q.y + q.h, r.y + r.h) - y, x, y }); }
+  for (const r of alone.values()) {
     const x0 = Math.max(0, r.x - m), y0 = Math.max(0, r.y - m), x1 = Math.min(place.cols, r.x + r.w + m), y1 = Math.min(place.rows, r.y + r.h + m);
     Rs.push({ x: Math.floor(x0), y: Math.floor(y0), w: Math.ceil(x1) - Math.floor(x0), h: Math.ceil(y1) - Math.floor(y0), m, bld: r.bld, roof: true, ...(r.flat ? { flat: true, box: { x: r.x, y: r.y, w: r.w, h: r.h } } : {}) });
   }

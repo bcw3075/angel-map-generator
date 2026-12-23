@@ -469,7 +469,7 @@ function ringWords(place, floor, bw, at) {
 }
 export function roomInventory(floor, pad, { short = false } = {}) {
   const byId = new Map(floor.pieces.filter(p => p.id).map(p => [p.id, p]));
-  const shown = floor.pieces.filter(p => !p.part && !(p.on && kindOf(p).shape === "anvil"));
+  const shown = floor.pieces.filter(p => !p.part && !(p.on && kindOf(p).shape === "anvil") && !(p.kind === "chimney" && p.between));   /* (a stack between two rooms is said in the prompt's Chimneys line) */
   const host = p => (p.on ? byId.get(p.on) : p);
   const pc = p => [Math.round(100 * (pad.ox + p.x + p.w / 2) / pad.cols), Math.round(100 * (pad.oy + p.y + p.h / 2) / pad.rows)];
   /* short (0.3.0): a big building's list in "(34%, 56%)" so its prompt stays under the bridge's 8,000 characters; the prompt says what it means */
@@ -643,18 +643,19 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
   /* 0.5.1: the yard's pieces (yard.mjs) are said with where the render shows them, like the rooms' (several of one label as one entry);
      a chimney or woodpile hard against the building still by its wall */
   const pcOut = p => [Math.round(100 * (pad.ox + p.x + p.w / 2) / pad.cols), Math.round(100 * (pad.oy + p.y + p.h / 2) / pad.rows)];
-  const outs = floor.pieces.filter(p => !p.on && !p.part && p.kind !== "scree" && !floor.rooms.some(r => roomAt(floor, p.x + p.w / 2, p.y + p.h / 2) === r)), grouped = new Map(), chimneys = [];
+  const outs = floor.pieces.filter(p => !p.on && !p.part && p.kind !== "scree" && (p.between || !floor.rooms.some(r => roomAt(floor, p.x + p.w / 2, p.y + p.h / 2) === r))), grouped = new Map(), chimneys = [];
   /* 0.5.2 live: told only in the season line that the flower bed is bare, Google still painted it in bloom in winter; so the bed's and the
      garden's own entry says it too */
   const wintry = place.yard?.season === "winter" || place.yard?.season === "snow";
   const yardLabel = p => wintry && (p.kind === "flowers" || p.kind === "garden") ? `${p.label}, bare for the winter: dug earth, nothing growing and no flowers` : p.label;
-  const turret = [];   /* (a keep's spiral on a floor of partitioned rooms stands in no room, but it is no outdoor piece) */
+  const up0 = floor.outside === "below", turret = [];   /* (a keep's spiral on a floor of partitioned rooms stands in no room, but it is no outdoor piece) */
   for (const p0 of outs) { if (place.keep && p0.spiral && !p0.fallen) { const [x, y] = pcOut(p0); turret.push(`- the spiral stair's closed turret inside the tower: ${p0.label}, all of stone, at ${short ? `${x}%, ${y}%` : `about ${x}% across and ${y}% down`}.`); continue; }
     const p = { ...p0, label: yardLabel(p0) }, cx = p.x + p.w / 2, cy = p.y + p.h / 2, side = cx <= bx0 + 0.3 ? "left" : cx >= bx1 - 0.3 ? "right" : cy <= by0 + 0.3 ? "top" : "bottom";
     const [x, y] = pcOut(p), at = short ? `${x}%, ${y}%` : `${x}% across, ${y}% down`;
     /* 0.6.1: a chimney said only by its wall let Google paint a second stack on that wall (Rhea, 2026-12-11, 10:47 PM: "I definitely don't like
        that 2nd chimney"): each is said once, with its place, in the prompt's own Chimneys line (not in the yard's list, which on an upper floor
        is "far below"; review 0.6.1 #1), and by its wall only when it stands against one of this floor's walls (#2) */
+    if (p.kind === "chimney" && p.between) { chimneys.push(`${p.label} (${at}, inside the building in the wall between ${up0 ? "two of its rooms" : p.between})`); continue; }
     if (p.kind === "chimney") { const wall = cx <= bx0 + 0.3 || cx >= bx1 - 0.3 || cy <= by0 + 0.3 || cy >= by1 - 0.3; chimneys.push(`${p.label} (${at}${wall ? `, against the outside of the ${side} wall` : ""})`); continue; }
     if (!p.id?.startsWith("yard-") && !place.castle) { grouped.set(Symbol(), `${p.label} against the outside of the building's ${side} wall`); continue; }   /* (a castle's ward pieces, its wall stair, by where they stand) */
     const g = grouped.get(p.label) ?? { kind: p, at: [] }; g.at.push(short ? `${x}%, ${y}%` : `${x}% across, ${y}% down`); grouped.set(p.label, g); }

@@ -15,6 +15,7 @@ import { walk, runsOf } from "./paths.mjs";
 import { kindOf } from "./catalog.mjs";
 import { useZones, openingSquares } from "./place.mjs";
 import { householdOf } from "./surroundings.mjs";
+import { standsOn } from "./ranges.mjs";
 
 /** Squares of open yard kept between any two buildings of a site (the design's "at least 3 clear squares between buildings so a fight can
     move", plus one so each building's painting frame (SITE_MARGIN round it) never reaches its neighbour's). */
@@ -247,7 +248,7 @@ export function siteShell(brief, { buildOne, words, ruin = false }) {
          every other a gable along its longer side */
       const part = parts.find(p => p.id === bd.id), form = part.kind === "manor" || brief.means === "grand" ? "hip" : "gable";
       /* 0.18.0: a home shows a roof over each of its ranges, not one over the box they stand in */
-      if (bd.ranges) { L.roofs.push(...bd.ranges.map(r => ({ x: r.x, y: r.y, w: r.w, h: r.h, form: r.form, ridge: r.ridge, range: r.id, label: r.id === "main" ? `the roof of the ${partName(brief.kind, part)}` : `${r.label}, at the ${partName(brief.kind, part)}`, below: Math.max(1, Math.round((L.elev - (r.id === "main" ? top : 0)) / 10)), bld: bd.id }))); continue; }
+      if (bd.ranges) { L.roofs.push(...bd.ranges.map(r => ({ x: r.x, y: r.y, w: r.w, h: r.h, form: r.form, ...(r.ridge ? { ridge: r.ridge } : {}), range: r.id, label: r.id === "main" ? `the roof of the ${partName(brief.kind, part)}` : `${r.label}, at the ${partName(brief.kind, part)}`, below: Math.max(1, Math.round((L.elev - (r.id === "main" ? top : 0)) / 10)), bld: bd.id }))); continue; }
       L.roofs.push({ ...bd.box, label: `the roof of the ${partName(brief.kind, part)}`, below: Math.max(1, Math.round((L.elev - top) / 10)), bld: bd.id, form });
     }
     if (!L.roofs.length) delete L.roofs;
@@ -303,9 +304,9 @@ function outsideDoors(place) {
 export function sitePaths(place) {
   const cols = place.cols, rows = place.rows, k = (x, y) => `${x},${y}`;
   /* (0.18.0: a home is its ranges: a door may open into the corner between two of them) */
-  const near = (q, x, y, m) => x >= q.x - m && x < q.x + q.w + m && y >= q.y - m && y < q.y + q.h + m, boxes = b => b.ranges ?? [b.box];
-  const nearBld = (x, y, except) => place.buildings.some(b => b.id !== except && boxes(b).some(q => near(q, x, y, 1)));
-  const inBld = (x, y) => place.buildings.some(b => boxes(b).some(q => near(q, x, y, 0)));
+  const near = (q, x, y, m) => x >= q.x - m && x < q.x + q.w + m && y >= q.y - m && y < q.y + q.h + m;
+  const nearBld = (x, y, except) => place.buildings.some(b => b.id !== except && standsOn(b).some(q => near(q, x, y, 1)));
+  const inBld = (x, y) => place.buildings.some(b => standsOn(b).some(q => near(q, x, y, 0)));
   const path = new Set(), R = place.race, inRace = (x, y) => !!R && x + 1 > R.x && x < R.x + R.w;   /* never along a watermill's race */
   const stacks = place.floors.find(f => f.id === "ground").pieces.filter(p => p.kind === "chimney"), underStack = (x, y) => stacks.some(q => overlap({ x, y, w: 1, h: 1 }, q, -0.05));   /* 0.15.0: nor through a chimney's foot */
   /* the main building's front door first, so the others join its path */

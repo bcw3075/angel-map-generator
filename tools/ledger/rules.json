@@ -32,7 +32,8 @@
    "version": "0.16.0"
   },
   "RP-5": {
-   "title": "Ranges: homes"
+   "title": "Ranges: homes",
+   "version": "0.18.0"
   },
   "RP-6": {
    "title": "Ranges: trades and the tavern"
@@ -1020,7 +1021,6 @@
     "crypts": true
    },
    "waits": {
-    "dwelling": "RP-5",
     "trade": "RP-6",
     "great": "RP-7",
     "farmwork": "RP-8",
@@ -1052,7 +1052,6 @@
     "crypts": true
    },
    "waits": {
-    "dwelling": "RP-5",
     "trade": "RP-6",
     "great": "RP-7",
     "farmwork": "RP-8"
@@ -1082,7 +1081,6 @@
     "crypts": true
    },
    "waits": {
-    "dwelling": "RP-5",
     "trade": "RP-6"
    },
    "taught": []
@@ -1230,12 +1228,10 @@
     "crypts": true
    },
    "waits": {
-    "dwelling": "RP-5",
     "trade": "RP-6",
     "great": "RP-7",
     "holy": "RP-9"
    },
-   "facts": "RP-5",
    "taught": []
   },
   {

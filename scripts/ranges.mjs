@@ -23,6 +23,8 @@ const TOWNS = new Set(["smalltown", "largetown", "city"]);
 const isFarm = b => b.farm === true || b.kind === "farm";
 /** Which of the four programmes a home follows: a town's or a rich household's, a family of several generations', a poor small house's, any other. */
 export const programmeOf = b => ((TOWNS.has(b.settlement) && !isFarm(b)) || b.means === "grand" ? "town" : b.household === "large" ? "grown" : b.means === "humble" && b.size === "small" ? "cottage" : "three");
+/** The rectangles a building stands on: a home's ranges, or its one box. What the yard, the paths and the checks keep clear of. */
+export const standsOn = b => b.ranges ?? [b.box];
 /** The floors a household builds for itself: { upper, loft }. Two upper floors only where ground is dear. */
 export function floorsFor(b) {
   switch (programmeOf(b)) {
@@ -51,7 +53,7 @@ export function homePlan(brief, rand) {
   const rooms = [], ranges = [], doors = [], seen = {};
   /* y is counted from the front range's back wall for now (what stands behind is above it, negative), and moved down at the end */
   const room = (purpose, x, y, w, h, more = {}) => { seen[purpose] = (seen[purpose] ?? 0) + 1; const r = { purpose, nth: seen[purpose], x, y, w, h, ...more }; rooms.push(r); return r; };
-  const range = (id, x, y, w, h, ridge, roof, label) => { const r = { id, x, y, w, h, ridge, form: roof, label }; ranges.push(r); return r; };
+  const range = (id, x, y, w, h, ridge, roof, label) => { const r = { id, x, y, w, h, ...(roof === "leanto" ? {} : { ridge }), form: roof, label };   /* (a lean-to has no ridge: its high edge is the wall it leans on) */ ranges.push(r); return r; };
   const roof = brief.means === "grand" ? "hip" : "gable";
 
   /* ---- the front range ---- */
@@ -127,7 +129,7 @@ export function homePlan(brief, rand) {
     building stands. */
 export function stackPieces(plan, ids, X0, Y0) {
   const S = plan.stack; if (!S) return [];
-  const x = X0 + S.x, cy = Y0 + S.y, r3 = v => Math.round(v * 1000) / 1000, out = [{ id: "house-stack", kind: "chimney", label: "the house's great stone chimney stack, a fire on each side of it", x: r3(x - 0.45), y: r3(cy - 0.7), w: 0.9, h: 1.4, z: 18, color: "#6b5a50", keep: true, onWall: true }];
+  const x = X0 + S.x, cy = Y0 + S.y, r3 = v => Math.round(v * 1000) / 1000, out = [{ id: "house-stack", kind: "chimney", label: "the house's great stone chimney", x: r3(x - 0.45), y: r3(cy - 0.7), w: 0.9, h: 1.4, z: 18, color: "#6b5a50", keep: true, onWall: true, between: [S.a, S.b].map(r => r.label ?? (r.purpose === "kitchen" ? "the kitchen" : "the parlour")).join(" and ") }];
   for (const r of [S.a, S.b]) {
     const west = r.x < S.x, cook = r.purpose === "kitchen", len = cook ? 2.2 : 2, deep = 0.8;
     out.push({ id: `${ids.get(r)}-hearth`, kind: "hearth", label: cook ? "a wide cooking hearth with a pot on its hook" : r.purpose === "parlour" ? "a stone fireplace with a log fire burning" : "a broad stone fireplace with a log fire burning", x: r3(west ? x - 0.5 - deep : x + 0.5), y: r3(cy - len / 2), w: deep, h: len, z: 4, color: "#7d776e",
@@ -141,7 +143,7 @@ export function homeFloors(shell, brief, plan, { reserved, rand, X0, Y0 }) {
   const up = brief.upper ?? 0; shell.stairs ??= []; if (!up && !plan.loft) return shell;
   const ground = shell.floors[0], M = plan.ranges.find(r => r.id === "main"), at = q => ({ x: X0 + q.x, y: Y0 + q.y, w: q.w, h: q.h }), m = at(M);
   const fl = g => flight(g.o, (g.o === "h" ? Y0 : X0) + g.c, (g.o === "h" ? X0 : Y0) + g.t0, g.dir), f = fl(plan.f), f2 = plan.f2 ? fl(plan.f2) : null;
-  const low = plan.ranges.filter(r => r !== M), roofsOf = below => low.map(r => ({ ...at(r), form: r.form, ridge: r.ridge, label: r.label, range: r.id, ...(below > 1 ? { below } : {}) }));
+  const low = plan.ranges.filter(r => r !== M), roofsOf = below => low.map(r => ({ ...at(r), form: r.form, ...(r.ridge ? { ridge: r.ridge } : {}), label: r.label, range: r.id, ...(below > 1 ? { below } : {}) }));
   /* no window looks into a lower roof, nor stands behind a flight */
   const under = new Set(); for (const r of low.map(at)) for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) under.add(`${x},${y}`);
   const floor = (id, name, rooms, openings, roofs, flights) => {
@@ -170,7 +172,7 @@ export function homeFloors(shell, brief, plan, { reserved, rand, X0, Y0 }) {
     const top = id === "top", R = (key, purpose, kit, label, c, y = m.y, h = m.h) => ({ id: `${id}-${key}`, purpose, ...(kit ? { kit } : {}), zone: purpose === "corridor" ? "corridor" : purpose === "store" ? "service" : "private", label, ...c, y, h, floor: "planks" });
     const rooms = [], ops = [], vx = n => (dir > 0 ? kb + n : kb - n), row = m.y + 1;
     /* the best bed is in the parlour below, or in the chamber over it: never in a room walked through */
-    const a = top ? R("chamber-a", "bedroom", maid ? "servants" : "children", maid ? "the servants' garret" : "the children's garret", cols(-A, A)) : town ? R("chamber-a", "bedroom", "bestchamber", "the best chamber", cols(-A, A)) : R("chamber-a", "bedroom", farm ? "farmhands" : null, farm ? "the farmhands' chamber" : "the chamber over the kitchen", cols(-A, A));
+    const a = top ? (maid ? R("chamber-a", "bedroom", "servants", "the servants' garret", cols(-A, A)) : R("chamber-a", "store", "garret", "the garret store", cols(-A, A))) : town ? R("chamber-a", "bedroom", "bestchamber", "the best chamber", cols(-A, A)) : R("chamber-a", "bedroom", farm ? "farmhands" : null, farm ? "the farmhands' chamber" : "the chamber over the kitchen", cols(-A, A));
     const thru = split > 0, b = top ? R("chamber-b", thru ? "chamber" : "bedroom", large ? null : "guestroom", large ? "the young couple's chamber" : "the guest chamber", cols(plan.bay, thru ? split : rest)) : R("chamber-b", thru ? "chamber" : "bedroom", "children", "the children's chamber", cols(plan.bay, thru ? split : rest));
     rooms.push(a);
     if (f2) {
