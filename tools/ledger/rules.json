@@ -28,7 +28,8 @@
    "version": "0.15.0"
   },
   "RP-4": {
-   "title": "Real walls"
+   "title": "Real walls",
+   "version": "0.16.0"
   },
   "RP-5": {
    "title": "Ranges: homes"
@@ -1019,12 +1020,10 @@
     "crypts": true
    },
    "waits": {
-    "strong": "RP-4",
     "dwelling": "RP-5",
     "trade": "RP-6",
     "great": "RP-7",
     "farmwork": "RP-8",
-    "castle": "RP-4",
     "under": "RP-9"
    },
    "taught": []
@@ -1053,12 +1052,10 @@
     "crypts": true
    },
    "waits": {
-    "strong": "RP-4",
     "dwelling": "RP-5",
     "trade": "RP-6",
     "great": "RP-7",
-    "farmwork": "RP-8",
-    "castle": "RP-4"
+    "farmwork": "RP-8"
    },
    "taught": []
   },
@@ -1137,11 +1134,6 @@
     ],
     "crypts": true
    },
-   "waits": {
-    "strong": "RP-4",
-    "castle": "RP-4"
-   },
-   "facts": "RP-4",
    "taught": []
   },
   {
@@ -1201,9 +1193,6 @@
      "tended"
     ],
     "crypts": true
-   },
-   "waits": {
-    "castle": "RP-4"
    },
    "taught": []
   },
@@ -1330,8 +1319,6 @@
     "crypts": true
    },
    "waits": {
-    "castle": "RP-4",
-    "keep": "RP-4",
     "trade": "RP-6",
     "great": "RP-7",
     "farmwork": "RP-8"

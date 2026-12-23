@@ -62,12 +62,12 @@ export function fitsOf(b) {
   const r = fitsRow(b), cell = FITS[r]?.[b.settlement], usual = cell === "yes" || (cell === "road" && !!b.road);
   return { usual, cell: cell ?? null, why: usual ? "" : WHY[r]?.[b.settlement] ?? "", instead: usual ? null : USUAL[r] ?? null, ...(b.kind === "castle" ? { prison: prisonOf(b) } : {}) };
 }
-/** The dialog's lines about a brief: one for an unusual cell, one for a castle whose built cells its settlement would not give it. Nothing the
+/** The dialog's lines about a brief: one for an unusual cell, one for the prison a castle's settlement gives it. Nothing the
     GM picked is changed. */
 export function noticesOf(b) {
   const out = [], f = fitsOf(b), r = fitsRow(b), name = `${/^[aeiou]/.test(r) ? "An" : "A"} ${r}`, where = { alone: "alone in the wilds", village: "in a hamlet or village", smalltown: "in a small town", largetown: "in a large town", city: "in a city" }[b.settlement];
   if (!f.usual && f.cell) out.push(`${name} is unusual ${where}. ${f.why} Built as you ask.`);
-  if (b.kind === "castle" && b.size !== "small" && f.prison !== "cells") out.push(`Built with a row of cells under its keep; a castle ${where} usually has just ${b.size === "large" ? "a strong room and a pit" : "a strong room by the guard"}.`);
+  if (b.kind === "castle") out.push(f.prison === "cells" ? "Built with a row of cells under its keep, for a big town's arrests." : `Built with just a strong room by the guard${b.size === "large" ? " and a pit under it" : ""}, as it rarely holds anyone. For a row of cells under its keep, pick a large town or a city.`);
   return out;
 }
 

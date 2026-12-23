@@ -67,7 +67,7 @@ export function formFor(w, { size: paint = "1K", price = 0, draft = {}, sheet = 
     values.cellar = F.cellar && !!w.cellar;
     plain.upper = F.plain; plain.cellar = F.cellar || F.plain ? null : "No cellar"; plain.canCellar = F.cellar;
     hints.kind = ""; hints.size = K.castle ? "Small is a fort, medium a castle, large a great castle." : K.keep ? "Small is a tower house, medium a great tower." : ""; hints.floors = F.hint;
-    hints.settlement = w.settlement ? noticesOf(normalBrief({ ...values })).join(" ") : "";   /* only of a settlement that was picked (review 2) */
+    hints.settlement = w.settlement || K.castle ? noticesOf(normalBrief({ ...values })).join(" ") : "";   /* only of a settlement that was picked (review 2); a castle's always, as it says how to get cells (0.16.0) */
     hints.stand = !w.stand || w.stand === "none" ? "Or on a spot of your overland map, with its ground, trees and season." : w.stand === "party" ? (party ? "The yard takes its ground, trees and season from the land there." : "The party isn't on an overland sheet or the World Map: put its token on one first.")
       : onSheet ? "Press Build, then click the spot on this sheet; a right click cancels. The yard takes its ground, trees and season from the land there." : "Open an overland sheet or the World Map first: press Build there, then click the spot.";
     if (w.stand === "party" && !party) blocks.stand = "The party isn't on an overland sheet"; else if (w.stand === "click" && !onSheet) blocks.stand = "No overland sheet is open";

@@ -182,9 +182,14 @@ export function fitsTable(kinds, defaults) {
   const out = [], cells = ["yes", "no", "road", "served"];
   for (const k of kinds) if (!FITS[k]) out.push({ value: 0, keys: [], said: `${k} has no row in the table of what fits where` });
   for (const [k, row] of Object.entries(FITS)) for (const s of Object.keys(SETTLEMENTS)) if (!cells.includes(row[s])) out.push({ value: 0, keys: [], said: `${k} doesn't say whether it is usual at "${s}"` });
-  for (const b of defaults) { const f = fitsOf(b); if (!f.usual) out.push({ value: 0, keys: [], said: `a ${b.size} ${b.kind} stands "${b.settlement}" by default, where it is unusual` });
-    if (b.kind === "castle" && b.size !== "small" && f.prison !== "cells") out.push({ value: 0, keys: ["castle"], said: `a ${b.size} castle stands "${b.settlement}" by default and is built with a row of cells` }); }
+  for (const b of defaults) { const f = fitsOf(b); if (!f.usual) out.push({ value: 0, keys: [], said: `a ${b.size} ${b.kind} stands "${b.settlement}" by default, where it is unusual` }); }
   return out;
+}
+
+/** A castle's prison is the one its settlement gives it (0.16.0): rows of barred cells only in a large town or a city. */
+export function prisonFits(place) {
+  if (!place.castle || !place.brief) return []; const cells = place.floors.flatMap(f => f.rooms).filter(r => r.purpose === "cell" && !r.inWall).length, pit = place.floors.some(f => f.rooms.some(r => r.purpose === "pit")), lock = place.floors.some(f => f.rooms.some(r => r.id === "keep-lockup")), want = prisonOf(place.brief);
+  const has = cells ? "cells" : lock && pit ? "strong room and pit" : lock ? "strong room" : "nothing"; return has === want ? [] : [{ value: cells, keys: ["castle"], said: `a castle at "${place.brief.settlement}" has ${has} for a prison, where its settlement gives it ${want}` }];
 }
 
 /* ---------- C49: a bed for everyone ---------- */

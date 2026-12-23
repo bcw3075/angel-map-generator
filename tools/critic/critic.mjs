@@ -165,9 +165,9 @@ const CHECKS = {
     return out; },
   /* C41 to C54: real places (0.12.0; real-places.mjs). C48 asks the table once, after the sweep */
   C41: place => real.spans(place), C42: (place, P) => real.oneSpanDeep(place, P), C43: (place, P) => real.noHallway(place, P), C44: place => real.fireShows(place),
-  C45: (place, P) => real.solidWalls(place, P), C46: place => real.glazed(place), C47: place => real.roofed(place), C49: place => real.bedsForAll(place), C50: place => real.farmSet(place),
+  C45: (place, P) => real.solidWalls(place, P), C46: place => real.glazed(place), C47: place => real.roofed(place), C48: place => real.prisonFits(place), C49: place => real.bedsForAll(place), C50: place => real.farmSet(place),
   C51: place => real.spillway(place), C52: (place, P) => real.pathsLead(place, P), C53: (place, P) => real.fireFromHay(place, P), C53K: place => real.kitchenApart(place, ROOMS), C54: place => real.factsKnown(place)
-  /* C48: real.fitsTable */
+  /* (C48 also asks the whole table once: real.fitsTable) */
 };
 const overlapArea = (p, q) => Math.max(0, Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x)) * Math.max(0, Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y));
 const stemTwice = t => { const w = t.toLowerCase().match(/[a-z]+/g) ?? []; for (let i = 1; i < w.length; i++) { const a = w[i - 1], b = w[i]; if (a.length > 3 && b.length > 3 && (a.startsWith(b.slice(0, 4)) && b.startsWith(a.slice(0, 4)))) return true; } return false; };
