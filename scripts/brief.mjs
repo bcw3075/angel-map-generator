@@ -12,11 +12,11 @@ import { wearSpurs } from "./paths.mjs";
 import { ruinPlace, RUIN } from "./ruin.mjs";
 import { cryptFromBrief, cryptShell } from "./crypt.mjs";
 import { siteShell, dressSite, SITES, OUTBUILDINGS, partName } from "./site.mjs";
-import { castleShell, dressCastle, CASTLES, castlePartName, castleFamily, FAMILY_WORDS } from "./castle.mjs";
+import { castleShell, dressCastle, CASTLES, castlePartName, castleFamily, FAMILY_WORDS, LOCKUP, LOCKUP_DOOR } from "./castle.mjs";
 import { keepShell, dressKeep, ruinKeep } from "./keep.mjs";
 import { GREAT_WORDS } from "./greattower.mjs";
 import { addPosts, bayLength, pillarSquares } from "./posts.mjs";
-import { ringTower, ruinRing } from "./strong.mjs";
+import { ringTower, ruinRing, setPosts } from "./strong.mjs";
 import { surroundingsOf, entryFacts, stampFacts } from "./surroundings.mjs";
 /* a crypt's words by means, and its ways in (0.7.0; crypt.mjs re-exports them) */
 export const CRYPT_WORDS = { humble: "family tomb", comfortable: "village catacomb", grand: "noble family's crypt" };
@@ -679,6 +679,9 @@ export function shellFromBrief(input) {
     if (R.grouped) { let x = X0; R.back.forEach((g, i) => { put(g, fp.w2[i], Y0, fp.d2, x); x += fp.w1[i]; }); } else put(R.back, fp.w2, Y0, fp.d2);
     if (R.hall) rooms.push({ id: "hallway", purpose: "corridor", zone: "corridor", label: ROOMS.corridor.label, x: X0, y: Y0 + fp.d2, w: fp.W, h: 2, floor: "planks" });
     put(R.front, fp.w1, Y0 + fp.d2 + hallD, fp.d1);
+    /* 0.16.0: a small fort's keep (castle.mjs, `lockup`): its strong room two squares wide between the two stores, the keep wider by as much */
+    if (input.lockup) { const [a, b] = rooms.filter(r => r.y === Y0), guard = rooms.find(r => r.y !== Y0), q = mk({ purpose: "cell", kit: "cell", nth: 1, zone: ROOMS.cell.zone, label: LOCKUP }, b.x, Y0, 2, b.h);
+      q.id = "lockup"; b.x += 2; guard.w += 2; W += 2; }
   }
   const walls = wallsOf(rooms), ops = new Openings();
   const sides = new Map(rooms.map(r => [r, sidesOf(r, rooms)]));
@@ -770,6 +773,7 @@ export function shellFromBrief(input) {
      room's side wall */
   else if (B0.site && brief.kind === "inn") { const cr = rooms.find(q => q.purpose === "commonroom"); if (cr) outDoor(cr, "the yard door from the common room", true, 0.25); }
   const priest = rooms.find(q => q.purpose === "priestroom"); if (priest) outDoor(priest, "the priest's own door out", false, 0.15);
+  for (const o of ops.list.filter(o => o.kind === "door" && (o.label ?? "").includes(LOCKUP))) Object.assign(o, { locked: true, label: LOCKUP_DOOR });
   /* a second way in for three rooms or more (design rule 5): the back door from a store or kitchen to the yard, on the back or a side wall */
   /* 0.8.0 (Fable review 1): from the kitchen first (the cook's door to the woodpile and the well), and none from a guard tower (one door) */
   const real = rooms.filter(r => r.purpose !== "corridor" && r.purpose !== "entrance");
@@ -863,7 +867,7 @@ export function shellFromBrief(input) {
     yard: { ground: "grass", paths }, floors: [{ id: "ground", name: FLOOR_NAMES.ground, elev: 0, height: 10, outside: "yard", rooms, walls, openings: ops.list, pieces: pieces0, lights: [] }] };
   /* the floors' own stream of numbers, so a building's ground floor is laid out the same with or without them */
   const frand = rng(hashOf(`${brief.kind}|${brief.size}|${brief.means}|${brief.seed}|floors`));
-  if (B.open && brief.upper) openFloors(shell, brief, B.open, { reserved: ops.reserved, rand: frand, keep: input.keep ? (typeof input.keep === "string" ? input.keep : "small") : false });   /* castles part 2: a castle's keep (castle.mjs) */
+  if (B.open && brief.upper) openFloors(shell, brief, B.open, { reserved: ops.reserved, rand: frand, keep: input.keep ? (typeof input.keep === "string" ? input.keep : "small") : false, cells: input.cells !== false });   /* castles part 2: a castle's keep (castle.mjs) */
   else if (brief.upper || brief.cellar) addFloors(shell, brief, { reserved: ops.reserved, rand: frand, upWord: B.upWord, upFrom: B.upFrom, upKit: B.upKit, master: B.master });
   /* 0.8.0 (Fable review 1): a ruin of a kind that always stands two storeys or more keeps the stump of its fallen staircase where the stairs
      went up (its upper floors fell in, so the stairs went with them) */
@@ -883,6 +887,7 @@ export function shellFromBrief(input) {
        the small fort, which never asks it, is unchanged) */
     if (input.fireBlind) for (const f of shell.floors) for (const r of f.rooms) { const bl = input.blind.filter(b => (b === "n" && r.y === Y0) || (b === "s" && r.y + r.h === Y1) || (b === "w" && r.x === X0) || (b === "e" && r.x + r.w === X1));
       if (bl.length) Object.defineProperty(r, "blind", { value: bl, enumerable: false, configurable: true }); } }
+  if (B0.solidWall) setPosts(shell);   /* 0.16.0: a guard tower's or a castle's keep's posts, before the furnishing goes round them */
   shell.cls = B0.cls;   /* 0.12.0: what class of building it is (surroundings.mjs); a site or castle keeps it on the part */
   return shell;
 }

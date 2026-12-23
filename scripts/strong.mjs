@@ -14,8 +14,6 @@ export const WALLS = { tower: 1, walltower: 1, gatehouse: 2, innergate: 1, keep:
 /** A timber post on its stone pad, squares across; the widest a timber floor spans without one. */
 export const POST = 0.4;
 export const CLEAR_SPAN = 6;
-/* how far a loose piece may be set aside for a post */
-const NUDGE = 0.7;
 const E = 1e-6, k2 = (x, y) => `${x},${y}`, r3 = v => Math.round(v * 1000) / 1000;
 const OUT = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] };
 const OPEN_TOP = new Set(["rooftop", "gateplatform"]);
@@ -104,47 +102,42 @@ function rowsFor(L, least) {
   const out = [], go = at => { const last = at.at(-1) ?? 0; if (at.length && L - last <= 3) { if (at.length >= least) out.push(at); } for (let p = last + 2; p <= Math.min(last + 3, L - 2); p++) go([...at, p]); };
   go([]); return out;
 }
-/** Timber posts in a furnished part, in every roofed room whose short side is over 6 (a vault carries itself, an open top has nothing over it): a row
-    along the room, each post on a crossing of the grid, so it takes no square, and each standing on a post, a wall or solid stone on every level
-    below. Nothing already in the rooms moves. `skip(room)` leaves a room out. Adds the pieces to `sh.floors`; in place. Returns how many. */
+/** Timber posts in a part laid out but not yet furnished, in every roofed room whose short side is over 6 (a vault carries itself, an open top has
+    nothing over it): a row along the room, each post on a crossing of the grid, so it takes no square, and each standing on a post, a wall or
+    solid stone on every level below. The rows of all its rooms are picked together, so the fewest posts carry them all; the furnishing then
+    goes round them. `skip(room)` leaves a room out. Adds the pieces to `sh.floors`; in place. Returns how many. */
 export function setPosts(sh, { spans = CLEAR_SPAN, skip = () => false, label = "a stout oak post on a stone pad, holding up the beams" } = {}) {
-  const floors = [...sh.floors].sort((a, b) => (a.elev ?? 0) - (b.elev ?? 0)), H = POST / 2, had = new Map(floors.map(f => [f, new Set()]));
+  const floors = [...sh.floors].sort((a, b) => (a.elev ?? 0) - (b.elev ?? 0)), H = POST / 2;
   const near = (x, y, r, m) => x > r.x - m && x < r.x + r.w + m && y > r.y - m && y < r.y + r.h + m;
-  const carried = (f, x, y) => had.get(f).has(k2(x, y)) || f.rooms.some(r => r.solid && near(x, y, r, 0))
-    || f.walls.some(w => near(x, y, { x: Math.min(w.a[0], w.b[0]), y: Math.min(w.a[1], w.b[1]), w: Math.abs(w.a[0] - w.b[0]), h: Math.abs(w.a[1] - w.b[1]) }, E));
-  /* the squares inside each door, and before each flight: a post at their corner is a last choice */
-  const kept = new Map(floors.map(f => [f, [...f.openings.filter(o => o.kind === "door" || o.kind === "gap").flatMap(o => { const q = lineOf(o); return [q.o === "h" ? { x: q.t, y: q.l - 1, w: q.n, h: 2 } : { x: q.l - 1, y: q.t, w: 2, h: q.n }]; }),
-    ...f.pieces.filter(p => ["stairs", "stairwell", "spiral", "ladder"].includes(p.kind)).map(p => ({ x: Math.floor(p.x + E) - 1, y: Math.floor(p.y + E) - 1, w: Math.ceil(p.w) + 2, h: Math.ceil(p.h) + 2 }))]]));
-  const stands = p => !p.on && !kindOf(p).hung, inWay = (f, x, y) => f.pieces.filter(p => stands(p) && near(x, y, p, H + 0.02));
-  const meet = (a, b, m = 0) => a.x < b.x + b.w + m - E && b.x < a.x + a.w + m - E && a.y < b.y + b.h + m - E && b.y < a.y + a.h + m - E;
-  /* a table or a chest a hand's breadth in a post's way is set beside it: the least step, up to NUDGE, along a wall or in the open, into no other
-     piece, no door's squares and no other post; what lies on it and its light go with it. Its new corner, or null */
-  const aside = (f, p, x, y) => { if (p.keep || p.part || p.bears || f.pieces.some(q => q.part === p.id)) return null; const r = f.rooms.find(r => p.x + p.w / 2 > r.x && p.x + p.w / 2 < r.x + r.w && p.y + p.h / 2 > r.y && p.y + p.h / 2 < r.y + r.h); if (!r) return null; const m = H + 0.03;
-    const back = { x: p.x - r.x < 0.3 || r.x + r.w - p.x - p.w < 0.3, y: p.y - r.y < 0.3 || r.y + r.h - p.y - p.h < 0.3 };
-    return [[x - m - p.w - p.x, 0], [x + m - p.x, 0], [0, y - m - p.h - p.y], [0, y + m - p.y]].filter(([dx, dy]) => Math.abs(dx) + Math.abs(dy) <= NUDGE && !(dx && back.x) && !(dy && back.y)).sort((a, b) => Math.abs(a[0] + a[1]) - Math.abs(b[0] + b[1]))
-      .find(([dx, dy]) => { const q = { x: p.x + dx, y: p.y + dy, w: p.w, h: p.h }; return q.x > r.x && q.y > r.y && q.x + q.w < r.x + r.w && q.y + q.h < r.y + r.h && !kept.get(f).some(k => meet(k, q)) && !f.pieces.some(o => o !== p && stands(o) && meet(o, q, 0.02)); }) ?? null; };
-  let n = 0;
-  for (const [i, f] of floors.entries()) for (const r of f.rooms.filter(r => !r.solid && !r.inWall && !OPEN_TOP.has(r.purpose) && !skip(r, f) && Math.min(r.w, r.h) > spans)) {
+  const onWall = floors.map(f => (x, y) => f.rooms.some(r => r.solid && near(x, y, r, 0)) || f.walls.some(w => near(x, y, { x: Math.min(w.a[0], w.b[0]), y: Math.min(w.a[1], w.b[1]), w: Math.abs(w.a[0] - w.b[0]), h: Math.abs(w.a[1] - w.b[1]) }, E)));
+  /* the squares inside each door and round each flight: a post at their corner is a last choice */
+  const kept = floors.map(f => [...f.openings.filter(o => o.kind === "door" || o.kind === "gap").flatMap(o => { const q = lineOf(o); return [q.o === "h" ? { x: q.t, y: q.l - 1, w: q.n, h: 2 } : { x: q.l - 1, y: q.t, w: 2, h: q.n }]; }),
+    ...f.pieces.filter(p => ["stairs", "stairwell", "spiral", "ladder"].includes(p.kind)).map(p => ({ x: Math.floor(p.x + E) - 1, y: Math.floor(p.y + E) - 1, w: Math.ceil(p.w) + 2, h: Math.ceil(p.h) + 2 }))]);
+  const inWay = (f, x, y) => f.pieces.some(p => !p.on && !kindOf(p).hung && near(x, y, p, H + 0.02));
+  const rooms = floors.flatMap((f, i) => f.rooms.filter(r => !r.solid && !r.inWall && !OPEN_TOP.has(r.purpose) && !skip(r, f) && Math.min(r.w, r.h) > spans).map(r => ({ f, i, r })));
+  if (!rooms.length) return 0;
+  const options = rooms.map(({ f, i, r }) => {
     const wide = r.w <= r.h, S = Math.min(r.w, r.h), L = Math.max(r.w, r.h), least = [r.w, r.h].every(v => v >= 7 && v <= 9) ? 2 : 3, at = (c, t) => (wide ? [r.x + c, r.y + t] : [r.x + t, r.y + c]);
     const facing = new Set(); { const ds = f.openings.filter(o => o.kind === "door" || o.kind === "gap").map(o => ({ q: lineOf(o), s: sideOn(r, lineOf(o)) })).filter(d => d.s);
-      for (const a of ds) for (const b of ds) if (a.s + b.s === "ns" || a.s + b.s === "we") for (let t = Math.max(a.q.t, b.q.t); t <= Math.min(a.q.t + a.q.n, b.q.t + b.q.n); t++) if (Math.min(a.q.t + a.q.n, b.q.t + b.q.n) > Math.max(a.q.t, b.q.t)) facing.add(`${a.s + b.s === "ns" ? "x" : "y"}${t}`); }
+      for (const a of ds) for (const b of ds) if (a.s + b.s === "ns" || a.s + b.s === "we") { const lo = Math.max(a.q.t, b.q.t), hi = Math.min(a.q.t + a.q.n, b.q.t + b.q.n); if (hi > lo) for (let t = lo; t <= hi; t++) facing.add(`${a.s + b.s === "ns" ? "x" : "y"}${t}`); } }
     const tries = [];
-    for (let c = S - spans; c <= spans; c++) for (const row of rowsFor(L, least)) {
-      let cost = row.length + Math.abs(c - S / 2) * 0.6 + row.reduce((m, t, j) => m + Math.abs(t - (j + 1) * L / (row.length + 1)) * 0.2, 0), ok = true; const pts = [];
-      for (const t of row) { const [x, y] = at(c, t); if (facing.has(`x${x}`) || facing.has(`y${y}`)) { ok = false; break; }
-        for (let j = i; j >= 0 && ok; j--) { const g = floors[j]; if (!g.rooms.length || had.get(g).has(k2(x, y))) continue; if (j < i) { if (carried(g, x, y)) break; cost += 1.5; }
-          const b = inWay(g, x, y); if (b.length) { if (b.length > 1 || !aside(g, b[0], x, y)) { ok = false; break; } cost += 2; }
-          pts.push([g, x, y]); if (kept.get(g).some(k => near(x, y, k, E))) cost += 3; }
+    /* one row, or two where the room is over two spans across */
+    const lines = []; for (let c = 1; c < S; c++) if (S <= 2 * spans) { if (c <= spans && S - c <= spans) lines.push([c]); } else for (let c2 = c + 2; c2 < S; c2++) if (c <= spans && c2 - c <= spans && S - c2 <= spans) lines.push([c, c2]);
+    for (const cs of lines) for (const row of rowsFor(L, least)) {
+      let ok = true, cost = cs.reduce((m, c, j) => m + Math.abs(c - (j + 1) * S / (cs.length + 1)) * 0.6, 0) + row.reduce((m, t, j) => m + Math.abs(t - (j + 1) * L / (row.length + 1)) * 0.2, 0); const posts = new Set();
+      for (const [x, y] of cs.flatMap(c => row.map(t => at(c, t)))) { if (facing.has(`x${x}`) || facing.has(`y${y}`)) { ok = false; break; }
+        for (let j = i; j >= 0; j--) { if (!floors[j].rooms.length) continue; if (j < i && onWall[j](x, y)) break; if (inWay(floors[j], x, y)) { ok = false; break; } posts.add(`${j}|${x}|${y}`); }
         if (!ok) break; }
-      if (ok) tries.push({ cost, pts }); }
-    /* the cheapest that still stands once each piece in its way has been set aside in turn */
-    const done = tries.sort((a, b) => a.cost - b.cost).some(({ pts }) => { const was = new Map(), put = [];
-      for (const [g, x, y] of pts) { for (const p of inWay(g, x, y)) { const d = aside(g, p, x, y); if (!d) { for (const [q, o] of was) Object.assign(q, o); for (const [h, q] of put) h.pieces.splice(h.pieces.indexOf(q), 1); return false; }
-          for (const q of [p, ...g.pieces.filter(q => q.on === p.id), ...(g.lights ?? []).filter(l => l.fixture === p.id || g.pieces.some(q => q.on === p.id && q.id === l.fixture))]) { if (!was.has(q)) was.set(q, { x: q.x, y: q.y }); q.x = r3(q.x + d[0]); q.y = r3(q.y + d[1]); } }
-        const q = { id: `${g.id}-post-${x}_${y}`, kind: "pillar", bears: true, post: true, label, x: r3(x - H), y: r3(y - H), w: POST, h: POST, z: 10, color: "#6f4a2a", keep: true, ...(r.bld != null ? { bld: r.bld } : {}) }; g.pieces.push(q); put.push([g, q]); }
-      for (const [g, q] of put) { const m = g.pieces.filter(p => p.post).length; had.get(g).add(k2(r3(q.x + H), r3(q.y + H))); q.id = `${g.id}-post-${m}-${n + 1}`; n++; } return true; });
-    if (!done) throw new Error(`No row of posts stands clear in ${r.label}; try another layout number.`); }
-  return n;
+      if (ok) tries.push({ cost, posts }); }
+    if (!tries.length) throw new Error(`No row of posts stands clear in ${r.label}; try another layout number.`);
+    return tries.sort((a, b) => a.cost + a.posts.size - b.cost - b.posts.size).slice(0, 40); });
+  /* the cheapest set of rows together: a post for each crossing, more for one at a door or a stair */
+  const price = k => { const [j, x, y] = k.split("|").map(Number); return 1.5 + (kept[j].some(q => near(x, y, q, E)) ? 3 : 0); };
+  let best = null; const go = (n, set, cost) => { if (best && cost >= best.cost) return; if (n === options.length) { best = { set, cost }; return; }
+    for (const o of options[n]) { const more = [...o.posts].filter(k => !set.has(k)); go(n + 1, new Set([...set, ...more]), cost + o.cost + more.reduce((a, k) => a + price(k), 0)); } };
+  go(0, new Set(), 0);
+  for (const [n, k] of [...best.set].entries()) { const [j, x, y] = k.split("|").map(Number); floors[j].pieces.push({ id: `${floors[j].id}-post-${n + 1}`, kind: "pillar", bears: true, post: true, label, x: r3(x - H), y: r3(y - H), w: POST, h: POST, z: 10, color: "#6f4a2a", keep: true }); }
+  return best.set.size;
 }
 
 /** Everything of a place moved by d squares both ways, names as they were. */
@@ -154,7 +147,7 @@ function moved(sh, d) {
 }
 /** A lone guard tower, furnished, inside its solid ring: the map grows by the ring, the path starts at the door's new place in its outer face. */
 export function ringTower(place, T = WALLS.tower) {
-  const g = place.floors.find(f => (f.elev ?? 0) === 0), R = boxOf(g.rooms.flatMap(squaresOf)); setPosts(place);
+  const g = place.floors.find(f => (f.elev ?? 0) === 0), R = boxOf(g.rooms.flatMap(squaresOf));
   const out = moved(wrapRing(place, R, T, { the: "the tower" }), T), door = lineOf(g.openings.find(o => o.front)), s = door.l === R.y + R.h;
   if (!s) throw new Error("A guard tower's door is on its near side.");
   return { ...out, cols: place.cols + 2 * T, rows: place.rows + 2 * T, wall: T, yard: { ...place.yard, paths: (place.yard?.paths ?? []).map(p => ({ ...p, x: p.x + T, y: p.y + 2 * T })) } };

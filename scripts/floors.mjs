@@ -523,12 +523,12 @@ export const floorsUp = place => [...place.floors].sort((a, b) => (a.elev ?? 0) 
     outside walls where one is free, as a tower's stair does (else along a wall between two rooms): the first from a `from` room, the second (to the top floor) along another wall of the upper floor,
     clear of the first's squares and of the square you step off it onto. A rooftop (a tower's top) is walled by a parapet, a low wall you see
     over (WALL_H.parapet, place.mjs; the same rule as MG-24's low ruin walls). Throws in plain words when no flight fits. */
-export function openFloors(shell, brief, open, { reserved = [], rand, keep = false }) {
+export function openFloors(shell, brief, open, { reserved = [], rand, keep = false, cells = true }) {
   const ground = shell.floors[0], up = Math.max(1, Math.min(2, brief.upper)), xs = ground.rooms.flatMap(r => [r.x, r.x + r.w]), ys = ground.rooms.flatMap(r => [r.y, r.y + r.h]);
   const U = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
   const inU = ([x, y]) => inRect(U, x, y), blocked = blockedOn(ground, reserved), wheelWalls = brief.kind === "mill" && brief.power !== "wind";
   /* castles part 2 (slice A): a castle's keep is a storey taller, with cells under it and one spiral stair the whole height */
-  if (keep) return keepFloors(shell, brief, open, U, { reserved, rand, blocked, keep: typeof keep === "string" ? keep : "small" });
+  if (keep) return keepFloors(shell, brief, open, U, { reserved, rand, blocked, keep: typeof keep === "string" ? keep : "small", cells });
   /* every flight along an outside wall of the area `room` (a ground room, or U itself), its squares and foot in that room and unblocked */
   const along = (room, avoid, wins) => {
     const out = [];
@@ -630,7 +630,7 @@ export function spiralStair(S, ids, { id = "stair-spiral", turret = false } = {}
     wall onto the wall walk, and the captain's room beside it; the open roof at 30 ft (`fourth`); the cells below (`cellar`). One spiral
     stair in a corner of the guardroom serves them all, the same squares on every floor; no slit in the two wall stretches it stands
     against. Throws in plain words when no corner takes the stair. */
-function keepFloors(shell, brief, open, U, { reserved, rand, blocked, keep = "small" }) {
+function keepFloors(shell, brief, open, U, { reserved, rand, blocked, keep = "small", cells = true }) {
   const ground = shell.floors[0], from = ground.rooms.filter(r => open.from.includes(r.purpose)), wins = windowSquares(ground);
   /* the stair: a corner of a room it may leave from, its squares and the two before its open side clear of doors and the hearth's wall;
      a corner with no slit behind it first */
@@ -653,18 +653,19 @@ function keepFloors(shell, brief, open, U, { reserved, rand, blocked, keep = "sm
      (and the captain's room) beside it; more cells below */
   const big = KEEP_TOP[keep] && keep !== "small";
   const u1 = big ? sideFloor("upper", U, S, room, level, KEEP_UP[keep](U)) : level("upper", [room("upper-bunkroom", "bunkroom", U, { kit: "garrison" })]);
-  const t1 = big ? sideFloor("top", U, S, room, level, { main: { ...WATCH, kit: "castlewatch" }, side: KEEP_TOP[keep], widths: keep === "large" ? [U.w - 7, U.w - 6, U.w - 8] : [U.w - 6, U.w - 5, U.w - 7], walk: true }) : watchFloor(U, S, room, level, KEEP_TOP.small);
+  const t1 = big ? sideFloor("top", U, S, room, level, { main: { ...WATCH, kit: "castlewatch" }, side: KEEP_TOP[keep], widths: keep === "large" ? [U.w - 7, U.w - 6, U.w - 8] : [U.w - 6, U.w - 5, U.w - 7], walk: true }) : watchFloor(U, S, room, level, KEEP_TOP.small, !cells);
   const f4 = level("fourth", [room("fourth-rooftop", "rooftop", U, { kit: "keeproof" })]);
   for (const w of f4.walls) w.kind = "parapet";
   /* arrow slits on the enclosed storeys (a tower's), none against the stair or on a door's edge */
   const on = new Set(spiralSquares(S).map(p => k2(...p))), behind = o => o.kind === "window" && doorSquares(o).some(k => on.has(k));
   for (const L of [u1, t1]) { const doors = L.openings.map(o => `${o.a}|${o.b}`); L.openings.push(...slitsOf(U, reserved.filter(z => z.room)).filter(o => !doors.includes(`${o.a}|${o.b}`))); }
   for (const L of [ground, u1, t1]) L.openings = L.openings.filter(o => !behind(o));
-  const cellar = big ? cellBlock(U, S, keep === "large" ? 6 : 4) : cellsFloor(U, S);
-  const { stairs, pieces } = spiralStair(S, ["cellar", "ground", "upper", "top", "fourth"], { turret: true });
-  for (const L of [cellar, ground, u1, t1, f4]) L.pieces.push(pieces[L.id]);
+  /* (0.16.0: no cells under a castle that stands alone or in a small place, surroundings.mjs `prisonOf`) */
+  const cellar = !cells ? [] : [big ? cellBlock(U, S, keep === "large" ? 6 : 4) : cellsFloor(U, S)];
+  const { stairs, pieces } = spiralStair(S, [...cellar.map(() => "cellar"), "ground", "upper", "top", "fourth"], { turret: true });
+  for (const L of [...cellar, ground, u1, t1, f4]) L.pieces.push(pieces[L.id]);
   shell.stairs = stairs;
-  shell.floors.push(u1, t1, f4, cellar);
+  shell.floors.push(u1, t1, f4, ...cellar);
   return shell;
 }
 
@@ -673,7 +674,9 @@ function keepFloors(shell, brief, open, U, { reserved, rand, blocked, keep = "sm
     the last takes the rest of the depth. Fable review 24 (A1-2): the side is at least five squares wide and the watch room no wider than
     it needs (about half the keep), and a room asks for its depth (`d`: the captain's room seven squares, the watch's arms store behind it),
     so no room is a corridor. `side`: [{ id, purpose, kit, label, d }]. */
-function watchFloor(U, S, room, level, side = KEEP_TOP.small) {
+function watchFloor(U, S, room, level, side = KEEP_TOP.small, lean = false) {
+  /* (0.16.0: a small fort's keep two squares wider for its lock-up: the watch room and the captain's one span across, so no posts stand in them) */
+  if (lean) try { return sideFloor("top", U, S, room, level, { main: WATCH, side: side.map(e => (e.d ? { ...e, d: 6 } : e)), widths: [6], walk: true }); } catch { /* as before */ }
   return sideFloor("top", U, S, room, level, { main: WATCH, side, walk: true });
 }
 /** The watch room (watchFloor's main room). */

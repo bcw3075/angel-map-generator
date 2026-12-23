@@ -12,7 +12,8 @@ import { kindOf } from "./catalog.mjs";
 import { useZones, openingSquares, problems as placeProblems } from "./place.mjs";
 import { ridgeOf } from "./roofsheet.mjs";
 import { SOLID_IN, FACE_SOLID, FRAME_REACH } from "./frame.mjs";
-import { WALLS, wrapRing, setPosts } from "./strong.mjs";
+import { WALLS, wrapRing } from "./strong.mjs";
+import { prisonOf } from "./surroundings.mjs";
 import { landFits, landSpot, landTrees, groundOfLand, seasonOfLand } from "./yard.mjs";
 
 /** The curtain wall's thickness in squares (10 ft: the design's stone castle). */
@@ -154,6 +155,9 @@ export function castleShell(brief, { buildOne, words }) {
      ground, no neighbour */
   const gapFaces = part => { if (Lay.ranges) return part.side === "keepSide" || part.side === "farSide" ? ["n", "s"] : []; const list = colOf(part) === "A" ? colA : colOf(part) === "B" ? colB.filter(p => !(Lay.drill && p === colB[colB.length - 1])) : [], i = list.indexOf(part);
     return i < 0 ? [] : [...(i > 0 ? ["n"] : []), ...(i < list.length - 1 ? ["s"] : [])]; };
+  /* 0.16.0 (the owner's answer of 2026-12-22: "it depends on the castle and how often they are expected to be holding prisoners"): a row of cells only
+     in a large town or city, else one strong room by the guards, a great castle's with a pit under it */
+  const cells = prisonOf(brief) === "cells";
   /* 1. each building alone */
   const built = {};
   for (const [i, part] of parts.entries()) {
@@ -162,10 +166,11 @@ export function castleShell(brief, { buildOne, words }) {
     const more = big ? { fireBlind: true, ...(part.kind === "hall" ? { lowEnd: otherSide, ...(Lay.ranges ? family === "keep" ? { span: Lay.range - Lay.chamber, chamber: Lay.chamber } : { span: Lay.range - boxOf2(built[parts[0].id].floors.find(f => f.id === "ground")).w } : {}) } : {}), ...(part.kind === "temple" && brief.faith ? { faith: brief.faith, faithName: brief.faithName, faithLook: brief.faithLook } : {}), ...(part.kind === "temple" ? { chapel: true } : {}) } : {};   /* Fable review 25 (B1-1): a garrison chapel's size */
     /* castles part 4, slice B: a range keep has one court face for its door and its fires (blind on the curtain and its party walls), so on
        a draw that leaves a fire unplaced it is built again at the next draws (at most four more) until it is furnished whole */
-    if (part.kind) for (let k = 0; k < (Lay.ranges && part.at === "keep" ? 5 : Lay.wards && part.kind === "hall" ? 12 : 1); k++) { built[part.id] = buildOne({ kind: part.kind, size: part.size, means: brief.means, condition: brief.condition, seed: brief.seed + i * 101 + k * 7919, upper: 2, cellar: false, alone: true, blind: blindOf(part), ...(part.keep ? { keep: part.keep } : {}), ...more });
+    if (part.kind) for (let k = 0; k < (Lay.ranges && part.at === "keep" ? 8 : Lay.wards && part.kind === "hall" ? 12 : 1); k++) { built[part.id] = buildOne({ kind: part.kind, size: part.size, means: brief.means, condition: brief.condition, seed: brief.seed + i * 101 + k * 7919, upper: 2, cellar: false, alone: true, blind: blindOf(part), ...(part.keep ? { keep: part.keep, cells, ...(!cells && !big ? { lockup: true } : {}) } : {}), ...more });
       /* (castles part 4, slice G: a great castle's keep also built again while a wall of it is left bare) */
       /* (and its hall built again while a stack stands off an end of it within three squares of its back: the corner tower's door there) */
       const endStack = b => { const f0 = b.floors.find(f => f.id === "ground"), gb = boxOf2(f0); return f0.pieces.some(q => /chimney/.test(q.id ?? "") && (q.x >= gb.x + gb.w - 1e-6 || q.x + q.w <= gb.x + 1e-6) && q.y < gb.y + 3); };
+      if (part.at === "keep" && big && !cells && !lockSpot(built[part.id])) continue;
       if (!(built[part.id].furnished?.missed ?? []).length && !(Lay.wards && part.at === "keep" && built[part.id].floors.some(f => placeProblems(built[part.id], f).some(x => /are bare/.test(x)))) && !(Lay.wards && part.kind === "hall" && endStack(built[part.id]))) break; }   /* castles part 2: the keep a storey above the curtain, its cells under it */
     else { const sh = outbuildingShell(part.out, part.size, brief.means, part.along, brief.seed + i * 101, { loft: false, blind: blindOf(part), ...(Lay.ranges ? { door: { keepSide: otherSide, farSide: wallSide, gate: "n", crossIn: "n", crossOut: "s" }[part.side], ...(part.dims ? { dims: part.dims } : {}), ...(part.out === "smithy" ? { windows: 0, doorEnd: "s" } : {}), ...(part.out === "stable" ? { courtDoor: true } : {}) } : colOf(part) && big ? { door: colOf(part) === "A" ? otherSide : wallSide } : {}) });
       if (big) for (const r of sh.floors[0].rooms) Object.defineProperty(r, "blind", { value: [...blindOf(part), ...gapFaces(part)], enumerable: false, configurable: true });
@@ -189,7 +194,7 @@ export function castleShell(brief, { buildOne, words }) {
   if (family === "keep") keepLights(built[parts.find(p => p.kind === "hall").id], wallSide, ["s"]);
   /* 0.16.0: the keep in its ring of solid stone, on every face and level (its upper storeys stand above the walk, so their wall comes up from
      the ground, against the curtain too) */
-  { const kp = parts.find(p => p.at === "keep"); built[kp.id] = ringKeep(built[kp.id], WALLS.keep[brief.size]); }
+  { const kp = parts.find(p => p.at === "keep"); built[kp.id] = ringKeep(built[kp.id], WALLS.keep[brief.size], { lock: !cells && big, pit: brief.size === "large" }); }
   const box = Object.fromEntries(parts.map(p => [p.id, boxOf2(built[p.id].floors.find(f => f.id === "ground"))]));
   /* 2. the ward: column A against one side wall, back to front (the fort's: the storehouse in the back corner, the stable by the gate,
      GAP between them); the back row against the back wall from column A's side, the keep with four squares to the other side wall;
@@ -323,7 +328,7 @@ export function castleShell(brief, { buildOne, words }) {
     buildings.push({ id: part.id, type: part.kind ?? part.out, kind: kindWords, box: { ...at[part.id], w: bx.w, h: bx.h }, floors: b.floors.map(f => f.id), cls: b.cls ?? OUTBUILDINGS[part.out].cls, main: part === keepP, ...(part === keepP ? { wall: WALLS.keep[brief.size] } : {}) });
   }
   for (const id of ["upper", "top", "fourth"]) levels[id] ??= { id, name: LEVEL_NAMES[id], ...(STOREY[id] ? { storey: STOREY[id] } : {}), elev: ELEV[id], height: 10, outside: "below", rooms: [], walls: [], openings: [], pieces: [], lights: [], roofs: [] };
-  levels.ground.outside = "yard";
+  levels.ground.outside = "yard"; if (levels.cellar && !cells) levels.cellar.name = "Pit";
   /* (castles part 4, slice H, ledger L37-2: the keep castle's hall range chamber is the steward's, at grand the guest's: its things say so) */
   for (const L of Object.values(levels)) for (const r of L.rooms.filter(r => r.kit === "lordchamber" && /^the (steward's|guest) chamber/.test(r.label ?? ""))) { const who = brief.means === "grand" ? "the guest's" : "the steward's";
     for (const q of L.pieces.filter(q => q.bld === r.bld && q.x >= r.x - 0.01 && q.y >= r.y - 0.01 && q.x + q.w <= r.x + r.w + 0.01 && q.y + q.h <= r.y + r.h + 0.01)) if (typeof q.label === "string") q.label = q.label.replace(/\bthe lord's\b/g, who); }
@@ -1135,9 +1140,40 @@ export const INNER_GATE = { w: 8, h: 7 };
 const shrink = (B, T) => ({ x: B.x + T, y: B.y + T, w: B.w - 2 * T, h: B.h - 2 * T });
 /* the gatehouse's ring: its open platform (medium) meets the wall walk's two squares each side */
 const gateRing = (GH, size, yWalk) => ({ ring: { T: WALLS.gatehouse, the: "the gatehouse", ...(size === "medium" ? { openEdges: { top: [GH.x, GH.x + GH.w].flatMap(l => Array.from({ length: CURTAIN_T }, (_, i) => ["v", l, yWalk + i])) } } : {}) } });
-/** A castle's keep, furnished: its timber floors' posts, then its ring of solid stone. */
-function ringKeep(b, T) {
-  setPosts(b); return { ...b, ...wrapRing(b, boxOf2(b.floors.find(f => f.id === "ground")), T, { the: "the keep" }) };
+/** A castle's one strong room, where it has no row of cells (surroundings.mjs `prisonOf`): what it is called, and its door. */
+export const LOCKUP = "the strong room, the castle's lock-up";
+export const LOCKUP_DOOR = "the solid iron-bound door of the castle's lock-up, barred on the guards' side, locked";
+/** Where a bigger castle's lock-up lies in the thickness of its keep's wall: three squares in a row (`deep` 2: two rows) beside one end of the
+    guardroom, its door in the middle one, the wall's outer square solid behind it; clear of the stair, of what stands in the guardroom and
+    of a fire on that wall. { d, t, room } or null. */
+function lockSpot(b) {
+  const g = b.floors.find(f => f.id === "ground"), R = boxOf2(g), W = g.rooms.find(r => r.purpose === "guardroom"), sp = g.pieces.find(p => p.kind === "spiral"), out = [];
+  for (const d of ["w", "e"]) { if ((d === "w" ? W.x : W.x + W.w) !== (d === "w" ? R.x : R.x + R.w)) continue; const x = d === "w" ? W.x : W.x + W.w - 1;
+    if (g.pieces.some(p => p.kind === "chimney" && (d === "w" ? p.x < R.x : p.x + p.w > R.x + R.w))) continue;
+    for (let t = W.y; t + 3 <= W.y + W.h; t++) { const sq = { x, y: t + 1, w: 1, h: 1 };
+      if (g.pieces.some(p => !kindOf(p).flat && overlap(p, sq, -0.02)) || (sp && overlap(sp, { x, y: t, w: 1, h: 3 }, -0.02))) continue;
+      out.push({ d, t, far: sp ? Math.hypot(sp.x + sp.w / 2 - x - 0.5, sp.y + sp.h / 2 - t - 1.5) : 0 }); } }
+  return out.sort((a, b2) => b2.far - a.far)[0] ?? null;
+}
+/** A castle's keep, furnished, in its ring of solid stone. `lock`: a lock-up in the wall, `pit` with a pit under it. */
+function ringKeep(b, T, { lock = false, pit = false, lived = true } = {}) {
+  const R = boxOf2(b.floors.find(f => f.id === "ground")), at = lock ? lockSpot(b) : null;
+  if (lock && !at) throw new Error("This keep's guardroom has no wall free for the lock-up; try another layout number.");
+  if (!at) return { ...b, ...wrapRing(b, R, T, { the: "the keep" }) };
+  const { d, t } = at, n = pit ? 2 : 1, x0 = d === "w" ? R.x - n : R.x + R.w, near = d === "w" ? R.x - 1 : R.x + R.w, far = d === "w" ? near - n + 1 : near + n - 1, P = (id, kind, label, x, y, w, h, z, color, more = {}) => ({ id, kind, label, x: r3(x), y: r3(y), w, h, z, color, keep: true, ...more });
+  const wall = (w, m = 0.05) => (d === "w" ? x0 + m : x0 + n - m - w), pieces = [
+    P("lockup-straw", "straw", "a straw pallet on the floor", wall(0.75), pit ? t + 1.75 : t + 0.05, 0.75, 1.2, 0.3, "#c8a85a"),
+    P("lockup-bucket", "bucket", "a wooden slop bucket", d === "w" ? near + 0.4 : near + 0.1, t + 2.4, 0.5, 0.5, 1.5, "#6e5034"),
+    P("lockup-ring", "ring", "an iron ring set in the wall, a short chain hanging from it", pit ? near + 0.3 : wall(0.2, 0), pit ? t : t + 1.35, pit ? 0.3 : 0.2, pit ? 0.2 : 0.3, 3, "#4a4a4e")];
+  if (pit) pieces.push(P("lockup-trap", "trapdoor", "the trapdoor over the pit prison, an iron-bound hatch with a ring bolt", far + 0.05, t + 0.05, 0.9, 0.9, 0.1, "#5a3c22", { over: { floor: "cellar", room: "the pit prison" } }));
+  const sh = wrapRing(b, R, T, { the: "the keep", cells: { ground: [{ room: { id: "lockup", purpose: "cell", kit: "cell", zone: "private", label: LOCKUP }, squares: Array.from({ length: 3 * n }, (_, i) => [x0 + (i % n), t + Math.floor(i / n)]),
+    door: { kind: "door", ...unitOp("v", d === "w" ? R.x : R.x + R.w, t + 1), locked: true, label: LOCKUP_DOOR }, pieces }] } });
+  if (pit) { const Q = { x: x0, y: t, w: 2, h: 2 }, hx = far;
+    sh.floors.push({ ...lvl("cellar", -10, [{ id: "pit", purpose: "pit", zone: "private", label: "the pit prison under the lock-up", ...Q, floor: "earth", inWall: true }], sides(Q, "outer"), [], "earth"), pieces: [
+      P("pit-hatch", "trapdoor", "the hatch high overhead in the pit's vault, a ladder let down from it", hx + 0.05, t + 0.05, 0.9, 0.9, 0.1, "#3a3028", { entry: true }),
+      P("pit-ladder", "ladder", "a stout wooden ladder of two rails and round rungs, leaning up to the room above", hx + 0.17, t + 0.3, 0.66, 1.6, 7, "#a9783f", { face: "s" }),
+      P("pit-straw", "sack", "a heap of loose straw to lie on", near + 0.05, t + 0.1, 0.9, 1.7, 0.6, "#a08438")] }); }
+  return { ...b, ...sh };
 }
 /** A portcullis and the gate's leaves by means, for the fight (Pathfinder's numbers for a door and a portcullis: lifting one is Athletics
     DC 20 of wood, 30 of iron, climbing its bars DC 10; wood Hardness 10 and 40 HP, a reinforced wooden gate Hardness 15 and 60 HP, iron
