@@ -7,7 +7,7 @@
 import * as T from "./vendor/three.mjs";
 import { agedRoofs, segments, SQ_FT, WALL_T, WALL_H, wallHeight, roomAt, padTo, same } from "./place.mjs";
 import { kindOf } from "./catalog.mjs";
-import { roofShape, coveringOf } from "./roofsheet.mjs";
+import { roofShape, coveringOf, roofStacks } from "./roofsheet.mjs";
 
 const COLORS = { grass: "#7f9d55", path: "#9b8462", cobble: "#8b857b", earth: "#8a7558", deepEarth: "#4a3c2e", roof: "#6d5a4a", planks: "#9a6b3f", stone: "#898782",
   wallTop: "#c9c1b4", walltop: "#a8a39a", lead: "#7d8895",   /* 0.9.0: a curtain wall's top seen from above (castle.mjs) */
@@ -597,6 +597,8 @@ export function drawTop(p, g, W, H, n, extra = {}) {
         g.fillStyle = dark; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = col; g.beginPath(); g.ellipse(cx, cy, rx - n * 0.04, ry - n * 0.04, 0, 0, Math.PI * 2); g.fill(); disc(cx, cy - ry * 0.55, n * 0.05, dark); }
       break; }
     case "trough": { border(dark, n * 0.12); rect(n * 0.12, n * 0.12, W - n * 0.24, H - n * 0.24, "#3d6f86"); break; }
+    case "channel": { /* 0.15.0: stone along its sides, open at the ends it runs on from (`open`: "n", "s", "w", "e") */
+      const e = n * 0.12, on = s => ((p.open ?? "").includes(s) ? 0 : e); rect(0, 0, W, H, dark); rect(on("w"), on("n"), W - on("w") - on("e"), H - on("n") - on("s"), "#3d6f86"); break; }
     case "coal": {
       /* (0.10.0: flat black came back as a grey cloth. Black lumps heaped in the bin, each with a glint) */
       border(dark, n * 0.1); rect(n * 0.1, n * 0.1, W - n * 0.2, H - n * 0.2, "#0c0c0d");
@@ -639,6 +641,9 @@ export function drawTop(p, g, W, H, n, extra = {}) {
     /* Fable review 2: a pigsty, trodden mud inside a low rail fence */
     case "pen": { rect(0, 0, W, H, "#6a5440"); const t = n * 0.12, c2 = shade(col, 1.1); rect(0, 0, W, t, c2); rect(0, H - t, W, t, c2); rect(0, 0, t, H, c2); rect(W - t, 0, t, H, c2); break; }
     case "fence": { rect(0, 0, W, H, shade(col, 0.8)); for (let x = 0; x < W; x += n * 0.25) rect(x, 0, n * 0.1, H, shade(col, 1.15)); break; }
+    case "bridge": { /* 0.15.0: boards laid across the way over, a beam along each side (until then it was drawn as a rug) */
+      const across = W >= H, L = across ? W : H, A = across ? H : W, bar = (u, v, l, a, c) => (across ? rect(u, v, l, a, c) : rect(v, u, a, l, c)), m = Math.max(3, Math.round(L / (n * 0.28)));
+      rect(0, 0, W, H, shade(col, 0.45)); for (let i = 0; i < m; i++) bar((i + 0.08) * L / m, n * 0.03, L / m * 0.84, A - n * 0.06, shade(col, 0.92 + r() * 0.3)); for (const v of [0, A - n * 0.1]) bar(0, v, L, n * 0.1, shade(col, 0.65)); break; }
     case "rug": { rect(0, 0, W, H, col); const b = n * 0.15; g.strokeStyle = "#d9b26a"; g.lineWidth = n * 0.05; g.strokeRect(b, b, W - 2 * b, H - 2 * b); g.strokeRect(b * 2, b * 2, W - 4 * b, H - 4 * b); break; }
     case "dais": { rect(0, 0, W, H, shade(col, 1.08)); const e = n * 0.12; rect(0, H - e, W, e, shade(col, 0.75)); rect(W - e, 0, e, H, shade(col, 0.75)); break; }   /* castles part 2 (slice B): a stone step up, its edge shadowed */
     case "pegs": { rect(0, 0, W, H, "#5e4128"); for (let i = 0; i < 3; i++) disc(W / 2, H * (i + 0.5) / 3, n * 0.16, ["#4f5a3a", "#6a3a32", "#3d4a5a"][i]); break; }
@@ -1080,6 +1085,11 @@ export function buildScene(place, floor, doc = globalThis.document) {
   }
   /* 0.14.0: a watermill's race, seen from its upper floors: the water between its stone edges */
   if (out === "below" && place.race) { const R = place.race; for (const [x, w, c, y] of [[R.x, R.w, "#8d8a80", 0.03], [R.x + 0.16, R.w - 0.32, place.lived === false ? "#4c5a44" : "#3d6f86", 0.05]]) { const m = new T.Mesh(new T.PlaneGeometry(w * F, R.h * F), mat(shade(c, 0.55))); m.rotation.x = -Math.PI / 2; m.position.set((x + w / 2) * F, drop + y, (R.y + R.h / 2) * F); m.receiveShadow = true; scene.add(m); }
+    /* 0.15.0: and its spillway, the stone first and then the water, so the channel runs on through its corners */
+    if (R.spill) { const flat = (q, c, y) => { const m = new T.Mesh(new T.PlaneGeometry(q.w * F, q.h * F), mat(shade(c, 0.55))); m.rotation.x = -Math.PI / 2; m.position.set((q.x + q.w / 2) * F, drop + y, (q.y + q.h / 2) * F); m.receiveShadow = true; scene.add(m); }, wet = place.lived === false ? "#4c5a44" : "#3d6f86", { runs, legs } = R.spill;
+      for (const q of [...runs, ...legs]) flat(q, "#8d8a80", 0.032);
+      const x0 = Math.min(...runs.map(q => q.x)), y0 = Math.min(...runs.map(q => q.y)), y1 = Math.max(...runs.map(q => q.y + q.h)); if (runs.length) flat({ x: x0 + 0.12, y: y0 + 0.12, w: 0.76, h: y1 - y0 - 0.24 }, wet, 0.052);
+      for (const q of legs) flat({ x: q.x - 0.2, y: q.y + 0.12, w: q.w + 0.4, h: q.h - 0.24 }, wet, 0.052); }
     if (R.wheel) waterWheel(scene, { ...R.wheel, color: "#5a3b24" }, R.wheel.w * F, R.wheel.h * F, (R.wheel.x + R.wheel.w / 2) * F, (R.wheel.y + R.wheel.h / 2) * F, drop);
     if (place.lived !== false) { const q = rng(hashOf("race")); for (let i = 0; i < R.h * 3; i++) scene.add(box(0.16, 0.02, 1.2 + q() * 2.4, mat("#5c8494"), (R.x + 0.35 + q() * (R.w - 0.7)) * F, drop + 0.08, (R.y + q() * R.h) * F, { cast: false })); } }
   if (keep && out === "below" && (place.keepGround || place.floors.some(f => (f.elev ?? 0) === 0))) yardBelow(place, floor, scene, doc);
@@ -1213,8 +1223,8 @@ export function buildScene(place, floor, doc = globalThis.document) {
       /* 0.8.3 (Fable review 15, R83-15-4, and live R83-16-3): an archway has no threshold: from above, a grey stone strip the length of the gap
          was painted as a low wall across the landing's arch, even when the words said it was open. Its jambs show where it stops */
       else if (!o?.arch) along(len, t, keep ? 0.09 : 0.15, keep ? 0.06 : 0.3, keep ? (keep.sill ??= mat("#8d867b")) : thM, { cast: false });
-      if (o?.arch) { const jx = horiz ? len / 2 - 0.2 : 0, jz = horiz ? 0 : len / 2 - 0.2, mate = o.pair ? floor.openings.find(d => d !== o && d.pair === o.pair) : null;
-        for (const sgn of [-1, 1]) { const end = (horiz ? s.a[0] < s.b[0] : s.a[1] < s.b[1]) === (sgn < 0) ? s.a : s.b; if (mate && [mate.a, mate.b].some(m => same(m, end))) continue;
+      if (o?.arch) { const jx = horiz ? len / 2 - 0.2 : 0, jz = horiz ? 0 : len / 2 - 0.2, mates = o.pair ? floor.openings.filter(d => d !== o && d.pair === o.pair) : [];   /* (0.15.0: every other square of it: an arch four wide or more had jambs standing in the middle of it) */
+        for (const sgn of [-1, 1]) { const end = (horiz ? s.a[0] < s.b[0] : s.a[1] < s.b[1]) === (sgn < 0) ? s.a : s.b; if (mates.some(m => same(m.a, end) || same(m.b, end))) continue;
           scene.add(box(horiz ? 0.4 : t + 0.3, WALL_H.inner, horiz ? t + 0.3 : 0.4, wallM, cx + sgn * jx, WALL_H.inner / 2, cz + sgn * jz)); } }
     } else if (s.type === "stub") {
       /* 0.7.0: a wall fallen to a low stub, knee to waist high, its top ragged: short blocks of different heights along it */
@@ -1269,10 +1279,10 @@ export function buildScene(place, floor, doc = globalThis.document) {
     for (let j = 0; j < 6; j++) for (const e of [0, 1]) { let l = 0.12 + q() * 0.55, at = 0; while (l > 0.04) { const k = Math.min(l, 0.16 + q() * 0.16), hh = Math.max(0.5, 4.2 * (1 - at / 0.75) * (0.7 + 0.5 * q())), u = e ? u1 - at - k : u0 + at, v = c - 0.5 + j / 6; hz ? keep.block(u, v, k, 1 / 6, 0, hh, "t", 0.45 + hh * 0.08) : keep.block(v, u, 1 / 6, k, 0, hh, "t", 0.45 + hh * 0.08); at += k; l -= k; } }
     footing(hz, u0 + 0.3, u1 - 0.3, c, 0.6, "t"); }
   /* the pieces, shaped and drawn */
-  const byId = new Map(floor.pieces.filter(p => p.id).map(p => [p.id, p]));
+  const byId = new Map(floor.pieces.filter(p => p.id).map(p => [p.id, p])), drawn = [...floor.pieces, ...roofStacks(floor)];   /* (0.15.0: with the stacks of the roofs below) */
   const hayDraw = (g, S, r) => { g.fillStyle = "#c8a85a"; g.fillRect(0, 0, S, S); for (let i = 0; i < 45; i++) { const x0 = r() * S, y0 = r() * S, a = r() * Math.PI; g.strokeStyle = r() > .5 ? "#8a6a2a" : "#ecd48a"; g.lineWidth = 3; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + Math.cos(a) * 40, y0 + Math.sin(a) * 40); g.stroke(); } };
   let hay, mailM;   /* (slice 2: shared textures, made when first needed) */
-  for (const p of floor.pieces) {
+  for (const p of drawn) {
     const k = kindOf(p), host = p.on ? byId.get(p.on) : null, base = host ? host.z : 0;
     const extra = p.part && byId.get(p.part) ? { awayFrom: [byId.get(p.part).x + byId.get(p.part).w / 2, byId.get(p.part).y + byId.get(p.part).h / 2] } : {}; if (place.lived === false) extra.dark = true; if (keep) extra.keep = true;   /* (nothing burns in a place left empty) */
     const top = topMaterial(p, doc, extra), side = mat(shade(p.color ?? "#777", 0.7), p.glow ? { emissive: new T.Color(p.glow), emissiveIntensity: 0.15 } : {});

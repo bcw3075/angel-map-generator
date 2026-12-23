@@ -13,7 +13,7 @@ import { SEASON_WORDS } from "./yard.mjs";
 import { agedRoofs, raceBelow } from "./place.mjs";
 import { SITE_MARGIN } from "./site.mjs";
 import { STONY_WALLS } from "./surroundings.mjs";
-import { sheetOfPlace, roofShape, roofWords, coveringOf, COVERING, COVER_OLD } from "./roofsheet.mjs";
+import { sheetOfPlace, roofStacks, roofShape, roofWords, coveringOf, COVERING, COVER_OLD } from "./roofsheet.mjs";
 import { groundSetting, kindShort, conditionOf, meansOf } from "./lived.mjs";
 
 /** The share of the map a building's frame may cover and still be painted whole in one ask. */
@@ -362,6 +362,7 @@ function clip(R, r) {
 /** A watermill's race through the frame, its wheel moved with it, or null when none of it is inside. */
 function raceIn(R, race) {
   const c = clip(R, race), { wheel: q, ...rest } = c ?? {}; if (!c) return null;
+  if (rest.spill) { const [runs, legs] = [rest.spill.runs, rest.spill.legs].map(l => l.map(p => clip(R, p)).filter(Boolean)); if (runs.length) rest.spill = { runs, legs }; else delete rest.spill; }   /* (0.15.0) */
   return q && inside(R, q.x + q.w / 2, q.y + q.h / 2) ? { ...rest, wheel: { ...q, x: q.x - R.x, y: q.y - R.y } } : "wheel" in race ? { ...rest, wheel: null } : rest;
 }
 /** The place and floor seen through the frame `R`: a place of its own, `R.w` by `R.h` squares, with only this floor, everything moved by
@@ -389,7 +390,9 @@ export function framed(place, floor, R) {
     if (f.roofs) f.roofs = f.roofs.filter(own);
     /* 0.8.2 (0.8.0 live: the miller's house's chimney didn't show on its roof from the mill's upper floor): a roof's frame keeps the stacks
        of its building, rising through the roof as they do on the ground floor */
-    if (R.roof) f.pieces.push(...(place.floors[0]?.pieces ?? []).filter(p => p.kind === "chimney" && own(p)).map(p => ({ ...JSON.parse(JSON.stringify(p)), id: `${f.id}-${p.id}`, roofStack: true })));
+    /* (0.15.0: the roof's own list of them; a place from before has none, and its ground floor's chimneys stand in) */
+    if (R.roof) { const own1 = roofStacks(f); f.pieces.push(...(own1.length ? own1.map(({ over, ...p }) => ({ ...p, bld: R.bld })) : (place.floors[0]?.pieces ?? []).filter(p => p.kind === "chimney" && own(p))).map(p => ({ ...JSON.parse(JSON.stringify(p)), id: `${f.id}-${p.id}`, roofStack: true }))); }
+    for (const r of f.roofs ?? []) delete r.stacks;
   }
   for (const r of f.rooms) { r.x -= R.x; r.y -= R.y; }
   for (const w of f.walls ?? []) { w.a = pt(R, w.a); w.b = pt(R, w.b); }
@@ -398,7 +401,7 @@ export function framed(place, floor, R) {
   f.lights = (f.lights ?? []).filter(l => inside(R, l.x, l.y)).map(l => ({ ...l, x: l.x - R.x, y: l.y - R.y }));
   /* 0.8.2: a flight's place kept bare for its close-up (place.mjs `forPainter`), in the frame's own squares, only the frame's own flights */
   if (f.later) f.later = home ? [] : f.later.filter(b => inside(R, b.x + b.w / 2, b.y + b.h / 2)).map(b => ({ ...b, x: b.x - R.x, y: b.y - R.y }));
-  if (f.roofs) f.roofs = f.roofs.map(r => clip(R, r)).filter(Boolean);
+  if (f.roofs) f.roofs = f.roofs.map(r => { const c = clip(R, r); if (c?.stacks) c.stacks = c.stacks.filter(s => inside(R, s.x + s.w / 2, s.y + s.h / 2)).map(s => ({ ...s, x: s.x - R.x, y: s.y - R.y })); return c; }).filter(Boolean);
   const yard = place.yard ? { ...place.yard, paths: (place.yard.paths ?? []).map(p => clip(R, p)).filter(Boolean), ...(place.yard.patches ? { patches: place.yard.patches.map(p => clip(R, p)).filter(Boolean) } : {}) } : place.yard;
   const stairs = (place.stairs ?? []).filter(s => R.bld == null || s.bld === R.bld).map(s => ({ ...s, x: s.x - R.x, y: s.y - R.y }));
   const words = B ? { kind: B.kind, site: null, buildings: [B] } : {};

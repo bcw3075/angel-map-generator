@@ -978,7 +978,7 @@ t("fi-1 every kind's part in a fight: tall pieces block, low pieces slow, small 
   for (const [k, e] of Object.entries(KINDS)) {
     if (e.tall) assert.equal(ROLES[k], "block", `${k} is tall, so it blocks`);
     /* 0.8.0: a millrace lies flat, but its running water is difficult terrain */
-    if ((e.flat || e.hung || e.on || e.walk) && k !== "race") assert.equal(ROLES[k], undefined, `${k} gets nothing`);
+    if ((e.flat || e.hung || e.on || e.walk) && k !== "race" && k !== "spillway") assert.equal(ROLES[k], undefined, `${k} gets nothing`);
   }
   for (const k of ["chair", "stool", "bucket", "candle", "rug", "pegs", "anvil", "stairs", "stairwell", "lanternpost", "garden", "flowers"]) assert.equal(fightOf({ kind: k, x: 0, y: 0, w: 1, h: 1 }).role, null, k);
   const sm = furnish(smithyShell(testSmithy()), { seed: 1 }), f = sm.floors[0];

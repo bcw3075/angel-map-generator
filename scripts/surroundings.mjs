@@ -215,6 +215,8 @@ function stampWindows(place) {
   }
 }
 
+/* the pieces that burn all day and need a way out for their smoke, and how far a fire's own chimney may stand from it: through its wall, a thick one's too */
+const FIRES = new Set(["hearth", "forge", "oven"]), FLUE_REACH = 0.3, FLUE_REACH_THICK = 2.2;
 /* what an old castle or keep label says its roof is of (roofsheet.mjs `coveringOf` reads the same words) */
 const saidCover = r => (/thatch/.test(r.label ?? "") ? "thatch" : /slate/.test(r.label ?? "") ? "slate" : /stone slab/.test(r.label ?? "") ? "slabs" : "shingles");
 /** Writes what each part above ground is built of and how it is roofed: `materials` { walls, roof } and `roofRecords`, one a range: { box, form,
@@ -238,7 +240,18 @@ function stampRoofs(place) {
     if (!records.some(r => r.box.x <= x0 + 0.01 && r.box.y <= y0 + 0.01 && r.box.x + r.box.w >= x1 - 0.01 && r.box.y + r.box.h >= y1 - 0.01) && !(own && records.length && !open))
       records.unshift({ box: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, form: open ? "open" : earth ? "flat" : !own && (brief.means === "grand" || brief.kind === "manor") ? "hip" : "gable", cover: open ? "flags" : own ? "shingles" : cover });
     const hit = (a, b) => a.x < b.x + b.w + 0.3 && b.x < a.x + a.w + 0.3 && a.y < b.y + b.h + 0.3 && b.y < a.y + a.h + 0.3;
-    home.roofRecords = records.map((r, i) => ({ ...r, stacks: stacks.filter(s => hit(s, r.box) || (i === 0 && !records.some(q => hit(s, q.box)))) }));
+    /* 0.15.0: each stack on the range it stands at or, on a thick wall's far side, the nearest; and a fire with no chimney of its own (a lean-to's
+       bread oven, a second oven) has a small stack up through the roof right over it */
+    const gap = (a, b) => Math.max(0, a.x - b.x - b.w, b.x - a.x - a.w) + Math.max(0, a.y - b.y - b.h, b.y - a.y - a.h), nearest = s => records.reduce((a, r) => (gap(s, r.box) < gap(s, a.box) ? r : a));
+    const pieces = floors.flatMap(e => e.f.pieces.filter(p => mine(p))), over = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    const tops = once(pieces.filter(p => p.kind === "chimney").map(p => ({ ...boxOf(p), z: p.z, label: p.label, color: p.color, id: p.id })));
+    for (const q of pieces.filter(p => FIRES.has(p.kind) && !p.id?.startsWith("yard-") && !p.fallen)) if (!stacks.some(s => gap(s, q) < (place.keep ? FLUE_REACH_THICK : FLUE_REACH))) {
+      const w = Math.min(1, q.w), h = Math.min(1, q.h), said = ground.f.rooms.find(r => mine(r) && over(r, q))?.label ?? "the room";
+      tops.push({ x: Math.round((q.x + (q.w - w) / 2) * 1000) / 1000, y: Math.round((q.y + (q.h - h) / 2) * 1000) / 1000, w, h, z: 16, label: `the ${q.kind === "hearth" ? "fire" : q.kind}'s stone chimney over ${said}`, color: place.keep ? "#85837d" : "#6b5a50", id: `${q.id}-flue`, flue: true }); }
+    home.roofRecords = records.map(r => ({ ...r, stacks: tops.filter(s => hit(s, r.box) || (nearest(s) === r && !records.some(q => hit(s, q.box)))).map(boxOf) }));
+    /* and what a picture of a floor above shows of them: the stacks of every lower roof it sees, but for those this floor carries itself */
+    if (!place.castle) for (const f of up) for (const r of f.roofs ?? []) if (!r.flat && mine(r)) { const rec = home.roofRecords.find(q => k(q.box) === k(boxOf(r)));
+      const seen = tops.filter(s => (rec?.stacks ?? []).some(b => k(b) === k(s)) && (s.flue || !own) && !f.pieces.some(p => p.kind === "chimney" && over(p, s))); if (seen.length) r.stacks = seen.map(({ flue, ...s }) => s); }
   }
   /* a castle's own walls, in no building: open to the sky */
   if (own && place.buildings?.length) { const r = up.flatMap(f => f.rooms.filter(r => r.bld == null)); if (r.length) { const x = Math.min(...r.map(q => q.x)), y = Math.min(...r.map(q => q.y));

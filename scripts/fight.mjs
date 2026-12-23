@@ -22,7 +22,7 @@ export const ROLES = {
   /* 0.8.0: a farm. A stall's sides and manger are chest high: climbed over, cover; hay piled high and a haystack block */
   stall: "slow", bales: "slow", plough: "slow", barrow: "slow", bin: "slow", well: "slow", cart: "slow", muck: "slow", hay: "block", haystack: "block",
   /* 0.8.0: the inn, manor, temple, guard tower and mill. A millrace is water: difficult terrain, no cover */
-  bar: "slow", bunk: "slow", millstones: "slow", gear: "block", hopper: "slow", waterwheel: "block", race: "slow", font: "slow", rail: "slow", carriage: "slow",
+  bar: "slow", bunk: "slow", millstones: "slow", gear: "block", hopper: "slow", waterwheel: "block", race: "slow", spillway: "slow", font: "slow", rail: "slow", carriage: "slow",
   /* 0.8.0 (Fable review 1): a mill's drive, a site's privy, a temple's graves and bell post, a race's sluice */
   shaft: "block", axle: "slow", privy: "block", grave: "slow", bellpost: "block", alarmbell: "block", sluice: "slow",
   /* Fable review 2: a hen coop is a hut to climb round; a sty's low fence and mud are climbed through */
@@ -41,7 +41,7 @@ export const ROLES = {
 /* low pieces whose cover is lesser whatever their size: a loose heap of rubble (design doc, "Any kind of place", Angel's rules calls) */
 const LESSER = new Set(["rubble"]);
 /* low pieces that slow but give no cover: a shrub hides, it doesn't shield (Survey Sheet's undergrowth is difficult terrain only) */
-const NO_COVER = new Set(["shrub", "muck", "race"]);
+const NO_COVER = new Set(["shrub", "muck", "race", "spillway"]);
 /** The thinnest a tall piece may be and still stop movement: deeper than half a square (design doc, "Whole squares for a battle map"). */
 export const THIN = 0.5;
 /** How deep a thin tall piece's ring is drawn at most, from its wall: short of the square's centre. */

@@ -5,6 +5,7 @@
    the tests run it on real paintings; `loadCropped` is its browser part. */
 import { raceBelow, roomAt, segments, whereIn, roomInventory, padTo, standing, stairClear, groundAt } from "./place.mjs";
 import { kindOf } from "./catalog.mjs";
+import { roofStacks } from "./roofsheet.mjs";
 
 export const SAMPLE = 16;          /* pixels a square the painting is shrunk to */
 export const LIMITS = { dark: 0.72, busy: 2.2, busyFloor: 7, allowed: 2, soot: 2, bright: 1.35 };   /* set on the test building, 0.1.1 (the change record says how) */
@@ -14,7 +15,7 @@ const hit = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.02
 /** The squares the model says are bare: in a room, nothing standing on them, no rug; and bare grass away from the building and the paths.
     `[{ x, y, zone }]`, zone = the room's id or "outside". */
 export function bareSquares(place, floor = place.floors[0]) {
-  const keep = floor.pieces.filter(p => !p.on), out = [];   /* pegs and other hung things show from above too */
+  const keep = [...floor.pieces.filter(p => !p.on), ...roofStacks(floor)], out = [];   /* pegs and other hung things show from above too */
   /* 0.8.2: the square at either end of a flight is judged even though it touches the flight (a counter painted on the smithy's stair
      foot went unseen); its sides are not (a railing's shadow) */
   const endOf = (x, y) => floor.pieces.some(p => { if (!p.stair) return false; const c = stairClear(p, floor), cx = x + 0.5, cy = y + 0.5;
@@ -32,7 +33,7 @@ export function bareSquares(place, floor = place.floors[0]) {
        them they read as darker, and the repaint asked for "plain grass" there and turned the roof into lawn. So a roof and the square
        round its edge are never a bare square */
     if ((floor.roofs ?? []).some(r => hit(r, sq))) continue;
-    if (floor.outside === "below" && place.race && hit(place.race, sq)) continue;   /* 0.14.0: nor is a watermill's race, drawn far below: "plain yard" there would paint the water out */
+    if (floor.outside === "below" && place.race && [place.race, ...(place.race.spill?.runs ?? []), ...(place.race.spill?.legs ?? [])].some(r => hit(r, sq))) continue;   /* 0.14.0: nor is a watermill's race, drawn far below: "plain yard" there would paint the water out */
     out.push({ x, y, zone: "outside" });
   }
   return out;
@@ -210,14 +211,14 @@ export const LOOK = { major: 0.5, inside: 0.6, near: 1.5, overPct: 110 };
 function lookInventory(place, floor, pad) {
   const lines = roomInventory(floor, pad).map(r => r.line);
   const at = p => `${Math.round(100 * (pad.ox + p.x + p.w / 2) / pad.cols)}% across and ${Math.round(100 * (pad.oy + p.y + p.h / 2) / pad.rows)}% down`;
-  const out = floor.pieces.filter(p => !p.on && !p.part && !roomAt(floor, p.x + p.w / 2, p.y + p.h / 2)).map(p => `${p.label} at about ${at(p)}`);
+  const out = [...floor.pieces.filter(p => !p.on && !p.part && !roomAt(floor, p.x + p.w / 2, p.y + p.h / 2)), ...roofStacks(floor)].map(p => `${p.label} at about ${at(p)}`);
   const under = floor.outside === "rock" || floor.outside === "earth";
   return [...lines, under ? `- Outside the walls: ${groundAt(place, floor)}, with nothing in it: no passage, steps or room.` : `- Outside on the ${place.yard?.ground === "dry" ? "bare earth" : "grass"}: ${out.length ? out.join("; ") + (floor.outside === "below" ? raceBelow(place) : "") : `nothing but the paths${floor.outside === "below" ? raceBelow(place) : ""}`}.`];
 }
 
 /** The look's chimney count: how many stone stacks the render has, and that any other is added furniture. */
 export function chimneyLookLine(floor) {
-  const n = floor.pieces.filter(p => p.kind === "chimney").length, words = ["no", "exactly one", "exactly two", "exactly three", "exactly four"][n] ?? `exactly ${n}`;
+  const n = floor.pieces.filter(p => p.kind === "chimney").length + roofStacks(floor).length, words = ["no", "exactly one", "exactly two", "exactly three", "exactly four"][n] ?? `exactly ${n}`;
   return `Chimneys: the render has ${words} stone chimney stack${n === 1 ? "" : "s"}${n ? " (listed above)" : ""}. Count the stone stacks in the painting, inside and outside the walls: every other chimney or stone stack is an added piece, with furniture true.`;
 }
 
@@ -358,7 +359,7 @@ export function countZones(place, floor, pad = padTo(place)) {
   const pieces = standing(floor).filter(p => !p.stair && !p.part && !p.fallen);
   const zones = floor.rooms.map((r, i) => ({ n: String(i + 1), id: r.id, label: r.label, room: r, box: { x0: pctOf(r.x, pad.cols, pad.ox), y0: pctOf(r.y, pad.rows, pad.oy), x1: pctOf(r.x + r.w, pad.cols, pad.ox), y1: pctOf(r.y + r.h, pad.rows, pad.oy) },
     pieces: pieces.filter(p => roomAt(floor, p.x + p.w / 2, p.y + p.h / 2) === r) }));
-  const out = pieces.filter(p => !roomAt(floor, p.x + p.w / 2, p.y + p.h / 2) && (floor.outside === "yard" || p.kind === "chimney"));
+  const out = pieces.filter(p => !roomAt(floor, p.x + p.w / 2, p.y + p.h / 2) && (floor.outside === "yard" || p.kind === "chimney")).concat(roofStacks(floor));
   if (floor.outside !== "rock" && floor.outside !== "earth") zones.push({ n: "0", id: "outside", label: floor.outside === "yard" ? "outside on the ground round the building" : "outside the walls", box: null, pieces: out, upper: floor.outside !== "yard" });
   return zones;
 }

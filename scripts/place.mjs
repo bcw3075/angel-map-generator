@@ -4,7 +4,7 @@
 import { SEASON_WORDS } from "./yard.mjs";
 import { kindOf, clearShare } from "./catalog.mjs";
 import { livedWords, settingWords, tierOf } from "./lived.mjs";
-import { roofWords, coveringOf, COVER_SHORT, COVER_OLD } from "./roofsheet.mjs";
+import { roofStacks, roofWords, coveringOf, COVER_SHORT, COVER_OLD } from "./roofsheet.mjs";
 import { WALLS, WALLS_ABOVE } from "./surroundings.mjs";
 
 export const SCHEMA = 2;   /* 2 (0.1.1): pieces carry kind, id and face; doors are leaves; lights name their fixture */
@@ -405,7 +405,7 @@ const wallsSaid = (place, up = false) => { const of = [...new Set((place.materia
 export const agedRoofs = place => place.lived === false && !place.castle && !place.keep && !!(place.materials || place.buildings?.some(b => b.materials));   /* (one stored before 0.14.0 was photographed with neat ones) */
 /** A watermill's race seen from a floor above, in the painter's words: "" where the view holds none of it, or the place was
     stored before 0.14.0 (`wheel` is not on its race, and its photograph shows grass there). */
-export const raceBelow = place => (place.race && "wheel" in place.race ? `, and the stone-edged millrace, a straight band of ${place.lived === false ? "dark, still, weedy" : "fast blue"} water two squares wide exactly where the render shows it${place.race.wheel ? `, with the top of the mill's ${place.lived === false ? "broken" : "great"} wooden water wheel standing in it against the wall` : ""}` : "");
+export const raceBelow = place => (place.race && "wheel" in place.race ? `, and the stone-edged millrace, a straight band of ${place.lived === false ? "dark, still, weedy" : "fast blue"} water two squares wide exactly where the render shows it${place.race.wheel ? `, with the top of the mill's ${place.lived === false ? "broken" : "great"} wooden water wheel standing in it against the wall` : ""}${place.race.spill ? ", and beside it past a strip of grass its spillway, a narrow stone-edged side channel one square wide that leaves the race above the wheel and comes back into it below" : ""}` : "");
 const FLOOR_WORDS = { earth: "packed earth", planks: "worn wooden planks", stone: "flagstones" };
 const COUNT = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
 const count = n => COUNT[n] ?? String(n);
@@ -651,7 +651,10 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     : up ? `- Outside: open air. Far below, ${storeys > 1 ? `${count(storeys)} storeys` : "one storey"} down and a little darker, the yard's ${place.yard?.groundWords ? `ground (${place.yard.groundWords})` : "grass"}${place.keep ? `${place.lived === false ? " grown rank" : " and dirt paths"}, the yard wall and the things in the yard, each where the render shows it` : " and dirt paths"}${raceBelow(place)}${roofs.length ? `; below this floor, ${roofs.join(" and ")}${sameRoofs ?? ""}` : ""}${outside.length ? `; ${outside.join(", ")}` : ""}.`
     : `- Outside: ${place.yard?.groundWords ?? "grass"}, ${place.keep && place.lived === false ? "grown rank, with no path trodden to any doorway" : "a dirt path to each outside doorway"}${place.yard?.patches?.length ? `; inside the curtain wall the court is beaten earth, trodden hard, with cobbles before the doors and the gate passage${place.castle?.strip ? ", and a strip of short grass along one side wall" : ""}` : ""}${outside.length ? `; in the yard, each once where the render shows it: ${outside.join(", ")}` : ""}.${season ? ` The season is ${season}.` : ""}`;
   /* 0.6.1: the chimneys counted, each with its place, and no others (a cellar's prompt names none) */
-  const chimneyLine = under ? null : chimneys.length ? `- Chimneys: exactly ${count(chimneys.length)}${up ? ", each rising from the ground past this floor" : ""}: ${chimneys.join("; ")}. No other chimney or stone stack anywhere.${up || (place.keep && !tops) ? "" : " None stands against any other stretch of outside wall, whichever room it is."}` : "- Chimneys: none; paint no chimney or stone stack.";
+  /* 0.15.0: and those on the lower roofs this floor looks down on, each said with its roof */
+  const onRoofs = under ? [] : roofStacks(floor).map(p => { const [x, y] = pcOut(p); return `${p.label} (${short ? `${x}%, ${y}%` : `${x}% across, ${y}% down`}, standing up out of ${p.over})`; });
+  const past = up ? (onRoofs.length ? (chimneys.length ? `, ${count(chimneys.length)} rising from the ground past this floor and ${count(onRoofs.length)} on the roof${onRoofs.length > 1 ? "s" : ""} below` : ", on the roofs below") : ", each rising from the ground past this floor") : ""; chimneys.push(...onRoofs);
+  const chimneyLine = under ? null : chimneys.length ? `- Chimneys: exactly ${count(chimneys.length)}${past}: ${chimneys.join("; ")}. No other chimney or stone stack anywhere.${up || (place.keep && !tops) ? "" : " None stands against any other stretch of outside wall, whichever room it is."}` : "- Chimneys: none; paint no chimney or stone stack.";
   const stairs = floor.pieces.some(p => kindOf(p).shape === "stairs" || kindOf(p).shape === "stairwell");
   /* 0.8.2 (0.8.0 live: a second anvil painted in a small smithy): the big single pieces Google is apt to paint twice are counted */
   const ones = ONE_OF.filter(k => floor.pieces.filter(p => p.kind === k && !p.part).length === 1).map(k => `one ${ONE_WORD[k] ?? k}`);

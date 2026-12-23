@@ -109,8 +109,9 @@ export const KINDS = {
   grave:     { tall: false, job: "store", shape: "grave",    outside: true, plural: "graves" },
   bellpost:  { tall: true, job: "work",  shape: "pillar",   round: true, outside: true, plural: "bell posts" },
   alarmbell: { tall: true, job: "work",  shape: "pillar",   round: true, plural: "alarm bells" },
+  spillway:  { tall: false, job: "work", flat: true, shape: "channel", outside: true, plural: "spillways" },   /* 0.15.0: a mill's side channel */
   sluice:    { tall: false, job: "work", shape: "fence",    outside: true, plural: "sluice gates" },
-  footbridge:{ tall: false, job: "none", flat: true, walk: true, shape: "rug", outside: true, plural: "footbridges" },
+  footbridge:{ tall: false, job: "none", flat: true, walk: true, shape: "bridge", outside: true, plural: "footbridges" },
   /* castles part 2 (slice A): a spiral stair in a tower's or keep's corner (its face: the open side, kept clear; a token stands on it to
      change level); a cell's straw pallet and the iron ring in its wall */
   spiral:    { tall: false, job: "none", use: "front", clear: 1, shape: "spiral", walk: true, plural: "spiral stairs" },

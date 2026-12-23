@@ -16,13 +16,16 @@
  },
  "releases": {
   "RP-P": {
-   "title": "The photograph", "version": "0.13.0"
+   "title": "The photograph",
+   "version": "0.13.0"
   },
   "RP-2": {
-   "title": "Materials and shutters", "version": "0.14.0"
+   "title": "Materials and shutters",
+   "version": "0.14.0"
   },
   "RP-3": {
-   "title": "Small faults"
+   "title": "Small faults",
+   "version": "0.15.0"
   },
   "RP-4": {
    "title": "Real walls"
@@ -1016,7 +1019,6 @@
     "crypts": true
    },
    "waits": {
-    "holy": "RP-3",
     "strong": "RP-4",
     "dwelling": "RP-5",
     "trade": "RP-6",
@@ -1051,7 +1053,6 @@
     "crypts": true
    },
    "waits": {
-    "holy": "RP-3",
     "strong": "RP-4",
     "dwelling": "RP-5",
     "trade": "RP-6",
@@ -1106,9 +1107,6 @@
      "tended"
     ],
     "crypts": true
-   },
-   "waits": {
-    "all": "RP-3"
    },
    "taught": []
   },
@@ -1278,9 +1276,6 @@
     ],
     "crypts": true
    },
-   "waits": {
-    "all": "RP-3"
-   },
    "taught": []
   },
   {
@@ -1310,9 +1305,6 @@
      "tended"
     ],
     "crypts": true
-   },
-   "waits": {
-    "all": "RP-3"
    },
    "taught": []
   },

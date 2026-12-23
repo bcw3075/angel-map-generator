@@ -220,7 +220,7 @@ export function siteShell(brief, { buildOne, words, ruin = false }) {
   }
   const boxes = Object.fromEntries(parts.map(p => [p.id, boxOf2(built[p.id].floors.find(f => f.id === "ground"))]));
   const water = brief.kind === "mill" && brief.power !== "wind";
-  const { at, cols, rows } = arrange(parts, Object.fromEntries(Object.entries(boxes).map(([k, b]) => [k, { w: b.w, h: b.h }])), rand, { top: brief.kind === "manor" ? EDGE + 6 : EDGE, backBySide: brief.kind === "manor", side: water ? EDGE + 1 : brief.kind === "inn" ? EDGE + 2 : EDGE });   /* Fable review 6: an inn's kitchen yard on its outer side (the well was round the corner) */
+  const { at, cols, rows } = arrange(parts, Object.fromEntries(Object.entries(boxes).map(([k, b]) => [k, { w: b.w, h: b.h }])), rand, { top: brief.kind === "manor" ? EDGE + 6 : EDGE, backBySide: brief.kind === "manor", side: water ? EDGE + 1 + SPILL_W : brief.kind === "inn" ? EDGE + 2 : EDGE });   /* Fable review 6: an inn's kitchen yard on its outer side (the well was round the corner) */
   /* 2. set each down and join the floors level by level */
   const levels = {}, stairs = [], buildings = [], missed = [], skipped = [];
   for (const [i, part] of parts.entries()) {
@@ -256,12 +256,26 @@ export function siteShell(brief, { buildOne, words, ruin = false }) {
 /** A watermill's race (0.8.0): from the map's edge to the mill's outer wall (the side nearer the edge), the map's whole height. */
 /** A watermill race's width in squares. */
 export const RACE_W = 2;
+/** 0.15.0: the ground its spillway takes beyond the race: a strip of grass a square wide and the side channel, a square wide too. */
+export const SPILL_W = 2;
 export function raceBox(place) {
-  const mill = place.buildings[0].box, west = mill.x + mill.w / 2 < place.cols / 2;
+  const mill = place.buildings[0].box, left = mill.x, right = place.cols - mill.x - mill.w;
+  /* the side nearer the map's edge, or for a mill standing alone the side with the more ground (0.15.0: `arrange` left it for the water) */
+  const west = place.buildings.length > 1 ? left < right : left > right;
   /* two squares wide against the mill's outer wall (test build 3: a race 3.7 squares wide to the map's edge came back from Google as a thin
      stream with grass where the model had water, so the slow ground and the picture disagreed) */
   const x0 = west ? mill.x - RACE_W : mill.x + mill.w, x1 = x0 + RACE_W;
   return { x: r3(x0), y: 0, w: r3(x1 - x0), h: place.rows, west };
+}
+/** A watermill's spillway (0.15.0; the owner's answer of 2026-12-22: "yes" to a side channel that takes the extra water round the wheel): on whole
+    squares, so the slow ground is what the picture shows. From the top: the channel's mouth out of the race, a square clear, the race's own sluice
+    (`gate`: the line it stands on, two squares above the wheel's), the wheel, and the channel's way back in, a square below the wheel where the
+    footbridge leaves the room for it. `runs`: the channel's two lengths, parted by the plank (`plank`) that leads over to the strip between it and
+    the race, where the sluice is worked from; `legs`: the mouth and the way back, each across that strip. Pure. */
+export function spillBox(R, wheel, bridgeY) {
+  const top = Math.floor(wheel.y), foot = Math.ceil(wheel.y + wheel.h), gate = Math.max(3, top - 2), mouth = gate - 2, back = foot + 2.5 <= bridgeY ? foot + 1 : foot;
+  const strip = R.west ? R.x - 1 : R.x + R.w, x = R.west ? R.x - SPILL_W : R.x + R.w + 1;
+  return { gate, plank: { x, y: gate, w: 1, h: 1 }, runs: [{ x, y: mouth, w: 1, h: gate - mouth }, { x, y: gate + 1, w: 1, h: back - gate }], legs: [mouth, back].map(y => ({ x: strip, y, w: 1, h: 1 })) };
 }
 
 /* ---------- the yard of a site ---------- */
@@ -323,7 +337,7 @@ export function dressSite(place, land = null) {
     if (!bd.main) continue;   /* the main building is a house of a kind brief.mjs knows */
     const own = { ...g, rooms: g.rooms.filter(r => r.bld === bd.id), openings: g.openings.filter(o => o.bld === bd.id) };
     const kind = place.brief.kind === "farm" || i > 0 ? "house" : place.brief.kind;
-    const { pieces, lights, ground, season } = yardPieces(place, own, { ...brief, kind }, land, { avoid: [...boxes.filter(b => b.bld !== bd.id), ...(place.race ? [{ x: place.race.x, y: 0, w: place.race.w, h: place.rows }] : []), ...outsideDoors(place).filter(d => d.o.bld !== bd.id).map(d => ({ x: d.sq[0], y: d.sq[1], w: 1, h: 1 }))], corners: i === 0 });   /* and the squares before the other buildings' doors (review 0.8.0 R-14), and a watermill's race */
+    const { pieces, lights, ground, season } = yardPieces(place, own, { ...brief, kind }, land, { avoid: [...boxes.filter(b => b.bld !== bd.id), ...(place.race ? [{ x: place.race.x - (place.race.west ? SPILL_W : 0), y: 0, w: place.race.w + SPILL_W, h: place.rows }] : []), ...outsideDoors(place).filter(d => d.o.bld !== bd.id).map(d => ({ x: d.sq[0], y: d.sq[1], w: 1, h: 1 }))], corners: i === 0 });   /* and the squares before the other buildings' doors (review 0.8.0 R-14), and a watermill's race */
     /* review 0.8.0 R-4: the house's fence runs along its own front only (not across the barn's), and a yard piece that would lie across a
        building's frame edge (where the join cuts) is left out */
     const F = b => ({ x: b.x - SITE_MARGIN, y: b.y - SITE_MARGIN, w: b.w + 2 * SITE_MARGIN, h: b.h + 2 * SITE_MARGIN }), Fs = boxes.map(F), mine = F(bd.box);
@@ -389,7 +403,7 @@ function wellAndPrivy(place, g, kept, boxes) {
   const otherDoors = outsideDoors(place).filter(d => d.o.bld !== (home ? home.id : back?.o.bld ?? place.buildings[0].id));   /* a mill's: the miller's house is its own */
   const veg = g.pieces.filter(p => p.kind === "garden");
   /* Fable review 5: never right under a window (a bedroom's, the vestry's), nor by the sluice or the wheel upstream of the mill */
-  const wins = g.openings.filter(o => o.kind === "window").map(o => [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2]), water = g.pieces.filter(p => /sluice|waterwheel|millrace/.test(p.id ?? ""));
+  const wins = g.openings.filter(o => o.kind === "window").map(o => [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2]), water = g.pieces.filter(p => /sluice|waterwheel|millrace|spill/.test(p.id ?? ""));
   const clearOf = sp => wins.every(([wx, wy]) => Math.hypot(sp.x + 0.6 - wx, sp.y + 0.6 - wy) >= 3) && water.every(w => !overlap({ x: sp.x, y: sp.y, w: 1.2, h: 1.2 }, w, 2)) && otherDoors.every(d => Math.hypot(sp.x + 0.6 - d.sq[0] - 0.5, sp.y + 0.6 - d.sq[1] - 0.5) >= 3) && veg.every(v => !overlap({ x: sp.x, y: sp.y, w: 1.2, h: 1.2 }, v, 3))   /* 0.8.2 (0.8.0 look: a farm privy a square off the kitchen garden): three squares */;
   const pw0 = place.brief?.size !== "small" && (place.brief?.kind === "inn" || place.brief?.kind === "manor") ? 1.8 : 1.2;   /* a two-seat privy is wider */
   const far = s => !well || Math.hypot(s.x + pw0 / 2 - (well.x + 0.7), s.y + 0.6 - (well.y + 0.7)) >= 6;
@@ -543,10 +557,16 @@ function millYard(place, g, kept, boxes) {
       if (axle.w > 0.3) g.pieces = g.pieces.filter(p => !(p.bld === axle.bld && /-fill-\d+$/.test(p.id) && overlap(p, axle, -0.02)));
       if (axle.w > 0.3 && !g.pieces.some(p => p !== gear && p.bld === axle.bld && !kindOf(p).flat && overlap(p, axle, -0.02))) g.pieces.push({ ...axle, x: r3(axle.x), w: r3(axle.w) });
     }
+    /* 0.15.0: the spillway round the wheel, its small gate across its mouth, and the plank over it */
+    const S = spillBox(R, wheel, bridgeY), wet = "#3d6f86"; if (place.race) place.race.spill = { runs: S.runs, legs: S.legs };
+    S.runs.forEach((q, i) => g.pieces.push({ id: `yard-spillway${i ? "-2" : ""}`, kind: "spillway", label: worn("a narrow stone-lined side channel one square wide, the mill's spillway, taking the spare water round the wheel", "a silted side channel one square wide, the mill's old spillway, weedy mud and standing water"), ...q, z: 0.3, color: wet, open: i ? "n" : "s" }));
+    S.legs.forEach((q, i) => g.pieces.push({ id: `yard-spillway-${i ? "back" : "mouth"}`, kind: "spillway", part: "yard-spillway", label: i ? "the side channel's way back into the race below the wheel" : "the side channel's mouth out of the race above the wheel", x: r3(q.x - 0.18), y: q.y, w: 1.36, h: 1, z: 0.36, color: wet, open: "we" }));
+    g.pieces.push({ id: "yard-spill-gate", kind: "sluice", label: worn("a small wooden gate across the mouth of the side channel, shut but for a trickle", "a small rotten gate hanging in the mouth of the side channel"), x: r3(S.legs[0].x + 0.25), y: r3(S.legs[0].y - 0.3), w: 0.5, h: 1.6, z: 3, color: "#6e4a2c" });
+    g.pieces.push({ id: "yard-spill-plank", kind: "footbridge", label: worn("a short plank over the side channel, the miller's way to the gates", "a short rotting plank over the side channel"), x: r3(S.plank.x - 0.25), y: S.plank.y, w: 1.5, h: 1, z: 0.8, color: "#7a5636" });
     /* the sluice gate across the race upstream of the mill (it stands in the race, so it is set there, not fitted round it) */
-    g.pieces.push({ id: "yard-sluice", kind: "sluice", label: worn("a wooden sluice gate across the race above the mill, its paddle raised", "a broken sluice gate across the race, its paddle jammed"), x: r3(R.x - 0.2), y: r3(Math.max(1, mill.y - 2.5)), w: r3(R.w + 0.4), h: 0.4, z: 3, color: "#6e4a2c" });
+    g.pieces.push({ id: "yard-sluice", kind: "sluice", label: worn("a wooden sluice gate across the race above the mill, its paddle raised", "a broken sluice gate across the race, its paddle jammed"), x: r3(R.x + (west ? -0.2 : 0.12)), y: r3(S.gate - 0.2), w: r3(R.w + 0.08), h: 0.4, z: 3, color: "#6e4a2c" });
     /* reeds on the race's outer bank, top, middle and bottom */
-    for (const [i, y] of [[1, 0.6], [2, rows - 1.6], [3, rows / 2 + 3]]) put({ id: `yard-reeds-${i}`, kind: "shrub", label: worn("a clump of reeds on the millrace's bank", "a tangle of dead reeds on the millrace's bank"), w: 1, h: 1, z: 2, color: "#5d6e3a" }, grid(1, 1, west ? R.x - 0.6 : R.x + R.w + 0.6, y, 1));
+    for (const [i, y] of [[1, 0.6], [2, rows - 1.6], [3, rows / 2 + 3]]) put({ id: `yard-reeds-${i}`, kind: "shrub", label: worn("a clump of reeds on the millrace's bank", "a tangle of dead reeds on the millrace's bank"), w: 1, h: 1, z: 2, color: "#5d6e3a" }, grid(1, 1, west ? R.x - (i === 3 ? SPILL_W : 0) - 0.6 : R.x + R.w + (i === 3 ? SPILL_W : 0) + 0.6, y, 1));
     /* no path crosses the race: it lies between the mill and the map's edge, with nothing beyond it (`sitePaths` keeps out of it) */
   }
   const door = mill.y + mill.h + 1.4;

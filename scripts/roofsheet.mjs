@@ -70,6 +70,9 @@ export function roofShape(r, floor) {
   const high = r.form === "leanto" ? r.high ?? ["n", "s", "w", "e"].find(sd => [0.3, 0.7].some(f => { const [x, y] = { n: [r.x + r.w * f, r.y - 0.5], s: [r.x + r.w * f, r.y + r.h + 0.5], w: [r.x - 0.5, r.y + r.h * f], e: [r.x + r.w + 0.5, r.y + r.h * f] }[sd]; return on(x, y); })) ?? null : null;
   return { form: r.form === "leanto" && !high ? "gable" : r.form ?? "gable", high, along: high ? high === "n" || high === "s" : r.ridge && r.form !== "hip" ? r.ridge !== "y" : r.w >= r.h };   /* (a hip's ridge always lies along its longer side) */
 }
+/** The chimney stacks that stand on the lower roofs a floor looks down on (0.15.0, surroundings.mjs `stampRoofs` writes them on each roof), as the
+    pieces the photograph draws, the words count and the checks know; none on a place from before. Pure. */
+export const roofStacks = floor => (floor?.roofs ?? []).flatMap(r => (r.stacks ?? []).map(s => ({ ...s, kind: "chimney", roofStack: true, over: r.label })));
 /** A pitched roof's form in the picture's own terms, "" for a flat one. Pure. */
 export function roofWords(r, floor) {
   const { form, high, along } = roofShape(r, floor), way = along ? "left to right" : "top to bottom";

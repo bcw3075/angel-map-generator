@@ -27,7 +27,7 @@ const HALL_W = { humble: 6, comfortable: 7, grand: 9 };
 const SEALED = { small: 1, medium: 1, large: 2 };
 /* the tomb house: humble and comfortable a small stone tomb house, grand a chapel; its inside size */
 /* 0.7.1: the chapel's nave runs east and west, from its door to its altar (was 8 by 10, its door in a long wall) */
-const HOUSE = { humble: { w: 5, h: 5 }, comfortable: { w: 6, h: 6 }, grand: { w: 10, h: 8 } };
+const HOUSE = { humble: { w: 5, h: 5 }, comfortable: { w: 6, h: 6 }, grand: { w: 12, h: 6 } };   /* 0.15.0: six wide, what one roof spans, and longer (was 10 by 8) */
 const ROCK = 2;   /* squares of solid rock round a crypt alone */
 const ENTRY = 4;  /* 0.7.1: the stairway: the flight (FLIGHT, 3) and the landing at its foot */
 export const COLD_LIGHT = "#5fe0c8";   /* a defiled crypt's light: cold green-blue */
@@ -61,19 +61,19 @@ export function wayDown(brief, rand, { maxFx = 99 } = {}) {
   }
   /* back steps put the crypt's start at the chapel's east end: where the crypt is too long for that (past the 30 squares a painting holds),
      the side aisle */
-  const back = W - 3 <= maxFx && (brief.condition === "defiled" || (brief.condition !== "tended" && rand() < 0.5)), north = rand() < 0.5, door = [3, 4];
+  const back = W - 3 <= maxFx && (brief.condition === "defiled" || (brief.condition !== "tended" && rand() < 0.5)), north = rand() < 0.5, door = [2, 3];
   const altar = (x, y, h) => ({ id: "chapel-altar", kind: "altar", label: "the chapel's stone altar", x, y, w: 0.9, h, z: 3.2, color: "#8f8a80", face: "w", surface: "candles, a holy book and a silver bowl" });
   let pews = 0;
-  const pew = (x, y) => ({ id: `pew-${++pews}`, kind: "pew", label: "a wooden pew", x, y, w: 0.7, h: 2.4, z: 2.5, color: "#6e4a2c", face: "e" });
+  const pew = (x, y) => ({ id: `pew-${++pews}`, kind: "pew", label: "a wooden pew", x, y, w: 0.7, h: 1.7, z: 2.5, color: "#6e4a2c", face: "e" });
   if (back) {
     /* behind the altar: the steps against the east wall, the altar standing free in front of their head, two squares long so the ways
        round it stay clear; the pews in two blocks either side of the aisle from the door */
-    return { W, D, wide, way: "back", fx: W - 3, fy: 3, door, place: [altar(5.1, 3, 2), ...[1.5, 3.2].flatMap(x => [pew(x, 0.3), pew(x, 5.3)])] };
+    return { W, D, wide, way: "back", fx: W - 3, fy: 2, door, place: [altar(W - 4.95, 2, 2), ...[3.1, 4.6].flatMap(x => [pew(x, 0.25), pew(x, 4.05)])] };
   }
   /* down the side aisle: the steps along the north (or south) wall from the fourth square, the altar against the east wall facing the door,
-     the pews in one block on the far side of the aisle */
-  const fy = north ? 0 : D - 2, py = north ? 5.3 : 0.3;
-  return { W, D, wide, way: north ? "side-north" : "side-south", fx: 4, fy, door, place: [altar(W - 1.05, 2.8, 2.4), ...[1.5, 3.2, 4.9, 6.6].map(x => pew(x, py))] };
+     the pews on the far side of the aisle, two rows, a way through and two more */
+  const fy = north ? 0 : D - 2, py = north ? 4.05 : 0.25;
+  return { W, D, wide, way: north ? "side-north" : "side-south", fx: 4, fy, door, place: [altar(W - 1.05, 1.8, 2.4), ...[3.1, 4.6, 7.1, 8.6].map(x => pew(x, py))] };
 }
 
 /** A crypt from a normal brief (`kind` "crypt"; brief.mjs `normalBrief` fills `entrance` and keeps `condition` to a crypt's state): a shell

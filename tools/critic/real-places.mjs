@@ -125,7 +125,8 @@ const FIRES = ["hearth", "forge", "oven"];
 export function fireShows(place) {
   const out = [], noRoof = new Set();
   for (const f of place.floors) for (const q of f.pieces.filter(q => FIRES.includes(q.kind) && !q.id?.startsWith("yard-"))) { const r = f.rooms.find(r => inside(r) && holds(r, q)); if (!r) continue; const keys = keysOf(place, classOf(place, f, r)), [x, y] = mid(q);
-    const own = [q, ...f.pieces.filter(c => c.kind === "chimney" && boxGap(c, q) < 0.3)];   /* its breast may stand on the wall's outer face, beside it */
+    /* its breast may stand on the wall's outer face, beside it: past the whole thickness of a keep's wall */
+    const own = [q, ...f.pieces.filter(c => c.kind === "chimney" && boxGap(c, q) < (place.keep ? 2.2 : 0.3))];
     for (const g of place.floors.filter(g => (g.elev ?? 0) > (f.elev ?? 0) && g.rooms.some(s => s.bld === r.bld && x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h)))
       if (!g.pieces.some(c => (c.kind === "chimney" || FIRES.includes(c.kind)) && own.some(o => overlap(c, o) > 0.05))) out.push({ value: 0, keys, said: `${q.label ?? q.id} (${f.id}) has no stack over it on ${g.id}` });
     const stacks = roofsOf(place, r.bld); if (!stacks) noRoof.add(r.bld ?? ""); else if (!stacks.some(s => (s.stacks ?? []).some(c => own.some(o => overlap(c, o) > 0.05)))) out.push({ value: 0, keys, said: `${q.label ?? q.id} (${f.id}) has no stack or vent on its roof` }); }
@@ -197,7 +198,17 @@ export function farmSet(place) {
   if (!have.length || have.some(b => !b.is)) return [{ value: 0, missing: true, keys: [], said: "its farm buildings don't say which of the table's they are" }];
   const a = want.map(x => x.is).sort(), b = have.map(x => x.is).sort(); return a.join() === b.join() ? [] : [{ value: b.length, keys: [], said: `its farm buildings are ${b.join(", ")}, the table's ${a.join(", ")}` }];
 }
-export const spillway = place => { const g = place.floors.flatMap(f => f.pieces); return g.some(q => q.kind === "race") && !g.some(q => q.kind === "spillway") ? [{ value: 0, keys: [], said: "the race has no spillway round the wheel" }] : []; };
+/** A race has a side channel round the wheel: it leaves the race above the wheel and comes back below it, water all the way but for a plank over it, and
+    has a gate of its own at its mouth. */
+export function spillway(place) {
+  const g = place.floors.flatMap(f => f.pieces), race = g.filter(q => q.kind === "race"), wheel = g.find(q => q.kind === "waterwheel"), spill = g.filter(q => q.kind === "spillway"), no = said => [{ value: 0, keys: [], said }];
+  if (!race.length) return []; if (!spill.length) return no("the race has no spillway round the wheel"); if (!wheel) return [];
+  const legs = spill.filter(q => race.some(r => boxGap(q, r) < E)), up = legs.filter(q => q.y + q.h <= wheel.y + E), down = legs.filter(q => q.y >= wheel.y + wheel.h - E);
+  if (!up.length || !down.length) return no(`the spillway doesn't ${up.length ? "come back into the race below" : "leave the race above"} the wheel`);
+  const wet = [up[0]], over = [...spill, ...g.filter(q => q.kind === "footbridge")]; for (let i = 0; i < wet.length; i++) for (const q of over) if (!wet.includes(q) && !race.some(r => boxGap(q, r) < E && q.kind === "footbridge") && boxGap(q, wet[i]) < E) wet.push(q);
+  if (!down.some(q => wet.includes(q))) return no("the spillway is broken off between its mouth and its way back");
+  return up.some(q => g.some(s => s.kind === "sluice" && boxGap(s, q) < E && !race.some(r => boxGap(s, { ...r, x: r.x + 0.3, w: r.w - 0.6 }) < E))) ? [] : no("the spillway has no gate at its mouth");
+}
 
 /* ---------- C52: every path leads somewhere ---------- */
 /** The ends of a yard's paths: [{ cells, dir }], each the last squares of a run up to 3 wide with path behind it and none before it. */
