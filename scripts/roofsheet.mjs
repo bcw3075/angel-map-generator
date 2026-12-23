@@ -30,11 +30,15 @@ export const COVERING = {
   board: ["wide weathered grey-brown boards seen from above, laid side by side and running down the slope from the ridge to the eaves, of uneven widths", "boards"],
   sod: ["old turf laid as a roof, seen from above: short tufted grass and moss, green going to dry yellow, held along its eaves by a kerb of flat stones", "turf inside its stone kerb"],
   reed: ["thick grey-brown reed thatch seen from above, smooth and close, combed down the slope, cut straight along its eaves, with a darker ridge cap", "reed thatch"],
-  earth: ["pale packed earth, smoothed level by hand, with a low raised rim of the same earth all round its edge", "packed earth"]
+  earth: ["pale packed earth, smoothed level by hand, inside a low raised rim of darker mud brick, the round ends of its roof beams showing in a row along its long sides: the top of a building, not a yard or a room", "packed earth"]
 };
 /** The same in a few words, for a roof named among others. */
-export const COVER_SHORT = { shingles: "shingled", slabs: "roofed with grey stone slabs", slate: "roofed with blue-grey slates", thatch: "thatched with straw", tile: "roofed with small red-brown clay tiles",
-  board: "roofed with weathered boards running down the slope", sod: "roofed with old tufted turf inside a stone kerb (a roof, not a lawn)", reed: "thatched with grey-brown reed", earth: "of smooth pale packed earth with a low rim" };
+export const COVER_SHORT = { shingles: "roofed with split wooden shingles, weathered grey-brown", slabs: "roofed with grey stone slabs", slate: "roofed with blue-grey slates", thatch: "thatched with straw", tile: "roofed with small red-brown clay tiles",
+  board: "roofed with weathered boards running down the slope", sod: "roofed with old tufted, yellowing turf inside a stone kerb (a roof, not a lawn)", reed: "thatched with grey-brown reed", earth: "of smooth pale packed earth, the ends of its roof beams showing in a row along its long sides (the top of a building, not a yard)" };
+
+/** What years with nobody there do to each covering, after its words. */
+export const COVER_OLD = { shingles: "mossy, some slipped or gone", slabs: "mossy, a few slipped", slate: "mossy, a few slipped or gone", thatch: "grey and sagging, moss on it, worn thin in patches", tile: "mossy, a few slipped or gone", board: "grey, mossy, a few warped or gone",
+  sod: "grown rank and sagging", reed: "grey and sagging, moss on it, worn thin in patches", earth: "cracked, weeds along its rim" };
 
 /** The roofing material by the castle's means: wooden shingles at every means, today's words (no other material has been asked for). */
 export const MATERIAL = { humble: "shingles", comfortable: "shingles", grand: "shingles" };
@@ -69,8 +73,8 @@ export function roofShape(r, floor) {
 /** A pitched roof's form in the picture's own terms, "" for a flat one. Pure. */
 export function roofWords(r, floor) {
   const { form, high, along } = roofShape(r, floor), way = along ? "left to right" : "top to bottom";
-  if (form === "flat") return r.flat ? "" : "a flat roof with a low rim round it";
-  if (form === "leanto") return `a lean-to roof, high against the wall along its ${{ n: "top", s: "bottom", w: "left", e: "right" }[high]} edge and sloping down away from it`;
+  if (form === "flat") return r.flat ? "" : "a flat roof with a low rim of mud brick round it";
+  if (form === "leanto") return `${/^the lean-to roof/.test(r.label ?? "") ? "" : "a lean-to roof, "}high against the wall along its ${{ n: "top", s: "bottom", w: "left", e: "right" }[high]} edge and sloping down away from it`;
   if (form === "hip") return (along ? r.w - r.h : r.h - r.w) < 0.5 ? "a hipped roof, its four slopes meeting at a point" : `a hipped roof, its short ridge running ${way}`;
   return `a gabled roof, its ridge running ${way}`;
 }

@@ -99,7 +99,7 @@ const footprintOf = floor => { const x0 = Math.min(...floor.rooms.map(r => r.x))
 export function upperFootprint(ground) {
   const F = footprintOf(ground), shop = ground.rooms.find(r => r.purpose === "smithy");
   if (!shop) return [{ U: F, roof: null }];
-  const out = [], add = (U, R) => { if (U.w >= 4 && U.h >= 4) out.push({ U, roof: { ...R, form: "leanto", label: R.w === shop.w && R.h === shop.h ? "the smithy's roof" : "the smithy's roof and the lower roof beside it" } }); };
+  const out = [], add = (U, R) => { if (U.w >= 4 && U.h >= 4) out.push({ U, roof: { ...R, form: "leanto", label: R.w === shop.w && R.h === shop.h ? "the smithy's roof" : "the one roof over the smithy and the room beside it" } }); };
   /* beside the workshop (a column the whole depth) and behind or before it (a strip the whole width) */
   if (shop.x > F.x) add({ x: F.x, y: F.y, w: shop.x - F.x, h: F.h }, { x: shop.x, y: F.y, w: F.x + F.w - shop.x, h: F.h });
   if (shop.x + shop.w < F.x + F.w) add({ x: shop.x + shop.w, y: F.y, w: F.x + F.w - shop.x - shop.w, h: F.h }, { x: F.x, y: F.y, w: shop.x + shop.w - F.x, h: F.h });

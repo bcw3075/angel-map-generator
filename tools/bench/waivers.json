@@ -100,5 +100,29 @@
     "prompt": "85b5a8c9977deaaa",
     "reason": "0.10.0: its hay is said and drawn as a loose heap, no longer a stack of bales (the drafts painted bales as stone blocks); rerun this case's benchmark when the paid painter is next measured.",
     "date": "2026-12-22"
+  },
+  {
+    "case": "smithy-ground",
+    "prompt": "7d04343678bb6436",
+    "reason": "0.14.0: walls, windows and roofs are said by what they are of (materials by country and means, shutters, small panes or glass); shown free as photographs first, the draft painter next; rerun this case's benchmark when the paid painter is next measured.",
+    "date": "2026-12-23"
+  },
+  {
+    "case": "house-upper",
+    "prompt": "76e9da831a1645e6",
+    "reason": "0.14.0: walls, windows and roofs are said by what they are of (materials by country and means, shutters, small panes or glass); shown free as photographs first, the draft painter next; rerun this case's benchmark when the paid painter is next measured.",
+    "date": "2026-12-23"
+  },
+  {
+    "case": "fort-stable",
+    "prompt": "1bf9bcf55e16140d",
+    "reason": "0.14.0: walls, windows and roofs are said by what they are of (materials by country and means, shutters, small panes or glass); shown free as photographs first, the draft painter next; rerun this case's benchmark when the paid painter is next measured.",
+    "date": "2026-12-23"
+  },
+  {
+    "case": "inn-roof",
+    "prompt": "5be6c4fc07601d2e",
+    "reason": "0.14.0: walls, windows and roofs are said by what they are of (materials by country and means, shutters, small panes or glass); shown free as photographs first, the draft painter next; rerun this case's benchmark when the paid painter is next measured.",
+    "date": "2026-12-23"
   }
 ]

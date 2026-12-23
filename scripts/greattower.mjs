@@ -123,7 +123,7 @@ export function greatTowerShell(brief, { words }) {
         if (ruin && d === "s") continue;   /* (the breach took that wall) */
         if (kind === "seat") { const id = `seat-${d}-${p}`, ns = d !== "w", q = both(d, p);
           room(id, "embrasure", q, `the window seat off ${what}`); face("gap", ...inner, BACK[d], { label: "the open side of the window seat's recess" });
-          face("window", ...outer, d, { label: brief.means === "humble" ? "a small leaded window with wooden shutters at the end of the window seat" : brief.means === "grand" ? "a glazed window with leaded panes at the end of the window seat" : "a half-glazed window with shutters at the end of the window seat" });
+          face("window", ...outer, d, { label: brief.means === "humble" ? "a small leaded window at the end of the window seat" : brief.means === "grand" ? "a tall glazed window at the end of the window seat" : "a window of small leaded panes at the end of the window seat" });
           for (const k of [0, 1]) pieces.push({ id: `tower-${id}-${k + 1}`, kind: "windowseat", label: brief.means === "humble" ? "a plain stone bench along the side of the window recess" : "a stone window seat with a cushion along the side of the recess", ...TR(ns ? q[0] + (k ? 0.68 : 0.04) : q[0] + 0.15, ns ? q[1] + 0.15 : q[1] + (k ? 0.68 : 0.04), ns ? 0.28 : 1.7, ns ? 1.7 : 0.28), z: 1.5, color: STONE, keep: true });
           continue; }
         room(`recess-${d}-${p}`, "embrasure", [...inner, 1, 1], `the splayed recess of a ${kind === "slit" ? "narrow slit" : "small window"} off ${what}`); face("gap", ...inner, BACK[d], { label: "the open side of the window's recess" });

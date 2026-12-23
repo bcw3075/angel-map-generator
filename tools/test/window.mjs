@@ -12,11 +12,12 @@ let n = 0; const fails = [];
 const t = (name, f) => { try { f(); n++; } catch (e) { fails.push(name); console.log(`FAIL ${name}\n  ${String(e.message).split("\n").slice(0, 8).join("\n  ")}`); } };
 const HELD = { kind: "house", size: "medium", means: "humble", condition: "kept", entrance: "house", seed: 1, upper: 0, cellar: false, stand: "none", power: "water", faith: "", gate: "shut", settlement: "", road: false, painter: "paid", onepicture: false, fresh: false, words: "" };
 const form = (w, ctx) => formFor({ ...HELD, ...w }, { price: 0.034, ...ctx }), shown = F => Object.keys(F.show).filter(k => F.show[k]).sort();
-const EVERY = ["size", "means", "condition", "floors", "settlement", "road", "stand", "seed"];
+const EVERY = ["country", "size", "means", "condition", "floors", "settlement", "road", "stand", "seed"];
 
 t("wn-1 only the questions that fit the kind are asked: way in, power, faith, gate and the one picture where they mean something, and nothing but the layout number for a fixed test building", () => {
   const extra = { crypt: ["entrance"], mill: ["power"], temple: ["faith"], castle: ["faith", "gate"] };
-  for (const k of Object.keys(BUILDINGS)) assert.deepEqual(shown(form({ kind: k, painter: "practice" })), [...EVERY, ...(extra[k] ?? [])].sort(), k);
+  for (const k of Object.keys(BUILDINGS)) assert.deepEqual(shown(form({ kind: k, painter: "practice" })), [...EVERY, ...(extra[k] ?? [])].filter(q => q !== "country" || !["castle", "keep"].includes(k)).sort(), k);
+  assert.ok(!form({ kind: "crypt", entrance: "none" }).show.country, "a crypt with nothing above ground has no walls to choose");
   assert.ok(form({ kind: "castle", size: "small" }).show.onepicture); assert.ok(!form({ kind: "castle", size: "small", painter: "none" }).show.onepicture); assert.ok(!form({ kind: "castle", onepicture: true }).values.onepicture);
   assert.equal(form({ kind: "castle" }).labels.faith, "Chapel's faith"); assert.equal(form({ kind: "temple" }).labels.faith, "Faith");
   for (const k of ["smithy", "house", "shop"]) assert.deepEqual(shown(form({ kind: `fixed:${k}`, painter: "none", stand: "click" })), ["seed"]);

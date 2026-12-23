@@ -10,9 +10,10 @@
 import { YARD } from "./brief.mjs";
 import { kindOf } from "./catalog.mjs";
 import { SEASON_WORDS } from "./yard.mjs";
+import { agedRoofs, raceBelow } from "./place.mjs";
 import { SITE_MARGIN } from "./site.mjs";
 import { STONY_WALLS } from "./surroundings.mjs";
-import { sheetOfPlace, roofShape, roofWords, coveringOf, COVERING } from "./roofsheet.mjs";
+import { sheetOfPlace, roofShape, roofWords, coveringOf, COVERING, COVER_OLD } from "./roofsheet.mjs";
 import { groundSetting, kindShort, conditionOf, meansOf } from "./lived.mjs";
 
 /** The share of the map a building's frame may cover and still be painted whole in one ask. */
@@ -358,6 +359,11 @@ function clip(R, r) {
   return x1 > x0 && y1 > y0 ? { ...r, x: x0 - R.x, y: y0 - R.y, w: x1 - x0, h: y1 - y0 } : null;
 }
 
+/** A watermill's race through the frame, its wheel moved with it, or null when none of it is inside. */
+function raceIn(R, race) {
+  const c = clip(R, race), { wheel: q, ...rest } = c ?? {}; if (!c) return null;
+  return q && inside(R, q.x + q.w / 2, q.y + q.h / 2) ? { ...rest, wheel: { ...q, x: q.x - R.x, y: q.y - R.y } } : rest;
+}
 /** The place and floor seen through the frame `R`: a place of its own, `R.w` by `R.h` squares, with only this floor, everything moved by
     (-R.x, -R.y), and only the pieces and lights whose middle is inside. Every check, prompt and photograph works on it unchanged. */
 export function framed(place, floor, R) {
@@ -398,7 +404,7 @@ export function framed(place, floor, R) {
   const words = B ? { kind: B.kind, site: null, buildings: [B] } : {};
   /* (a keep's upper levels are seen over its yard: the ground goes with the view, in the map's own squares) */
   if (place.keep && f.outside === "below") words.keepGround = JSON.parse(JSON.stringify(place.keepGround ?? place.floors[0]));
-  return { place: { ...JSON.parse(JSON.stringify({ ...place, floors: [] })), cols: R.w, rows: R.h, floors: [f], yard, stairs, ...words }, floor: f };
+  return { place: { ...JSON.parse(JSON.stringify({ ...place, floors: [] })), cols: R.w, rows: R.h, floors: [f], yard, stairs, ...(place.race ? { race: raceIn(R, place.race) } : {}), ...words }, floor: f };
 }
 
 /** A wall segment clipped to the frame and moved into its squares, or null when none of it is inside (castles part 3). */
@@ -437,7 +443,7 @@ function sharedView(place, floor, R) {
   const yard = { ground: place.yard?.ground ?? "grass", paths: [], ...(place.yard?.groundWords ? { groundWords: place.yard.groundWords } : {}), ...(place.yard?.season ? { season: place.yard.season } : {}) };
   const view = { schema: place.schema, site: place.site, castle: { T: place.castle.T, stone: place.castle.stone, leanTo: place.castle.leanTo }, id: `walltower-${R.set}`, name: B.kind, kind: B.kind,
     condition: place.condition, lived: place.lived, cols: R.w, rows: R.h, brief: { kind: "castle", means: place.brief?.means, condition: place.brief?.condition },
-    buildings: [{ ...B, box: mv(B.box) }], stairs: (place.stairs ?? []).filter(own).map(mv), yard, floors: [f] };
+    buildings: [{ ...B, box: mv(B.box), roofRecords: undefined }], stairs: (place.stairs ?? []).filter(own).map(mv), yard, floors: [f] };
   return { place: JSON.parse(JSON.stringify(view)), floor: view.floors[0] };
 }
 
@@ -519,12 +525,12 @@ export function surroundPrompt(place, floor) {
     const stacks = floor.pieces.filter(p => p.kind === "chimney" && p.roofStack), cover = roofs.length ? coveringOf(floor.roofs[0]) : "shingles";   /* (a frame's roofs are one building's) */
     return [
       "Repaint this top-down render as a finished, realistic painted fantasy battle map, seen straight from above with no perspective and no tilt.",
-      `It is the open air outside an upper floor, looking straight down a storey or two onto the yard: ${place.yard?.groundWords ?? "grass"} ${K?.left ? "grown rank, with no paths," : "and dirt paths exactly where the render shows them,"} a little darker and softer than ground close by${roofs.length ? `, and ${roofs.join("; ")}` : ""}.`,
+      `It is the open air outside an upper floor, looking straight down a storey or two onto the yard: ${place.yard?.groundWords ?? "grass"} ${K?.left ? "grown rank, with no paths," : "and dirt paths exactly where the render shows them,"} a little darker and softer than ground close by${raceBelow(place)}${roofs.length ? `, and ${roofs.join("; ")}` : ""}.`,
       /* 0.8.0 live: the inn's stable roof and the miller's house roof came out as lawn: the roof is named as the main thing, filling its outline */
       /* 0.8.2: a roof's chimney, counted, where the render shows its stack */
       ...(stacks.length ? [`Chimneys: exactly ${["one", "two", "three", "four"][stacks.length - 1] ?? stacks.length}: ${stacks.map(p => `${p.label.replace(/^the /, "the top of the ")}, rising through the roof exactly where the render shows a stone stack, with its capped top and a little soot`).join("; ")}. No other chimney or stack anywhere.`] : []),
       /* 0.9.0 (Fable review 22, C3-1: the stable's shaded slope came out as turf): both slopes said as shingles */
-      ...(roofs.length ? [`${roofs.length > 1 ? "Each roof" : "The roof"} is of ${COVERING[cover][0]}, keeps the form named and shown in the render, and fills exactly the shape the render shows, edge to edge: ${cover === "earth" ? `it is ${COVERING[cover][1]} all over, level from rim to rim` : `every slope, the sunlit and the shaded, darker ones, is ${COVERING[cover][1]} from its top to its eaves`}, and it is never ${cover === "sod" ? "a lawn or open ground: its straight eaves, its ridge and its two slopes stand clear of the grass below" : "grass, ground, a garden or a floor"}, and no bigger or smaller than the render shows.`] : []),
+      ...(roofs.length ? [`${roofs.length > 1 ? "Each roof" : "The roof"} is of ${COVERING[cover][0]}, keeps the form named and shown in the render, and fills exactly the shape the render shows, edge to edge: ${cover === "earth" ? `it is ${COVERING[cover][1]} all over, level from rim to rim` : `every slope, the sunlit and the shaded, darker ones, is ${COVERING[cover][1]} from its top to its eaves`}, and it is never ${cover === "sod" ? "a lawn or open ground: its straight eaves, its ridge and its two slopes stand clear of the grass below" : "grass, ground, a garden or a floor"}, and no bigger or smaller than the render shows.${agedRoofs(place) ? ` Nobody has kept it up for years: ${COVER_OLD[cover]}.` : ""}`] : []),
       K ? K.above : `There is NO other building anywhere in this picture: no walls, no floor, no rooms and no furniture${stacks.length ? "" : " and no chimney"}. Paint nothing${roofs.length ? " else" : ""} where the render shows plain ground.`,
       "Light: soft, even daylight from straight above.",
       "Style: rich painted textures; edges are made by colour and shadow, as in a gouache or oil painting, with no drawn lines and no black ink outlines. No grid lines, no text, no labels, no border, no frame."
@@ -540,7 +546,7 @@ export function surroundPrompt(place, floor) {
     ...(place.castle && floor.rooms.some(r => r.zone === "wall") ? [
       `And the fort's curtain wall round the ward, ${place.castle.stone}, seen from straight above as its top: level flagstones with a crenellated parapet along its outer edge, filling exactly the grey band the render shows, never wider or narrower, with no steps on it; the gate passage through it where the render shows the gap, its floor worn flagstones (the game draws the gate's leaves: paint no gate or door); and the flight of stone steps against the wall's inner face, on its solid stone base, exactly where the render shows them.`,
       `Inside the wall the ward is ${place.lived === false ? "rank grass and weeds over old trodden earth" : "trampled bare earth and worn, patchy grass"}, with no shrubs, bushes or trees. There is NO other building in this picture: where the render shows plain ground, inside or outside the wall, paint plain ground: no other walls, no roof, no floor, no shed, no fence and no foundations.`] : K ? [K.ground] : [
-    "There is NO building anywhere in this picture: no walls, no floor, no roof, no ruins, no foundations, no fence and no stones in a line. Where the render shows plain grass, paint plain grass, with only small natural changes: a few wildflowers, a worn patch, a stone or two."]),
+    "There is NO building anywhere in this picture: no walls, no floor, no roof, no ruins, no foundations, no fence and no stones in a line. Where the render shows plain grass, paint plain grass, with only small natural changes: a few wildflowers, a worn patch, a stone or two.".replace(/plain grass/g, place.yard?.ground === "dry" ? "plain dry earth" : "plain grass").replace("a few wildflowers", place.yard?.ground === "dry" ? "a dry tuft" : "a few wildflowers")]),
     groundSetting(place),   /* 0.9.2: the setting script (lived.mjs), as every floor's prompt says it */
     "Light: soft, even daylight from straight above.",
     "Style: rich painted textures; edges are made by colour and shadow, as in a gouache or oil painting, with no drawn lines and no black ink outlines. No grid lines, no text, no labels, no border, no frame."

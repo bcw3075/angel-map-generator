@@ -197,7 +197,7 @@ export function wallsInAFight(floor) {
   if (slits.length) out.slits = slits;
   /* 0.14.0: what is in each window, and what that means to an arrow or a spell. The module's own reading, for the GM (docs/features/fight.md):
      the walls Foundry gets are the same for every kind */
-  if (!floor.ruin) { const n = {}; for (const o of floor.openings ?? []) if (o.kind === "window" && WINDOWS[o.glazing]) n[o.glazing] = (n[o.glazing] ?? 0) + 1;
+  if (!floor.ruin) { const n = {}; for (const o of floor.openings ?? []) if (o.kind === "window" && !o.inner && WINDOWS[o.glazing]) n[o.glazing] = (n[o.glazing] ?? 0) + 1;
     const list = Object.entries(n).map(([glazing, count]) => ({ glazing, count, ...WINDOWS[glazing] })); if (list.length) out.windows = list; }
   return out;
 }

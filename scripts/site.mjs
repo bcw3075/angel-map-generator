@@ -527,7 +527,7 @@ function millYard(place, g, kept, boxes) {
     const gear = g.pieces.find(p => p.bld === place.buildings[0].id && p.kind === "gear"), gy = gear ? gear.y + gear.h / 2 : mill.y + mill.h / 2;
     const wy = Math.max(mill.y + 0.5, Math.min(mill.y + mill.h - 3.5, gy - 1.5));
     const wheel = { id: "yard-waterwheel", kind: "waterwheel", label: worn("the great wooden water wheel, turning in the race, its axle running into the mill", "the mill's water wheel, broken paddles, still"), x: r3(west ? mill.x - 1 : mill.x + mill.w), y: r3(wy), w: 1, h: 3, z: 12, color: "#6e4a2c" };
-    g.pieces.push(wheel);
+    g.pieces.push(wheel); if (place.race) place.race.wheel = { x: wheel.x, y: wheel.y, w: wheel.w, h: wheel.h, z: wheel.z };   /* (0.14.0: seen from the floors above too) */
     /* no window where the wheel turns against the wall: the wheel would hide it (and a tall piece may not stand at a window) */
     const wx = west ? mill.x : mill.x + mill.w;
     /* the ground floor: no window where the wheel turns against the wall: the wheel would hide it (and a tall piece may not stand at one).

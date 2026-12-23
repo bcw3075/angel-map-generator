@@ -118,10 +118,13 @@ export function entryFacts(e, means) {
 /* ---------- 0.14.0: what it is built of ----------
    The owner (2026-12-22): "I would honestly use whatever materials is most common in the area". The country gives what is at hand, the means
    how well it is used. Dry country is thin: one study picture and no measured plans, so it is never read from a spot. [walls, roof] each. */
+const WALLS_FRAME = "a timber frame filled with pale clay daub";
 export const WALLS = {
-  frame: "a timber frame filled with pale clay daub", footed: "a timber frame on a stone footing", log: "squared logs laid one on another", framestone: "timber frame over a stone lower wall",
+  frame: WALLS_FRAME, footed: "a timber frame filled with pale clay daub, set on low stonework no wider than itself", log: "squared logs laid one on another", framestone: "timber framing over a lower wall of stone, both of one width",
   fieldstone: "rough fieldstone", mortared: "mortared fieldstone", dressed: "dressed stone", mudbrick: "sun-dried mud brick", limewashed: "limewashed mud brick"
 };
+/** The same walls from an upper floor, where the stonework at their foot is out of sight (place.mjs says these there). */
+export const WALLS_ABOVE = { footed: WALLS_FRAME, framestone: WALLS_FRAME };
 /** Which walls read as stone to the painters (the rest as timber): frame.mjs `draftWalls`. */
 export const STONY_WALLS = ["fieldstone", "mortared", "dressed", "mudbrick", "limewashed"];
 export const MATERIALS = {
@@ -150,9 +153,10 @@ export const GLAZING = {
   strong: { humble: same("small"), comfortable: same("small"), grand: ["small", "glass"] }
 };
 /** What is in a window of a class of building: "shutters", "small" or "glass", null where none belongs (under the ground). A strong place's best
-    rooms are its halls and chambers, and the window seats off them; every other class's the one its kind marks `best`. */
-export const glazingOf = (cls, means, room = null) => { const g = (GLAZING[cls] ?? {})[means]; if (!g) return null;
-  return g[room?.best || (cls === "strong" && (["public", "private"].includes(room?.zone) || room?.purpose === "embrasure")) ? 1 : 0]; };
+    rooms are its halls and chambers, and the window seats off them; every other class's the one its kind marks `best`. A room whose fire works
+    all day (a forge, a bakehouse) has shutters whatever the means: it wants the air more than the light. */
+export const glazingOf = (cls, means, room = null) => { const g = (GLAZING[cls] ?? {})[means]; if (!g) return null; if (room?.hotWork) return "shutters";
+  return g[room?.best || (cls === "strong" && (["public", "private"].includes(room?.zone) || (room?.purpose === "embrasure" && !/^the splayed recess/.test(room.label ?? "")))) ? 1 : 0]; };
 
 /* Survey Sheet's terrain codes (its land.mjs T; the read's `grids.terrain`) */
 const TERRAIN = ["fields", "rough", "woods", "old", "damp", "water", "hills", "bad", "crag", "snow"];
@@ -164,6 +168,9 @@ export function countryOfLand(land) {
   for (const t of land?.grids?.terrain ?? []) { const c = COUNTRY_OF[names[t] ?? "rough"] ?? (names[t] === "water" ? null : "farmland"); if (c) mix[c] = (mix[c] ?? 0) + 1; }
   return Object.entries(mix).sort((a, b) => b[1] - a[1])[0]?.[0] ?? COUNTRY_OF[land?.ground?.main] ?? "farmland";
 }
+
+/** The ground of dry country: `tex` and words as yard.mjs `GROUND`'s. */
+export const DRY_GROUND = { ground: "dry", groundWords: "bare, pale, sun-baked earth with small stones and a few thin tufts of dry yellow grass" };
 
 /** The class of a room: its level's own, else its building's, else the place's. */
 export const classOf = (place, floor, room) => floor.cls ?? (room.bld != null ? place.buildings?.find(b => b.id === room.bld)?.cls : undefined) ?? place.cls ?? null;
@@ -187,6 +194,8 @@ export function stampFacts(place, rooms) {
     }
   }
   stampWindows(place); stampRoofs(place);
+  /* dry country's own ground, as its walls and roofs are its own; every other place's ground is a spot's, read from the land, or grass */
+  if (place.brief?.country === "dry" && place.yard && !place.yard.groundWords) place.yard = { ...place.yard, ...DRY_GROUND };
   return place;
 }
 

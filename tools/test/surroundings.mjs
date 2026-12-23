@@ -4,6 +4,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { COUNTRIES, SETTLEMENTS, HOUSEHOLDS, GROWS, HOME, FITS, FAMILY, FARM_BUILDINGS, CLASSES, COVERS, fitsOf, noticesOf, prisonOf, householdOf, farmBuildingsOf, classOf, MATERIALS, WALLS, STONY_WALLS, materialsOf, glazingOf, litRoom, countryOfLand } from "../../scripts/surroundings.mjs";
 import { placeFromBrief, shellFromBrief, normalBrief, BUILDINGS, HIDDEN, WORKS, ROOMS } from "../../scripts/brief.mjs";
+import { paintPrompt, lightStrength } from "../../scripts/place.mjs";
+import { framesOf, framed } from "../../scripts/frame.mjs";
+import { wallsInAFight } from "../../scripts/fight.mjs";
 import { COVERING, COVER_SHORT } from "../../scripts/roofsheet.mjs";
 import { OUTBUILDINGS } from "../../scripts/site.mjs";
 import { KINDS, kindOf } from "../../scripts/catalog.mjs";
@@ -25,8 +28,8 @@ t("sr-1 a brief that says nothing gets each fact's default, by kind; one it says
   const d = normalBrief({ kind: "inn", country: "moon", settlement: "__proto__", road: "off", household: 3 }); assert.deepEqual([d.country, d.settlement, d.road, d.household], ["farmland", "smalltown", false, "small"]);
   assert.deepEqual(normalBrief(c), c, "a filled brief fills to itself");
 });
-t("sr-2 the facts move nothing that is built: a place is the same whatever its five facts say, but for the brief it carries and, since 0.14.0, what its walls and roofs are of", () => {
-  const bare = b => { const p = placeFromBrief(b); delete p.brief; for (const q of [p, ...(p.buildings ?? [])]) { delete q.materials; delete q.roofRecords; } for (const f of p.floors) for (const r of f.roofs ?? []) { delete r.cover; delete r.form; } return JSON.stringify(p); };
+t("sr-2 the facts move nothing that is built: a place is the same whatever its five facts say, but for the brief it carries and, since 0.14.0, what its walls and roofs are of and dry country's ground", () => {
+  const bare = b => { const p = placeFromBrief(b); delete p.brief; if (p.yard?.ground === "dry") { assert.equal(b.country, "dry"); p.yard = { ground: "grass", paths: p.yard.paths, ...p.yard, ground: "grass" }; delete p.yard.groundWords; } for (const q of [p, ...(p.buildings ?? [])]) { delete q.materials; delete q.roofRecords; } for (const f of p.floors) for (const r of f.roofs ?? []) { delete r.cover; delete r.form; } return JSON.stringify(p); };
   for (const [i, kind] of Object.keys(BUILDINGS).entries()) { const b = { kind, size: SIZES[i % 3], means: MEANS[i % 3], seed: 3, upper: 1 }, k = i => Object.keys([COUNTRIES, SETTLEMENTS, HOUSEHOLDS, GROWS][i]);
     assert.equal(bare({ ...b, country: k(0)[(i % 4) + 1], settlement: k(1)[(i + 2) % 5], road: true, household: k(2)[i % 2], grows: k(3)[(i % 3) + 1] }), bare(b), kind); }
 });
@@ -154,6 +157,22 @@ t("sr-20 roof records: one a range on every part above ground, a workshop's lean
   for (const means of MEANS) { const f = build({ kind: "farm", size: "medium", means, country: "dry", upper: 1 }); for (const b of f.buildings) assert.ok(b.roofRecords.length === 1 && b.roofRecords[0].form === "flat" && b.roofRecords[0].cover === "earth", b.id); assert.ok(f.floors.flatMap(q => q.roofs ?? []).every(r => r.cover === "earth" && r.form === "flat")); }
   const k = build({ kind: "keep", size: "small", means: "humble" }); assert.ok(k.buildings.every(b => b.roofRecords?.length)); assert.ok(k.buildings.filter(b => b.id !== "tower" && b.id !== "gate").every(b => b.roofRecords.every(r => r.cover === "thatch")), "a keep's keep their own builder's covers");
   assert.equal(build({ kind: "tower" }).roofRecords[0].form, "open");
+});
+t("sr-21 a room with a working fire has shutters whatever the means; a splayed recess is no window seat; upper floors never speak of stonework at the foot of the walls; dry country has its own ground, in the words too", () => {
+  for (const means of MEANS) { assert.equal(glazingOf("trade", means, { hotWork: true }), "shutters"); assert.equal(glazingOf("strong", means, { purpose: "embrasure", zone: "wall", label: "the splayed recess of a small window off the kitchen" }), "small"); }
+  assert.equal(glazingOf("strong", "grand", { purpose: "embrasure", zone: "wall", label: "the window seat off the hall" }), "glass");
+  const p = build({ kind: "house", means: "comfortable", upper: 1 }), W = p.floors.map(f => paintPrompt(p, f)); assert.match(W[0], /low stonework/); assert.match(W[0], /let no footing, ledge or skirting stick out/); assert.doesNotMatch(W[0], /add no stone footing/); assert.doesNotMatch(W[1], /stonework/); assert.match(W[1], /add no stone footing/);
+  const d = build({ kind: "house", country: "dry", means: "humble" }), w = paintPrompt(d, d.floors[0]); assert.equal(d.yard.ground, "dry"); assert.match(w, /sun-baked earth/); assert.match(w, /ground is bare ground/); assert.doesNotMatch(w, /Outside: grass/);
+});
+t("sr-22 years with nobody there show on roofs and windows, in words; a watermill's race is said from its upper floors, and stands in a frame where the frame shows it", () => {
+  const a = build({ kind: "farm", size: "medium", upper: 1, condition: "abandoned" }), k = build({ kind: "farm", size: "medium", upper: 1 }), up = q => paintPrompt(q, q.floors.find(f => f.id === "upper")); assert.match(up(a), /thatched with straw, grey and sagging/); assert.match(up(a), /hanging crooked and a few gone/); assert.doesNotMatch(up(k), /sagging|crooked/);
+  const m = build({ kind: "mill", power: "water", size: "medium", upper: 1 }), f = m.floors.find(q => q.outside === "below"); assert.match(up(m), /stone-edged millrace/); assert.ok(!/millrace/.test(up(k)));
+  for (const R of framesOf(m, f)) { const v = framed(m, f, R), r = v.place.race; assert.equal(/stone-edged millrace/.test(paintPrompt(v.place, v.floor)), !!r); if (r) assert.ok(r.x >= 0 && r.x + r.w <= R.w + 0.01 && r.h <= R.h + 0.01); }
+});
+t("sr-23 overlapping lights in one room are weaker, one alone keeps its strength; the fight read counts each window once, a thick wall's too, and none in a ruin", () => {
+  const F = lights => ({ rooms: [room(2, 2, 12, 12)], walls: [], openings: [], pieces: [], lights: lights.map(([x, y]) => ({ x, y, bright: 10, dim: 20, kind: "candle" })) }), one = lightStrength(F([[8, 8]]))[0]; assert.ok(lightStrength(F([[8, 8], [8.5, 8]])).every(v => v < one)); assert.equal(lightStrength(F([[3, 3], [13, 13]]))[0], one);
+  const k = build({ kind: "keep", size: "medium", means: "grand" }); for (const f of k.floors) { const n = f.openings.filter(o => o.kind === "window" && !o.slit && !o.inner).length; assert.equal((wallsInAFight(f).windows ?? []).reduce((s, w) => s + w.count, 0), n, f.id); }
+  const r = build({ kind: "house", condition: "crumbling" }); assert.equal(wallsInAFight(r.floors[0]).windows, undefined);
 });
 t("sr-15 C49 to C51: a household short of beds is told, a full one not; a farm's buildings are the table's once they say what they are; a race without a spillway fails", () => {
   const p = build({ kind: "house", upper: 1 }); assert.ok(R.bedsForAll(p).every(h => h.missing), "only who chose its floors is unsaid"); for (const f of p.floors) f.pieces = f.pieces.filter(q => q.kind !== "bed"); assert.match(said(R.bedsForAll(p)), /beds for 0 of a household of 5/);

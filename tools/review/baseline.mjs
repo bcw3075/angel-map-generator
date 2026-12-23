@@ -58,10 +58,11 @@ export const FACTS = { brief: ["country", "settlement", "road", "household", "gr
 /** The fields 0.14.0 added (what walls, roofs and windows are of), and the outbuildings' words it took the material out of, each read by its old name. */
 const FACTS_14 = { part: ["materials", "roofRecords"], opening: ["glazing"], roof: ["cover"] };
 const KIND_WAS = { barn: "timber barn", "big barn": "big timber barn on a stone footing", "great barn": "great stone-footed barn", "big granary": "stone granary", "small stable": "small timber stable", "long stable": "long stone stable", "fine coach house and stable": "stone coach house and stable" };
+const WINDOW_WAS = { "a small leaded window": "a small window with wooden shutters", "a window of small leaded panes": "a half-glazed window with shutters", "a tall glazed window": "a glazed window with leaded panes" };
 /** A copy of a place without those facts. */
 export function stripped(place) {
   const p = JSON.parse(JSON.stringify(place)), off = (o, ks) => { if (o) for (const k of ks) delete o[k]; };
-  off(p, FACTS_14.part); for (const b of p.buildings ?? []) { off(b, FACTS_14.part); b.kind = KIND_WAS[b.kind] ?? b.kind; } for (const f of p.floors) { for (const o of f.openings) { off(o, FACTS_14.opening); if (o.label) o.label = o.label.replace("a small leaded window with wooden shutters", "a small window with wooden shutters"); } for (const q of f.roofs ?? []) off(q, FACTS_14.roof); }
+  off(p, FACTS_14.part); for (const b of p.buildings ?? []) { off(b, FACTS_14.part); b.kind = KIND_WAS[b.kind] ?? b.kind; } for (const f of p.floors) { for (const o of f.openings) { off(o, FACTS_14.opening); if (o.label) o.label = o.label.replace(/^(.*?)( at the end of the window seat)$/, (m, w, e) => (WINDOW_WAS[w] ?? w) + e); } for (const q of f.roofs ?? []) { off(q, FACTS_14.roof); if (q.label === "the one roof over the smithy and the room beside it") q.label = "the smithy's roof and the lower roof beside it"; } } if (p.race) delete p.race.wheel;
   off(p.brief, FACTS.brief); for (const b of p.buildings ?? []) off(b, FACTS.part);
   delete p.cls;   /* a lone building's own class */
   for (const f of p.floors) { off(f, FACTS.level); for (const r of f.rooms) off(r, FACTS.room); for (const q of f.pieces) off(q, FACTS.piece); }
