@@ -33,6 +33,7 @@ The five kinds are offered with their rooms by size (`b.rooms`) and a rule each:
 ## How it works, 0.11.1
 - 0.11.1: the reading knows a castle's gate (`gate`: shut, open or barred, read only for a castle; `GATES`, which the dialog's list uses too), when to pick a castle or a keep and which size, and that both have their own floors; `power` is listed with the choices. The dialog's "Filled in" line says the power, the gate, and "its own floors" for a castle or a keep.
 - 0.11.1: the ask keeps the world's `launch`. One from an earlier launch, or older than the wait, is never read, and the active GM's page closes it as it loads (`clearStaleAsk`; one still young is looked at again once its time is up), so the GM's words don't stay in a setting every page receives.
+- 0.12.0: the reading fills "Its settlement" (`settlement`, "" when the words give no hint: wherever such a building is usual) and "On a busy through road" (`road`); one it can't match is named unread, one left out is no hint.
 
 ## Checks
 - (dc-1) {unit} The prompt names every kind, size, means and condition; an answer fills only values the form has (case ignored), names the rest, and refuses no building, an unknown kind, a fixed test building and a non-object.

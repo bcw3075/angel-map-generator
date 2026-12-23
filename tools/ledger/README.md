@@ -4,14 +4,17 @@ Every review finding is kept, sorted by the kind of mistake it was, and turned i
 
 | File | What it is |
 |---|---|
-| `findings.jsonl` | One line per finding, added at the end only, never rewritten: `id`, `round`, `date`, `source` (fable, owner, critic, live, review: an independent reviewer of one run's diff), `severity`, `kind` (K1 to K9), `said`, `verdict`, `status` (fixed, deferred, declined, accepted, not-a-fault), `build`, and where known `rule`, `reopens`, `fix`, `reason`. A correction is a new line that `reopens` the old one. |
-| `rules.json` | The kinds of mistake (K1 to K9, each a one-line principle for planning a new kind of building) and one entry per rule: what it says, what guards it (`check.by`: `critic` with its check id, `unit` with a test id in `tools/test/unit.mjs`, or `eye`), `level` (fail or warn), `stage` (seen-once, automated, retired), `params` (every threshold and word list), `taught` (the findings behind it). |
+| `findings.jsonl` | One line per finding, added at the end only, never rewritten: `id`, `round`, `date`, `source` (fable, owner, critic, live, review: an independent reviewer of one run's diff), `severity`, `kind` (K1 to K12), `said`, `verdict`, `status` (fixed, deferred, declined, accepted, not-a-fault), `build`, and where known `rule`, `reopens`, `fix`, `reason`. A correction is a new line that `reopens` the old one. |
+| `rules.json` | The kinds of mistake (K1 to K12, each a one-line principle for planning a new kind of building) and one entry per rule: what it says, what guards it (`check.by`: `critic` with its check id, `unit` with a test id in `tools/test/unit.mjs`, or `eye`), `level` (fail or warn), `stage` (seen-once, automated, retired), `params` (every threshold and word list), `taught` (the findings behind it). |
 | `exceptions.json` | Accepted cases: rule, place key (`kind/size/means/condition/seed`), the measured value accepted, the finding that accepted it, the reason. |
 | `baseline.json` | The warn count per rule on the gate's sweep; the critic fails when one rises. |
+| `fight-baseline.json` | The fight guard's numbers per kind and size (`../critic/fight-guard.mjs`, docs/features/surroundings.md); one that worsens needs a `- fight-guard: <which number, why>` line in the change record. |
 | `LEDGER.md` | Written by `ledger.py md` for people to read; never edited by hand. |
 | `painter.jsonl` | The painter benchmark: one line per case per benchmark run, added at the end only (below). |
 | `ledger.py` | `check` (the gate runs it: every field, kind, rule, check id, test id and exception link is real, and every painter.jsonl field of its type and case), `brief OUT DUMP` (writes the next review brief), `md`, `add '<json>'`, `add-bench '<json>'`. |
-| `../critic/critic.mjs` | The critic. The gate's sweep is every kind, size and means at seeds 1 and 2, plus each worn-down condition at one size (189 places, about 30 s). `--full` for the wider sweep before a review round, `--baseline` to accept the current warn counts, `--json FILE` for every hit. |
+| `../critic/critic.mjs` | The critic. The gate's sweep is every kind, size and means at seeds 1 and 2, plus each worn-down condition at one size (249 places with the crypts, about a minute). `--full` for the wider sweep before a review round, `--baseline` to accept the current warn counts, `--json FILE` for every hit. |
+
+**A rule that waits (0.12.0).** A rule at level fail may carry `waits: { <class>: "RP-n" }` and `facts: "RP-n"`: until that release is out (`releases` in rules.json: its title, and its version once known) the class's hits, and the places that lack the fact, are warnings counted as `<rule>/<class>` and `<rule>/<class> (no fact)`; after it they fail. When a release ships, take its waits off; test sr-9 fails until they are. `applies.crypts` runs a rule on crypts too.
 
 The gate's tests command runs `ledger.py check`, then the critic, then the unit suite.
 

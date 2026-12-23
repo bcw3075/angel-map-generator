@@ -104,7 +104,7 @@ export const PURPOSES = {
   },
   bedroom: {
     anchor: [
-      { id: "bed", kind: "bed", label: "a bed", at: "wall", w: 1.3, h: 2, z: 2, color: "#c9b892", head: "wall", group: "sleep", want: { window: "away", door: "away" } }
+      { id: "bed", kind: "bed", sleeps: 2, label: "a bed", at: "wall", w: 1.3, h: 2, z: 2, color: "#c9b892", head: "wall", group: "sleep", want: { window: "away", door: "away" } }
     ],
     groups: [
       { id: "nightstand", kind: "nightstand", label: "a small bedside table", at: "wall", w: 0.6, h: 0.6, z: 2.3, color: C.mid, group: "sleep", want: { beside: ["bed", "head"] }, candle: true },
@@ -326,8 +326,8 @@ export const PURPOSES = {
       { id: "statue-2", kind: "statue", label: "a stone statue of a robed mourner", at: "corner", w: 0.9, h: 0.9, z: 7, color: "#8a857c", want: { near: ["altar", 3], far: ["statue-1", 2] }, optional: true }
     ],
     middle: [
-      { id: "pillar-1", kind: "pillar", label: "a thick stone pillar", at: "free", w: 1, h: 1, z: 10, color: "#7d786f", want: { far: ["altar", 2] }, minArea: 70 },
-      { id: "pillar-2", kind: "pillar", label: "a thick stone pillar", at: "free", w: 1, h: 1, z: 10, color: "#7d786f", want: { far: ["pillar-1", 3], mirror: ["pillar-1", "altar"] }, minArea: 70 }
+      { id: "pillar-1", kind: "pillar", bears: true, label: "a thick stone pillar", at: "free", w: 1, h: 1, z: 10, color: "#7d786f", want: { far: ["altar", 2] }, minArea: 70 },
+      { id: "pillar-2", kind: "pillar", bears: true, label: "a thick stone pillar", at: "free", w: 1, h: 1, z: 10, color: "#7d786f", want: { far: ["pillar-1", 3], mirror: ["pillar-1", "altar"] }, minArea: 70 }
     ],
     fill: []
   },
@@ -1080,7 +1080,7 @@ export const PURPOSES = {
       { id: "lc-garderobe", kind: "garderobe", label: "a garderobe: a stone seat in a closet in the thickness of the wall, its chute through the outer face", at: "wall", walls: ["n", "w", "e"], outer: true, w: 1, h: 1, z: 7, color: "#7d776e", want: { door: "away" } },
       { id: "lc-flue", kind: "hearth", label: "a carved stone fireplace, a fire laid in the grate", at: "wall", w: 1.8, h: 0.7, z: 4.5, color: C.stone, want: { outside: true, window: "away", door: "away" }, glow: "#ff8a20", flue: true, optional: true,
         light: { kind: "hearth", bright: 10, dim: 20, color: "#ff8a20", at: "mouth" } },
-      { id: "bed", kind: "bed", label: "the lord's great curtained bed", at: "wall", w: 2, h: 2.3, z: 6, color: "#8a3b30", head: "wall", group: "sleep", want: { window: "away", door: "away" } }
+      { id: "bed", kind: "bed", sleeps: 2, label: "the lord's great curtained bed", at: "wall", w: 2, h: 2.3, z: 6, color: "#8a3b30", head: "wall", group: "sleep", want: { window: "away", door: "away" } }
     ],
     groups: [
       { id: "nightstand", kind: "nightstand", label: "a carved bedside table", at: "wall", w: 0.6, h: 0.6, z: 2.3, color: C.mid, group: "sleep", want: { beside: ["bed", "head"] }, candle: true },
@@ -1252,7 +1252,7 @@ export const PURPOSES = {
     fill: [{ kind: "bench", label: "a bench where callers wait", w: 1.4, h: 0.5, z: 1.8, color: "#8a5e38", at: "wall", once: true }]
   },
   gtbower: {
-    anchor: [{ id: "bower-bed", kind: "bed", label: "the lady's bed with a woollen coverlet", at: "wall", w: 1.35, h: 2, z: 3, color: "#c9b892", head: "wall" }],
+    anchor: [{ id: "bower-bed", kind: "bed", sleeps: 2, label: "the lady's bed with a woollen coverlet", at: "wall", w: 1.35, h: 2, z: 3, color: "#c9b892", head: "wall" }],
     groups: [
       { id: "bower-frame", kind: "desk", label: "an embroidery frame with a stool, by the window's light", at: "wall", w: 1.2, h: 0.6, z: 3, color: "#7a5434", chairs: 1, surface: "a half-worked cloth, coloured wools and a candle", candle: true },
       { id: "bower-brazier", kind: "brazier", label: "an iron brazier of coals for warmth", at: "free", w: 0.6, h: 0.6, z: 3, color: "#2e3033", want: { far: ["bower-bed", 0.8] }, glow: "#ff8a20", light: { kind: "hearth", bright: 5, dim: 15, color: "#ff8a20", at: "mouth" }, optional: true },
@@ -1362,9 +1362,9 @@ export const PURPOSES = {
   thlord: {
     anchor: [
       { id: "thlord-hearth", kind: "hearth", label: "the chamber's fireplace", at: "wall", w: 2.6, h: 0.85, z: 4, color: C.stone, glow: "#ff8a20", light: { kind: "hearth", bright: 15, dim: 30, color: "#ff8a20", at: "mouth" } },
-      { id: "lord-bed", kind: "bed", label: "a plain box bed with wool blankets", at: "wall", w: 1.6, h: 2.2, z: 3, color: "#a89a72", head: "wall", group: "sleep", want: { door: "away" }, means: ["humble"] },
-      { id: "lord-bed", kind: "bed", label: "the lord's bed with woollen curtains", at: "wall", w: 1.8, h: 2.2, z: 5, color: "#8a5a3a", head: "wall", group: "sleep", want: { door: "away" }, means: ["comfortable"] },
-      { id: "lord-bed", kind: "bed", label: "the lord's great curtained bed hung with embroidered hangings", at: "wall", w: 2, h: 2.3, z: 6, color: "#8a3b30", head: "wall", group: "sleep", want: { door: "away" }, means: ["grand"] }
+      { id: "lord-bed", kind: "bed", sleeps: 2, label: "a plain box bed with wool blankets", at: "wall", w: 1.6, h: 2.2, z: 3, color: "#a89a72", head: "wall", group: "sleep", want: { door: "away" }, means: ["humble"] },
+      { id: "lord-bed", kind: "bed", sleeps: 2, label: "the lord's bed with woollen curtains", at: "wall", w: 1.8, h: 2.2, z: 5, color: "#8a5a3a", head: "wall", group: "sleep", want: { door: "away" }, means: ["comfortable"] },
+      { id: "lord-bed", kind: "bed", sleeps: 2, label: "the lord's great curtained bed hung with embroidered hangings", at: "wall", w: 2, h: 2.3, z: 6, color: "#8a3b30", head: "wall", group: "sleep", want: { door: "away" }, means: ["grand"] }
     ],
     groups: [
       { id: "lord-nightstand", kind: "nightstand", label: "a small table by the bed", at: "wall", w: 0.6, h: 0.6, z: 2.3, color: C.mid, group: "sleep", want: { beside: ["lord-bed", "head"] }, candle: true, optional: true },
@@ -1386,10 +1386,10 @@ export const PURPOSES = {
   thchild: {
     anchor: [
       { id: "thchild-hearth", kind: "hearth", label: "the chamber's fireplace", at: "wall", w: 2.6, h: 0.85, z: 4, color: C.stone, glow: "#ff8a20", light: { kind: "hearth", bright: 15, dim: 30, color: "#ff8a20", at: "mouth" } },
-      { id: "child-bed-1", kind: "bed", label: "a small bed for the children", at: "wall", w: 1.2, h: 2, z: 2, color: "#c9b892", head: "wall", want: { door: "away" } }
+      { id: "child-bed-1", kind: "bed", sleeps: 2, label: "a small bed for the children", at: "wall", w: 1.2, h: 2, z: 2, color: "#c9b892", head: "wall", want: { door: "away" } }
     ],
     groups: [
-      { id: "child-bed-2", kind: "bed", label: "a second small bed for the children", at: "wall", w: 1.2, h: 2, z: 2, color: "#c9b892", head: "wall", want: { near: ["child-bed-1", 0.8] }, optional: true, minArea: 18 },
+      { id: "child-bed-2", kind: "bed", sleeps: 2, label: "a second small bed for the children", at: "wall", w: 1.2, h: 2, z: 2, color: "#c9b892", head: "wall", want: { near: ["child-bed-1", 0.8] }, optional: true, minArea: 18 },
       { id: "child-chest", kind: "chest", label: "a chest of the children's clothes and toys", at: "wall", w: 0.9, h: 0.55, z: 2, color: "#5e3e22", optional: true },
       { id: "child-table", kind: "nightstand", label: "a little table with a horn book and a wooden horse", at: "wall", w: 0.7, h: 0.7, z: 2, color: C.mid, candle: true },
       { id: "child-tub", kind: "bucket", label: "a wooden wash tub and a jug", at: "wall", w: 0.8, h: 0.8, z: 1.8, color: "#7a6a50", optional: true }
@@ -1704,12 +1704,12 @@ export const PURPOSES = {
   /* Fable review 2: a family's big upstairs room sleeps the children, three or four small beds */
   children: {
     anchor: [
-      { id: "kid-bed-1", kind: "bed", label: "a small bed with a patched quilt", at: "wall", w: 1, h: 1.8, z: 2, color: "#a8865a", head: "wall", want: { window: "away", door: "away" } }
+      { id: "kid-bed-1", kind: "bed", sleeps: 2, label: "a small bed with a patched quilt", at: "wall", w: 1, h: 1.8, z: 2, color: "#a8865a", head: "wall", want: { window: "away", door: "away" } }
     ],
     groups: [
-      { id: "kid-bed-2", kind: "bed", label: "a small bed with a patched quilt", at: "wall", w: 1, h: 1.8, z: 2, color: "#a8865a", head: "wall", want: { far: ["kid-bed-1", 0.6] } },
-      { id: "kid-bed-3", kind: "bed", label: "a small bed with a patched quilt", at: "wall", w: 1, h: 1.8, z: 2, color: "#a8865a", head: "wall", want: { far: ["kid-bed-2", 0.6] }, optional: true },
-      { id: "kid-bed-4", kind: "bed", label: "a small bed with a patched quilt", at: "wall", w: 1, h: 1.8, z: 2, color: "#a8865a", head: "wall", want: { far: ["kid-bed-3", 0.6] }, optional: true },
+      { id: "kid-bed-2", kind: "bed", sleeps: 2, label: "a small bed with a patched quilt", at: "wall", w: 1, h: 1.8, z: 2, color: "#a8865a", head: "wall", want: { far: ["kid-bed-1", 0.6] } },
+      { id: "kid-bed-3", kind: "bed", sleeps: 2, label: "a small bed with a patched quilt", at: "wall", w: 1, h: 1.8, z: 2, color: "#a8865a", head: "wall", want: { far: ["kid-bed-2", 0.6] }, optional: true },
+      { id: "kid-bed-4", kind: "bed", sleeps: 2, label: "a small bed with a patched quilt", at: "wall", w: 1, h: 1.8, z: 2, color: "#a8865a", head: "wall", want: { far: ["kid-bed-3", 0.6] }, optional: true },
       FLUE
     ],
     storage: [
@@ -1757,7 +1757,7 @@ export const PURPOSES = {
   },
   captain: {
     anchor: [
-      { id: "bed", kind: "bed", label: "a sturdy bed with a wool blanket", at: "wall", w: 1.3, h: 2, z: 2, color: "#a89a72", head: "wall", group: "sleep", want: { window: "away", door: "away" } }
+      { id: "bed", kind: "bed", sleeps: 2, label: "a sturdy bed with a wool blanket", at: "wall", w: 1.3, h: 2, z: 2, color: "#a89a72", head: "wall", group: "sleep", want: { window: "away", door: "away" } }
     ],
     groups: [
       { id: "chest", kind: "chest", label: "an iron-bound chest at the foot of the bed", at: "foot", of: "bed", w: 1.0, h: 0.65, z: 2, color: "#5e3e22", group: "sleep" },
@@ -1813,7 +1813,7 @@ export const PURPOSES = {
         light: { kind: "hearth", bright: 10, dim: 20, color: "#ff8a20", at: "mouth" } },
       { id: "master-hearth", unless: "master-flue", kind: "hearth", label: "a carved stone fireplace, a fire laid in the grate", at: "wall", w: 1.8, h: 0.7, z: 4.5, color: C.stone, want: { outside: true, window: "away", door: "away", centred: true }, glow: "#ff8a20",
         chimney: { label: "the master bedchamber's chimney", w: 1.2, h: 0.8, z: 16, color: "#6b5a50" }, light: { kind: "hearth", bright: 10, dim: 20, color: "#ff8a20", at: "mouth" } },
-      { id: "bed", kind: "bed", label: "a great curtained four-poster bed", at: "wall", w: 2, h: 2.3, z: 6, color: "#8a3b30", head: "wall", group: "sleep", want: { window: "away", door: "away" } }
+      { id: "bed", kind: "bed", sleeps: 2, label: "a great curtained four-poster bed", at: "wall", w: 2, h: 2.3, z: 6, color: "#8a3b30", head: "wall", group: "sleep", want: { window: "away", door: "away" } }
     ],
     groups: [
       { id: "nightstand", kind: "nightstand", label: "a carved bedside table", at: "wall", w: 0.6, h: 0.6, z: 2.3, color: C.mid, group: "sleep", want: { beside: ["bed", "head"] }, candle: true },
@@ -2306,7 +2306,7 @@ function place1(floor, r, step, placed, rand, only = () => true) {
 }
 function piece(step, c) {
   const p = { id: step.id, kind: step.kind, label: step.label, x: r3(c.x), y: r3(c.y), w: r3(c.w), h: r3(c.h), z: step.z, color: step.color };
-  for (const k of ["group", "glow", "surface", "water", "plural"]) if (step[k] != null) p[k] = step[k];
+  for (const k of ["group", "glow", "surface", "water", "plural", "bears", "sleeps"]) if (step[k] != null) p[k] = step[k];
   if (kindOf(p).use || c.face) p.face = c.face ?? "s";
   if (step.head === "wall" && c.wall) { p.head = c.wall; p.headAt = c.wall; p.face = longSide(p, c.wall, c.room); }
   if (c.wall) p._wall = c.wall;
@@ -2407,11 +2407,12 @@ export function fineWords(t) {
   return String(t).replace("a rag rug beside the bed", "a wool rug by the bed").replace("wall pegs with cloaks", "carved pegs with cloaks")
     .replace(/^a bed$/, "a canopied bed").replace("a basket of laundry", "a covered linen hamper").replace(/^a washstand$/, "a marble washstand");
 }
-/** 0.8.3: how many sleep in a building: its beds and cots, two to a bunk, a guest room's not counted. Pure. */
-export function sleepersOf(place) {
+/** 0.8.3: how many sleep in a building: its beds and cots, two to a bunk, a guest room's not counted. 0.12.0: `doubles`, a double bed (its kit
+    step says `sleeps: 2`) counts two (who is housed; the table's seats still count beds). Pure. */
+export function sleepersOf(place, { doubles = false } = {}) {
   let n = 0;
   for (const f of place.floors) for (const r of f.rooms ?? []) { if (kitOf(r) === PURPOSES.guestroom) continue;
-    for (const p of f.pieces) if ((p.kind === "bed" || p.kind === "bunk") && inside(p, r) && (!p.bld || !r.bld || p.bld === r.bld)) n += p.kind === "bunk" ? 2 : 1; }
+    for (const p of f.pieces) if ((p.kind === "bed" || p.kind === "bunk") && inside(p, r) && (!p.bld || !r.bld || p.bld === r.bld)) n += p.kind === "bunk" ? 2 : doubles ? p.sleeps ?? 1 : 1; }
   return n;
 }
 function furnishFloor(place, floor, rand, missed, skipped, seats = 4, dine = 4) {

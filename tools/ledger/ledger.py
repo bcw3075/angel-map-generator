@@ -96,6 +96,8 @@ def problems(R, X, F):
         if c.get('by') == 'critic' and not re.search(r'\b' + re.escape(c.get('id', '?')) + r':', critic): out.append(f'rules.json {r["id"]}: critic check {c.get("id")} not in critic.mjs')
         if c.get('by') == 'unit' and f't("{c.get("id")} ' not in units: out.append(f'rules.json {r["id"]}: unit test {c.get("id")} not in unit.mjs or keep.mjs')
         if c.get('by') not in ('critic', 'unit', 'eye'): out.append(f'rules.json {r["id"]}: check.by must be critic, unit or eye')
+        for w in [*r.get('waits', {}).values(), *([r['facts']] if r.get('facts') else [])]:
+            if w not in R.get('releases', {}): out.append(f'rules.json {r["id"]}: waits for "{w}", not one of its releases')
         for t in r.get('taught', []):
             if t not in ids and not re.fullmatch(r'F\d+', t): out.append(f'rules.json {r["id"]}: taught by "{t}", not a finding')
     for x in X['exceptions']:
@@ -131,7 +133,7 @@ def brief(R, X, F, out_path, dump):
         L.append(f'\n## Round {last}\'s fixes: confirm they held\n')
         for o in lastfix: L.append(f'- {o["id"]}: {o["said"][:300]}')
     L.append('\n## Reply\n')
-    L.append('One line a finding: `severity | kind (K1 to K9) | place | what is wrong, with the pieces and positions | new, or breaks R-..., or reopens F-...`. Then a short list of what you looked at and found right. Under 900 words.')
+    L.append('One line a finding: `severity | kind (K1 to K12) | place | what is wrong, with the pieces and positions | new, or breaks R-..., or reopens F-...`. Then a short list of what you looked at and found right. Under 900 words.')
     with open(out_path, 'w') as f: f.write('\n'.join(L) + '\n')
     print(f'brief written: {out_path} ({len(eye)} rules by eye, {len(guarded)} guarded, {len(known)} known)')
 

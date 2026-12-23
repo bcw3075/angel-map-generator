@@ -2,23 +2,24 @@
 
 Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow is in README.md.
 
-518 findings, 46 rules (22 checked by the critic, 12 by a unit test, 12 by eye), 0 exceptions.
+536 findings, 62 rules (37 checked by the critic, 13 by a unit test, 12 by eye), 0 exceptions.
 
 ## Kinds of mistake
 
 | Kind | Findings | Principle |
 |---|---|---|
-| K1 | 27 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
+| K1 | 28 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
 | K2 | 40 | Light and warmth: every room people use has a window where it has outside wall, a light at night, and a fire where its rank expects one; windows never touch, sit along a flight, or all share one wall. |
 | K3 | 38 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
 | K4 | 15 | Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts. |
 | K5 | 69 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
 | K6 | 10 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
 | K7 | 64 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
-| K8 | 54 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
+| K8 | 58 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
 | K9 | 21 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
-| K10 | 147 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
+| K10 | 148 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
 | K11 | 33 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
+| K12 | 12 | A real place: its spans, ranges, walls, fires, beds, farm buildings, water and paths are what such a building has where it stands, for who lives there; planned from the facts (class, cover, span, settlement, household), never patched after. |
 
 ## Rules
 
@@ -70,6 +71,22 @@ Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow
 | R-stairs-read | K10 | eye  | warn | A flight, a stairwell and a spiral read as steps from straight above in the photograph: treads that touch, a thin nosing each, an even ramp of light from foot to head. |
 | R-piece-shape | K10 | eye  | warn | A piece is drawn in the photograph as what its label says: a stall is a pen, a rack shows its arms, shelves their goods, an empty one stands empty. |
 | R-setting-script | K8 | unit bd-4 | fail | What the painter adds of its own is small and fits the place's kind, means and condition: signs of use where someone lives, signs of neglect where nobody does, on surfaces and floors only, never a piece, door, window or stair. |
+| R-way-in-shown | K1 | unit kp-54 | fail | Every room shows on its own floor's picture how one gets in (a door, a gap, a stair, a ladder), and a token can take that way. |
+| R-span | K12 | critic C41 | fail | No room under a timber floor or roof has a clear strip wider than its span (6; 8 for a great lord's hall), nor one under a vault wider than 8, unless rows of posts or pillars a bay apart break it; each post has support under it and none stands on the room's middle line to its altar or dais, or between two facing doors. |
+| R-one-span-deep | K12 | critic C42 | fail | A building is ranges one span deep: the largest square inside its roofed rooms, walls between them ignored, is no bigger than its span, but for aisles, a great house's outer hallway, a strong one's spine wall, or ranges side by side with a roof record each. |
+| R-no-hallway | K12 | critic C43 | fail | A dwelling or a trade has no hallway: no room over 4 squares with two or more doors and nothing in it to work at, rest on or store in (a stair's own small room excepted). |
+| R-fire-shows | K12 | critic C44 | fail | Every hearth, forge and oven has its stack on the same squares on every floor above, and on its roof. |
+| R-solid-walls | K12 | critic C45 | fail | A strong building's outer wall is solid for its whole thickness all round, broken only by openings and rooms built in the wall. |
+| R-glazing | K12 | critic C46 | fail | Every window says what is in it: plain shutters, small panes or glass, by its building's class and means. |
+| R-roof-record | K12 | critic C47 | fail | Every building part above ground has a roof record for each range: its box, form, cover and stacks. |
+| R-right-kind | K12 | critic C48 | fail | Every kind of building says where it is usual, for every settlement, and stands by default where it is usual. |
+| R-bed-for-all | K12 | critic C49 | fail | There is a bed for everyone in the household, a double bed for two. |
+| R-farm-set | K12 | critic C50 | fail | A farm's buildings are those its work calls for: what it grows or keeps, by its size. |
+| R-spillway | K12 | critic C51 | fail | A watermill's race has a spillway round the wheel. |
+| R-paths-lead | K12 | critic C52 | fail | Every path in a yard runs to a door, a gate, a stair, the well, the privy, another path or the map's edge; none ends in open ground. |
+| R-fire-from-hay | K12 | critic C53 | fail | No hay, hayloft or straw lies within 4 squares of a room that does hot work, through walls too. |
+| R-kitchen-apart | K12 | critic C53K | fail | In a great house and a castle the kitchen opens onto service rooms, the hall's low end or the yard, never onto a parlour or a chamber. |
+| R-room-facts | K12 | critic C54 | fail | Every room of a built place knows its class, its cover and its span. |
 
 ## The painter benchmark
 
@@ -277,3 +294,4 @@ Per case its latest line and the one before it, so a change shows (tools/ledger/
 - R53-9 (K10, deferred): Great tower: the ruin's breach has straight sides.
 - R53-10 (K6, not-a-fault): Great tower: the yett stands at the inner end of the entrance passage.
 - R53-11 (K8, accepted): Great tower: the chapel's altar isn't on the east wall.
+- R56-8 (K12, deferred): C50 compares whole sets: today's shed and granary, a lean-to cow house and stalls facing cart doors aren't looked at.

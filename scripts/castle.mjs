@@ -310,7 +310,7 @@ export function castleShell(brief, { buildOne, words }) {
       L.rooms.push(...f.rooms); L.walls.push(...f.walls); L.openings.push(...f.openings); L.pieces.push(...f.pieces); L.lights.push(...f.lights); L.roofs.push(...(f.roofs ?? []));
     }
     const kindWords = part.kind ? `${b.kind.replace(/guard tower|watchtower/, "keep").replace(/^(plain stone |village |richly built )?temple/, (m, a) => `${a ?? ""}chapel`)}` : OUTBUILDINGS[part.out].words[brief.means];
-    buildings.push({ id: part.id, type: part.kind ?? part.out, kind: kindWords, box: { ...at[part.id], w: bx.w, h: bx.h }, floors: b.floors.map(f => f.id), main: part === keepP });
+    buildings.push({ id: part.id, type: part.kind ?? part.out, kind: kindWords, box: { ...at[part.id], w: bx.w, h: bx.h }, floors: b.floors.map(f => f.id), cls: b.cls ?? OUTBUILDINGS[part.out].cls, main: part === keepP });
   }
   for (const id of ["upper", "top", "fourth"]) levels[id] ??= { id, name: LEVEL_NAMES[id], ...(STOREY[id] ? { storey: STOREY[id] } : {}), elev: ELEV[id], height: 10, outside: "below", rooms: [], walls: [], openings: [], pieces: [], lights: [], roofs: [] };
   levels.ground.outside = "yard";
@@ -430,7 +430,7 @@ export function castleShell(brief, { buildOne, words }) {
       stairs.push(...moved.stairs);
       missed.push(...(b.furnished?.missed ?? []).map(m => `${m} (${wk.id})`)); skipped.push(...(b.furnished?.skipped ?? []).map(m => `${m} (${wk.id})`));
       for (const f of moved.floors) { const L = levels[f.id]; L.rooms.push(...f.rooms); L.walls.push(...f.walls); L.openings.push(...f.openings); L.pieces.push(...f.pieces); L.lights.push(...f.lights); }
-      buildings.push({ id: wk.id, type: wk.type, kind: wk.kind ?? `${wk.type === "walltower" ? "wall tower" : "gatehouse"} of ${ww}`, box: { ...wk.box }, floors: b.floors.map(f => f.id), main: false });
+      buildings.push({ id: wk.id, type: wk.type, kind: wk.kind ?? `${wk.type === "walltower" ? "wall tower" : "gatehouse"} of ${ww}`, box: { ...wk.box }, floors: b.floors.map(f => f.id), cls: "strong", main: false });
     }
   }
   /* 5. a building with no floor at a level shows there as its roof, a storey or two below */

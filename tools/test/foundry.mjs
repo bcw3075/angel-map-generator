@@ -166,12 +166,20 @@ await t("dc-5 an ask left waiting when the world restarts is never read, and its
 await t("dc-6 the reading fills the form: the gate is set, and what was filled in is said with the power and the gate, a castle's floors as its own", async () => {
   answers.input = null; const controls = { notes: {} }; Hooks.call("getSceneControlButtons", controls); controls.angelMapGenerator.tools.mapgenBuild.onChange(); await wait(20);
   let click; const sel = {}, said = { style: {} }, btn = { dataset: {}, addEventListener: (e, f) => { click = f; } };
-  const el = { querySelector: q => (q === "[data-amg-describe]" ? btn : q === "[data-amg-said]" ? said : /textarea/.test(q) ? { value: "a barred castle" } : /^select\[name=(\w+)\]$/.test(q) && !/painter/.test(q) ? (sel[q.match(/name=(\w+)/)[1]] ??= {}) : null) };
+  const el = { querySelector: q => (q === "[data-amg-describe]" ? btn : q === "[data-amg-said]" ? said : /textarea/.test(q) ? { value: "a barred castle" } : /^select\[name=(\w+)\]$/.test(q) && !/painter/.test(q) ? (sel[q.match(/name=(\w+)/)[1]] ??= { dispatchEvent() {} }) : null) };
   dialogs.at(-1).render(null, { element: el }); const done = click(); await wait(10);
   await D.answer(D.pending([]).seq, { kind: "castle", size: "medium", means: "grand", condition: "kept", upper: 0, cellar: false, gate: "barred", notes: "" }); await done;
   assert.equal(sel.gate.value, "barred"); assert.match(said.textContent, /the gate: barred/); assert.match(said.textContent, /its own floors/); assert.doesNotMatch(said.textContent, /no upper floor/);
 });
 
 console.warn = real;
+await t("sr-21 the dialog offers the settlement and the road; what is picked goes on the scene's brief, nothing picked is where the kind is usual, and an unusual pick is built as asked", async () => {
+  const brief = async f => { const r = await press(f); assert.equal(r.made, 1, r.said); return flag(r.scene, "place").model.brief; };
+  const a = await brief({ kind: "shop", settlement: "alone", road: true }); assert.deepEqual([a.kind, a.settlement, a.road], ["shop", "alone", true]);
+  const b = await brief({ kind: "shop", settlement: "", road: false }); assert.deepEqual([b.settlement, b.road, b.country, b.household], ["village", false, "farmland", "small"]);
+  const html = dialogs.map(d => d.content ?? "").find(c => /name="settlement"/.test(c)); if (html) { for (const w of ["Wherever such a building is usual", "Alone in the wilds", "On a busy through road", "data-amg-fits"]) assert.ok(html.includes(w), w); }
+  else assert.fail("the build dialog wasn't seen");
+});
+
 console.log(fails.length ? `foundry tests: ${n} passed, ${fails.length} failed` : `foundry tests: all ${n} passed`);
 process.exit(fails.length ? 1 : 0);

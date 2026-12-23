@@ -10,7 +10,8 @@
    Not built (written in docs/features/keep.md): the moat, the two-storey hall with its wall gallery, the altar recess. */
 import { furnish } from "./furnish.mjs";
 import { spiralStair, SPIRAL } from "./floors.mjs";
-import { KEEP_EDGE, KEEP_WORDS, LEANTOS, decompose, yardLevel, wallsOf, keepPaths, asTheTwin, hearthWords, tablePieces, giveBuildings } from "./keep.mjs";
+import { KEEP_EDGE, KEEP_WORDS, LEANTOS, decompose, yardLevel, wallsOf, keepPaths, asTheTwin, hearthWords, tablePieces, giveBuildings, IN_WALL } from "./keep.mjs";
+import { entryFacts } from "./surroundings.mjs";
 
 const r3 = v => Math.round(v * 1000) / 1000, k2 = (x, y) => `${x},${y}`;
 const inR = (r, x, y) => x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3];
@@ -33,7 +34,7 @@ const board = (words, surface) => [F("hall-board", "table", `a long ${words}`, 5
 const KITCHEN = [F("kitchen-table", "table", "a scrubbed kitchen work table", 8.05, 9.35, 1.8, 0.8, 2.5, BOARD, { surface: "a chopping board, kale, onions, a knife and a candle" }), F("kitchen-dresser", "shelves", "a tall dresser of pewter plates, pots and wooden bowls", 11.45, 8.1, 0.5, 1.8, 6, "#6a4a2e", { face: "w", surface: "pewter plates, pots and wooden bowls" })];
 
 const ground = means => ({ id: "ground", name: "The basement: the vaults", spine: [10], well: "n", spirals: [A],
-  rooms: [R("vaultn", "cellar", "gtstore", NORTH, "the north vault, the household's great store"), ...(means === "grand" ? [R("prison", "closet", "cell", [2, 8, 3, 4], "the prison cell", { floor: "stone" }), R("vaults", "cellar", "gtcellar", [5, 8, 7, 4], "the south vault, the ale and wine cellar")] : [R("vaults", "cellar", "gtcellar", SOUTH, "the south vault, the ale and wine cellar")])],
+  rooms: [R("vaultn", "cellar", "gtstore", NORTH, "the north vault, the household's great store"), ...(means === "grand" ? [R("prison", "closet", "cell", [2, 8, 3, 4], "the prison cell", { floor: "stone", cover: "vaulted" }), R("vaults", "cellar", "gtcellar", [5, 8, 7, 4], "the south vault, the ale and wine cellar")] : [R("vaults", "cellar", "gtcellar", SOUTH, "the south vault, the ale and wine cellar")])],
   doors: means === "grand" ? [["v", 5, 9, "the iron-bound door of the prison cell"]] : [], wins: [["slit", "n", 4], ["slit", "n", 9], ["slit", "w", 4], ["slit", "w", 10], ["slit", "s", 7]],
   fit: means === "grand" ? [F("cell-straw", "straw", "a straw pallet on the floor", 2.1, 11.15, 1.5, 0.75, 0.3, STRAW), F("cell-ring", "ring", "an iron ring set in the wall, a short chain hanging from it", 2, 11.3, 0.2, 0.3, 3, "#4a4a4e", { face: "e" }), F("cell-bucket", "bucket", "a wooden slop bucket", 4.4, 11.4, 0.5, 0.5, 1.5, "#6e5034"), F("cell-bench", "bench", "a stone bench along the wall, polished by those who waited on it", 2.05, 8.05, 1.9, 0.45, 1.5, STONE, { face: "s" })] : [] });
 const guard = { id: "upper", name: "First floor: the guard hall", spine: [4], well: "n", spirals: [A, B], entry: true,
@@ -42,7 +43,7 @@ const guard = { id: "upper", name: "First floor: the guard hall", spine: [4], we
   fit: [F("guard-table", "table", "a heavy guardroom table with dice, mugs and a candle", 5.4, 4.6, 3, 0.85, 2.5, BOARD, { surface: "dice, mugs and a candle" }), F("guard-bench-1", "tablebench", "a bench at the guards' table", 5.5, 4.12, 2.8, 0.42, 1.8, OAK, { part: "guard-table" }), F("guard-bench-2", "tablebench", "a bench at the guards' table", 5.5, 5.5, 2.8, 0.42, 1.8, OAK, { part: "guard-table" }),
     ...[[5.05, 8.05], [7, 8.05], [7.05, 10.05], [7.05, 11.02], [3.05, 11.02]].map(([x, y], i) => pallet(`garrison-pallet-${i + 1}`, "a man-at-arms's", x, y))] };
 const hall = (id, means) => ({ id, name: means === "humble" ? "First floor: the hall" : "Second floor: the hall", spine: means === "humble" ? [10] : [4, 10], well: "s", spirals: means === "humble" ? [A] : [A, B], ...(means === "humble" ? { entry: true } : { chapel: true }),
-  rooms: [R("hall", "greathall", "thhall", NORTH, "the hall", { hearth: "n" }), means === "humble" ? R("men", "closet", "gtmen", SW, "the serving men's room behind the dais") : R("solar", "bedroom", "gtsolar", SW, "the withdrawing chamber behind the dais"), R("kitchen", "kitchen", "thkitchen", SE, "the kitchen", { hearth: "s", kitchen: true })],
+  rooms: [R("hall", "greathall", "thhall", NORTH, "the hall", { hearth: "n", span: 8, best: true }), means === "humble" ? R("men", "closet", "gtmen", SW, "the serving men's room behind the dais") : R("solar", "bedroom", "gtsolar", SW, "the withdrawing chamber behind the dais"), R("kitchen", "kitchen", "thkitchen", SE, "the kitchen", { hearth: "s", kitchen: true })],
   doors: means === "humble" ? [["v", 7, 9, "the door between the kitchen and the serving men's room"]] : [], gards: [["w", 6, "hall"]], wins: [["seat", "n", 3], ["seat", "n", 9], ["seat", "w", 10], ...(means === "humble" ? [["loop", "s", 4]] : [["seat", "s", 6]]), ["loop", "s", 8]],
   table: { x: 3.1, y: 3.05, w: 0.85, h: 2.7, chairs: "w" }, fit: [...board(...{ humble: ["board on trestles down the hall, wooden trenchers and horn cups on it", "wooden trenchers, horn cups and a loaf"], comfortable: ["trestle table down the hall, laid with pewter and bread", "pewter plates, cups and a loaf"], grand: ["oak table down the hall, laid with pewter and bread", "pewter plates, cups and a loaf"] }[means]), ...(means === "grand" ? [F("hall-hanging", "pegs", "a tapestry of a hunting scene hung on the wall behind the high table", 2.02, 3.2, 0.2, 2.4, 7, "#6a4a5a", { face: "e" }), F("hall-servery", "sideboard", "a plain oak servery at the hall's low end, platters and jugs waiting on it", 11.4, 5.2, 0.55, 1.7, 3, OAK, { face: "w", surface: "platters, jugs and a stack of trenchers" })] : []), ...KITCHEN, ...(means === "humble" ? [] : [F("solar-brazier", "brazier", "an iron brazier of glowing coals, the room's only fire", 6.3, 8.15, 0.6, 0.6, 2.5, "#3a3a3e"), F("solar-settle", "tablebench", "a cushioned settle along the wall", 6.35, 9.1, 0.55, 1.6, 3, OAK), F("solar-table", "table", "a small table with a gaming board and cups", 3.95, 9.65, 1.1, 0.8, 2.5, OAK, { surface: "a gaming board, a jug and two cups" }), ...[9.08, 10.5].map((y, i) => F(`solar-table-chair-${i + 1}`, "chair", "a chair", 4.22, y, 0.55, 0.55, 3, OAK, { part: "solar-table", face: i ? "n" : "s" }))])] });
 const bed = { humble: "a plain box bed with wool blankets, the lord's", comfortable: "the lord's bed with woollen curtains", grand: "the lord's great curtained bed hung with embroidered hangings" };
@@ -92,7 +93,7 @@ export function greatTowerShell(brief, { words }) {
 
   for (const [i, L] of levels.entries()) {
     const elev = 10 * i, rooms = [], openings = [], pieces = [], roofs = [], outline = outlineOf(P, i), used = new Set();
-    const room = (id, purpose, rect, label, extra = {}) => { rooms.push({ id: `tower-${id}`, purpose, zone: ZONE[purpose] ?? "private", label, ...TR(...rect), floor: FLOOR[purpose] ?? "stone", bld: "tower", ...extra }); for (let x = rect[0]; x < rect[0] + rect[2]; x++) for (let y = rect[1]; y < rect[1] + rect[3]; y++) used.add(k2(x, y)); };
+    const room = (id, purpose, rect, label, extra = {}) => { rooms.push({ id: `tower-${id}`, purpose, zone: ZONE[purpose] ?? "private", label, ...TR(...rect), floor: FLOOR[purpose] ?? "stone", bld: "tower", ...(purpose === "stairway" ? { cover: "roofed" } : IN_WALL.has(purpose) ? { inWall: true } : {}), ...extra }); for (let x = rect[0]; x < rect[0] + rect[2]; x++) for (let y = rect[1]; y < rect[1] + rect[3]; y++) used.add(k2(x, y)); };
     const op = (kind, o, l, t, extra = {}) => openings.push({ kind, ...(o === "h" ? { a: T(t, l), b: T(t + 1, l) } : { a: T(l, t), b: T(l, t + 1) }), bld: "tower", ...extra });
     const face = (kind, x, y, d, extra) => d === "n" ? op(kind, "h", y, x, extra) : d === "s" ? op(kind, "h", y + 1, x, extra) : d === "w" ? op(kind, "v", x, y, extra) : op(kind, "v", x + 1, y, extra);
     const lines = [];   /* (runs of solid wall kept in one piece: a small window's three squares) */
@@ -106,7 +107,7 @@ export function greatTowerShell(brief, { words }) {
     for (const [sid, [h0, h1], y] of STACKS) pieces.push({ id: `tower-stack${sid}-${L.id}`, kind: "chimney", ...(i < (P.levels.findIndex(q => q.rooms?.some(r => r.hearth === (sid ? "s" : "n")))) ? { solid: true } : {}), label: L.walk ? "the head of one of the tower's chimney stacks, rising above the parapet" : i ? `the ${sid ? "south" : "north"} chimney stack, built up the outside of the tower's wall` : `the foot of the ${sid ? "south" : "north"} chimney stack, built up against the outside of the tower's wall`, ...TR(h0, y, r3(h1 - h0), 1), z: L.walk ? 14 : 12 + elev, color: STACK, keep: true });
     if (L.walk) roofLevel({ P, L, W, room, roofs, TR, brief });
     else {
-      for (const r of L.rooms) room(r.id, r.purpose, r.rect, r.label, { kit: r.kit, ...(r.floor ? { floor: r.floor } : {}) });
+      for (const r of L.rooms) room(r.id, r.purpose, r.rect, r.label, { kit: r.kit, ...(r.floor ? { floor: r.floor } : {}), ...entryFacts(r, brief.means) });
       for (const [o, l, t, label] of L.doors) op("door", o, l, t, { label });
       const nameOf = id => L.rooms.find(r => r.id === id).label, at = (x, y) => L.rooms.find(r => inR(r.rect, x, y));
       /* the spine: its doorways, and the well's niche */
@@ -155,7 +156,7 @@ export function greatTowerShell(brief, { words }) {
     for (const f of floors) if (sp.pieces[f.id]) { const q = { ...sp.pieces[f.id], bld: "tower", walled: true }; if (f.id === "walk") q.label = "the head of the spiral stair inside the caphouse, a low stone kerb round its well"; if (f.id === "ground") q.entry = true; f.pieces.push(q); }   /* (the basement is reached only down the spiral) */
   }
   const bx = [-1, -1, N + (fw ? fw + 2 : 2), N + 2];
-  const buildings = [{ id: "tower", type: "keep", kind: GREAT_WORDS[brief.means], box: TR(...bx), floors: ids, main: true }, ...leanTos.map(l => ({ id: l.id, type: l.id, kind: l.words[brief.means], box: YTR(l.R.x, l.R.y, l.R.w, l.R.h), floors: ["ground"], main: false }))];
+  const buildings = [{ id: "tower", type: "keep", cls: "strong", kind: GREAT_WORDS[brief.means], box: TR(...bx), floors: ids, main: true }, ...leanTos.map(l => ({ id: l.id, type: l.id, cls: l.cls, kind: l.words[brief.means], box: YTR(l.R.x, l.R.y, l.R.w, l.R.h), floors: ["ground"], main: false }))];
   const shell = { schema: 2, site: "keep", keep: { great: true, chutes: levels.flatMap(L => (L.gards ?? []).map(([, p]) => TR(-2, p - 1, 2, 3))), bar: YTR(0, 0, BAR.w, BAR.h), yard: YTR(0, 0, BAR.w, BAR.h), tower: { ...buildings[0].box }, stone: W.stone, layout: { yard: yardNo, turn: "" } },
     id: `brief-keep-medium-${brief.means}-${brief.seed}`, name: words.name, kind: words.kind, condition: words.condition, cols, rows, brief, buildings, stairs, yard: { ground: "grass", paths: [] }, floors };
   const own = new Set(floors[0].pieces.map(p => p.id)), place = furnish(shell, { seed: brief.seed });

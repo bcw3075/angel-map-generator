@@ -18,6 +18,7 @@ import { flight, stairPieces, boxOf, spiralStair, SPIRAL } from "./floors.mjs";
 import { landFits, landSpot, landTrees, groundOfLand, seasonOfLand, shrubOfLand } from "./yard.mjs";
 import { kindOf } from "./catalog.mjs";
 import { greatTowerShell } from "./greattower.mjs";
+import { entryFacts } from "./surroundings.mjs";
 
 function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
 const fmix = h => { h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return h >>> 0; };
@@ -79,7 +80,7 @@ const PLANS = {
     ],
     levels: [
       { id: "ground", rooms: [{ id: "vault", purpose: "cellar", kit: "thvault", rect: [1, 1, 7, 5], label: "the vaulted ground floor, the household's store" }], slits: [[8, 3], [6, 0]] },
-      { id: "upper", rooms: [{ id: "hall", purpose: "greathall", kit: "thhall", rect: [1, 1, 7, 5], hearth: true, label: "the hall" }], gards: [{ door: [0, 3], seat: [0, 2] }], seats: [[6, 6]], loops: [[8, 2]],
+      { id: "upper", rooms: [{ id: "hall", purpose: "greathall", kit: "thhall", span: 8, best: true, rect: [1, 1, 7, 5], hearth: true, label: "the hall" }], gards: [{ door: [0, 3], seat: [0, 2] }], seats: [[6, 6]], loops: [[8, 2]],
         fit: [
           F("hall-board", "table", "a long board on trestles down the hall, wooden trenchers and horn cups on it", 3.05, 3.55, 3, 0.75, 2.5, BOARD, { surface: "wooden trenchers, horn cups and a loaf"}), ...benches(3.05, 3.55, 3, 0.75, "a plain bench at the long board"),
           F("hall-rushes", "rug", "rushes strewn on the stone floor", 3, 2.05, 3.4, 3.7, 0.05, "#9a8a50"),
@@ -103,7 +104,7 @@ const PLANS = {
       { gate: 11, flight: 9, leanTos: [{ id: "bakehouse", rect: [13, 0, 5, 5], door: "s", at: 13 }, { id: "stable", rect: [14, 5, 4, 6], door: "w", at: 8 }, { id: "brewhouse", rect: [14, 11, 4, 4], door: "w", at: 13 }, { id: "byre", rect: [0, 10, 4, 5], door: "e", at: 12 }] }
     ],
     levels: [
-      { id: "ground", rooms: [{ id: "kitchen", purpose: "kitchen", kit: "thkitchen", rect: [1, 1, 4, 5], kitchen: true, label: "the vaulted kitchen" },
+      { id: "ground", rooms: [{ id: "kitchen", purpose: "kitchen", cover: "vaulted", kit: "thkitchen", rect: [1, 1, 4, 5], kitchen: true, label: "the vaulted kitchen" },
         { id: "vault", purpose: "cellar", kit: "thvault", rect: [5, 1, 4, 5], label: "the vaulted store at the stair's foot" },
         { id: "pit", purpose: "pit", rect: [10, 1, 2, 3], hatch: [10.05, 1.2], label: "the pit prison, a dark pit sunk between the solid walls" }],
         doors: [["v", 5, 3, "the door between the store and the kitchen"]], slits: [[0, 2], [2, 6], [6, 6]],
@@ -112,7 +113,7 @@ const PLANS = {
           F("kitchen-pallet", "pallet", "the cook's straw pallet with a wool blanket, near the fire", 1.05, 5.08, 1.85, 0.85, 0.6, STRAW),
           F("kitchen-dresser", "shelves", "a tall dresser of pewter plates, pots and wooden bowls", 3.2, 5.45, 1.6, 0.5, 6, "#6a4a2e", { face: "n", surface: "pewter plates, pots and wooden bowls" })
         ] },
-      { id: "upper", rooms: [{ id: "hall", purpose: "greathall", kit: "thhall", rect: [1, 1, 8, 5], hearth: true, label: "the hall" },
+      { id: "upper", rooms: [{ id: "hall", purpose: "greathall", kit: "thhall", span: 8, best: true, rect: [1, 1, 8, 5], hearth: true, label: "the hall" },
         { id: "closet", purpose: "closet", kit: "thporter", rect: [10, 1, 2, 3], hatch: [10.05, 1.2], label: "the porter's closet in the wing, over the pit prison" }], gards: [{ door: [0, 5], seat: [0, 4] }], seats: [[4, 6], [6, 6]], loops: [[12, 2]],
         fit: [
           F("hall-board", "table", "a long trestle table down the hall, laid with pewter and bread", 3.65, 3.5, 3, 0.8, 2.5, BOARD, { surface: "pewter plates, cups and a loaf" }), ...benches(3.65, 3.5, 3, 0.8, "a long bench at the trestle table"),
@@ -165,10 +166,10 @@ const PLANS = {
       { gate: 9, flight: 6, leanTos: [{ id: "byre", rect: [15, 0, 4, 6], door: "w", at: 2 }, { id: "brewhouse", rect: [15, 6, 4, 4], door: "w", at: 8 }, { id: "bakehouse", rect: [15, 10, 4, 4], door: "w", at: 11 }, { id: "stable", rect: [0, 10, 6, 4], door: "n", at: 2 }] }
     ],
     levels: [
-      { id: "ground", rooms: [{ id: "kitchen", purpose: "kitchen", kit: "thkitchen", rect: [1, 1, 4, 6], kitchen: true, label: "the vaulted kitchen" },
+      { id: "ground", rooms: [{ id: "kitchen", purpose: "kitchen", cover: "vaulted", kit: "thkitchen", rect: [1, 1, 4, 6], kitchen: true, label: "the vaulted kitchen" },
         { id: "vault", purpose: "cellar", kit: "thwell", rect: [5, 1, 4, 3], label: "the vaulted store with the tower's well" },
-        { id: "stairs", purpose: "corridor", rect: [5, 4, 4, 3], label: "the stair hall at the foot of the spiral" },
-        { id: "larder", purpose: "closet", kit: "thlarder", rect: [-2, 0, 2, 2], floor: "stone", label: "the larder in the corner tower, off the kitchen" },
+        { id: "stairs", purpose: "corridor", cover: "vaulted", rect: [5, 4, 4, 3], label: "the stair hall at the foot of the spiral" },
+        { id: "larder", purpose: "closet", cover: "vaulted", kit: "thlarder", rect: [-2, 0, 2, 2], floor: "stone", label: "the larder in the corner tower, off the kitchen" },
         { id: "pit", purpose: "pit", rect: [10, 6, 2, 3], hatch: [10.05, 7.15], label: "the pit prison, a dark pit sunk between the solid walls" }],
         doors: [["v", 5, 5, "the door between the stair hall and the kitchen"], ["h", 4, 6, "the door between the stair hall and the store"]], slits: [[-3, 1], [3, 7], [9, 2]],
         fit: [
@@ -176,7 +177,7 @@ const PLANS = {
           F("kitchen-pallet", "pallet", "the cook's straw pallet with a wool blanket, near the fire", 1.05, 2.3, 0.85, 1.85, 0.6, STRAW),
           F("kitchen-dresser", "shelves", "a tall dresser of pewter plates, pots and wooden bowls", 1.05, 6.45, 1.7, 0.5, 6, "#6a4a2e", { face: "n", surface: "pewter plates, pots and wooden bowls" })
         ] },
-      { id: "upper", rooms: [{ id: "hall", purpose: "greathall", kit: "thhall", rect: [1, 1, 8, 6], hearth: true, label: "the hall" },
+      { id: "upper", rooms: [{ id: "hall", purpose: "greathall", kit: "thhall", span: 8, best: true, rect: [1, 1, 8, 6], hearth: true, label: "the hall" },
         { id: "closeta", purpose: "closet", kit: "thwithdraw", rect: [-2, 0, 2, 2], label: "the withdrawing closet in the corner tower, off the high end of the hall" },
         { id: "closetb", purpose: "closet", kit: "thporter", rect: [10, 6, 2, 3], hatch: [10.05, 7.15], label: "the porter's closet in the corner tower, over the pit prison" }], gards: [{ door: [0, 6], seat: [0, 5] }], seats: [[3, 7], [5, 7], [9, 2]], loops: [[-3, 1], [9, 8]],
         fit: [
@@ -224,10 +225,10 @@ const PLANS = {
 
 /** The lean-tos of the yard by id: the room's purpose and kit, its words by means, and its label. */
 export const LEANTOS = {
-  stable: { purpose: "stable", kit: "thstable", label: "the stable", words: { humble: "timber stable lean-to", comfortable: "stone stable lean-to", grand: "stone stable lean-to" } },
-  byre: { purpose: "byre", kit: "thbyre", label: "the byre", words: { humble: "timber byre lean-to", comfortable: "stone byre lean-to", grand: "stone byre lean-to" } },
-  brewhouse: { purpose: "brewhouse", kit: "thbrew", label: "the brewhouse", words: { humble: "brewhouse lean-to", comfortable: "stone brewhouse lean-to", grand: "stone brewhouse lean-to" } },
-  bakehouse: { purpose: "bakehouse", kit: "thbake", label: "the bakehouse", words: { humble: "bakehouse lean-to", comfortable: "stone bakehouse lean-to", grand: "stone bakehouse lean-to" } }
+  stable: { cls: "farmwork", purpose: "stable", kit: "thstable", label: "the stable", words: { humble: "timber stable lean-to", comfortable: "stone stable lean-to", grand: "stone stable lean-to" } },
+  byre: { cls: "farmwork", purpose: "byre", kit: "thbyre", label: "the byre", words: { humble: "timber byre lean-to", comfortable: "stone byre lean-to", grand: "stone byre lean-to" } },
+  brewhouse: { cls: "trade", purpose: "brewhouse", kit: "thbrew", label: "the brewhouse", words: { humble: "brewhouse lean-to", comfortable: "stone brewhouse lean-to", grand: "stone brewhouse lean-to" } },
+  bakehouse: { cls: "trade", purpose: "bakehouse", kit: "thbake", label: "the bakehouse", words: { humble: "bakehouse lean-to", comfortable: "stone bakehouse lean-to", grand: "stone bakehouse lean-to" } }
 };
 
 /* ---------- the shell ---------- */
@@ -263,7 +264,7 @@ export function keepShell(brief, { words }) {
   for (const L of levels) {
     const elev = ELEV[L.id] ?? 10 * levels.indexOf(L), ground = elev === 0, rooms = [], openings = [], pieces = [], roofs = [];
     const name = L.walk ? KEEP_LEVELS.walk : KEEP_LEVELS[L.id] ?? L.id;
-    const room = (id, purpose, R, label, extra = {}) => { const q = { id: `tower-${id}`, purpose, zone: ZONE[purpose] ?? "private", label, ...R, floor: FLOOR[purpose] ?? "stone", bld: "tower", ...extra }; rooms.push(q); return q; };
+    const room = (id, purpose, R, label, extra = {}) => { const q = { id: `tower-${id}`, purpose, zone: ZONE[purpose] ?? "private", label, ...R, floor: FLOOR[purpose] ?? "stone", bld: "tower", ...(IN_WALL.has(purpose) ? { inWall: true } : {}), ...extra }; rooms.push(q); return q; };
     const op = (kind, o, l, t, extra = {}) => openings.push({ kind, ...(o === "h" ? { a: T(t, l), b: T(t + 1, l) } : { a: T(l, t), b: T(l, t + 1) }), ...extra });
     /* a one-square opening on side `d` of square (x, y) */
     const face = (kind, x, y, d, extra = {}) => d === "n" ? op(kind, "h", y, x, extra) : d === "s" ? op(kind, "h", y + 1, x, extra) : d === "w" ? op(kind, "v", x, y, extra) : op(kind, "v", x + 1, y, extra);
@@ -281,7 +282,7 @@ export function keepShell(brief, { words }) {
       pieces.push({ id: `tower-stack-${L.id}`, kind: "chimney", label: "the head of the tower's chimney stack, rising above the parapet", ...TR(stackBox.x, stackBox.y, stackBox.w, stackBox.h), z: 14, color: STACK[brief.means], keep: true });
     } else {
       /* ---- an enclosed level: its rooms inside, the ring's features, then the ring's solid stone ---- */
-      for (const r of L.rooms) room(r.id, r.purpose, TR(...r.rect), r.label, { ...(r.kit ? { kit: r.kit } : {}), ...(r.floor ? { floor: r.floor } : {}) });
+      for (const r of L.rooms) room(r.id, r.purpose, TR(...r.rect), r.label, { ...(r.kit ? { kit: r.kit } : {}), ...(r.floor ? { floor: r.floor } : {}), ...entryFacts(r, brief.means) });
       for (const [o, l, t, label] of L.doors ?? []) op("door", o, l, t, { label, bld: "tower" });
       /* the spiral's own walls and its door on every level (the stair is a closed turret within the block; wallsOf lays the walls) */
       op("door", "h", S.y + SPIRAL, S.door, { label: "the door of the spiral stair", bld: "tower", spiral: true });
@@ -389,9 +390,9 @@ export function keepShell(brief, { words }) {
       f.pieces.push(q); }
   } else floors[0].pieces.push({ id: "stair-spiral-stump", kind: "spiral", label: "the stump of the stone spiral stair, its upper turns fallen into the vault", x: S.x + ox + 0.04, y: S.y + oy + 0.04, w: SPIRAL - 0.08, h: SPIRAL - 0.08, z: 2, color: "#8a847a", face: S.face, spiral: true, walled: true, fallen: true, keep: true, bld: "tower" });
   const tbox = boxOfSet(outline);
-  const buildings = [{ id: "tower", type: "keep", kind: W.tower, box: TR(tbox.x, tbox.y, tbox.w, tbox.h), floors: floors.filter(f => f.rooms.some(r => r.bld === "tower")).map(f => f.id), main: true },
-    ...(gateBox ? [{ id: "gate", type: "gatehouse", kind: `small gate tower of ${W.stone}`, box: TR(gateBox.x, gateBox.y, gateBox.w, gateBox.h), floors: floors.filter(f => f.rooms.some(r => r.bld === "gate")).map(f => f.id), main: false }] : []),
-    ...leanTos.map(l => ({ id: l.id, type: l.id, kind: l.words[brief.means], box: TR(l.R.x, l.R.y, l.R.w, l.R.h), floors: ["ground"], main: false }))];
+  const buildings = [{ id: "tower", type: "keep", cls: "strong", kind: W.tower, box: TR(tbox.x, tbox.y, tbox.w, tbox.h), floors: floors.filter(f => f.rooms.some(r => r.bld === "tower")).map(f => f.id), main: true },
+    ...(gateBox ? [{ id: "gate", type: "gatehouse", cls: "strong", kind: `small gate tower of ${W.stone}`, box: TR(gateBox.x, gateBox.y, gateBox.w, gateBox.h), floors: floors.filter(f => f.rooms.some(r => r.bld === "gate")).map(f => f.id), main: false }] : []),
+    ...leanTos.map(l => ({ id: l.id, type: l.id, cls: l.cls, kind: l.words[brief.means], box: TR(l.R.x, l.R.y, l.R.w, l.R.h), floors: ["ground"], main: false }))];
   const shell = { schema: 2, site: "keep", keep: { bar: TR(0, 0, BAR.w, BAR.h), yard: TR(0, 0, BAR.w, BAR.h - (P.bar.walk ? 1 : 0)), tower: buildings[0].box, stone: W.stone, layout: { yard: yardNo, turn: "" } },
     id: `brief-keep-small-${brief.means}-${brief.seed}`, name: words.name, kind: words.kind, condition: words.condition, cols, rows, brief, buildings, stairs,
     yard: { ground: "grass", paths: [] }, floors };
@@ -418,6 +419,8 @@ export function giveBuildings(place) {
 }
 
 /* the rooms' zones and floors by purpose (brief.mjs ROOMS holds the same, for its checks) */
+/* 0.12.0: the rooms cut into a thick wall: each carries `inWall`, so the wall round it still counts as whole */
+export const IN_WALL = new Set(["embrasure", "murderhole", "wallpass", "garderobe", "lobby"]);
 const ZONE = { greathall: "public", kitchen: "service", cellar: "service", corridor: "corridor", bedroom: "private", closet: "private", pit: "private", wallstone: "wall", embrasure: "wall", murderhole: "wall", wallpass: "corridor", garderobe: "private", lobby: "public", thwalk: "wall", caphouse: "wall", stairhead: "wall", gate: "public", gatechamber: "public", walk: "wall", stable: "public", byre: "public", brewhouse: "public", bakehouse: "public", smithy: "public" };
 const FLOOR = { greathall: "stone", kitchen: "stone", cellar: "stone", corridor: "stone", bedroom: "planks", closet: "planks", pit: "earth", wallstone: "walltop", stairhead: "planks", gatechamber: "planks", stable: "earth", byre: "earth", brewhouse: "stone", bakehouse: "stone", smithy: "earth" };
 const STACK = { humble: "#80776a", comfortable: "#85837d", grand: "#9a9284" };   /* (the chimney stack, of the tower's stone) */

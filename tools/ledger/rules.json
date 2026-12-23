@@ -11,7 +11,37 @@
   "K8": "Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase.",
   "K9": "Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done.",
   "K10": "Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another.",
-  "K11": "Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout."
+  "K11": "Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout.",
+  "K12": "A real place: its spans, ranges, walls, fires, beds, farm buildings, water and paths are what such a building has where it stands, for who lives there; planned from the facts (class, cover, span, settlement, household), never patched after."
+ },
+ "releases": {
+  "RP-P": {
+   "title": "The photograph"
+  },
+  "RP-2": {
+   "title": "Materials and shutters"
+  },
+  "RP-3": {
+   "title": "Small faults"
+  },
+  "RP-4": {
+   "title": "Real walls"
+  },
+  "RP-5": {
+   "title": "Ranges: homes"
+  },
+  "RP-6": {
+   "title": "Ranges: trades and the tavern"
+  },
+  "RP-7": {
+   "title": "Great houses"
+  },
+  "RP-8": {
+   "title": "Farms"
+  },
+  "RP-9": {
+   "title": "Holy places and burial"
+  }
  },
  "rules": [
   {
@@ -966,6 +996,398 @@
    "taught": [
     "O55-1"
    ]
+  },
+  {
+   "id": "R-span",
+   "kind": "K12",
+   "says": "No room under a timber floor or roof has a clear strip wider than its span (6; 8 for a great lord's hall), nor one under a vault wider than 8, unless rows of posts or pillars a bay apart break it; each post has support under it and none stands on the room's middle line to its altar or dais, or between two facing doors.",
+   "check": {
+    "by": "critic",
+    "id": "C41"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "applies": {
+    "conditions": [
+     "kept",
+     "worn",
+     "tended"
+    ],
+    "crypts": true
+   },
+   "waits": {
+    "holy": "RP-3",
+    "strong": "RP-4",
+    "dwelling": "RP-5",
+    "trade": "RP-6",
+    "great": "RP-7",
+    "farmwork": "RP-8",
+    "castle": "RP-4",
+    "under": "RP-9"
+   },
+   "taught": []
+  },
+  {
+   "id": "R-one-span-deep",
+   "kind": "K12",
+   "says": "A building is ranges one span deep: the largest square inside its roofed rooms, walls between them ignored, is no bigger than its span, but for aisles, a great house's outer hallway, a strong one's spine wall, or ranges side by side with a roof record each.",
+   "check": {
+    "by": "critic",
+    "id": "C42"
+   },
+   "params": {
+    "max": 6,
+    "hallway": 2,
+    "shared": 3
+   },
+   "level": "fail",
+   "stage": "automated",
+   "applies": {
+    "conditions": [
+     "kept",
+     "worn",
+     "tended"
+    ],
+    "crypts": true
+   },
+   "waits": {
+    "holy": "RP-3",
+    "strong": "RP-4",
+    "dwelling": "RP-5",
+    "trade": "RP-6",
+    "great": "RP-7",
+    "farmwork": "RP-8",
+    "castle": "RP-4"
+   },
+   "facts": "RP-2",
+   "taught": []
+  },
+  {
+   "id": "R-no-hallway",
+   "kind": "K12",
+   "says": "A dwelling or a trade has no hallway: no room over 4 squares with two or more doors and nothing in it to work at, rest on or store in (a stair's own small room excepted).",
+   "check": {
+    "by": "critic",
+    "id": "C43"
+   },
+   "params": {
+    "over": 4,
+    "stairRoom": 6
+   },
+   "level": "fail",
+   "stage": "automated",
+   "applies": {
+    "conditions": [
+     "kept",
+     "worn",
+     "tended"
+    ],
+    "crypts": true
+   },
+   "waits": {
+    "dwelling": "RP-5",
+    "trade": "RP-6"
+   },
+   "taught": []
+  },
+  {
+   "id": "R-fire-shows",
+   "kind": "K12",
+   "says": "Every hearth, forge and oven has its stack on the same squares on every floor above, and on its roof.",
+   "check": {
+    "by": "critic",
+    "id": "C44"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "applies": {
+    "conditions": [
+     "kept",
+     "worn",
+     "tended"
+    ],
+    "crypts": true
+   },
+   "waits": {
+    "all": "RP-3"
+   },
+   "facts": "RP-2",
+   "taught": []
+  },
+  {
+   "id": "R-solid-walls",
+   "kind": "K12",
+   "says": "A strong building's outer wall is solid for its whole thickness all round, broken only by openings and rooms built in the wall.",
+   "check": {
+    "by": "critic",
+    "id": "C45"
+   },
+   "params": {
+    "standing": [
+     {
+      "place": "keep",
+      "bld": "gate",
+      "why": "a keep's own gate tower stays as it was released (the design, 2026-12-22)"
+     }
+    ]
+   },
+   "level": "fail",
+   "stage": "automated",
+   "applies": {
+    "conditions": [
+     "kept",
+     "worn",
+     "tended"
+    ],
+    "crypts": true
+   },
+   "waits": {
+    "strong": "RP-4",
+    "castle": "RP-4"
+   },
+   "facts": "RP-4",
+   "taught": []
+  },
+  {
+   "id": "R-glazing",
+   "kind": "K12",
+   "says": "Every window says what is in it: plain shutters, small panes or glass, by its building's class and means.",
+   "check": {
+    "by": "critic",
+    "id": "C46"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "applies": {
+    "conditions": [
+     "kept",
+     "worn",
+     "tended"
+    ],
+    "crypts": true
+   },
+   "facts": "RP-2",
+   "taught": []
+  },
+  {
+   "id": "R-roof-record",
+   "kind": "K12",
+   "says": "Every building part above ground has a roof record for each range: its box, form, cover and stacks.",
+   "check": {
+    "by": "critic",
+    "id": "C47"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "applies": {
+    "conditions": [
+     "kept",
+     "worn",
+     "tended"
+    ],
+    "crypts": true
+   },
+   "facts": "RP-2",
+   "taught": []
+  },
+  {
+   "id": "R-right-kind",
+   "kind": "K12",
+   "says": "Every kind of building says where it is usual, for every settlement, and stands by default where it is usual.",
+   "check": {
+    "by": "critic",
+    "id": "C48"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "applies": {
+    "conditions": [
+     "kept",
+     "worn",
+     "tended"
+    ],
+    "crypts": true
+   },
+   "waits": {
+    "castle": "RP-4"
+   },
+   "taught": []
+  },
+  {
+   "id": "R-bed-for-all",
+   "kind": "K12",
+   "says": "There is a bed for everyone in the household, a double bed for two.",
+   "check": {
+    "by": "critic",
+    "id": "C49"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "applies": {
+    "conditions": [
+     "kept",
+     "worn",
+     "tended"
+    ],
+    "crypts": true
+   },
+   "waits": {
+    "dwelling": "RP-5",
+    "trade": "RP-6",
+    "great": "RP-7",
+    "holy": "RP-9"
+   },
+   "facts": "RP-5",
+   "taught": []
+  },
+  {
+   "id": "R-farm-set",
+   "kind": "K12",
+   "says": "A farm's buildings are those its work calls for: what it grows or keeps, by its size.",
+   "check": {
+    "by": "critic",
+    "id": "C50"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "applies": {
+    "conditions": [
+     "kept",
+     "worn",
+     "tended"
+    ],
+    "crypts": true
+   },
+   "waits": {
+    "all": "RP-8"
+   },
+   "facts": "RP-8",
+   "taught": []
+  },
+  {
+   "id": "R-spillway",
+   "kind": "K12",
+   "says": "A watermill's race has a spillway round the wheel.",
+   "check": {
+    "by": "critic",
+    "id": "C51"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "applies": {
+    "conditions": [
+     "kept",
+     "worn",
+     "tended"
+    ],
+    "crypts": true
+   },
+   "waits": {
+    "all": "RP-3"
+   },
+   "taught": []
+  },
+  {
+   "id": "R-paths-lead",
+   "kind": "K12",
+   "says": "Every path in a yard runs to a door, a gate, a stair, the well, the privy, another path or the map's edge; none ends in open ground.",
+   "check": {
+    "by": "critic",
+    "id": "C52"
+   },
+   "params": {
+    "ends": [
+     "well",
+     "wellhead",
+     "privy",
+     "footbridge",
+     "stairs",
+     "spiral"
+    ]
+   },
+   "level": "fail",
+   "stage": "automated",
+   "applies": {
+    "conditions": [
+     "kept",
+     "worn",
+     "tended"
+    ],
+    "crypts": true
+   },
+   "waits": {
+    "all": "RP-3"
+   },
+   "taught": []
+  },
+  {
+   "id": "R-fire-from-hay",
+   "kind": "K12",
+   "says": "No hay, hayloft or straw lies within 4 squares of a room that does hot work, through walls too.",
+   "check": {
+    "by": "critic",
+    "id": "C53"
+   },
+   "params": {
+    "min": 4
+   },
+   "level": "fail",
+   "stage": "automated",
+   "applies": {
+    "conditions": [
+     "kept",
+     "worn",
+     "tended"
+    ],
+    "crypts": true
+   },
+   "waits": {
+    "castle": "RP-4",
+    "keep": "RP-4",
+    "trade": "RP-6",
+    "great": "RP-7",
+    "farmwork": "RP-8"
+   },
+   "taught": []
+  },
+  {
+   "id": "R-kitchen-apart",
+   "kind": "K12",
+   "says": "In a great house and a castle the kitchen opens onto service rooms, the hall's low end or the yard, never onto a parlour or a chamber.",
+   "check": {
+    "by": "critic",
+    "id": "C53K"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "applies": {
+    "conditions": [
+     "kept",
+     "worn",
+     "tended"
+    ],
+    "crypts": true
+   },
+   "waits": {
+    "great": "RP-7",
+    "castle": "RP-7"
+   },
+   "taught": []
+  },
+  {
+   "id": "R-room-facts",
+   "kind": "K12",
+   "says": "Every room of a built place knows its class, its cover and its span.",
+   "check": {
+    "by": "critic",
+    "id": "C54"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "applies": {
+    "crypts": true
+   },
+   "taught": []
   }
  ]
 }

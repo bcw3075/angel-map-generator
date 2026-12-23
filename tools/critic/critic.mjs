@@ -8,13 +8,16 @@
      node tools/critic/critic.mjs --baseline write the warn counts as the new baseline
      node tools/critic/critic.mjs --json out.json   also write every hit */
 import { readFileSync, writeFileSync } from "node:fs";
-import { placeFromBrief, BUILDINGS } from "../../scripts/brief.mjs";
+import { placeFromBrief, normalBrief, BUILDINGS, ROOMS } from "../../scripts/brief.mjs";
 import { yardOwners } from "../../scripts/frame.mjs";
 import { castleOnCurtain, hallOrder, castleCourt, innerGateTower } from "./castle-rules.mjs";
+import * as real from "./real-places.mjs";
+import { releasedHere, waitOf } from "./waits.mjs";
 
 const ROOT = new URL("../../", import.meta.url).pathname;
 const read = p => JSON.parse(readFileSync(ROOT + p, "utf8"));
-const RULES = read("tools/ledger/rules.json").rules.filter(r => r.check?.by === "critic" && r.stage !== "retired");
+const LEDGER = read("tools/ledger/rules.json"), OUT = releasedHere(LEDGER.releases);
+const RULES = LEDGER.rules.filter(r => r.check?.by === "critic" && r.stage !== "retired");
 const EXCEPT = read("tools/ledger/exceptions.json").exceptions;
 const args = process.argv.slice(2), FULL = args.includes("--full"), BASE = args.includes("--baseline");
 const JSON_OUT = args.includes("--json") ? args[args.indexOf("--json") + 1] : null;
@@ -159,7 +162,12 @@ const CHECKS = {
         : flat !== !!r.flat ? `is said ${r.form} but ${r.flat ? "" : "not "}marked flat` : r.ridge && (flat || r.form === "leanto" || !["x", "y"].includes(r.ridge)) ? `has a ridge "${r.ridge}" its form ${r.form} has none for`
         : flat && (!r.bld || (place.buildings ?? []).some(b => b.id === r.bld)) ? "is a building's and flat" : null;
       if (bad) out.push({ value: 0, said: `${r.label} (${f.id}) ${bad}` }); }
-    return out; }
+    return out; },
+  /* C41 to C54: real places (0.12.0; real-places.mjs). C48 asks the table once, after the sweep */
+  C41: place => real.spans(place), C42: (place, P) => real.oneSpanDeep(place, P), C43: (place, P) => real.noHallway(place, P), C44: place => real.fireShows(place),
+  C45: (place, P) => real.solidWalls(place, P), C46: place => real.glazed(place), C47: place => real.roofed(place), C49: place => real.bedsForAll(place), C50: place => real.farmSet(place),
+  C51: place => real.spillway(place), C52: (place, P) => real.pathsLead(place, P), C53: (place, P) => real.fireFromHay(place, P), C53K: place => real.kitchenApart(place, ROOMS), C54: place => real.factsKnown(place)
+  /* C48: real.fitsTable */
 };
 const overlapArea = (p, q) => Math.max(0, Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x)) * Math.max(0, Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y));
 const stemTwice = t => { const w = t.toLowerCase().match(/[a-z]+/g) ?? []; for (let i = 1; i < w.length; i++) { const a = w[i - 1], b = w[i]; if (a.length > 3 && b.length > 3 && (a.startsWith(b.slice(0, 4)) && b.startsWith(a.slice(0, 4)))) return true; } return false; };
@@ -183,19 +191,28 @@ for (const kind of KINDS) for (const condition of FULL ? ["worn", "abandoned", "
    large (seeds 1 and 2); slice G: the 72 large too */
 if (args.includes("--castles")) { briefs.length = 0; for (const size of ["small", "medium", "large"]) for (const means of ["humble", "comfortable", "grand"]) for (const condition of ["kept", "worn", "abandoned"])
   for (const seed of size !== "small" ? [1, 2, 3, 4, 5, 6, 7, 8] : [1, 2]) briefs.push({ kind: "castle", size, means, condition, seed }); }
+/* 0.12.0: crypts, for the rules that say `crypts` (the older ones were written for buildings over ground) */
+else for (const kind of Object.keys(BUILDINGS).filter(k => BUILDINGS[k].crypt)) for (const size of ["small", "medium", "large"]) for (const means of ["humble", "comfortable", "grand"])
+  for (const seed of FULL ? [1, 2, 3, 4] : [1, 2]) briefs.push({ kind, size, means, condition: "tended", seed, crypt: true });
 const keyOf = b => `${b.kind}/${b.size}/${b.means}/${b.condition}/${b.seed}`;
 const ruleOf = id => RULES.find(r => r.check.id === id);
-const applies = (r, b) => { const a = r.applies ?? {}; return (!a.kinds || a.kinds.includes(b.kind)) && (!a.sizes || a.sizes.includes(b.size)) && (!a.means || a.means.includes(b.means)) && (!a.conditions || a.conditions.includes(b.condition)); };
+const applies = (r, b) => { const a = r.applies ?? {}; return (!b.crypt || a.crypts) && (!a.kinds || a.kinds.includes(b.kind)) && (!a.sizes || a.sizes.includes(b.size)) && (!a.means || a.means.includes(b.means)) && (!a.conditions || a.conditions.includes(b.condition)); };
 
+/* a hit as counted: one that waits for a later release (waits.mjs), or for a fact one brings, is a warning under a count of its own */
+function asCounted(r, h) {
+  const { keys = [], missing, ...rest } = h, w = missing ? (r.facts ? { key: `${keys.find(k => k) ?? "all"} (no fact)`, for: r.facts } : null) : waitOf(r, [...keys, "all"]), waits = w && !OUT.has(w.for);
+  return { rule: waits ? `${r.id}/${w.key}` : r.id, of: r.id, check: r.check.id, level: waits ? "warn" : r.level, ...(waits ? { waits: w.for } : {}), ...rest, taught: r.taught?.[0] };
+}
 const t0 = Date.now(), hits = [], byKey = new Map();
-for (const b of briefs) { let place; try { place = placeFromBrief(b); } catch (e) { hits.push({ rule: "build", level: "fail", key: keyOf(b), value: 0, said: `no layout: ${e.message}` }); continue; }
-  byKey.set(keyOf(b), { key: keyOf(b), n: counted(place) });
+for (const b of briefs) { const { crypt, ...said } = b; let place; try { place = placeFromBrief(said); } catch (e) { hits.push({ rule: "build", level: "fail", key: keyOf(b), value: 0, said: `no layout: ${e.message}` }); continue; }
+  if (!crypt) byKey.set(keyOf(b), { key: keyOf(b), n: counted(place) });
   for (const r of RULES) { const fn = CHECKS[r.check.id]; if (!fn || !applies(r, b)) continue;
-    for (const h of fn(place, r.params ?? {})) hits.push({ rule: r.id, check: r.check.id, level: r.level, key: keyOf(b), ...h, taught: r.taught?.[0] }); } }
+    for (const h of fn(place, r.params ?? {})) hits.push({ ...asCounted(r, h), key: keyOf(b) }); } }
+const table = ruleOf("C48"); if (table) for (const h of real.fitsTable(Object.keys(BUILDINGS), Object.keys(BUILDINGS).flatMap(kind => ["small", "medium", "large"].map(size => normalBrief({ kind, size }))))) hits.push({ ...asCounted(table, h), key: "the table" });
 const sc = ruleOf("C23"); if (sc) for (const h of scaleCheck(byKey, sc.params)) hits.push({ rule: sc.id, check: "C23", level: sc.level, ...h, taught: sc.taught?.[0] });
 
 /* exceptions pass while no worse than the value accepted */
-const excused = h => EXCEPT.some(x => x.rule === h.rule && x.place === h.key && (x.match ? h.said.includes(x.match) : true) && (x.value === undefined || h.value <= x.value || x.value === 0));
+const excused = h => EXCEPT.some(x => x.rule === (h.of ?? h.rule) && x.place === h.key && (x.match ? h.said.includes(x.match) : true) && (x.value === undefined || h.value <= x.value || x.value === 0));
 const fails = hits.filter(h => h.level === "fail" && !excused(h)), warns = hits.filter(h => h.level === "warn" && !excused(h));
 const counts = {}; for (const h of warns) counts[h.rule] = (counts[h.rule] ?? 0) + 1;
 const line = h => `${h.check ?? h.rule} ${h.level} ${h.key}: ${h.said}${h.taught ? `, see ${h.taught}` : ""}`;

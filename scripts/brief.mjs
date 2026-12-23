@@ -14,6 +14,7 @@ import { siteShell, dressSite, SITES, OUTBUILDINGS, partName } from "./site.mjs"
 import { castleShell, dressCastle, CASTLES, castlePartName, castleFamily, FAMILY_WORDS } from "./castle.mjs";
 import { keepShell, dressKeep, ruinKeep } from "./keep.mjs";
 import { GREAT_WORDS } from "./greattower.mjs";
+import { surroundingsOf, entryFacts, stampFacts } from "./surroundings.mjs";
 /* a crypt's words by means, and its ways in (0.7.0; crypt.mjs re-exports them) */
 export const CRYPT_WORDS = { humble: "family tomb", comfortable: "village catacomb", grand: "noble family's crypt" };
 export const ENTRANCES = { house: "A tomb house above it (a chapel when grand)", none: "Just the crypt: steps up to the surface" };
@@ -26,89 +27,91 @@ export const ENTRANCES = { house: "A tomb house above it (a chapel when grand)",
    clear floor (0.2.0's three fixed buildings, which Rhea judged, have bedrooms of 30 squares and main rooms of 60 to 90).
    min: the narrowest side. windows: per 100 squares (0 none). hearth: the width of the fire's wall kept free of windows and doors. fire: the same for a room whose fireplace may be left out (it doesn't move the room).
    long: the most a room may be longer than wide (2 when not given; a shop floor runs along the street, as 0.2.0's 16 x 6 shop does).
-   dead: a dead end (one inside door only; a store may also have the back door). */
+   dead: a dead end (one inside door only; a store may also have the back door).
+   0.12.0 (surroundings.mjs): cover: roofed, vaulted, open or solid; span: the widest clear strip it may have, in squares; hotWork: a fire that
+   works all day (a forge, an oven, a copper); cooks: a kitchen's fire; quiet: a room a kitchen never opens onto (a parlour, a chamber). */
 export const ROOMS = {
-  living:   { zone: "public",   area: [40, 64], min: 5, floor: "planks", windows: 6, hearth: 2, label: "the main room (kitchen and hearth)" },
-  parlour:  { zone: "public",   area: [36, 56], min: 5, floor: "planks", windows: 6, hearth: 2, label: "the parlour" },
-  shop:     { zone: "public",   area: [54, 100], min: 6, long: 2.7, floor: "planks", windows: 4, label: "the shop floor" },
-  smithy:   { zone: "public",   area: [60, 96], min: 6, long: 1.6, floor: "earth",  windows: 4, hearth: 3, label: "the smithy (workshop)" },
-  kitchen:  { zone: "service",  area: [25, 40], min: 5, floor: "stone",  windows: 3, hearth: 2.2, label: "the kitchen" },
-  store:    { zone: "service",  area: [16, 30], min: 4, floor: "stone",  windows: 0, dead: true, label: "the storeroom" },
-  bedroom:  { zone: "private",  area: [25, 36], min: 5, floor: "planks", windows: 3, dead: true, label: "the bedroom" },
-  corridor: { zone: "corridor", floor: "planks", windows: 1, label: "the hallway" },   /* Fable review 4: a long hallway has a window at its end where it reaches an outside wall */
+  living:   { zone: "public",   area: [40, 64], min: 5, floor: "planks", windows: 6, hearth: 2, label: "the main room (kitchen and hearth)", cover: "roofed", span: 6 },
+  parlour:  { zone: "public",   area: [36, 56], min: 5, floor: "planks", windows: 6, hearth: 2, label: "the parlour", cover: "roofed", span: 6, quiet: true },
+  shop:     { zone: "public",   area: [54, 100], min: 6, long: 2.7, floor: "planks", windows: 4, label: "the shop floor", cover: "roofed", span: 6 },
+  smithy:   { zone: "public",   area: [60, 96], min: 6, long: 1.6, floor: "earth",  windows: 4, hearth: 3, label: "the smithy (workshop)", cover: "roofed", span: 6, hotWork: true },
+  kitchen:  { zone: "service",  area: [25, 40], min: 5, floor: "stone",  windows: 3, hearth: 2.2, label: "the kitchen", cover: "roofed", span: 6, cooks: true },
+  store:    { zone: "service",  area: [16, 30], min: 4, floor: "stone",  windows: 0, dead: true, label: "the storeroom", cover: "roofed", span: 6 },
+  bedroom:  { zone: "private",  area: [25, 36], min: 5, floor: "planks", windows: 3, dead: true, label: "the bedroom", cover: "roofed", span: 6, quiet: true },
+  corridor: { zone: "corridor", floor: "planks", windows: 1, label: "the hallway", cover: "roofed", span: 6 },   /* Fable review 4: a long hallway has a window at its end where it reaches an outside wall */
   /* 0.4.0: under the building (floors.mjs); no windows, earth beyond its walls */
-  cellar:   { zone: "service",  area: [16, 260], min: 3, floor: "stone", windows: 0, label: "the cellar" },
+  cellar:   { zone: "service",  area: [16, 260], min: 3, floor: "stone", windows: 0, label: "the cellar", cover: "vaulted", span: 6 },
   /* 0.7.0: a crypt's rooms (crypt.mjs lays them out itself; these give the brief's checks their shapes) */
-  passage:  { zone: "corridor", floor: "stone", windows: 0, long: 99, label: "the burial passage" },
-  stairway: { zone: "corridor", floor: "stone", windows: 0, long: 99, label: "the stairway" },   /* 0.7.1: the steps down and their landing */
-  tomb:     { zone: "private",  floor: "stone", windows: 0, long: 2.5, label: "a burial chamber" },
-  crypthall:{ zone: "public",   floor: "stone", windows: 0, long: 3, label: "the hall of the dead" },
-  tombhouse:{ zone: "public",   floor: "stone", windows: 0, label: "the tomb house" },
-  chapel:   { zone: "public",   floor: "stone", windows: 4, label: "the chapel" },
+  passage:  { zone: "corridor", floor: "stone", windows: 0, long: 99, label: "the burial passage", cover: "vaulted", span: 6 },
+  stairway: { zone: "corridor", floor: "stone", windows: 0, long: 99, label: "the stairway", cover: "vaulted", span: 6 },   /* 0.7.1: the steps down and their landing */
+  tomb:     { zone: "private",  floor: "stone", windows: 0, long: 2.5, label: "a burial chamber", cover: "vaulted", span: 6 },
+  crypthall:{ zone: "public",   floor: "stone", windows: 0, long: 3, label: "the hall of the dead", cover: "vaulted", span: 6 },
+  tombhouse:{ zone: "public",   floor: "stone", windows: 0, label: "the tomb house", cover: "roofed", span: 6 },
+  chapel:   { zone: "public",   floor: "stone", windows: 4, label: "the chapel", cover: "roofed", span: 6 },
   /* 0.9.0: a castle's wall (castle.mjs lays it out; these give the brief's checks their shapes): the curtain's solid stone, the gate
      passage, the stair's landing and the wall walk */
-  curtain:  { zone: "wall", floor: "walltop", windows: 0, label: "the curtain wall" },
-  gate:     { zone: "public", floor: "stone", windows: 0, long: 99, small: true, label: "the gate passage" },   /* (castles part 2, slice C: two squares wide through a gatehouse) */
-  landing:  { zone: "wall", floor: "stone", windows: 0, long: 99, label: "the stair's landing" },
-  walk:     { zone: "wall", floor: "stone", windows: 0, long: 99, label: "the wall walk" },
+  curtain:  { zone: "wall", floor: "walltop", windows: 0, label: "the curtain wall", cover: "solid", span: 6 },
+  gate:     { zone: "public", floor: "stone", windows: 0, long: 99, small: true, label: "the gate passage", cover: "vaulted", span: 6 },   /* (castles part 2, slice C: two squares wide through a gatehouse) */
+  landing:  { zone: "wall", floor: "stone", windows: 0, long: 99, label: "the stair's landing", cover: "open", span: 6 },
+  walk:     { zone: "wall", floor: "stone", windows: 0, long: 99, label: "the wall walk", cover: "open", span: 6 },
   /* castles part 2 (slice C): a wall tower's fighting room on the walk (a way through, so its bench and rack stand off the line between its
      doors), the gatehouse's porter's lodge and winch room, and its open fighting platform over the gate (two squares wide between a great
      castle's gate towers: `small`) */
-  towerwalk:    { zone: "wall", floor: "stone", windows: 0, long: 99, label: "the tower's fighting room" },
-  lodge:        { zone: "public", floor: "stone", windows: 0, long: 2, label: "the porter's lodge" },
+  towerwalk:    { zone: "wall", floor: "stone", windows: 0, long: 99, label: "the tower's fighting room", cover: "roofed", span: 6 },
+  lodge:        { zone: "public", floor: "stone", windows: 0, long: 2, label: "the porter's lodge", cover: "roofed", span: 6 },
   /* castles part 4, slice H: the great castle's inner gate tower: its guard room two or three squares wide beside the passage, round its
      spiral, and the one-square solid flank on the passage's other side */
-  gatenook:     { zone: "service", floor: "stone", windows: 0, long: 3, small: true, label: "the inner gate's guard room" },
-  wallstone:    { zone: "wall", floor: "walltop", windows: 0, long: 99, small: true, label: "solid stone" },
-  winchroom:    { zone: "public", floor: "stone", windows: 0, long: 2.5, label: "the winch room" },
-  gateplatform: { zone: "wall", floor: "stone", windows: 0, long: 99, small: true, label: "the gatehouse's fighting platform" },
+  gatenook:     { zone: "service", floor: "stone", windows: 0, long: 3, small: true, label: "the inner gate's guard room", cover: "roofed", span: 6 },
+  wallstone:    { zone: "wall", floor: "walltop", windows: 0, long: 99, small: true, label: "solid stone", cover: "solid", span: 6 },
+  winchroom:    { zone: "public", floor: "stone", windows: 0, long: 2.5, label: "the winch room", cover: "roofed", span: 6 },
+  gateplatform: { zone: "wall", floor: "stone", windows: 0, long: 99, small: true, label: "the gatehouse's fighting platform", cover: "open", span: 6 },
   /* 0.8.0: a site's outbuildings (site.mjs lays them out itself; these give the brief's checks their shapes) */
-  barn:     { zone: "public",   floor: "earth", windows: 0, label: "the barn" },
-  loft:     { zone: "private",  floor: "planks", windows: 0, label: "the hayloft" },
-  shed:     { zone: "public",   floor: "earth", windows: 0, label: "the shed" },
-  granary:  { zone: "public",   floor: "planks", windows: 0, label: "the granary" },
-  stable:   { zone: "public",   floor: "earth", windows: 0, label: "the stable" },
+  barn:     { zone: "public",   floor: "earth", windows: 0, label: "the barn", cover: "roofed", span: 6 },
+  loft:     { zone: "private",  floor: "planks", windows: 0, label: "the hayloft", cover: "roofed", span: 6 },
+  shed:     { zone: "public",   floor: "earth", windows: 0, label: "the shed", cover: "roofed", span: 6 },
+  granary:  { zone: "public",   floor: "planks", windows: 0, label: "the granary", cover: "roofed", span: 6 },
+  stable:   { zone: "public",   floor: "earth", windows: 0, label: "the stable", cover: "roofed", span: 6 },
   /* 0.8.0, "More buildings": the inn, manor, temple, guard tower and mill (strips as a house's; the tower's and mill's upper floors are one
      open room each, floors.mjs `openFloors`) */
-  commonroom: { zone: "public", area: [70, 120], min: 7, long: 2.6, floor: "planks", windows: 6, hearth: 2, label: "the common room" },
-  greathall:  { zone: "public", area: [70, 110], min: 7, long: 2, floor: "stone",  windows: 6, hearth: 2.5, label: "the great hall" },
-  dining:     { zone: "public", area: [36, 56],  min: 5, floor: "planks", windows: 5, fire: 1.6, label: "the dining room" },
-  study:      { zone: "private", area: [20, 30], min: 4, floor: "planks", windows: 4, fire: 1.6, dead: true, label: "the study" },
-  nave:       { zone: "public", area: [60, 120], min: 6, long: 2.7, floor: "stone", windows: 6, label: "the nave" },   /* Fable review 2: tall windows down both side walls */
-  sanctuary:  { zone: "service", area: [20, 40], min: 4, long: 3, floor: "stone", windows: 3, label: "the sanctuary" },   /* not a dead end: the vestry opens off it, as off a chancel */
-  vestry:     { zone: "service", area: [12, 20], min: 3, floor: "stone", windows: 2, dead: true, label: "the vestry" },
-  sidechapel: { zone: "service", area: [20, 30], min: 4, floor: "stone", windows: 3, dead: true, label: "a side chapel" },
-  priestroom: { zone: "private", area: [20, 30], min: 4, floor: "planks", windows: 3, hearth: 1.6, dead: true, label: "the priest's room" },   /* a small fire of its own (Fable review 1) */
-  guardroom:  { zone: "public", area: [30, 45], min: 5, long: 2.8, floor: "stone", windows: 2, hearth: 2, label: "the guardroom" },
-  bunkroom:   { zone: "private", floor: "planks", windows: 2, label: "the bunk room" },
-  rooftop:    { zone: "public", floor: "stone", windows: 0, label: "the open roof" },
+  commonroom: { zone: "public", area: [70, 120], min: 7, long: 2.6, floor: "planks", windows: 6, hearth: 2, label: "the common room", cover: "roofed", span: 6 },
+  greathall:  { zone: "public", area: [70, 110], min: 7, long: 2, floor: "stone",  windows: 6, hearth: 2.5, label: "the great hall", cover: "roofed", span: 6 },
+  dining:     { zone: "public", area: [36, 56],  min: 5, floor: "planks", windows: 5, fire: 1.6, label: "the dining room", cover: "roofed", span: 6 },
+  study:      { zone: "private", area: [20, 30], min: 4, floor: "planks", windows: 4, fire: 1.6, dead: true, label: "the study", cover: "roofed", span: 6, quiet: true },
+  nave:       { zone: "public", area: [60, 120], min: 6, long: 2.7, floor: "stone", windows: 6, label: "the nave", cover: "roofed", span: 6 },   /* Fable review 2: tall windows down both side walls */
+  sanctuary:  { zone: "service", area: [20, 40], min: 4, long: 3, floor: "stone", windows: 3, label: "the sanctuary", cover: "roofed", span: 6 },   /* not a dead end: the vestry opens off it, as off a chancel */
+  vestry:     { zone: "service", area: [12, 20], min: 3, floor: "stone", windows: 2, dead: true, label: "the vestry", cover: "roofed", span: 6 },
+  sidechapel: { zone: "service", area: [20, 30], min: 4, floor: "stone", windows: 3, dead: true, label: "a side chapel", cover: "roofed", span: 6 },
+  priestroom: { zone: "private", area: [20, 30], min: 4, floor: "planks", windows: 3, hearth: 1.6, dead: true, label: "the priest's room", cover: "roofed", span: 6, quiet: true },   /* a small fire of its own (Fable review 1) */
+  guardroom:  { zone: "public", area: [30, 45], min: 5, long: 2.8, floor: "stone", windows: 2, hearth: 2, label: "the guardroom", cover: "roofed", span: 6 },
+  bunkroom:   { zone: "private", floor: "planks", windows: 2, label: "the bunk room", cover: "roofed", span: 6 },
+  rooftop:    { zone: "public", floor: "stone", windows: 0, label: "the open roof", cover: "open", span: 6 },
   /* castles part 2 (slice A): the keep's watch room at the wall walk's level, and a barred cell under it (two squares by two: `small`) */
-  watchroom:  { zone: "public", floor: "planks", windows: 2, long: 2.5, label: "the watch room" },
-  cell:       { zone: "private", floor: "stone", windows: 0, small: true, dead: true, label: "a cell" },
+  watchroom:  { zone: "public", floor: "planks", windows: 2, long: 2.5, label: "the watch room", cover: "roofed", span: 6 },
+  cell:       { zone: "private", floor: "stone", windows: 0, small: true, dead: true, label: "a cell", cover: "vaulted", span: 6 },
   /* castles part 2 (slice B): a castle's bakehouse and kennels (site.mjs outbuildings) */
-  bakehouse:  { zone: "public", floor: "stone", windows: 0, label: "the bakehouse" },
-  kennels:    { zone: "public", floor: "earth", windows: 0, label: "the kennels" },
-  millroom:   { zone: "public", area: [42, 64], min: 6, floor: "planks", windows: 3, minWindows: 3, label: "the meal floor" },   /* Fable review 2: a mill works by daylight (no flame near flour dust): two or three windows a floor */
-  stonefloor: { zone: "public", floor: "planks", windows: 3, minWindows: 3, label: "the stone floor" },
-  binfloor:   { zone: "public", floor: "planks", windows: 3, minWindows: 3, label: "the bin floor" },
+  bakehouse:  { zone: "public", floor: "stone", windows: 0, label: "the bakehouse", cover: "roofed", span: 6, hotWork: true },
+  kennels:    { zone: "public", floor: "earth", windows: 0, label: "the kennels", cover: "roofed", span: 6 },
+  millroom:   { zone: "public", area: [42, 64], min: 6, floor: "planks", windows: 3, minWindows: 3, label: "the meal floor", cover: "roofed", span: 6 },   /* Fable review 2: a mill works by daylight (no flame near flour dust): two or three windows a floor */
+  stonefloor: { zone: "public", floor: "planks", windows: 3, minWindows: 3, label: "the stone floor", cover: "roofed", span: 6 },
+  binfloor:   { zone: "public", floor: "planks", windows: 3, minWindows: 3, label: "the bin floor", cover: "roofed", span: 6 },
   /* 0.8.0 (Fable review 1): a manor's one way in, a hall in the middle of the front with the stairs in or beside it */
-  entrance:   { zone: "corridor", area: [15, 24], min: 3, long: 3, floor: "stone", windows: 0, label: "the entrance hall" },
+  entrance:   { zone: "corridor", area: [15, 24], min: 3, long: 3, floor: "stone", windows: 0, label: "the entrance hall", cover: "roofed", span: 6 },
   /* keeps (keep.mjs lays them out itself; these give the brief's checks their shapes): the tower house's rooms in its thick wall (a window
      seat, the murder hole over the lobby, a passage into a wing, a garderobe, the lobby), its wing's and corner towers' closets, the pit
      prison, the wall walk and leads on top, the caphouse, the outside stair's landing; the yard's byre and brewhouse, the gate chamber */
-  embrasure:  { zone: "wall", floor: "stone", windows: 0, long: 99, small: true, label: "a window seat" },
-  murderhole: { zone: "wall", floor: "stone", windows: 0, long: 99, small: true, label: "the murder hole" },
-  wallpass:   { zone: "corridor", floor: "stone", windows: 0, long: 99, small: true, label: "a passage through the wall" },
-  garderobe:  { zone: "private", floor: "stone", windows: 0, long: 99, small: true, dead: true, label: "the garderobe" },
-  lobby:      { zone: "public", floor: "stone", windows: 0, long: 99, small: true, label: "the entrance lobby" },
-  closet:     { zone: "private", floor: "planks", windows: 1, long: 99, small: true, label: "a closet" },
-  pit:        { zone: "private", floor: "earth", windows: 0, long: 99, small: true, dead: true, label: "the pit prison" },
-  thwalk:     { zone: "wall", floor: "stone", windows: 0, long: 99, small: true, label: "the tower's wall walk" },
-  caphouse:   { zone: "wall", floor: "stone", windows: 0, long: 99, small: true, label: "the caphouse" },
-  stairhead:  { zone: "wall", floor: "planks", windows: 0, long: 99, small: true, label: "the stair's landing" },
-  byre:       { zone: "public", floor: "earth", windows: 0, label: "the byre" },
-  brewhouse:  { zone: "public", floor: "stone", windows: 0, long: 99, label: "the brewhouse" },
-  gatechamber:{ zone: "public", floor: "planks", windows: 0, long: 99, label: "the gate chamber" }
+  embrasure:  { zone: "wall", floor: "stone", windows: 0, long: 99, small: true, label: "a window seat", cover: "roofed", span: 6 },
+  murderhole: { zone: "wall", floor: "stone", windows: 0, long: 99, small: true, label: "the murder hole", cover: "roofed", span: 6 },
+  wallpass:   { zone: "corridor", floor: "stone", windows: 0, long: 99, small: true, label: "a passage through the wall", cover: "roofed", span: 6 },
+  garderobe:  { zone: "private", floor: "stone", windows: 0, long: 99, small: true, dead: true, label: "the garderobe", cover: "roofed", span: 6 },
+  lobby:      { zone: "public", floor: "stone", windows: 0, long: 99, small: true, label: "the entrance lobby", cover: "roofed", span: 6 },
+  closet:     { zone: "private", floor: "planks", windows: 1, long: 99, small: true, label: "a closet", cover: "roofed", span: 6 },
+  pit:        { zone: "private", floor: "earth", windows: 0, long: 99, small: true, dead: true, label: "the pit prison", cover: "vaulted", span: 6 },
+  thwalk:     { zone: "wall", floor: "stone", windows: 0, long: 99, small: true, label: "the tower's wall walk", cover: "open", span: 6 },
+  caphouse:   { zone: "wall", floor: "stone", windows: 0, long: 99, small: true, label: "the caphouse", cover: "roofed", span: 6 },
+  stairhead:  { zone: "wall", floor: "planks", windows: 0, long: 99, small: true, label: "the stair's landing", cover: "open", span: 6 },
+  byre:       { zone: "public", floor: "earth", windows: 0, label: "the byre", cover: "roofed", span: 6 },
+  brewhouse:  { zone: "public", floor: "stone", windows: 0, long: 99, label: "the brewhouse", cover: "roofed", span: 6, hotWork: true },
+  gatechamber:{ zone: "public", floor: "planks", windows: 0, long: 99, label: "the gate chamber", cover: "roofed", span: 6 }
 };
 
 /* ---------- the kinds of building, as data ----------
@@ -118,7 +121,7 @@ export const ROOMS = {
    double: the front door is a pair of one-square leaves (a shop or a smithy). */
 export const BUILDINGS = {
   house: {
-    label: "House", words: { humble: "humble village house", comfortable: "comfortable village house", grand: "grand town house" },
+    label: "House", cls: "dwelling", words: { humble: "humble village house", comfortable: "comfortable village house", grand: "grand town house" },
     sizes: {
       small: { front: ["living"], back: ["bedroom", "store"] },
       medium: { front: ["living"], back: ["bedroom", "store", "bedroom"] },
@@ -126,7 +129,7 @@ export const BUILDINGS = {
     }
   },
   smithy: {
-    label: "Smithy with the smith's home", words: { humble: "village smithy with the smith's home", comfortable: "busy smithy with the smith's home", grand: "large town smithy with the smith's home" },
+    label: "Smithy with the smith's home", cls: "trade", words: { humble: "village smithy with the smith's home", comfortable: "busy smithy with the smith's home", grand: "large town smithy with the smith's home" },
     double: ["smithy"],
     sizes: {
       small: { front: ["smithy"], back: [{ purpose: "living", zone: "service", label: "the smith's main room (kitchen and hearth)" }, "bedroom"] },
@@ -135,14 +138,14 @@ export const BUILDINGS = {
     }
   },
   shop: {
-    label: "Shop with the shopkeeper's rooms", words: { humble: "village general goods shop with the shopkeeper's rooms", comfortable: "well-kept general goods shop with the shopkeeper's rooms", grand: "large town general goods shop with the shopkeeper's rooms" },
+    label: "Shop with the shopkeeper's rooms", cls: "trade", words: { humble: "village general goods shop with the shopkeeper's rooms", comfortable: "well-kept general goods shop with the shopkeeper's rooms", grand: "large town general goods shop with the shopkeeper's rooms" },
     double: ["shop"],
     sizes: {
       /* 0.8.4 (V82-3): the shopkeeper lives here through a winter, so a main room with a hearth and a table in place of the separate
          storeroom (the stock is on the shop floor's shelves) */
-      small: { front: ["shop"], back: [{ purpose: "living", zone: "service", label: "the shopkeeper's main room (kitchen and hearth)" }, { purpose: "bedroom", label: "the shopkeeper's bedroom" }] },
-      medium: { front: ["shop"], back: ["store", { purpose: "living", zone: "service", label: "the shopkeeper's main room (kitchen and hearth)" }, { purpose: "bedroom", label: "the shopkeeper's bedroom" }] },
-      large: { front: ["shop"], hall: true, back: ["store", { purpose: "living", zone: "service", label: "the shopkeeper's main room (kitchen and hearth)" }, { purpose: "bedroom", label: "the shopkeeper's bedroom" }, "bedroom"] }
+      small: { front: [{ purpose: "shop", best: true }], back: [{ purpose: "living", zone: "service", label: "the shopkeeper's main room (kitchen and hearth)" }, { purpose: "bedroom", label: "the shopkeeper's bedroom" }] },
+      medium: { front: [{ purpose: "shop", best: true }], back: ["store", { purpose: "living", zone: "service", label: "the shopkeeper's main room (kitchen and hearth)" }, { purpose: "bedroom", label: "the shopkeeper's bedroom" }] },
+      large: { front: [{ purpose: "shop", best: true }], hall: true, back: ["store", { purpose: "living", zone: "service", label: "the shopkeeper's main room (kitchen and hearth)" }, { purpose: "bedroom", label: "the shopkeeper's bedroom" }, "bedroom"] }
     }
   },
   /* 0.8.0, "More buildings". `upper`: [fewest, most] upper floors (an inn's guest rooms are upstairs; a guard tower always stands three
@@ -151,7 +154,7 @@ export const BUILDINGS = {
      bedrooms are called; `faith`: the dialog's Faith list dresses it (Rhea, 2026-12-15, 9:48 AM: from her faiths' own pages, never typed
      into this repo) */
   inn: {
-    label: "Inn (common room, guest rooms, stable)", site: true, upper: [1, 2], upWord: "guest room", upKit: "guestroom",
+    label: "Inn (common room, guest rooms, stable)", cls: "great", site: true, upper: [1, 2], upWord: "guest room", upKit: "guestroom",
     /* Fable review 1: one front door, into the common room; the kitchen opens straight into it by the bar; the stairs go up from the common
        room or the hallway, never from a kitchen or a store */
     entry: "commonroom", serve: "commonroom", upFrom: ["corridor", "commonroom"],
@@ -160,13 +163,13 @@ export const BUILDINGS = {
     sizes: {
       /* Fable review 2: the stores at the kitchen's end (left to right as the front: the kitchen is the front's right end), the keeper's room
          over the common room */
-      small: { front: ["commonroom", "kitchen"], back: [{ purpose: "bedroom", label: "the innkeeper's bedroom" }, "store"] },
-      medium: { front: ["commonroom", "kitchen"], hall: true, back: [{ purpose: "bedroom", label: "the innkeeper's bedroom" }, { purpose: "dining", zone: "service", label: "the private dining room" }, "store"] },
-      large: { front: ["commonroom", "kitchen"], hall: true, back: [{ purpose: "bedroom", label: "the innkeeper's bedroom" }, { purpose: "dining", zone: "service", label: "the private dining room" }, "store", { purpose: "store", kit: "alestore", label: "the ale and wine store" }] }   /* Fable review 3: two plain stores read as one too many */
+      small: { front: [{ purpose: "commonroom", best: true }, "kitchen"], back: [{ purpose: "bedroom", label: "the innkeeper's bedroom" }, "store"] },
+      medium: { front: [{ purpose: "commonroom", best: true }, "kitchen"], hall: true, back: [{ purpose: "bedroom", label: "the innkeeper's bedroom" }, { purpose: "dining", zone: "service", label: "the private dining room" }, "store"] },
+      large: { front: [{ purpose: "commonroom", best: true }, "kitchen"], hall: true, back: [{ purpose: "bedroom", label: "the innkeeper's bedroom" }, { purpose: "dining", zone: "service", label: "the private dining room" }, "store", { purpose: "store", kit: "alestore", label: "the ale and wine store" }] }   /* Fable review 3: two plain stores read as one too many */
     }
   },
   manor: {
-    label: "Manor (hall, parlour, kitchen wing, stable, garden)", site: true, upper: [1, 2], upKit: "bedroom", master: true,
+    label: "Manor (hall, parlour, kitchen wing, stable, garden)", cls: "great", site: true, upper: [1, 2], upKit: "bedroom", master: true,
     words: { humble: "modest country manor", comfortable: "country manor", grand: "great manor house" },
     rooms: { small: "a small manor (great hall, parlour, kitchen, study, store, bedrooms upstairs) and a coach house", medium: "a manor with an entrance hall, a dining room across the hallway from the kitchen, a servants' room, bedrooms and a master chamber upstairs, a coach house and a hedged garden", large: "a great manor with an entrance hall, a dining room across the hallway from the kitchen, a study, a servants' room, bedrooms and a master chamber upstairs, a coach house, a granary and a hedged garden" },
     /* Fable review 1: one principal entrance (the great hall's door in a small manor, an entrance hall in the middle of the front in a bigger
@@ -174,15 +177,15 @@ export const BUILDINGS = {
        the back over the garden, the stairs by the entrance */
     entry: { small: "greathall", medium: "entrance", large: "entrance" }, garden: ["parlour", "study", "greathall"], serve: { small: "greathall", medium: "dining", large: "dining" }, upFrom: ["entrance", "greathall"],
     sizes: {
-      small: { front: ["greathall", "parlour"], back: ["kitchen", "store", "study"] },
-      medium: { front: ["dining", "entrance", "greathall"], hall: true, back: ["kitchen", "store", { purpose: "bedroom", kit: "servants", label: "the servants' room", area: [32, 44] }, "study", { purpose: "parlour", zone: "private" }] },
+      small: { front: [{ purpose: "greathall", best: true, span: { grand: 8 } }, "parlour"], back: ["kitchen", "store", "study"] },
+      medium: { front: ["dining", "entrance", { purpose: "greathall", best: true, span: { grand: 8 } }], hall: true, back: ["kitchen", "store", { purpose: "bedroom", kit: "servants", label: "the servants' room", area: [32, 44] }, "study", { purpose: "parlour", zone: "private" }] },
       /* Fable review 4 (a great manor no bigger than a medium one, three servants' cots everywhere): bigger rooms throughout (a bigger
          house above), and a bigger servants' room */
-      large: { front: [{ purpose: "dining", area: [52, 64] }, { purpose: "entrance", area: [24, 32] }, { purpose: "greathall", area: [100, 126] }], hall: true, back: [{ purpose: "kitchen", area: [38, 50] }, "store", { purpose: "bedroom", kit: "servants", label: "the servants' room", area: [36, 48] }, { purpose: "study", area: [30, 40] }, { purpose: "parlour", zone: "private", area: [52, 64] }] }
+      large: { front: [{ purpose: "dining", area: [52, 64] }, { purpose: "entrance", area: [24, 32] }, { purpose: "greathall", area: [100, 126], best: true, span: { grand: 8 } }], hall: true, back: [{ purpose: "kitchen", area: [38, 50] }, "store", { purpose: "bedroom", kit: "servants", label: "the servants' room", area: [36, 48] }, { purpose: "study", area: [30, 40] }, { purpose: "parlour", zone: "private", area: [52, 64] }] }
     }
   },
   temple: {
-    label: "Temple or chapel", upper: [0, 0], cellar: false, faith: true, layout: "temple", double: ["nave"], entry: "nave",
+    label: "Temple or chapel", cls: "holy", upper: [0, 0], cellar: false, faith: true, layout: "temple", double: ["nave"], entry: "nave",
     words: { humble: "plain stone temple", comfortable: "village temple", grand: "richly built temple" },
     rooms: { small: "a wayside chapel: a nave and a sanctuary", medium: "a temple: a nave, a sanctuary, a vestry and the priest's room", large: "a great temple: a nave with two side chapels, a sanctuary, a vestry and the priest's room" },
     sizes: {
@@ -192,7 +195,7 @@ export const BUILDINGS = {
     }
   },
   tower: {
-    label: "Guard tower", upper: [2, 2], cellar: false, open: { upper: "bunkroom", top: "rooftop", from: ["guardroom"] },
+    label: "Guard tower", cls: "strong", upper: [2, 2], cellar: false, open: { upper: "bunkroom", top: "rooftop", from: ["guardroom"] },
     /* Fable review 1: one door only, no windows, arrow slits in every face of every floor; the large tower's captain sleeps upstairs */
     entry: "guardroom", backDoor: false, slits: true,
     words: { humble: "timber-floored stone watchtower", comfortable: "stone guard tower", grand: "strong stone guard tower" },
@@ -207,7 +210,7 @@ export const BUILDINGS = {
     }
   },
   mill: {
-    label: "Mill (water or wind)", site: true, upper: [1, 2], cellar: false, power: true, open: { upper: "stonefloor", top: "binfloor", from: ["millroom"] },
+    label: "Mill (water or wind)", cls: "trade", site: true, upper: [1, 2], cellar: false, power: true, open: { upper: "stonefloor", top: "binfloor", from: ["millroom"] },
     words: { humble: "humble village mill", comfortable: "village mill", grand: "great mill" },
     rooms: { small: "a mill: the meal floor and its store, the stone floor above (a bin floor with two upper floors)", medium: "a mill and the miller's house", large: "a big mill and the miller's house" },
     sizes: {
@@ -219,14 +222,14 @@ export const BUILDINGS = {
   /* 0.8.0 (site.mjs): several buildings in one yard, each laid out as its own kind; `site` marks it; `rooms` says what each size holds, for
      "describe it" */
   farm: {
-    label: "Farm (farmhouse, barn and yard)", site: true, words: { humble: "humble farm", comfortable: "prosperous farm", grand: "wealthy farmstead" },
+    label: "Farm (farmhouse, barn and yard)", cls: "dwelling", site: true, words: { humble: "humble farm", comfortable: "prosperous farm", grand: "wealthy farmstead" },
     rooms: { small: "a small farmhouse and a barn", medium: "a farmhouse, a barn with a hayloft and a tool shed", large: "a large farmhouse, a big barn with a hayloft, a tool shed and a granary" }
   },
   /* 0.9.0 (castle.mjs): a site inside a curtain wall with a gate and a wall walk; `castle` marks it. A ruined castle waits for its
      breaches (built as abandoned) */
   /* castles part 2 (slice B): the medium castle and the great castle, laid out by the same routine as the fort (castle.mjs) */
   castle: {
-    label: "Castle (keep, curtain wall, gate, wall walk; small a fort, medium a castle, large a great castle)", castle: true, faith: true, upper: [2, 2], cellar: false,
+    label: "Castle (keep, curtain wall, gate, wall walk; small a fort, medium a castle, large a great castle)", cls: "strong", castle: true, faith: true, upper: [2, 2], cellar: false,
     words: { humble: "rough stone border fort", comfortable: "stone fort", grand: "strong stone fort of dressed stone" },
     /* (the medium and large words: `CASTLE_WORDS`, a castle of that size is no fort) */
     rooms: { small: "a fort: a keep, a stable and a storehouse in a walled ward with a gate, a well, and a wall walk reached by stone steps",
@@ -237,14 +240,14 @@ export const BUILDINGS = {
      (four at humble, five above), so no upper floors or cellar to pick; one way in, the lobby. Small only for now: medium and large are
      built as the small one (keep.mjs) */
   keep: {
-    label: "Keep (a tower house or a great tower in its walled yard)", site: true, keep: true, upper: [0, 0], cellar: false, backDoor: false, entry: "lobby",
+    label: "Keep (a tower house or a great tower in its walled yard)", cls: "strong", site: true, keep: true, upper: [0, 0], cellar: false, backDoor: false, entry: "lobby",
     words: { humble: "rough stone tower house", comfortable: "stone tower house with a wing", grand: "tower house with two corner towers" },
     rooms: { small: "a tower house in the corner of its walled yard: the vaulted store (and the kitchen, unless humble), the hall, the lord's chamber, two more chambers unless humble, a wall walk round its roof, one spiral stair; a byre and a stable in the yard, a brewhouse and a bakehouse unless humble",
       medium: "a great tower standing free in its walled yard: the vaulted basement with the well, the guard hall with barracks and armoury (not humble), the hall with its kitchen, the lord's chambers, a wall walk round twin roofs, its door on the first floor up a stair (inside a forebuilding with a chapel over it, not humble); a byre and a stable in the yard, a brewhouse and a bakehouse unless humble", large: "as small for now (built as the small tower house)" }
   },
   /* 0.7.0 (crypt.mjs): underground; its own layout, not strips. `crypt` marks it; `rooms` says what each size holds, for "describe it" */
   crypt: {
-    label: "Crypt", crypt: true, words: CRYPT_WORDS,
+    label: "Crypt", cls: "under", crypt: true, words: CRYPT_WORDS,
     rooms: { small: "a burial passage, two burial chambers and a burial hall", medium: "a burial passage, four burial chambers and a burial hall", large: "two burial passages, seven burial chambers (one under the hall) and a great burial hall" }
   }
 };
@@ -252,20 +255,20 @@ export const BUILDINGS = {
    on one axis by `hallLayout`, its kitchen at the low end. `entry`, `serve` and the strips' rooms as a building kind's */
 export const HIDDEN = {
   hall: {
-    label: "Hall (a castle's great hall)", hidden: true, upper: [0, 0], cellar: false, layout: "hall", entry: { medium: "greathall", large: "corridor" }, serve: "greathall",
+    label: "Hall (a castle's great hall)", cls: "great", hidden: true, upper: [0, 0], cellar: false, layout: "hall", entry: { medium: "greathall", large: "corridor" }, serve: "greathall",
     /* the hall's fire on its long front wall (its back is the curtain's), the kitchen's on its end wall (its front holds its door to the ward) */
     fireSide: { greathall: ["s"], kitchen: ["w", "e"] }, backFrom: ["s"],
     words: { humble: "castle hall of rough stone", comfortable: "castle's great hall", grand: "castle's great hall of dressed stone" },
     sizes: {
-      medium: { front: [{ purpose: "greathall", kit: "castlehall", area: [72, 88] }, { purpose: "kitchen", kit: "castlekitchen", area: [25, 30] }], back: [{ purpose: "store", kit: "pantry", label: "the pantry", area: [14, 16] }] },
-      large: { front: [{ purpose: "greathall", kit: "castlehall", area: [88, 104] }, { purpose: "corridor", label: "the screens passage", area: [16, 16] }, { purpose: "corridor", label: "the passage to the kitchen", area: [8, 8] }, { purpose: "kitchen", kit: "castlekitchen", area: [44, 52] }],
+      medium: { front: [{ purpose: "greathall", kit: "castlehall", span: 8, best: true, area: [72, 88] }, { purpose: "kitchen", kit: "castlekitchen", area: [25, 30] }], back: [{ purpose: "store", kit: "pantry", label: "the pantry", area: [14, 16] }] },
+      large: { front: [{ purpose: "greathall", kit: "castlehall", span: 8, best: true, area: [88, 104] }, { purpose: "corridor", label: "the screens passage", area: [16, 16] }, { purpose: "corridor", label: "the passage to the kitchen", area: [8, 8] }, { purpose: "kitchen", kit: "castlekitchen", area: [44, 52] }],
         back: [{ purpose: "store", kit: "buttery", label: "the buttery", area: [12, 12] }, { purpose: "store", kit: "pantry", label: "the pantry", area: [12, 12] }] }
     }
   }
 };
 /* castles part 2 (slice C): the works a bigger castle builds in its curtain wall (castle.mjs builds them itself; never built alone): a wall
    tower and the gatehouse, each with one way in from the ward, so no back door */
-export const WORKS = { walltower: { label: "Wall tower", hidden: true, backDoor: false }, gatehouse: { label: "Gatehouse", hidden: true, backDoor: false } };
+export const WORKS = { walltower: { label: "Wall tower", cls: "strong", hidden: true, backDoor: false }, gatehouse: { label: "Gatehouse", cls: "strong", hidden: true, backDoor: false } };
 /** A kind's table entry, a hidden one's too. */
 export const kindDef = k => BUILDINGS[k] ?? HIDDEN[k] ?? WORKS[k];
 /** A castle's name words by size (castles part 2, slice B): the small one is the fort. */
@@ -328,7 +331,8 @@ export function normalBrief(b = {}) {
     /* the temple's faith: an id and its look, read in the dialog from the world's Faith list (never stored in this repo) */
     if (K.faith && b.faith) { out.faith = String(b.faith).slice(0, 80); out.faithName = String(b.faithName ?? "").slice(0, 80); out.faithLook = String(b.faithLook ?? "").slice(0, 600); }
   }
-  return out;
+  /* 0.12.0: what it stands in and who lives there (surroundings.mjs), each filled when not said; nothing builds from them yet */
+  return Object.assign(out, surroundingsOf(b, out));
 }
 /** A kind's words for a brief: a mill says water or wind. */
 export const kindWordsOf = brief => { const w = (CASTLE_WORDS[brief.size] && kindDef(brief.kind).castle ? CASTLE_WORDS[brief.size] : kindDef(brief.kind).keep && brief.size === "medium" ? GREAT_WORDS : kindDef(brief.kind).words)[brief.means]; return brief.power ? w.replace(/mill$/, brief.power === "wind" ? "windmill" : "watermill") : w; };
@@ -340,7 +344,7 @@ function roomList(brief, rand, keep) {
   const make = (e, strip) => {
     const d = typeof e === "string" ? { purpose: e } : e, R = ROOMS[d.purpose], t = lo + (hi - lo) * rand();
     seen[d.purpose] = (seen[d.purpose] ?? 0) + 1;
-    return { purpose: d.purpose, kit: d.kit, zone: d.zone ?? R.zone, label: d.label ?? R.label, nth: seen[d.purpose], area: (d.area ?? R.area)[0] + ((d.area ?? R.area)[1] - (d.area ?? R.area)[0]) * t, min: R.min, range: d.area ?? R.area, strip,
+    return { purpose: d.purpose, kit: d.kit, zone: d.zone ?? R.zone, label: d.label ?? R.label, nth: seen[d.purpose], area: (d.area ?? R.area)[0] + ((d.area ?? R.area)[1] - (d.area ?? R.area)[0]) * t, min: R.min, range: d.area ?? R.area, strip, facts: entryFacts(d, brief.means),
       double: (kind.double ?? []).includes(d.purpose) && strip === "front" };
   };
   /* grouped: the back strip is given per front room ([[behind the first], [behind the second]]), so the rooms behind the workshop are the
@@ -440,6 +444,7 @@ function templeLayout(R, brief, rand, mk, X0, Y0, chapel = false) {
     const west = i === 0, x = west ? xn - cw : xn + Wn, cr = mk(c, x, yn, cw, cd);
     arches.push({ o: "v", l: west ? xn : xn + Wn, t: yn + Math.floor((cd - 2) / 2), n: 2, room: cr, pair: `${cr.id}-arch`, label: `the archway into ${c.label}` });
   });
+  naveR.axis = "altar";   /* 0.12.0: the line from the door to the altar (surroundings.mjs) */
   return { W: left + Wn + right, D: Ds + Dn, nave: naveR, arches, chapel };
 }
 /** A nave's pews (0.8.0): two blocks either side of the two-square middle aisle, a side aisle by each wall where the nave is wide enough,
@@ -490,6 +495,7 @@ function hallLayout(R, brief, mk, X0, Y0, lowEnd, span, chamber = 0) {
     arches.push({ o: "v", l: across, t: P.y, n: 2, room: P, pair: "kitchen-passage-arch", label: "the archway from the screens passage into the passage to the kitchen" });
     door = { l: Y0 + D, t: S.x + (lowEnd === "e" ? 0 : 1), room: S, label: "the hall's great door, into the screens passage" };
   } else door = { l: Y0 + D, t: lowEnd === "e" ? G.x + G.w - 2 : G.x + 1, room: G, label: "the hall's great door, at the low end of the hall" };
+  G.axis = "dais";   /* 0.12.0: the line down the hall to the dais (surroundings.mjs) */
   return { W, D, great: G, arches, door, low: lowEnd };
 }
 /** The great hall's own pieces (castles part 2, slice B), placed by the shell (`keep`), standing for the furnishing's steps of those ids: the
@@ -633,7 +639,7 @@ export function shellFromBrief(input) {
   const R = roomList(brief, rand, input.keep), X0 = YARD, Y0 = YARD;
   const rooms = [], ids = {};
   const mk = (r, x, y, w, h) => { const id = `${r.purpose}${r.nth > 1 ? `-${r.nth}` : ""}`; ids[id] = true;
-    const q = { id, purpose: r.purpose, ...(r.kit ? { kit: r.kit } : {}), zone: r.zone, label: r.label, x, y, w, h, floor: ROOMS[r.purpose].floor, double: r.double }; rooms.push(q); return q; };
+    const q = { id, purpose: r.purpose, ...(r.kit ? { kit: r.kit } : {}), zone: r.zone, label: r.label, x, y, w, h, floor: ROOMS[r.purpose].floor, double: r.double, ...r.facts }; rooms.push(q); return q; };
   let W, D, temple = null, hall = null;
   if (B0.layout === "temple") {
     /* 0.8.0 (Fable review 1): a temple on one axis, not strips: see `templeLayout` */
@@ -854,6 +860,7 @@ export function shellFromBrief(input) {
        the small fort, which never asks it, is unchanged) */
     if (input.fireBlind) for (const f of shell.floors) for (const r of f.rooms) { const bl = input.blind.filter(b => (b === "n" && r.y === Y0) || (b === "s" && r.y + r.h === Y1) || (b === "w" && r.x === X0) || (b === "e" && r.x + r.w === X1));
       if (bl.length) Object.defineProperty(r, "blind", { value: bl, enumerable: false, configurable: true }); } }
+  shell.cls = B0.cls;   /* 0.12.0: what class of building it is (surroundings.mjs); a site or castle keeps it on the part */
   return shell;
 }
 
@@ -908,13 +915,14 @@ export function placeFromBrief(input, { land = null } = {}) {
   const brief = normalBrief(input);
   if (kindDef(brief.kind).crypt) {
     const place = cryptFromBrief(brief, cryptNames(brief));
-    return place.yard ? dressYard(place, land) : place;
+    place.cls = kindDef(brief.kind).cls;
+    return stampFacts(place.yard ? dressYard(place, land) : place, ROOMS);
   }
   /* keeps: furnished in keep.mjs; dark and cold when not lived in, as any; its own yard; a ruin's breaches kept out of solid stone */
   if (kindDef(brief.kind).keep) {
     const place = shellFromBrief(brief); place.lived = CONDITIONS[brief.condition].lived;
     if (!place.lived) leftAlone(place);
-    dressKeep(place, land);
+    dressKeep(place, land); place.cls = kindDef(brief.kind).cls; stampFacts(place, ROOMS);   /* 0.12.0: before a ruin breaks it */
     if (!CONDITIONS[brief.condition].ruin) return place;
     /* (ruined as the small one, so a large keep, the small tower house for now, falls the same way) */
     const id = place.id; if (brief.size === "large") place.id = `brief-keep-small-${brief.means}-${brief.seed}`;
@@ -927,6 +935,8 @@ export function placeFromBrief(input, { land = null } = {}) {
   /* 0.5.1: the yard round it (an abandoned one's pieces broken and overgrown, its lanterns dark); 0.5.2: tied to a spot, it matches
      Survey Sheet's read of the land there (`land`, the place's own size, centred on it) */
   if (place.castle) dressCastle(place, land); else if (site) dressSite(place, land); else dressYard(place, land);
+  place.cls ??= kindDef(brief.kind).cls;
+  stampFacts(place, ROOMS);   /* 0.12.0: before a ruin breaks it */
   return CONDITIONS[brief.condition].ruin ? ruinPlace(place, CONDITIONS[brief.condition].ruin, brief.seed) : place;
 }
 

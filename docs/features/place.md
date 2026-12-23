@@ -78,6 +78,9 @@ A **parapet** (a tower's roof, floors.md) is 3.5 ft in `WALL_H`, so `foundryWall
 - 0.11.1: `groundAt(place, floor, x, y)` says what lies outside the rooms at a square: solid rock round a crypt, packed earth round a cellar, the yard far below an upper floor, a court's beaten earth or cobbles, else the yard's own ground (MG-6). The repaint's words and the check's both use it.
 - 0.11.1: a list of windows with nothing to name one by one says "each exactly where the render shows a window" instead of ending on an empty list; words still too long for the bridge after every other cut stop naming doorways and windows one by one.
 
+## How it works, 0.12.0
+- catalog.mjs: every kind has a `job` (work, rest, store, none), hay its `hay` (surroundings.md). Read by the critic only.
+
 ## Checks
 - (bc-13) {unit} Every floor's words fit what the bridge takes, and none leaves a list empty.
 - (bc-16) {unit} A hand-made floor with no list of lights passes the checks and is written.

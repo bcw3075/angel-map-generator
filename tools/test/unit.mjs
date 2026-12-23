@@ -438,9 +438,9 @@ t("br-2 the same brief gives the same building; another layout number another", 
   assert.equal(JSON.stringify(placeFromBrief(b)), JSON.stringify(placeFromBrief({ ...b })));
   const a = JSON.stringify(placeFromBrief(b).floors[0]), others = [5, 6, 7].map(seed => JSON.stringify(placeFromBrief({ ...b, seed }).floors[0]));
   assert.ok(others.some(o => o !== a), "another number changes something");
-  assert.deepEqual(normalBrief({ kind: "fortress", size: "huge", seed: -3 }), { kind: "house", size: "medium", means: "humble", condition: "kept", seed: 1, upper: 0, cellar: false });
+  assert.deepEqual(normalBrief({ kind: "fortress", size: "huge", seed: -3 }), { kind: "house", size: "medium", means: "humble", condition: "kept", seed: 1, upper: 0, cellar: false, country: "farmland", settlement: "village", road: false, household: "small" });   /* 0.12.0: and its surroundings */
   /* 0.9.0: a castle two floors up, no cellar; castles part 2 (slice B): every size is built, none falls back to the fort */
-  assert.deepEqual(normalBrief({ kind: "castle", size: "large", seed: 2 }), { kind: "castle", size: "large", means: "humble", condition: "kept", seed: 2, upper: 2, cellar: false, frames: true, gate: "shut" });   /* slice C: a gatehouse's gate, shut by default */
+  assert.deepEqual(normalBrief({ kind: "castle", size: "large", seed: 2 }), { kind: "castle", size: "large", means: "humble", condition: "kept", seed: 2, upper: 2, cellar: false, frames: true, gate: "shut", country: "farmland", settlement: "alone", road: false, household: "large" });   /* slice C: a gatehouse's gate, shut by default */
   assert.equal(normalBrief({ kind: "castle", size: "small", seed: 2, onepicture: true }).frames, false, "one picture a floor when the tick asks (Fable review 21)");
   assert.equal(normalBrief({ kind: "castle", size: "medium", seed: 2, onepicture: true }).frames, true, "a medium castle always building by building (slice B)");
 });
@@ -533,10 +533,11 @@ t("dc-1 the reading's prompt names every choice, and an answer fills only values
   const sys = describeSystem();
   for (const k of [...Object.keys(BKINDS), ...Object.keys(BSIZES), ...Object.keys(BMEANS), "kept", "worn", "abandoned"]) assert.ok(sys.includes(`"${k}"`), k);
   assert.ok(sys.length < 30000);
-  const ok = readAnswer({ kind: "Smithy", size: "small", means: "humble", condition: "worn", upper: 1, cellar: true, notes: " A loft. " });
-  assert.deepEqual(ok, { values: { kind: "smithy", size: "small", means: "humble", condition: "worn", upper: 1, cellar: true }, notes: "A loft.", unread: [] });
+  const ok = readAnswer({ kind: "Smithy", size: "small", means: "humble", condition: "worn", upper: 1, cellar: true, settlement: "City", road: true, notes: " A loft. " });
+  assert.deepEqual(ok, { values: { kind: "smithy", size: "small", means: "humble", condition: "worn", upper: 1, cellar: true, settlement: "city", road: true }, notes: "A loft.", unread: [] });
   const part = readAnswer({ kind: "shop", size: "huge", means: "rich", condition: "kept", upper: 3, cellar: "yes" });
-  assert.deepEqual(part.values, { kind: "shop", condition: "kept" }); assert.deepEqual(part.unread, ["size", "means", "upper", "cellar"]);
+  assert.deepEqual(part.values, { kind: "shop", condition: "kept", settlement: "", road: false }); assert.deepEqual(part.unread, ["size", "means", "upper", "cellar"]);
+  assert.deepEqual(readAnswer({ kind: "inn", settlement: "the moon", road: "yes" }).unread.slice(-2), ["settlement", "road"]);   /* 0.12.0 */
   assert.ok(sys.includes("upper: 0, 1 or 2") && sys.includes("cellar: true or false"));
   assert.deepEqual(readAnswer({ kind: "house", upper: null, cellar: false }).unread.includes("upper"), true);   /* no reading is not "none" (review 7) */
   assert.equal(readAnswer({ kind: "house", upper: "2", cellar: true }).values.upper, 2);

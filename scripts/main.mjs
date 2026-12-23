@@ -20,6 +20,7 @@ import { lightNow } from "./clock.mjs";
 import { STANDS, surveySheet, pickSpot, landAt, standWords } from "./stand.mjs";
 import { landProblems } from "./yard.mjs";
 import { registerDescribe, describe, describeSystem, readAnswer, pending as describePending, answer as describeAnswer, clearStaleAsk, GATES, TEXT_MAX } from "./describe.mjs";
+import { SETTLEMENTS, noticesOf } from "./surroundings.mjs";
 
 const OWN_GROUP = "angelMapGenerator";
 /** The world's way of holding a fix to its area (`paintFix`), read at a chain's start (mask.mjs `worldWay`). */
@@ -86,7 +87,7 @@ const BUILDINGS = {
 /* the dialog (0.3.0, the shell from a brief): what kind of building, how big, the owner's means, its condition and a layout number; the
    0.2.0 fixed buildings stay at the foot of the list for comparison. Each choice keeps its last value on this page, so a second build
    with the next layout number is one change and a press. */
-let lastBrief = { kind: "house", size: "medium", means: "humble", condition: "kept", entrance: "house", seed: 1, upper: 0, cellar: false, paint: true, stand: "none", power: "water", faith: "" };
+let lastBrief = { kind: "house", size: "medium", means: "humble", condition: "kept", entrance: "house", seed: 1, upper: 0, cellar: false, paint: true, stand: "none", power: "water", faith: "", settlement: "", road: false };
 /** The world's faiths for a temple (0.8.0), each { id, name, look }. */
 const faiths = () => (game.settings.get(ID, "faiths") ?? []).filter(f => f && f.id && f.name).map(f => ({ id: String(f.id), name: String(f.name), look: String(f.look ?? "") }));   /* strings, as the form gives back (review 0.8.0 R2-13) */
 /* 0.7.0: the conditions in two groups, a building's and a crypt's (abandoned fits both) */
@@ -119,6 +120,9 @@ async function buildDialog() {
       <label style="${row}">Size <select name="size">${opt(SIZES, L.size)}</select></label>
       <label style="${row}">The owner's means <select name="means">${opt(MEANS, L.means)}</select></label>
       <label style="${row}">Condition <select name="condition">${conditionOptions(L.condition)}</select> <span style="opacity:.7">(abandoned fits a crypt too)</span></label>
+      <label style="${row}">Its settlement <select name="settlement">${opt({ "": "Wherever such a building is usual", ...SETTLEMENTS }, L.settlement ?? "")}</select></label>
+      <label style="${row}"><input type="checkbox" name="road"${L.road ? " checked" : ""}> On a busy through road</label>
+      <p data-amg-fits style="margin:.3em 0;display:none"></p>
       <label style="${row}">A crypt's way in <select name="entrance">${opt(ENTRANCES, L.entrance ?? "house")}</select></label>
       <label style="${row}">A mill's power <select name="power">${opt({ water: "A water wheel in a millrace", wind: "Wind (sails above the roof)" }, L.power ?? "water")}</select></label>
       <label style="${row}">A temple's or a castle chapel's faith <select name="faith"><option value="">None named</option>${faiths().map(f => `<option value="${foundry.utils.escapeHTML(f.id)}"${f.id === L.faith ? " selected" : ""}>${foundry.utils.escapeHTML(f.name)}</option>`).join("")}</select>${faiths().length ? "" : ` <span style="opacity:.7">(no faiths loaded yet)</span>`}</label>
@@ -136,7 +140,7 @@ async function buildDialog() {
       <p data-amg-draftnote style="margin:.3em 0;${mode === "draft" && seen.state !== "ready" ? "" : "display:none"}">${foundry.utils.escapeHTML(draftNote(seen))}</p>
       <label style="${row}"><input type="checkbox" name="fresh"> Paint fresh (don't reuse stored paintings)</label>
       <p style="opacity:.7;margin:.3em 0">Size, means, condition and floors don't change the fixed test buildings. A ruin has no upper floors (they fell in); a crypt has none and no cellar. An inn and a manor have at least one upper floor, a mill at least one, a guard tower always two (its top an open roof); a temple, tower and mill have no cellar. A castle and a keep have their own floors, whatever is picked here. A large keep is built as the small tower house for now. A small smithy has hardly ever room for two upper floors.</p>`,
-    ok: { label: "Build" }, rejectClose: false, render: (event, dialog) => { inReach(dialog.element); wireDescribe(dialog.element); wireDraft(dialog.element, seen); } });
+    ok: { label: "Build" }, rejectClose: false, render: (event, dialog) => { inReach(dialog.element); wireDescribe(dialog.element); wireFits(dialog.element); wireDraft(dialog.element, seen); } });
   if (!data) return;
   /* 0.9.0 (cheaper painting): the painter picked here is the world's setting from now on; "fresh" is never remembered (a paid surprise otherwise) */
   /* 0.9.1 (the draft painter): draft is the third choice */
@@ -144,13 +148,13 @@ async function buildDialog() {
   if (painter !== mode) await game.settings.set(ID, "paintMode", painter);
   const seed = Math.max(1, Math.round(Number(data.seed) || 1));
   const upper = Math.max(0, Math.min(2, Math.round(Number(data.upper) || 0))), cellar = !!data.cellar;
-  lastBrief = { kind: data.kind, size: data.size, means: data.means, condition: data.condition, entrance: data.entrance, seed, upper, cellar, paint: !!data.paint, onepicture: !!data.onepicture, words: String(data.words ?? ""), stand: ss && STANDS[data.stand] ? data.stand : (lastBrief.stand ?? "none"), power: data.power === "wind" ? "wind" : "water", faith: String(data.faith ?? ""), gate: ["open", "barred"].includes(data.gate) ? data.gate : "shut" };
+  lastBrief = { kind: data.kind, size: data.size, means: data.means, condition: data.condition, entrance: data.entrance, seed, upper, cellar, paint: !!data.paint, onepicture: !!data.onepicture, words: String(data.words ?? ""), stand: ss && STANDS[data.stand] ? data.stand : (lastBrief.stand ?? "none"), power: data.power === "wind" ? "wind" : "water", faith: String(data.faith ?? ""), gate: ["open", "barred"].includes(data.gate) ? data.gate : "shut", settlement: Object.hasOwn(SETTLEMENTS, data.settlement) ? data.settlement : "", road: !!data.road };
   const faith = faiths().find(f => f.id === data.faith);
   let place, what;
   if (String(data.kind).startsWith("fixed:")) { const b = BUILDINGS[data.kind.slice(6)] ?? BUILDINGS.smithy; place = b.make(seed); what = b.label.replace(/ \(.*\)$/, "");
     if (data.stand && data.stand !== "none") ui.notifications.info("The fixed test buildings stand nowhere in particular: the spot is only for a building from a brief."); }   /* review 0.5.2 #6 */
   else {
-    const brief = normalBrief({ kind: data.kind, size: data.size, means: data.means, condition: data.condition, entrance: data.entrance, seed, upper, cellar, power: data.power, frames: !data.onepicture, gate: data.gate,   /* castles part 2 (slice C): the gate open, shut or barred */   /* Fable review 21: a castle is painted building by building unless the tick asks one picture a floor */
+    const brief = normalBrief({ kind: data.kind, size: data.size, means: data.means, condition: data.condition, entrance: data.entrance, seed, upper, cellar, power: data.power, frames: !data.onepicture, gate: data.gate, settlement: data.settlement, road: !!data.road,   /* castles part 2 (slice C): the gate open, shut or barred */   /* Fable review 21: a castle is painted building by building unless the tick asks one picture a floor */
      
       ...(faith ? { faith: faith.id, faithName: faith.name, faithLook: faith.look } : {}) });
     /* 0.7.0: say when the brief changed a choice that didn't fit (a crypt's state on a house, a ruin's upper floors) */
@@ -200,6 +204,16 @@ async function buildDialog() {
 }
 
 /* the dialog's "Fill the form from my words": the reading fills only the choices it read; what the words asked that the form can't do is said */
+/** 0.12.0: the line under "Its settlement": what would be usual there and why, when the picks are unusual. It follows every pick and changes none. */
+function wireFits(el) {
+  const line = el?.querySelector("[data-amg-fits]"), get = n => el.querySelector(`[name=${n}]`);
+  if (!line || line.dataset.wired) return;
+  line.dataset.wired = "1";
+  const show = () => { const kind = get("kind").value, text = kind.startsWith("fixed:") ? "" : noticesOf(normalBrief({ kind, size: get("size").value, means: get("means").value, condition: get("condition").value, settlement: get("settlement").value, road: get("road").checked })).join(" ");
+    line.textContent = text; line.style.display = text ? "" : "none"; };
+  for (const n of ["kind", "size", "means", "condition", "settlement", "road"]) get(n).addEventListener("change", show);
+  show();
+}
 function wireDescribe(el) {
   const btn = el?.querySelector("[data-amg-describe]"), said = el?.querySelector("[data-amg-said]");
   if (!btn || !said || btn.dataset.wired) return;   /* a second render must not add a second listener: one press, one paid reading (review 8) */
@@ -212,9 +226,10 @@ function wireDescribe(el) {
       const r = await describe(words);
       if (r.error) return say(r.error, true);
       for (const [f, v] of Object.entries(r.values)) { const sel = el.querySelector(`select[name=${f}]`); if (sel) sel.value = String(v); }
-      const box = el.querySelector("input[name=cellar]"); if (box && typeof r.values.cellar === "boolean") box.checked = r.values.cellar;
+      for (const f of ["cellar", "road"]) { const box = el.querySelector(`input[name=${f}]`); if (box && typeof r.values[f] === "boolean") box.checked = r.values[f]; }
+      el.querySelector("select[name=settlement]")?.dispatchEvent(new Event("change", { bubbles: true }));   /* the line about what is usual there follows */
       const v = r.values, own = KINDS[v.kind]?.castle || KINDS[v.kind]?.keep, floorsW = own ? "its own floors" : [v.upper === 1 ? "one upper floor" : v.upper === 2 ? "two upper floors" : v.upper === 0 ? "no upper floor" : "", v.cellar === true ? "a cellar" : v.cellar === false ? "no cellar" : ""].filter(Boolean).join(" and ");
-      const parts = [`Filled in: ${[KINDS[v.kind]?.label, SIZES[v.size], MEANS[v.means]?.label, CONDITIONS[v.condition]?.label, v.entrance ? ENTRANCES[v.entrance] : "", v.power ? `${v.power} power` : "", v.gate ? `the gate: ${GATES[v.gate].toLowerCase()}` : "", floorsW].filter(Boolean).join(", ")}.`];
+      const parts = [`Filled in: ${[KINDS[v.kind]?.label, SIZES[v.size], MEANS[v.means]?.label, CONDITIONS[v.condition]?.label, v.entrance ? ENTRANCES[v.entrance] : "", v.power ? `${v.power} power` : "", v.gate ? `the gate: ${GATES[v.gate].toLowerCase()}` : "", v.settlement ? SETTLEMENTS[v.settlement].toLowerCase() : "", v.road ? "on a busy through road" : "", floorsW].filter(Boolean).join(", ")}.`];
       if (r.unread.length) parts.push(`Not read, so left as it was: ${r.unread.join(", ")}.`);
       if (r.notes) parts.push(r.notes);
       say(parts.join(" "));

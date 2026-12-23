@@ -33,32 +33,32 @@ const overlap = (a, b, m = 0) => a.x < b.x + b.w + m && b.x < a.x + a.w + m && a
    a cart drives through (a barn); else one door in the middle of a long side. `loft`: a hayloft over the whole floor, reached by a steep
    wooden stair (a barn of medium size and up). `windows`: one-square windows on the long sides. */
 export const OUTBUILDINGS = {
-  barn: { label: "the barn", short: "barn", purpose: "barn", floor: "earth", sizes: { small: [7, 9], medium: [8, 10], large: [9, 12] }, ends: true, loft: { small: false, medium: true, large: true }, windows: 2,
+  barn: { cls: "farmwork", label: "the barn", short: "barn", purpose: "barn", floor: "earth", sizes: { small: [7, 9], medium: [8, 10], large: [9, 12] }, ends: true, loft: { small: false, medium: true, large: true }, windows: 2,
     words: { humble: "timber barn", comfortable: "big timber barn on a stone footing", grand: "great stone-footed barn" } },
-  shed: { label: "the shed", short: "tool shed", purpose: "shed", floor: "earth", sizes: { small: [4, 4], medium: [4, 5], large: [4, 5] }, windows: 1,
+  shed: { cls: "farmwork", label: "the shed", short: "tool shed", purpose: "shed", floor: "earth", sizes: { small: [4, 4], medium: [4, 5], large: [4, 5] }, windows: 1,
     /* Fable review 2: no cart in it and a one-square door, so not a cart shed (the farm cart stands in the yard) */
     words: { humble: "tool shed", comfortable: "tool shed", grand: "tool shed and workshop" } },
-  granary: { label: "the granary", short: "granary", purpose: "granary", floor: "planks", sizes: { small: [4, 5], medium: [5, 5], large: [5, 6] }, windows: 0,
+  granary: { cls: "farmwork", label: "the granary", short: "granary", purpose: "granary", floor: "planks", sizes: { small: [4, 5], medium: [5, 5], large: [5, 6] }, windows: 0,
     words: { humble: "small granary", comfortable: "granary", grand: "stone granary" } },
   /* 0.8.0, the inn's stable and the manor's coach house: one room of stalls, a pair of doors in a gable end for a horse and cart */
-  stable: { label: "the stable", short: "stable", purpose: "stable", floor: "earth", sizes: { small: [7, 9], medium: [8, 10], large: [9, 12] }, ends: "front", windows: 2,
+  stable: { cls: "farmwork", label: "the stable", short: "stable", purpose: "stable", floor: "earth", sizes: { small: [7, 9], medium: [8, 10], large: [9, 12] }, ends: "front", windows: 2,
     words: { humble: "small timber stable", comfortable: "stable", grand: "long stone stable" } },
   /* 0.8.0: a seven-wide coach house, so the coach lies end-on to its doors with two stalls past it (6 wide left no room for both) */
-  coachhouse: { label: "the coach house", short: "coach house", purpose: "stable", kit: "coachhouse", floor: "earth", sizes: { small: [7, 9], medium: [8, 10], large: [9, 11] }, ends: "front", windows: 2,
+  coachhouse: { cls: "farmwork", label: "the coach house", short: "coach house", purpose: "stable", kit: "coachhouse", floor: "earth", sizes: { small: [7, 9], medium: [8, 10], large: [9, 11] }, ends: "front", windows: 2,
     words: { humble: "coach house and stable", comfortable: "coach house and stable", grand: "stone coach house and stable" } },
   /* 0.9.0 (castle.mjs): a fort's storehouse against the curtain's inner face, its door to the ward; no windows (stores are kept dark and dry) */
-  storehouse: { label: "the storehouse", short: "storehouse", purpose: "store", kit: "fortstore", floor: "stone", sizes: { small: [5, 6], medium: [6, 8], large: [7, 10] }, windows: 0,
+  storehouse: { cls: "farmwork", label: "the storehouse", short: "storehouse", purpose: "store", kit: "fortstore", floor: "stone", sizes: { small: [5, 6], medium: [6, 8], large: [7, 10] }, windows: 0,
     words: { humble: "timber storehouse", comfortable: "stone storehouse", grand: "stone storehouse" } },
   /* castles part 2 (slice B; design doc "Castles, part 2", the ward): a bigger castle's smithy (the smithy kit: forge, bellows, anvil,
      quench trough, tool rack, coal bin, bar stock; `wide`: a pair of leaves), its barracks (0.8.1's rows: six bunks at medium, ten at
      large), and the great castle's bakehouse and kennels */
-  smithy: { label: "the smithy", short: "smithy", purpose: "smithy", floor: "earth", sizes: { medium: [7, 9], large: [8, 10] }, windows: 2, wide: true,
+  smithy: { cls: "trade", label: "the smithy", short: "smithy", purpose: "smithy", floor: "earth", sizes: { medium: [7, 9], large: [8, 10] }, windows: 2, wide: true,
     words: { humble: "castle smithy", comfortable: "castle smithy", grand: "stone castle smithy" } },
-  barracks: { label: "the barracks", short: "barracks", purpose: "bunkroom", kit: { medium: "barracks", large: "barracksl" }, floor: "planks", sizes: { medium: [7, 10], large: [8, 14] }, windows: 2,
+  barracks: { cls: "great", label: "the barracks", short: "barracks", purpose: "bunkroom", kit: { medium: "barracks", large: "barracksl" }, floor: "planks", sizes: { medium: [7, 10], large: [8, 14] }, windows: 2,
     words: { humble: "timber barracks", comfortable: "stone barracks", grand: "long stone barracks" } },
-  bakehouse: { label: "the bakehouse", short: "bakehouse", purpose: "bakehouse", floor: "stone", sizes: { large: [6, 7] }, windows: 1,
+  bakehouse: { cls: "trade", label: "the bakehouse", short: "bakehouse", purpose: "bakehouse", floor: "stone", sizes: { large: [6, 7] }, windows: 1,
     words: { humble: "bakehouse", comfortable: "stone bakehouse", grand: "stone bakehouse" } },
-  kennels: { label: "the kennels", short: "kennels", purpose: "kennels", floor: "earth", sizes: { large: [5, 7] }, windows: 1,
+  kennels: { cls: "farmwork", label: "the kennels", short: "kennels", purpose: "kennels", floor: "earth", sizes: { large: [5, 7] }, windows: 1,
     words: { humble: "kennels", comfortable: "kennels", grand: "stone kennels" } }
 };
 
@@ -232,7 +232,7 @@ export function siteShell(brief, { buildOne, words, ruin = false }) {
       L.rooms.push(...f.rooms); L.walls.push(...f.walls); L.openings.push(...f.openings); L.pieces.push(...f.pieces); L.lights.push(...f.lights); L.roofs.push(...(f.roofs ?? []));
     }
     const kindWords = part.kind ? (part.kind === "house" && brief.kind === "farm" ? FARMHOUSE[brief.means] : part.name ? `${b.kind.replace(/ ?village house| ?town house/, "")} ${part.name}`.trim() : b.kind) : OUTBUILDINGS[part.out].words[brief.means];
-    buildings.push({ id: part.id, kind: kindWords, box: { x: at[part.id].x, y: at[part.id].y, w: bx.w, h: bx.h }, floors: b.floors.map(f => f.id), main: i === 0 || (brief.kind === "mill" && part.kind === "house") });   /* Fable review 4: the miller's house has its own yard (firewood, bench) */
+    buildings.push({ id: part.id, kind: kindWords, box: { x: at[part.id].x, y: at[part.id].y, w: bx.w, h: bx.h }, floors: b.floors.map(f => f.id), cls: b.cls ?? OUTBUILDINGS[part.out].cls, main: i === 0 || (brief.kind === "mill" && part.kind === "house") });   /* Fable review 4: the miller's house has its own yard (firewood, bench) */
   }
   /* 3. a building with no floor at a level shows there as its roof, a storey (or two) below */
   for (const L of Object.values(levels)) {

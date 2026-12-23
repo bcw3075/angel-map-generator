@@ -7,7 +7,10 @@
    baseline-0.11.1.json is the current one for every kind (0.10.0's still holds the words of every kept place but castles and keeps: only lights and places left for years changed since); the baseline-before-castles-* files stay as they were written, and still hold the
    small fort's ward and culling floors (0.9.2 gave roofs a form and every prompt its setting and signs of use, so their other hashes are old; 0.10.0 says "a heap of hay" for "a stack of hay").
      node tools/review/baseline.mjs write FILE   writes the hashes
-     node tools/review/baseline.mjs check FILE   compares with FILE; prints each brief that differs, exits 1 when any non-castle place does
+     node tools/review/baseline.mjs check FILE   compares with FILE; prints each brief that differs, exits 1 when any does (0.12.0: a castle's
+                                                 whole place and words too, not its ward alone: a keep and every other kind always were)
+   The facts 0.12.0 put on the model (`FACTS`: the brief's surroundings, a part's class, a room's cover...) are left out of every hash but the
+   words', so the older files still say whether anything else moved; the words are hashed from the whole place, facts and all.
    (a kind FILE has no brief of at all, a new kind of place, is counted apart as new, not as a difference: keeps, 2026-12)
 */
 import { createHash } from "node:crypto";
@@ -17,6 +20,8 @@ import { ENTRANCES } from "../../scripts/crypt.mjs";
 import { paintPrompt, forPainter } from "../../scripts/place.mjs";
 import { framesOf } from "../../scripts/frame.mjs";
 import { cullingFloors } from "../../scripts/castle.mjs";
+import { isMainThread } from "node:worker_threads";
+import { pooled } from "./pool.mjs";
 
 const sha = s => createHash("sha256").update(s).digest("hex").slice(0, 24);
 
@@ -47,11 +52,23 @@ export function wardOf(p) {
     buildings: p.buildings.map(b => ({ id: b.id, box: b.box })), paths: p.yard.paths, castle: p.castle };
 }
 
+/** The fields 0.12.0 added, by where they stand. Named by place, so an older field of the same name elsewhere is still compared. */
+export const FACTS = { brief: ["country", "settlement", "road", "household", "grows"], part: ["cls"], level: ["cls"], room: ["cls", "cover", "span", "best", "inWall", "hotWork", "axis"], piece: ["job", "hay", "bears", "sleeps"] };
+/** A copy of a place without those facts. */
+export function stripped(place) {
+  const p = JSON.parse(JSON.stringify(place)), off = (o, ks) => { if (o) for (const k of ks) delete o[k]; };
+  off(p.brief, FACTS.brief); for (const b of p.buildings ?? []) off(b, FACTS.part);
+  delete p.cls;   /* a lone building's own class */
+  for (const f of p.floors) { off(f, FACTS.level); for (const r of f.rooms) off(r, FACTS.room); for (const q of f.pieces) off(q, FACTS.piece); }
+  return p;
+}
+
 /** One brief's hashes: { place, prompts, ward? } or { error }. */
 export function hashOf(b) {
   let p;
   try { p = placeFromBrief(b); } catch (e) { return { error: String(e.message) }; }
   const prompts = p.floors.map(f => { try { const fr = framesOf(p, f); return `${paintPrompt(p, forPainter(f))}|${JSON.stringify(fr)}`; } catch (e) { return `error ${e.message}`; } }).join("\n");
+  p = stripped(p);
   const out = { place: sha(JSON.stringify(p)), prompts: sha(prompts) };
   if (p.castle) { out.ward = sha(JSON.stringify(wardOf(p))); out.culling = sha(JSON.stringify(cullingFloors(p))); }
   return out;
@@ -59,22 +76,22 @@ export function hashOf(b) {
 
 const keyOf = b => JSON.stringify(b);
 const [mode, file] = process.argv.slice(2);
-if (mode === "write" || mode === "check") {
-  const t0 = Date.now(), all = {};
-  for (const b of briefs()) all[keyOf(b)] = hashOf(b);
-  if (mode === "write") { writeFileSync(file, `${JSON.stringify(all, null, 0).replace(/\},"/g, "},\n\"")}\n`); console.log(`${Object.keys(all).length} briefs written in ${((Date.now() - t0) / 1000).toFixed(0)} s`); }
+if (isMainThread && process.argv[1]?.endsWith("baseline.mjs") && (mode === "write" || mode === "check")) {
+  const t0 = Date.now(), all = {}, list = briefs(), hashes = await pooled(import.meta.url, "hashOf", list), took = () => ((Date.now() - t0) / 1000).toFixed(0);
+  list.forEach((b, i) => { all[keyOf(b)] = hashes[i]; });
+  if (mode === "write") { writeFileSync(file, `${JSON.stringify(all, null, 0).replace(/\},"/g, "},\n\"")}\n`); console.log(`${Object.keys(all).length} briefs written in ${took()} s`); }
   else {
-    const old = JSON.parse(readFileSync(file, "utf8")); let bad = 0, castles = 0, wards = 0, same = 0, fresh = 0;
+    const old = JSON.parse(readFileSync(file, "utf8")), n = {}; let bad = 0, fresh = 0;
     /* (a kind the old file never had, as a new kind of place, is new, not different: counted apart; a missing brief of an old kind still fails) */
     const oldKinds = new Set(Object.keys(old).map(k => JSON.parse(k).kind));
     for (const [k, h] of Object.entries(all)) {
       const o = old[k], b = JSON.parse(k);
       if (!o && !oldKinds.has(b.kind)) { fresh++; continue; }
       if (!o) { console.log(`new brief ${k}`); bad++; continue; }
-      if (b.kind === "castle") { castles++; if (o.ward !== h.ward || o.error !== h.error) { wards++; console.log(`castle ward differs: ${k}`); } continue; }
-      if (o.place !== h.place || o.prompts !== h.prompts || o.error !== h.error) { bad++; console.log(`differs: ${k}`); } else same++;
+      const what = ["place", "prompts", "ward", "culling", "error"].filter(x => o[x] !== h[x]);
+      if (what.length) { bad++; console.log(`differs (${what.join(", ")}): ${k}`); } else n[b.kind] = (n[b.kind] ?? 0) + 1;
     }
-    console.log(`${same} non-castle places identical, ${bad} differ; ${castles} castles, ${wards} wards differ; ${fresh} briefs of new kinds (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
-    process.exit(bad || wards ? 1 : 0);
+    console.log(`${Object.values(n).reduce((a, x) => a + x, 0)} places identical (${Object.entries(n).map(([k, v]) => `${k} ${v}`).join(", ")}), ${bad} differ; ${fresh} briefs of new kinds (${took()} s)`);
+    process.exit(bad ? 1 : 0);
   }
 }

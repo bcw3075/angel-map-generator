@@ -150,7 +150,7 @@ export function cryptShell(brief) {
     /* windows in the long walls: none in a humble tomb house, one each side in a comfortable one, two each side in a chapel */
     const winXs = chapel ? [hx + 2, hx + H.w - 3] : brief.means === "comfortable" ? [hx + Math.floor(H.w / 2)] : [];
     for (const wx of winXs) ops.push({ kind: "window", ...unitH(wx, hy) }, { kind: "window", ...unitH(wx, hy + H.h) });
-    const ground = { id: "ground", name: "Ground floor", elev: 0, height: 10, outside: "yard", rooms: [room], walls: wallsOf([room]), openings: ops, pieces: [], lights: [], sparse: true };
+    const ground = { id: "ground", name: "Ground floor", elev: 0, height: 10, outside: "yard", cls: "holy", rooms: [room], walls: wallsOf([room]), openings: ops, pieces: [], lights: [], sparse: true };
     for (const q of way.place ?? []) ground.pieces.push({ ...q, x: hx + q.x, y: hy + q.y, keep: true });
     ground.pieces.push({ id: "stair-crypt-down", kind: "stairwell", label: "the open stairwell of the stone steps down to the crypt, with an iron railing", ...box, z: 3, color: "#5d5850", face: "w", stair: "stair-crypt", floor: "ground", keep: true });
     crypt.pieces[0].floor = "crypt";
