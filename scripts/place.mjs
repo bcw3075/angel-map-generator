@@ -466,7 +466,7 @@ export function roomInventory(floor, pad, { short = false, solid = false } = {})
     /* short (0.7.1, review MG-22): a large defiled crypt's list was still over the bridge's 8,000 characters, and the bridge cut the light and
        style lines; so in the short list a label said several times in one room is said once with all its places */
     /* 0.15.0: a hall's pillars said once, counted by their rows, long list or short: a row is what the painter drops one of */
-    const posts = here.filter(p => p.kind === "pillar" && /holding up the roof/.test(p.label) && !p.on), rows = posts.length > 1 ? postRows(posts) : null;
+    const posts = here.filter(p => p.kind === "pillar" && /holding up the roof|^a broken-off stone pillar/.test(p.label) && !p.on), rows = posts.length > 1 ? postRows(posts) : null;
     const seats = rows ? here.filter(p => p.kind === "pew" && !p.on) : [], once = (ps, how) => `${ps[0].label}, ${count(ps.length)} of them${how ? ` ${how}` : ""} ${ps.map((p, i) => { const [x, y] = pc(p); return short || i ? `(${x}%, ${y}%)` : `at (${x}% across, ${y}% down)`; }).join(" ")}`;
     if (rows) { const kept = here.map((p, i) => [p, items[i]]).filter(([p]) => !posts.includes(p) && !seats.includes(p));
       items = [once(posts, rows), ...(seats.length ? [once(seats, "")] : []), ...kept.map(([, l]) => l)]; here.splice(0, here.length, ...kept.map(([p]) => p)); }
@@ -480,6 +480,8 @@ export function roomInventory(floor, pad, { short = false, solid = false } = {})
   });
 }
 
+/** The well and the privy the yard's trodden ways lead to (0.15.0), or "". */
+const spursTo = place => { const to = [["well", "the well"], ["privy", "the privy"]].filter(([k]) => place.yard?.paths?.some(p => p.spur === k)).map(([, w]) => w); return to.length ? ` and a narrow one to ${to.join(" and ")}` : ""; };
 /** How a hall's pillars stand, in words: "in two rows of three", its rows along the way that has the more in a line; "" where they make none. */
 function postRows(ps) {
   const lines = k => { const m = new Map(); for (const p of ps) { const v = (p[k] + (k === "x" ? p.w : p.h) / 2).toFixed(1); m.set(v, (m.get(v) ?? 0) + 1); } return [...m.values()]; };
@@ -661,7 +663,7 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
   const outsideLine = rock ? "- Outside the walls: solid, dark rock (this floor is underground): no grass, no paths, no light, nothing else."
     : under ? "- Outside the walls: solid, dark packed earth (this floor is underground): no grass, no paths, no light, nothing else."
     : up ? `- Outside: open air. Far below, ${storeys > 1 ? `${count(storeys)} storeys` : "one storey"} down and a little darker, the yard's ${place.yard?.groundWords ? `ground (${place.yard.groundWords})` : "grass"}${place.keep ? `${place.lived === false ? " grown rank" : " and dirt paths"}, the yard wall and the things in the yard, each where the render shows it` : " and dirt paths"}${raceBelow(place)}${roofs.length ? `; below this floor, ${roofs.join(" and ")}${sameRoofs ?? ""}` : ""}${outside.length ? `; ${outside.join(", ")}` : ""}.`
-    : `- Outside: ${place.yard?.groundWords ?? "grass"}, ${place.keep && place.lived === false ? "grown rank, with no path trodden to any doorway" : "a dirt path to each outside doorway"}${place.yard?.patches?.length ? `; inside the curtain wall the court is beaten earth, trodden hard, with cobbles before the doors and the gate passage${place.castle?.strip ? ", and a strip of short grass along one side wall" : ""}` : ""}${outside.length ? `; in the yard, each once where the render shows it: ${outside.join(", ")}` : ""}.${season ? ` The season is ${season}.` : ""}`;
+    : `- Outside: ${place.yard?.groundWords ?? "grass"}, ${place.keep && place.lived === false ? "grown rank, with no path trodden to any doorway" : `a dirt path to each outside doorway${spursTo(place)}`}${place.yard?.patches?.length ? `; inside the curtain wall the court is beaten earth, trodden hard, with cobbles before the doors and the gate passage${place.castle?.strip ? ", and a strip of short grass along one side wall" : ""}` : ""}${outside.length ? `; in the yard, each once where the render shows it: ${outside.join(", ")}` : ""}.${season ? ` The season is ${season}.` : ""}`;
   /* 0.6.1: the chimneys counted, each with its place, and no others (a cellar's prompt names none) */
   /* 0.15.0: and those on the lower roofs this floor looks down on, each said with its roof */
   const onRoofs = under ? [] : roofStacks(floor).map(p => { const [x, y] = pcOut(p); return `${p.label} (${short ? `${x}%, ${y}%` : `${x}% across, ${y}% down, standing up out of ${String(p.over).split(",")[0]}`})`; });   /* (short: "on the roof below" says it) */

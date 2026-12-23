@@ -71,7 +71,7 @@ export function wayDown(brief, rand, { maxFx = 99 } = {}) {
     return { W, D, wide, way: "back", fx: W - 3, fy: 2, door, place: [altar(W - 4.95, 2, 2), ...[3.1, 4.8].flatMap(x => [pew(x, 0.25), pew(x, 4.05)])] };
   }
   /* down the side aisle: the steps along the north (or south) wall from the fourth square, the altar against the east wall facing the door,
-     the pews on the far side of the aisle, two rows, a way through and two more */
+     the pews on the far side of the aisle, two rows, a way through and two more (none on the steps' own side: two there would take the room something big needs to turn in) */
   const fy = north ? 0 : D - 2, py = north ? 4.05 : 0.25;
   return { W, D, wide, way: north ? "side-north" : "side-south", fx: 4, fy, door, place: [altar(W - 1.05, 1.8, 2.4), ...[3.1, 4.8, 7.1, 8.8].map(x => pew(x, py))] };
 }

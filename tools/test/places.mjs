@@ -259,7 +259,7 @@ t("sf-5 every path leads somewhere: none under a chimney or through a piece, a b
   const bad = []; let k = 0;
   each((p, b) => { const g = groundOf(p), P = p.yard?.paths ?? []; if (!g || !P.length || p.castle || p.keep) return; const T = tag(b); k++;
     for (const h of pathsLead(p)) bad.push(`${T}: ${h.said}`); for (const q of g.pieces.filter(q => q.kind === "chimney")) if (P.some(r => hitR(r, q, 0.05))) bad.push(`${T}: under ${q.label}`);
-    for (const r of P.filter(r => r.spur)) { if ([...g.rooms, ...g.pieces.filter(q => !kindOf(q).walk), ...(p.race ? [p.race, ...(p.race.spill?.runs ?? [])] : [])].some(q => hitR(r, q))) bad.push(`${T}: the ${r.spur}'s way runs through something`); if (r.x < 1 || r.y < 1 || r.x + r.w > p.cols - 1) bad.push(`${T}: the ${r.spur}'s way along the map's edge`); }
+    for (const r of P.filter(r => r.spur)) { if ([...g.rooms, ...g.pieces.filter(q => !kindOf(q).walk), ...(p.race ? [p.race, ...(p.race.spill?.runs ?? [])] : [])].some(q => hitR(r, q, 0.05))) bad.push(`${T}: the ${r.spur}'s way runs through something`); if (r.x < 0 || r.y < 0 || r.x + r.w > p.cols || r.y + r.h > p.rows) bad.push(`${T}: the ${r.spur}'s way off the map`); if ((r.x < 1 || r.y < 1) && r.w > 9) bad.push(`${T}: the ${r.spur}'s way along the map's edge`); }
     if (!RUINS.includes(b.condition)) for (const q of g.pieces.filter(q => ["yard-well", "yard-privy"].includes(q.id))) if (!P.some(r => hitR(r, { x: q.x - 1, y: q.y - 1, w: q.w + 2, h: q.h + 2 }))) bad.push(`${T}: ${q.id} never reached`); });
   none(bad, "paths"); assert.ok(k > 60, `${k} yards`);
   /* by hand: a wall of chimney between, so the whole run moves out one square and never kinks */

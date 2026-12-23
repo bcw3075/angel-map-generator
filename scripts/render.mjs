@@ -417,7 +417,7 @@ function drawKeepTop(p, g, W, H, n, r, extra) {
     return true; }
   if (p.kind === "trapdoor" && (p.entry || p.fallen)) { /* the hatch far up in the vault: its square of light on the floor (the ladder stands in it) */
     rect(0, 0, W, H, "#8a7a5c"); rect(W * 0.12, H * 0.12, W * 0.76, H * 0.76, "#b8a67e"); return true; }
-  if (sh === "trough" && gone(p, extra.dark)) { rect(0, 0, W, H, shade(col, 0.7)); rect(n * 0.12, n * 0.12, W - n * 0.24, H - n * 0.24, "#4e4a43"); line(W * 0.4, 0, W * 0.47, H * 0.55, "#2a2826", n * 0.03); line(W * 0.47, H * 0.55, W * 0.42, H, "#2a2826", n * 0.03);
+  if (sh === "trough" && p.kind !== "race" && gone(p, extra.dark)) { rect(0, 0, W, H, shade(col, 0.7)); rect(n * 0.12, n * 0.12, W - n * 0.24, H - n * 0.24, "#4e4a43"); line(W * 0.4, 0, W * 0.47, H * 0.55, "#2a2826", n * 0.03); line(W * 0.47, H * 0.55, W * 0.42, H, "#2a2826", n * 0.03);
     for (let i = 0; i < 14; i++) disc(n * 0.2 + r() * (W - n * 0.4), n * 0.2 + r() * (H - n * 0.4), n * 0.05, r() > 0.5 ? "#7a5a2e" : "#5e4a28"); return true; }
   if (sh === "garden" && /kale/.test(L) && !/weed|overgrown/.test(L)) { /* three dug beds with trodden earth between them: big ruffled kale, rows of leeks, onions */
     g.clearRect(0, 0, W, H); const U = long ? W : H, V = long ? H : W, xy = (a, b) => (long ? [a, b] : [b, a]);
@@ -540,7 +540,7 @@ export function drawTop(p, g, W, H, n, extra = {}) {
   rect(0, 0, W, H, col);
   if ((extra.keep || p.kind === "woodpile" || gone(p, extra.dark)) && drawKeepTop(p, g, W, H, n, r, extra)) return;
   if (drawGoods(p, g, W, H, n, r, extra)) { laidPewter(p, g, W, H, n, r); return; }
-  switch (k.shape) {
+  switch (p.kind === "race" && /silted/.test(p.label ?? "") ? "channel" : k.shape) {   /* (0.15.0: a silted race is the same mud and weeds as its side channel) */
     case "bed": {
       const head = p.head ?? (long ? "w" : "n"), fw = n * 0.08;
       rect(0, 0, W, H, shade("#6b4a2c", 1)); rect(fw, fw, W - 2 * fw, H - 2 * fw, "#e8dfc8");
@@ -596,9 +596,11 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       for (let i = 0; i < m; i++) { const cx = long ? W * (i + 0.5) / m : W / 2, cy = long ? H / 2 : H * (i + 0.5) / m, rx = (long ? W / m : W) * 0.46, ry = (long ? H : H / m) * 0.46;
         g.fillStyle = dark; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = col; g.beginPath(); g.ellipse(cx, cy, rx - n * 0.04, ry - n * 0.04, 0, 0, Math.PI * 2); g.fill(); disc(cx, cy - ry * 0.55, n * 0.05, dark); }
       break; }
-    case "trough": { border(dark, n * 0.12); rect(n * 0.12, n * 0.12, W - n * 0.24, H - n * 0.24, "#3d6f86"); break; }
     case "channel": { /* 0.15.0: stone along its sides, open at the ends it runs on from (`open`: "n", "s", "w", "e") */
-      const e = n * 0.12, on = s => ((p.open ?? "").includes(s) ? 0 : e); rect(0, 0, W, H, dark); rect(on("w"), on("n"), W - on("w") - on("e"), H - on("n") - on("s"), "#3d6f86"); break; }
+      const mud = /silted/.test(p.label ?? ""), e = n * 0.12, on = s => ((p.open ?? (p.kind === "race" ? "ns" : "")).includes(s) ? 0 : e); rect(0, 0, W, H, mud ? "#5b554c" : dark); const x0 = on("w"), y0 = on("n"), w0 = W - x0 - on("e"), h0 = H - y0 - on("s"); rect(x0, y0, w0, h0, mud ? "#4a4237" : "#3d6f86");
+      if (mud) for (let i = 0, m = Math.round(w0 * h0 / (n * n) * 5); i < m; i++) { const X = x0 + n * 0.12 + r() * (w0 - n * 0.24), Y = y0 + n * 0.12 + r() * (h0 - n * 0.24); disc(X, Y, n * (0.05 + r() * 0.09), i % 3 ? "#5d6b3c" : "#40565c"); }   /* weeds and standing water, as its words say */
+      break; }
+    case "trough": { border(dark, n * 0.12); rect(n * 0.12, n * 0.12, W - n * 0.24, H - n * 0.24, "#3d6f86"); break; }
     case "coal": {
       /* (0.10.0: flat black came back as a grey cloth. Black lumps heaped in the bin, each with a glint) */
       border(dark, n * 0.1); rect(n * 0.1, n * 0.1, W - n * 0.2, H - n * 0.2, "#0c0c0d");
@@ -640,7 +642,10 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       break; }
     /* Fable review 2: a pigsty, trodden mud inside a low rail fence */
     case "pen": { rect(0, 0, W, H, "#6a5440"); const t = n * 0.12, c2 = shade(col, 1.1); rect(0, 0, W, t, c2); rect(0, H - t, W, t, c2); rect(0, 0, t, H, c2); rect(W - t, 0, t, H, c2); break; }
-    case "fence": { rect(0, 0, W, H, shade(col, 0.8)); for (let x = 0; x < W; x += n * 0.25) rect(x, 0, n * 0.1, H, shade(col, 1.15)); break; }
+    case "fence": { if (p.kind === "sluice") { /* 0.15.0 (Fable picture review 1: read as one more plank bridge): a thin gate on edge between two stout posts */
+        const s = Math.min(W, H), L = Math.max(W, H), bar = (u, v, l, a, c) => (long ? rect(u, v, l, a, c) : rect(v, u, a, l, c)); g.clearRect(0, 0, W, H); bar(0, s * 0.34, L, s * 0.32, shade(col, 0.5)); bar(0, s * 0.42, L, s * 0.1, shade(col, 1.2));
+        for (const u of [0, L - s * 0.8]) { bar(u, s * 0.1, s * 0.8, s * 0.8, shade(col, 0.6)); bar(u + s * 0.12, s * 0.22, s * 0.56, s * 0.56, shade(col, 1.25)); } break; }
+      rect(0, 0, W, H, shade(col, 0.8)); for (let x = 0; x < W; x += n * 0.25) rect(x, 0, n * 0.1, H, shade(col, 1.15)); break; }
     case "bridge": { /* 0.15.0: boards laid across the way over, a beam along each side (until then it was drawn as a rug) */
       const across = W >= H, L = across ? W : H, A = across ? H : W, bar = (u, v, l, a, c) => (across ? rect(u, v, l, a, c) : rect(v, u, a, l, c)), m = Math.max(3, Math.round(L / (n * 0.28)));
       rect(0, 0, W, H, shade(col, 0.45)); for (let i = 0; i < m; i++) bar((i + 0.08) * L / m, n * 0.03, L / m * 0.84, A - n * 0.06, shade(col, 0.92 + r() * 0.3)); for (const v of [0, A - n * 0.1]) bar(0, v, L, n * 0.1, shade(col, 0.65)); break; }
@@ -1088,7 +1093,7 @@ export function buildScene(place, floor, doc = globalThis.document) {
     /* 0.15.0: and its spillway, the stone first and then the water, so the channel runs on through its corners */
     if (R.spill) { const flat = (q, c, y) => { const m = new T.Mesh(new T.PlaneGeometry(q.w * F, q.h * F), mat(shade(c, 0.55))); m.rotation.x = -Math.PI / 2; m.position.set((q.x + q.w / 2) * F, drop + y, (q.y + q.h / 2) * F); m.receiveShadow = true; scene.add(m); }, wet = place.lived === false ? "#4c5a44" : "#3d6f86", { runs, legs } = R.spill;
       for (const q of [...runs, ...legs]) flat(q, "#8d8a80", 0.032);
-      const x0 = Math.min(...runs.map(q => q.x)), y0 = Math.min(...runs.map(q => q.y)), y1 = Math.max(...runs.map(q => q.y + q.h)); if (runs.length) flat({ x: x0 + 0.12, y: y0 + 0.12, w: 0.76, h: y1 - y0 - 0.24 }, wet, 0.052);
+      const x0 = Math.min(...runs.map(q => q.x)), y0 = Math.min(...runs.map(q => q.y)), y1 = Math.max(...runs.map(q => q.y + q.h)); if (runs.length) { flat({ x: x0, y: y0, w: 1, h: y1 - y0 }, "#8d8a80", 0.031); flat({ x: x0 + 0.12, y: y0 + 0.12, w: 0.76, h: y1 - y0 - 0.24 }, wet, 0.052); }
       for (const q of legs) flat({ x: q.x - 0.2, y: q.y + 0.12, w: q.w + 0.4, h: q.h - 0.24 }, wet, 0.052); }
     if (R.wheel) waterWheel(scene, { ...R.wheel, color: "#5a3b24" }, R.wheel.w * F, R.wheel.h * F, (R.wheel.x + R.wheel.w / 2) * F, (R.wheel.y + R.wheel.h / 2) * F, drop);
     if (place.lived !== false) { const q = rng(hashOf("race")); for (let i = 0; i < R.h * 3; i++) scene.add(box(0.16, 0.02, 1.2 + q() * 2.4, mat("#5c8494"), (R.x + 0.35 + q() * (R.w - 0.7)) * F, drop + 0.08, (R.y + q() * R.h) * F, { cast: false })); } }

@@ -149,7 +149,7 @@ function wreck(f, R, rand) {
     /* Fable review 9 (a ruined manor's yard lost its stone trough): a yard's trough outlasts the walls */
     if (p.kind === "trough" && /^yard-/.test(p.id ?? "")) { keep.add(p); continue; }
     if (ROTTED.has(p.kind) || p.on || p.part) continue;
-    if (rand() < R.keep) keep.add(p);
+    if (rand() < R.keep || p.kind === "pillar" && /holding up the roof/.test(p.label)) keep.add(p);   /* 0.15.0: a hall's pillars are its strongest stone: they stand, broken off, in every ruin of it */
   }
   const WOODEN_YARD = new Set(["privy", "coop", "seat", "cart", "rail", "sty", "bench"]);
   for (const p of f.pieces) {
@@ -157,7 +157,8 @@ function wreck(f, R, rand) {
     const q = { ...p };
     delete q.surface; delete q.glow;
     /* Fable review 8 (a ruined manor's trough read "the rotted, broken wreck of a dry"): a stone trough stays a trough, dry and choked */
-    if (q.kind === "trough") q.label = "a dry, cracked stone trough, choked with leaves and rubble";
+    if (q.kind === "pillar" && /holding up the roof/.test(q.label ?? "")) q.label = "a broken-off stone pillar, its top fallen";
+    else if (q.kind === "trough") q.label = "a dry, cracked stone trough, choked with leaves and rubble";
     /* Fable review 9 ("the rotted, broken wreck of a tall vase of dried flowers"): a vase or an urn breaks, it doesn't rot */
     else if (q.kind === "urn" && !/stone/.test(q.label ?? "")) q.label = "the shards of a broken vase among the rubble";
     else if (MASONRY.has(q.kind)) q.label = `${(q.label ?? q.kind).replace(/ with .*$/, "").replace(/, cold.*$/, "")}, cold, cracked and weathered`;
