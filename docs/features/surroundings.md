@@ -12,7 +12,7 @@ What a place stands in and who lives there: five facts on the brief, the tables 
 - **Nothing built comes out different** (the build cut): proved by `tools/review/baseline.mjs` against 0.11.1 with the new fields left out.
 - **A pick is never changed** (the design): where a kind is unusual for its settlement the dialog says what would be usual and why, in one line under the choice as it is made, and builds what was asked.
 - **"Wherever such a building is usual" is the dialog's first choice** (the builder's): the default depends on the kind, so naming a settlement there would be wrong as soon as the kind changed. Country, household and what a farm grows are filled by default and shown from the release that uses them.
-- **The line is live in the dialog, not a notice after Build** (the builder's): a GM can still change the pick.
+- **The line is live in the dialog** (since 0.12.1 the hint under "Settlement", window.md), not a notice after Build** (the builder's): a GM can still change the pick.
 - **A small temple reads the chapel's row** (the builder's): its own words call it a wayside chapel. In a village it is told as unusual, since the brief can't say yet that it serves a garrison, an estate or a burial ground.
 - **A rule may wait** (the design's "waits for RP-n"): a check is written now and fails for a class only once the release that mends it is out; until then its hits are warnings under a count of their own, which may not rise. Test sr-9 fails if a wait outlives its release.
 - **A fact not there yet is counted apart** ("no fact"), so a check that can't look never reads as a pass.
@@ -52,7 +52,7 @@ What a place stands in and who lives there: five facts on the brief, the tables 
 - (sr-19) {unit} The guard's rooms: clear squares, seen whole or not, a ward as a room.
 - (sr-20) {unit} What is worse for each number, and what the change record owns to.
 - (sr-21) {unit} The dialog's two choices reach the scene's brief, and an unusual pick is built as asked.
-- (sr-22) {live} As Angel in PF2 Test, the real dialog: "Its settlement" and "On a busy through road" stand in the form; the line shows for an inn in a village, goes when the road is ticked, changes with the kind, shows for a medium castle by default and not for one in a city; Build builds the pick.
+- (sr-22) {live} As Angel in PF2 Test, the real dialog: "Settlement" and "On a busy through road" stand in the form; the line shows for an inn in a village, goes when the road is ticked, changes with the kind, shows for a medium castle once a settlement is picked (since 0.12.1) and not for one in a city; Build builds the pick.
 - (sr-23) {live} As Angel, "Fill the form from my words" sets the settlement and the road from the words and the line follows.
 
 ## Traps

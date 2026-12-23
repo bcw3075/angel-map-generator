@@ -6,7 +6,6 @@ import { framesOf, framed, paintCount } from "./frame.mjs";
 import { furnish, furnishProblems, smithyShell, houseShell, shopShell } from "./furnish.mjs";
 import { buildPlace, requestPaint, askUnfinished } from "./writer.mjs";
 import { placeFromBrief, shellFromBrief, footprintOf, briefProblems, normalBrief, BUILDINGS as KINDS, SIZES, MEANS, CONDITIONS } from "./brief.mjs";
-import { ENTRANCES } from "./crypt.mjs";
 import { track, trackAll, forget, local } from "./progress.mjs";
 import { requestStairs, afterStairs } from "./stairs.mjs";
 import { pending, answer, noticePaint, showPhoto, expireAsks, afterPaint, checkLeftovers, dropRunning, grantMore, liveGrant, requestLook, lookAnswer, paintNext, roofSheetAlone, roofMock } from "./paint.mjs";
@@ -19,8 +18,9 @@ import { registerClock, syncClock, syncAll, calendarNow, momentFor } from "./lig
 import { lightNow } from "./clock.mjs";
 import { STANDS, surveySheet, pickSpot, landAt, standWords } from "./stand.mjs";
 import { landProblems } from "./yard.mjs";
-import { registerDescribe, describe, describeSystem, readAnswer, pending as describePending, answer as describeAnswer, clearStaleAsk, GATES, TEXT_MAX } from "./describe.mjs";
-import { SETTLEMENTS, noticesOf } from "./surroundings.mjs";
+import { registerDescribe, describe, describeSystem, readAnswer, pending as describePending, answer as describeAnswer, clearStaleAsk } from "./describe.mjs";
+import { SETTLEMENTS } from "./surroundings.mjs";
+import { askBuild, windowSettings } from "./window.mjs";
 
 const OWN_GROUP = "angelMapGenerator";
 /** The world's way of holding a fix to its area (`paintFix`), read at a chain's start (mask.mjs `worldWay`). */
@@ -52,6 +52,7 @@ Hooks.once("init", () => {
   game.settings.register(ID, "paintGrant", { scope: "world", config: false, type: Object, default: {} });
   /* 0.8.0: the world's faiths for a temple (Rhea, 2026-12-15, 9:48 AM: "each faith should already have this detail in notion"): a list of
      { id, name, look }, filled from her faiths' own pages by Angel through the bridge; it lives in her world, never in this repo */
+  windowSettings();
   game.settings.register(ID, "faiths", { scope: "world", config: false, type: Array, default: [] });
   registerDescribe();
   registerClock();
@@ -66,7 +67,7 @@ Hooks.once("setup", () => {
 function addButtons(controls) {
   if (!game.user.isGM) return;
   const tools = {
-    mapgenBuild: { name: "mapgenBuild", title: "Angel's Map Generator: build a building", icon: "fa-solid fa-house-chimney", button: true, order: 20,
+    mapgenBuild: { name: "mapgenBuild", title: "Build a building", icon: "fa-solid fa-house-chimney", button: true, order: 6,   /* 0.12.1 (MG-9): after Survey Sheet's own five, before its last two */
       onChange: () => { buildDialog().catch(e => ui.notifications.error(e.message)); } }
   };
   const group = controls.lythara;
@@ -90,65 +91,22 @@ const BUILDINGS = {
 let lastBrief = { kind: "house", size: "medium", means: "humble", condition: "kept", entrance: "house", seed: 1, upper: 0, cellar: false, paint: true, stand: "none", power: "water", faith: "", settlement: "", road: false };
 /** The world's faiths for a temple (0.8.0), each { id, name, look }. */
 const faiths = () => (game.settings.get(ID, "faiths") ?? []).filter(f => f && f.id && f.name).map(f => ({ id: String(f.id), name: String(f.name), look: String(f.look ?? "") }));   /* strings, as the form gives back (review 0.8.0 R2-13) */
-/* 0.7.0: the conditions in two groups, a building's and a crypt's (abandoned fits both) */
-const conditionOptions = at => [["building", "For a building"], ["crypt", "For a crypt"]].map(([k, l]) => `<optgroup label="${l}">${opt(Object.fromEntries(Object.entries(CONDITIONS).filter(([, v]) => v.for === k || (v.for === "both" && k === "building"))), at)}</optgroup>`).join("");
-const opt = (table, at, lab = v => v.label ?? v) => Object.entries(table).map(([k, v]) => `<option value="${k}"${k === at ? " selected" : ""}>${lab(v)}</option>`).join("");
-/** 0.9.1 (the draft painter): the dialog's line when Draft is picked and the PC's painter isn't ready: the build still starts. */
-const draftNote = s => `The PC's painter is ${draftWords(s)}: the build still starts; each picture waits for it${s?.state === "away" || !s?.state ? ", and shows its unpainted photograph if it doesn't come" : ""}.`;
-/* the dialog's draft line follows the Painter choice */
-function wireDraft(el, seen) {
-  const sel = el?.querySelector("select[name=painter]"), note = el?.querySelector("[data-amg-draftnote]"), free = el?.querySelector("[data-amg-draftfree]");
-  if (!sel || !note || sel.dataset.wiredDraft) return;
-  sel.dataset.wiredDraft = "1";
-  /* independent review (L2): the paint tick's cents are the paid painter's; a draft says it is free */
-  sel.addEventListener("change", () => { note.style.display = sel.value === "draft" && seen?.state !== "ready" ? "" : "none"; if (free) free.style.display = sel.value === "draft" ? "" : "none"; });
-}
-/** 0.11.1 (live test): the form scrolls inside its window, so Build is always in reach: on a page about 1,000 pixels high the window was cut
-    off above it, and Foundry's dialog doesn't scroll. */
-const inReach = el => { const c = el?.querySelector(".dialog-content"); if (c) Object.assign(c.style, { maxHeight: "calc(100vh - 230px)", overflowY: "auto" }); };
 async function buildDialog() {
-  const seen = draftSeenNow();   /* 0.9.1: how the PC's painter stands, as the bridge last said */
-  const ss = surveySheet(), size = game.settings.get(ID, "paintSize"), mode = ["practice", "draft"].includes(game.settings.get(ID, "paintMode")) ? game.settings.get(ID, "paintMode") : "paid", cents = size === "2K" ? 5 : 3.4, L = lastBrief, row = "display:flex;gap:.5em;align-items:center;margin:.3em 0";
-  const data = await foundry.applications.api.DialogV2.input({
-    window: { title: "Angel's Map Generator" }, position: { width: 520 },
-    content: `<p>Build a building as a new scene in the "Angel's Map Generator" folder: the rooms, doors and windows, the furniture, the 3D photograph, walls and lights.</p>
-      <label style="display:block;margin:.3em 0">Describe it in your own words (optional)
-        <textarea name="words" rows="3" maxlength="${TEXT_MAX}" style="width:100%" placeholder="For example: a run-down little blacksmith's forge with a room out back">${foundry.utils.escapeHTML(L.words ?? "")}</textarea></label>
-      <div style="${row}"><button type="button" data-amg-describe style="flex:0 0 auto;width:auto">Fill the form from my words</button> <span style="opacity:.7">(Claude reads them through the bridge, about a cent; check the form after)</span></div>
-      <p data-amg-said style="margin:.3em 0;display:none"></p>
-      <label style="${row}">Building <select name="kind">${opt(KINDS, L.kind)}<optgroup label="The fixed test buildings (0.2.0)">${Object.entries(BUILDINGS).map(([k, b]) => `<option value="fixed:${k}"${`fixed:${k}` === L.kind ? " selected" : ""}>${b.label}</option>`).join("")}</optgroup></select></label>
-      <label style="${row}">Size <select name="size">${opt(SIZES, L.size)}</select></label>
-      <label style="${row}">The owner's means <select name="means">${opt(MEANS, L.means)}</select></label>
-      <label style="${row}">Condition <select name="condition">${conditionOptions(L.condition)}</select> <span style="opacity:.7">(abandoned fits a crypt too)</span></label>
-      <label style="${row}">Its settlement <select name="settlement">${opt({ "": "Wherever such a building is usual", ...SETTLEMENTS }, L.settlement ?? "")}</select></label>
-      <label style="${row}"><input type="checkbox" name="road"${L.road ? " checked" : ""}> On a busy through road</label>
-      <p data-amg-fits style="margin:.3em 0;display:none"></p>
-      <label style="${row}">A crypt's way in <select name="entrance">${opt(ENTRANCES, L.entrance ?? "house")}</select></label>
-      <label style="${row}">A mill's power <select name="power">${opt({ water: "A water wheel in a millrace", wind: "Wind (sails above the roof)" }, L.power ?? "water")}</select></label>
-      <label style="${row}">A temple's or a castle chapel's faith <select name="faith"><option value="">None named</option>${faiths().map(f => `<option value="${foundry.utils.escapeHTML(f.id)}"${f.id === L.faith ? " selected" : ""}>${foundry.utils.escapeHTML(f.name)}</option>`).join("")}</select>${faiths().length ? "" : ` <span style="opacity:.7">(no faiths loaded yet)</span>`}</label>
-      <label style="${row}">A castle's gate <select name="gate">${opt(GATES, L.gate ?? "shut")}</select></label>
-      <label style="${row}"><input type="checkbox" name="onepicture"${L.onepicture ? " checked" : ""}> A small fort: paint each floor as one picture (else building by building)</label>
-      <label style="${row}">Upper floors <select name="upper">${opt({ 0: "None", 1: "One upper floor", 2: "Two upper floors" }, String(L.upper ?? 0))}</select>
-        <input type="checkbox" name="cellar"${L.cellar ? " checked" : ""}> A cellar</label>
-      ${ss ? `<label style="${row}">Where it stands <select name="stand">${opt(STANDS, L.stand ?? "none")}</select></label>
-      <p style="opacity:.7;margin:.3em 0">On a spot, the yard takes the land's ground, trees, plants and season from the overland sheet, and the clock its latitude. With "a spot I click", press Build and then click the spot.</p>` : ""}
-      <label style="${row}">Layout number <input type="number" name="seed" value="${L.seed}" min="1" step="1" style="width:5em"> <span style="opacity:.7">(the same choices and number always give the same building; another number gives another sensible layout)</span></label>
-      <label style="${row}"><input type="checkbox" name="paint"${L.paint ? " checked" : ""}> Paint it in the finished style (about ${cents} cents a floor, through the bridge, ${size}; each floor in turn; the painting is checked against the model, and painted once more if something was added)</label>
-      <label style="${row}">Painter <select name="painter">${opt({ paid: "Paid", practice: "Practice (no cost)", draft: "Draft (free, the PC's painter)" }, mode)}</select> <span style="opacity:.7">(practice: the photograph stands in for each painting)</span></label>
-      <p data-amg-draftfree style="margin:.3em 0;${mode === "draft" ? "" : "display:none"}">Draft: free (nothing is paid; the cents above are the paid painter's).</p>
-      <p style="opacity:.7;margin:.3em 0">PC painter: ${foundry.utils.escapeHTML(draftWords(seen))}. A draft is for test runs only: painted free, never repainted, never a final.</p>
-      <p data-amg-draftnote style="margin:.3em 0;${mode === "draft" && seen.state !== "ready" ? "" : "display:none"}">${foundry.utils.escapeHTML(draftNote(seen))}</p>
-      <label style="${row}"><input type="checkbox" name="fresh"> Paint fresh (don't reuse stored paintings)</label>
-      <p style="opacity:.7;margin:.3em 0">Size, means, condition and floors don't change the fixed test buildings. A ruin has no upper floors (they fell in); a crypt has none and no cellar. An inn and a manor have at least one upper floor, a mill at least one, a guard tower always two (its top an open roof); a temple, tower and mill have no cellar. A castle and a keep have their own floors, whatever is picked here. A large keep is built as the small tower house for now. A small smithy has hardly ever room for two upper floors.</p>`,
-    ok: { label: "Build" }, rejectClose: false, render: (event, dialog) => { inReach(dialog.element); wireDescribe(dialog.element); wireFits(dialog.element); wireDraft(dialog.element, seen); } });
+  const ss = surveySheet(), modeNow = () => { const m = game.settings.get(ID, "paintMode"); return ["practice", "draft"].includes(m) ? m : "paid"; };
+  /* 0.12.1: the window itself is window.mjs: it asks only what fits, so the notices below about a corrected choice are a safety net */
+  const { paint: painted, ...last } = lastBrief, data = await askBuild({ ...last, painter: painted ? modeNow() : "none" }, { fixed: BUILDINGS, faiths: faiths(), sheet: ss });
   if (!data) return;
+  const size = game.settings.get(ID, "paintSize"), mode = modeNow();   /* read now: another GM may have changed them while the window stood open */
   /* 0.9.0 (cheaper painting): the painter picked here is the world's setting from now on; "fresh" is never remembered (a paid surprise otherwise) */
-  /* 0.9.1 (the draft painter): draft is the third choice */
-  const painter = ["practice", "draft"].includes(data.painter) ? data.painter : "paid", practice = painter === "practice", draft = painter === "draft", fresh = !!data.fresh;
+  /* 0.9.1 (the draft painter): draft is the third choice; 0.12.1: "Don't paint" is the fourth and leaves the world's painter as it is */
+  const paint = ["practice", "draft", "paid"].includes(data.painter), painter = paint ? data.painter : mode,   /* only a painter that was picked paints: never paid by default (review 1) */
+    practice = painter === "practice", draft = painter === "draft", fresh = !!data.fresh;
   if (painter !== mode) await game.settings.set(ID, "paintMode", painter);
   const seed = Math.max(1, Math.round(Number(data.seed) || 1));
   const upper = Math.max(0, Math.min(2, Math.round(Number(data.upper) || 0))), cellar = !!data.cellar;
-  lastBrief = { kind: data.kind, size: data.size, means: data.means, condition: data.condition, entrance: data.entrance, seed, upper, cellar, paint: !!data.paint, onepicture: !!data.onepicture, words: String(data.words ?? ""), stand: ss && STANDS[data.stand] ? data.stand : (lastBrief.stand ?? "none"), power: data.power === "wind" ? "wind" : "water", faith: String(data.faith ?? ""), gate: ["open", "barred"].includes(data.gate) ? data.gate : "shut", settlement: Object.hasOwn(SETTLEMENTS, data.settlement) ? data.settlement : "", road: !!data.road };
+  /* what the window is opened with next time: every pick made in it, a hidden question's too */
+  const L = data.kept ?? data;
+  lastBrief = { kind: L.kind, size: L.size, means: L.means, condition: L.condition, entrance: L.entrance, seed, upper: Math.max(0, Math.min(2, Math.round(Number(L.upper) || 0))), cellar: !!L.cellar, paint, onepicture: !!L.onepicture, words: String(L.words ?? ""), stand: ss && STANDS[L.stand] ? L.stand : (lastBrief.stand ?? "none"), power: L.power === "wind" ? "wind" : "water", faith: String(L.faith ?? ""), gate: ["open", "barred"].includes(L.gate) ? L.gate : "shut", settlement: Object.hasOwn(SETTLEMENTS, L.settlement) ? L.settlement : "", road: !!L.road };
   const faith = faiths().find(f => f.id === data.faith);
   let place, what;
   if (String(data.kind).startsWith("fixed:")) { const b = BUILDINGS[data.kind.slice(6)] ?? BUILDINGS.smithy; place = b.make(seed); what = b.label.replace(/ \(.*\)$/, "");
@@ -184,57 +142,23 @@ async function buildDialog() {
   /* the bridge cuts a prompt at 8,000 characters: say so rather than let a list be cut unseen (review, 2026-12-08) */
   /* 0.8.0: a site is painted a building at a time, so each frame's own prompt is what the bridge gets */
   const prompts = f => place.site && framesOf(place, f).length ? framesOf(place, f).map(R => { const v = framed(place, f, R); return paintPrompt(v.place, forPainter(v.floor)); }) : [paintPrompt(place, f)];
-  if (data.paint && place.floors.some(f => prompts(f).some(t => t.length > PROMPT_MAX))) ui.notifications.warn("This building's piece list is longer than the bridge takes: the painter will not hear the end of it.");
+  if (paint && place.floors.some(f => prompts(f).some(t => t.length > PROMPT_MAX))) ui.notifications.warn("This building's piece list is longer than the bridge takes: the painter will not hear the end of it.");
   const left = place.furnished ? [...place.furnished.missed, ...place.furnished.skipped] : [];
   if (left.length) ui.notifications.warn(`Left out of the layout: ${left.join("; ")}.`);
   /* a square painted at 1K gets about 50 pixels up to 22 squares across (design, "The photograph"): say so for a wide building */
-  if (data.paint && size === "1K" && !place.site && Math.max(place.cols, place.rows) > 22) ui.notifications.info(`This building is ${place.cols} squares wide: the "Painting size" setting at 2K paints it sharper (about 5 cents).`);
+  if (paint && size === "1K" && !place.site && Math.max(place.cols, place.rows) > 22) ui.notifications.info(`This building is ${place.cols} squares wide: the "Painting size" setting at 2K paints it sharper (about 5 cents).`);
   /* 0.9.0: how many paintings, about what they cost and how long, before it starts (the castles design) */
   /* 0.9.0 (cheaper painting): about how many, from this world's own paid paintings once there are enough (store.mjs `estimate`) */
-  if (data.paint && practice) ui.notifications.info("Practice run: no paintings are paid for.");
-  else if (data.paint && draft) ui.notifications.info(`Draft run: painted on the PC's painter (${draftWords(draftSeenNow())}), at no cost ($0.00); never repainted, for test runs only.`);
-  else if (data.paint) { const e = estimate(paintCount(place), game.settings.get(ID, "paintStats"), size);
+  if (paint && practice) ui.notifications.info("Practice run: no paintings are paid for.");
+  else if (paint && draft) ui.notifications.info(`Draft run: painted on the PC's painter (${draftWords(draftSeenNow())}), at no cost ($0.00); never repainted, for test runs only.`);
+  else if (paint) { const e = estimate(paintCount(place), game.settings.get(ID, "paintStats"), size);
     ui.notifications.info(`This place needs about ${e.pictures} paintings (about $${e.dollars.toFixed(2)}; at most ${e.most}, about $${e.mostDollars.toFixed(2)}). ${e.measured ? `From the ${e.paid} paintings paid for in this world so far.` : "From earlier builds' averages."} Pictures already in the store are reused and cost nothing. About ${Math.ceil(e.pictures * 0.75)} minutes.${e.pictures > 30 ? " That is more than the bridge's 30 an hour: the build waits for the limit and goes on by itself." : ""}`, { permanent: e.pictures > 15 }); }
   ui.notifications.info(`Building ${what[0].toLowerCase()}${what.slice(1)}...`);
   /* the panel shows the build until the paint ask takes over (progress.mjs) */
   const end = local(what, "Building the 3D model and its photograph, then uploading it");
-  let r; try { r = await buildPlace(place, { paint: !!data.paint, size, fresh, practice, draft }); end(); } catch (e) { end(e); throw e; }
+  let r; try { r = await buildPlace(place, { paint, size, fresh, practice, draft }); end(); } catch (e) { end(e); throw e; }
   if (r.paintError) ui.notifications.warn(`"${r.name}" is built, but its painting couldn't be asked: ${r.paintError} The scene shows its photographs; nothing was painted.`, { permanent: true });   /* 0.11.1 (bug check 8) */
-  ui.notifications.info(`Built "${r.name}": ${r.floors.length > 1 ? `${r.floors.length} floors, ${r.regions} ${r.regions === 1 ? "flight" : "flights"} of stairs, ` : ""}${r.walls} walls (${r.furniture?.walls ?? 0} of them round furniture), ${r.lights} lights${r.furniture?.slowSquares ? `, ${r.furniture.slowSquares} squares of furniture to climb over` : ""}.${data.paint && !r.paintError ? " The painting is on its way: the panel at the top shows each step until it is done." : ""}`);
-}
-
-/* the dialog's "Fill the form from my words": the reading fills only the choices it read; what the words asked that the form can't do is said */
-/** 0.12.0: the line under "Its settlement": what would be usual there and why, when the picks are unusual. It follows every pick and changes none. */
-function wireFits(el) {
-  const line = el?.querySelector("[data-amg-fits]"), get = n => el.querySelector(`[name=${n}]`);
-  if (!line || line.dataset.wired) return;
-  line.dataset.wired = "1";
-  const show = () => { const kind = get("kind").value, text = kind.startsWith("fixed:") ? "" : noticesOf(normalBrief({ kind, size: get("size").value, means: get("means").value, condition: get("condition").value, settlement: get("settlement").value, road: get("road").checked })).join(" ");
-    line.textContent = text; line.style.display = text ? "" : "none"; };
-  for (const n of ["kind", "size", "means", "condition", "settlement", "road"]) get(n).addEventListener("change", show);
-  show();
-}
-function wireDescribe(el) {
-  const btn = el?.querySelector("[data-amg-describe]"), said = el?.querySelector("[data-amg-said]");
-  if (!btn || !said || btn.dataset.wired) return;   /* a second render must not add a second listener: one press, one paid reading (review 8) */
-  btn.dataset.wired = "1";
-  const say = (text, bad = false) => { said.textContent = text; said.style.display = text ? "" : "none"; said.style.color = bad ? "var(--color-level-error, #c33)" : ""; };
-  btn.addEventListener("click", async () => {
-    const words = el.querySelector("textarea[name=words]")?.value ?? "";
-    btn.disabled = true; const label = btn.textContent; btn.textContent = "Reading..."; say("");
-    try {
-      const r = await describe(words);
-      if (r.error) return say(r.error, true);
-      for (const [f, v] of Object.entries(r.values)) { const sel = el.querySelector(`select[name=${f}]`); if (sel) sel.value = String(v); }
-      for (const f of ["cellar", "road"]) { const box = el.querySelector(`input[name=${f}]`); if (box && typeof r.values[f] === "boolean") box.checked = r.values[f]; }
-      el.querySelector("select[name=settlement]")?.dispatchEvent(new Event("change", { bubbles: true }));   /* the line about what is usual there follows */
-      const v = r.values, own = KINDS[v.kind]?.castle || KINDS[v.kind]?.keep, floorsW = own ? "its own floors" : [v.upper === 1 ? "one upper floor" : v.upper === 2 ? "two upper floors" : v.upper === 0 ? "no upper floor" : "", v.cellar === true ? "a cellar" : v.cellar === false ? "no cellar" : ""].filter(Boolean).join(" and ");
-      const parts = [`Filled in: ${[KINDS[v.kind]?.label, SIZES[v.size], MEANS[v.means]?.label, CONDITIONS[v.condition]?.label, v.entrance ? ENTRANCES[v.entrance] : "", v.power ? `${v.power} power` : "", v.gate ? `the gate: ${GATES[v.gate].toLowerCase()}` : "", v.settlement ? SETTLEMENTS[v.settlement].toLowerCase() : "", v.road ? "on a busy through road" : "", floorsW].filter(Boolean).join(", ")}.`];
-      if (r.unread.length) parts.push(`Not read, so left as it was: ${r.unread.join(", ")}.`);
-      if (r.notes) parts.push(r.notes);
-      say(parts.join(" "));
-    } finally { btn.disabled = false; btn.textContent = label; }
-  });
+  ui.notifications.info(`Built "${r.name}": ${r.floors.length > 1 ? `${r.floors.length} floors, ${r.regions} ${r.regions === 1 ? "flight" : "flights"} of stairs, ` : ""}${r.walls} walls (${r.furniture?.walls ?? 0} of them round furniture), ${r.lights} lights${r.furniture?.slowSquares ? `, ${r.furniture.slowSquares} squares of furniture to climb over` : ""}.${paint && !r.paintError ? " The painting is on its way: the panel at the top shows each step until it is done." : ""}`);
 }
 
 Hooks.on("updateScene", (scene, changed) => {

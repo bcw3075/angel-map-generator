@@ -1,0 +1,97 @@
+/* Tests of what the build window asks and says (scripts/window.mjs, its pure half): node tools/test/window.mjs
+   The grid test walks every kind, size, means, condition, floor and cellar pick: what the window holds is what the brief builds. The window
+   itself, in a real page: tools/test/windowpage.mjs (by hand, it needs a browser). */
+import assert from "node:assert/strict";
+import { boot, fresh } from "./standin.mjs";
+boot(); fresh();
+const { formFor, floorsFor, ASKS, costKey, costWords, freeSpot, filledWords, CSS } = await import("../../scripts/window.mjs");
+const { BUILDINGS, SIZES, MEANS, CONDITIONS, normalBrief, placeFromBrief } = await import("../../scripts/brief.mjs");
+const { ENTRANCES } = await import("../../scripts/crypt.mjs"), { SETTLEMENTS } = await import("../../scripts/surroundings.mjs"), { paintCount } = await import("../../scripts/frame.mjs");
+
+let n = 0; const fails = [];
+const t = (name, f) => { try { f(); n++; } catch (e) { fails.push(name); console.log(`FAIL ${name}\n  ${String(e.message).split("\n").slice(0, 8).join("\n  ")}`); } };
+const HELD = { kind: "house", size: "medium", means: "humble", condition: "kept", entrance: "house", seed: 1, upper: 0, cellar: false, stand: "none", power: "water", faith: "", gate: "shut", settlement: "", road: false, painter: "paid", onepicture: false, fresh: false, words: "" };
+const form = (w, ctx) => formFor({ ...HELD, ...w }, { price: 0.034, ...ctx }), shown = F => Object.keys(F.show).filter(k => F.show[k]).sort();
+const EVERY = ["size", "means", "condition", "floors", "settlement", "road", "stand", "seed"];
+
+t("wn-1 only the questions that fit the kind are asked: way in, power, faith, gate and the one picture where they mean something, and nothing but the layout number for a fixed test building", () => {
+  const extra = { crypt: ["entrance"], mill: ["power"], temple: ["faith"], castle: ["faith", "gate"] };
+  for (const k of Object.keys(BUILDINGS)) assert.deepEqual(shown(form({ kind: k, painter: "practice" })), [...EVERY, ...(extra[k] ?? [])].sort(), k);
+  assert.ok(form({ kind: "castle", size: "small" }).show.onepicture); assert.ok(!form({ kind: "castle", size: "small", painter: "none" }).show.onepicture); assert.ok(!form({ kind: "castle", onepicture: true }).values.onepicture);
+  assert.equal(form({ kind: "castle" }).labels.faith, "Chapel's faith"); assert.equal(form({ kind: "temple" }).labels.faith, "Faith");
+  for (const k of ["smithy", "house", "shop"]) assert.deepEqual(shown(form({ kind: `fixed:${k}`, painter: "none", stand: "click" })), ["seed"]);
+  assert.deepEqual(shown(form({ kind: "fixed:hand", painter: "none" })), []); assert.equal(form({ kind: "fixed:house", stand: "click" }).values.stand, "none"); assert.ok(!form({}, { sheet: false }).show.stand);
+});
+
+t("wn-2 whatever is held, the window's own values are what the brief builds, and each is one of the choices shown and not greyed", () => {
+  let seen = 0;
+  for (const kind of Object.keys(BUILDINGS)) for (const size of Object.keys(SIZES)) for (const means of Object.keys(MEANS)) for (const condition of Object.keys(CONDITIONS)) for (const upper of [0, 1, 2]) for (const cellar of [false, true]) {
+    const F = form({ kind, size, means, condition, upper, cellar }), v = F.values, b = normalBrief({ ...v, frames: true }), K = BUILDINGS[kind], at = JSON.stringify({ kind, size, means, condition, upper, cellar }), own = (K.castle || K.keep) && !CONDITIONS[b.condition].ruin; seen++;
+    for (const f of ["kind", "size", "means", "condition", ...(own ? [] : ["upper", "cellar"])]) assert.equal(v[f], b[f], `${at}: ${f}`);
+    if (own) assert.deepEqual([v.upper, v.cellar], [0, false], at);
+    for (const f of ["size", "means", "condition", "upper"]) { const o = F.options[f].find(([k]) => k === String(v[f])); assert.ok(o && !o[2], `${at}: ${f} ${v[f]} isn't offered`); }
+    if (F.plain.upper == null) assert.ok(F.options.upper.filter(o => !o[2]).length > 1, `${at}: a choice of one`);
+    assert.ok(!(kind === "smithy" && size === "small" && v.upper === 2 && means !== "grand"), at);
+    for (const h of Object.values(F.hints)) { assert.doesNotMatch(h, /undefined|\[object/, at); assert.ok(h.length <= 170, `${at}: a paragraph: ${h}`); }
+  }
+  assert.ok(seen > 1500, `${seen}`);
+});
+
+t("wn-3 a pick made for one kind is still held after another kind that can't have it", () => {
+  const w = { ...HELD, kind: "house", upper: 2, cellar: true, condition: "kept" };
+  assert.deepEqual([formFor({ ...w, kind: "crypt" }).values.upper, formFor({ ...w, kind: "crypt" }).values.condition], [0, normalBrief({ ...w, kind: "crypt" }).condition]);
+  assert.deepEqual([formFor(w).values.upper, formFor(w).values.cellar, w.upper], [2, true, 2]);
+});
+
+t("wn-4 the floors are said in words where there is no choice, with why", () => {
+  const f = w => { const F = form(w); return [F.plain.upper, F.plain.cellar, F.hints.floors].filter(Boolean).join(" | "); };
+  assert.match(f({ kind: "castle" }), /^Its own: cells/); assert.match(f({ kind: "keep" }), /^Its own: vaults/); assert.match(f({ kind: "tower" }), /^Two upper floors, no cellar \| A guard tower is always this high/);
+  assert.match(f({ kind: "temple" }), /^No upper floors or cellar$/); assert.match(f({ kind: "mill" }), /No cellar \| A mill has at least one upper floor and never a cellar\./); assert.match(f({ kind: "inn" }), /^An inn has at least one upper floor\.$/);
+  assert.match(f({ kind: "house", condition: "crumbling" }), /No upper floors \| A ruin's upper floors fell in\.$/); assert.match(f({ kind: "crypt" }), /^The crypt, under its tomb house$/); assert.equal(f({ kind: "house" }), "");
+  const o = form({ kind: "smithy", size: "small" }); assert.notEqual(costKey(form({ kind: "smithy", size: "small", means: "grand", upper: 2 }).values), costKey(form({ kind: "smithy", size: "small", means: "grand", upper: 2, seed: 2 }).values)); assert.match(form({ kind: "smithy", size: "large" }).hints.floors, /some layout numbers only/); assert.equal(form({ kind: "castle" }).hints.settlement, ""); assert.match(form({ kind: "castle", settlement: "alone" }).hints.settlement, /row of cells/); assert.match(o.hints.floors, /no room for two upper floors/); assert.deepEqual(o.options.upper.at(-1), ["2", "Two upper floors (no room)", true]);
+  assert.match(form({ kind: "smithy", size: "small", means: "grand" }).hints.floors, /almost never fit/);
+  const keep = form({ kind: "keep", size: "large" }); assert.equal(keep.values.size, "medium"); assert.match(keep.options.size.at(-1)[1], /not built yet/); assert.ok(keep.options.size.at(-1)[2]);
+  assert.ok(form({ kind: "castle" }).options.condition.filter(o => CONDITIONS[o[0]].ruin).every(o => o[2]));
+});
+
+t("wn-5 the painter: four choices, a practice run and no painting never offer fresh paint, a draft says how the PC's painter stands", () => {
+  assert.deepEqual(form({}).options.painter.map(o => o[0]), ["none", "practice", "draft", "paid"]); assert.match(form({}).options.painter[3][1], /about 3.5 cents a picture/);
+  for (const [p, on] of [["none", false], ["practice", false], ["draft", true], ["paid", true]]) { const F = form({ painter: p, fresh: true }); assert.equal(F.show.fresh, on); assert.equal(F.values.fresh, on); assert.equal(F.bright, p === "paid"); assert.equal(!!F.dot, p === "draft"); }
+  assert.deepEqual(form({ painter: "draft" }, { draft: { state: "ready", round: 7 } }).dot, { ready: true, words: "PC painter ready" }); assert.match(form({ painter: "draft" }, { draft: { state: "away" } }).hints.painter, /shows its plain photograph if it doesn't come/);
+  assert.match(form({ painter: "draft" }, { draft: {} }).dot.words, /not seen yet/); assert.equal(form({ painter: "gold" }).values.painter, "paid");
+});
+
+t("wn-6 the place: nothing to say until one is picked, then what to do, or what is in the way", () => {
+  assert.match(form({}).hints.stand, /overland map/); assert.deepEqual([form({}).blocks, form({ stand: "click" }).blocks, form({ stand: "party" }, { sheet: false, party: false }).blocks], [{}, {}, {}]); assert.ok(form({ stand: "click" }, { onSheet: false }).blocks.stand && form({ stand: "party" }, { party: false }).blocks.stand); assert.match(form({ stand: "click" }).hints.stand, /^Press Build, then click the spot/); assert.match(form({ stand: "click" }, { onSheet: false }).hints.stand, /^Open an overland sheet/); assert.match(form({ stand: "party" }, { party: false }).hints.stand, /isn't on an overland sheet/);
+});
+
+t("wn-7 the cost: in words, and the same for every pick the cost's key leaves out", () => {
+  assert.equal(costWords({ dollars: 0.41, mostDollars: 0.59 }), "about 41 cents, at most 59 cents"); assert.equal(costWords({ dollars: 0.01, mostDollars: 2.4 }), "about 1 cent, at most $2.40"); assert.equal(costWords({ dollars: 0.996, mostDollars: 1 }), "about $1.00, at most $1.00"); assert.equal(costWords({ dollars: 0.09, mostDollars: 0.09 }), "about 9 cents");
+  const count = v => JSON.stringify(paintCount(placeFromBrief({ ...v, frames: !v.onepicture })));
+  for (const b of [{ kind: "house" }, { kind: "shop" }, { kind: "farm" }, { kind: "mill" }, { kind: "castle", size: "small" }, { kind: "temple" }]) {
+    const base = form(b).values, was = count(base);
+    for (const d of [{ seed: 4 }, { road: true }, { gate: "barred" }, ...Object.keys(SETTLEMENTS).map(settlement => ({ settlement }))]) { const v = form({ ...b, ...d }).values; assert.equal(costKey(v), costKey(base)); assert.equal(count(v), was, `${b.kind} ${JSON.stringify(d)}`); }
+  }
+});
+
+t("wn-8 it opens where it was left, never exactly over another window, and always on the screen", () => {
+  const at = { size: { width: 520, height: 600 }, view: { width: 1600, height: 900 } };
+  assert.deepEqual(freeSpot({ left: 100, top: 50 }, [], at), { left: 100, top: 50 }); assert.deepEqual(freeSpot({ left: 100, top: 50 }, [{ left: 104, top: 47 }], at), { left: 136, top: 86 });
+  assert.deepEqual(freeSpot({ left: 5000, top: -80 }, [], at), { left: 1080, top: 0 }); assert.deepEqual(freeSpot({ left: 40, top: 40 }, [], { size: { width: 520, height: 1200 }, view: { width: 400, height: 900 } }), { left: 0, top: 0 });
+});
+
+t("wn-9 what a reading filled in is said as the form shows it: a castle's gate and own floors, a ruin's floors as they will be built, and what wasn't read", () => {
+  const say = (values, r = {}) => filledWords({ values, unread: [], ...r }, form(values).values);
+  const c = say({ kind: "castle", size: "medium", means: "grand", condition: "kept", upper: 0, cellar: false, gate: "barred" }); assert.match(c, /the gate: barred/); assert.match(c, /its own floors/); assert.doesNotMatch(c, /no upper floor/);
+  assert.match(say({ kind: "house", size: "small", means: "humble", condition: "crumbling", upper: 2, cellar: true }), /no upper floor, a cellar\.$/);
+  assert.match(say({ kind: "mill", size: "small", means: "humble", condition: "kept", upper: 0, cellar: true, power: "wind" }, { unread: ["road"], notes: "No room out back." }), /wind power.*one upper floor, no cellar\. Not read, so left as it was: the road\. No room out back\.$/);
+});
+
+t("wn-10 the form scrolls inside the window with the Build bar below it, and the window uses Foundry's colours and no others", () => {
+  assert.match(CSS, /\.dialog-content \{[^}]*max-height: calc\(100vh - \d+px\); overflow-y: auto/); assert.match(CSS, /\.form-footer \{ flex: 0 0 auto/); assert.doesNotMatch(CSS, /#[0-9a-f]{3,8}\b|rgba?\(|font-size: *\d/i);
+  for (const rule of CSS.trim().split("\n")) assert.match(rule, /^\.amg-build/, "a rule that reaches other windows");
+  assert.deepEqual(Object.keys(ASKS).filter(k => !Object.hasOwn(form({}).show, k)), []); assert.ok(Object.keys(ENTRANCES).length > 1);
+});
+
+console.log(fails.length ? `window tests: ${n} passed, ${fails.length} failed` : `window tests: all ${n} passed`);
+process.exit(fails.length ? 1 : 0);

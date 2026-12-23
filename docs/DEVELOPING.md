@@ -8,7 +8,8 @@
 - `scripts/render.mjs`: the 3D photograph (three.js; no Foundry globals, so the render test runs it in plain Chromium). `scripts/vendor/three.mjs`: the three.js bundle, built by `tools/build-three.sh` (licence in `NOTICE.md`).
 - `scripts/writer.mjs`: the scene, walls, lights and pictures. `scripts/paint.mjs`: the painter's door for the bridge.
 - Painting: `scripts/frame.mjs` (a building painted in its frame), `roofsheet.mjs` (castle roofs from one sheet), `stairs.mjs` (the flights' close-ups), `doors.mjs` (the door pictures), `check.mjs` (the check after painting), `mask.mjs` (a repaint held to its area), `store.mjs` (paintings kept and reused; the paid, practice and draft asks), `vote.mjs` (the draft painter's vote), `bench.mjs` (the painter benchmark).
-- Foundry glue beside `main.mjs`: `scripts/lighting.mjs` (the clock on the scenes), `describe.mjs` ("Describe it"), `stand.mjs` (a spot on a Survey Sheet), `progress.mjs` (the panel).
+- Foundry glue beside `main.mjs`: `scripts/lighting.mjs` (the clock on the scenes), `describe.mjs` ("Describe it"), `window.mjs` (the build window: a pure half that says what it asks for each kind, and the thin half that draws it), `stand.mjs` (a spot on a Survey Sheet), `progress.mjs` (the panel).
+- `tools/test/window.mjs` (in the gate) tests the build window's pure half; `tools/test/windowpage.mjs` (by hand) opens the window in a real page and can take its pictures.
 - `tools/test/unit.mjs`: the unit tests (`node tools/test/unit.mjs`). `tools/test/all.mjs`: what the gate runs, the ledger check, the critic, the suites below and every unit test in shards side by side (`SHARD=i/k`). `tools/test/keep.mjs`: the keep's tests. `tools/test/surroundings.mjs`: the five facts, the tables, the real-places checks and the fight guard (`tools/critic/fight-guard.mjs`, itself a suite). `tools/test/places.mjs`: every kind of place walked (0.11.1). `tools/test/paintflow.mjs`: whole paid builds walked in Node with a page that closes, a world started again, uploads and answers that fail, two pages, a copied scene (about two minutes, `SCRIPTS=<folder>` walks another copy of scripts/). `tools/test/foundry.mjs`: what the module writes and says in Foundry, on the stand-in `tools/test/standin.mjs` (0.11.1). `tools/test/render.mjs`: the render test (Playwright from the global packages: run node tools/test/render.mjs with NODE_PATH set to the output of npm root -g), its picture in the git-ignored `tools/test/out/`. `tools/setup/`: page checks run through the bridge's `run_script`. `tools/critic/critic.mjs` and `tools/ledger/`: the learning ledger and the critic, run in the gate before the unit tests (`tools/ledger/README.md`).
 
 ## Data
@@ -58,6 +59,7 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | stairs | `docs/features/stairs.md` | scripts/stairs.mjs | 9 |
 | store | `docs/features/store.md` | scripts/store.mjs | 9 |
 | surroundings | `docs/features/surroundings.md` | scripts/surroundings.mjs, tools/critic/real-places.mjs, tools/critic/waits.mjs, tools/critic/fight-guard.mjs, tools/ledger/fight-baseline.json, tools/test/surroundings.mjs, tools/review/geometry.mjs, tools/review/geometry-0.11.1.json, tools/review/pool.mjs | 23 |
+| window | `docs/features/window.md` | scripts/window.mjs, tools/test/window.mjs, tools/test/windowpage.mjs | 13 |
 | writer | `docs/features/writer.md` | scripts/writer.mjs | 10 |
 | yard | `docs/features/yard.md` | scripts/yard.mjs | 6 |
 <!-- feature-index:end -->

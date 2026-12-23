@@ -46,9 +46,10 @@ const NO_COVER = new Set(["shrub", "muck", "race"]);
 export const THIN = 0.5;
 /** How deep a thin tall piece's ring is drawn at most, from its wall: short of the square's centre. */
 export const THIN_RING = 0.45;
-/** A tree's trunk by its radius in feet (Survey Sheet's trunk walls, `upgrade/cards` of the overland map): under 0.75 ft nothing; under 1.6 ft
-    a ring seen into, not past; from 1.6 ft a ring nothing sees through. Cover standard from 1.5 ft (3 ft across), else lesser. */
-export const TRUNK = { none: 0.75, solid: 1.6, standard: 1.5, fallback: 1 };
+/** A tree's trunk by its radius in feet (Survey Sheet's trunk walls, `upgrade/cards` of the overland map): under 0.42 ft (10 inches
+    through; 0.12.1, as Survey Sheet itself draws them, its `TRUNK_THIN`: at 0.75 ft most trees of a young wood gave nothing) nothing; under
+    1.6 ft a ring seen into, not past; from 1.6 ft a ring nothing sees through. Cover standard from 1.5 ft (3 ft across), else lesser. */
+export const TRUNK = { none: 0.42, solid: 1.6, standard: 1.5, fallback: 1 };
 /** A square is slowed when its centre is in the piece, or when no centre is and the piece covers this much of the one it covers most. */
 export const SLOW_SHARE = 0.3;
 

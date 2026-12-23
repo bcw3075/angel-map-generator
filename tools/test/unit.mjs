@@ -1014,9 +1014,9 @@ t("fi-3 Foundry walls and the region: tall rings stop movement and are seen into
   assert.equal(slowRegion({ pieces: [] }, { px: 100, ox: 0, oy: 0, scope: "mod", gen: "g" }), null);
   const one = slowRegion(f, { px: 100, ox: 0, oy: 0, scope: "mod", gen: "ground" }); assert.equal(one.levels, undefined, "a building of one floor keeps Foundry's own level");
 });
-t("fi-4 a tree's trunk by its size: none under 0.75 ft, seen into from there, solid from 1.6 ft; standard cover from 1.5 ft", () => {
+t("fi-4 a tree's trunk by its size: none under 0.42 ft, seen into from there, solid from 1.6 ft; standard cover from 1.5 ft", () => {
   const tree = trunk => fightOf({ kind: "tree", x: 2, y: 2, w: 3, h: 3, trunk });
-  assert.equal(tree(0.5).role, null); assert.equal(tree(1).sight, "limited"); assert.equal(tree(1).cover, "lesser"); assert.equal(tree(1.5).cover, "standard"); assert.equal(tree(2).sight, "normal");
+  assert.equal(tree(0.41).role, null); assert.equal(tree(0.42).sight, "limited"); assert.equal(tree(0.5).cover, "lesser"); assert.equal(tree(1).sight, "limited"); assert.equal(tree(1).cover, "lesser"); assert.equal(tree(1.5).cover, "standard"); assert.equal(tree(2).sight, "normal");
   const s = tree(1).shape; assert.ok(Math.abs(s.x + s.w / 2 - 3.5) < 1e-9 && Math.abs(s.w - 0.4) < 1e-9, "the ring is the trunk at the crown's centre, 2 ft across");
   assert.equal(tree(undefined).trunk, TRUNK.fallback, "a tree from before 0.6.0 gets a middling trunk");
   assert.equal(ring(tree(1).shape).length, 8);

@@ -19,7 +19,7 @@ const H = h => h * 3600, place = b => B.placeFromBrief(B.normalBrief({ size: "sm
 const built = async (b, opts = {}) => game.scenes.get((await W.buildPlace(place(b), opts)).scene);
 const flag = (d, k) => d.getFlag(ID, k), part = (s, p) => s.regions.filter(r => flag(r, "part") === p);
 const lit = l => (l.hidden ? "off" : `${l.config.bright}/${l.config.dim}`), at = async h => { game.time.worldTime = H(h); return L.syncAll(); };
-const FORM = { kind: "house", size: "small", means: "humble", condition: "kept", entrance: "house", seed: 1, upper: "0", cellar: false, paint: false, onepicture: false, words: "", power: "water", faith: "", gate: "shut", painter: "practice", fresh: false };
+const FORM = { kind: "house", size: "small", means: "humble", condition: "kept", entrance: "house", seed: 1, upper: "0", cellar: false, onepicture: false, words: "", power: "water", faith: "", gate: "shut", painter: "none", fresh: false };
 /** Presses the button with the form filled so; back when the build has said how it ended. */
 async function press(form, [refuse = null, nth = 0] = []) {
   const controls = { notes: { order: 5 } }; Hooks.call("getSceneControlButtons", controls);
@@ -63,7 +63,7 @@ await t("wr-6 a page gone halfway through a build: its GM is told at the next lo
 
 await t("wr-7 a painting that can't be asked: the scene stands, is shown and named, and the GM is told why", async () => {
   /* the updates of a one-floor build: the pictures' paths, the mark taken off, then the ask */
-  let r; for (let k = 1; k < 9; k++) { r = await press({ paint: true }, ["Scene.update", k]); if (r.made) break; }
+  let r; for (let k = 1; k < 9; k++) { r = await press({ painter: "practice" }, ["Scene.update", k]); if (r.made) break; }
   assert.equal(r.made, 1); assert.match(r.said, /warn: ".+" is built, but its painting couldn't be asked: stub refused Scene\.update/); assert.match(r.said, /info: Built "/);
   assert.doesNotMatch(r.said, /ERROR|on its way/); assert.ok(log.includes("Scene.view"), "shown"); assert.equal(flag(r.scene, "queue"), undefined);
 });
@@ -119,10 +119,12 @@ await t("cl-13 when the time moves again while an update is still going round, t
   finally { game.users.length = 0; }
 });
 
-await t("md-9 the build window's form scrolls inside the window, so the Build button is never off a small screen", async () => {
-  await press({}); const d = dialogs.find(x => /Map Generator/.test(x.window?.title)), content = { style: {} };
-  d.render({}, { element: { querySelector: q => (q === ".dialog-content" ? content : null), querySelectorAll: () => [] } });
-  assert.match(content.style.maxHeight, /^calc\(100vh - \d+px\)$/); assert.equal(content.style.overflowY, "auto");
+await t("md-9 the button opens the build window, one at a time, and what is picked is kept for the next: a hidden question's pick, and the painter apart from \"Don't paint\"", async () => {
+  const c = { notes: { order: 5 }, lythara: { tools: {} } }; Hooks.call("getSceneControlButtons", c); const b = c.lythara.tools.mapgenBuild; assert.deepEqual([b.title, b.order, c.angelMapGenerator], ["Build a building", 6, undefined]);
+  answers.input = null; dialogs.length = 0; b.onChange(); b.onChange(); await wait(20); assert.equal(dialogs.length, 1, "one window"); assert.deepEqual(dialogs[0].classes, ["amg-build"]); assert.match(dialogs[0].window.title, /new building/);
+  await game.settings.set(ID, "paintMode", "draft"); await press({ painter: "none", kind: "shop" }); assert.equal(game.settings.get(ID, "paintMode"), "draft", "no painting leaves the world's painter"); 
+  await press({ painter: "practice", kind: "shop", seed: 3 }); assert.equal(game.settings.get(ID, "paintMode"), "practice");
+  await press({}); assert.match(dialogs.at(-1).content, /<option value="shop" selected>/); assert.match(dialogs.at(-1).content, /name="seed"[^>]*value="3"/);
 });
 
 await t("md-5 the dialog says what is true of the floors: a keep's and a castle's are their own, a large keep is the tower house for now, a small smithy has no room for two", async () => {
@@ -132,7 +134,6 @@ await t("md-5 the dialog says what is true of the floors: a keep's and a castle'
     const r = await press(form); assert.equal(r.made, 1, JSON.stringify(form)); assert.match(r.said, yes); assert.doesNotMatch(r.said, no);
   }
   const s = await press({ kind: "smithy", upper: "2" }); assert.equal(s.made, 0); assert.match(s.said, /ERROR: A small smithy has no room for two upper floors/); assert.doesNotMatch(s.said, /layout number/);
-  assert.match(dialogs.at(-1).content, /A castle and a keep have their own floors[^<]*A large keep is built as the small tower house for now/);
 });
 
 await t("md-6 every user's page reads each region of a built scene once when it is drawn, a broken one stopping none; other scenes are left alone", async () => {
@@ -163,21 +164,12 @@ await t("dc-5 an ask left waiting when the world restarts is never read, and its
   Hooks.call("ready"); await wait(20); const v = game.settings.get(ID, "describeAsk"); assert.deepEqual([v.state, v.text, v.system], ["expired", null, null]);
 });
 
-await t("dc-6 the reading fills the form: the gate is set, and what was filled in is said with the power and the gate, a castle's floors as its own", async () => {
-  answers.input = null; const controls = { notes: {} }; Hooks.call("getSceneControlButtons", controls); controls.angelMapGenerator.tools.mapgenBuild.onChange(); await wait(20);
-  let click; const sel = {}, said = { style: {} }, btn = { dataset: {}, addEventListener: (e, f) => { click = f; } };
-  const el = { querySelector: q => (q === "[data-amg-describe]" ? btn : q === "[data-amg-said]" ? said : /textarea/.test(q) ? { value: "a barred castle" } : /^select\[name=(\w+)\]$/.test(q) && !/painter/.test(q) ? (sel[q.match(/name=(\w+)/)[1]] ??= { dispatchEvent() {} }) : null) };
-  dialogs.at(-1).render(null, { element: el }); const done = click(); await wait(10);
-  await D.answer(D.pending([]).seq, { kind: "castle", size: "medium", means: "grand", condition: "kept", upper: 0, cellar: false, gate: "barred", notes: "" }); await done;
-  assert.equal(sel.gate.value, "barred"); assert.match(said.textContent, /the gate: barred/); assert.match(said.textContent, /its own floors/); assert.doesNotMatch(said.textContent, /no upper floor/);
-});
-
 console.warn = real;
 await t("sr-21 the dialog offers the settlement and the road; what is picked goes on the scene's brief, nothing picked is where the kind is usual, and an unusual pick is built as asked", async () => {
   const brief = async f => { const r = await press(f); assert.equal(r.made, 1, r.said); return flag(r.scene, "place").model.brief; };
   const a = await brief({ kind: "shop", settlement: "alone", road: true }); assert.deepEqual([a.kind, a.settlement, a.road], ["shop", "alone", true]);
   const b = await brief({ kind: "shop", settlement: "", road: false }); assert.deepEqual([b.settlement, b.road, b.country, b.household], ["village", false, "farmland", "small"]);
-  const html = dialogs.map(d => d.content ?? "").find(c => /name="settlement"/.test(c)); if (html) { for (const w of ["Wherever such a building is usual", "Alone in the wilds", "On a busy through road", "data-amg-fits"]) assert.ok(html.includes(w), w); }
+  const html = dialogs.map(d => d.content ?? "").find(c => /name="settlement"/.test(c)); if (html) { for (const w of ["Wherever such a building is usual", "Alone in the wilds", "On a busy through road", "data-amg-hint=\"settlement\""]) assert.ok(html.includes(w), w); }
   else assert.fail("the build dialog wasn't seen");
 });
 

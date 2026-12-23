@@ -64,8 +64,8 @@ export function fitsOf(b) {
     GM picked is changed. */
 export function noticesOf(b) {
   const out = [], f = fitsOf(b), r = fitsRow(b), name = `${/^[aeiou]/.test(r) ? "An" : "A"} ${r}`, where = { alone: "alone in the wilds", village: "in a hamlet or village", smalltown: "in a small town", largetown: "in a large town", city: "in a city" }[b.settlement];
-  if (!f.usual && f.cell) out.push(`${name} is unusual ${where}. ${f.why} It is built as you ask.`);
-  if (b.kind === "castle" && b.size !== "small" && f.prison !== "cells") out.push(`This castle has a row of cells under its keep. A castle ${where} usually has ${b.size === "large" ? "one strong room and a pit" : "one strong room by the guard"}, because few prisoners pass through; cells belong to a castle in a large town or a city. For now it is built with its cells.`);
+  if (!f.usual && f.cell) out.push(`${name} is unusual ${where}. ${f.why} Built as you ask.`);
+  if (b.kind === "castle" && b.size !== "small" && f.prison !== "cells") out.push(`Built with a row of cells under its keep; a castle ${where} usually has just ${b.size === "large" ? "a strong room and a pit" : "a strong room by the guard"}.`);
   return out;
 }
 
