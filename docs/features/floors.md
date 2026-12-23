@@ -50,6 +50,9 @@ Floors: a cellar and up to two upper floors for a building from a brief, joined 
 
 - Castles part 2: `openFloors(shell, brief, open, { reserved, rand, keep })` hands a keep to `keepFloors` (the first storey, the top storey by `watchFloor`, the fourth level's open roof, the cells by `cellsFloor`, all joined by `spiralStair`). `ELEV` (exported) gives each floor id's height. Brief.mjs ROOMS adds `watchroom` and `cell` (a `small` room, not held to the narrow-room rule).
 
+## How it works, 0.16.0
+- `keepFloors` takes `cells` (castle.mjs from `prisonOf`, surroundings.md): false lays no `cellar` level and the spiral starts on the ground. A small fort's keep without cells is two squares wider for its strong room, so `watchFloor(lean)` spans the captain's room and the watch room across it, six wide, and no posts stand in them; where that plan won't lay out, the older one stands.
+
 ## Checks
 - (fl-1) {unit} Every house, smithy and shop (the kinds whose floors the brief chooses; a kind with its own floors is bk-1's, brief.md), size and means with layout numbers 1 to 4 and floors (one upper; a cellar; both; two upper and a cellar): every floor has no problems and no missed pieces (bare corners or walls on under 1% of floors), the right floors at the right heights, no window in a cellar and no front door off the ground floor, each flight's stairs and stairwell on the same squares (3 by 1), the chimneys on every upper floor, the ground floor's rooms, doors and windows the same as without floors, but for a window behind a flight, which is not made; no window on either floor of any flight stands against its squares; only two upper floors over a smithy may be refused, in plain words.
 - (fl-2) {unit} The same brief gives the same floors; the name says them; the prompts say earth round a cellar, the yard two storeys below a top floor, and how a stairwell looks; the brief's floor values are clamped.

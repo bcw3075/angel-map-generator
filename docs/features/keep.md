@@ -38,6 +38,9 @@ Keeps: a lone stone tower in its small walled yard, its own kind of place beside
 ## How it works, 0.11.1
 - 0.11.1: **a ruined tower's pit has a way in**: the wall between it and the vault beside it has fallen through, a gap with its stones on both sides, drawn in the photograph, told to the painter and walked through by a token. The vault over it has fallen, so no hatch is drawn there (it read as a slab lying on the pit's floor).
 
+## How it works, 0.16.0
+- The released keeps keep their own walls (`wallsOf`), and so do their gate and side towers: a standing exception to C45. Two yards of the comfortable tower house are laid in another order, the brewhouse between the bakehouse and the stable, and a rick, a byre's hay and a hay loft keep 4 squares off a bakehouse and a brewhouse (C53).
+
 ## Checks
 - (bc-12) {unit} A ruined tower's pit is entered by a gap in its wall, with its stones on both sides, and the painter is told.
 - (kp-1) {unit} Every means, condition and layout number 1 to 8 builds, with no problem the checks find.

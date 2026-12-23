@@ -90,6 +90,10 @@ A **parapet** (a tower's roof, floors.md) is 3.5 ft in `WALL_H`, so `foundryWall
 - `agedRoofs(place)`: a dwelling left for years has old roof and window words. `raceBelow(place, floor)`: a watermill's race as seen from an upper floor.
 - **`lightStrength(floor)`**: Foundry adds the colours of lights that overlap, and two braziers a few squares apart bleached a pale crypt floor. Lights whose bright parts overlap in one room share the strength of one, by how far they overlap; one alone keeps its own.
 
+## How it works, 0.16.0
+- Strong parts (strong.md): `ringSaid(floor)` is the floor as its words speak of it, without the ring's bare squares, each opening through the ring said once where it meets its room; `ringWords` says the wall's thickness in feet, that it is solid stone right through, and where its flues show. The `short` inventory's `solid` option is gone: a wall top is no floor and says only its label.
+- `problems`: a `post` takes no square of the room to fight or of a piece's clear floor; a chimney may stand in a ring; a `splay` gap counts as a window (a low piece may stand before it); a lock-up's walls may be bare.
+
 ## Checks
 - (bc-13) {unit} Every floor's words fit what the bridge takes, and none leaves a list empty.
 - (bc-16) {unit} A hand-made floor with no list of lights passes the checks and is written.

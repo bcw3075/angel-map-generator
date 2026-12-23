@@ -30,6 +30,9 @@ The build window: what it asks for each kind of building, how it says it, what i
 - **While it stands open** it follows the PC painter's state, the painting size and counts (`updateSetting`), the open scene (`canvasReady`) and, with "Where the party is", the tokens (`updateToken`); the listeners go when it closes.
 - **The look** is a `<style>` this file adds to the page once: Foundry's variables only, every rule under `.amg-build`.
 
+## How it works, 0.16.0
+- A castle's line about its prison shows at once, not only once a settlement is picked, because it says how to get cells.
+
 ## Checks
 - (wn-1) {unit} Only the questions that fit the kind are asked; a fixed test building asks for nothing but the layout number.
 - (wn-2) {unit} For every kind, size, means, condition, floors and cellar, the window's values are what the brief builds, each a choice shown and not greyed.

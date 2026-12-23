@@ -76,6 +76,11 @@ The **five kinds of 0.8.0**: `BUILDINGS` gives each its rooms by size (`front`/`
 - `posts.mjs` `addPosts(floor)` runs after the shell and before the furnishing, on every room that asks (`posts: { aisle, label }`, taken off the room as it is used), so all later furniture stands clear of the pillars. `pillarSquares(long)` says where a row stands, `bayLength(want)` which length a nave takes. A pillar is an ordinary tall piece (`bears: true`) and blocks in a fight.
 - `templePews` lays the blocks; a side's pillars and pews are one `group`, so a pillar may stand in the clear floor before or behind a block. A block, not a row at a time: a middle row by itself can't be walked up to, and one unreachable piece keeps every later piece out of the room (the font went missing).
 
+## How it works, 0.16.0
+- A guard tower goes through `ringTower` (strong.md) after its floors are furnished, and its map grows by the ring; its posts and a castle keep's are set before the furnishing.
+- `hallLayout` for a keep castle: the range runs the ward's whole width, the kitchen takes at most five of the spare squares and the great hall the rest; a pantry over nine wide parts into a pantry and a buttery, the buttery by the hall.
+- A small fort's keep holds its strong room (`lockup`) two squares wide between its two stores.
+
 ## Checks
 - (bc-17) {unit} Nothing alive, polished, scrubbed, locked or left lying of worth in a place left for years; in a kept one the hounds and the locks stay.
 - (bc-9) {unit} No word of a place left for years or ruined contradicts its state: no fire, no fresh food, no laid table, no rotted stone, nothing garbled.

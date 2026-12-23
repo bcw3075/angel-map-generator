@@ -88,6 +88,10 @@ The five kinds' purposes: **stable** (stalls, hay and a carriage or cart down th
 - 0.11.1: a light lies in its fixture's own room: where the point before a brazier's mouth falls in the wall or the next room, it lies over the coals.
 - 0.11.1: the shell's own lights stay with their fixtures when a room is furnished (a gatehouse platform's braziers were dark), and every brazier that burns, cauldron over coals and stand of candles gives a light. A brewing copper's fire is shut in its furnace and gives none.
 
+## How it works, 0.16.0
+- `HOT_WORK` (rooms with an open fire for work: a smithy, a bakehouse, a brewhouse): a castle's and a keep's hay, inside and in the yard, keeps 4 squares off them and off its own room's fire wall. sg-5 holds the set to the rooms marked `hotWork` in brief.mjs.
+- A piece with `post` (strong.mjs `setPosts`) stands on a crossing of the grid and shuts no square; no coals within a square of one.
+
 ## Checks
 - (bc-5) {unit} Every light lies in its fixture's own room, never in the wall's stone.
 - (fu-1) {unit} Each of the three shells furnished with layout numbers 1 to 12: no problems, nothing missed or left out, every room crossable to every door and piece, every room's whole list there, every light on its fixture, unique ids, every kind in the catalogue; the same number gives the same layout.

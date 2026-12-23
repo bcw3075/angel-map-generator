@@ -134,7 +134,7 @@
   {
     "case": "fort-stable",
     "prompt": "e967f8e2ffed04c3",
-    "reason": "0.16.0: the keep stands in two squares of solid stone, its windows and doors cut through it, so its frame grew and its pieces moved with it. A layout change by design, not a change in how words are composed; rerun this case's benchmark when the paid painter is next measured.",
+    "reason": "0.16.0: the fort's ward is laid out again round a keep with solid walls, so the positions in this frame's words moved. A layout change by design, not a change in how words are composed; rerun this case's benchmark when the paid painter is next measured.",
     "date": "2026-12-23"
   },
   {

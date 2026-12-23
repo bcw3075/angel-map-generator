@@ -38,6 +38,9 @@ On a site each breach, stub and heap of rubble carries its building (`bld`), so 
 ## How it works, 0.11.1
 - 0.11.1: a wreck is named by what it is made of (`ruined`): stone is broken and weathered, iron rusted, coal rain-washed, and only wood is rotted ("the rotted, broken wreck of" a stone bench is gone).
 
+## How it works, 0.16.0
+- A tower's or a castle's broken ring is strong.mjs's (`wrapRing` reads the thin walls ruin.mjs took down): a `breach` through the stone where a wall fell, its slits still dark cuts. An oak post breaks off as a pillar does and takes no square.
+
 ## Checks
 - (ru-1) {unit} Every kind and size, crumbling and fallen, layouts 1 to 3 (a cellar on 2): no doors or lights, no upper floor, the front door a gap, a breach and rubble (and stubs when fallen), and no problems from place, furnish or brief.
 - (ru-2) {unit} Fallen is more fallen than crumbling: fewer standing squares, more stubs and more rubble, every kind, layouts 1 to 4.

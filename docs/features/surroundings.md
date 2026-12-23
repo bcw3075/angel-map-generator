@@ -40,10 +40,13 @@ What a place stands in and who lives there: five facts on the brief, the tables 
 - **An old stored place** has none of these fields and is painted as it was: shingles, glass and the old wall words (0.14.0's rule for every new word).
 - 0.15.0: the holy class waits no longer (C41, C42), and C44 (stacks), C51 (spillway) and C52 (paths) fail for every class. A roof's record carries its `stacks`; a keep's bake oven has a flue through its lean-to.
 
+## How it works, 0.16.0
+- `prisonOf(brief)`: cells in a large town or a city; a strong room by the guard elsewhere, with a pit under it at a great castle. The builder follows it at every size. `noticesOf` says which prison a castle gets and that a large town or a city gives cells; the default castle has none.
+
 ## Checks
 - (sr-1) {unit} A brief that says nothing gets each fact's default by kind; one it says is kept; an unknown value falls back; only a farm grows anything.
 - (sr-2) {unit} A place is the same whatever its five facts say, but for the brief it carries.
-- (sr-3) {unit} Every kind has a cell for every settlement and stands by default where it is usual (a bigger castle's cells wait); every unusual cell says why.
+- (sr-3) {unit} Every kind has a cell for every settlement and stands by default where it is usual (a castle's default is a strong room, 0.16.0); every unusual cell says why.
 - (sr-4) {unit} The dialog's lines, for each unusual case, and none where all is usual.
 - (sr-5) {unit} The household and the farm table.
 - (sr-6) {unit} No table lacks a class, cover, span or job.

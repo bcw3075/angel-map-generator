@@ -94,6 +94,10 @@ Rock outside a crypt is a bedrock texture with no paths. A ruin's standing walls
 - **Shapes:** a footbridge is boards laid across with a beam along each side (it was a rug's shape); a gate in the water is a thin board on edge between two posts; a side channel has stone along its sides and runs open into the race; silted water is mud, weeds and small pools; a broken-off pillar has a ragged dark core, cracks and chips.
 - The upper floors' ground shows the spillway beside the race. The footbridge, the plank and the gates are not drawn there yet.
 
+## How it works, 0.16.0
+- The ring (rooms with `ring`, strong.md) is laid in the castle's own masonry in any place; a way through it is the room's floor a little darker; a flue in it is a dark shaft; a pit is dark, darkest under its walls. A square post is an oak end grain on a pale pad, turned a little, so it is no stool. A dovecote's roof is a slated cone with the doves' louvre.
+- `mossOver`: a place nobody lives in has moss on its curtain, walks and gate platform as on its towers (keeps not). A broken ring's slits are drawn as dark cuts, and a breach has no sill.
+
 ## Checks
 - (ph-1) {unit} The light has one side, the upper left: the sun a little north-west of overhead, that side as the scene's stamp, and a turned roof's lit slope on its west.
 - (ph-2) {unit} A gable's slopes meet at the ridge whichever way it runs.

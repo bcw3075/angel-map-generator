@@ -17,7 +17,7 @@ The solid stone walls of a strong place: a guard tower's, a wall tower's, a gate
 ## How it works
 - `wrapRing(shell, R, T, options)` takes a furnished part whose rooms fill the box `R` and adds the ring, `T` squares thick, on every level. Solid runs are rooms nobody enters (`solid`, purpose `wallstone`); squares cut in are rooms with `inWall`; both carry `ring`. The outline's walls are written again round what was cut.
 - What is cut in, in order: a gate's passage run on through the wall (`gateEnd`), rooms given in `cells` (a lock-up), doors (`wallpass`: the leaf at the outer face, a `gap` marked `way` at the room's), garderobes where T is 2 or more (a closet two squares along the wall, its door at one end and the seat round the turn), then windows and slits (an `embrasure` before each at T 2 or 3, its open side a `gap` marked `splay`; the window itself also stands in the room's line as `inner` at T 1, so the furnishing's rules see it). A window whose recess would run into a flue or another recess is left out.
-- `drop(d, t)` scores a garderobe's place: the castle gives 100 to a face against the curtain or the hall and near the front door, a little to the front and to the way to a tower's door. Where a garderobe's going leaves four squares of wall bare, pegs or a hanging go up.
+- `drop(d, t)` scores a garderobe's place: the castle gives 100 to a face against the curtain or the hall and near the front door, and within four squares of the keep's well, a little to the front and to the way to a tower's door. Where every place scores 100, or the wall has none, the room keeps `CLOSE_STOOL` instead (a boxed seat over a pot). A row of pegs or a hanging makes way for a closet; `mendBare` puts pegs, a hanging or a basket where that left a wall or a corner bare.
 - `clearSlits`, before the ring: what stands on the square inside a slit moves along its wall, or a small thing to another wall, by the furnishing's own rules (`illegal`) and leaving no corner bare; a bunk stays and its slit moves to the nearest clear square (`moveSlits`, not in a wall tower). A bench, table, desk or chair may stay: an archer shoots over it.
 - An open top's room grows to the wall's outer face, its parapet there, and what stood against the parapet goes out with it.
 - `setPosts(shell)` runs before the furnishing, which then goes round them (`post: true`, `bears: true`, 0.4 square across). The rows of all rooms are picked together, fewest posts first. A stable's row keeps three squares off the stalls' wall (`back`).
@@ -26,10 +26,10 @@ The solid stone walls of a strong place: a guard tower's, a wall tower's, a gate
 
 ## Checks
 - (sg-1) {unit} Every ring is whole: each strong part's outer band is solid stone, a cut-in room or an opening's way, `WALLS` thick, on every level; each door and window goes right through.
-- (sg-2) {unit} No strong part's room is smaller than in 0.11.1's geometry.
+- (sg-2) {unit} No strong part's room is smaller than in 0.11.1's geometry, but a small fort's watch room (six wide, so no post stands in it).
 - (sg-3) {unit} Posts: none wanted at 6 across, some at 7; none nearer than 1.9 to another or 2 to a wall; each stands over a post, a wall or stone.
-- (sg-4) {unit} No bunk, barrel, sack, chest of arms or fire on the square inside a slit but where no other square was free (counted, a handful in a hundred).
-- (sg-5) {unit} A castle keep's garderobe drops against the curtain nowhere, against the hall only where its room has no other face.
+- (sg-4) {unit} No barrel, sack, chest, rack, shelf, crate or fire on the square inside a slit but in 3 of 100 at most (where the room has no better place).
+- (sg-5) {unit} The prison: cells under a castle's keep only in a large town or a city; else one strong room with one locked door, over a pit with its trapdoor at a great castle. `HOT_WORK` is the rooms brief.mjs marks `hotWork`. (The garderobes: cs-19.)
 - (sg-6) {live} As Angel and Test Player: a guard tower and a medium castle: a token walks through the wall at the door's passage, is stopped by the stone beside it, and sees out of a slit; a post stops nobody.
 
 ## Traps
