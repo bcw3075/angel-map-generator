@@ -248,7 +248,7 @@ export function siteShell(brief, { buildOne, words, ruin = false }) {
          every other a gable along its longer side */
       const part = parts.find(p => p.id === bd.id), form = part.kind === "manor" || brief.means === "grand" ? "hip" : "gable";
       /* 0.18.0: a home shows a roof over each of its ranges, not one over the box they stand in */
-      if (bd.ranges) { L.roofs.push(...bd.ranges.map(r => ({ x: r.x, y: r.y, w: r.w, h: r.h, form: r.form, ...(r.ridge ? { ridge: r.ridge } : {}), range: r.id, label: r.id === "main" ? `the roof of the ${partName(brief.kind, part)}` : `${r.label}, at the ${partName(brief.kind, part)}`, below: Math.max(1, Math.round((L.elev - (r.id === "main" ? top : 0)) / 10)), bld: bd.id }))); continue; }
+      if (bd.ranges) { L.roofs.push(...bd.ranges.map(r => ({ x: r.x, y: r.y, w: r.w, h: r.h, form: r.form, ...(r.ridge ? { ridge: r.ridge } : {}), ...(r.high ? { high: r.high } : {}), range: r.id, label: r.id === "main" ? `the roof of the ${partName(brief.kind, part)}` : `${r.label}, at the ${partName(brief.kind, part)}`, below: Math.max(1, Math.round((L.elev - (r.id === "main" ? top : 0)) / 10)), bld: bd.id }))); continue; }
       L.roofs.push({ ...bd.box, label: `the roof of the ${partName(brief.kind, part)}`, below: Math.max(1, Math.round((L.elev - top) / 10)), bld: bd.id, form });
     }
     if (!L.roofs.length) delete L.roofs;

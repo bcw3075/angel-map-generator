@@ -737,7 +737,8 @@ export function shellFromBrief(input) {
     /* Fable review 9 (a small manor's study with its fire on the garden wall, and no garden door): a garden room's fire off its north wall */
     if (!ROOMS[r.purpose].hearth && B0.garden?.includes(r.purpose)) cand.sort((a, b) => (a.side === "n") - (b.side === "n"));
     /* castles part 2 (slice B): a kind that says which wall a room's fire takes (a castle hall's: its front, never the curtain's) */
-    const want = B0.fireSide?.[r.purpose], s = (want ? cand.filter(x => want.includes(x.side)) : cand)[0]; if (!s) continue;
+    /* 0.18.0: a two-room cottage's fire and its stack stand at its gable end */
+    const want = home?.form === "cottage" ? ["w", "e"] : B0.fireSide?.[r.purpose], s = (want ? cand.filter(x => want.includes(x.side)) : cand)[0]; if (!s) continue;
     const mid = (s.t0 + s.t1) / 2, t0 = Math.floor(mid - need / 2);
     ops.reserved.push({ o: s.o, l: s.l, t0, t1: t0 + need, room: r.id });
   }
@@ -815,7 +816,7 @@ export function shellFromBrief(input) {
   /* a second way in for three rooms or more (design rule 5): the back door from a store or kitchen to the yard, on the back or a side wall */
   /* 0.8.0 (Fable review 1): from the kitchen first (the cook's door to the woodpile and the well), and none from a guard tower (one door) */
   const real = rooms.filter(r => r.purpose !== "corridor" && r.purpose !== "entrance");
-  if (real.length >= 3 && B0.backDoor !== false) {
+  if ((real.length >= 3 || home) && B0.backDoor !== false) {
     /* (0.18.0: a home whose wing and lean-to stand round its kitchen goes out behind from the main room, across from the front door) */
     const pref = home ? ["kitchen", "living", "dairy", "store"] : ["kitchen", "dairy", "store", "living", "corridor", "vestry", "priestroom"], cands = rooms.filter(r => pref.includes(r.purpose) && (home || r.zone !== "public")).sort((a, b) => pref.indexOf(a.purpose) - pref.indexOf(b.purpose));
     let done = false;

@@ -2,24 +2,24 @@
 
 Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow is in README.md.
 
-756 findings, 62 rules (37 checked by the critic, 13 by a unit test, 12 by eye), 0 exceptions.
+781 findings, 62 rules (37 checked by the critic, 13 by a unit test, 12 by eye), 0 exceptions.
 
 ## Kinds of mistake
 
 | Kind | Findings | Principle |
 |---|---|---|
-| K1 | 32 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
+| K1 | 35 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
 | K2 | 47 | Light and warmth: every room people use has a window where it has outside wall, a light at night, and a fire where its rank expects one; windows never touch, sit along a flight, or all share one wall. |
-| K3 | 42 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
-| K4 | 15 | Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts. |
-| K5 | 90 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
+| K3 | 45 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
+| K4 | 16 | Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts. |
+| K5 | 97 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
 | K6 | 13 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
 | K7 | 69 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
-| K8 | 138 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
+| K8 | 140 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
 | K9 | 30 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
 | K10 | 206 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
-| K11 | 43 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
-| K12 | 31 | A real place: its spans, ranges, walls, fires, beds, farm buildings, water and paths are what such a building has where it stands, for who lives there; planned from the facts (class, cover, span, settlement, household), never patched after. |
+| K11 | 44 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
+| K12 | 39 | A real place: its spans, ranges, walls, fires, beds, farm buildings, water and paths are what such a building has where it stands, for who lives there; planned from the facts (class, cover, span, settlement, household), never patched after. |
 
 ## Rules
 
@@ -358,3 +358,11 @@ Per case its latest line and the one before it, so a change shows (tools/ledger/
 - R84-7 (K10, deferred): The crate on a tower's top carries garbled lettering.
 - R84-8 (K11, deferred): A timber post stands against the end of the bunk room's table.
 - R84-9 (K10, deferred): Pale curved trails of dust sweep the kitchen floor, with no cause beyond the door.
+- R85-5 (K12, deferred): A crumbling ruin of a house reads as a tidy house with its roof off.
+- R85-11 (K12, deferred): A farm has no trodden yard, fold or fence.
+- R85-12 (K5, deferred): Tool shed and granary stand across the house from the barn.
+- R85-13 (K5, deferred): No path from house to barn, mill or well; a well 20 squares from the kitchen.
+- R85-21 (K11, accepted): Halls are rectangles filled by a long table, seen whole from the door.
+- R85-24 (K12, declined): Paths are ruler-straight strips.
+- R85-25 (K12, deferred): A rich front isn't mirrored about its door.
+- R85-26 (K1, accepted): The young couple's chamber is reached through the children's.

@@ -223,6 +223,8 @@ const saidCover = r => (/thatch/.test(r.label ?? "") ? "thatch" : /slate/.test(r
     cover, stacks }, on each building of a site (on the place itself when it is one building), whether or not a picture shows the roof. Every roof a
     floor shows gets the same `cover`. A castle's and a keep's keep the roofs their own builders gave them, and their own stone. `form` "open": a
     platform walled by its parapet; "flat": an earth roof. */
+/* a house in a town is never under thatch or turf, for fear of fire: a poor one's cover, any other's (0.18.0) */
+const TOWN_ROOFS = { thatch: ["board", "tile"], reed: ["board", "tile"], sod: ["board", "slabs"] };
 function stampRoofs(place) {
   const own = !!(place.castle || place.keep), brief = place.brief ?? {}, up = place.floors.filter(f => (f.elev ?? 0) >= 0), parts = place.buildings?.length ? place.buildings : [null];
   const boxOf = q => ({ x: q.x, y: q.y, w: q.w, h: q.h }), k = b => [b.x, b.y, b.w, b.h].map(v => Math.round(v * 100)).join(), once = list => [...new Map(list.map(b => [k(b), b])).values()];
@@ -231,7 +233,7 @@ function stampRoofs(place) {
     const top = floors.at(0) && floors.reduce((a, b) => ((b.f.elev ?? 0) > (a.f.elev ?? 0) ? b : a)), ground = floors.reduce((a, b) => ((b.f.elev ?? 0) < (a.f.elev ?? 0) ? b : a));
     const cls = B?.cls ?? ground.f.cls ?? place.cls, stacks = once(up.flatMap(f => f.pieces.filter(p => p.kind === "chimney" && mine(p)).map(boxOf)));
     const shown = up.flatMap(f => (f.roofs ?? []).filter(r => !r.flat && mine(r))), open = top.rooms.every(r => r.cover === "open");
-    const M = materialsOf(brief, { cls, hotWork: floors.some(e => e.rooms.some(r => r.hotWork)) }), cover = own ? null : M.roof, earth = cover === "earth";
+    const M = materialsOf(brief, { cls, hotWork: floors.some(e => e.rooms.some(r => r.hotWork)) }), cover = own ? null : home.ranges && TOWN_ROOFS[M.roof] && ["smalltown", "largetown", "city"].includes(brief.settlement) && brief.kind === "house" ? (M.roof = TOWN_ROOFS[M.roof][brief.means === "humble" ? 0 : 1]) : M.roof, earth = cover === "earth";
     if (!own) home.materials = M;
     for (const r of shown) { r.cover = own ? saidCover(r) : cover; if (earth) r.form = "flat"; }
     const x0 = Math.min(...top.rooms.map(r => r.x)), y0 = Math.min(...top.rooms.map(r => r.y)), x1 = Math.max(...top.rooms.map(r => r.x + r.w)), y1 = Math.max(...top.rooms.map(r => r.y + r.h));

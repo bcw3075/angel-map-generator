@@ -466,9 +466,10 @@ function cellarFor(ground, blocked, brief, rand, shell) {
         const f = flight(o, c, t0, dir), above = [...f.squares, f.head];
         if (counterWall(ground, r, o, c) || !above.every(p => roomOf(ground.rooms, ...p) === r) || above.some(p => blocked.has(k2(...p)))) continue;
         /* the cellar: the room's strip across the whole building */
-        /* 0.18.0: under a home it is no wider than the range the room is in (`ranges`), for its vault spans no more than a roof does */
+        /* 0.18.0: a home's outside walls are its range's (`ranges`) */
         const R = (shell?.ranges ?? []).find(q => r.x >= q.x && r.y >= q.y && r.x + r.w <= q.x + q.w && r.y + r.h <= q.y + q.h) ?? F;
-        const C = o === "h" ? { x: R.x, y: r.y, w: R.w, h: r.h } : { x: r.x, y: R.y, w: r.w, h: R.h };
+        /* (and one room, under the end the steps go down from: Fable review 1, a small family's cellar as wide as its house) */
+        const C = shell?.ranges ? { x: r.x, y: r.y, w: r.w, h: r.h } : o === "h" ? { x: R.x, y: r.y, w: R.w, h: r.h } : { x: r.x, y: R.y, w: r.w, h: R.h };
         if (Math.min(C.w, C.h) < 3) continue;
         const [fx, fy] = f.foot; if (!inRect(C, fx, fy)) continue;
         const outerWall = o === "h" ? (c === F.y || c === F.y + F.h - 1) : (c === F.x || c === F.x + F.w - 1);
@@ -479,20 +480,20 @@ function cellarFor(ground, blocked, brief, rand, shell) {
   }
   cands.sort((a, b) => a.s - b.s);
   for (const { f, C } of cands.slice(0, 40)) {
-    const floor = cellarFloor(C, f, brief, rand);
+    const floor = cellarFloor(C, f, brief, rand, !!shell?.ranges);
     if (floor) return { f, floor };
   }
   return null;
 }
 
 /** The cellar's rooms: one, or two for a long or grand cellar, split across its length away from the steps, with a door between. */
-function cellarFloor(C, f, brief, rand) {
+function cellarFloor(C, f, brief, rand, home = false) {
   const long = C.w >= C.h ? "x" : "y", L = long === "x" ? C.w : C.h, stairSq = new Set([...f.squares, f.foot].map(p => k2(...p)));
   const humble = brief.means === "humble", kind = brief.kind;
   const second = kind === "smithy" ? "the coal cellar" : humble ? "the root cellar" : "the wine cellar";
   const rooms = [], openings = [];
-  const split = L >= 12 || (brief.means === "grand" && L >= 8);
-  if (!split) rooms.push({ id: "cellar", purpose: "cellar", zone: "service", label: "the cellar", ...C, floor: "stone" });
+  const split = !home && (L >= 12 || (brief.means === "grand" && L >= 8));
+  if (!split) rooms.push({ id: "cellar", purpose: "cellar", ...(home ? { kit: "homecellar" } : {}), zone: "service", label: "the cellar", ...C, floor: "stone" });
   else {
     const tries = [];
     for (let s = 4; s <= L - 4; s++) tries.push({ s, d: Math.abs(s - L / 2) + rand() * 0.3 });

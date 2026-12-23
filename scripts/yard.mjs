@@ -152,10 +152,12 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
   /* (never another front door: a manor's second front door once took the woodpile onto the front lawn, Fable review 1) */
   const backs = doors.filter(d => !leaves.includes(d) && !(lead?.o.pair && d.o.pair === lead.o.pair) && !d.o.front);
   const worn = (k, a) => kept ? k : a;
+  /* 0.18.0 (Fable review 1: "one house over and over"): what a home has by its door, on which side of it, and which corners have a tree, by the layout number */
+  const lot = Math.imul((Number(brief.seed) || 0) + 1, 0x9e3779b1) >>> 0, pick = (k, n) => (main ? (lot >>> (k * 4)) % n : 0), hand = pick(0, 2) ? -1 : 1, row = main && !place.site, townhome = row && ["smalltown", "largetown", "city"].includes(brief.settlement);
   if (front) {
     if (brief.kind === "house") {
       const bench = { id: "yard-bench", kind: "seat", label: worn("a wooden bench against the wall beside the front door", "a broken bench against the wall beside the front door"), ...lie(front.side, 1.6, 0.5), z: 1.5, color: "#7a5636", face: front.side };
-      for (const off of [1.8, -1.8, 2.6, -2.6]) { const at = beside(front, bench.w, bench.h, off); if (put({ ...bench, ...at })) break; }
+      if (pick(1, 4) !== 1) for (const off of [1.8, -1.8, 2.6, -2.6].map(o => o * hand)) { const at = beside(front, bench.w, bench.h, off); if (put({ ...bench, ...at })) break; }
       const barrel = { id: "yard-rain-barrel", kind: "barrel", label: worn("a rain barrel", "a rotted, empty rain barrel"), w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" };
       const f = main ? { x0: main.x, y0: main.y, x1: main.x + main.w, y1: main.y + main.h } : b;
       const corners = [[f.x0 - 0.92, f.y1 - 0.8], [f.x1 + 0.12, f.y1 - 0.8], [f.x0 - 0.92, f.y0], [f.x1 + 0.12, f.y0]].sort((p, q) => Math.hypot(p[0] - front.sq.x, p[1] - front.sq.y) - Math.hypot(q[0] - front.sq.x, q[1] - front.sq.y));
@@ -263,7 +265,7 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
       /* (a kitchen wall all windows, or a path along it: stacked a step out in the yard beside the door, clear of the panes and beyond the
          path, a square deep, inside its frame on a site: SITE_MARGIN; Fable review 6, no manor had firewood) */
       const qw = along ? 2 : 0.8, qh = along ? 0.8 : 2;
-      if (!got && /kitchen|priest/.test(d.o.label ?? "")) for (const gap of [1.0, 1.15]) { for (const off of [2, -2, 3, -3]) { got = putClear({ ...pile, w: qw, h: qh, ...beside(d, qw, qh, off, gap) }); if (got) { got.off = off; break; } } if (got) break; }
+      if (!got && !main && /kitchen|priest/.test(d.o.label ?? "")) for (const gap of [1.0, 1.15]) { for (const off of [2, -2, 3, -3]) { got = putClear({ ...pile, w: qw, h: qh, ...beside(d, qw, qh, off, gap) }); if (got) { got.off = off; break; } } if (got) break; }
       /* Fable review 8 (a humble miller's house with no firewood: its short back wall a window and a path): against a side wall without a
          window, nearest the back */
       if (!got && !main && d === backs[backs.length - 1] && !pieces.some(q => q.id === "yard-woodpile")) {
@@ -289,18 +291,28 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
     }
   }
   /* a kitchen garden behind a house of humble or comfortable means: rows of greens in a dug plot, in the back yard */
-  if (brief.kind === "house" && brief.means !== "grand") {
-    const g = { id: "yard-garden", kind: "garden", label: worn("a kitchen garden of a few dug rows of vegetables", "an overgrown, weed-choked garden plot"), w: 3, h: 2, z: 0.4, color: "#5e4630" };
-    const y = Math.max(0.4, b.y0 - 0.6 - g.h);
-    /* (behind a home's front range first, in the corner its wing shelters) */
-    const nook = main && main.y > b.y0 ? [0.6, 1.6].flatMap(up => [main.x + 0.6, main.x + main.w - 0.6 - g.w, main.x + main.w / 2 - g.w / 2].map(x => ({ x, y: main.y - up - g.h }))) : [];
-    put({ ...g, x: b.x0 + 0.6, y, ...nook[0] }, [...nook.slice(1), { x: b.x0 + 0.6, y }, { x: b.x1 - 0.6 - g.w, y }, { x: (b.x0 + b.x1) / 2 - g.w / 2, y }]);
+  const plot = (w, h) => ({ id: "yard-garden", kind: "garden", label: worn("a kitchen garden of a few dug rows of vegetables", "an overgrown, weed-choked garden plot"), w, h, z: 0.4, color: "#5e4630" });
+  if (brief.kind === "house" && brief.means !== "grand" && !main) {
+    const g = plot(3, 2), y = Math.max(0.4, b.y0 - 0.6 - g.h);
+    put({ ...g, x: b.x0 + 0.6, y }, [{ x: b.x1 - 0.6 - g.w, y }, { x: (b.x0 + b.x1) / 2 - g.w / 2, y }]);
   }
-  /* 0.18.0: a home alone in its yard has its privy out behind: the spot farthest from its doors and windows that the back yard has */
-  if (main && !place.site && !place.crypt) {
-    const wins = floor.openings.filter(o => o.kind === "window").map(o => [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2]), far = (x, y) => Math.min(...doors.map(d => Math.hypot(x + 0.6 - d.sq.x - 0.5, y + 0.6 - d.sq.y - 0.5)), ...wins.map(([wx, wy]) => 1.5 * Math.hypot(x + 0.6 - wx, y + 0.6 - wy)), 9);
-    const spots = []; for (let x = 0.4; x + 1.6 <= cols; x += 0.5) for (let y = 0.4; y + 1.2 <= main.y; y += 0.5) if (far(x, y) >= 3) spots.push({ x, y, d: far(x, y) });
-    spots.sort((p, q) => q.d - p.d); if (spots.length) put({ id: "yard-privy", kind: "privy", label: worn("a little wooden privy with a crescent cut in its door", "a rotted, leaning wooden privy"), w: 1.2, h: 1.2, z: 7, color: "#7a5636", x: spots[0].x, y: spots[0].y }, spots.slice(1).map(({ x, y }) => ({ x, y })));
+  /* 0.18.0 (Fable review 1): what a home alone in its yard keeps out behind, each at the spot that suits it nearest the back door: the privy four
+     to nine squares off, clear of windows and of every other room's wall; a well, but in a village, which shares its own; a garden for the household */
+  const back = backs.find(x => /kitchen/.test(x.o.label ?? "")) ?? backs[0] ?? front;
+  if (row && !place.crypt && back) {
+    const wins = floor.openings.filter(o => o.kind === "window").map(o => [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2]), gap = (p, q) => Math.hypot(Math.max(0, p.x - q.x - q.w, q.x - p.x - p.w), Math.max(0, p.y - q.y - q.h, q.y - p.y - p.h));
+    const seek = (p, cost, least) => { const spots = []; for (let x = 0.8; x + p.w <= cols - 0.8; x += 0.5) for (let y = 0.8; y + p.h <= main.y; y += 0.5) { const at = { ...p, x, y }, c = cost(at); if (c < 90 && fits(at)) spots.push([c, at]); }
+      spots.sort((m, n) => m[0] - n[0]); return spots.length ? put(spots[0][1]) : least?.length ? seek(least[0], cost, least.slice(1)) : null; };
+    /* how far each spot is on foot from the back door, round the walls and what already stands there */
+    const steps = new Map([[`${back.sq.x},${back.sq.y}`, 0]]), line = [[back.sq.x, back.sq.y]], shut = (x, y) => x < 0 || y < 0 || x >= cols || y >= rows || [...walls, ...pieces].some(w => overlap({ x, y, w: 1, h: 1 }, w, -0.05));
+    for (const [x, y] of line) for (const [i, j] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) { const k = `${x + i},${y + j}`; if (!steps.has(k) && !shut(x + i, y + j)) { steps.set(k, steps.get(`${x},${y}`) + 1); line.push([x + i, y + j]); } }
+    const off = p => Math.min(...[[p.x, p.y], [p.x + p.w, p.y], [p.x, p.y + p.h], [p.x + p.w, p.y + p.h], [p.x + p.w / 2, p.y + p.h / 2]].map(([x, y]) => steps.get(`${Math.floor(x)},${Math.floor(y)}`) ?? 99));
+    const pane = p => Math.min(9, ...wins.map(([x, y]) => gap(p, { x, y, w: 0, h: 0 }))), wall = p => Math.min(9, ...walls.map(q => gap(p, q)));
+    const pv = seek({ id: "yard-privy", kind: "privy", label: worn("a little wooden privy with a crescent cut in its door", "a rotted, leaning wooden privy"), w: 1.2, h: 1.2, z: 7, color: "#7a5636" },
+      p => { const d = off(p); return (d < 4 ? (4 - d) * 4 : d > 6 ? d - 6 : 0) + Math.max(0, 3 - pane(p)) * 5 + Math.max(0, 2 - wall(p)) * 3; });
+    if (brief.means === "grand" || townhome || brief.settlement === "alone") seek({ id: "yard-well", kind: "well", label: worn("a stone well with a wooden winch and a bucket", "an old stone well, its winch rotted away"), w: 1.4, h: 1.4, z: 3, color: "#8a847a" },
+      p => off(p) + Math.max(0, 1 - wall(p)) * 9 + (pv ? Math.max(0, 6 - gap(p, pv)) * 6 : 0));
+    if (brief.means !== "grand") { const big = brief.household === "large", sizes = [...(big ? [[6, 3], [3, 6], [5, 3], [4, 3], [3, 4]] : [[4, 2], [3, 3]]), [3, 2], [2, 3]].map(([w, h]) => plot(w, h)); seek(sizes[0], p => off(p) + (pv && gap(p, pv) < 1 ? 9 : 0) + (wall(p) < 0.5 ? 9 : 0), sizes.slice(1)); }
   }
   /* 0.5.2: the land's trees, at their own spots, after what stands by the doors and behind (those belong to the household) and before the
      edge planting. A crown may overhang a path or the map's edge (it is above them), never the building or a door's clear squares; its trunk stands on open yard. */
@@ -316,21 +328,29 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
     for (const q of landTrees(land, season, fitsTree)) { pieces.push(q); taken.push(q); }
   }
   /* planting at the edges: a shrub at each of the map's corners, a flower bed along the front of a kept house or shop */
-  if (corners) [[0.5, 0.5], [cols - 1.5, 0.5], [0.5, rows - 1.5], [cols - 1.5, rows - 1.5]].forEach(([x, y], i) =>
+  const fenced = row ? 0.6 : 0;   /* (inside the plot's fence) */
+  if (corners) [[0.5, 0.5], [cols - 1.5, 0.5], [0.5, rows - 1.5], [cols - 1.5, rows - 1.5]].map(([x, y]) => [x + (x < 1 ? fenced : -fenced), y + (y < 1 ? fenced : -fenced)]).forEach(([x, y], i) => row && (lot >>> (12 + i * 3)) % (townhome ? 4 : 2) ? null :
     put({ id: `yard-shrub-${i + 1}`, kind: "shrub", label: worn(land ? shrubOfLand(land, ground.main) : "a shrub", land ? `${shrubOfLand(land, ground.main)}, wild and overgrown` : "a wild, overgrown shrub"), x, y, w: 1, h: 1, z: 3, color: "#4e6b34" }, [{ x: x + (x < 1 ? 1 : -1), y }, { x, y: y + (y < 1 ? 1 : -1) }]));
-  if (front && (brief.kind === "house" || brief.kind === "shop")) {   /* review 0.5.1 #3 */
+  if (front && (brief.kind === "shop" || (brief.kind === "house" && pick(2, 3) !== 1))) {   /* review 0.5.1 #3 */
     const bed = { id: "yard-flowers", kind: "flowers", label: worn("a flower bed along the front wall", "a bed of weeds along the front wall"), w: 2, h: 0.7, z: 0.5, color: "#5e4630" };
     const along = front.side === "n" || front.side === "s", bw = along ? 2 : 0.7, bh = along ? 0.7 : 2;
-    for (const off of [-2.2, 2.2, -3.4, 3.4, -4.6, 4.6]) if (put({ ...bed, w: bw, h: bh, ...beside(front, bw, bh, off) })) break;
+    for (const off of [-2.2, 2.2, -3.4, 3.4, -4.6, 4.6].map(o => o * hand)) if (put({ ...bed, w: bw, h: bh, ...beside(front, bw, bh, off) })) break;
   }
-  /* a low fence along the front of a comfortable or grand house, with a gap for each path (its gate) */
-  if (brief.kind === "house" && brief.means !== "humble" && front?.side === "s") {
-    const y = rows - 0.45, gaps = (place.yard?.paths ?? []).filter(p => p.y + p.h >= rows - 0.01).map(p => [p.x - 0.1, p.x + p.w + 0.1]).sort((p, q) => p[0] - q[0]);
-    let x = 0.3, n = 0;
-    for (const [g0, g1] of [...gaps, [cols - 0.3, cols]]) {
-      if (g0 - x >= 1) { const f = { id: `yard-fence-${++n}`, kind: "fence", label: worn("a low wooden picket fence along the front, with a gate on the path", "a broken, leaning picket fence along the front"), x: r3(x), y: r3(y), w: r3(g0 - x), h: 0.15, z: 3, color: "#8a6a44" };
-        if (!taken.some(t => t.kind !== "fence" && t.kind !== "tree" && overlap(f, t, 0))) { pieces.push(f); } }   /* a crown is above the fence (review 0.5.2 #2) */
-      x = Math.max(x, g1);   /* review 0.5.1 #10 */
+  /* a low fence along the front of a comfortable or grand house, with a gap for each path (its gate). 0.18.0: right round a home that stands
+     alone in its yard, whoever owns it: hurdles, pickets, or a town plot's boards at the sides and back */
+  if (brief.kind === "house" && (row || brief.means !== "humble") && front?.side === "s") {
+    const words = side => (side === "s" && brief.means !== "humble" ? ["a low wooden picket fence along the front, with a gate on the path", "a broken, leaning picket fence along the front"]
+      : townhome && side !== "s" ? ["a fence of close boards along the edge of the plot", "a broken fence of boards, half its planks gone"] : brief.means === "humble" ? ["a low fence of woven hurdles", "a rotted, fallen hurdle fence"] : ["a low wooden picket fence round the plot", "a broken, leaning picket fence"]);
+    let n = 0;
+    for (const side of row ? ["s", "n", "w", "e"] : ["s"]) {
+      const flat = side === "s" || side === "n", len = flat ? cols : rows, line = side === "s" ? rows - 0.45 : side === "e" ? cols - 0.45 : 0.3, ps = place.yard?.paths ?? [];
+      const gaps = ps.filter(p => (flat ? p.y < line + 0.15 && p.y + p.h > line : p.x < line + 0.15 && p.x + p.w > line)).map(p => (flat ? [p.x - 0.1, p.x + p.w + 0.1] : [p.y - 0.1, p.y + p.h + 0.1])).sort((p, q) => p[0] - q[0]);
+      let x = 0.3;
+      for (const [g0, g1] of [...gaps, [len - 0.3, len]]) {
+        if (g0 - x >= 1) { const f = { id: `yard-fence-${++n}`, kind: "fence", label: worn(...words(side)), ...(flat ? { x: r3(x), y: r3(line), w: r3(g0 - x), h: 0.15 } : { x: r3(line), y: r3(x), w: 0.15, h: r3(g0 - x) }), z: 3, color: "#8a6a44" };
+          if (!taken.some(t => t.kind !== "fence" && t.kind !== "tree" && overlap(f, t, 0))) { pieces.push(f); } }   /* a crown is above the fence (review 0.5.2 #2) */
+        x = Math.max(x, g1);   /* review 0.5.1 #10 */
+      }
     }
   }
   return { pieces, lights, ground, season };
