@@ -68,12 +68,12 @@ export function wayDown(brief, rand, { maxFx = 99 } = {}) {
   if (back) {
     /* behind the altar: the steps against the east wall, the altar standing free in front of their head, two squares long so the ways
        round it stay clear; the pews in two blocks either side of the aisle from the door */
-    return { W, D, wide, way: "back", fx: W - 3, fy: 2, door, place: [altar(W - 4.95, 2, 2), ...[3.1, 4.6].flatMap(x => [pew(x, 0.25), pew(x, 4.05)])] };
+    return { W, D, wide, way: "back", fx: W - 3, fy: 2, door, place: [altar(W - 4.95, 2, 2), ...[3.1, 4.8].flatMap(x => [pew(x, 0.25), pew(x, 4.05)])] };
   }
   /* down the side aisle: the steps along the north (or south) wall from the fourth square, the altar against the east wall facing the door,
      the pews on the far side of the aisle, two rows, a way through and two more */
   const fy = north ? 0 : D - 2, py = north ? 4.05 : 0.25;
-  return { W, D, wide, way: north ? "side-north" : "side-south", fx: 4, fy, door, place: [altar(W - 1.05, 1.8, 2.4), ...[3.1, 4.6, 7.1, 8.6].map(x => pew(x, py))] };
+  return { W, D, wide, way: north ? "side-north" : "side-south", fx: 4, fy, door, place: [altar(W - 1.05, 1.8, 2.4), ...[3.1, 4.8, 7.1, 8.8].map(x => pew(x, py))] };
 }
 
 /** A crypt from a normal brief (`kind` "crypt"; brief.mjs `normalBrief` fills `entrance` and keeps `condition` to a crypt's state): a shell

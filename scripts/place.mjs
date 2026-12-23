@@ -466,12 +466,13 @@ export function roomInventory(floor, pad, { short = false, solid = false } = {})
     /* short (0.7.1, review MG-22): a large defiled crypt's list was still over the bridge's 8,000 characters, and the bridge cut the light and
        style lines; so in the short list a label said several times in one room is said once with all its places */
     /* 0.15.0: a hall's pillars said once, counted by their rows, long list or short: a row is what the painter drops one of */
-    const posts = here.filter(p => p.bears && !p.on), rows = posts.length > 1 ? postRows(posts) : null;
-    if (rows) { const said = `${posts[0].label}, ${count(posts.length)} of them ${rows}${short ? "" : ":"} ${posts.map(p => at(p).trim()).join(short ? " " : ", ")}`, kept = here.map((p, i) => [p, items[i]]).filter(([p]) => !posts.includes(p));
-      items = [said, ...kept.map(([, l]) => l)]; here.splice(0, here.length, ...kept.map(([p]) => p)); }
-    if (short) { const g = new Map(), rest = [], first = rows ? items.shift() : null;
+    const posts = here.filter(p => p.kind === "pillar" && /holding up the roof/.test(p.label) && !p.on), rows = posts.length > 1 ? postRows(posts) : null;
+    const seats = rows ? here.filter(p => p.kind === "pew" && !p.on) : [], once = (ps, how) => `${ps[0].label}, ${count(ps.length)} of them${how ? ` ${how}` : ""} ${ps.map((p, i) => { const [x, y] = pc(p); return short || i ? `(${x}%, ${y}%)` : `at (${x}% across, ${y}% down)`; }).join(" ")}`;
+    if (rows) { const kept = here.map((p, i) => [p, items[i]]).filter(([p]) => !posts.includes(p) && !seats.includes(p));
+      items = [once(posts, rows), ...(seats.length ? [once(seats, "")] : []), ...kept.map(([, l]) => l)]; here.splice(0, here.length, ...kept.map(([p]) => p)); }
+    if (short) { const g = new Map(), rest = [], first = items.splice(0, rows ? items.length - here.length : 0);
       for (const p of here) { if (p.on) { rest.push(items[here.indexOf(p)]); continue; } const e = g.get(lab(p)) ?? []; e.push(at(p).trim()); g.set(lab(p), e); }
-      items = [...[...g].map(([l, a]) => a.length > 1 ? `${l}, ${count(a.length)} of them ${a.join(" ")}` : `${l} ${a[0]}`), ...rest]; if (first) items.unshift(first); }
+      items = [...[...g].map(([l, a]) => a.length > 1 ? `${l}, ${count(a.length)} of them ${a.join(" ")}` : `${l} ${a[0]}`), ...rest]; items.unshift(...first); }
     /* 0.7.1 live: the stairway's steps are laid on after the painting, so its render shows bare floor, and Google painted a flight twice
        its length running out through the end wall into the rock; so the line says what the room is and that it ends at its walls */
     const empty = r.purpose === "stairway" ? "bare floor (the steps down from above are added later, on this floor only); the room ends at its own walls, with solid rock beyond: no steps or passage run on past them" : r.purpose === "pit" ? "nothing at all: a sunk floor of bare, damp, dark earth, lower and darker than the rooms beside it, shut in by the solid wall on every side, with no doorway on this floor" : "nothing: bare floor";
@@ -663,8 +664,8 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     : `- Outside: ${place.yard?.groundWords ?? "grass"}, ${place.keep && place.lived === false ? "grown rank, with no path trodden to any doorway" : "a dirt path to each outside doorway"}${place.yard?.patches?.length ? `; inside the curtain wall the court is beaten earth, trodden hard, with cobbles before the doors and the gate passage${place.castle?.strip ? ", and a strip of short grass along one side wall" : ""}` : ""}${outside.length ? `; in the yard, each once where the render shows it: ${outside.join(", ")}` : ""}.${season ? ` The season is ${season}.` : ""}`;
   /* 0.6.1: the chimneys counted, each with its place, and no others (a cellar's prompt names none) */
   /* 0.15.0: and those on the lower roofs this floor looks down on, each said with its roof */
-  const onRoofs = under ? [] : roofStacks(floor).map(p => { const [x, y] = pcOut(p); return `${p.label} (${short ? `${x}%, ${y}%` : `${x}% across, ${y}% down`}, standing up out of ${p.over})`; });
-  const past = up ? (onRoofs.length ? (chimneys.length ? `, ${count(chimneys.length)} rising from the ground past this floor and ${count(onRoofs.length)} on the roof${onRoofs.length > 1 ? "s" : ""} below` : ", on the roofs below") : ", each rising from the ground past this floor") : ""; chimneys.push(...onRoofs);
+  const onRoofs = under ? [] : roofStacks(floor).map(p => { const [x, y] = pcOut(p); return `${p.label} (${short ? `${x}%, ${y}%` : `${x}% across, ${y}% down, standing up out of ${String(p.over).split(",")[0]}`})`; });   /* (short: "on the roof below" says it) */
+  const past = up ? (onRoofs.length ? (chimneys.length ? `, the last ${onRoofs.length > 1 ? `${count(onRoofs.length)} on the roofs` : "on the roof"} below` : ", on the roofs below") : ", each rising from the ground past this floor") : ""; chimneys.push(...onRoofs);
   const chimneyLine = under ? null : chimneys.length ? `- Chimneys: exactly ${count(chimneys.length)}${past}: ${chimneys.join("; ")}. No other chimney or stone stack anywhere.${up || (place.keep && !tops) ? "" : " None stands against any other stretch of outside wall, whichever room it is."}` : "- Chimneys: none; paint no chimney or stone stack.";
   const stairs = floor.pieces.some(p => kindOf(p).shape === "stairs" || kindOf(p).shape === "stairwell");
   /* 0.8.2 (0.8.0 live: a second anvil painted in a small smithy): the big single pieces Google is apt to paint twice are counted */

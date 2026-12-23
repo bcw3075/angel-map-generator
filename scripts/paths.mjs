@@ -33,7 +33,8 @@ export function runsOf(squares) {
     for (const x of [...xs.slice(1), Infinity]) { if (x === prevX + 1) { prevX = x; continue; } runs.push({ x: s0, y: +y, w: prevX - s0 + 1, h: 1 }); s0 = x; prevX = x; } }
   return runs;
 }
-const meets = (x, y, q) => x + 1 > q.x + 0.05 && x < q.x + q.w - 0.05 && y + 1 > q.y + 0.05 && y < q.y + q.h - 0.05;
+const meetsBox = (r, q) => { const x = q.x + q.w / 2, y = q.y + q.h / 2; return x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h; };
+const meets = (x, y, q) => x + 1 > q.x + 0.001 && x < q.x + q.w - 0.001 && y + 1 > q.y + 0.001 && y < q.y + q.h - 0.001;
 /** The squares beside a piece (sharing an edge with one it stands on), the lowest first: where someone stands to use it. */
 const beside = q => {
   const x0 = Math.floor(q.x + 0.05), y0 = Math.floor(q.y + 0.05), x1 = Math.ceil(q.x + q.w - 0.05), y1 = Math.ceil(q.y + q.h - 0.05), out = [];
@@ -48,7 +49,8 @@ const beside = q => {
     SPUR_MOST squares gets none; one a path already passes needs none. Adds them to `place.yard.paths`; in place. */
 export function wearSpurs(place) {
   const g = place.floors.find(f => f.outside === "yard"), paths = place.yard?.paths; if (!g || !paths?.length) return place;
-  const out = g.pieces.filter(q => kindOf(q).outside && !kindOf(q).walk), S = place.race?.spill, water = [place.race, ...(S ? [...S.runs, ...S.legs] : [])].filter(Boolean);
+  /* whatever stands out there, a barrel by the wall too (its kind is no yard kind) */
+  const out = g.pieces.filter(q => !kindOf(q).walk && !g.rooms.some(r => meetsBox(r, q))), S = place.race?.spill, water = [place.race, ...(S ? [...S.runs, ...S.legs] : [])].filter(Boolean);
   const stop = [...g.rooms, ...out, ...water], on = (x, y) => paths.some(p => meets(x, y, p));
   /* a square's margin from the map's edge, so no spur runs along it */
   const clear = (x, y) => x >= 1 && y >= 1 && x < place.cols - 1 && y < place.rows - 1 && !stop.some(q => meets(x, y, q));

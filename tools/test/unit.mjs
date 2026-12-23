@@ -1595,7 +1595,7 @@ t("bk-4 an inn's stable and a manor's coach house can be entered; the inn sleeps
   assert.ok(mill.floors.find(f => f.id === "top").rooms.some(r => r.purpose === "binfloor"));
 });
 t("bk-5 the race and the wheel: the race slows and gives no cover, the wheel blocks", () => {
-  assert.equal(ROLES.waterwheel, "block"); assert.equal(ROLES.race, "slow"); assert.equal(ROLES.gear, "block");
+  assert.equal(ROLES.waterwheel, "block"); assert.equal(ROLES.race, "slow"); for (const kind of ["race", "spillway"]) assert.deepEqual([fightOf({ kind, x: 0, y: 0, w: 2, h: 3 }).role, fightOf({ kind, x: 0, y: 0, w: 2, h: 3 }).cover, slowSquares({ kind, x: 0, y: 0, w: 2, h: 3 }).length], ["slow", null, 6], `${kind}: slows in a fight, not only in the table`); assert.equal(ROLES.gear, "block");
   for (const k of ["bar", "bunk", "millstones", "gear", "hopper", "waterwheel", "race", "lectern", "font", "rail", "carriage"]) assert.ok(KINDS[k], k);
 });
 t("bk-6 describe reads a mill's power, and only for a mill", () => {

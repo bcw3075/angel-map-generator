@@ -6,10 +6,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { placeFromBrief, spoiled, BUILDINGS } from "../../scripts/brief.mjs";
 import { problems, paintPrompt, forPainter, foundryWalls, foundryLights, PROMPT_MAX, roomAt, segments } from "../../scripts/place.mjs";
-import { furnitureWalls, fightOf, ROLES } from "../../scripts/fight.mjs";
+import { furnitureWalls, fightOf, slowRects, ROLES } from "../../scripts/fight.mjs";
 import { KINDS, kindOf } from "../../scripts/catalog.mjs";
 import { lightNow, watchKeeps } from "../../scripts/clock.mjs";
-import { bareWords, fixSpots, pieceNamed } from "../../scripts/check.mjs";
+import { bareWords, fixSpots, pieceNamed, bareSquares, countPrompt, countZones } from "../../scripts/check.mjs";
+import { pillarSquares } from "../../scripts/posts.mjs";
+import { walk as wayOf, runsOf } from "../../scripts/paths.mjs";
+import { roofStacks } from "../../scripts/roofsheet.mjs";
+import { pathsLead } from "../critic/real-places.mjs";
 import { drawTop, burns } from "../../scripts/render.mjs";
 import { framesOf, framed } from "../../scripts/frame.mjs";
 import { stairRegions } from "../../scripts/writer.mjs";
@@ -209,6 +213,57 @@ t("bc-18 (review 9) food gone bad on a shelf or a hook is drawn dull, never in a
 t("bc-19 (review 10) a ruined tower's pit has no hatch lying on its floor: the vault over it has fallen", () => {
   let k = 0; for (const size of SIZES) for (const means of MEANS) for (const seed of [1, 2]) for (const condition of ["crumbling", "fallen"]) { const p = build({ kind: "keep", size, means, condition, seed }); if (!p?.floors.some(f => f.rooms.some(r => r.purpose === "pit"))) continue; k++; assert.ok(!p.floors.some(f => f.pieces.some(q => q.kind === "trapdoor" && /pit/.test(q.label))), `${size} ${means} ${condition}`); }
   assert.ok(k > 0);
+});
+
+/* ---------- 0.15.0: small faults ---------- */
+const hitR = (a, b, m = 0.001) => a.x < b.x + b.w - m && b.x < a.x + a.w - m && a.y < b.y + b.h - m && b.y < a.y + a.h - m, groundOf = p => p.floors.find(f => f.outside === "yard");
+const cellsUnder = ps => new Set(ps.flatMap(r => Array.from({ length: r.w * r.h }, (_, i) => `${r.x + (i % r.w)},${r.y + Math.floor(i / r.w)}`)));
+t("sf-1 a temple's nave is 6 wide with no pillar, or 10 with two rows a bay of 3 apart: aisle 2, pillar, middle 4, pillar, aisle 2; the middle way open from door to altar, pews that can be stepped between, two fifths of the floor clear", () => {
+  const bad = [], sizes = {};
+  for (const size of SIZES) for (const means of MEANS) for (const seed of [1, 2, 3, 4]) { const b = { kind: "temple", size, means, condition: "kept", seed }, p = build(b), g = p.floors[0], n = g.rooms.find(r => r.id === "nave"), T = `${tag(b)}: `;
+    const posts = g.pieces.filter(q => q.kind === "pillar"), pews = g.pieces.filter(q => q.kind === "pew"), say = (ok, w) => { if (!ok) bad.push(T + w); };
+    (sizes[`${size} ${means}`] ??= new Set()).add(`${n.w}x${n.h}`); say([6, 10].includes(n.w), `${n.w} wide`);
+    if (n.w === 6) say(!posts.length, "pillars in a nave one roof spans");
+    else { say([...new Set(posts.map(q => q.x - n.x))].sort((a, c) => a - c).join() === "2,7", `rows at ${posts.map(q => q.x - n.x)}`); const ys = [...new Set(posts.map(q => q.y))].sort((a, c) => a - c);
+      say(ys.length * 2 === posts.length && ys.length >= 3 && ys.slice(1).every((y, i) => y - ys[i] === 4), `bays at ${ys}`); say(ys[0] - n.y <= 5 && n.y + n.h - ys.at(-1) - 1 <= 5, "an end bay left long"); say(posts.every(q => q.bears), "a pillar that bears nothing"); }
+    const mid = n.x + n.w / 2; say(!g.pieces.some(q => !q.on && !kindOf(q).flat && roomAt(g, ...[q.x + q.w / 2, q.y + q.h / 2]) === n && hitR(q, { x: mid - 1, y: n.y, w: 2, h: n.h }) && q.kind !== "rug" && q.kind !== "altar"), "the middle way shut");
+    const free = (x, y) => !g.pieces.some(q => !q.on && !kindOf(q).flat && q.kind !== "rug" && hitR(q, { x, y, w: 1, h: 1 }, 0.1)); let clear = 0; for (let x = n.x; x < n.x + n.w; x++) for (let y = n.y; y < n.y + n.h; y++) clear += free(x, y); say(clear >= 0.4 * n.w * n.h, `${clear} of ${n.w * n.h} squares clear`);
+    for (const x of [n.x + 1, n.x + n.w - 2]) { let run = 0; for (let y = n.y; y < n.y + n.h; y++) { run = pews.some(q => hitR(q, { x, y, w: 1, h: 1 }, 0.1)) ? run + 1 : 0; if (run > 3) { say(false, "four rows of pews with no way through"); break; } } } }
+  none(bad, "naves"); assert.deepEqual([...sizes["small humble"], ...sizes["small comfortable"], ...sizes["large grand"]], ["6x13", "6x15", "10x15"]);
+});
+t("sf-2 every pillar is said once, counted by its rows, and asked for by the count; and a castle chapel's words are as they were", () => {
+  const p = build({ kind: "temple", size: "large", means: "comfortable", condition: "kept", seed: 1 }), w = paintPrompt(p, p.floors[0]); assert.match(w, /a stone pillar holding up the roof, six of them in two rows of three /); assert.equal(w.match(/holding up the roof/g).length, 1);
+  assert.match(countPrompt(p, p.floors[0]), /pillar \(stone pillar holding up the roof\)/); const q = build({ kind: "castle", size: "medium", means: "comfortable", condition: "kept", seed: 1 }); assert.ok(!q.floors.some(f => /holding up the roof/.test(paintPrompt(q, f)))); assert.ok(q.floors[0].pieces.some(q => q.kind === "pew"));
+  assert.deepEqual([13, 15, 17].map(pillarSquares), [[2, 6, 10], [3, 7, 11], [2, 6, 10, 14]], "the bays, worked out by hand");
+});
+t("sf-3 a fire has its stack on every floor over it, and on the roof of its part where an upper floor looks down on that; each is drawn, counted, said and known to the look, once", () => {
+  const bad = []; let k = 0;
+  each((p, b) => { const g = p.floors.find(f => f.id === "ground"); if (p.castle) return;
+    for (const f of p.floors.filter(f => f.outside === "below" && (f.elev ?? 0) > 0)) { const here = [...f.pieces.filter(q => q.kind === "chimney"), ...roofStacks(f)], T = `${tag(b)} ${f.id}`;
+      for (const [i, q] of here.entries()) if (here.slice(i + 1).some(o => hitR(o, q))) bad.push(`${T}: ${q.label} shown twice`);
+      if (p.site && !RUINS.includes(b.condition)) for (const c of g.pieces.filter(q => q.kind === "chimney")) if (!here.some(q => hitR(q, { x: c.x - 1, y: c.y - 1, w: c.w + 2, h: c.h + 2 }))) bad.push(`${T}: ${c.label} gone`);
+      const n = roofStacks(f).length; if (!n) continue; k++; const said = paintPrompt(p, forPainter(f)), all = /Chimneys: exactly (\w+)/.exec(said); if (!all || all[1] !== ["none", "one", "two", "three", "four", "five", "six"][here.length]) bad.push(`${T}: ${all?.[1]} said of ${here.length}`);
+      if (countZones(p, f).find(z => z.id === "outside").pieces.filter(q => q.kind === "chimney").length !== here.length) bad.push(`${T}: the count asks for another number`); if (bareSquares(p, f).some(s => here.some(q => hitR(q, { x: s[0] ?? s.x, y: s[1] ?? s.y, w: 1, h: 1 }, 0.1)))) bad.push(`${T}: a stack's square called bare`); } });
+  none(bad, "stacks"); assert.ok(k >= 5, `${k} floors look down on a stack`);
+});
+t("sf-4 every watermill has its spillway, on the map and in its frame, a square of ground and a square of water beyond the race; slow ground on just the squares the picture shows, but under the plank; a windmill none; a place from before keeps its words", () => {
+  const bad = [];
+  for (const size of SIZES) for (const means of MEANS) for (const seed of [1, 2, 3]) for (const condition of ["kept", "crumbling"]) { const b = { kind: "mill", size, means, condition, power: "water", seed }, p = build(b), g = groundOf(p), R = p.race, S = R.spill, T = tag(b), wet = [...S.runs, ...S.legs];
+    if (wet.some(q => q.x < 1 || q.y < 1 || q.x + q.w > p.cols - 1 || q.y + q.h > p.rows)) bad.push(`${T}: off the map`); if (wet.some(q => g.rooms.some(r => hitR(q, r)))) bad.push(`${T}: in a building`);
+    if (!S.runs.every(q => (R.west ? R.x - q.x - 1 : q.x - R.x - R.w) === 1)) bad.push(`${T}: no strip`); const F = framesOf(p, g).find(F => F.bld === p.buildings[0].id); if (!wet.every(q => q.x >= F.x && q.x + q.w <= F.x + F.w)) bad.push(`${T}: outside the mill's frame`);
+    const slow = [...cellsUnder(slowRects({ pieces: g.pieces.filter(q => q.kind === "spillway") }))].sort().join(" "); if (condition === "kept" && slow !== [...cellsUnder(wet)].sort().join(" ")) bad.push(`${T}: slow ground and water differ: ${slow}`); }
+  none(bad, "spillways"); assert.ok(!build({ kind: "mill", size: "medium", means: "comfortable", condition: "kept", power: "wind", seed: 1 }).floors[0].pieces.some(q => q.kind === "spillway"));
+  const old = JSON.parse(JSON.stringify(build({ kind: "mill", size: "medium", means: "comfortable", condition: "kept", power: "water", seed: 1 }))); delete old.race.spill; for (const f of old.floors) for (const r of f.roofs ?? []) delete r.stacks; assert.doesNotMatch(paintPrompt(old, old.floors.find(f => f.outside === "below")), /spillway|undefined|on the roof/);
+});
+t("sf-5 every path leads somewhere: none under a chimney or through a piece, a building or the water; the well and the privy reached; none along the map's edge", () => {
+  const bad = []; let k = 0;
+  each((p, b) => { const g = groundOf(p), P = p.yard?.paths ?? []; if (!g || !P.length || p.castle || p.keep) return; const T = tag(b); k++;
+    for (const h of pathsLead(p)) bad.push(`${T}: ${h.said}`); for (const q of g.pieces.filter(q => q.kind === "chimney")) if (P.some(r => hitR(r, q, 0.05))) bad.push(`${T}: under ${q.label}`);
+    for (const r of P.filter(r => r.spur)) { if ([...g.rooms, ...g.pieces.filter(q => !kindOf(q).walk), ...(p.race ? [p.race, ...(p.race.spill?.runs ?? [])] : [])].some(q => hitR(r, q))) bad.push(`${T}: the ${r.spur}'s way runs through something`); if (r.x < 1 || r.y < 1 || r.x + r.w > p.cols - 1) bad.push(`${T}: the ${r.spur}'s way along the map's edge`); }
+    if (!RUINS.includes(b.condition)) for (const q of g.pieces.filter(q => ["yard-well", "yard-privy"].includes(q.id))) if (!P.some(r => hitR(r, { x: q.x - 1, y: q.y - 1, w: q.w + 2, h: q.h + 2 }))) bad.push(`${T}: ${q.id} never reached`); });
+  none(bad, "paths"); assert.ok(k > 60, `${k} yards`);
+  /* by hand: a wall of chimney between, so the whole run moves out one square and never kinks */
+  const clear = (x, y) => x >= 0 && y >= 0 && x < 9 && y < 9 && !(x === 1 && y === 4), way = wayOf({ from: [[1, 0]], clear, done: (x, y) => y === 8 }); assert.deepEqual([...new Set(way.slice(1).map(([x]) => x))].length, 1, "one straight run"); assert.equal(wayOf({ from: [[0, 0]], clear: () => false, done: () => false }), null); assert.deepEqual(runsOf(["3,2", "1,2", "2,2", "5,2"]), [{ x: 1, y: 2, w: 3, h: 1 }, { x: 5, y: 2, w: 1, h: 1 }]);
 });
 
 console.log(`${fails.length ? `places tests: ${n} passed, ${fails.length} failed` : `places tests: all ${n} passed`} (${cache.size} places, ${Math.round((Date.now() - t0) / 1000)} s)`);

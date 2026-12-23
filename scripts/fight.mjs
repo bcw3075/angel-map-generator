@@ -57,7 +57,8 @@ export const SLOW_SHARE = 0.3;
     sight: "limited"|"normal"|null, shape: { round, x, y, w, h } in squares (a tree: its trunk) }. */
 export function fightOf(p) {
   const k = kindOf(p), role = ROLES[p.kind] ?? (k.tall ? "block" : null);   /* an unknown tall kind blocks (review 0.6.0 #to-check) */
-  if (!role || k.flat || k.hung || k.on || k.walk) return { role: null };
+  /* 0.15.0: water lies flat and still slows (a flat kind is in ROLES only for that): until then a millrace was in the table and slowed nobody */
+  if (!role || (k.flat && ROLES[p.kind] !== "slow") || k.hung || k.on || k.walk) return { role: null };
   if (p.kind === "tree") {
     const r = Number.isFinite(p.trunk) ? p.trunk : TRUNK.fallback;   /* a tree from before 0.6.0 has no trunk size */
     if (r < TRUNK.none) return { role: null, trunk: r };

@@ -462,16 +462,18 @@ function templeLayout(R, brief, rand, mk, X0, Y0, chapel = false) {
 function templePews(n, chapel = false, pillars = []) {
   /* (a castle's chapel, Fable review 25, B1-1: a square and a half clear before the chancel and two by the door, so its short nave keeps
      three or four rows a side) */
-  const cx = n.x + n.w / 2, side = 0.3, y0 = n.y + (chapel ? 1.5 : 2), y1 = n.y + n.h - (chapel ? 2 : 3), out = [];
-  const pew = (x, y, w, h, label) => out.push({ id: `pews-${out.length + 1}`, kind: "pew", label, x: r3b(x), y: r3b(y), w: r3b(w), h: r3b(h), z: 2.5, color: "#7b5634", face: "n", keep: true });
+  const cx = n.x + n.w / 2, side = n.w >= 8 ? 1 : 0.3, y0 = n.y + (chapel ? 1.5 : 2), y1 = n.y + n.h - (chapel ? 2 : 3), out = [];
+  const pew = (x, y, w, h, label, group) => out.push({ id: `pews-${out.length + 1}`, kind: "pew", label, x: r3b(x), y: r3b(y), w: r3b(w), h: r3b(h), z: 2.5, color: "#7b5634", face: "n", keep: true, ...(group ? { group } : {}) });
   if (pillars.length) {
     const xs = [...new Set(pillars.map(p => p.x))].sort((a, b) => a - b), ys = new Set(pillars.map(p => p.y));
-    for (let y = y0; y < y1; y++) if (!ys.has(y) && (ys.has(y - 1) || ys.has(y + 1)) && y > Math.min(...ys)) { pew(xs[0] + 0.05, y, 1.95, 1, "a wooden pew facing the sanctuary"); pew(cx + 1, y, 1.95, 1, "a wooden pew facing the sanctuary"); }
+    /* a pew and the pillar at its end are one group: the pillar stands in the clear floor before or behind half of it, as in any aisled church */
+    const at = (x, y) => { const p = pillars.find(p => p.x === x && Math.abs(p.y - y) === 1); return (p.group ??= p.id); };
+    for (let y = y0; y < y1; y++) if (!ys.has(y) && (ys.has(y - 1) || ys.has(y + 1)) && y > Math.min(...ys)) for (const [x, px] of [[xs[0] + 0.05, xs[0]], [cx + 1, xs.at(-1)]]) pew(x, y, 1.95, 1, "a wooden pew facing the sanctuary", at(px, y));
     return out;
   }
   const bw = cx - 1 - (n.x + side), long = y1 - y0, blocks = chapel ? 1 : Math.ceil((long + 1) / 4); let left = long - (blocks - 1), y = y0;
   if (bw < 1 || long < 2) return [];
-  for (let i = blocks; i > 0; i--) { const h = Math.ceil(left / i); for (const x of [n.x + side, cx + 1]) pew(x, y, bw, h, "rows of wooden pews facing the sanctuary"); left -= h; y += h + 1; }
+  for (let i = blocks; i > 0; i--) { const h = i > 1 ? Math.ceil(left / i) : left; for (const x of [n.x + side, cx + 1]) pew(x, y, bw, h, "rows of wooden pews facing the sanctuary"); left -= h; y += h + 1; }
   return out;
 }
 const r3b = v => Math.round(v * 1000) / 1000;

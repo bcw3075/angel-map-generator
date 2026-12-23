@@ -134,8 +134,8 @@ function breakWalls(f, R, level, rand) {
 
 /* 0.11.1 (bug check, 13: "the rotted, broken wreck of" a stone altar, an iron candlestick, a heap of coal): what each thing is made of says how
    it goes. All say "broken", which is what draws them wrecked (render.mjs goodsOf) */
-const STONE = new Set(["altar", "font", "statue", "urn", "millstones", "sarcophagus"]), IRON = new Set(["brazier", "anvil", "cauldron", "barstock"]);
-const ruined = p => { const L = p.label ?? ""; return p.kind === "coal" || p.kind === "basket" ? "the broken, rain-washed remains of" : (STONE.has(p.kind) && !/armour/.test(L)) || /stone cistern|slate shelves/.test(L) ? "the broken, weathered remains of"
+const STONE = new Set(["altar", "font", "statue", "urn", "millstones", "sarcophagus", "pillar"]), IRON = new Set(["brazier", "anvil", "cauldron", "barstock"]);
+const ruined = p => { const L = p.label ?? ""; return p.kind === "coal" || p.kind === "basket" ? "the broken, rain-washed remains of" : (STONE.has(p.kind) && !/armour/.test(L)) || /stone cistern|slate shelves|^an? stone bench/.test(L) ? "the broken, weathered remains of"
   : IRON.has(p.kind) || (p.kind === "stump" && /anvil|swage/.test(L)) ? "the broken, rusted remains of" : "the rotted, broken wreck of"; };
 
 /** What is left of the furniture: masonry and stairs stay, cloth and candles rot away, a share of the rest survives as wrecks. */
