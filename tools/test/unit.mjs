@@ -9,6 +9,7 @@ import { stageOf, doneWords, EXPECT } from "../../scripts/progress.mjs";
 import { KINDS, kindOf } from "../../scripts/catalog.mjs";
 import { furnish, furnishProblems, reachable, smithyShell, houseShell, shopShell, PURPOSES, kitOf, sleepersOf } from "../../scripts/furnish.mjs";
 import { describeSystem, readAnswer } from "../../scripts/describe.mjs";
+import { COUNTRIES } from "../../scripts/surroundings.mjs";
 import { FLIGHT, FLOOR_NAMES, floorsUp, doorSquares as edgeSquares, flightCut } from "../../scripts/floors.mjs";
 import { spillWords, worstSide } from "../../scripts/stairs.mjs";
 import { paintPrompt as paintPrompt2, ONE_OF, stairClear, stairEnd } from "../../scripts/place.mjs";
@@ -547,6 +548,13 @@ t("dc-1 the reading's prompt names every choice, and an answer fills only values
   assert.ok(readAnswer(null).error && readAnswer("smithy").error && readAnswer([]).error);
   assert.equal(readAnswer({ kind: "fixed:smithy" }).error !== undefined, true);   /* the fixed test buildings are not the reading's to pick */
   assert.equal(readAnswer({ kind: "__proto__" }).error !== undefined, true);
+});
+
+t("dc-7 (0.14.0) the reading may say the country: every one is offered to it, one it names fills the form, none leaves the form as it was, and one the form hasn't is named", () => {
+  const sys = describeSystem(); for (const c of Object.keys(COUNTRIES)) assert.ok(sys.includes(`"${c}"`), c);
+  assert.equal(readAnswer({ kind: "house", country: "Forest" }).values.country, "forest");
+  for (const none of ["", null, undefined]) { const r = readAnswer({ kind: "house", country: none }); assert.ok(!("country" in r.values)); assert.ok(!r.unread.includes("country")); }
+  for (const odd of ["the moon", "__proto__", 3]) { const r = readAnswer({ kind: "house", country: odd }); assert.ok(!("country" in r.values)); assert.ok(r.unread.includes("country")); }
 });
 
 /* ---------- 0.4.0: floors (cellars and upper floors) ---------- */

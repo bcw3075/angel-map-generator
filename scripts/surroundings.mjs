@@ -208,7 +208,8 @@ function stampWindows(place) {
   const means = place.brief?.means ?? "humble";
   for (const f of place.floors) {
     const wins = f.openings.filter(o => o.kind === "window"), mid = o => [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2], blind = [];
-    for (const o of wins) { const r = o.slit ? null : litRoom(f, o); if (o.slit) o.glazing = "slit"; else if (!r) blind.push(o); else o.glazing = glazingOf(classOf(place, f, r), means, r) ?? "shutters"; }
+    for (const o of wins) { const r = o.slit ? null : litRoom(f, o); if (o.slit) o.glazing = "slit"; else if (/shutters closed/.test(o.label ?? "")) o.glazing = "shutters";   /* (a mill's, over its wheel) */
+      else if (!r) blind.push(o); else o.glazing = glazingOf(classOf(place, f, r), means, r) ?? "shutters"; }
     for (const o of blind) { const [x, y] = mid(o), near = wins.filter(q => !blind.includes(q) && !q.slit).map(q => { const [a, b] = mid(q); return { q, d: Math.hypot(a - x, b - y) }; }).filter(e => e.d < 1.6).sort((a, b) => a.d - b.d)[0];
       const cls = place.buildings?.find(b => b.id === o.bld)?.cls ?? place.cls; o.glazing = near?.q.glazing ?? glazingOf(cls, means) ?? "shutters"; }
   }

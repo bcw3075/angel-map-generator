@@ -138,7 +138,7 @@ t("sr-14 C45 to C47: a strong part that doesn't say its walls' thickness is coun
   w.glazing = "glass"; p.buildings[0].roofRecords = [{ ...rec, cover: "shingles" }]; assert.match(said(R.glazed(p)), /are "glass" where the table gives "shutters"/); assert.match(said(R.roofed(p)), /shingles where the table gives reed/);
   w.glazing = "shutters"; p.buildings[0].roofRecords = [rec]; assert.deepEqual([...R.glazed(p), ...R.roofed(p)], []); p.floors[0].rooms[0].hotWork = true; assert.match(said(R.roofed(p)), /reed where the table gives shingles/, "a fire that works all day, under thatch");
 });
-t("sr-18 materials: every country and means says walls and a roof the painter has words for and the photograph draws; strong and holy keep stone; no thatch over a working fire; every class says what is in its windows", () => {
+t("sr-24 materials: every country and means says walls and a roof the painter has words for and the photograph draws; strong and holy keep stone; no thatch over a working fire; every class says what is in its windows", () => {
   assert.deepEqual(Object.keys(MATERIALS), Object.keys(COUNTRIES));
   for (const country of Object.keys(COUNTRIES)) for (const means of MEANS) { const [w, r] = MATERIALS[country][means]; assert.ok(WALLS[w] && COVERING[r] && COVER_SHORT[r], `${country} ${means}`);
     for (const cls of CLASSES) { const m = materialsOf({ country, means }, { cls }); if (cls === "strong" || cls === "holy") { assert.ok(STONY_WALLS.includes(m.walls)); assert.equal(m.roof, MATERIALS[country].grand[1]); } else assert.deepEqual([m.walls, m.roof], [w, r]); }
@@ -148,32 +148,36 @@ t("sr-18 materials: every country and means says walls and a roof the painter ha
   const inn = build({ kind: "inn", means: "humble", size: "medium" }), of = id => inn.floors.find(f => f.id === "ground").openings.filter(o => o.kind === "window" && litRoom(inn.floors.find(f => f.id === "ground"), o)?.id === id).map(o => o.glazing), best = inn.floors[0].rooms.find(r => r.best);
   assert.ok(of(best.id).length && of(best.id).every(g => g === "small"), "an inn's common room has panes"); assert.ok(inn.floors.flatMap(f => f.openings).some(o => o.glazing === "shutters"), "its other rooms shutters");
 });
-t("sr-19 the country is read from the land: what most of it is, the woods counted together, water aside; dry country never", () => {
+t("sr-25 the country is read from the land: what most of it is, the woods counted together, water aside; dry country never", () => {
   const land = (...n) => ({ cols: 10, rows: 10, grids: { terrain: n.flatMap(([c, k]) => Array(k).fill(c)) } });
   assert.equal(countryOfLand(land([0, 40], [2, 30], [3, 30])), "forest"); assert.equal(countryOfLand(land([5, 90], [4, 10])), "wet"); assert.equal(countryOfLand(land([1, 60], [6, 40])), "farmland");
   for (const c of [6, 7, 8, 9]) assert.equal(countryOfLand(land([c, 100])), "stony"); assert.equal(countryOfLand({ ...land([7, 100]), terrainCodes: { woods: 7 } }), "forest", "the read's own codes win"); assert.equal(countryOfLand(null), "farmland");
 });
-t("sr-20 roof records: one a range on every part above ground, a workshop's lean-to its own; an earth roof is flat; the roofs a floor shows say the same cover; a stack stands on its roof", () => {
+t("sr-26 roof records: one a range on every part above ground, a workshop's lean-to its own; an earth roof is flat; the roofs a floor shows say the same cover; a stack stands on its roof", () => {
   const s = build({ kind: "smithy", size: "medium", upper: 1, seed: 3 }); assert.deepEqual(s.roofRecords.map(r => r.form), ["gable", "leanto"]); assert.ok(s.roofRecords.every(r => r.cover === "shingles"), "farmland's thatch is kept off a forge"); assert.equal(s.roofRecords.flatMap(r => r.stacks).length, 2);
   for (const means of MEANS) { const f = build({ kind: "farm", size: "medium", means, country: "dry", upper: 1 }); for (const b of f.buildings) assert.ok(b.roofRecords.length === 1 && b.roofRecords[0].form === "flat" && b.roofRecords[0].cover === "earth", b.id); assert.ok(f.floors.flatMap(q => q.roofs ?? []).every(r => r.cover === "earth" && r.form === "flat")); }
   const k = build({ kind: "keep", size: "small", means: "humble" }); assert.ok(k.buildings.every(b => b.roofRecords?.length)); assert.ok(k.buildings.filter(b => b.id !== "tower" && b.id !== "gate").every(b => b.roofRecords.every(r => r.cover === "thatch")), "a keep's keep their own builder's covers");
   assert.equal(build({ kind: "tower" }).roofRecords[0].form, "open");
 });
-t("sr-21 a room with a working fire has shutters whatever the means; a splayed recess is no window seat; upper floors never speak of stonework at the foot of the walls; dry country has its own ground, in the words too", () => {
+t("sr-27 a room with a working fire has shutters whatever the means; a splayed recess is no window seat; upper floors never speak of stonework at the foot of the walls; dry country has its own ground, in the words too", () => {
   for (const means of MEANS) { assert.equal(glazingOf("trade", means, { hotWork: true }), "shutters"); assert.equal(glazingOf("strong", means, { purpose: "embrasure", zone: "wall", label: "the splayed recess of a small window off the kitchen" }), "small"); }
   assert.equal(glazingOf("strong", "grand", { purpose: "embrasure", zone: "wall", label: "the window seat off the hall" }), "glass");
   const p = build({ kind: "house", means: "comfortable", upper: 1 }), W = p.floors.map(f => paintPrompt(p, f)); assert.match(W[0], /low stonework/); assert.match(W[0], /let no footing, ledge or skirting stick out/); assert.doesNotMatch(W[0], /add no stone footing/); assert.doesNotMatch(W[1], /stonework/); assert.match(W[1], /add no stone footing/);
   const d = build({ kind: "house", country: "dry", means: "humble" }), w = paintPrompt(d, d.floors[0]); assert.equal(d.yard.ground, "dry"); assert.match(w, /sun-baked earth/); assert.match(w, /ground is bare ground/); assert.doesNotMatch(w, /Outside: grass/);
 });
-t("sr-22 years with nobody there show on roofs and windows, in words; a watermill's race is said from its upper floors, and stands in a frame where the frame shows it", () => {
+t("sr-28 years with nobody there show on roofs and windows, in words; a watermill's race is said from its upper floors, and stands in a frame where the frame shows it", () => {
   const a = build({ kind: "farm", size: "medium", upper: 1, condition: "abandoned" }), k = build({ kind: "farm", size: "medium", upper: 1 }), up = q => paintPrompt(q, q.floors.find(f => f.id === "upper")); assert.match(up(a), /thatched with straw, grey and sagging/); assert.match(up(a), /hanging crooked and a few gone/); assert.doesNotMatch(up(k), /sagging|crooked/);
   const m = build({ kind: "mill", power: "water", size: "medium", upper: 1 }), f = m.floors.find(q => q.outside === "below"); assert.match(up(m), /stone-edged millrace/); assert.ok(!/millrace/.test(up(k)));
   /* the painting's check never takes the race for something added */
   assert.ok(m.race.wheel); assert.ok(!bareSquares(m, f).some(q => q.x + 1 > m.race.x && q.x < m.race.x + m.race.w)); assert.match(lookPrompt(m, f), /stone-edged millrace/); assert.doesNotMatch(up(build({ kind: "keep", size: "small", condition: "abandoned" })), /hanging crooked|panes broken/);
-  if (f.openings.some(o => /shutters closed/.test(o.label ?? ""))) assert.match(up(m), /has its shutters closed/);
+  /* the window over the wheel is shuttered whatever the means: the words, the picture and the fight read all go by its glazing */
+  let shut = 0; for (const means of ["humble", "comfortable", "grand"]) { const q = build({ kind: "mill", power: "water", size: "medium", upper: 1, means }); for (const g of q.floors) for (const o of g.openings) if (/shutters closed/.test(o.label ?? "")) { shut++; assert.equal(o.glazing, "shutters"); assert.match(up(q), /has its shutters closed/); } } assert.ok(shut);
+  /* one stored before 0.14.0, with none of its facts, is said as it was photographed */
+  const old = q => { const c = JSON.parse(JSON.stringify(q)); for (const h of [c, ...(c.buildings ?? [])]) { delete h.materials; delete h.roofRecords; } if (c.race) delete c.race.wheel; for (const g of c.floors) { for (const o of g.openings) delete o.glazing; for (const r of g.roofs ?? []) delete r.cover; } return c; };
+  assert.doesNotMatch(up(old(a)), /grey and sagging|hanging crooked|panes broken|dirty/); assert.doesNotMatch(up(old(m)), /millrace|shutters/);
   for (const R of framesOf(m, f)) { const v = framed(m, f, R), r = v.place.race; assert.equal(/stone-edged millrace/.test(paintPrompt(v.place, v.floor)), !!r); if (r) assert.ok(r.x >= 0 && r.x + r.w <= R.w + 0.01 && r.h <= R.h + 0.01); }
 });
-t("sr-23 overlapping lights in one room are weaker, one alone keeps its strength; the fight read counts each window once, a thick wall's too, and none in a ruin", () => {
+t("sr-29 overlapping lights in one room are weaker, one alone keeps its strength; the fight read counts each window once, a thick wall's too, and none in a ruin", () => {
   const F = lights => ({ rooms: [room(2, 2, 12, 12)], walls: [], openings: [], pieces: [], lights: lights.map(([x, y]) => ({ x, y, bright: 10, dim: 20, kind: "candle" })) }), one = lightStrength(F([[8, 8]]))[0]; assert.ok(lightStrength(F([[8, 8], [8.5, 8]])).every(v => v < one)); assert.equal(lightStrength(F([[3, 3], [13, 13]]))[0], one);
   const k = build({ kind: "keep", size: "medium", means: "grand" }); for (const f of k.floors) { const n = f.openings.filter(o => o.kind === "window" && !o.slit && !o.inner).length; assert.equal((wallsInAFight(f).windows ?? []).reduce((s, w) => s + w.count, 0), n, f.id); }
   const r = build({ kind: "house", condition: "crumbling" }); assert.equal(wallsInAFight(r.floors[0]).windows, undefined);

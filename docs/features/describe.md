@@ -18,6 +18,7 @@ since: 0.3.0
 - `describeSystem()` builds the prompt from brief.mjs's own tables (each kind's rooms by size, the sizes, means and conditions), so a new kind or room shows in the prompt with no second list.
 - `describe(text)` on a GM's page writes `{ seq, state: "waiting", text, system, model, user, at }` to the hidden world setting `describeAsk` and waits up to 120 s for the setting's change (the bridge's three tries of 30 s fit inside); on giving up it marks the ask expired; `pending()` and `answer()` run on the bridge's page (the module API's `describe` entry). An ask older than the wait (on the server's clock, `game.time.serverTime`) is never read. The answer drops the words and prompt from the setting, which every page, players' included, receives. One ask at a time in the world: a newer ask replaces an older one, whose dialog then says so after its wait.
 - `readAnswer()` turns the answer into `{ values, notes, unread }` or `{ error }`; the window takes only the choices in `values` and says what it filled as the form then shows it (`filledWords`, window.md), what it couldn't read and the note.
+- 0.14.0: the reading may also give the country round it, from the words' own hints (a wood, a moor, a marsh; a log cabin, a sod roof). Nothing said leaves the form as it was.
 
 ## How it works, 0.4.0
 - The prompt offers `upper` (0, 1 or 2) and `cellar` (true or false) with what words mean them (two-storey or a loft is 1, three-storey 2; a basement or undercroft is a cellar); `readAnswer` keeps them only as the form has them and names them unread otherwise; the dialog sets the select and the checkbox and says the floors in its "Filled in" line. More than two upper floors is a note.
@@ -41,6 +42,7 @@ The five kinds are offered with their rooms by size (`b.rooms`) and a rule each:
 - (dc-3) {live} Words that describe no building come back as an error in words in the dialog, and nothing is filled or built.
 - (dc-4) {unit} The prompt names every gate, the castle and the keep and their own floors; a gate is read for a castle only, and one the form doesn't have is named unread; the dialog's gates are the brief's.
 - (dc-5) {unit} An ask left waiting when the world restarts is never read, and its words leave the setting when the active GM's page next loads; a young one of the same launch is left.
+- (dc-7) {unit} The reading may say the country: every one is offered to it, one it names fills the form, none leaves the form as it was, one the form hasn't is named.
 - (dc-6) {unit} "Fill the form" on "a barred castle" sets the gate and says the gate and "its own floors".
 
 ## Traps

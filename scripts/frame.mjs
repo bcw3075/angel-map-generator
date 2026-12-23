@@ -362,7 +362,7 @@ function clip(R, r) {
 /** A watermill's race through the frame, its wheel moved with it, or null when none of it is inside. */
 function raceIn(R, race) {
   const c = clip(R, race), { wheel: q, ...rest } = c ?? {}; if (!c) return null;
-  return q && inside(R, q.x + q.w / 2, q.y + q.h / 2) ? { ...rest, wheel: { ...q, x: q.x - R.x, y: q.y - R.y } } : rest;
+  return q && inside(R, q.x + q.w / 2, q.y + q.h / 2) ? { ...rest, wheel: { ...q, x: q.x - R.x, y: q.y - R.y } } : "wheel" in race ? { ...rest, wheel: null } : rest;
 }
 /** The place and floor seen through the frame `R`: a place of its own, `R.w` by `R.h` squares, with only this floor, everything moved by
     (-R.x, -R.y), and only the pieces and lights whose middle is inside. Every check, prompt and photograph works on it unchanged. */

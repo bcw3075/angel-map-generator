@@ -34,6 +34,7 @@ The Foundry writer: a place becomes a scene with its walls, doors, windows, ligh
 
 - **0.9.0 (cheaper painting):** `buildPlace` takes `fresh`, `sample` and `practice` (read from the setting `paintMode` when not given) and keeps them on the build's `queue` with its size; `requestPaint` takes them too and writes its ask through store.mjs `sendAsk`, which may answer it from the store or in practice mode (store.md).
 - **0.9.1 (the draft painter):** `buildPlace`, `requestPaint` and `requestSheet` take `draft` beside `practice` (draft.md; practice wins; read from `paintMode` only when neither is given) and pass it to `sendAsk`; a draft build's queue carries `draftMode`, never `batch` or a way.
+- 0.14.0: each light's strength is `lightStrength`'s (place.md). The question about a half-made scene is titled "Map Generator", as the build window is.
 
 ## How it works, 0.7.0
 A floor under rock (a crypt) gets an "Underground" region with Foundry's Adjust Darkness Level behaviour (override to full dark) on its level, so the day never lights it; only its own lights do (cr-5 checks it live).

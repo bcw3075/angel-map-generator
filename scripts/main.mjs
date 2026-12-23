@@ -135,7 +135,7 @@ async function buildDialog() {
     let land = null;
     if (spot) { const shell = footprintOf(brief); land = await landAt(spot, shell.cols, shell.rows, calendarNow().yearFrac);
       const lp = landProblems(land, shell); if (lp.stop) throw new Error(lp.stop); for (const w of lp.warn) ui.notifications.warn(w);
-      brief.country = countryOfLand(land); }   /* 0.14.0: what it is built of comes from the land it stands on */
+      if (land) brief.country = countryOfLand(land); }   /* 0.14.0: what it is built of comes from the land it stands on */
     place = placeFromBrief(brief, { land }); what = place.name;
     if (place.spot) ui.notifications.info(standWords(place));
     const bad = briefProblems(place); if (bad.length) throw new Error(`That layout breaks the brief's rules: ${bad.join(" ")} Try another layout number.`);
@@ -155,6 +155,7 @@ async function buildDialog() {
   const run = !paint ? "" : practice ? "practice run, nothing is paid" : draft ? `a draft on the PC's painter (${draftWords(draftSeenNow())}), $0.00, never repainted`
     : cost(estimate(paintCount(place), game.settings.get(ID, "paintStats"), size));
   /* the panel shows the build until the paint ask takes over (progress.mjs) */
+  if (paint && !practice && !draft && paintCount(place) > 15) ui.notifications.info(`This place needs ${cost(estimate(paintCount(place), game.settings.get(ID, "paintStats"), size))}.`, { permanent: true });   /* a big one: said till it is read, as before */
   const end = local(what, `Building the 3D model and its photograph, then uploading it${run ? ` (painting: ${run})` : ""}`);
   let r; try { r = await buildPlace(place, { paint, size, fresh, practice, draft }); end(); } catch (e) { end(e); throw e; }
   if (r.paintError) ui.notifications.warn(`"${r.name}" is built, but its painting couldn't be asked: ${r.paintError} The scene shows its photographs; nothing was painted.`, { permanent: true });   /* 0.11.1 (bug check 8) */

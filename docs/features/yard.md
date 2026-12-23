@@ -33,6 +33,7 @@ The yard: what stands round a building from a brief (by its kind, means and cond
 - 0.5.2: `yardPieces(place, floor, brief, land)` and `dressYard(place, land)` take Survey Sheet's read (`LAND_SCHEMAS` it knows; same size as the place); `groundOfLand`, `GROUND`, `shrubOfLand`, `seasonOfLand` (snow over a quarter or a snowfield, leaves under 0.3 winter, turning autumn, coming out spring, else summer), `MAX_TREES`, `landProblems` (stop when the building's squares are over a quarter water; warn for water in the yard). The catalogue's `tree` (round, outside) is drawn by render.mjs as leafy clumps, a conifer's star of boughs, or bare branches (`bare`: a broadleaf in winter or snow, or dead).
 - `seasonOf({ yearFrac, warmth, y })` and `SEASON_WORDS`; writer.mjs sets `place.yard.season` at the build from the clock (clock.md).
 - The catalogue's yard kinds (`seat`, `lanternpost`, `garden`, `flowers`, `shrub`, `fence`) are `outside`; render.mjs draws each.
+- 0.14.0: "spruce" (Survey Sheet 0.25.0) has its colour. In dry country the ground is surroundings.md's `DRY_GROUND` in place of grass.
 
 ## How it works, 0.7.0
 Whether a yard is kept comes from `place.lived` before the brief's condition, so a ruin's or an abandoned crypt's yard is overgrown and broken.

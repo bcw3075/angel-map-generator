@@ -78,6 +78,17 @@ Rock outside a crypt is a bedrock texture with no paths. A ruin's standing walls
 - `slopeDepth`: a gable's slopes meet over the middle also when its ridge runs across the longer side; they stopped short there and left a gap (no place the builder makes sets such a ridge; training photographs did).
 - **Small marks** (`tools/review/small.mjs`, free): a piece the painter must recognise wants about 64 pixels across at the size the painter works at. That is a rule of thumb, not a cliff: at Google's 1K and on the Draft painter (about 51 to 76 pixels a square) nearly every piece of the benchmark is under it (the smithy 51 of 55, the crypt 28 of 28), those painted right included; at 2K far fewer (none to 17 a picture). The pieces painted as something else were 31 to 46 pixels on their short side: sacks as a stone basin, a trough as a pit, chests as barrels. So a mark under about 50 pixels must be unmistakable by shape and colour.
 
+## How it works, 0.14.0
+- **What a roof is covered with** (`coverTex`, by roofsheet.mjs `coveringOf`: the roof's own `cover`, else its label, else shingles). Drawn after a look at 30 pictures (16 map makers' roof pieces that held roofs or sheets of them, the rest photographs): **tile** in small courses, each tile its own tone, a pale ridge; **thatch** in long fine strokes down the slope with no courses, a dark fringe at the eaves; **reed** greyer and smoother, its ridge cap apart; **boards** running down the slope in two overlapping tiers, dark gaps; **sod** mottled and yellowing over a kerb of stones, so it isn't a lawn; **slabs, slate and shingles** as before, the shingles drawn again (they had read as iron). Each keeps two slope values, the shaded one plainly darker.
+- **An earth roof** (`form: "flat"`) is pale smooth clay with a low rim of darker mud brick that throws its shade, faint ridges where the beams lie under it, beam ends and rain spouts past the wall: without them it read as a yard.
+- **`oldRoof`**: a roof nobody has kept is greyed, patched and mossed, thatch and sod most.
+- **Shutters** are plain boards folded back flat on the outside of the wall beside the window, so the picture says "no pane" from above; they stand square where a corner or a chimney leaves no room, hang crooked or are gone on an abandoned place, and are shut on a mill's window over its wheel. A humble window has a post up its middle. Small panes have their leads, glass a cool tint with dark frame lines.
+- **A roof's eaves shade the ground** at every building, not a keep's alone (left open in 0.13.0).
+- **A watermill's race and wheel** (`waterWheel`) are drawn far below from its upper floors, where bare grass had been.
+- **Dry ground** is bare pale earth with a few dry tufts.
+- A window with no `glazing` (a place stored before 0.14.0) is drawn with glass, a roof with no cover as shingles.
+- **Small marks:** a shutter is about a quarter of a square deep: under what a painter can be trusted to recognise. If it is lost, the GM still has the fight read's words (fight.md); the painting check doesn't count shutters.
+
 ## Checks
 - (ph-1) {unit} The light has one side, the upper left: the sun a little north-west of overhead, that side as the scene's stamp, and a turned roof's lit slope on its west.
 - (ph-2) {unit} A gable's slopes meet at the ridge whichever way it runs.

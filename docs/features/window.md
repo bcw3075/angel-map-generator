@@ -19,6 +19,8 @@ The build window: what it asks for each kind of building, how it says it, what i
 - **Build is greyed, with why, while it could only fail or would spend money not yet named** (Fable review 1): no overland sheet for a picked spot, a layout that doesn't work, the cost still being worked out. If the window can't be drawn it closes and says so, and only a painter that was picked paints: a half-drawn form would have built as Paid.
 - **"Paint fresh" is offered for paid and draft only** (a practice run has nothing stored worth keeping) and never remembered.
 - **One window at a time:** pressing the tool again brings the open one to the front.
+- **0.14.0: "The country round it"** sits under the settlement, with what each country gives in a few words. A castle, a keep and a crypt with no house over it aren't asked: nothing of theirs answers to it. With a spot picked under Place it is greyed and says "Read from the spot when you press Build."
+- **0.14.0: headings are 16 px**, one size in all our modules' windows.
 
 ## How it works
 - `askBuild(last, { fixed, faiths, sheet })` opens a DialogV2 on `last` and gives back the form's values with `kept` (every pick, hidden ones too), or null. main.mjs `buildDialog` does the rest.
@@ -42,6 +44,7 @@ The build window: what it asks for each kind of building, how it says it, what i
 - (wn-11) {live} As Angel with real clicks, dark and light: each kind shows its own questions, the bar's cost follows, no correcting notice after Build, and the scene's brief is what the window showed.
 - (wn-12) {live} Dragged, closed and opened again it is where it was left; opened where another window's corner is, it stands a title bar down and right of it; the tool pressed twice gives one window; Enter in the layout number, or as it opens, builds nothing.
 - (wn-13) {live} "Place" with a spot to click: the hint, the click, and the brief's spot; with no overland sheet open, the hint says so.
+- (wn-14) {live} With real clicks: the country shows for a house and not for a castle or a keep; picked, it is on the scene's brief; with a spot to click it is greyed and says why.
 
 ## Traps
 - DialogV2 takes a textarea's `placeholder` and `maxlength` out of its content, and may call `render` twice: `wire` puts them back and runs once.
@@ -50,4 +53,4 @@ The build window: what it asks for each kind of building, how it says it, what i
 - A number field says `change` only when it is left: the layout number is read on `input` too. The page test pressed Tab after typing, as a person might not, and so passed.
 
 ## Open items
-- **From 0.13.0's live look at what stands round a build** (worst first, none changed yet): in the hourly limit's question Enter presses "Allow 30 more this hour", which can spend: Wait should be the default. The blue notices stack up to five deep over the progress card and repeat what it says. The click-the-spot step is one notice that fades: it wants a line that stays until the click. The questions' titles say "Angel's Map Generator", the build window "Map Generator".
+- The hourly question's default, the stacked notices, the click-the-spot line and the questions' titles (0.13.0's live look) were mended in 0.14.0: paint.md, progress.md, spot.md.

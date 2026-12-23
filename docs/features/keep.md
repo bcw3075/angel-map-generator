@@ -24,6 +24,7 @@ Keeps: a lone stone tower in its small walled yard, its own kind of place beside
 - **Sight between the levels** (writer.mjs, castle.mjs `cullingFloors`): as a castle's, each level sees those below it, and every room, lean-to and gate passage is hidden from above by a culling floor, so from the walk the yard's tokens show and the rooms' don't.
 - **The words**: `keepWallWords` (place.mjs) for the walls and `keepYardWords` (frame.mjs) for the yard. A window through the thick wall is two openings and is said once. The pit's hatch is in the vault overhead, so its floor's painter is not told of it; the ladder up to it is told and shown. A roof's covering comes from its label (roofsheet.mjs `coveringOf`).
 - 0.12.0 (surroundings.md): the tower, its lean-tos and its rooms carry class, cover and span; what is built in the wall's thickness is `inWall` (`IN_WALL`), the halls span 8, the vaults say so.
+- 0.14.0: a window seat's label says the same as its window's glazing (small leaded panes, or tall and glazed for a grand one). A keep's stone and roofs are its own; the country changes neither.
 
 ## How it works: the great tower (greattower.mjs)
 `keepShell` hands a medium brief to `greatTowerShell`; the yard, the walls, the paths, the dressing and the ruin are the tower house's own code. Every number in a plan is a square in the tower's own frame.

@@ -5,7 +5,7 @@ functions: []
 dependsOn: [brief, furnish, fight]
 since: 0.12.0
 ---
-What a place stands in and who lives there: five facts on the brief, the tables that answer to them, the class, cover and span every room carries, the critic's real-places checks (C41 to C54), and the fight guard that keeps a truer place from becoming a worse one to fight in.
+What a place stands in and who lives there: five facts on the brief, the tables that answer to them, what it is built of there and what is in its windows, the class, cover and span every room carries, the critic's real-places checks (C41 to C54), and the fight guard that keeps a truer place from becoming a worse one to fight in.
 
 ## Decisions
 - **The builder is told where a place stands** (the owner's answers of 2026-12-22, one for each rule of what real and typical-fantasy places are like): materials by what is common in the area, plain shutters for the poor, floors by the family and the farm, an inn only on a busy road in a village, a shrine and not a temple there, cells only where many arrests pass through, barns by what a farm does. 0.12.0 gives the builder the facts and the checks; it changes nothing that is built. Each later release builds one family of answers and turns its checks from counted warnings into fails.
@@ -16,6 +16,11 @@ What a place stands in and who lives there: five facts on the brief, the tables 
 - **A small temple reads the chapel's row** (the builder's): its own words call it a wayside chapel. In a village it is told as unusual, since the brief can't say yet that it serves a garrison, an estate or a burial ground.
 - **A rule may wait** (the design's "waits for RP-n"): a check is written now and fails for a class only once the release that mends it is out; until then its hits are warnings under a count of their own, which may not rise. Test sr-9 fails if a wait outlives its release.
 - **A fact not there yet is counted apart** ("no fact"), so a check that can't look never reads as a pass.
+- **0.14.0: a place is built of what is common where it stands** (the owner, 2026-12-22, 10:43 AM: "I would honestly use whatever materials is most common in the area"): `MATERIALS`, one wall and one roof for each country and means. The pairings are the builder's: reed and straw where they grow, logs, boards and shingles in a forest, stone and slate near rock, mud brick where nothing else is at hand.
+- **0.14.0: plain board shutters for the poor, small leaded panes for those with money, glass for the rich** (the owner, the same day: "absolutely plain shutters"): `GLAZING`, by class and means, not by a kind's name.
+- **0.14.0: strong and holy places keep stone walls, a holy one takes the rich household's roof, and no fire that works all day burns under thatch** (shingles there). A room with such a fire has shutters whatever the means: it wants the air more than the light (the builder's).
+- **0.14.0: dry country is thin.** One photograph of an earth roof and no measured plan stand behind it, so it is offered in the window and never read from a spot. Its ground is bare and pale (`DRY_GROUND`), not grass.
+- **0.14.0: the country never changes a wall, a door, a window's place or a piece**: only words, covers, glazing and (dry) the ground.
 
 ## How it works
 - **The brief's five facts** (`surroundingsOf`, called by `normalBrief`): `country` (farmland, forest, stony, wet, dry), `settlement` (alone, village, smalltown, largetown, city; by kind when not said, `HOME`; a grand house is a town house), `road`, `household` (small, large; large when the place is), and on a farm `grows` (mixed, grain, stock, hay).
@@ -29,6 +34,10 @@ What a place stands in and who lives there: five facts on the brief, the tables 
   - `seeAll` the share of rooms of 36 clear squares or more where one square sees every other; `longLine` the middle place's longest run of clear squares in the eight directions from a square beside a wall; `foothold` the share of ways in from outside with standard cover within 5 moves inside, off the doorway's own squares.
   - A number that worsens for any kind and size fails unless the change record has a line `- fight-guard: <the number's name>, why`.
 - **`tools/review/geometry.mjs`** keeps 0.11.1's walls, openings and pieces' places and every room's floor area, for the releases that promise to move none or to make none smaller.
+- **0.14.0, what it is built of:** `materialsOf({ country, means }, { cls, hotWork })` gives `{ walls, roof }`; `WALLS` holds the walls' words and `WALLS_ABOVE` the ones for an upper floor, where the stonework at a wall's foot is out of sight. `stampRoofs` (called by `stampFacts`) writes `materials` and `roofRecords` ([{ box, form, cover, stacks }], one a range, a workshop's lean-to its own) on each building of a site, or on the place when it is one building, whether or not a picture shows the roof; every roof a floor shows gets the same `cover`. A castle's and a keep's keep the roofs and the stone their own builders gave them. An earth roof is `flat`.
+- **0.14.0, what is in a window:** `glazingOf(cls, means, room)` gives "shutters", "small" or "glass", written on every window opening as `glazing` (a slit is "slit", a window no room is behind follows the one beside it). A strong place's best rooms are its halls, chambers and the window seats off them.
+- **0.14.0, the country from a spot:** `countryOfLand(land)` reads Survey Sheet's terrain grid: the commonest country, not the commonest terrain, so woods and old woods count together; water is left aside.
+- **An old stored place** has none of these fields and is painted as it was: shingles, glass and the old wall words (0.14.0's rule for every new word).
 
 ## Checks
 - (sr-1) {unit} A brief that says nothing gets each fact's default by kind; one it says is kept; an unknown value falls back; only a farm grows anything.
@@ -54,6 +63,13 @@ What a place stands in and who lives there: five facts on the brief, the tables 
 - (sr-21) {unit} The dialog's two choices reach the scene's brief, and an unusual pick is built as asked.
 - (sr-22) {live} As Angel in PF2 Test, the real dialog: "Settlement" and "On a busy through road" stand in the form; the line shows for an inn in a village, goes when the road is ticked, changes with the kind, shows for a medium castle once a settlement is picked (since 0.12.1) and not for one in a city; Build builds the pick.
 - (sr-23) {live} As Angel, "Fill the form from my words" sets the settlement and the road from the words and the line follows.
+- (sr-24) {unit} Every country and means names walls and a roof the painter has words for and the photograph draws; strong and holy keep stone; no thatch over a working fire; every class says what is in its windows.
+- (sr-25) {unit} The country is what most of the land is, the woods counted together, water aside; dry country never comes from a spot.
+- (sr-26) {unit} Roof records: one a range on every part above ground, a lean-to its own, an earth roof flat, the roofs a floor shows say the same cover, a stack stands on its roof.
+- (sr-27) {unit} A working fire has shutters; a splayed recess is no window seat; upper floors never speak of stonework at the walls' foot; dry country has its own ground in words and drawing.
+- (sr-28) {unit} Years with nobody there show on roofs and windows in words; a watermill's race is said from its upper floors and stands in a frame that shows it.
+- (sr-29) {unit} Overlapping lights in one room are weaker, one alone keeps its strength; the fight read counts each window once and none in a ruin.
+- (sr-30) {live} One building on a Survey Sheet spot in wooded country and one in open country: each scene's brief has the land's own country, and its walls' words, roof and windows are that country's.
 
 ## Traps
 - A chimney breast stands on the wall's outer face, beside its hearth: the stack over a fire is looked for over the breast too, not only over the hearth's own squares.
@@ -64,3 +80,6 @@ What a place stands in and who lives there: five facts on the brief, the tables 
 ## Open items
 - C52 finds nothing in the sweep, though the architecture review saw paths that stop in the grass in two paintings: in the model every one of them reaches the map's edge or a door. RP-3 looks at the photographs.
 - Every number in `householdOf` and the farm table but the threshing barn is the builder's own, unmeasured.
+- 0.14.0: a dry yard keeps its flower bed and green shrubs, which bare ground wouldn't: for the release that lays yards again.
+- 0.14.0: the walls are the same pale grey in every photograph; only the words say log, frame or fieldstone. A wall is a thin band seen from straight above, so a texture there would be a mark a painter guesses at.
+- 0.14.0: reed, sod and a flat earth roof have no map maker's drawing behind them: photographs only.

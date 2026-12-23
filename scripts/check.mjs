@@ -212,7 +212,7 @@ function lookInventory(place, floor, pad) {
   const at = p => `${Math.round(100 * (pad.ox + p.x + p.w / 2) / pad.cols)}% across and ${Math.round(100 * (pad.oy + p.y + p.h / 2) / pad.rows)}% down`;
   const out = floor.pieces.filter(p => !p.on && !p.part && !roomAt(floor, p.x + p.w / 2, p.y + p.h / 2)).map(p => `${p.label} at about ${at(p)}`);
   const under = floor.outside === "rock" || floor.outside === "earth";
-  return [...lines, under ? `- Outside the walls: ${groundAt(place, floor)}, with nothing in it: no passage, steps or room.` : `- Outside on the grass: ${out.length ? out.join("; ") + (floor.outside === "below" ? raceBelow(place) : "") : `nothing but the paths${floor.outside === "below" ? raceBelow(place) : ""}`}.`];
+  return [...lines, under ? `- Outside the walls: ${groundAt(place, floor)}, with nothing in it: no passage, steps or room.` : `- Outside on the ${place.yard?.ground === "dry" ? "bare earth" : "grass"}: ${out.length ? out.join("; ") + (floor.outside === "below" ? raceBelow(place) : "") : `nothing but the paths${floor.outside === "below" ? raceBelow(place) : ""}`}.`];
 }
 
 /** The look's chimney count: how many stone stacks the render has, and that any other is added furniture. */

@@ -35,6 +35,7 @@ The module itself: its setting, its hooks, the left-bar button and the API other
 - 0.4.1: `api.paint.stairs(scene, flightId)` and `api.paint.placeStairs(scene)` (stairs.md); unit tests st-1 and st-2.
 - 0.5.2: the dialog's "Where it stands" (shown only with Survey Sheet 0.15.0 or later) and the steps after it are spot.md's.
 - 0.12.0: the dialog's settlement, "On a busy through road" and the live line under them (surroundings.md).
+- 0.14.0: `country` is on the form's values, the API's brief and the remembered picks. The cost of a run is said on its card, not in a notice.
 
 ## How it works, 0.4.0
 - The dialog has "Upper floors" (none, one, two) and "A cellar", kept with the last brief; the painting's price is a floor's, each floor in turn; the notice after a build counts floors and flights of stairs; the prompt-length warning looks at every floor.

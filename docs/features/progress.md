@@ -23,6 +23,8 @@ The progress panel: a card at the top of each GM page for every map being built,
 - GM pages only, every GM page alike (the flag is the source). Close buttons are per page.
 - 0.4.1: a stairs ask shows "Google is painting the stairs close up" while it waits, "Laying the painted stairs on both floors" while the GM's page puts it back, and "The stairs are painted on both floors" when done.
 - Castles part 3: a done frame whose painting was laid on matching towers too adds "Laid on N matching tower(s) too, at no cost." (`doneWords`, from the check's `copies`).
+- 0.14.0: `stepNote(scene, words)`: while a card is up for the scene, a step's words go to the console only (they stacked five deep over the card); with none up they are a notice as before. What the run will cost is on the building card.
+- 0.14.0: `waitFor(name, text)`: a card with a gold edge that stays until what it asks for is done, and gives back the call that ends it. The spot pick uses it (spot.md).
 
 ## How it works, castles part 3, run 2
 - While the roof sheet is painted the card says "Google is painting the roof sheet: one plain shingled roof, from which every roof of the castle is laid at no cost"; the done words add "N roofs laid from the roof sheet at no cost." The tally adds the sheet asks and the roofs laid (store.md).
@@ -35,6 +37,7 @@ The progress panel: a card at the top of each GM page for every map being built,
 - (pg-2) {live} A build with Paint ticked from the real button: the panel shows the build, then the painting with its bar and time, then the check (and the repaint and its check when the check asks for one), then the finished words for about 20 seconds, then goes. Looked at on the GM's page, the panel not covering the notices or the scene controls.
 - (pg-3) {live} A failure stays on the panel with its reason until its × is pressed.
 - (pg-4) {live} A page reloaded while a painting is under way shows it again on load.
+- (pg-5) {live} A build in practice shows its steps on the card and no blue notice repeats them; a warning still shows as one.
 
 ## Traps
 - The "bar at the top" in Rhea's note was Foundry's scene-loading notice ("Loading <scene> 100%") when the build views the new scene, and the module's notices fade the same way: neither says the painting is still going, hence the panel.

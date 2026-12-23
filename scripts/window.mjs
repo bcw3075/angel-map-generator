@@ -282,6 +282,6 @@ function wire(app, w, { fixed, sheet }) {
 /** What a reading filled in, as the form now shows it, with what it couldn't read and what the words asked that the form can't do. */
 export function filledWords(r, v) {
   const R = r.values, K = KINDS[v.kind], own = K?.castle || K?.keep, parts = [short(K?.label ?? ""), SIZES[v.size], MEANS[v.means]?.label, condWords(CONDITIONS[v.condition]), R.entrance ? ENTRANCES[R.entrance] : "", R.power ? `${R.power} power` : "", R.gate ? `the gate: ${GATES[R.gate].toLowerCase()}` : "",
-    R.settlement ? SETTLEMENTS[R.settlement].toLowerCase() : "", R.road ? "on a busy through road" : "", R.country && !own && v.stand === "none" ? COUNTRIES[R.country].replace(/ \(.*\)$/, "").toLowerCase() : "", own ? "its own floors" : ["no upper floor", "one upper floor", "two upper floors"][v.upper], own ? "" : v.cellar ? "a cellar" : "no cellar"].filter(Boolean);
+    R.settlement ? SETTLEMENTS[R.settlement].toLowerCase() : "", R.road ? "on a busy through road" : "", R.country && !own && !(K?.crypt && v.entrance === "none") && v.stand === "none" ? COUNTRIES[R.country].replace(/ \(.*\)$/, "").toLowerCase() : "", own ? "its own floors" : ["no upper floor", "one upper floor", "two upper floors"][v.upper], own ? "" : v.cellar ? "a cellar" : "no cellar"].filter(Boolean);
   return [`Filled in: ${parts.join(", ")}.`, r.unread.length ? `Not read, so left as it was: ${r.unread.map(f => FIELDS[f] ?? `the ${f}`).join(", ")}.` : "", r.notes ?? ""].filter(Boolean).join(" ");
 }

@@ -21,6 +21,8 @@ Furniture in a fight: tall pieces block movement and sight, low pieces are diffi
 - **Castles part 2, slice B:** the bigger castle's new kinds: a garderobe, a bakehouse oven, a pell and an archery butt block; a hall's table bench, the keep's well and a dog pen slow.
 - **Castles part 2, slice C** (castle.md): a portcullis winch and a cauldron slow; `wallsInAFight(floor)` (exported, spread into `fightSummary`) names the gate (its two leaves once, with state and numbers), each portcullis (open or down, locked when barred, Hardness and HP, the DC to lift it and to climb it), the murder holes, and every arrow slit of a tower or gatehouse as greater cover (unverified: this module's reading).
 - **A keep** (0.10.0): a pallet slows like a bed; a slit through a wall a square thick is one slit (its inner opening isn't counted).
+- **0.14.0: what is in a window is said, not decided** (this module's own reading of the rules, unverified against their text): shutters with no pane let an arrow or a spell pass when they stand open; small panes and glass stop both, and sight passes. Whether a shutter stands open is the GM's to say. The Foundry walls a window writes are the same for every kind.
+
 ## How it works
 - `ROLES` gives each catalogue kind "block", "slow" or nothing (a kind it doesn't name blocks when the catalogue calls it tall); `fightOf(piece)` its part: `role`, `moves` (does it stop movement), `sight` ("limited", "normal" or none), `cover` ("standard", "lesser" or none) and `shape` (the footprint, or a tree's trunk at its crown's centre; `round` for barrels, stumps, shrubs, trunks).
 - `ring(shape)` is four wall runs round a rectangle or eight round a round piece. `furnitureWalls(floor, at)` writes them: a block's ring stops movement (unless thin) with limited sight and light; a low piece's ring blocks nothing at all. Every ring that gives cover carries PF2e Visioner's wall flag `coverOverride` (Visioner applies a wall's override whenever the line between the two creatures' centres crosses it, whether or not the wall blocks anything: read in its cover detector's wall-override check, 8.15.7). Flagged `part: "furniture"`, `piece` and `role`.
@@ -39,6 +41,9 @@ The five kinds' pieces: a bar, bunks, the millstones and hopper, a race, a font,
 ## How it works, 0.11.1
 - 0.11.1: a brazier, an urn, a basket and the stump of a fallen stair are low pieces: difficult ground that gives cover (MG-26).
 - 0.11.1: a furniture wall lying exactly on a square's middle line is written a twentieth of a square inside the piece (`offCentre`), so a token in that square is never shut in by walls that touch its centre.
+
+## How it works, 0.14.0
+- `fightSummary` gives `windows`: for each kind of glazing on the floor, how many windows and the words (`WINDOWS`). A window through a thick wall counts once (its inner opening is left out), a slit is told with the slits, a ruin has none.
 
 ## Checks
 - (bc-8) {unit} Every piece laid is a kind the catalogue holds, with a drawing of its own, and every standing one has its part in a fight.

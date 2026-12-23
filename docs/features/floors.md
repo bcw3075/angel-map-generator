@@ -41,6 +41,7 @@ Floors: a cellar and up to two upper floors for a building from a brief, joined 
 - place.mjs `problems` enters a cellar or upper floor from its stair squares (not from outside) and checks each flight lines up with `place.stairs`; the furnishing's `reachable` starts at the stairs too, and walks over them.
 - Unit test fl-1 runs every kind, size and means with layout numbers 1 to 4 and four floor choices (432 briefs); the record notes how many are refused.
 - 0.4.1: the painted stairs are made to line up and match by a close-up pass after the floors are painted (stairs.md).
+- 0.14.0: the lean-to that reaches over the room beside a smithy is "the one roof over the smithy and the room beside it": two roofs named had been painted as two.
 
 ## How it works, 0.8.0
 `flight`, `boxOf` and `stairPieces` are exported for site.mjs, which uses them for the barn's hayloft stair.
