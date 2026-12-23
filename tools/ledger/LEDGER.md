@@ -2,7 +2,7 @@
 
 Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow is in README.md.
 
-744 findings, 62 rules (37 checked by the critic, 13 by a unit test, 12 by eye), 0 exceptions.
+756 findings, 62 rules (37 checked by the critic, 13 by a unit test, 12 by eye), 0 exceptions.
 
 ## Kinds of mistake
 
@@ -15,10 +15,10 @@ Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow
 | K5 | 90 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
 | K6 | 13 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
 | K7 | 69 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
-| K8 | 135 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
+| K8 | 138 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
 | K9 | 30 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
-| K10 | 198 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
-| K11 | 42 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
+| K10 | 206 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
+| K11 | 43 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
 | K12 | 31 | A real place: its spans, ranges, walls, fires, beds, farm buildings, water and paths are what such a building has where it stands, for who lives there; planned from the facts (class, cover, span, settlement, household), never patched after. |
 
 ## Rules
@@ -352,3 +352,9 @@ Per case its latest line and the one before it, so a change shows (tools/ledger/
 - R80-5 (K8, deferred): A tower house's caphouse is not told as cover on its roof, and a great castle's keep roof is named only 'the open roof'.
 - R81-6 (K8, deferred): A sealed chamber's door is a plain door; a great tower's ground level is headed the basement.
 - R82-4 (K8, deferred): Touching holes of different sorts (a doorway beside a breach) are told apart.
+- R84-4 (K10, deferred): The gatehouse's two back doors were painted as steps and a porch about a square beyond the wall; the photograph shows only a dark passage there.
+- R84-5 (K10, deferred): The four wall towers share one painting, mirrored and turned, so three of them are lit from another side than the yard.
+- R84-6 (K10, deferred): The hall was painted with a second stack on its north side, against the curtain.
+- R84-7 (K10, deferred): The crate on a tower's top carries garbled lettering.
+- R84-8 (K11, deferred): A timber post stands against the end of the bunk room's table.
+- R84-9 (K10, deferred): Pale curved trails of dust sweep the kitchen floor, with no cause beyond the door.

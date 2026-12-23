@@ -73,11 +73,11 @@ export const KINDS = {
   pew:       { hazard: "none", handy: "none", tall: false, job: "rest", use: "front", clear: 1, shape: "pew", plural: "pews" },
   ossuary:   { hazard: "none", handy: "none", tall: true, job: "store",  use: "front", clear: 1, shape: "ossuary", surface: true },
   circle:    { hazard: "none", handy: "none", tall: false, job: "work", flat: true, shape: "circle" },
-  /* 0.8.0, a farm (site.mjs, furnish.mjs): a stall's low plank sides and manger; hay piled high (blocks) and bales (low); the yard's well,
+  /* 0.8.0, a farm (site.mjs, furnish.mjs): a stall's low plank sides and manger; hay piled high (blocks) and sheaves (low); the yard's well,
      cart, haystack and muck heap */
   stall:     { hazard: "none", handy: "none", tall: false, job: "work", use: "front", clear: 1, shape: "stall",    plural: "stalls" },
   hay:       { hazard: "none", handy: "none", tall: true, job: "store", hay: true,  shape: "hay",      plural: "stacks of hay" },
-  bales:     { hazard: "none", handy: "none", tall: false, job: "store", hay: true, shape: "bales",    plural: "rows of hay bales" },
+  bales:     { hazard: "none", handy: "none", tall: false, job: "store", hay: true, shape: "bales",    plural: "rows of hay sheaves" },
   plough:    { hazard: "none", handy: "none", tall: false, job: "work", shape: "plough",   plural: "ploughs" },
   barrow:    { hazard: "none", handy: "none", tall: false, job: "work", shape: "barrow",   plural: "wheelbarrows" },
   bin:       { hazard: "none", handy: "none", tall: false, job: "store", use: "front", clear: 1, shape: "bin", plural: "grain bins" },

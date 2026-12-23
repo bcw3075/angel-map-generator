@@ -370,7 +370,7 @@ export const PURPOSES = {
       { id: "stall-2", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-1", 0.1] }, means: ["comfortable", "grand"] },
       { id: "stall-2", kind: "stall", label: "a cow stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-1", 0.1] }, means: ["humble"] },
       /* Fable review 6 (a small barn's cow stalls took every wall: no hay, no harness, no plough): those first, then the cows */
-      { id: "barn-hay", kind: "hay", label: "a stack of hay bales piled high", at: "corner", w: 2, h: 1.6, z: 7, color: "#c8a85a", want: { far: ["stall-1", 1], window: "away" }, maxArea: 70 },
+      { id: "barn-hay", kind: "hay", label: "a stack of hay sheaves piled high", at: "corner", w: 2, h: 1.6, z: 7, color: "#c8a85a", want: { far: ["stall-1", 1], window: "away" }, maxArea: 70 },
       { id: "tack", kind: "rack", label: "a rack of harness, halters and tack", at: "wall", w: 1.6, h: 0.4, z: 5.5, color: "#5b4129", want: { near: ["stall-2", 3], window: "away" }, optional: true, maxArea: 70 },
       { id: "plough", kind: "plough", label: "a wooden plough with an iron share", at: "free", w: 2.2, h: 0.9, z: 2.5, color: "#6a4a2c", want: { far: ["stall-1", 2] }, minArea: 56, optional: true, maxArea: 70 },
       { id: "stall-3", kind: "stall", label: "a cow stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-2", 0.1], far: ["stall-1", 1] }, optional: true },
@@ -383,7 +383,7 @@ export const PURPOSES = {
       { id: "stall-8", kind: "stall", label: "a cow stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-7", 0.1] }, optional: true, minArea: 100 }
     ],
     storage: [
-      { id: "barn-hay", kind: "hay", label: "a stack of hay bales piled high", at: "corner", w: 2, h: 1.6, z: 7, color: "#c8a85a", want: { far: ["stall-1", 1], window: "away" }, minArea: 71 },
+      { id: "barn-hay", kind: "hay", label: "a stack of hay sheaves piled high", at: "corner", w: 2, h: 1.6, z: 7, color: "#c8a85a", want: { far: ["stall-1", 1], window: "away" }, minArea: 71 },
       { id: "tack", kind: "rack", label: "a rack of harness, halters and tack", at: "wall", w: 1.6, h: 0.4, z: 5.5, color: "#5b4129", want: { near: ["stall-2", 3], window: "away" }, optional: true, minArea: 71 },
       { id: "feed-bin", kind: "bin", label: "a feed bin of oats", at: "wall", w: 1.4, h: 0.8, z: 3, color: "#7a5a3a", want: { near: ["stall-1", 2] } },
     ],
@@ -394,7 +394,7 @@ export const PURPOSES = {
       { id: "grain-sacks", kind: "sack", label: "sacks of grain", at: "wall", w: 1.0, h: 0.8, z: 2, color: "#b09a70", want: { near: ["feed-bin", 2], door: "away" }, minArea: 70 }
     ],
     fill: [
-      { kind: "bales", label: "a few hay bales", w: 1.2, h: 0.8, z: 3, color: "#c8a85a" },
+      { kind: "bales", label: "a few hay sheaves", w: 1.2, h: 0.8, z: 3, color: "#c8a85a" },
       { kind: "barrel", label: "a water barrel", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" },
       { kind: "rack", label: "a rack of pitchforks, rakes and scythes", w: 1.6, h: 0.4, z: 5.5, color: "#5b4129", at: "wall" },
       { kind: "bucket", label: "a milking pail and stool", w: 0.6, h: 0.6, z: 2.5, color: "#7a6a50" },
@@ -409,11 +409,11 @@ export const PURPOSES = {
       { id: "loft-hay-2", kind: "hay", label: "loose hay piled high", at: "wall", w: 3, h: 2, z: 7, color: "#c8a85a", want: { far: ["loft-hay-1", 2], window: "away" }, optional: true }
     ],
     storage: [
-      { id: "loft-bales", kind: "bales", label: "a row of hay bales", at: "wall", w: 2.4, h: 0.9, z: 3, color: "#c8a85a", want: { far: ["loft-hay-1", 1] } },
+      { id: "loft-bales", kind: "bales", label: "a row of hay sheaves", at: "wall", w: 2.4, h: 0.9, z: 3, color: "#c8a85a", want: { far: ["loft-hay-1", 1] } },
       { id: "loft-sacks", kind: "sack", label: "sacks of seed grain", at: "corner", w: 1.0, h: 0.8, z: 2, color: "#b09a70" }
     ],
     fill: [
-      { kind: "bales", label: "a few hay bales", w: 1.2, h: 0.8, z: 3, color: "#c8a85a" },
+      { kind: "bales", label: "a few hay sheaves", w: 1.2, h: 0.8, z: 3, color: "#c8a85a" },
       { kind: "sack", label: "sacks of seed grain", w: 1.0, h: 0.8, z: 2, color: "#b09a70" },
       { kind: "crate", label: "a crate of old harness", w: 0.8, h: 0.8, z: 2, color: "#8a6a44", once: true },
       { kind: "sack", label: "a heap of loose straw", w: 1.2, h: 1.0, z: 1.5, color: "#c8b070" },
@@ -473,7 +473,7 @@ export const PURPOSES = {
       { kind: "crate", label: "a crate of horseshoes and nails", w: 0.8, h: 0.8, z: 2, color: "#8a6a44" },
       { kind: "sack", label: "sacks of oats", w: 1.0, h: 0.8, z: 2, color: "#b09a70" },
       { kind: "chest", label: "a chest of horse blankets", w: 1.0, h: 0.6, z: 2, color: "#5e3e22", at: "wall" },
-      { kind: "bales", label: "a few hay bales", w: 1.2, h: 0.8, z: 3, color: "#c8a85a" },
+      { kind: "bales", label: "a few hay sheaves", w: 1.2, h: 0.8, z: 3, color: "#c8a85a" },
       { kind: "bucket", label: "a water bucket", w: 0.6, h: 0.6, z: 2, color: "#7a6a50" },
       { kind: "barrel", label: "a water barrel", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" }
     ]
@@ -509,7 +509,7 @@ export const PURPOSES = {
       { kind: "crate", label: "a crate of horseshoes and nails", w: 0.8, h: 0.8, z: 2, color: "#8a6a44" },
       { kind: "sack", label: "sacks of oats", w: 1.0, h: 0.8, z: 2, color: "#b09a70" },
       { kind: "chest", label: "a chest of horse blankets", w: 1.0, h: 0.6, z: 2, color: "#5e3e22", at: "wall" },
-      { kind: "bales", label: "a few hay bales", w: 1.2, h: 0.8, z: 3, color: "#c8a85a" },
+      { kind: "bales", label: "a few hay sheaves", w: 1.2, h: 0.8, z: 3, color: "#c8a85a" },
       { kind: "bucket", label: "a water bucket", w: 0.6, h: 0.6, z: 2, color: "#7a6a50" },
       { kind: "barrel", label: "a water barrel", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" }
     ]

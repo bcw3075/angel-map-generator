@@ -3207,6 +3207,7 @@ t("cs-35 (castles part 3) the towers of a set are exact images of their master o
   const cutSeg = (R, w) => { const h = w.a[1] === w.b[1], l = h ? w.a[1] : w.a[0], t0 = Math.min(h ? w.a[0] : w.a[1], h ? w.b[0] : w.b[1]), t1 = Math.max(h ? w.a[0] : w.a[1], h ? w.b[0] : w.b[1]);
     if (h ? l < R.y || l > R.y + R.h : l < R.x || l > R.x + R.w) return null; const a = Math.max(t0, h ? R.x : R.y), b = Math.min(t1, h ? R.x + R.w : R.y + R.h); if (!(b > a)) return null;
     return h ? { ...w, a: [a, l], b: [b, l] } : { ...w, a: [l, a], b: [l, b] }; };
+  const flush = (c, t) => !c || (c.a[0] === c.b[0] ? (c.a[0] === t.x || c.a[0] === t.x + t.w) && c.a[1] >= t.y && c.b[1] <= t.y + t.h : (c.a[1] === t.y || c.a[1] === t.y + t.h) && c.a[0] >= t.x && c.b[0] <= t.x + t.w);
   let copies = 0, items = 0;
   for (const { tag, p } of BIGS()) {
     const T = new Map(p.castle.towers.map(t => [t.id, t])), ctr = t => [t.x + t.w / 2, t.y + t.h / 2];
@@ -3235,7 +3236,10 @@ t("cs-35 (castles part 3) the towers of a set are exact images of their master o
             ...(f.lights ?? []).filter(l => own(l) || brz(l)).filter(l => inLaid(laid, l)).map(l => ({ light: { ...tf(l), at: k([l.x, l.y]).map(v => +v.toFixed(3)) } })),
             ...(p.stairs ?? []).filter(s => s.bld === t.id && f.id === s.lower).map(s => ({ stair: { ...tf(s), ...rect(s) } }))];
           /* nothing else reaches the laid squares: they show the master's painting */
-          const foreign = [...f.rooms.filter(r => !own(r) && !wallRoom(r)), ...f.walls.filter(w => !own(w) && !wallSeg(w)), ...f.openings.filter(o => !own(o)), ...f.pieces.filter(q => !own(q) && !brz(q)), ...(p.yard?.paths ?? []).map(q => ({ ...q, path: true }))].filter(x => inLaid(laid, x));
+          const foreign = [...f.rooms.filter(r => !own(r) && !wallRoom(r)), ...f.walls.filter(w => !own(w) && !wallSeg(w)), ...f.openings.filter(o => !own(o)), ...f.pieces.filter(q => !own(q) && !brz(q)), ...(p.yard?.paths ?? []).map(q => ({ ...q, path: true }))]
+            /* (a wall that meets a laid square at one point covers nothing; and a neighbour built flush against the tower has its wall on the tower's own outer line: the tower's stone is laid up to that line and
+               covers nothing of it; the same wall a hair further in, or beside any laid square outside the tower's box, counts) */
+            .filter(x => x.a ? laid.some(L => segIn(x, L) && !flush(cutSeg(L, x), t)) : inLaid(laid, x));
           assert.deepEqual(foreign.map(x => x.id ?? x.label ?? (x.path ? "a path" : JSON.stringify(x))), [], `${tag} ${f.id}: ${t.id}'s laid squares hold nothing but the tower's and the wall's`);
           return out.map(x => JSON.stringify(x)).sort();
         };
@@ -3764,6 +3768,18 @@ t("cs-51 (castles part 4, slice H, ledger L37-1) R-inner-gate-tower: in the 72 g
   const p = BIGS().find(c => c.tag === "large comfortable kept 1").p, bad = { ...p, floors: p.floors.map(f => f.id === "upper" ? { ...f, rooms: f.rooms.filter(r => r.bld !== "gatehouse-inner") } : f) };
   assert.ok(innerGateTower(bad).length === 1 && /no room/.test(innerGateTower(bad)[0].said), "a gate tower with no first storey fails");
   const bare = { ...p, buildings: p.buildings.filter(b => b.id !== "gatehouse-inner") }; assert.ok(/under no building/.test(innerGateTower(bare)[0]?.said ?? ""), "a bare arch fails at comfortable");
+});
+t("fr-9 (the first painted keep castle) no building's painting is laid over another building's squares, no frame's photograph holds another building's stack, and a wall tower's own stone is always laid", () => {
+  for (const [size, seed] of [["small", 1], ["medium", 1], ["medium", 3], ["medium", 5], ["large", 1]]) {
+    const p = placeFromBrief({ kind: "castle", size, means: "comfortable", condition: "kept", seed }), f = p.floors.find(x => x.id === "ground") ?? p.floors[0], Rs = framesOf(p, f).filter(R => !R.roof || R.flat), Ls = Rs.map(R => layOf(p, f, R));
+    for (const R of Rs) assert.deepEqual(framed(p, f, R).floor.pieces.filter(q => q.kind === "chimney" && q.bld != null && q.bld !== R.bld && !R.copies?.some(c => c.bld === q.bld)).map(q => q.id), [], `${size} ${seed}: ${R.bld}'s photograph holds a neighbour's stack`);
+    for (const b of p.buildings) { const i = Rs.findIndex(R => R.bld === b.id || R.copies?.some(c => c.bld === b.id)); if (i < 0) continue;
+      let over = 0; for (const r of f.rooms.filter(q => q.bld === b.id)) for (let y = r.y + 0.125; y < r.y + r.h; y += 0.25) for (let x = r.x + 0.125; x < r.x + r.w; x += 0.25)
+        if (Ls.some((L, k) => k > i && Math.max(...L.map(l => layAlpha(l, x, y))) > 0.2)) over++;
+      assert.ok(over / 16 <= 0.25, `${size} ${seed}: ${over / 16} squares of the ${b.id} under a later painting`); }
+    for (const R of Rs.filter(Q => Q.set)) for (const Q of [R, ...R.copies]) { const t = p.castle.towers.find(q => q.id === Q.bld);
+      for (const x of [t.x + 0.6, t.x + t.w - 0.6]) for (const y of [t.y + 0.6, t.y + t.h - 0.6]) assert.ok(Q.laid.some(r => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h), `${size} ${seed}: a corner of ${Q.bld} isn't laid`); }
+  }
 });
 t("fr-6 (castles part 3, run 3, ledger L28-2) the join's lay, read by the one-owner rule from the join's own numbers: the sharp rectangle LAY_IN inside each blended side (outside on the map's edge), half on the sharp edge, solid SOLID_IN in, clear at the frame's edge and nothing past it; a castle building's line a blur inside the curtain's face; a cut leaves its piece clear; the first paid fort (humble, kept, layout 1): the trough the stable's and solid, the privy clear of every frame; a piece set across two frames goes to the ground, is left out of both frames' views and cut out of each lay that reaches it", () => {
   const P = { cols: 40, rows: 30 }, R = { x: 10, y: 5, w: 12, h: 10, m: 2 }, sh = laySharp(P, R);

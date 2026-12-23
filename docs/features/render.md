@@ -59,7 +59,7 @@ Rock outside a crypt is a bedrock texture with no paths. A ruin's standing walls
 
 ## How it works, 0.10.0
 - **Coverings** (`coverTex`): a pitched roof is drawn as shingles, slate, stone slabs or thatch by its label (roofsheet.mjs `coveringOf`), each slope one even tone with no ramp from eave to ridge. Low rails and lean-tos cast a soft shade under their eaves.
-- **Pieces drawn as what they are**: a domed bread oven with its mouth and hearthstone, a copper pan in a square brick furnace, straw pallets with a blanket, loose hay (square bales only where the label says "bale"), flat chest lids with straps and a hasp, firewood, coal, an anvil, urns, a muck heap, a kale yard, rope tethers.
+- **Pieces drawn as what they are**: a domed bread oven with its mouth and hearthstone, a copper pan in a square brick furnace, straw pallets with a blanket, loose hay (tied sheaves only where the label says "sheaves" or "bale"), flat chest lids with straps and a hasp, firewood, coal, an anvil, urns, a muck heap, a kale yard, rope tethers.
 - **A portcullis's and a yett's slot** lie above the floor's own finish; they were laid under it and never seen, castles' too.
 - What is drawn only for a keep (solid masonry, `pathSheet`, `solidRun`, the yard below) is in keep.md.
 

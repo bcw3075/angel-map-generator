@@ -588,6 +588,11 @@ export function drawTop(p, g, W, H, n, extra = {}) {
     case "barrel": case "stump": case "bucket": case "stool": {
       g.clearRect(0, 0, W, H); disc(W / 2, H / 2, W / 2, dark); disc(W / 2, H / 2, W / 2 - n * 0.06, col);
       if (k.shape === "barrel") { g.strokeStyle = "#2d2a26"; g.lineWidth = n * 0.035; g.beginPath(); g.arc(W / 2, H / 2, W / 2 - n * 0.1, 0, Math.PI * 2); g.stroke(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; line(W / 2, H / 2, W / 2 + Math.cos(a) * W * 0.4, H / 2 + Math.sin(a) * W * 0.4, dark, 1); } }
+      if (p.kind === "stump") { /* (an even ringed disc was painted as a churn or a barrel's lid; a pale face with cracks to its edge as a rock: thick dark bark, a warm sawn face, many clear rings, no cracks, and the axe its words name) */
+        g.clearRect(0, 0, W, H); const R = W / 2, ph = r() * 6, at = (t, q) => q * R * (0.94 + 0.04 * Math.sin(t * 3 + ph) + 0.02 * Math.sin(t * 8 + ph * 2)), blob = (q, c, ox = 0, oy = 0) => { g.fillStyle = c; g.beginPath(); for (let i = 0; i <= 60; i++) { const t = i / 60 * 6.283; g.lineTo(R + ox + Math.cos(t) * at(t, q), R + oy + Math.sin(t) * at(t, q)); } g.fill(); };
+        blob(1, "#33241a"); for (let i = 0; i < 60; i++) { const t = i / 60 * 6.283, a = at(t, 1), b = at(t, 0.8); line(R + Math.cos(t) * b, R + Math.sin(t) * b, R + Math.cos(t) * a, R + Math.sin(t) * a, i % 2 ? "#6b4c30" : "#22170f", n * 0.03); }
+        blob(0.8, "#7a4d24"); const ox = W * 0.03, oy = -W * 0.02; for (let q = 0.76, i = 0; q > 0.05; q -= 0.062, i++) blob(q, i % 2 ? "#9c682f" : "#dcae6c", ox * (1 - q), oy * (1 - q));
+        if (/\baxe\b/.test(p.label ?? "")) { line(W * 0.36, H * 0.4, W * 0.98, H * 0.86, "#2a1a0e", n * 0.085); line(W * 0.36, H * 0.4, W * 0.98, H * 0.86, "#a3713c", n * 0.05); g.fillStyle = "#3a3f45"; g.beginPath(); g.moveTo(W * 0.4, H * 0.3); g.lineTo(W * 0.5, H * 0.44); g.lineTo(W * 0.3, H * 0.62); g.lineTo(W * 0.14, H * 0.38); g.closePath(); g.fill(); line(W * 0.3, H * 0.62, W * 0.14, H * 0.38, "#c9d0d6", n * 0.035); } break; }
       if (k.shape === "stump") for (let i = 1; i < 4; i++) { g.strokeStyle = dark; g.lineWidth = 1.5; g.beginPath(); g.arc(W / 2, H / 2, (W / 2) * i / 4, 0, Math.PI * 2); g.stroke(); }
       if (k.shape === "bucket") { disc(W / 2, H / 2, W / 2 - n * 0.1, extra.dark ? "#2e2318" : "#4f6f80"); line(W * 0.1, H * 0.9, W * 0.95, -H * 0.2, "#c9a86a", n * 0.06); }
       break; }
@@ -625,7 +630,16 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       border(shade(G, 0.5), Math.max(1.5, n * 0.03)); break; }   /* (solid: the stack's foot below its first fire) */
     case "anvil": { rect(0, 0, W, H, col); break; }
     case "bellows": { g.fillStyle = shade("#6b4a2c", 0.9); g.fillRect(0, 0, W, H); g.fillStyle = "#4a2e1a"; g.beginPath(); g.ellipse(W * 0.42, H / 2, W * 0.38, H * 0.42, 0, 0, Math.PI * 2); g.fill(); rect(W * 0.78, H * 0.42, W * 0.22, H * 0.16, "#2e2e2e"); break; }
-    case "grindstone": { grain(long); border(); g.fillStyle = "#9c968c"; g.beginPath(); g.ellipse(W / 2, H / 2, W * 0.18, H * 0.42, 0, 0, Math.PI * 2); g.fill(); break; }
+    case "grindstone": { if (p.kind === "grindstone") { /* (a pale oval on a grey board was painted as a stone ball on a plinth: two beams, the wheel standing between them seen on its edge, its iron crank) */
+        g.clearRect(0, 0, W, H); const U = long ? W : H, V = long ? H : W, b = (u, v, w, h, c) => (long ? rect(u, v, w, h, c) : rect(v, u, h, w, c)); for (const v of [0.1, 0.72]) { b(U * 0.02, V * v, U * 0.96, V * 0.18, "#2e1f12"); b(U * 0.035, V * (v + 0.03), U * 0.93, V * 0.12, "#8a6236"); } for (const u of [0.04, 0.88]) { b(U * u, V * 0.1, U * 0.08, V * 0.8, "#2e1f12"); b(U * (u + 0.012), V * 0.12, U * 0.056, V * 0.76, "#75502b"); }
+        b(U * 0.47, V * 0.02, U * 0.06, V * 0.96, "#33373c"); b(U * 0.17, V * 0.36, U * 0.66, V * 0.28, "#33322f"); b(U * 0.18, V * 0.38, U * 0.64, V * 0.24, "#6f6d66"); b(U * 0.18, V * 0.44, U * 0.64, V * 0.08, "#8b8980"); b(U * 0.47, V * 0.9, U * 0.26, V * 0.08, "#33373c"); break; }
+      if (p.kind === "millstones" && Math.min(W, H) <= n) { /* (the spare one leaning on the wall was painted as a cloth with a bowl on it: the wheel tipped up, thin, its edge and its eye) */
+        g.clearRect(0, 0, W, H); const E = (dx, dy, k0, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(W / 2 + (long ? 0 : dx), H / 2 + (long ? dy : 0), W * 0.5 * k0 * (long ? 0.98 : 0.8), H * 0.5 * k0 * (long ? 0.8 : 0.98), 0, 0, 7); g.fill(); }, t = n * 0.05; E(t, t, 1, "#55544f"); E(-t, -t, 0.97, "#a3a29b"); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; line(W / 2 + Math.cos(a) * W * 0.16, H / 2 + Math.sin(a) * H * 0.16, W / 2 + Math.cos(a) * W * 0.36, H / 2 + Math.sin(a) * H * 0.32, "#6b6a64", n * 0.025); } E(-t, -t, 0.2, "#1a1612"); break; }
+      if (p.kind === "millstones" && Math.min(W, H) > n) { /* (a pale oval on grey boards was painted as a dome or a white bundle: the round stone itself, its furrows and its eye, in a timber frame) */
+        const R = Math.min(W, H) * 0.44, cx = W / 2, cy = H / 2, b = n * 0.16; rect(0, 0, W, H, "#4a3220"); for (const [x, y, w, h] of [[0, 0, W, b], [0, H - b, W, b], [0, b, b, H - 2 * b], [W - b, b, b, H - 2 * b]]) { rect(x, y, w, h, "#2e1f12"); rect(x + 2, y + 2, w - 4, h - 4, "#80592f"); }
+        disc(cx + n * 0.04, cy + n * 0.04, R, "#1e1812"); disc(cx, cy, R, "#6f6e69"); disc(cx, cy, R * 0.94, "#a9a8a1"); for (let i = 0; i < 260; i++) { const t = r() * 7, q = Math.sqrt(r()) * R * 0.92; disc(cx + Math.cos(t) * q, cy + Math.sin(t) * q, n * (0.008 + 0.014 * r()), r() > 0.5 ? "#8d8c86" : "#bfbeb6"); }
+        for (let i = 0; i < 8; i++) { const t = i / 8 * 6.283, c = Math.cos(t), s = Math.sin(t), e = Math.cos(t + 0.785), f = Math.sin(t + 0.785); for (const q of [0.24, 0.45, 0.66]) { const u = R * q, w = R * 0.9; line(cx + c * u, cy + s * u, cx + c * u + (e * w - c * u) * (0.97 - q * 0.25), cy + s * u + (f * w - s * u) * (0.97 - q * 0.25), "#5d5c57", n * 0.028); } }
+        disc(cx, cy, R * 0.17, "#15110d"); rect(cx - R * 0.17, cy - n * 0.03, R * 0.34, n * 0.06, "#4b4f55"); break; } grain(long); border(); g.fillStyle = "#9c968c"; g.beginPath(); g.ellipse(W / 2, H / 2, W * 0.18, H * 0.42, 0, 0, Math.PI * 2); g.fill(); break; }
     case "barstock": if (p.kind === "axle") { /* (drawn as a bundle of iron bars it was painted as a run of water: one great round timber, light along its back, iron hoops round it) */
         for (let i = 0; i < 12; i++) { const f = 0.62 + 0.75 * Math.sin((i + 0.5) / 12 * Math.PI), c = shade("#8a5f38", f); long ? rect(0, H * i / 12, W, H / 12 + 1, c) : rect(W * i / 12, 0, W / 12 + 1, H, c); }
         for (let i = 0; i < 5; i++) { const t = 0.15 + r() * 0.7, u = r() * 0.5; long ? line(W * u, H * t, W * (u + 0.45), H * t, "#5a3b21", n * 0.015) : line(W * t, H * u, W * t, H * (u + 0.45), "#5a3b21", n * 0.015); }
@@ -635,10 +649,17 @@ export function drawTop(p, g, W, H, n, extra = {}) {
     /* 0.5.1, the yard */
     case "seat": { grain(long); border(); break; }
     case "lanternpost": { g.clearRect(0, 0, W, H); disc(W / 2, H / 2, W / 2, "#2e2e30"); disc(W / 2, H / 2, W * 0.28, p.lit ? "#d8b46a" : "#4a4844"); break; }
-    case "garden": { rect(0, 0, W, H, "#5e4630"); const rowsN = Math.max(2, Math.round((long ? H : W) / (n * 0.45)));
-      for (let i = 0; i < rowsN; i++) { const o = (i + 0.5) * (long ? H : W) / rowsN; for (let j = 0; j < (long ? W : H) / (n * 0.22); j++) { const t = (j + 0.5) * n * 0.22; disc(long ? t : o, long ? o : t, n * 0.08, r() > .3 ? "#5f8a3a" : "#7aa04a"); } }
-      border("#4a3826"); break; }
-    case "flowers": { rect(0, 0, W, H, "#5e4630"); for (let i = 0; i < 30; i++) disc(n * 0.08 + r() * (W - n * 0.16), n * 0.08 + r() * (H - n * 0.16), n * 0.07, ["#5f8a3a", "#d8c040", "#c04a5a", "#e8e0d0", "#8a5ab0"][Math.floor(r() * 5)]); break; }
+    case "garden": case "flowers": { /* (dots on a framed brown oblong were painted as a stone box, a fire pit, a heap of coloured stones: dug earth with a crumbled edge and no frame, leaves first, the flowers small on them) */
+      g.clearRect(0, 0, W, H); const U = long ? W : H, V = long ? H : W, xy = (a, b) => (long ? [a, b] : [b, a]), m = n * 0.13;
+      for (let i = 0; i < W * H / (n * n) * 90; i++) { const a = n * (0.05 + 0.07 * r()); disc(m + r() * (W - 2 * m), m + r() * (H - 2 * m), a, shade("#5b432c", 0.8 + 0.4 * r())); }
+      if (/weed|overgrown/.test(p.label ?? "")) { /* (a bed gone to weeds was drawn in neat rows and in bloom, but for a keep's) */
+        for (let i = 0; i < W * H / (n * n) * 34; i++) { const x = m + r() * (W - 2 * m), y = m + r() * (H - 2 * m), c = ["#5f7038", "#74834a", "#8a8a50", "#4c5a2e"][i % 4]; for (let j = 0; j < 8; j++) { const t = r() * 6.283, l = n * (0.08 + 0.12 * r()); line(x, y, x + Math.cos(t) * l, y + Math.sin(t) * l, shade(c, 0.85 + 0.35 * r()), n * 0.028); } } break; }
+      const plant = (x, y, R, cs) => { for (const [q, e, c] of [[1, 7, cs[0]], [0.7, 6, cs[1]], [0.38, 4, cs[2]]]) for (let i = 0; i < e; i++) { const t = (i / e) * 6.283 + r(); g.fillStyle = shade(c, 0.88 + 0.24 * r()); g.beginPath(); g.ellipse(x + Math.cos(t) * R * q * 0.6, y + Math.sin(t) * R * q * 0.6, R * q * 0.55, R * q * 0.26, t, 0, 7); g.fill(); } };
+      const green = [["#2f5a26", "#4a8036", "#7bab55"], ["#3d6a2c", "#5f9440", "#93ba60"], ["#35603a", "#54865a", "#86ad80"]];
+      if (k.shape === "garden") { const rows = Math.max(2, Math.round(V / (n * 0.55))); for (let j = 0; j < rows; j++) { const v = m + (j + 0.5) * (V - 2 * m) / rows, big = j % 2 === 0, s0 = n * (big ? 0.36 : 0.22); for (let a = m + s0 * 0.5; a < U - m; a += s0) plant(...xy(a, v + (r() - 0.5) * n * 0.04), n * (big ? 0.23 : 0.15) * (0.88 + 0.24 * r()), green[j % 3]); } break; }
+      for (let i = 0; i < W * H / (n * n) * 26; i++) plant(m + r() * (W - 2 * m), m + r() * (H - 2 * m), n * (0.12 + 0.06 * r()), green[i % 3]);
+      for (let i = 0, e = Math.round(U / (n * 0.3)); i < e; i++) { const c = ["#e6d04a", "#c8485c", "#efe9dc", "#9a68c0"][i % 4], u = m + (i + 0.5) * (U - 2 * m) / e; for (let j = 0; j < 5; j++) { const [x, y] = xy(u + (r() - 0.5) * n * 0.26, m + r() * (V - 2 * m)); for (let t = 0; t < 5; t++) disc(x + Math.cos(t * 1.257) * n * 0.026, y + Math.sin(t * 1.257) * n * 0.026, n * 0.02, c); disc(x, y, n * 0.014, "#6a4a1c"); } }
+      break; }
     case "shrub": { g.clearRect(0, 0, W, H); disc(W / 2, H / 2, W / 2, shade(col, 0.8)); for (let i = 0; i < 12; i++) disc(W / 2 + (r() - .5) * W * 0.6, H / 2 + (r() - .5) * H * 0.6, W * (0.12 + r() * 0.1), r() > .5 ? col : shade(col, 1.25)); break; }
     case "tree": {
       /* seen from above: a crown of leafy clumps (a conifer's a star of needled boughs), or bare branches in winter, round a trunk */
@@ -704,12 +725,17 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       const list = Array.from({ length: Math.max(16, Math.round(W * H / (n * n) * 22)) }, () => { const a = n * (0.05 + 0.15 * Math.pow(r(), 1.8)), b = r() * 7, d = Math.sqrt(r()) * 0.5; return [Math.max(a * 1.3, Math.min(W - a * 1.3, W * (0.5 + Math.cos(b) * d))), Math.max(a * 1.3, Math.min(H - a * 1.3, H * (0.5 + Math.sin(b) * d))), a]; }).sort((p1, p2) => p1[2] - p2[2]);
       for (const [x, y, a] of list) { const m = 5 + Math.floor(r() * 2), t = r() * 7, c = shade("#8f897c", 0.75 + r() * 0.5), pts = Array.from({ length: m }, (_, i) => { const q = t + (i + 0.5 * r()) / m * Math.PI * 2; return [Math.cos(q) * a * 1.15, Math.sin(q) * a * 0.9]; });
         for (const [o, k0, f] of [[a * 0.16 + 1, 1, "#36322c"], [0, 1, c], [-a * 0.1, 0.55, shade(c, 1.25)]]) { g.fillStyle = f; g.beginPath(); for (const [u, v] of pts) g.lineTo(x + u * k0 + o, y + v * k0 + o); g.closePath(); g.fill(); } } break; }
-    case "sarcophagus": { border(shade(col, 0.6), n * 0.08); const b = n * 0.14; rect(b, b, W - 2 * b, H - 2 * b, shade(col, 1.1)); g.strokeStyle = shade(col, 0.7); g.lineWidth = n * 0.03; g.strokeRect(b * 1.6, b * 1.6, W - 3.2 * b, H - 3.2 * b); break; }
+    case "sarcophagus": { /* (a brown-grey board in two thin frames was painted as a wooden box; a pale lid in a dark groove, its ridge white, as a glass case: one mass of the altars' stone, a stepped edge, the lid's four slopes only a little apart, no groove, no bright line) */
+      const S = "#a5a6a2", o = n * 0.1, a = n * 0.17, U = long ? W : H, V = long ? H : W, Q = (pts, c) => { g.fillStyle = c; g.beginPath(); for (const [u, v] of pts) long ? g.lineTo(u, v) : g.lineTo(v, u); g.closePath(); g.fill(); };
+      rect(0, 0, W, H, "#5a5b59"); rect(n * 0.02, n * 0.02, W - n * 0.04, H - n * 0.04, shade(S, 0.78)); rect(o, o, W - 2 * o, H - 2 * o, shade(S, 0.62));
+      const e = V * 0.5, x1 = U - a, y1 = V - a, h0 = a + e * 0.7, h1 = U - h0; Q([[a, a], [x1, a], [h1, e], [h0, e]], shade(S, 1.12)); Q([[a, y1], [x1, y1], [h1, e], [h0, e]], shade(S, 0.8)); Q([[a, a], [h0, e], [a, y1]], shade(S, 0.98)); Q([[x1, a], [h1, e], [x1, y1]], shade(S, 0.88));
+      for (let i = 0; i < W * H / (n * n) * 90; i++) disc(o + r() * (W - 2 * o), o + r() * (H - 2 * o), n * (0.006 + 0.012 * r()), shade(S, r() > 0.45 ? 0.82 : 1.1)); break; }
     case "niches": { rect(0, 0, W, H, "#4a4640"); const m = Math.max(1, Math.round((long ? W : H) / (n * 0.7))); for (let i = 0; i < m; i++) { const a = (i + 0.15) * (long ? W : H) / m, L = 0.7 * (long ? W : H) / m; const [x, y, w, h] = long ? [a, H * 0.15, L, H * 0.7] : [W * 0.15, a, W * 0.7, L];
         /* (0.10.0: black strips came back as wooden rails. Each niche edged in pale stone, a shrouded body lying in it) */
         rect(x - n * 0.03, y - n * 0.03, w + n * 0.06, h + n * 0.06, "#a8a294"); rect(x, y, w, h, "#191714");
         g.fillStyle = "#b9b09a"; g.beginPath(); g.ellipse(x + w / 2, y + h / 2, w * (long ? 0.38 : 0.26), h * (long ? 0.26 : 0.38), 0, 0, Math.PI * 2); g.fill(); } break; }
-    case "altar": { border(shade(col, 0.6), n * 0.08); rect(n * 0.12, n * 0.12, W - n * 0.24, n * 0.1, shade(col, 1.2)); break; }
+    case "altar": { /* (a brown-grey board was painted as a table with a cloth: a thick pale stone table top, its moulded edge, two blocks meeting) */
+      const S = "#a9aaa6", o = n * 0.09; rect(0, 0, W, H, "#5a5b5a"); rect(n * 0.02, n * 0.02, W - n * 0.04, H - n * 0.04, shade(S, 0.8)); rect(o, o, W - 2 * o, H - 2 * o, shade(S, 1.22)); for (let i = 0; i < W * H / (n * n) * 60; i++) disc(o + r() * (W - 2 * o), o + r() * (H - 2 * o), n * (0.008 + 0.014 * r()), shade(S, r() > 0.5 ? 0.9 : 1.38)); long ? line(W * 0.36, 0, W * 0.36, H, shade(S, 0.55), n * 0.025) : line(0, H * 0.36, W, H * 0.36, shade(S, 0.55), n * 0.025); break; }
     case "statue": { g.clearRect(0, 0, W, H); rect(0, 0, W, H, shade(col, 0.8)); disc(W / 2, H / 2, Math.min(W, H) * 0.32, shade(col, 1.15)); disc(W / 2, H * 0.4, Math.min(W, H) * 0.14, shade(col, 1.3)); break; }
     case "pillar": { g.clearRect(0, 0, W, H);
       if (p.post) { /* 0.16.0 (Fable review 71: read as one more stool): a square post's end grain, dark, its rings and a check across it */
@@ -769,6 +795,12 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       break; }
     case "hay": case "bales": {
       /* bales in rows (straw-gold blocks with dark twine), or loose hay heaped */
+      if (k.shape === "bales" || /bale|sheaves/.test(p.label ?? "")) { /* (oblong blocks were painted as crates and a bed: tied sheaves side by side, pinched at the band, their ends spread) */
+        g.clearRect(0, 0, W, H); const U = long ? W : H, V = long ? H : W, m = Math.max(2, Math.round(U / (n * 0.42))), rows = Math.max(1, Math.round(V / (n * 0.95))), LL = V / rows, xy = (a, b) => (long ? [a, b] : [b, a]);
+        for (let j = 0; j < rows; j++) for (let i = 0; i < m; i++) { const u = (i + 0.5) * U / m, hw = U / m * 0.56, v0 = j * LL, tilt = (r() - 0.5) * n * 0.08; for (let s = 0; s < 80; s++) { const a = (r() - 0.5) * 2, end = 0.03 + 0.07 * r(), edge = 1 - 0.38 * Math.abs(a), c = shade(col, (0.62 + 0.75 * r()) * edge), P = [[u + a * hw - tilt, v0 + LL * end], [u + a * hw * 0.42, v0 + LL * 0.45], [u + a * hw * 0.42, v0 + LL * 0.52], [u + a * hw + tilt, v0 + LL * (1 - end)]].map(q => xy(Math.max(1, Math.min(U - 1, q[0])), q[1]));
+            g.strokeStyle = c; g.lineWidth = n * 0.03; g.beginPath(); g.moveTo(...P[0]); g.lineTo(...P[1]); g.lineTo(...P[2]); g.lineTo(...P[3]); g.stroke(); }
+          line(...xy(u - hw * 0.46, v0 + LL * 0.485), ...xy(u + hw * 0.46, v0 + LL * 0.485), "#5a3f1c", n * 0.06); }
+        break; }
       rect(0, 0, W, H, shade(col, 0.5)); const bw = n * 0.7, bh = n * 0.4;   /* (0.10.0: smooth yellow blocks came back as planks: straw ends all over each bale, dark gaps between, stalks loose on top) */
       const stalk = (x0, y0, a, L, c) => line(x0, y0, x0 + Math.cos(a) * L, y0 + Math.sin(a) * L, c, n * 0.014);
       for (let y = 0; y < H; y += bh) for (let x = ((y / bh) % 2) * bw / 2 - bw / 2; x < W; x += bw) { rect(x + n * 0.025, y + n * 0.025, bw - n * 0.05, bh - n * 0.05, r() > .5 ? col : shade(col, 1.12));
@@ -776,7 +808,10 @@ export function drawTop(p, g, W, H, n, extra = {}) {
         for (const f of [0.33, 0.66]) line(x + bw * f, y + n * 0.02, x + bw * f, y + bh - n * 0.02, "#5a4722", n * 0.025); }
       for (let i = 0; i < 18; i++) stalk(r() * W, r() * H, r() * Math.PI, n * 0.2, shade(col, 1.35));
       break; }
-    case "haystack": { g.clearRect(0, 0, W, H); disc(W / 2, H / 2, W / 2, shade(col, 0.8)); for (let i = 0; i < 60; i++) { const a = r() * Math.PI * 2, d = r() * W * 0.45; line(W / 2 + Math.cos(a) * d, H / 2 + Math.sin(a) * d, W / 2 + Math.cos(a) * (d + n * 0.2), H / 2 + Math.sin(a) * (d + n * 0.2), r() > .5 ? col : shade(col, 1.15), n * 0.03); } disc(W / 2, H / 2, W * 0.12, shade(col, 0.7)); break; }
+    case "haystack": { /* (a disc with a dark middle was painted as a wheel or a lid: a round rick, straw combed down all round from its peak, lit on one side, its edge ragged) */
+      g.clearRect(0, 0, W, H); const R = W / 2, cs = [col, shade(col, 1.2), shade(col, 0.8), shade(col, 1.05)]; disc(R, R, R * 0.86, shade(col, 0.5));
+      for (let i = 0; i < 1500; i++) { const f = 1 - i / 1500, t = r() * 6.283, q = f * R * 0.86, L = R * (0.12 + 0.12 * r()), b = t + (r() - 0.5) * 0.7, lit = 1 - 0.28 * Math.sin(t + 0.8) - 0.12 * f; line(R + Math.cos(t) * q, R + Math.sin(t) * q, R + Math.cos(t) * q + Math.cos(b) * L, R + Math.sin(t) * q + Math.sin(b) * L, shade(cs[i % 4], lit), n * 0.022); }
+      for (let i = 0; i < 40; i++) { const t = r() * 6.283; line(R, R, R + Math.cos(t) * R * 0.16 * r(), R + Math.sin(t) * R * 0.16 * r(), shade(col, 1.35), n * 0.022); } break; }
     case "well": { g.clearRect(0, 0, W, H); disc(W / 2, H / 2, W / 2, shade(col, 0.9)); disc(W / 2, H / 2, W * 0.34, "#1d2a30"); line(W * 0.08, H / 2, W * 0.92, H / 2, "#6a4a2c", n * 0.1); rect(W * 0.44, H * 0.4, W * 0.12, H * 0.2, "#7a5a3a"); break; }
     case "cart": {
       /* a cart's bed of planks, two wheels at its sides, its shafts reaching out at one end */
@@ -1515,16 +1550,16 @@ export function buildScene(place, floor, doc = globalThis.document) {
       part(L / 2 - 0.75, L / 2 + 0.75, A - 0.55, A, 2.8, 2.84, mat("#14100d"), { cast: false }); if (!old && p.lit !== false && place.lived !== false) part(L / 2 - 0.5, L / 2 + 0.5, A - 0.32, A, 2.85, 2.87, new T.MeshBasicMaterial({ color: new T.Color("#ff8a2a") }), { cast: false });
       continue;
     }
-    if (k.shape === "hay" && !/bale/.test(gd.L)) {
+    if (k.shape === "hay" && !/bale|sheaves/.test(gd.L)) {
       /* 0.10.0: "a heap" or "a stack of hay" is loose hay, not the bales drawn before: a mound of tufts, the highest in its middle, wisps fallen round its foot */
       const old = /rotted|black/.test(gd.L), q = rng(hashOf(p.id ?? p.label)),  N = 128, cv = doc.createElement("canvas"); cv.width = Math.round(p.w * N); cv.height = Math.round(p.h * N);
-      const g = cv.getContext("2d"), cs = old ? ["#5a5038", "#746848", "#403826", "#66593c"] : ["#c9a24a", "#e0bf6a", "#a27a30", "#d6b058", "#b88e3c"], CW = cv.width, CH = cv.height;
+      const g = cv.getContext("2d"), cs = old ? ["#5a5038", "#746848", "#403826", "#66593c"] : ["#c2b07c", "#d6c794", "#a3925f", "#cbbb88", "#b3a26e"]   /* (orange golds, curling over a brown mound, were painted as flames: dull dry straw, nearly straight, the mound under it straw too) */, CW = cv.width, CH = cv.height;
       /* (Fable, second look: strands fanned out from one middle in yellow-green read as a bush. Straw gold, lumps side by side, the strands lying every way) */
       const lumps = [[0.5, 0.5, 0.3, 1], ...Array.from({ length: 6 }, (_, i) => { const a = i * 1.05 + q() * 0.6, e = 0.17 + 0.1 * q(); return [0.5 + Math.cos(a) * e * 1.15, 0.5 + Math.sin(a) * e, 0.15 + 0.06 * q(), 0.78 + 0.3 * q()]; })];
-      const strand = (x0, y0, l, c) => { const t = q() * 3.1416, bend = (q() - 0.5) * l; g.strokeStyle = c; g.lineWidth = N * (0.012 + 0.012 * q()); g.beginPath(); g.moveTo(x0 - Math.cos(t) * l, y0 - Math.sin(t) * l); g.quadraticCurveTo(x0 - Math.sin(t) * bend, y0 + Math.cos(t) * bend, x0 + Math.cos(t) * l, y0 + Math.sin(t) * l); g.stroke(); };
+      const strand = (x0, y0, l, c) => { const t = q() * 3.1416, bend = (q() - 0.5) * l * 0.25; g.strokeStyle = c; g.lineWidth = N * (0.012 + 0.012 * q()); g.beginPath(); g.moveTo(x0 - Math.cos(t) * l, y0 - Math.sin(t) * l); g.quadraticCurveTo(x0 - Math.sin(t) * bend, y0 + Math.cos(t) * bend, x0 + Math.cos(t) * l, y0 + Math.sin(t) * l); g.stroke(); };
       for (let i = 0; i < 45; i++) { const a = q() * 6.283, e = 0.38 + 0.08 * q(); strand(CW * (0.5 + Math.cos(a) * e), CH * (0.5 + Math.sin(a) * e), N * (0.04 + 0.04 * q()), shade(cs[i % cs.length], 0.75)); }
       for (const [u, v, rad, lit] of [...lumps.slice(1), lumps[0]]) for (let i = 0; i < 420 * rad / 0.2; i++) { const f = i / (420 * rad / 0.2), a = q() * 6.283, e = Math.sqrt(q()) * rad * (1.05 - 0.55 * f), side = 1 + 0.25 * (Math.sin(a) < 0 ? 1 : -1) * e / rad; strand(CW * (u + Math.cos(a) * e), CH * (v + Math.sin(a) * e), N * (0.035 + 0.05 * q()), shade(cs[Math.floor(q() * cs.length)], lit * side * (0.55 + 0.6 * f))); }
-      const under = new T.Mesh(new T.SphereGeometry(0.5, 20, 12), mat(shade(cs[2], 0.7))); under.scale.set(w * 0.7, hgt, d * 0.66); under.position.set(x, 0, z); under.castShadow = true; scene.add(under);
+      const under = new T.Mesh(new T.SphereGeometry(0.5, 20, 12), mat(shade(cs[2], 0.9))); under.scale.set(w * 0.62, hgt, d * 0.58); under.position.set(x, 0, z); under.castShadow = true; scene.add(under);
       const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; const top2 = new T.Mesh(new T.PlaneGeometry(w, d), mat("#ffffff", { map: tx, transparent: true, alphaTest: 0.3 })); top2.rotation.x = -Math.PI / 2; top2.position.set(x, hgt * 0.6, z); top2.receiveShadow = true; scene.add(top2);
       continue;
     }
@@ -1533,6 +1568,13 @@ export function buildScene(place, floor, doc = globalThis.document) {
       const cv = doc.createElement("canvas"); cv.width = Math.round(p.w * 128); cv.height = Math.round(p.h * 128); drawHeap(p, heap, cv.getContext("2d"), cv.width, cv.height, 128);
       const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace;
       const m = new T.Mesh(new T.PlaneGeometry(w, d), mat("#ffffff", { map: tx, transparent: true, alphaTest: 0.4 })); m.rotation.x = -Math.PI / 2; m.position.set(x, base + 0.3, z); m.castShadow = m.receiveShadow = true; scene.add(m);
+    } else if (p.kind === "pillar" && !p.post && /stone pillar/.test(p.label ?? "")) {
+      if (!/broken-off/.test(p.label)) { /* (round, it was painted as a tub, a barrel's lid, a stone ball: the walls' own pale stone, cut the way piers are) */ const st = mat(COLORS.wallTop); const c = new T.Mesh(new T.CylinderGeometry(w * 0.52, w * 0.52, hgt, 8), st); c.rotation.y = Math.PI / 8; c.position.set(x, base + hgt / 2, z); c.castShadow = c.receiveShadow = true; scene.add(c); }
+      else { const N = 128, q = rng(hashOf(p.id ?? p.label)), cv = doc.createElement("canvas"); cv.width = cv.height = Math.round(w / F * N * 1.5); const g = cv.getContext("2d"), C = cv.width / 2, R = cv.width / 3;
+        const stone = (X, Y, a, c) => { const m = 5 + Math.floor(q() * 2), t = q() * 7, pts = Array.from({ length: m }, (_, i) => { const e = t + (i + 0.4 * q()) / m * 6.283; return [Math.cos(e) * a * 1.1, Math.sin(e) * a * 0.95]; }); for (const [o, k0, f] of [[a * 0.14, 1.04, "#3b3833"], [0, 1, c], [-a * 0.08, 0.6, shade(c, 1.2)]]) { g.fillStyle = f; g.beginPath(); for (const [u, v] of pts) g.lineTo(X + u * k0 + o, Y + v * k0 + o); g.closePath(); g.fill(); } };
+        for (let i = 0; i < 9; i++) { const t = i / 9 * 6.283 + q() * 0.3; stone(C + Math.cos(t) * R * 0.72, C + Math.sin(t) * R * 0.72, R * (0.3 + 0.07 * q()), shade("#b9b3a7", 0.82 + 0.35 * q())); } for (let i = 0; i < 5; i++) { const t = i * 1.257 + q(); stone(C + Math.cos(t) * R * 0.28, C + Math.sin(t) * R * 0.28, R * (0.24 + 0.08 * q()), shade("#a8a297", 0.7 + 0.4 * q())); }
+        const under = new T.Mesh(new T.CylinderGeometry(w * 0.4, w * 0.44, 2, 9), mat("#6f6a60")); under.position.set(x, base + 1, z); under.castShadow = true; scene.add(under);
+        const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; const lay = new T.Mesh(new T.PlaneGeometry(w * 1.5, d * 1.5), mat("#ffffff", { map: tx, transparent: true, alphaTest: 0.4 })); lay.rotation.x = -Math.PI / 2; lay.position.set(x, base + 2.05, z); lay.receiveShadow = true; scene.add(lay); }
     } else if (p.post) {   /* 0.16.0: a square post turned a little proud of its pale stone pad, so it is no stool */
       scene.add(box(w * 1.7, 0.35, d * 1.7, mat("#c3bcae"), x, base + 0.17, z), box(w * 0.95, hgt - 0.35, d * 0.95, [side, side, top, side, side, side], x, base + 0.35 + (hgt - 0.35) / 2, z));
     } else if (p.kind === "dovecote") {   /* 0.16.0 (Fable review 72: from above it was a flat grey disc): a slated cone in courses on the round wall, the doves' louvre at its point */
@@ -1542,6 +1584,19 @@ export function buildScene(place, floor, doc = globalThis.document) {
       const tip = new T.Mesh(new T.CylinderGeometry(w * 0.02, w * 0.1, hgt * 0.12, 12), mat("#c9c1ae")); tip.position.set(x, base + hgt * 1.12, z); tip.castShadow = true; scene.add(tip);
     } else if (k.round || k.shape === "candle") {
       const c = new T.Mesh(new T.CylinderGeometry(w / 2, w / 2, hgt, 28), [side, top, side]); c.position.set(x, base + hgt / 2, z); c.castShadow = c.receiveShadow = !k.flat; scene.add(c);
+    } else if (k.shape === "sack" && !/\bopen\b|basket/.test(gd.L)) {
+      /* (a ball with a ringed neck on top was painted as a pot, a shield, a coil of rope: full sacks lying down, side by side, the cloth creased to a tied mouth at one end) */
+      const N = 128, q = rng(hashOf(p.id ?? p.label)), long = p.w >= p.h, m = Math.max(1, Math.round((long ? p.w : p.h) / 0.55)), cv = doc.createElement("canvas"); cv.width = Math.round(p.w * N); cv.height = Math.round(p.h * N); const g = cv.getContext("2d"), c0 = shade(p.color ?? "#b49a6a", 1.12);
+      const U = (long ? cv.width : cv.height) / m, V = long ? cv.height : cv.width;
+      for (let i = 0; i < m; i++) { g.save(); if (long) g.translate(U * (i + 0.5), V / 2); else { g.translate(V / 2, U * (i + 0.5)); g.rotate(-Math.PI / 2); } if (i % 2) g.rotate(Math.PI); g.rotate((q() - 0.5) * 0.16);
+        const a = U * 0.47, b = V * 0.47, yk = -b * 0.6, body = () => { g.beginPath(); g.moveTo(-a * 0.2, yk); g.bezierCurveTo(-a * 1.02, yk + b * 0.12, -a * 1.05, b * 0.2, -a * 0.94, b * 0.93); g.quadraticCurveTo(-a * 0.6, b * 0.84, 0, b * 0.92); g.quadraticCurveTo(a * 0.6, b * 0.84, a * 0.94, b * 0.93); g.bezierCurveTo(a * 1.05, b * 0.2, a * 1.02, yk + b * 0.12, a * 0.2, yk); g.closePath(); };
+        g.fillStyle = shade(c0, 0.62); g.beginPath(); g.moveTo(-a * 0.16, yk); for (let j = 0; j <= 8; j++) g.lineTo(a * (-0.5 + j / 8), -b * (0.9 + (j % 2) * 0.09)); g.lineTo(a * 0.16, yk); g.closePath(); g.fill(); g.strokeStyle = shade(c0, 1.1); g.lineWidth = N * 0.015; for (let j = -2; j <= 2; j++) { g.beginPath(); g.moveTo(j * a * 0.06, yk); g.lineTo(j * a * 0.2, -b * 0.92); g.stroke(); }
+        g.strokeStyle = "rgba(38,24,10,.85)"; g.lineWidth = N * 0.055; body(); g.stroke(); body(); const G = g.createRadialGradient(-a * 0.1, b * 0.1, a * 0.1, 0, b * 0.15, b * 1.05); G.addColorStop(0, shade(c0, 1.22)); G.addColorStop(0.5, shade(c0, 1)); G.addColorStop(1, shade(c0, 0.6)); g.fillStyle = G; g.fill(); g.save(); g.clip();
+        g.globalAlpha = 0.16; g.lineWidth = 1.5; g.strokeStyle = "#3a2a14"; for (let u = -a; u < a; u += N * 0.035) { g.beginPath(); g.moveTo(u, -b); g.lineTo(u, b); g.stroke(); } for (let v = -b; v < b; v += N * 0.035) { g.beginPath(); g.moveTo(-a, v); g.lineTo(a, v); g.stroke(); }
+        g.globalAlpha = 0.6; g.lineWidth = N * 0.018; for (const u of [-0.75, -0.4, -0.1, 0.25, 0.6]) { g.strokeStyle = shade(c0, 0.55); g.beginPath(); g.moveTo(u * a * 0.2, yk); g.quadraticCurveTo(u * a * 0.8, yk + b * 0.2, u * a, yk + b * (0.45 + 0.3 * q())); g.stroke(); } g.restore();
+        g.strokeStyle = "#4a3316"; g.lineWidth = N * 0.05; g.beginPath(); g.moveTo(-a * 0.24, yk); g.lineTo(a * 0.24, yk); g.stroke(); g.restore();
+        const b3 = new T.Mesh(new T.SphereGeometry(0.5, 18, 12), mat(shade(c0, 0.6))), bw = long ? w / m : w, bd = long ? d : d / m; b3.scale.set(bw * 0.8, hgt * 0.6, bd * 0.7); b3.position.set(x - w / 2 + (long ? bw * (i + 0.5) : w / 2), base + hgt * 0.3, z - d / 2 + (long ? d / 2 : bd * (i + 0.5))); b3.castShadow = true; scene.add(b3); }
+      const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; const lay = new T.Mesh(new T.PlaneGeometry(w, d), mat("#ffffff", { map: tx, transparent: true, alphaTest: 0.3 })); lay.rotation.x = -Math.PI / 2; lay.position.set(x, base + hgt * 0.62, z); lay.receiveShadow = true; scene.add(lay);
     } else if (k.shape === "sack") {
       /* one squashed ball per bag, along the piece's long side */
       const long = p.w >= p.h, m = Math.max(1, Math.round((long ? p.w : p.h) / 0.55)), cloth = mat(p.color ?? "#b49a6a", { roughness: 0.95 });

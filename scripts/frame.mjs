@@ -178,12 +178,13 @@ function shareTowers(place, floor, Rs, m) {
   const tower = R => (R.roof ? null : T.get(R.bld));
   /* the laid squares are the same for every tower of the set: on a grid of half squares, what every tower's own laid squares leave clear of
      anything not its own (another building and the half square round it, a ward piece, a path), seen from the master through each one's
-     transform; each tower's laid squares are that, laid through its own transform */
+     transform; each tower's laid squares are that, laid through its own transform. A tower's own stone is always laid (the first painted keep
+     castle: the half square round the hall took the inner corner off all four towers, and the ward's ground showed through the masonry) */
   for (const R of Rs) { const t = tower(R); if (!t || t.master !== R.bld) continue;
     const set = Rs.filter(Q => tower(Q)?.master === R.bld), N = Math.round(R.w * 2), H = Math.round(R.h * 2), keep = new Uint8Array(N * H).fill(1);
     for (const Q of set) { const q = tower(Q), bad = foreignOf(place, floor, q), cc = [q.x + q.w / 2, q.y + q.h / 2], cm = [t.x + t.w / 2, t.y + t.h / 2];
       for (let j = 0; j < H; j++) for (let i = 0; i < N; i++) { const u = R.x + (i + 0.5) / 2 - cm[0], v = R.y + (j + 0.5) / 2 - cm[1], x = cc[0] + q.m[0] * u + q.m[1] * v, y = cc[1] + q.m[2] * u + q.m[3] * v;
-        if (!Q.laid.some(r => inRect(r, x, y)) || bad.some(r => inRect(r, x, y))) keep[j * N + i] = 0; } }
+        if (!Q.laid.some(r => inRect(r, x, y)) || (!inRect(q, x, y) && bad.some(r => inRect(r, x, y)))) keep[j * N + i] = 0; } }
     const common = cellsToRects(keep, N, H, R.x, R.y);
     for (const Q of set) { const q = tower(Q), cm = [t.x + t.w / 2, t.y + t.h / 2], cc = [q.x + q.w / 2, q.y + q.h / 2];
       Q.laid = common.map(r => { const a = [cc[0] + q.m[0] * (r.x - cm[0]) + q.m[1] * (r.y - cm[1]), cc[1] + q.m[2] * (r.x - cm[0]) + q.m[3] * (r.y - cm[1])], b = [cc[0] + q.m[0] * (r.x + r.w - cm[0]) + q.m[1] * (r.y + r.h - cm[1]), cc[1] + q.m[2] * (r.x + r.w - cm[0]) + q.m[3] * (r.y + r.h - cm[1])];
@@ -252,16 +253,19 @@ export const FRAME_REACH = SITE_MARGIN - LAY_IN + 2 * LAY_SIGMA;
     share. A yard piece's cut (`R.cut`) stops at the building's own wall too: a bench against the tower took a bite out of it; within the
     wall's outer half only the piece itself and PIECE_PAD round it are cut. The second painting: where two buildings' strips met at a corner
     each frame was cut for the other and the bare ground showed as a pale chip, so inside a building's own strip only the next one's
-    squares themselves are cut; and the yard wall fills its squares, so it takes no strip (a pale line ran along its foot). Null for any
-    other place. Pure. */
+    squares themselves are cut; and the yard wall fills its squares, so it takes no strip (a pale line ran along its foot). A castle's
+    buildings too, where one stands in another's frame (the first painted keep castle: the gatehouse's margin faded grass over the barracks'
+    end wall and a bed, the smithy's over the storehouse; every medium and great castle lost 6 to 10 squares of a building so). Null for any
+    other place, and for a castle's building with no neighbour in its frame. Pure. */
 export const OFF_PAD = 0.17, PIECE_PAD = 0.1;
 export function keepOff(place, floor, R) {
-  if (!place.keep || R.bld == null) return null;
-  const g = place.keepGround ?? place.floors?.[0] ?? floor, rooms = [...g.rooms, ...(floor === g ? [] : floor.rooms)], at = r => ({ x: r.x, y: r.y, w: r.w, h: r.h });
+  if (!(place.keep || place.castle) || R.bld == null) return null;
+  const g = place.keep ? place.keepGround ?? place.floors?.[0] ?? floor : floor, rooms = [...g.rooms, ...(floor === g ? [] : floor.rooms)], at = r => ({ x: r.x, y: r.y, w: r.w, h: r.h });
   const own = [...rooms.filter(r => r.bld === R.bld), ...(floor.roofs ?? []).filter(r => r.bld === R.bld)].map(at);
-  const off = [...rooms.filter(r => (r.bld != null && r.bld !== R.bld) || (r.bld == null && r.solid)), ...(floor.roofs ?? []).filter(r => r.bld != null && r.bld !== R.bld)].map(r => ({ ...at(r), pad: r.bld == null ? 0 : OFF_PAD }))
+  const off = [...rooms.filter(r => (r.bld != null && r.bld !== R.bld) || (place.keep && r.bld == null && r.solid)), ...(floor.roofs ?? []).filter(r => r.bld != null && r.bld !== R.bld)].map(r => ({ ...at(r), pad: r.bld == null ? 0 : OFF_PAD }))
     .filter(r => r.x - OFF_PAD < R.x + R.w && R.x < r.x + r.w + OFF_PAD && r.y - OFF_PAD < R.y + R.h && R.y < r.y + r.h + OFF_PAD);
-  return { off, own };
+  /* a castle's building with no neighbour in its frame is joined as it always was */
+  return place.keep || off.length ? { off, own } : null;
 }
 /** The sharp rectangle (squares, { x0, y0, x1, y1 }) of a frame's lay before the blur, exactly as paint.mjs `joinFrame` draws it. `tight`:
     a site's (or a lone building's) upper floor, where only the building and half a square round it are laid. Pure. */
@@ -385,8 +389,9 @@ export function framed(place, floor, R) {
     const shared = place.keep && !home ? f.walls.filter(w => w.bld != null && !own(w)).flatMap(w => f.rooms.filter(r => own(r) && !r.solid).map(r => partOnEdge(w, r)).filter(Boolean)).map(w => ({ ...w, bld: R.bld })) : [];
     f.rooms = f.rooms.filter(wallToo); f.walls = [...f.walls.filter(wallToo), ...shared]; f.openings = f.openings.filter(own); f.lights = (f.lights ?? []).filter(own);
     /* a yard piece goes with the frame its middle is in, whoever's it is (frames never overlap, so it is painted once) */
+    /* (the first painted keep castle: a stack goes with its own building: the smithy's stood in the corner of the storehouse's photograph, and the storehouse was painted with a chimney) */
     /* castles part 3, run 3 (ledger L28-2): in a castle an outdoor piece is drawn by the frame that owns it (`ownYard`), else by the ground */
-    f.pieces = f.pieces.filter(p => R.own && outdoor(floor, p) ? !home && R.own.includes(p.id) : isYard(floor, p) || ((R.flat || R.wall) && p.bld == null) ? !home && insideH(R, p.x + p.w / 2, p.y + p.h / 2) : own(p));   /* (a roof's frame: the roof alone) */
+    f.pieces = f.pieces.filter(p => R.own && outdoor(floor, p) ? !home && R.own.includes(p.id) : isYard(floor, p) || ((R.flat || R.wall) && p.bld == null) ? !home && !(p.kind === "chimney" && p.bld != null && !own(p)) && insideH(R, p.x + p.w / 2, p.y + p.h / 2) : own(p));   /* (a roof's frame: the roof alone) */
     if (f.roofs) f.roofs = f.roofs.filter(own);
     /* 0.8.2 (0.8.0 live: the miller's house's chimney didn't show on its roof from the mill's upper floor): a roof's frame keeps the stacks
        of its building, rising through the roof as they do on the ground floor */
