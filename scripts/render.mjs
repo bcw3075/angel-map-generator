@@ -872,7 +872,7 @@ function keepStone(place, scene, doc, [atX, atY] = [0, 0]) {
 /** A keep's solid room (a run of the tower's wall, the yard wall under its walk, a gate tower's flank): a block of masonry as high as the
     walls, a slot through it at a slit or small window, its top broken off at every height in a ruin. */
 function solidRun(r, floor, block, yard = null) {
-  const kind = r.bld === "tower" ? "t" : "y", H0 = floor.below ? 9.4 : WALL_H.outer, along = r.w >= r.h, n = along ? r.w : r.h, rs = rng(hashOf(r.id));
+  const kind = r.ring || r.bld === "tower" ? "t" : "y", H0 = floor.below ? 9.4 : WALL_H.outer, along = r.w >= r.h, n = along ? r.w : r.h, rs = rng(hashOf(r.id));
   const at = i => (along ? [r.x + i, r.y, 1, 1] : [r.x, r.y + i, 1, 1]);
   const win = i => { const [x, y] = at(i); return floor.openings.find(o => o.kind === "window" && o.inner && (o.a[1] === o.b[1] ? Math.min(o.a[0], o.b[0]) === x && (o.a[1] === y || o.a[1] === y + 1) : Math.min(o.a[1], o.b[1]) === y && (o.a[0] === x || o.a[0] === x + 1))); };
   if (floor.ruin) { const share = floor.ruin === "fallen" ? 0.35 : 0.55;
@@ -1080,6 +1080,8 @@ export function buildScene(place, floor, doc = globalThis.document) {
   const GW = (pad.cols + 4) * F, GH = (pad.rows + 4) * F, out = floor.outside ?? "yard", drop = out === "below" ? -Math.max(10, floor.elev ?? 10) : 0;
   /* the yard far below is shaded a little darker, and the rooms' floors cast the building's shadow on it, so it reads as further away */
   const keep = place.keep ? { block: keepStone(place, scene, doc, floor.at), solid: (x, y) => floor.rooms.some(r => r.solid && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) } : null;   /* (keeps alone: solid masonry, the thin yard wall, the yard seen from above) */
+  /* 0.16.0: a strong part's solid ring (strong.mjs) is laid in the same masonry, whatever place it stands in */
+  const mas = keep ?? (floor.rooms.some(r => r.ring && r.solid) ? { block: keepStone(place, scene, doc, floor.at), solid: (x, y) => floor.rooms.some(r => r.ring && r.solid && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) } : null);
   const ground = new T.Mesh(new T.PlaneGeometry(GW, GH), mat(drop < 0 ? (place.kind === "roof sheet" ? "#b8b8b8" : "#a0a0a0") : "#ffffff", { map: floorTexture(out === "earth" ? "deepEarth" : out === "rock" ? "bedrock" : COLORS[place.yard?.ground] ? place.yard.ground : "grass", 7, doc) }));
   ground.rotation.x = -Math.PI / 2; ground.position.set(W / 2, drop, H / 2); ground.receiveShadow = true; if (!floor.below) scene.add(ground);
   ground.material.map.repeat.set(GW / F / 3, GH / F / 3);
@@ -1119,13 +1121,14 @@ export function buildScene(place, floor, doc = globalThis.document) {
   }
   /* floors of the rooms */
   floor.rooms.forEach((r, i) => {
+    if (r.ring && r.solid) return solidRun(r, floor, mas.block);
     if (keep && r.solid) return solidRun(r, floor, keep.block, { ...place.keep.yard, x: place.keep.yard.x - (floor.at?.[0] ?? 0), y: place.keep.yard.y - (floor.at?.[1] ?? 0) });
-    if (keep && r.purpose === "pit" && !floor.ruin) { /* a pit prison lies deeper than the rooms beside it: dark, darkest under its walls */
+    if (mas && r.purpose === "pit" && !floor.ruin) { /* a pit prison lies deeper than the rooms beside it: dark, darkest under its walls */
       const cv = doc.createElement("canvas"); cv.width = r.w * 64; cv.height = r.h * 64; const g = cv.getContext("2d"); g.fillStyle = "rgba(22,16,10,.38)"; g.fillRect(0, 0, cv.width, cv.height);
       for (let i = 0; i < 20; i++) { g.strokeStyle = "rgba(14,10,6,.055)"; g.lineWidth = 1.8 * (20 - i); g.strokeRect(0, 0, cv.width, cv.height); }
       const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; const m = new T.Mesh(new T.PlaneGeometry(r.w * F, r.h * F), mat("#ffffff", { map: tx, transparent: true })); m.rotation.x = -Math.PI / 2; m.position.set((r.x + r.w / 2) * F, 0.07, (r.y + r.h / 2) * F); scene.add(m); }
     if (keep && r.id === "yardwalk-stairhead") return;   /* (the steps themselves show there: yardBelow) */
-    const tex = floorTexture(r.floor, 11 + i, doc), wayThrough = keep && r.purpose === "wallpass" && !floor.ruin; tex.repeat.set(r.w / 2, r.h / 2);
+    const tex = floorTexture(r.floor, 11 + i, doc), wayThrough = mas && r.purpose === "wallpass" && !floor.ruin; tex.repeat.set(r.w / 2, r.h / 2);
     const m = new T.Mesh(new T.PlaneGeometry(r.w * F, r.h * F), mat(wayThrough ? "#c9c2b8" : "#ffffff", { map: tex }));   /* (a way through the wall: its floor the room's own running on, a little darker) */ m.rotation.x = -Math.PI / 2;
     m.position.set((r.x + r.w / 2) * F, 0.05, (r.y + r.h / 2) * F); m.receiveShadow = true; m.castShadow = drop < 0; scene.add(m);
   });
@@ -1157,7 +1160,7 @@ export function buildScene(place, floor, doc = globalThis.document) {
   /* a wall fallen to its footing: a few of its stones left lying about the line, more of them toward the ends that stand */
   const footing = (hz, u0, u1, c, th, kind) => { const q = rng(hashOf(`foot|${hz}|${u0}|${c}`)); for (let i = 0; i < (u1 - u0) * 9; i++) { const s = 0.07 + 0.2 * q() * q(), e = q(), u = u0 + (u1 - u0) * (q() < 0.55 ? (e < 0.5 ? e * e * 2 : 1 - (1 - e) * (1 - e) * 2) : e), v = c + (q() - 0.5) * th * 1.5, l = s * (1 + q() * 0.7);
       const m = hz ? keep.block(u - l / 2, v - s / 2, l, s, 0, 0.25 + s * 1.6, kind, 0.5 + 0.35 * q()) : keep.block(v - s / 2, u - l / 2, s, l, 0, 0.25 + s * 1.6, kind, 0.5 + 0.35 * q()); m.rotation.y = q() * 3; } };
-  const cut = !keep ? segments(floor) : segments(floor).flatMap(s => { const h = s.a[1] === s.b[1], i = h ? 0 : 1, lo = Math.min(s.a[i], s.b[i]), hi = Math.max(s.a[i], s.b[i]), c = h ? s.a[1] : s.a[0], open = k => !(h ? keep.solid(k, c - 1) || keep.solid(k, c) : keep.solid(c - 1, k) || keep.solid(c, k));
+  const cut = !mas ? segments(floor) : segments(floor).flatMap(s => { const h = s.a[1] === s.b[1], i = h ? 0 : 1, lo = Math.min(s.a[i], s.b[i]), hi = Math.max(s.a[i], s.b[i]), c = h ? s.a[1] : s.a[0], open = k => !(h ? mas.solid(k, c - 1) || mas.solid(k, c) : mas.solid(c - 1, k) || mas.solid(c, k));
     if (s.type === "window") return open(lo) ? [s] : []; if (s.type !== "wall") return [s];
     const runs = []; for (let k = lo; k < hi; k++) if (open(k)) { const last = runs.at(-1); last && last[1] === k ? (last[1] = k + 1) : runs.push([k, k + 1]); }
     return runs.map(([a, b]) => ({ ...s, a: h ? [a, c] : [c, a], b: h ? [b, c] : [c, b] })); });
@@ -1232,6 +1235,7 @@ export function buildScene(place, floor, doc = globalThis.document) {
       if (o?.broken) along(len, t, 0.3, 0.6, wm, { cast: false });
       /* 0.8.3 (Fable review 15, R83-15-4, and live R83-16-3): an archway has no threshold: from above, a grey stone strip the length of the gap
          was painted as a low wall across the landing's arch, even when the words said it was open. Its jambs show where it stops */
+      else if (o?.way || o?.splay) { /* the inner end of a way or a recess through solid stone: the floor runs on */ }
       else if (!o?.arch) along(len, t, keep ? 0.09 : 0.15, keep ? 0.06 : 0.3, keep ? (keep.sill ??= mat("#8d867b")) : thM, { cast: false });
       if (o?.arch) { const jx = horiz ? len / 2 - 0.2 : 0, jz = horiz ? 0 : len / 2 - 0.2, mates = o.pair ? floor.openings.filter(d => d !== o && d.pair === o.pair) : [];   /* (0.15.0: every other square of it: an arch four wide or more had jambs standing in the middle of it) */
         for (const sgn of [-1, 1]) { const end = (horiz ? s.a[0] < s.b[0] : s.a[1] < s.b[1]) === (sgn < 0) ? s.a : s.b; if (mates.some(m => same(m.a, end) || same(m.b, end))) continue;
@@ -1298,6 +1302,9 @@ export function buildScene(place, floor, doc = globalThis.document) {
     const top = topMaterial(p, doc, extra), side = mat(shade(p.color ?? "#777", 0.7), p.glow ? { emissive: new T.Color(p.glow), emissiveIntensity: 0.15 } : {});
     const w = p.w * F, d = p.h * F, x = (p.x + p.w / 2) * F, z = (p.y + p.h / 2) * F, hgt = Math.max(0.05, p.z - base);
     if (keep && k.shape === "stairwell" && !p.spiral && /outside|yard/.test(p.label ?? "")) continue;   /* (a keep's outside steps are seen themselves, from above) */
+    /* 0.16.0: a flue in the thickness of a wall cut across: a dark shaft in the stone, no stack (that stands on the wall's top, on the open roof) */
+    if (p.kind === "chimney" && p.inWall && floor.rooms.some(r => r.ring && r.solid && p.x + p.w / 2 > r.x && p.x + p.w / 2 < r.x + r.w && p.y + p.h / 2 > r.y && p.y + p.h / 2 < r.y + r.h)) {
+      for (const [q, y, c] of [[0.62, 0.05, shade(p.color ?? "#6b5a50", 0.8)], [0.42, 0.09, "#171210"]]) scene.add(box(w * q, 0.05, d * q, mat(c), x, (floor.below ? 9.4 : WALL_H.outer) + y, z, { cast: false })); continue; }
     const fallen = keep ? keepHeap(p) : null;
     if (fallen) { const cv = doc.createElement("canvas"); cv.width = Math.round(p.w * 128); cv.height = Math.round(p.h * 128); drawKeepHeap(p, fallen, cv.getContext("2d"), cv.width, cv.height, 128);
       const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; const m = new T.Mesh(new T.PlaneGeometry(w, d), mat("#ffffff", { map: tx, transparent: true, alphaTest: 0.35 })); m.rotation.x = -Math.PI / 2;

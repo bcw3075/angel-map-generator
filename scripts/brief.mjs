@@ -16,6 +16,7 @@ import { castleShell, dressCastle, CASTLES, castlePartName, castleFamily, FAMILY
 import { keepShell, dressKeep, ruinKeep } from "./keep.mjs";
 import { GREAT_WORDS } from "./greattower.mjs";
 import { addPosts, bayLength, pillarSquares } from "./posts.mjs";
+import { ringTower, ruinRing } from "./strong.mjs";
 import { surroundingsOf, entryFacts, stampFacts } from "./surroundings.mjs";
 /* a crypt's words by means, and its ways in (0.7.0; crypt.mjs re-exports them) */
 export const CRYPT_WORDS = { humble: "family tomb", comfortable: "village catacomb", grand: "noble family's crypt" };
@@ -197,7 +198,7 @@ export const BUILDINGS = {
     }
   },
   tower: {
-    label: "Guard tower", cls: "strong", upper: [2, 2], cellar: false, open: { upper: "bunkroom", top: "rooftop", from: ["guardroom"] },
+    label: "Guard tower", cls: "strong", solidWall: true, upper: [2, 2], cellar: false, open: { upper: "bunkroom", top: "rooftop", from: ["guardroom"] },
     /* Fable review 1: one door only, no windows, arrow slits in every face of every floor; the large tower's captain sleeps upstairs */
     entry: "guardroom", backDoor: false, slits: true,
     words: { humble: "timber-floored stone watchtower", comfortable: "stone guard tower", grand: "strong stone guard tower" },
@@ -951,7 +952,9 @@ export function placeFromBrief(input, { land = null } = {}) {
     ruinKeep(ruinPlace(place, CONDITIONS[brief.condition].ruin, brief.seed)); place.id = id; return place;
   }
   /* 0.8.0: a site comes furnished from site.mjs, each building on its own */
-  const site = !!kindDef(brief.kind).site || !!kindDef(brief.kind).castle, place = site ? shellFromBrief(brief) : carryChimneys(furnish(shellFromBrief(brief), { seed: brief.seed }));
+  const site = !!kindDef(brief.kind).site || !!kindDef(brief.kind).castle, one = site ? null : carryChimneys(furnish(shellFromBrief(brief), { seed: brief.seed }));
+  /* 0.16.0: a guard tower's walls are solid stone round the same rooms */
+  const place = site ? shellFromBrief(brief) : kindDef(brief.kind).solidWall ? ringTower(one) : one;
   place.lived = CONDITIONS[brief.condition].lived;
   if (!CONDITIONS[brief.condition].lived) leftAlone(place);
   /* 0.5.1: the yard round it (an abandoned one's pieces broken and overgrown, its lanterns dark); 0.5.2: tied to a spot, it matches
@@ -959,7 +962,9 @@ export function placeFromBrief(input, { land = null } = {}) {
   if (place.castle) dressCastle(place, land); else wearSpurs(site ? dressSite(place, land) : dressYard(place, land));
   place.cls ??= kindDef(brief.kind).cls;
   stampFacts(place, ROOMS);   /* 0.12.0: before a ruin breaks it */
-  return CONDITIONS[brief.condition].ruin ? ruinPlace(place, CONDITIONS[brief.condition].ruin, brief.seed) : place;
+  const ruin = CONDITIONS[brief.condition].ruin; if (!ruin) return place;
+  ruinPlace(place, ruin, brief.seed);
+  return place.wall ? ruinRing(place, ruin, rng(hashOf(`${place.id}|ring|${brief.seed}`))) : place;
 }
 
 /* 0.11.1 (bug check, 7): a fire's words after a comma, cut as those after " with " are (every abandoned inn said "a log fire burning, cold") */
