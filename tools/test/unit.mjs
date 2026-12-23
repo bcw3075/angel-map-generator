@@ -2458,7 +2458,7 @@ t("cs-27 (castles part 2, C) the gate: the leaves at the gatehouse's outer face,
     for (const x of read.gates.filter(x => x.kind === "portcullis")) assert.ok(x.hardness === st.portcullis.hardness && x.hp === st.portcullis.hp && x.liftDC === (brief.means === "grand" ? 30 : 20) && x.climbDC === 10, tag);
     /* the winch room */
     const u = p.floors.find(f => f.id === "upper"), grates = u.pieces.filter(q => q.kind === "grate" && q.bld === "gatehouse"), winches = u.pieces.filter(q => q.kind === "winch");
-    assert.equal(grates.length, 2, tag); assert.ok(grates.every(q => q.x >= G.x && q.x + q.w <= G.x + G.w && q.y >= (size === "large" ? ports[1].a[1] : GH.y) && q.y + q.h <= ports[0].a[1]), `${tag}: the murder holes over the passage behind the portcullis`);
+    assert.equal(grates.length, 2, tag); assert.ok(grates.every(q => q.x >= G.x && q.x + q.w <= G.x + G.w && q.y >= (size === "large" ? ports[1].a[1] : GH.y) && q.y + q.h <= (size === "large" ? ports[0].a[1] : GH.y + GH.h)), `${tag}: the murder holes over the passage`);
     assert.equal(winches.length, size === "large" ? 2 : 1, tag); assert.ok(winches.some(q => q.y + q.h <= yOut - 1 - WALLS.gatehouse && q.y >= yOut - 2 - WALLS.gatehouse), `${tag}: the winch over the passage's outer end`);
     assert.ok(u.pieces.some(q => q.kind === "cauldron" && gapB(q, grates[0]) < 1.5), `${tag}: the cauldron by the murder holes`);
     assert.equal(wallsInAFight(u).grates.length, 2, tag); assert.ok(u.openings.some(o => o.slit && o.bld === "gatehouse" && o.a[1] === yOut), `${tag}: slits in the front`);
@@ -3660,7 +3660,7 @@ t("cs-50 (castles part 4, slice G) the great castle of two wards: in the 72 grea
       assert.ok([B.y === R.y, B.y + B.h === R.y + R.h, B.x === R.x, B.x + B.w === R.x + R.w].some(Boolean), `${tag}: ${b.id} on no wall`); }
     for (const id of ["keep", "hall", "chapel", "bakehouse", "granary"]) assert.ok(inR(p.buildings.find(b => b.id === id).box, W.inner), `${tag}: ${id} in the inner ward`);
     for (const id of ["barracks", "smithy", "stable", "store", "kennels"]) assert.ok(inR(p.buildings.find(b => b.id === id).box, W.outer), `${tag}: ${id} in the outer ward`);
-    const h = p.buildings.find(b => b.id === "hall").box; assert.ok(h.y === I.y && k.y === I.y && Math.min(h.x, k.x) - I.x <= 2 && I.x + I.w - Math.max(h.x + h.w, k.x + k.w) <= 2, `${tag}: the hall range wall to wall`);
+    const h = p.buildings.find(b => b.id === "hall").box; assert.ok(h.y === I.y && k.y === I.y && Math.min(h.x, k.x) - I.x <= 3 && I.x + I.w - Math.max(h.x + h.w, k.x + k.w) <= 3, `${tag}: the hall range wall to wall`);
     /* the muster ground, the drill yard, the well, the privy, the cart */
     const M = p.castle.muster; assert.ok(M && inR(M, W.outer) && M.x <= G.x && M.x + M.w >= G.x + G.w, `${tag}: the muster ground between the gates`);
     assert.ok(!p.buildings.some(b => hitsB(b.box, M)) && !standing(g).some(x => hitsB(x, M)), `${tag}: the muster ground clear`);

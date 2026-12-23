@@ -1507,6 +1507,11 @@ export function buildScene(place, floor, doc = globalThis.document) {
       const m = new T.Mesh(new T.PlaneGeometry(w, d), mat("#ffffff", { map: tx, transparent: true, alphaTest: 0.4 })); m.rotation.x = -Math.PI / 2; m.position.set(x, base + 0.3, z); m.castShadow = m.receiveShadow = true; scene.add(m);
     } else if (p.post) {   /* 0.16.0: a square post turned a little proud of its pale stone pad, so it is no stool */
       scene.add(box(w * 1.7, 0.35, d * 1.7, mat("#c3bcae"), x, base + 0.17, z), box(w * 0.95, hgt - 0.35, d * 0.95, [side, side, top, side, side, side], x, base + 0.35 + (hgt - 0.35) / 2, z));
+    } else if (p.kind === "dovecote") {   /* 0.16.0 (Fable review 72: from above it was a flat grey disc): a slated cone in courses on the round wall, the doves' louvre at its point */
+      const body = new T.Mesh(new T.CylinderGeometry(w * 0.46, w * 0.46, hgt * 0.6, 28), side); body.position.set(x, base + hgt * 0.3, z); body.castShadow = body.receiveShadow = true; scene.add(body);
+      const n = 6, at = i => ({ r: w * 0.5 * (1 - i / (n + 1)), y: base + hgt * 0.6 + hgt * 0.5 * (i / n) });
+      for (let i = 0; i < n; i++) { const a = at(i), c = new T.Mesh(new T.CylinderGeometry(a.r * 0.84, a.r, hgt * 0.5 / n, 20, 1), mat(i % 2 ? "#6c6f78" : "#5c5f69", { flatShading: true })); c.position.set(x, a.y + hgt * 0.25 / n, z); c.castShadow = c.receiveShadow = true; scene.add(c); }
+      const tip = new T.Mesh(new T.CylinderGeometry(w * 0.02, w * 0.1, hgt * 0.12, 12), mat("#c9c1ae")); tip.position.set(x, base + hgt * 1.12, z); tip.castShadow = true; scene.add(tip);
     } else if (k.round || k.shape === "candle") {
       const c = new T.Mesh(new T.CylinderGeometry(w / 2, w / 2, hgt, 28), [side, top, side]); c.position.set(x, base + hgt / 2, z); c.castShadow = c.receiveShadow = !k.flat; scene.add(c);
     } else if (k.shape === "sack") {

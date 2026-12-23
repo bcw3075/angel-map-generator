@@ -8,6 +8,8 @@
    walls. Pure logic, no Foundry globals. */
 import { decompose } from "./keep.mjs";
 import { kindOf } from "./catalog.mjs";
+import { illegal } from "./furnish.mjs";
+import { deadSpace } from "./place.mjs";
 
 /** How thick each strong part's outer walls are, in squares: counted on the castle plans that carry a scale (design doc, "Real walls"). */
 export const WALLS = { tower: 1, walltower: 1, gatehouse: 2, innergate: 1, keep: { small: 1, medium: 2, large: 3 } };
@@ -31,16 +33,43 @@ const ringSq = (R, d, t, i) => (d === "n" ? [t, R.y - 1 - i] : d === "s" ? [t, R
 const lineAt = (R, d, i) => (d === "n" ? R.y - i : d === "s" ? R.y + R.h + i : d === "w" ? R.x - i : R.x + R.w + i);
 const boxOf = sqs => { const xs = sqs.map(s => s[0]), ys = sqs.map(s => s[1]), x = Math.min(...xs), y = Math.min(...ys); return { x, y, w: Math.max(...xs) - x + 1, h: Math.max(...ys) - y + 1 }; };
 
+/* (what an archer may shoot over or sit on, so it may stand under a slit: a bench, a table, a desk and what goes with them) */
+const LOW_SEAT = new Set(["bench", "tablebench", "seat", "chair", "stool", "table", "desk", "nightstand"]);
+/** Keeps the square inside every window of a furnished part clear, so somebody can stand at it (Fable review 72: bunks lay across the slits and
+    barrels filled the embrasures' mouths). What stands there moves along its wall, up to two squares; a piece with no room to move (a bunk
+    in its row) stays and, where `move` allows, the slit goes to the nearest clear square of the same room's wall instead. */
+function clearSlits(f, R, pieces, openings, move) {
+  const hit = (a, b, m = 0.1) => a.x < b.x + b.w - m && b.x < a.x + a.w - m && a.y < b.y + b.h - m && b.y < a.y + a.h - m, wins = openings.filter(o => o.kind === "window" && !o.cut && sideOn(R, lineOf(o)));
+  const floor = { ...f, openings }, sqAt = (d, t) => { const [x, y] = ringSq(R, d, t, -1); return { x, y, w: 1, h: 1 }; }, side = o => sideOn(R, lineOf(o));
+  const inWay = sq => pieces.filter(p => !kindOf(p).flat && !kindOf(p).hung && !p.on && !p.post && !LOW_SEAT.has(p.kind) && hit(p, sq));
+  for (const o of wins) { const q = lineOf(o), d = side(o), sq = sqAt(d, q.t), r = f.rooms.find(r => !r.inWall && !r.solid && !OPEN_TOP.has(r.purpose) && inR(r, sq.x, sq.y)); if (!r) continue;
+    for (const p of inWay(sq)) { if (/^(bunk|spiral|chimney|hearth|forge|oven|grate|winch)$/.test(p.kind) || p.stair || p.part) continue;
+      const mates = pieces.filter(x => x.on === p.id || x.part === p.id), spots = [], bare = q => deadSpace({ ...floor, rooms: [r], pieces: pieces.map(x => (x === p ? q : x)) }).length, bare0 = bare(p);
+      for (let k = -8; k <= 8; k++) for (const [dx, dy] of q.o === "h" ? [[k / 4, 0]] : [[0, k / 4]]) spots.push([dx, dy]);
+      /* (failing its own wall, a small thing goes to another wall of the room) */
+      const wallwise = p.w <= 1 && p.h <= 1 ? [[0.1, null], [r.w - p.w - 0.1, null], [null, 0.1], [null, r.h - p.h - 0.1]].flatMap(([u, v]) => Array.from({ length: 4 * (u == null ? r.w : r.h) }, (_, i) => [u == null ? r.x + i / 4 + 0.1 - p.x : r.x + u - p.x, v == null ? r.y + i / 4 + 0.1 - p.y : r.y + v - p.y])).sort((a, b) => Math.hypot(...a) - Math.hypot(...b)) : [];
+      const spot = [...spots.sort((a, b) => Math.abs(a[0] + a[1]) - Math.abs(b[0] + b[1])), ...wallwise].find(([dx, dy]) => { const at = { ...p, x: r3(p.x + dx), y: r3(p.y + dy) }; return !hit(at, sq) && !wins.some(w => hit(at, sqAt(side(w), lineOf(w).t))) && !illegal(floor, r, at, pieces.filter(x => x !== p && !mates.includes(x))) && bare(at) <= bare0; });
+      if (spot) for (const x of [p, ...mates, ...(f.lights ?? []).filter(l => l.fixture === p.id)]) { x.x = r3(x.x + spot[0]); x.y = r3(x.y + spot[1]); } }
+    if (!move || !inWay(sq).length) continue;
+    const run = q.o === "h" ? [r.x, r.x + r.w] : [r.y, r.y + r.h], tall = s => pieces.some(p => (kindOf(p).tall || p.kind === "spiral") && hit(p, s, 0.02));
+    const t = Array.from({ length: run[1] - run[0] }, (_, i) => run[0] + i).sort((a, b) => Math.abs(a - q.t) - Math.abs(b - q.t)).find(t => { const s = sqAt(d, t), [ox, oy] = ringSq(R, d, t, 0), out = { x: ox, y: oy, w: 1, h: 1 };
+      return t !== q.t && !inWay(s).length && !tall(s) && !pieces.some(p => (p.kind === "chimney" || kindOf(p).tall) && hit(p, out, 0.02)) && !openings.some(x => x !== o && lineOf(x).o === q.o && lineOf(x).l === q.l && Math.abs(lineOf(x).t - t) < 2)
+        && !pieces.some(p => kindOf(p).hung && hit({ x: p.x - 0.1, y: p.y - 0.1, w: p.w + 0.2, h: p.h + 0.2 }, s, 0)); });
+    if (t !== undefined) Object.assign(o, unit(q.o, q.l, t)); }
+}
+
 /** Sets the ring round a furnished part. `sh` { floors, ... } with its rooms inside the box `R` on every level; `T` squares thick; `the` what it
     is called ("the keep"). `openEdges` { floor id: ["o|l|t"] }: edges of an open top left without a parapet (a platform open to the walk).
-    `cells` (`lockUp`): rooms cut into the ring's inner squares, { floor id: [{ room, squares, door, pieces }] }. A window whose recess would run
+    `moveSlits` false: a slit stays where it was put (a wall tower's looks past the curtain). `noDrop(d, t)`: a garderobe has no outer face to
+    drop down there (the curtain or the hall stands against it). `cells` (`lockUp`): rooms cut into the ring's inner squares, { floor id: [{ room, squares, door, pieces }] }. A window whose recess would run
     into a flue, a passage or such a room is left out (`dropped`). Returns the part with new floors; its box is then `R` grown by T. */
-export function wrapRing(sh, R, T, { the = "the tower", openEdges = {}, cells = {} } = {}) {
+export function wrapRing(sh, R, T, { the = "the tower", openEdges = {}, cells = {}, moveSlits = true, noDrop = () => false } = {}) {
   const O = grow(R, T), dropped = [];
   const floors = sh.floors.map(f => {
     const rooms = f.rooms.map(r => ({ ...r })), openings = f.openings.map(o => ({ ...o })), pieces = f.pieces.map(p => ({ ...p })), added = [], taken = new Set(), under = (f.elev ?? 0) < 0;
+    const lights0 = (f.lights ?? []).map(l => ({ ...l })); clearSlits({ ...f, lights: lights0 }, R, pieces, openings, moveSlits);
     /* (what stands by the parapet goes out with it, `rim` the way out) */
-    const lights = (f.lights ?? []).map(l => ({ ...l })), out0 = new Set(pieces.filter(p => p.rim)); for (const p of out0) { const [dx, dy] = OUT[p.rim]; for (const q of [p, ...lights.filter(l => l.fixture === p.id)]) { q.x = r3(q.x + dx * T); q.y = r3(q.y + dy * T); } delete p.rim; }
+    const lights = lights0, out0 = new Set(pieces.filter(p => p.rim)); for (const p of out0) { const [dx, dy] = OUT[p.rim]; for (const q of [p, ...lights.filter(l => l.fixture === p.id)]) { q.x = r3(q.x + dx * T); q.y = r3(q.y + dy * T); } delete p.rim; }
     /* (and what an open top keeps against its parapet: crates, stones, a rack; never the stair's turret, a stack or a flag's pole) */
     const FIXED = new Set(["spiral", "chimney", "grate", "trapdoor", "ladder", "stairs", "stairwell"]), meets = (a, b) => a.x < b.x + b.w - 0.02 && b.x < a.x + a.w - 0.02 && a.y < b.y + b.h - 0.02 && b.y < a.y + a.h - 0.02;
     for (const r of rooms.filter(r => OPEN_TOP.has(r.purpose))) for (const p of pieces.filter(p => !p.on && !p.part && !out0.has(p) && !FIXED.has(p.kind) && !/flagpole/.test(p.label ?? "") && inR(r, p.x + p.w / 2, p.y + p.h / 2))) {
@@ -82,7 +111,7 @@ export function wrapRing(sh, R, T, { the = "the tower", openEdges = {}, cells = 
         /* (where the door leaves the least bare wall in the room; at the seat's old place first) */
         for (const u of [t, t - 1, t + 1]) { if (u < span[0] || u >= span[1] || (u !== t && busy(u))) continue;
           let run = 0, worst = 0; for (let k = span[0]; k < span[1]; k++) { run = k === u || used(k) ? 0 : run + 1; worst = Math.max(worst, run); }
-          for (const s of [1, -1]) { const sqs = [ringSq(R, d, u, 0), ringSq(R, d, u + s, 0)]; if (u + s >= a && u + s < a + b && free(sqs) && !sqs.some(q => winSqs.has(k2(...q)))) ways.push({ d, t: u, s, sqs, worst: Math.max(worst, 3) }); } } }
+          for (const s of [1, -1]) { const sqs = [ringSq(R, d, u, 0), ringSq(R, d, u + s, 0)]; if (u + s >= a && u + s < a + b && free(sqs) && !sqs.some(q => winSqs.has(k2(...q)))) ways.push({ d, t: u, s, sqs, worst: Math.max(worst, 3) + (noDrop(d, u) ? 100 : 0) }); } } }
       if (!ways.length) continue;
       const { d, t, s, sqs } = ways.sort((a, b) => a.worst - b.worst)[0], ns = d === "n" || d === "s", seat = sqs[1];
       /* (cloaks and gowns were hung by a garderobe: pegs on each wall of the room by the seat's old place that its moving left bare; a second bare stretch gets a hanging) */

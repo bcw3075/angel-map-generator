@@ -1552,7 +1552,7 @@ export const PURPOSES = {
     groups: [],
     storage: [
       { id: "cell-ring", kind: "ring", label: "an iron ring set in the wall, a short chain hanging from it", at: "hung", w: 0.3, h: 0.2, z: 3, color: "#4a4a4e" },
-      { id: "cell-bucket", kind: "bucket", label: "a wooden slop bucket", at: "corner", w: 0.5, h: 0.5, z: 1.5, color: "#6e5034", want: { door: "away" } }
+      { id: "cell-bucket", kind: "bucket", label: "a wooden slop bucket", at: "corner", w: 0.5, h: 0.5, z: 1.5, color: "#6e5034", want: { far: ["cell-straw", 0.3] } }
     ],
     fill: []
   },
@@ -2127,6 +2127,8 @@ export function illegal(floor, r, p, pieces) {
     if (pegs(q) && mine && !/-fill-\d+$/.test(p.id ?? "") && hits(p, { x: q.x - 0.4, y: q.y - 0.4, w: q.w + 0.8, h: q.h + 0.8 })) return `in front of ${q.id}`;
     if (kindOf(q).hung !== kindOf(p).hung) continue;
     if (hits(p, q)) return `overlaps ${q.id}`;
+    /* 0.16.0 (Fable review 72): no coals against an oak post */
+    if (q.post && p.kind === "brazier" && hits({ x: p.x - 0.5, y: p.y - 0.5, w: p.w + 1, h: p.h + 1 }, q)) return `coals against ${q.id}`;
     if (!mine || !stands(q) || sameGroup(p, q)) continue;
     if (useZone(q).some(z => hits(p, z))) return `in ${q.id}'s clear floor`;
     /* (an outside piece only where it reaches past the wall's thickness into the room, as the check counts it) */
