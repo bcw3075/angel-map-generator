@@ -27,6 +27,10 @@ const ON_STACK = q => [{ ...q, centreFlue: true }, { ...q, unless: q.id }];
 const FLUE = { id: "flue-fire", kind: "hearth", label: "a small fireplace in the wall, a few coals in its grate", at: "wall", w: 1.2, h: 0.6, z: 3.5, color: "#7d776e", flue: true, optional: true, means: ["comfortable", "grand"], kinds: ["house", "smithy", "shop", "tavern"], glow: "#ff8a20",
   light: { kind: "hearth", bright: 5, dim: 15, color: "#ff8a20", at: "mouth" } };
 /* 0.20.0 (first review: the lord and lady with nothing at night, the privy thirty squares off): a manor's best chambers have a close stool */
+const MASTER_FLUE = { id: "master-flue", kind: "hearth", label: "a carved stone fireplace, a fire laid in the grate", at: "wall", w: 1.8, h: 0.7, z: 4.5, color: C.stone, want: { outside: true, window: "away", door: "away" }, glow: "#ff8a20", flue: true, optional: true,
+  light: { kind: "hearth", bright: 10, dim: 20, color: "#ff8a20", at: "mouth" } };
+const INN_POT = id => ({ id, kind: "bucket", label: "a chamber pot under a cloth", at: "wall", w: 0.5, h: 0.5, z: 1, color: "#7a6a50", want: { near: [id === "sv-pot" ? "cot-1" : "bed", 0.5] }, clearOf: [["hearth", "brazier"], 1], optional: true, kinds: ["inn"] });
+const INN_WASH = (id, label) => ({ id, kind: "washstand", label, at: "wall", w: 0.9, h: 0.6, z: 3, color: "#7a5a3a", want: { window: "under" }, surface: "a basin, a jug and a towel", optional: true, kinds: ["inn"] });
 const CLOSE_STOOL = { id: "close-stool", kind: "stool", label: "a close stool, a lidded box seat over a chamber pot", at: "corner", w: 0.6, h: 0.6, z: 1.8, color: "#5e3e22", kinds: ["manor"], optional: true };
 /* 0.8.3 (Fable review 10: twelve beds and one table for four): the main room's table seats the household; `seats` is the range of sleepers
    in the house it is for (the house's beds and cots, guests' not counted); the longest that fits, biggest first, each smaller one only
@@ -1818,21 +1822,22 @@ export const PURPOSES = {
     ],
     groups: [
       { id: "nightstand", kind: "nightstand", label: "a small bedside table", at: "wall", w: 0.6, h: 0.6, z: 2.3, color: C.mid, group: "sleep", want: { beside: ["bed", "head"] }, candle: true },
+      /* (fourth review: the pot and the washstand missing at random): first of all a sleeper needs, at an inn */
+      INN_POT("g-pot"), INN_WASH("washstand", "a washstand"),
       /* 0.20.0 (second review: a rich inn's rooms were cold, and furnished as a poor one's): a brazier where no stack rises, an armchair and a rug */
       { id: "g-brazier", kind: "brazier", label: "a small iron brazier of glowing coals on three legs", at: "free", unless: "guest-fire", optional: true, kinds: ["inn"], means: ["grand"], clearOf: [["bed", "chest"], 0.9], w: 0.7, h: 0.7, z: 3, color: "#2e3033", want: { door: "away", far: ["bed", 1] }, glow: "#ff8a20" },
-      { id: "g-rug", kind: "rug", label: "a woven rug beside the bed", at: "free", w: 1.6, h: 1, z: 0.05, color: "#7a3b34", want: { mouth: ["bed", 0.3, 1] }, clearOf: [["hearth", "brazier"], 0.9], optional: true, kinds: ["inn"], means: ["grand"] },
+      { id: "g-rug", kind: "rug", label: "a woven rug beside the bed", at: "free", w: 1.6, h: 1, z: 0.05, color: "#7a3b34", want: { mouth: ["bed", 0.3, 1] }, clearOf: [[["hearth", "brazier"], 0.9], [["bed"], 0.05]], optional: true, kinds: ["inn"], means: ["grand"] },
       { id: "g-armchair", kind: "chair", label: "an upholstered armchair", at: "wall", w: 0.8, h: 0.8, z: 3.5, color: "#7a4a3a", want: { window: "under", far: ["bed", 0.8] }, optional: true, kinds: ["inn"], means: ["grand"] }
     ],
     storage: [
       /* Fable review 4 (a busier inn slept fewer guests than a roadside one): a second bed in every guest room it fits, at every means */
       { id: "g-bed-2", kind: "bed", label: "a second narrow bed for a travelling companion", at: "wall", w: 1, h: 2, z: 2, color: "#c9b892", head: "wall", want: { far: ["bed", 0.6] }, optional: true, means: ["humble", "comfortable"] },
       { id: "g-bed-2", kind: "bed", label: "a narrow truckle bed for a servant or companion", at: "wall", w: 1, h: 2, z: 2, color: "#c9b892", head: "wall", want: { far: ["bed", 0.6] }, optional: true, means: ["grand"] },
-      { id: "washstand", kind: "washstand", label: "a washstand", at: "wall", w: 0.9, h: 0.6, z: 3, color: "#7a5a3a", want: { window: "under" }, surface: "a basin, a jug and a towel" },
+      { id: "washstand", kind: "washstand", label: "a washstand", at: "wall", w: 0.9, h: 0.6, z: 3, color: "#7a5a3a", want: { window: "under" }, surface: "a basin, a jug and a towel", unless: "washstand" },
       { id: "luggage", kind: "chest", label: "a luggage rack with a traveller's pack", at: "wall", w: 1, h: 0.6, z: 2, color: "#5e3e22", want: { near: ["door", 2.5] } },
       { id: "pegs", kind: "pegs", label: "wall pegs for cloaks", at: "hung", w: 1.2, h: 0.2, z: 5, color: "#4f5a3a", want: { near: ["door", 2] } },
       { id: "g-light", kind: "pegs", label: "a tallow candle in a tin sconce on the wall", at: "hung", w: 0.3, h: 0.2, z: 5, color: "#8a8a80", light: { kind: "candle", bright: 0, dim: 10, color: "#ffb95d", at: "mouth" }, ifDark: true, kinds: ["inn"], means: ["humble", "comfortable"] },
       { id: "g-light", kind: "pegs", label: "a wax candle in a brass sconce on the wall", at: "hung", w: 0.3, h: 0.2, z: 5, color: "#b08a3a", light: { kind: "candle", bright: 0, dim: 10, color: "#ffb95d", at: "mouth" }, ifDark: true, kinds: ["inn"], means: ["grand"] },
-      { id: "g-pot", kind: "bucket", label: "a chamber pot under a cloth", at: "wall", w: 0.5, h: 0.5, z: 1, color: "#7a6a50", want: { near: ["bed", 0.5] }, clearOf: [["hearth", "brazier"], 1], optional: true, kinds: ["inn"] }
     ],
     fill: [
       { kind: "chair", label: "a chair", w: 0.6, h: 0.6, z: 2.5, color: C.mid, once: true },
@@ -1843,25 +1848,25 @@ export const PURPOSES = {
   },
   masterbed: {
     anchor: [
+      { ...MASTER_FLUE, centreFlue: true, kinds: ["manor"] },   /* 0.20.0 (fourth review: the fire stood beside its stack) */
       /* Fable review 2 (no fire on any manor's upper floor): the master bedchamber's own fireplace, its chimney through the roof */
       /* 0.8.4 (V82-4: its own stack started upstairs with nothing under it, in 53 of 108 manors right over a door or window below): on the
          stack a ground-floor fire already sends up past the room (floors.mjs picks the master bedchamber over one where it can), sharing
          that flue; its own stack only where no stack rises past the room */
-      { id: "master-flue", kind: "hearth", label: "a carved stone fireplace, a fire laid in the grate", at: "wall", w: 1.8, h: 0.7, z: 4.5, color: C.stone, want: { outside: true, window: "away", door: "away" }, glow: "#ff8a20", flue: true, optional: true,
-        light: { kind: "hearth", bright: 10, dim: 20, color: "#ff8a20", at: "mouth" } },
+      { ...MASTER_FLUE, unless: "master-flue" },
       { id: "master-hearth", unless: "master-flue", kind: "hearth", label: "a carved stone fireplace, a fire laid in the grate", at: "wall", w: 1.8, h: 0.7, z: 4.5, color: C.stone, want: { outside: true, window: "away", door: "away", centred: true }, glow: "#ff8a20",
         chimney: { label: "the master bedchamber's chimney", w: 1.2, h: 0.8, z: 16, color: "#6b5a50" }, light: { kind: "hearth", bright: 10, dim: 20, color: "#ff8a20", at: "mouth" } },
       { id: "bed", kind: "bed", sleeps: 2, label: "a great curtained four-poster bed", at: "wall", w: 2, h: 2.3, z: 6, color: "#8a3b30", head: "wall", group: "sleep", want: { window: "away", door: "away" } }
     ],
     groups: [
       { id: "nightstand", kind: "nightstand", label: "a carved bedside table", at: "wall", w: 0.6, h: 0.6, z: 2.3, color: C.mid, group: "sleep", want: { beside: ["bed", "head"] }, candle: true },
-      { id: "chest", kind: "chest", label: "a carved chest at the foot of the bed", at: "foot", of: "bed", w: 1.3, h: 0.7, z: 2, color: "#5e3e22", group: "sleep", optional: true }
+      { id: "chest", kind: "chest", label: "a carved chest at the foot of the bed", at: "foot", of: "bed", w: 1.3, h: 0.7, z: 2, color: "#5e3e22", group: "sleep", optional: true },
+      CLOSE_STOOL   /* (fourth review: only some great chambers had one): before the wardrobe */
     ],
     storage: [
       { id: "wardrobe", kind: "wardrobe", label: "a tall carved wardrobe", at: "wall", w: 1.8, h: 0.7, z: 7, color: C.dark, want: { window: "away", far: ["bed", 0.5] } },
       { id: "master-wash", kind: "washstand", label: "a carved washstand with a jug and basin", at: "wall", w: 0.9, h: 0.6, z: 3, color: "#7a5434", want: { far: ["bed", 0.5] }, surface: "a basin, a jug and a towel", optional: true, kinds: ["manor"] },
-      { id: "dressing", kind: "desk", label: "a dressing table with a mirror and a stool", at: "wall", w: 1.4, h: 0.6, z: 2.5, color: "#7a5434", chairs: 1, want: { window: "under", far: ["bed", 1] }, surface: "a mirror, combs, scent bottles and a candle" },
-      CLOSE_STOOL
+      { id: "dressing", kind: "desk", label: "a dressing table with a mirror and a stool", at: "wall", w: 1.4, h: 0.6, z: 2.5, color: "#7a5434", chairs: 1, want: { window: "under", far: ["bed", 1] }, surface: "a mirror, combs, scent bottles and a candle" }
     ],
     middle: [
       { id: "master-rug", kind: "rug", label: "a thick woven rug beside the bed", at: "free", w: 2.2, h: 1.4, z: 0.05, color: C.cloth, want: { mouth: ["bed", 0.3, 1] }, minArea: 30 },
@@ -1884,6 +1889,7 @@ export const PURPOSES = {
       { id: "cot-3", kind: "bed", sleeps: 2, label: "a plain wide bed shared by two servants", at: "wall", w: 1.4, h: 2, z: 1.8, color: "#bfb08a", head: "wall", want: { row: ["cot-2", 0.8], axis: "cot-1" }, optional: true }
     ],
     storage: [
+      INN_POT("sv-pot"),
       { id: "sv-light", kind: "pegs", label: "a tallow candle in a tin sconce on the wall", at: "hung", w: 0.3, h: 0.2, z: 5, color: "#8a8a80", light: { kind: "candle", bright: 0, dim: 10, color: "#ffb95d", at: "mouth" } },
       { id: "sv-chest", kind: "chest", label: "a shared chest of plain clothes", at: "wall", w: 1, h: 0.6, z: 2, color: "#5e3e22" },
       { id: "sv-pegs", kind: "pegs", label: "pegs with aprons and work clothes", at: "hung", w: 1.4, h: 0.2, z: 5, color: "#4f5a3a" },
@@ -1908,6 +1914,7 @@ export const PURPOSES = {
       { id: "kid-bed-2", kind: "bed", label: "a small bed with a patched quilt", at: "wall", w: 1, h: 1.8, z: 2, color: "#a8865a", head: "wall", want: { window: "away", far: ["kid-bed-1", 0.6] }, optional: true }
     ],
     storage: [
+      INN_POT("keeper-pot"), INN_WASH("keeper-wash", "a plain washstand"),
       { id: "strongbox", kind: "chest", label: "the inn's iron-bound strongbox", at: "wall", w: 1, h: 0.6, z: 2, color: "#4a3a2a", want: { near: ["bed", 0.6] } },
       { id: "wardrobe", kind: "wardrobe", label: "a wardrobe", at: "wall", w: 1.5, h: 0.6, z: 6.5, color: C.dark, want: { window: "away" }, optional: true },
       { id: "writing-table", kind: "desk", label: "a small table with the inn's account book and a chair", at: "wall", w: 1.2, h: 0.7, z: 2.5, color: "#8a5e38", chairs: 1, want: { window: "under" }, surface: "an account book, an ink pot and a stack of coins", optional: true },
@@ -2193,16 +2200,18 @@ PURPOSES.stairgarret = {
 };
 /* 0.20.0 (second review: a great house's servants' beds lay about at all angles): in rows, heads to the wall, side by side and facing across the room */
 const ROWS = (step, n) => ({ ...step, id: `cot-${n}`, want: n > 1 ? { row: [`cot-${n - 1}`, 0.8], axis: "cot-1" } : { long: true, corner: true, door: "away" }, ...(n > 2 ? { optional: true } : {}) });
-PURPOSES.servantrow = { ...PURPOSES.servants, anchor: [ROWS(PURPOSES.servants.anchor[0], 1)], groups: [2, 3, 4, 5, 6].map(n => ROWS(PURPOSES.servants.anchor[0], n)) };
+PURPOSES.servantrow = { ...PURPOSES.servants, anchor: [ROWS(PURPOSES.servants.anchor[0], 1)], groups: [2, 3, 4, 5, 6].map(n => ({ ...ROWS(PURPOSES.servants.anchor[0], n), ...(n > 4 ? { means: ["comfortable", "grand"] } : {}) })),
+  storage: [{ id: "sv-pot", kind: "bucket", label: "a chamber pot under a cloth", at: "wall", w: 0.5, h: 0.5, z: 1, color: "#7a6a50", want: { near: ["cot-1", 0.5] }, optional: true }, ...PURPOSES.servants.storage] };
+/* a manor's topmost servants, the lady's maid, the governess and the valet, in cots of their own */
+PURPOSES.upperservants = { ...PURPOSES.servantrow, anchor: PURPOSES.servantrow.anchor.map(q => ({ ...q, label: "an upper servant's bed" })), groups: PURPOSES.servantrow.groups.slice(0, 3).map(q => ({ ...q, label: "an upper servant's bed" })) };
 /* a poor inn's long room: plain beds in rows, a pack at the foot of the wall, one candle */
 const COMMON_BED = { kind: "bed", sleeps: 2, label: "a plain bed with a straw mattress, shared by two guests", at: "wall", w: 1.3, h: 2, z: 1.8, color: "#bfb08a", head: "wall" };
 PURPOSES.sleepingroom = {
   anchor: [ROWS(COMMON_BED, 1)], groups: [2, 3, 4, 5, 6, 7, 8].map(n => ROWS(COMMON_BED, n)),
-  storage: [CANDLE_WALL("sleep-light"),
+  storage: [CANDLE_WALL("sleep-light"), INN_POT("sleep-pot"),
     { id: "sleep-pegs", kind: "pegs", label: "a long row of pegs with travellers' cloaks", at: "hung", w: 1.6, h: 0.2, z: 5, color: "#4f5a3a", want: { near: ["door", 2] } },
     { id: "sleep-wash", kind: "washstand", label: "a plain shared washstand", at: "wall", w: 0.8, h: 0.6, z: 3, color: "#7a5a3a", want: { window: "under" }, surface: "a chipped basin and a jug", optional: true }],
   fill: [
-    { kind: "bucket", label: "a chamber pot under a cloth", w: 0.5, h: 0.5, z: 1, color: "#7a6a50", once: true },
     { kind: "chest", label: "a luggage rack with travellers' packs", w: 1, h: 0.6, z: 2, color: "#5e3e22", at: "wall", once: true },
     { kind: "bench", label: "a plain bench along the wall", w: 1.4, h: 0.5, z: 1.5, color: C.mid, at: "wall", once: true },
     { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid, once: true },
@@ -2210,9 +2219,11 @@ PURPOSES.sleepingroom = {
 };
 /* a manor's children: beds of their own, a nurse's cot, a fire on the stack that rises past the room */
 const MANOR_FIRE = id => [...ON_STACK({ ...FLUE, id, kinds: ["manor"] }), ...ON_STACK({ ...FLUE, id, kinds: ["manor"], means: ["humble"], label: "a small plain grate in the wall, a few coals in it" })];
-PURPOSES.nursery = { ...PURPOSES.children, anchor: [...MANOR_FIRE("kid-fire"), ...PURPOSES.children.anchor], fill: PURPOSES.children.fill.map(q => (q.kind === "rug" ? { ...q, once: true } : q)),
+/* (fourth review: the beds pointed every way): in a row, the nurse's cot by the door */
+const KID_ROW = (q, i) => ({ ...q, want: i ? { row: [`kid-bed-${i}`, 0.7], axis: "kid-bed-1" } : { long: true, corner: true, door: "away" } });
+PURPOSES.nursery = { ...PURPOSES.children, anchor: [...MANOR_FIRE("kid-fire"), ...PURPOSES.children.anchor.map(q => KID_ROW(q, 0))], fill: PURPOSES.children.fill.map(q => (q.kind === "rug" ? { ...q, once: true } : q)),
   /* (third review: three small children and nobody within call): the nurse before the third bed */
-  groups: [...PURPOSES.children.groups.filter(q => q.id === "kid-bed-2"), ...PURPOSES.children.groups.filter(q => q.id === "kid-bed-3").map(q => ({ ...q, want: { far: ["kid-bed-2", 0.6] } })), { id: "kid-nurse", kind: "bed", label: "the nurse's narrow cot", at: "wall", w: 1, h: 2, z: 1.8, color: "#bfb08a", head: "wall", want: { near: ["door", 3] }, optional: true }] };
+  groups: [...["kid-bed-2", "kid-bed-3"].map((id, i) => KID_ROW(PURPOSES.children.groups.find(q => q.id === id), i + 1)), { id: "kid-nurse", kind: "bed", label: "the nurse's narrow cot", at: "wall", w: 1, h: 2, z: 1.8, color: "#bfb08a", head: "wall", want: { near: ["door", 3] }, optional: true }] };
 PURPOSES.chamber = PURPOSES.bedroom;
 PURPOSES.bestchamber = { ...PURPOSES.bedroom, anchor: [
   { ...PURPOSES.bedroom.anchor[0], w: 1.5, h: 1.8, z: 5.5, color: "#8a5a40", label: "a curtained bed with a feather mattress", means: ["comfortable"] },
@@ -2276,30 +2287,37 @@ PURPOSES.taproom = {
 /* 0.20.0 (first review of the great houses): an inn's common room is a tavern's taproom made for travellers: the bar with room behind it, its casks at the
    server's back, tables with their stools and benches drawn, more of them the bigger the floor */
 /* a rich inn's guests sit on chairs */
-const RICH_SEATS = q => (q.seat === "stool" && q.chairs && !q.means ? [{ ...q, means: ["humble", "comfortable"] }, { ...q, seat: undefined, label: q.label.replace("stools", "chairs"), means: ["grand"] }] : [q]);
+const RICH_SEATS = q => (q.seat === "stool" && q.chairs && !q.means ? [{ ...q, means: ["humble", "comfortable"] }, { ...q, seat: undefined, label: q.label.replace(/stool/g, "chair"), means: ["grand"] }] : [q]).map(s => (s.kind === "table" ? { ...s, clearOf: [["rug"], 1.1] } : s));
 PURPOSES.innroom = {
   ...PURPOSES.taproom,
   anchor: [{ ...PURPOSES.commonroom.anchor[0] }],
   /* (second review: the tapped casks on the guests' side of the bar: a shorter rack still goes at the keeper's back, and one beside it on his side) */
   groups: [...PURPOSES.taproom.groups.filter(q => q.id === "bar").map((q, i) => ({ ...q, offHall: true, optional: true, ...(i ? { unless: "bar" } : {}) })),
+    /* (fourth review: the rug lay under the tables, and no seat by a big inn's fire): the hearth's own things before the tables */
+    { id: "inn-rug", kind: "rug", label: "a wide woven rug before the fire", at: "front", of: "hearth", w: 2.6, h: 1.4, z: 0.05, color: C.cloth, means: ["grand"], optional: true },
+    { ...PURPOSES.taproom.storage[0], want: { near: ["hearth", 1.2], far: ["bar", 2.5] }, optional: true, minArea: 90 },
     ...PURPOSES.taproom.groups.flatMap(q => (q.id === "bar" ? [{ ...q, unless: "bar" }] : q.id !== "bar-casks" ? RICH_SEATS(q) : q.want.only ? [q, ...[1.6, 0.9].map(w => ({ ...q, w, unless: "bar-casks", ...(w < 1 ? { label: "a cask of ale on a low stand behind the bar, tapped" } : {}) }))] : q.w === 0.9 ? [1.6, 0.9].map(w => ({ ...q, w, want: { near: ["bar", 2.2], keeper: "bar" }, within: ["bar", 2.2], keeperOnly: "bar", unless: "bar-casks" })) : [])),   /* (none on the guests' side at all: the ale store is next door) */
-    ...[["table-7", 82, "table-5", "long"], ["table-8", 96, "table-6", "four"], ["table-9", 110, "table-7", "four"]].map(([id, minArea, far, form]) => ({ id, kind: "table", at: "free", z: 2.5, color: "#8a5e38", outOf: "bar", optional: true, minArea, want: { hug: true, far: [far, 0.8] },
+    ...[["table-7", 82, "table-5", "long"], ["table-8", 96, "table-6", "four"], ["table-9", 110, "table-7", "four"]].map(([id, minArea, far, form]) => ({ id, kind: "table", at: "free", z: 2.5, color: "#8a5e38", outOf: "bar", optional: true, minArea, clearOf: [["rug"], 1.1], want: { hug: true, far: [far, 0.8] },
       ...(form === "long" ? { label: "a long trestle table with a bench either side", w: 2.4, h: 1, benches: true, benchKind: "tablebench", surface: "bowls of stew, a loaf and a candle", candle: true } : { label: "a table with four stools", w: 1.5, h: 1, chairs: 4, seat: "stool", surface: "a jug, mugs and a candle", candle: true }) }))],
   storage: [
     /* (third review: a rich inn's common room was a poor one's) */
-    { id: "inn-rug", kind: "rug", label: "a wide woven rug before the fire", at: "front", of: "hearth", w: 2.6, h: 1.4, z: 0.05, color: C.cloth, means: ["grand"], optional: true },
-    { id: "inn-hanging", kind: "pegs", label: "a painted cloth of a hunt along the wall", at: "hung", w: 2, h: 0.2, z: 6, color: "#6a4a5a", want: { far: ["hearth", 1.5] }, means: ["grand"], optional: true },
-    { id: "inn-pewter", kind: "shelves", label: "a tall dresser of polished pewter", at: "wall", w: 1.8, h: 0.5, z: 6.5, color: C.dark, want: { window: "away", near: ["bar", 3] }, outOf: "bar", surface: "pewter plates, jugs and candlesticks", means: ["grand"], optional: true },
+    { id: "inn-hanging", kind: "pegs", label: "a painted cloth of a hunt along the wall", at: "hung", w: 2, h: 0.2, z: 6, color: "#6a4a5a", want: { far: ["hearth", 1.5] }, clearOf: [["hearth", "shelves"], 0.4], means: ["grand"], optional: true },
+    { id: "inn-pewter", kind: "shelves", label: "a tall dresser of polished pewter", at: "wall", w: 1.8, h: 0.5, z: 6.5, color: C.dark, want: { window: "away", near: ["bar", 3] }, outOf: "bar", surface: "pewter plates, jugs and candlesticks", clearOf: [["pegs"], 0.2], means: ["grand"], optional: true },
     ...[1, 2].map(i => ({ id: `inn-sconce-${i}`, kind: "lantern", label: "a brass wall lantern, lit", at: "hung", w: 0.4, h: 0.2, z: 6.5, color: "#b08a3a", clearOf: [["hearth"], 1.5], want: i === 1 ? { door: "away" } : { far: ["inn-sconce-1", 6], door: "away" }, optional: true, means: ["comfortable", "grand"], light: { kind: "lantern", bright: 15, dim: 30, color: "#ffc070", at: "mouth" } })),
-    PURPOSES.taproom.storage[0], { id: "door-pegs", kind: "pegs", label: "wall pegs with travellers' cloaks", at: "hung", w: 1.6, h: 0.2, z: 5, color: "#4f5a3a", want: { near: ["frontdoor", 2.5] } }]
+    { ...PURPOSES.taproom.storage[0], unless: "settle" }, { id: "door-pegs", kind: "pegs", label: "wall pegs with travellers' cloaks", at: "hung", w: 1.6, h: 0.2, z: 5, color: "#4f5a3a", want: { near: ["frontdoor", 2.5] } }]
 };
 /* a manor's parlour: its settle square to the fire */
 PURPOSES.manorparlour = { ...PURPOSES.parlour, groups: PURPOSES.parlour.groups.map(q => (q.id === "settle" ? { ...q, want: { ...q.want, square: "hearth" } } : q)),
+  middle: PURPOSES.parlour.middle.map(q => (q.id === "writing-desk" ? { ...q, minArea: 30 } : { ...q, want: { near: ["hearth", 0.8], far: ["settle", 0.6] } })),
   storage: PURPOSES.parlour.storage.map(q => (q.id === "sideboard" ? { ...q, surface: "a decanter, cups and a branched candlestick", candle: true } : q)) };   /* (third review: the evening room had no light but its fire) */
+/* a manor's dining room: the richer, the longer its table */
+PURPOSES.manordining = { ...PURPOSES.dining, anchor: [{ ...PURPOSES.dining.anchor[0], w: 3.8, chairs: 8, means: ["grand"], optional: true }, { ...PURPOSES.dining.anchor[0], unless: "dining-table" }] };
+/* what a smaller inn keeps by its kitchen: the ale, and the household's food on one shelf */
+PURPOSES.alefood = { ...PURPOSES.alestore, groups: [{ id: "af-shelf", kind: "shelves", label: "a shelf of bread, cheeses and crocks", at: "wall", w: 1.4, h: 0.5, z: 6, color: "#6a4a2e", want: { window: "away" }, surface: "loaves, cheeses and crocks", optional: true }, { id: "af-flour", kind: "barrel", label: "a barrel of flour", at: "corner", w: 0.8, h: 0.8, z: 3, color: "#7a5a3a", optional: true }] };
 /* a manor's study: the reading chair by its fire */
 PURPOSES.manorstudy = { ...PURPOSES.study, middle: PURPOSES.study.middle.map(q => ({ ...q, want: { near: ["hearth", 1.2] } })) };
 /* a manor's good bedchambers: the fire on the stack from the room below has its wall before the bed does */
-PURPOSES.familychamber = { ...PURPOSES.bedroom, anchor: [...MANOR_FIRE("flue-fire"), ...PURPOSES.bedroom.anchor], groups: PURPOSES.bedroom.groups.flatMap(q => (q.id === "flue-fire" ? [] : q.id === "chest" ? [{ ...q, optional: true }, { id: "chest", kind: "chest", label: "a wooden chest of clothes and linen", at: "wall", w: 1, h: 0.65, z: 2, color: "#5e3e22", unless: "chest", optional: true }] : [q])) };
+PURPOSES.familychamber = { ...PURPOSES.bedroom, storage: [CLOSE_STOOL, ...PURPOSES.bedroom.storage.filter(q => q !== CLOSE_STOOL)], anchor: [...MANOR_FIRE("flue-fire"), ...PURPOSES.bedroom.anchor], groups: PURPOSES.bedroom.groups.flatMap(q => (q.id === "flue-fire" ? [] : q.id === "chest" ? [{ ...q, optional: true }, { id: "chest", kind: "chest", label: "a wooden chest of clothes and linen", at: "wall", w: 1, h: 0.65, z: 2, color: "#5e3e22", unless: "chest", optional: true }] : [q])) };
 /* the kitchen of a great household or a busy inn: a bread oven by the hearth, a stone sink, a second table to plate up on */
 /* 0.20.0 (second review: half the inns' private dining rooms, six squares by five, had no fire): the fireplace takes its wall first, the table what is left */
 PURPOSES.inndining = { ...PURPOSES.dining, anchor: [...PURPOSES.dining.groups, ...PURPOSES.dining.anchor], groups: [] };
@@ -2312,7 +2330,8 @@ PURPOSES.greatkitchen = { ...PURPOSES.kitchen,
     { id: "bread-oven", kind: "oven", label: "a domed brick bread oven, its fire glowing", at: "wall", w: 1.35, h: 1.3, z: 5, color: C.brick, within: ["hearth", 0.25], want: { near: ["hearth", 0.1], door: "away", window: "away" }, glow: "#ff6a10", optional: true },
     ...PURPOSES.kitchen.groups.map(KITCHEN_STOOL),
     { id: "side-table", kind: "table", label: "a long side table for plating up", at: "wall", w: 1.8, h: 0.7, z: 2.5, color: "#8a5e38", want: { far: ["hearth", 1.5] }, surface: "stacked trenchers, a ladle and a covered dish", optional: true }],
-  storage: [{ id: "sink", kind: "washstand", label: "a stone sink with a wooden pail", at: "wall", w: 1.1, h: 0.6, z: 3, color: "#7d776e", want: { window: "under", near: ["backdoor", 4] }, surface: "dirty pots and a scrubbing brush", optional: true }, ...PURPOSES.kitchen.storage.map(KITCHEN_STOOL)], middle: PURPOSES.kitchen.middle?.map(KITCHEN_STOOL) };
+  storage: [{ id: "sink", kind: "washstand", label: "a stone sink with a wooden pail", at: "wall", w: 1.1, h: 0.6, z: 3, color: "#7d776e", want: { window: "under", near: ["backdoor", 4] }, surface: "dirty pots and a scrubbing brush", optional: true }, ...["water-barrel", "shelves", "dresser"].map(id => PURPOSES.kitchen.storage.find(q => q.id === id))], middle:   /* (fourth review: a cellar stair pushed out the water, not the churn) */
+     PURPOSES.kitchen.middle?.map(KITCHEN_STOOL) };
 PURPOSES.fuelstore = {
   anchor: [{ id: "fuel-coal", kind: "coal", label: "a deep bin of charcoal", at: "wall", w: 1.8, h: 1, z: 2.5, color: "#1c1c1c" }],
   storage: [
@@ -2624,6 +2643,11 @@ export function illegal(floor, r, p, pieces) {
 /** whether a piece's middle is in room r */
 const inside = (q, r) => { const cx = q.x + q.w / 2, cy = q.y + q.h / 2; return cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h; };
 const STACKS = new WeakMap();
+/** 0.20.0: the floors of an inn or a manor, whose bedding and wardrobes keep off the fire (`warmGap`) */
+const WARM = new WeakSet();
+const AFLAME = new Set(["hearth", "brazier"]);
+/** how far apart a piece of kind a and one of kind b stand, one of them a fire: bedding a square, anything else that burns half of one */
+const warmGap = (a, b) => { const q = AFLAME.has(a) ? b : AFLAME.has(b) ? a : null; return !q || AFLAME.has(q) ? 0 : q === "bed" ? 0.9 : ["wardrobe", "desk", "chest", "chair", "shelves"].includes(q) ? 0.45 : 0; };
 /** 0.8.1 (Fable review 3 of the bunk rows): rooms whose bunk rows keep every head off a window (bestWay sets it where the rows still hold
     four bunks, or as many as they would without it) */
 const SLITS = new WeakMap();
@@ -2639,6 +2663,8 @@ function candidates(floor, r, step, placed) {
   if (step.offWay) { const ways = doorsOf(floor, r).filter(o => o.front || o.serve).map(o => { const q = doorSquare(o, r), ns = o.a[1] === o.b[1], n = step.offWay === true ? 2 : step.offWay; return ns ? { x: q.x, y: q.y - (q.y > r.y + r.h / 2 ? n - 1 : 0), w: 1, h: n } : { x: q.x - (q.x > r.x + r.w / 2 ? n - 1 : 0), y: q.y, w: n, h: 1 }; }); out = out.filter(c => !ways.some(w => hits(w, c))); }
   /* `offLine`: the forge and its anvil stand clear of the wide door's line, however deep the room, and of the two squares inside the door from the home, wherever they can: those
      places are marked and tried first, the others after (code review: dropped here, one smithy in ten had no forge, because none of the first would hold it) */
+  /* (fourth review: a child's bed against the open fire, a wardrobe a foot from one) */
+  if (WARM.has(floor) && r.purpose !== "greathall" && r.purpose !== "commonroom" && !step.square) { const near = placed.filter(p => inside(p, r) && warmGap(step.kind, p.kind)); if (near.length) out = out.filter(c => near.every(p => Math.hypot(Math.max(0, p.x - (c.x + c.w), c.x - (p.x + p.w)), Math.max(0, p.y - (c.y + c.h), c.y - (p.y + p.h))) >= warmGap(step.kind, p.kind))); }
   if (step.offLine) { const serve = doorsOf(floor, r).filter(o => o.serve).map(o => { const q = doorSquare(o, r); return o.a[1] === o.b[1] ? { x: q.x, y: q.y - (q.y > r.y + r.h / 2 ? 1 : 0), w: 1, h: 2 } : { x: q.x - (q.x > r.x + r.w / 2 ? 1 : 0), y: q.y, w: 2, h: 1 }; });
     const wide = doorsOf(floor, r).filter(o => o.front && o.pair), ns = o => o.a[1] === o.b[1];
     const off = out.filter(c => !serve.some(w => hits(w, c)) && !wide.some(o => ns(o) ? c.x < Math.max(o.a[0], o.b[0]) && c.x + c.w > Math.min(o.a[0], o.b[0]) : c.y < Math.max(o.a[1], o.b[1]) && c.y + c.h > Math.min(o.a[1], o.b[1]))); for (const c of off) c.off = 1; if (step.offLine === "only") out = off; }
@@ -2952,6 +2978,7 @@ export function sleepersOf(place, { doubles = false } = {}) {
 }
 function furnishFloor(place, floor, rand, missed, skipped, seats = 4, dine = 4) {
   if ((floor.elev ?? 0) > 0) STACKS.set(floor, ((place.floors.find(f => (f.elev ?? 0) === 0) ?? place.floors[0]).pieces ?? []).filter(p => p.kind === "chimney"));
+  if (["inn", "manor"].includes(place.brief?.kind)) WARM.add(floor);
   Object.defineProperty(floor, "_place", { value: { cols: place.cols, rows: place.rows }, enumerable: false, configurable: true });
   const placed = [...(floor.pieces ?? []).filter(p => p.keep)], lights = [];
   const add = (r, step) => {

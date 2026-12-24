@@ -577,6 +577,9 @@ const TIGHT_WORDS = [
   ["Each rusted iron bracket on the wall", "Each rusted wall bracket"], ["Never paint a doorway wider. ", ""], [", and nowhere else. Windows with", ". Windows with"], [", thick with dust", ""], ["an upturned barrel to stand a mug on", "an upturned barrel"], ["a wide woven rug before the fire", "a woven rug"], [" lying on their sides", ""], [" by the kitchen garden", ""], ["a painted cloth of a hunt along the wall", "a painted wall cloth of a hunt"], ["a small square table", "a small table"],
   ["Windows with clear glass", "Glass windows"], ["the bar, a long wooden counter", "the bar"], ["a glass-fronted china cabinet", "a china cabinet"], ["a painting in a gilt frame", "a gilt-framed painting"],
   [" with a bench either side", " with two benches"], [" with a stool either side", " with two stools"], ["scrubbed kitchen work table", "kitchen work table"], ["a wide wooden mash tun", "a wooden mash tun"],
+  ["a carrier's big four-wheeled wagon", "a carrier's wagon"], ["a stack of a carrier's crates", "a stack of crates"], ["a hand pump on a small stone well-head", "a hand pump on a stone foot"], ["a small iron brazier of glowing coals", "a small iron brazier"],
+  ["wall pegs with cloaks and a ring of keys", "wall pegs with cloaks and keys"], ["a crate of clay jugs and tankards", "a crate of tankards"], ["a stout oak post", "an oak post"],
+  [" (the lighter treads in the render are the higher ones)", ""], [", seen straight from above with no perspective and no tilt", ", seen straight from above, no tilt"],
 ];
 function tightly(text) {
   let t = text.replace(/(\d+)%, (\d+)%/g, "$1,$2").replace("written (across, down)", "written (across,down)")

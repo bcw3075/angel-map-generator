@@ -1218,7 +1218,7 @@ function floorProblems(f) {
     const inside = doors.filter(o => !o.spiral && roomsAt(o).length === 2 && roomsAt(o).includes(r)).filter(o => { const q = roomsAt(o).find(x => x !== r);
       return doors.filter(d => d !== o && roomsAt(d).includes(q)).length > 0; });
     /* (0.20.0: an inn's ale store takes its casks in from the covered walk and hands them out to the kitchen) */
-    if (ROOMS[r.purpose]?.dead && inside.length > 1 && !(r.kit === "alestore" && inside.some(o => roomsAt(o).some(q => q.purpose === "undergallery")))) bad.push(`${r.label} is walked through (${inside.length} inside doors); it should be a dead end.`);
+    if (ROOMS[r.purpose]?.dead && inside.length > 1 && !(/^ale(store|food)$/.test(r.kit ?? "") && inside.some(o => roomsAt(o).some(q => q.purpose === "undergallery")))) bad.push(`${r.label} is walked through (${inside.length} inside doors); it should be a dead end.`);
   }
   /* 0.7.0: a ruin's doorways are empty gaps, so its back doorway is a gap */
   const ways = f.openings.filter(o => o.kind === "door" || (o.kind === "gap" && o.was === "door"));

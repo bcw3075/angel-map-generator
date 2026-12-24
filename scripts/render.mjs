@@ -1538,13 +1538,15 @@ export function buildScene(place, floor, doc = globalThis.document) {
       /* an armour stand: crossed feet, a post and a shoulder bar in dark wood; dressed, a mail shirt's shoulders over the bar and a steel helm
          with a ridge on top (empty: the bare stand; a wreck: its post broken off) */
       const { L, A, part, at, ns } = partOf(p, scene), wood = mat("#4a3020"), u = L / 2, v = A / 2, Y = base + hgt, dressed = gd.state === "full" || gd.state === "old";
-      part(u - L * 0.4, u + L * 0.4, v - 0.2, v + 0.2, base, base + 0.35, wood); part(u - 0.2, u + 0.2, v - A * 0.4, v + A * 0.4, base, base + 0.35, wood);
+      /* (0.20.0, fourth review: from above its crossed feet read as a valve wheel): a square plinth */
+      part(u - L * 0.46, u + L * 0.46, v - A * 0.46, v + A * 0.46, base, base + 0.35, mat("#6b4a30"));
       part(u - 0.2, u + 0.2, v - 0.2, v + 0.2, base, gd.state === "wreck" ? base + 2 : Y - 0.9, wood); if (gd.state !== "wreck") part(u - L * 0.42, u + L * 0.42, v - 0.18, v + 0.18, Y - 1.75, Y - 1.45, wood);
       if (dressed) { const [X, Z] = at(u, v);
         mailM ??= canvasMat(doc, (g, S) => { g.fillStyle = "#a4a8ae"; g.fillRect(0, 0, S, S); g.strokeStyle = "#5a5e64"; g.lineWidth = 2; for (let y = 4; y < S; y += 8) for (let x = (y % 16) / 2; x < S; x += 8) { g.beginPath(); g.arc(x, y, 3, 0, Math.PI * 2); g.stroke(); } }, { metalness: 0.3, roughness: 0.55 });
         const shirt = new T.Mesh(new T.SphereGeometry(0.5, 20, 12), mailM); shirt.scale.set(ns ? L * 0.62 : A * 0.5, 2.6, ns ? A * 0.5 : L * 0.62); shirt.position.set(X, Y - 2.4, Z); shirt.castShadow = shirt.receiveShadow = true; scene.add(shirt);
         const helm = new T.Mesh(new T.SphereGeometry(0.5, 20, 12), mat("#c2c6cc", { metalness: 0.25, roughness: 0.35 })); helm.position.set(X, Y - 0.55, Z); helm.castShadow = true; scene.add(helm);
-        part(u - 0.07, u + 0.07, v - 0.45, v + 0.45, Y - 0.2, Y - 0.02, mat("#5d6064")); }
+        part(u - 0.07, u + 0.07, v - 0.45, v + 0.45, Y - 0.2, Y - 0.02, mat("#5d6064"));
+        for (const e of [-1, 1]) { const [PX, PZ] = at(u + e * L * 0.3, v), plate = new T.Mesh(new T.SphereGeometry(0.5, 16, 10), mat("#aeb3ba", { metalness: 0.25, roughness: 0.4 })); plate.scale.set(ns ? 1.1 : 1.5, 0.7, ns ? 1.5 : 1.1); plate.position.set(PX, Y - 1.4, PZ); plate.castShadow = true; scene.add(plate); } }
       continue;
     }
     if (k.shape === "casks") {
