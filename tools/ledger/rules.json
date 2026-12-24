@@ -36,7 +36,8 @@
    "version": "0.18.0"
   },
   "RP-6": {
-   "title": "Ranges: trades and the tavern"
+   "title": "Ranges: trades and the tavern",
+   "version": "0.19.0"
   },
   "RP-7": {
    "title": "Great houses"
@@ -228,7 +229,10 @@
     ],
     "byHousehold": [
      "house",
-     "farm"
+     "farm",
+     "smithy",
+     "shop",
+     "tavern"
     ],
     "what": [
      "beds",
@@ -1025,7 +1029,6 @@
     "crypts": true
    },
    "waits": {
-    "trade": "RP-6",
     "great": "RP-7",
     "farmwork": "RP-8",
     "under": "RP-9"
@@ -1056,7 +1059,6 @@
     "crypts": true
    },
    "waits": {
-    "trade": "RP-6",
     "great": "RP-7",
     "farmwork": "RP-8"
    },
@@ -1083,9 +1085,6 @@
      "tended"
     ],
     "crypts": true
-   },
-   "waits": {
-    "trade": "RP-6"
    },
    "taught": []
   },
@@ -1232,7 +1231,6 @@
     "crypts": true
    },
    "waits": {
-    "trade": "RP-6",
     "great": "RP-7",
     "holy": "RP-9"
    },
@@ -1334,7 +1332,6 @@
     "crypts": true
    },
    "waits": {
-    "trade": "RP-6",
     "great": "RP-7",
     "farmwork": "RP-8"
    },

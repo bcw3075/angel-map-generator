@@ -2083,7 +2083,9 @@ PURPOSES.taproom = {
     { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid },
     { kind: "woodbox", label: "a box of firewood", w: 0.75, h: 0.7, z: 2, color: "#6e5034", at: "wall", once: true },
     { kind: "bench", label: "a low bench along the wall", w: 1.4, h: 0.5, z: 1.5, color: C.mid, at: "wall", once: true },
-    { kind: "crate", label: "a crate of empty jugs", w: 0.8, h: 0.8, z: 2, color: "#8a6a44", once: true }
+    { kind: "crate", label: "a crate of empty jugs", w: 0.8, h: 0.8, z: 2, color: "#8a6a44", once: true },
+    { kind: "barrel", label: "an empty keg waiting for the brewer", w: 0.6, h: 0.6, z: 2.5, color: "#6b4a2b", once: true },
+    { kind: "pegs", label: "a rail of pewter tankards on hooks", w: 1.4, h: 0.2, z: 5, color: "#7a6a58", at: "hung", once: true }
   ]
 };
 PURPOSES.fuelstore = {
