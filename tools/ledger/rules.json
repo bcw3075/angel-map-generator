@@ -226,6 +226,10 @@
      "temple",
      "house"
     ],
+    "byHousehold": [
+     "house",
+     "farm"
+    ],
     "what": [
      "beds",
      "bunks",

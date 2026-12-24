@@ -84,7 +84,7 @@ t("wn-15 a home's floors go by its household until a number is picked, said befo
   assert.match(first({ household: "large" })[1], /an upper floor/); assert.match(first({ household: "large", settlement: "city" })[1], /two upper floors/); assert.match(first({ settlement: "smalltown" })[1], /an upper floor/);
   const own = F({ upper: 2 }); assert.equal(own.values.upper, 2); assert.equal(normalBrief(own.values).floorsBy, "gm"); assert.match(own.hints.floors, /^A small family in the country usually has a sleeping loft\. Built with two upper floors, as you picked\.$/);
   assert.equal(F({ upper: 1, household: "large" }).hints.floors, ""); assert.match(F({ kind: "farm", size: "large" }).hints.household, /and for 4 farm hands/);
-  assert.equal(form({ kind: "smithy", upper: "" }).values.upper, 0); assert.equal(form({ kind: "inn", upper: "" }).values.upper, 1); assert.ok(!F({ condition: "fallen" }).show.household); assert.equal(F({ condition: "fallen" }).values.upper, 0);
+  assert.equal(form({ kind: "smithy", upper: "" }).values.upper, 0); assert.equal(form({ kind: "inn", upper: "" }).values.upper, 1); assert.ok(F({ condition: "fallen" }).show.household && /sets the plan/.test(F({ condition: "fallen" }).hints.household)); assert.equal(F({ condition: "fallen" }).values.upper, 0);
 });
 
 t("wn-8 it opens where it was left, never exactly over another window, and always on the screen", () => {

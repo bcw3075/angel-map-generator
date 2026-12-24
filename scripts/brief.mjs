@@ -1158,7 +1158,7 @@ export function spoiled(text) {
     /* 0.11.1 (bug check, 8): the rest of the larder */
     .replace(/\b(?:(?:two|round|cooling|fresh) )*loaves(?: of dough)?\b/g, "crusts gone green").replace(/\ba platter of bread and cheese\b/g, "a platter furred with mould").replace(/\ba pile of bread\b/g, "a few crusts gone green")
     .replace(/\b(a pot|bowls) of stew\b/g, "$1 crusted black").replace(/\ba fruit bowl\b|\ba bowl of fruit\b/g, "a bowl of black, shrivelled fruit").replace(/\b(crocks? of) butter\b/g, "$1 rancid butter").replace(/\b(?:hung with )hams\b/g, "hung with gnawed ham bones")
-    .replace(/\ba cheese\b(?! press)/g, "a mould-black rind")
+    .replace(/\ba cheese\b(?! press)/g, "a mould-black rind").replace(/\b(?:round|ripening) cheeses\b/g, "mould-black cheeses").replace(/\bcrocks and cheeses\b/g, "crocks and mould-black cheeses").replace(/\bcheeses and butter crocks\b/g, "cheeses and crocks of rancid butter")
     .replace(/\ba bread crock\b/g, "an empty bread crock");
 }
 

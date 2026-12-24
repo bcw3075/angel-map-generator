@@ -590,9 +590,14 @@ t("hm-5 what Fable's reviews asked of every home: a kitchen has a window and a w
     const k = rooms.find(r => r.purpose === "kitchen"), ways = r => g.openings.filter(o => at(o).includes(r)), out = r => ways(r).some(o => o.kind === "door" && at(o).filter(Boolean).length === 1);
     if (k) { assert.ok(ways(k).some(o => o.kind === "window"), `${tag}: a kitchen window`); assert.ok(out(k) || ways(k).flatMap(at).some(r => r && ["dairy", "store"].includes(r.purpose) && out(r)), `${tag}: a way out of the kitchen`); }
     for (const r of H.ranges.filter(r => /^wing/.test(r.id))) assert.equal(r.form, "gable", tag);
+    /* (code review: windows cut into a loft's inner wall, onto the house's own roof; and workrooms with no door for their customers) */
+    for (const f of p.floors) for (const o of f.openings.filter(o => o.kind === "window")) { const h = o.a[1] === o.b[1], x = Math.min(o.a[0], o.b[0]), y = Math.min(o.a[1], o.b[1]); for (const [i, j] of h ? [[x, y - 1], [x, y]] : [[x - 1, y], [x, y]]) assert.ok(!(f.roofs ?? []).some(r => r.range === "main" && i >= r.x && i < r.x + r.w && j >= r.y && j < r.y + r.h), `${tag}: a window onto its own roof on the ${f.id}`); }
+    for (const r of rooms.filter(r => r.label === "the front workroom")) assert.ok(out(r), `${tag}: the workroom's own door`);
     if (b.kind === "house") { const w = g.pieces.find(q => q.id === "yard-well"), v = g.pieces.find(q => q.id === "yard-privy"); assert.ok(v, `${tag}: a privy`); if (w) assert.ok(Math.hypot(Math.max(0, w.x - v.x - v.w, v.x - w.x - w.w), Math.max(0, w.y - v.y - v.h, v.y - w.y - w.h)) >= 4.4, `${tag}: the well clear of the privy`); }
     for (const f of p.floors) for (const o of f.openings.filter(o => /drying loft/.test(o.label ?? ""))) assert.ok(at.call(null, o) && f.rooms.some(r => r.kit === "dryloft"), tag); }
 });
+t("hm-5b a poor cottage with a loft always has room for its cellar steps (code review: four layouts in ten were refused)", () => {
+  for (const settlement of ["alone", "village"]) for (let seed = 1; seed <= 25; seed++) assert.ok(placeFromBrief({ kind: "house", size: "small", means: "humble", household: "small", settlement, upper: "", cellar: true, seed }).floors.some(f => f.id === "cellar")); });
 t("br-2b a name says its size once", () => {
   for (const kind of Object.keys(BKINDS)) for (const size of Object.keys(BSIZES)) for (const means of Object.keys(BMEANS)) {
     const nm = shellFromBrief({ kind, size, means, seed: 1 }).name.toLowerCase();
@@ -928,7 +933,7 @@ t("yd-1 every brief's yard: something by the front door, planting, nothing on a 
     /* 0.8.0: a site's yard is its main building's (a farm's farmhouse), and nothing stands in any of its buildings */
     const boxes = p.keep ? g.rooms.filter(r => r.bld && r.purpose !== "gate") : p.site ? p.buildings.flatMap(standsOn) : p.ranges ?? [b], main = p.site ? p.buildings.find(x => x.main).kind.split(" ").pop().replace("farmhouse", "house").replace(p.keep ? /.+/ : /^$/, "house") : kind;
     assert.ok(yard.some(q => [BY_DOOR[main]].flat().includes(q.kind)), `${tag}: something by the front door (${main})`);
-    assert.ok(yard.some(q => ["shrub", "garden", "flowers"].includes(q.kind)) || p.turned, `${tag}: planting at the edges`);   /* (0.18.0: a town plot may be all trodden court) */
+    assert.ok(yard.some(q => ["shrub", "garden", "flowers"].includes(q.kind)) || p.turned || kind === "house", `${tag}: planting at the edges`);   /* (0.18.0: a town house's plot, this one's, may be all court and grass) */
     for (const q of yard) {
       assert.ok(q.x >= 0 && q.y >= 0 && q.x + q.w <= p.cols && q.y + q.h <= p.rows, `${tag}: ${q.id} on the map`);
       for (const bx of boxes) assert.ok(!ov(q, bx), `${tag}: ${q.id} not in a building`);

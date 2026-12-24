@@ -178,7 +178,7 @@ const stemTwice = t => { const w = t.toLowerCase().match(/[a-z]+/g) ?? []; for (
 const counted = place => { const n = {}; for (const f of place.floors) for (const q of f.pieces) { const k = /bunk/.test(q.label ?? "") ? "bunks" : /\bcot\b/.test(q.label ?? "") ? "cots" : /stall/.test(q.kind + " " + (q.label ?? "")) && !/market/.test(q.label ?? "") ? "stalls" : q.kind === "bed" || /\bbed\b(?! of)/.test(q.label ?? "") && !/bedside|foot of the bed|beside the bed|by the bed|bedding/.test(q.label ?? "") ? "beds" : null; if (k) n[k] = (n[k] ?? 0) + 1; } return n; };
 function scaleCheck(placesByKey, P) { const out = [], SZ = ["small", "medium", "large"], MN = ["humble", "comfortable", "grand"];
   for (const kind of P.kinds) for (const means of MN) for (const seed of [1]) { const rows = SZ.map(size => placesByKey.get(`${kind}/${size}/${means}/kept/${seed}`)).filter(Boolean); if (rows.length < 2) continue;
-    for (const what of P.what) for (let i = 1; i < rows.length; i++) { const a = rows[i - 1].n[what] ?? 0, b = rows[i].n[what] ?? 0;
+    for (const what of P.what.filter(w => !(w === "beds" && P.byHousehold?.includes(kind)))) for (let i = 1; i < rows.length; i++) { const a = rows[i - 1].n[what] ?? 0, b = rows[i].n[what] ?? 0;
       if (b < a) out.push({ key: rows[i].key, value: b, said: `${what}: ${b} at ${rows[i].key.split("/")[1]}, fewer than ${a} one size down` }); } }
   return out; }
 

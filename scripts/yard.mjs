@@ -3,6 +3,7 @@
    the painter is told. Pure logic, no Foundry globals. Yard pieces get no walls yet (0.6.0: tall blocks, low slows). */
 import { kindOf } from "./catalog.mjs";
 import { useZones, openingSquares } from "./place.mjs";
+import { wearSpurs } from "./paths.mjs";
 
 const r3 = v => Math.round(v * 1000) / 1000;
 const overlap = (a, b, m = 0) => a.x < b.x + b.w + m && b.x < a.x + a.w + m && a.y < b.y + b.h + m && b.y < a.y + a.h + m;
@@ -312,6 +313,9 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
       p => { const d = off(p); return (d < 4 ? (4 - d) * 4 : d > 6 ? d - 6 : 0) + Math.max(0, 3 - pane(p)) * 5 + Math.max(0, 3 - wall(p)) * 2; });
     if (brief.means === "grand" || (townhome && brief.means !== "humble") || brief.settlement === "alone") seek({ id: "yard-well", kind: "well", label: worn("a stone well with a wooden winch and a bucket", "an old stone well, its winch rotted away"), w: 1.4, h: 1.4, z: 3, color: "#8a847a" },
       p => off(p) + Math.max(0, 1 - wall(p)) * 9 + (pv ? gap(p, pv) < 4.5 ? 99 : Math.max(0, 6 - gap(p, pv)) * 6 : 0));   /* (never close by the privy: a short town plot then draws from the street's) */
+    /* the ways to the two are kept clear of all that follows (a coop shut a privy in): they are worn once the yard is dressed */
+    const trial = { cols, rows, race: place.race, wall: place.wall, yard: { paths: [...place.yard.paths] }, floors: [{ outside: "yard", rooms: floor.rooms, pieces: [...floor.pieces, ...pieces] }] };
+    taken.push(...wearSpurs(trial).yard.paths.slice(place.yard.paths.length).map(({ x, y, w, h }) => ({ x, y, w, h })));
     if (brief.means === "grand" && !townhome) {
       const n = [...[1, 2].map(i => ({ ...plot(3, 2), id: `yard-garden-${i}`, label: worn("a neat garden bed of herbs and flowers edged with box", "an overgrown, weed-choked garden bed") }))].filter(q => seek(q, p => 6 + Math.abs(off(p) - 7) * 0.5 + (wall(p) < 1 ? 9 : 0) - (pieces.some(o => o.id === "yard-garden-1") ? 6 / (1 + gap(p, pieces.find(o => o.id === "yard-garden-1"))) : 0))).length;
       if (n) seek({ id: "yard-garden-bench", kind: "seat", label: worn("a stone garden bench", "an old, cracked stone bench gone green with moss"), w: 1.6, h: 0.5, z: 1.5, color: "#8a847a" }, p => gap(p, pieces.find(o => o.id === "yard-garden-1")) + (wall(p) < 0.5 ? 9 : 0));

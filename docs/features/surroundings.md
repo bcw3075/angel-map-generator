@@ -46,7 +46,7 @@ What a place stands in and who lives there: five facts on the brief, the tables 
 
 ## Checks
 - (sr-1) {unit} A brief that says nothing gets each fact's default by kind; one it says is kept; an unknown value falls back; only a farm grows anything.
-- (sr-2) {unit} A place is the same whatever its five facts say, but for the brief it carries.
+- (sr-2) {unit} A place is the same whatever its five facts say, but for the brief it carries (a home is not: it is planned from them, ranges.md).
 - (sr-3) {unit} Every kind has a cell for every settlement and stands by default where it is usual (a castle's default is a strong room, 0.16.0); every unusual cell says why.
 - (sr-4) {unit} The dialog's lines, for each unusual case, and none where all is usual.
 - (sr-5) {unit} The household and the farm table.

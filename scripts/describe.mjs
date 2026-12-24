@@ -72,6 +72,7 @@ export function readAnswer(a) {
   /* 0.18.0: a home's floors by its household ("" in the form), and who lives there (only read for a house or a farm) */
   const home = HOMES.has(values.kind);
   if (home && String(a.upper ?? "").trim().toLowerCase() === "household") values.upper = ""; else if (Number.isInteger(up) && up >= 0 && up <= 2) values.upper = up; else unread.push("upper");
+  if (home && CONDITIONS[values.condition]?.ruin && values.upper === 0) values.upper = "";   /* (a ruin has none either way, and the choice waits for a change of condition) */
   if (home) { const h = String(a.household ?? "").trim().toLowerCase(); if (Object.hasOwn(HOUSEHOLDS, h)) values.household = h; else unread.push("household"); }
   if (typeof a.cellar === "boolean") values.cellar = a.cellar; else unread.push("cellar");
   if (!values.kind) return { error: "Claude's answer named no building the form has." };

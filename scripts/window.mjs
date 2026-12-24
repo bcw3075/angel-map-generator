@@ -22,7 +22,7 @@ const UPPERS = ["No upper floors", "One upper floor", "Two upper floors"];
 /** Which questions fit which choices (MG-2): the one table. `w` is what the window holds, `K` the kind's row in brief.mjs (null for a fixed
     test building, which only the layout number changes, and the hand-placed one nothing). */
 export const ASKS = {
-  size: (w, K) => !!K, means: (w, K) => !!K, condition: (w, K) => !!K, household: (w, K) => !!K && HOMES.has(w.kind) && !CONDITIONS[w.condition]?.ruin, floors: (w, K) => !!K, settlement: (w, K) => !!K, country: (w, K) => !!K && !K.castle && !K.keep && !(K.crypt && w.entrance === "none"), road: (w, K) => !!K, stand: (w, K) => !!K,
+  size: (w, K) => !!K, means: (w, K) => !!K, condition: (w, K) => !!K, household: (w, K) => !!K && HOMES.has(w.kind), floors: (w, K) => !!K, settlement: (w, K) => !!K, country: (w, K) => !!K && !K.castle && !K.keep && !(K.crypt && w.entrance === "none"), road: (w, K) => !!K, stand: (w, K) => !!K,
   entrance: (w, K) => !!K?.crypt, power: (w, K) => !!K?.power, faith: (w, K) => !!K?.faith, gate: (w, K) => !!K?.castle,
   seed: w => w.kind !== "fixed:hand",
   onepicture: (w, K) => !!K?.castle && w.size === "small" && w.painter !== "none",
@@ -72,6 +72,7 @@ export function formFor(w, { size: paint = "1K", price = 0, draft = {}, sheet = 
     values.cellar = F.cellar && !!w.cellar;
     plain.upper = F.plain; plain.cellar = F.cellar || F.plain ? null : "No cellar"; plain.canCellar = F.cellar;
     hints.kind = ""; hints.size = K.castle ? "Small is a fort, medium a castle, large a great castle." : K.keep ? "Small is a tower house, medium a great tower." : ""; hints.floors = home ? unusualFloors(normalBrief({ ...values })) : F.hint;
+    if (HOMES.has(kind) && CONDITIONS[values.condition]?.ruin) hints.household = "Who lived here once: it sets the plan.";
     if (home) { const h = householdOf(normalBrief({ ...values })), more = [h.servants ? `${h.servants === 1 ? "a servant" : `${h.servants} servants`}` : "", h.hands ? `${h.hands} farm hands` : ""].filter(Boolean).join(" and "); hints.household = `Beds for ${h.family[0]} to ${h.family[1]}${more ? `, and for ${more}` : ""}.`; }
     hints.settlement = w.settlement || K.castle ? noticesOf(normalBrief({ ...values })).join(" ") : "";   /* only of a settlement that was picked (review 2); a castle's always, as it says how to get cells (0.16.0) */
     hints.stand = !w.stand || w.stand === "none" ? "Or on a spot of your overland map, with its ground, trees and season." : w.stand === "party" ? (party ? "The yard takes its ground, trees and season from the land there." : "The party isn't on an overland sheet or the World Map: put its token on one first.")

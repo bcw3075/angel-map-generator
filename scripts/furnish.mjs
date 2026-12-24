@@ -1929,6 +1929,13 @@ PURPOSES.craftroom = {
   middle: [{ id: "craft-wheel", kind: "wheel", label: "a spinning wheel with its stool", at: "free", w: 1, h: 0.8, z: 3, color: "#6a4a2c", want: { near: ["hearth", 3], far: ["craft-table", 1] } }],
   fill: [{ kind: "bucket", label: "a basket of wool", w: 0.7, h: 0.7, z: 2, color: "#a08a60", once: true }, { kind: "chair", label: "a rush-seated chair for a customer", w: 0.6, h: 0.6, z: 3, color: C.mid, at: "wall", once: true }, { kind: "sack", label: "a sack of raw wool", w: 0.9, h: 0.7, z: 2, color: "#c8bfa6", once: true }]
 };
+/* the same in a poor family's house: no fire of its own, and the finished work hung or carried off */
+PURPOSES.plaincraft = {
+  groups: PURPOSES.craftroom.groups.map(g => ({ ...g, ...(g.kind === "table" ? { label: "a plank cutting table on trestles", want: undefined, surface: "homespun cloth, shears and chalk" } : {}) })),
+  storage: PURPOSES.craftroom.storage.filter(q => q.id !== "craft-chest").map(q => (q.kind === "shelves" ? { ...q, label: "rough shelves of homespun and yarn", w: 1.7, want: { window: "away" }, surface: "rolls of homespun and hanks of yarn" } : { ...q, label: "mended coats on wall pegs" })),
+  middle: [{ ...PURPOSES.craftroom.middle[0], want: { far: ["craft-table", 1] } }],
+  fill: PURPOSES.craftroom.fill.filter(q => q.kind !== "chair")
+};
 PURPOSES.innerroom = {
   anchor: [{ ...PURPOSES.bedroom.anchor[0], label: "a low bed with a straw mattress and a patched blanket" }],
   groups: [{ ...PURPOSES.bedroom.groups[1] }],

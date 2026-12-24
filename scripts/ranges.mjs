@@ -71,7 +71,7 @@ export function homePlan(brief, rand) {
     main = up ? bay + 5 : 8 + (turn < 0.5 ? 1 : 0);
     first = room("bedroom", 0, 0, 5, d, { label: "the inner room", kit: "innerroom" });
   } else if (form === "town" && !poor) {
-    first = room("parlour", 0, 0, line && big ? 6 : 6 + Math.min(big, 1) + (d === 5 && turn < 0.5 ? 1 : 0), d, line && !many && trade < 0.45 ? { kit: "craftroom", label: "the front workroom" } : line && many ? { kit: "parlourbed", label: "the parlour with the old folks' bed" } : up ? {} : { kit: "parlourbed", label: "the parlour with the best bed" });
+    first = room("parlour", 0, 0, line && big ? 6 : 6 + Math.min(big, 1) + (d === 5 && turn < 0.5 ? 1 : 0), d, line && turned && !many && trade < 0.6 ? { kit: "craftroom", label: "the front workroom" } : line && many ? { kit: "parlourbed", label: "the parlour with the old folks' bed" } : up ? {} : { kit: "parlourbed", label: "the parlour with the best bed" });
     main = line && big ? (up > 1 ? 9 : 8) : up > 1 ? 10 : 9;
   } else {
     /* (a poor family in a town has its kitchen and its main room on the street, and no parlour) */
@@ -85,7 +85,7 @@ export function homePlan(brief, rand) {
     end = room("bedroom", L, 0, Math.min(6 + (form === "grown" ? 0 : (big === 2 ? 1 : 0) + (d === 5 && side < 0.4 ? 1 : 0)), LONGEST - L), d, { label: "the parlour with the best bed", kit: "parlourbed" }); L += end.w;
   } else if (line) {
     room("kitchen", L, 0, 6, d, { kit: "homekitchen" }); L += 6; if (big) { room("store", L, 0, 3, d); L += 3; }
-  } else if (form === "town" && many) { end = room("bedroom", L, 0, 5, d, { label: "the old folks' chamber", ...plain }); L += 5; }   /* (and so a third chamber over it) */
+  } else if (form === "town" && many) { end = poor && turned && up ? room("parlour", L, 0, 5, d, { label: "the front workroom", kit: "plaincraft" }) : room("bedroom", L, 0, 5, d, { label: "the old folks' chamber", ...plain }); L += 5; }   /* (and so a third chamber over it) */
   const study = form === "town" && !poor && brief.size === "large", twoWings = study && (many || brief.means === "grand" || turn < 0.5);
   if (study && !twoWings) { end = room("study", L, 0, 5, d); L += 5; }
   range("main", 0, 0, L, d, "x", roof, "the roof of the house's front range");
@@ -239,9 +239,13 @@ export function turnHome(shell, plan) {
   for (const s of shell.stairs) { box(s); s.footFace = side(s.footFace); s.headFace = side(s.headFace); }
   shell.ranges.forEach(box); shell.rows = shell.cols + extra; shell.cols = cols;
   /* the gable on the road looks out on it: a window near each corner on every floor, where the side walls had them all */
-  for (const f of shell.floors.filter(f => f.id !== "cellar")) { const r = f.rooms.reduce((a, q) => (q.y + q.h > a.y + a.h ? q : a)), y = r.y + r.h, has = o => o.a[1] === y && o.b[1] === y && Math.min(o.a[0], o.b[0]) >= r.x && Math.max(o.a[0], o.b[0]) <= r.x + r.w;
-    if (f.openings.some(has) || (plan.form === "cottage" && r.purpose === "living")) continue;   /* (a cottage's fire stands in that gable) */
-    for (const x of [r.x + 1, r.x + r.w - 2]) f.openings.push({ kind: "window", a: [x, y], b: [x + 1, y] }); }
+  const M = shell.ranges.find(r => r.id === "main"), y = M.y + M.h;
+  for (const f of shell.floors.filter(f => f.id !== "cellar")) {
+    const r = f.rooms.find(q => q.y + q.h === y && q.x === M.x); if (!r || (plan.form === "cottage" && r.purpose === "living")) continue;   /* (a loft stands at the back, short of that gable; a cottage's fire stands in it) */
+    const ends = [r.x + 1, r.x + r.w - 2], on = o => o.a[1] === y && o.b[1] === y, unit = x => ({ a: [x, y], b: [x + 1, y] });
+    if (r.label === "the front workroom") {   /* (the customers' own way in from the street, beside its window) */
+      f.openings = f.openings.filter(o => !on(o)); f.openings.push({ kind: "door", ...unit(ends[0]), label: "the workroom's door to the street" }, { kind: "window", ...unit(ends[1]) }); continue; }
+    if (!f.openings.some(on)) for (const x of ends) f.openings.push({ kind: "window", ...unit(x) }); }
   return shell;
 }
 
@@ -260,11 +264,11 @@ export function homePaths(shell) {
   }
   const b = doors.find(d => !d.o.front && /back door/.test(d.o.label ?? "")); if (!b) return out;
   const top = Math.min(...g.rooms.map(r => r.y));
-  if (town && shell.turned && top >= 4) { const deep = top > 5, k = (shell.brief.seed ?? 1) % 3, cut = !deep ? 5 : k === 0 ? 2 : k === 1 ? 5 : 6, h = deep && k !== 1 ? 3 : 2; out.push({ x: cut === 2 || b.x < cols / 2 ? 1 : cut - 1, y: top - h, w: cols - cut, h }); }   /* (leaving the far end of the yard, or in a short one its far corner, to the privy) */
-  else if (town && !shell.turned) {   /* (a broad town house's court: the ground behind its front range, up to its wings) */
+  if (town && shell.turned && top >= 4) { const deep = top > 5, k = (shell.brief.seed ?? 1) % 3, cut = !deep ? 5 : k === 0 ? 2 : k === 1 ? 5 : 6, h = deep && k !== 1 ? 3 : 2; out.push({ x: cut === 2 || b.x < cols / 2 ? 1 : cut - 1, y: top - h, w: cols - cut, h }); return out; }   /* (leaving the far end of the yard, or in a short one its far corner, to the privy) */
+  if (town && !shell.turned) {   /* (a broad town house's court: the ground behind its front range, up to its wings, that its back door opens on) */
     const m = shell.ranges.find(r => r.id === "main"), h = Math.min(6, m.y - 1); let best = null;
-    for (let x = 1; x < cols - 1; x++) for (let w = 3; x + w <= cols - 1; w++) for (let k = 3; k <= h; k++) { const q = { x, y: m.y - k, w, h: k }; if (clear(q) && (!best || w * k > best.w * best.h)) best = q; }
-    if (best) out.push(best); }
-  else { const q = b.dy ? { x: b.x - 1, y: b.dy < 0 ? b.y - 1 : b.y, w: 3, h: 2 } : { x: b.dx < 0 ? b.x - 1 : b.x, y: b.y - 1, w: 2, h: 3 }; if (clear(q)) out.push(q); }
+    for (let x = 1; x < cols - 1; x++) for (let w = 3; x + w <= cols - 1; w++) for (let k = 3; k <= h; k++) { const q = { x, y: m.y - k, w, h: k }; if (clear(q) && b.x >= x && b.x < x + w && b.y >= q.y && b.y < m.y && (!best || w * k > best.w * best.h)) best = q; }
+    if (best) return [...out, best]; }
+  { const q = b.dy ? { x: b.x - 1, y: b.dy < 0 ? b.y - 1 : b.y, w: 3, h: 2 } : { x: b.dx < 0 ? b.x - 1 : b.x, y: b.y - 1, w: 2, h: 3 }; if (clear(q)) out.push(q); }
   return out;
 }

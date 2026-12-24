@@ -31,7 +31,8 @@ t("sr-1 a brief that says nothing gets each fact's default, by kind; one it says
 });
 t("sr-2 the facts move nothing that is built: a place is the same whatever its five facts say, but for the brief it carries and, since 0.14.0, what its walls and roofs are of and dry country's ground", () => {
   const bare = b => { const p = placeFromBrief(b); delete p.brief; if (p.yard?.ground === "dry") { assert.equal(b.country, "dry"); p.yard = { ground: "grass", paths: p.yard.paths, ...p.yard, ground: "grass" }; delete p.yard.groundWords; } for (const q of [p, ...(p.buildings ?? [])]) { delete q.materials; delete q.roofRecords; } for (const f of p.floors) for (const r of f.roofs ?? []) { delete r.cover; delete r.form; } return JSON.stringify(p); };
-  for (const [i, kind] of Object.keys(BUILDINGS).entries()) { const b = { kind, size: SIZES[i % 3], means: MEANS[i % 3], seed: 3, upper: 1 }, k = i => Object.keys([COUNTRIES, SETTLEMENTS, HOUSEHOLDS, GROWS][i]);
+  for (const [i, kind] of Object.keys(BUILDINGS).entries()) { if (["house", "farm", "mill"].includes(kind)) continue;   /* (0.18.0: a home is planned from who lives there and where it stands: hm-1, hm-2) */
+    const b = { kind, size: SIZES[i % 3], means: MEANS[i % 3], seed: 3, upper: 1 }, k = i => Object.keys([COUNTRIES, SETTLEMENTS, HOUSEHOLDS, GROWS][i]);
     assert.equal(bare({ ...b, country: k(0)[(i % 4) + 1], settlement: k(1)[(i + 2) % 5], road: true, household: k(2)[i % 2], grows: k(3)[(i % 3) + 1] }), bare(b), kind); }
 });
 t("sr-3 every kind says where it is usual in every settlement, and stands by default where it is; an unusual cell says why", () => {
@@ -156,7 +157,7 @@ t("sr-25 the country is read from the land: what most of it is, the woods counte
 });
 t("sr-26 roof records: one a range on every part above ground, a workshop's lean-to its own; an earth roof is flat; the roofs a floor shows say the same cover; a stack stands on its roof", () => {
   const s = build({ kind: "smithy", size: "medium", upper: 1, seed: 3 }); assert.deepEqual(s.roofRecords.map(r => r.form), ["gable", "leanto"]); assert.ok(s.roofRecords.every(r => r.cover === "shingles"), "farmland's thatch is kept off a forge"); assert.equal(s.roofRecords.flatMap(r => r.stacks).length, 2);
-  for (const means of MEANS) { const f = build({ kind: "farm", size: "medium", means, country: "dry", upper: 1 }); for (const b of f.buildings) assert.ok(b.roofRecords.length === 1 && b.roofRecords[0].form === "flat" && b.roofRecords[0].cover === "earth", b.id); assert.ok(f.floors.flatMap(q => q.roofs ?? []).every(r => r.cover === "earth" && r.form === "flat")); }
+  for (const means of MEANS) { const f = build({ kind: "farm", size: "medium", means, country: "dry", upper: 1 }); for (const b of f.buildings) assert.ok((b.ranges ? b.roofRecords.length === b.ranges.length : b.roofRecords.length === 1) && b.roofRecords.every(r => r.form === "flat" && r.cover === "earth"), b.id); assert.ok(f.floors.flatMap(q => q.roofs ?? []).every(r => r.cover === "earth" && r.form === "flat")); }
   const k = build({ kind: "keep", size: "small", means: "humble" }); assert.ok(k.buildings.every(b => b.roofRecords?.length)); assert.ok(k.buildings.filter(b => b.id !== "tower" && b.id !== "gate").every(b => b.roofRecords.every(r => r.cover === "thatch")), "a keep's keep their own builder's covers");
   assert.equal(build({ kind: "tower" }).roofRecords[0].form, "open");
 });
