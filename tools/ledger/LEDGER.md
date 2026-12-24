@@ -2,24 +2,24 @@
 
 Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow is in README.md.
 
-1292 findings, 62 rules (37 checked by the critic, 13 by a unit test, 12 by eye), 0 exceptions.
+1321 findings, 62 rules (37 checked by the critic, 13 by a unit test, 12 by eye), 0 exceptions.
 
 ## Kinds of mistake
 
 | Kind | Findings | Principle |
 |---|---|---|
-| K1 | 94 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
-| K2 | 112 | Light and warmth: every room people use has a window where it has outside wall, a light at night, and a fire where its rank expects one; windows never touch, sit along a flight, or all share one wall. |
-| K3 | 94 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
+| K1 | 95 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
+| K2 | 114 | Light and warmth: every room people use has a window where it has outside wall, a light at night, and a fire where its rank expects one; windows never touch, sit along a flight, or all share one wall. |
+| K3 | 98 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
 | K4 | 32 | Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts. |
-| K5 | 163 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
-| K6 | 38 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
-| K7 | 124 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
-| K8 | 198 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
+| K5 | 168 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
+| K6 | 42 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
+| K7 | 127 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
+| K8 | 200 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
 | K9 | 33 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
 | K10 | 226 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
-| K11 | 114 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
-| K12 | 64 | A real place: its spans, ranges, walls, fires, beds, farm buildings, water and paths are what such a building has where it stands, for who lives there; planned from the facts (class, cover, span, settlement, household), never patched after. |
+| K11 | 120 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
+| K12 | 66 | A real place: its spans, ranges, walls, fires, beds, farm buildings, water and paths are what such a building has where it stands, for who lives there; planned from the facts (class, cover, span, settlement, household), never patched after. |
 
 ## Rules
 
@@ -554,3 +554,18 @@ Per case its latest line and the one before it, so a change shows (tools/ledger/
 - R106-25 (K5, accepted): The chopping stump boxed in by the third woodpile.
 - R106-27 (K11, accepted): Two chairs side by side.
 - R106-29 (K8, deferred): Ruin and abandoned words that don't fit the material.
+- R107-2 (K3, accepted): Seats in the common room don't follow the beds upstairs.
+- R107-5 (K5, accepted): The pump a square from its trough (medium humble).
+- R107-10 (K3, accepted): Staff beds rise with size only.
+- R107-11 (K11, accepted): Small grand: the first guest room's brazier beside the great stack.
+- R107-12 (K11, accepted): Hams behind the flour barrel.
+- R107-13 (K7, accepted): Hall lanterns carry the kind of pegs.
+- R107-18 (K12, accepted): Cellar steps by the kitchen fire (small comfortable).
+- R107-21 (K6, accepted): The suit of armour reads as a box.
+- R107-23 (K11, accepted): Trunk and chair on a rolled rug in store rooms.
+- R107-24 (K7, accepted): A stool where a close stool should be.
+- R107-25 (K11, accepted): A stool between the oven and the sink.
+- R107-26 (K11, accepted): No chair at the dining table's head.
+- R107-27 (K5, accepted): Lone shrubs in the map's corners.
+- R107-28 (K5, accepted): A third woodpile by the chopping stump.
+- R107-29 (K11, accepted): A settle a square inside the garden door (small grand).

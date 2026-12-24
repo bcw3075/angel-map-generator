@@ -558,6 +558,13 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       if (k.shape === "bench" && /vise|workbench/.test(p.label ?? "")) { /* a vise at one end (0.20.0: a workbench's, not a dining bench's) */ rect(W - n * 0.35, H * 0.15, n * 0.25, H * 0.35, "#3a3b3e"); }
       if (k.shape === "counter") { /* a thick front board on the customers' side */ const b = n * 0.1; p.face === "n" ? rect(0, 0, W, b, shade(col, 0.7)) : p.face === "s" ? rect(0, H - b, W, b, shade(col, 0.7)) : p.face === "w" ? rect(0, 0, b, H, shade(col, 0.7)) : rect(W - b, 0, b, H, shade(col, 0.7)); }
       if (k.shape === "washstand") { disc(W / 2, H / 2, Math.min(W, H) * 0.3, shade(col, 0.75)); }
+      if (p.kind === "desk" && /spinet|writing table|dressing table/.test(p.label ?? "") && !/rotted|wreck/.test(p.label)) { /* (0.20.0, ninth review: a rich parlour's spinet read as a plank, and a writing table as a hatch in the floorboards): u along it, v from its back to the sitter */
+        const f = p.face, X = f !== "e" && f !== "w", L = X ? W : H, A = X ? H : W, at = (u, v, l, a, c) => { const q = f === "n" || f === "w" ? A - v - a : v; X ? rect(u, q, l, a, c) : rect(q, u, a, l, c); };
+        if (/spinet/.test(p.label)) { at(0, 0, L, A, shade(col, 0.6)); at(n * 0.05, n * 0.05, L - n * 0.1, A * 0.55, shade(col, 1.25)); at(n * 0.05, A * 0.3, L - n * 0.1, n * 0.03, shade(col, 0.7)); at(L * 0.12, A * 0.64, L * 0.76, A * 0.3, "#efe6cf");
+          for (let i = 1; i < 18; i++) { at(L * 0.12 + L * 0.76 * i / 18, A * 0.64, Math.max(1, n * 0.014), A * 0.3, "#8a7a5e"); if (i % 7 % 4) at(L * 0.12 + L * 0.76 * i / 18 - n * 0.016, A * 0.64, n * 0.032, A * 0.17, "#1f1712"); } }
+        else { at(0, 0, L, A, shade(col, 0.45)); at(n * 0.04, n * 0.04, L - n * 0.08, A - n * 0.08, shade(col, 1.3));
+          if (/dressing/.test(p.label)) { at(L * 0.34, A * 0.08, L * 0.32, A * 0.2, "#c9a24a"); at(L * 0.37, A * 0.12, L * 0.26, A * 0.12, "#cfdbe0"); at(L * 0.18, A * 0.55, n * 0.16, n * 0.06, "#e8dcc0"); at(L * 0.72, A * 0.5, n * 0.09, n * 0.09, "#6a3f5a"); }
+          else { at(L * 0.4, A * 0.4, L * 0.22, A * 0.46, "#ece2c8"); for (let i = 0; i < 3; i++) at(L * 0.43, A * (0.5 + i * 0.1), L * 0.15, Math.max(1, n * 0.015), "#7a7060"); at(L * 0.7, A * 0.4, n * 0.09, n * 0.09, "#1a1a22"); } } }
       laidPewter(p, g, W, H, n, r);
       break; }
     case "chair": {
@@ -857,7 +864,9 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       g.clearRect(0, 0, W, H); const lab = p.label ?? "", X = W >= H, L = X ? W : H, A = X ? H : W, bar = (u, v, l, a, c) => (X ? rect(u, v, l, a, c) : rect(v, u, a, l, c)), wood = shade(col, 1.15), iron = "#2a2622";
       const four = /wagon|coach/.test(lab), broke = /wreck|broken/.test(lab), end = L * 0.7, v0 = A * 0.17, va = A * 0.66;
       for (const u of four ? [end * 0.2, end * 0.8] : [end * 0.5]) { bar(u - n * 0.05, A * 0.04, n * 0.1, A * 0.92, "#4a3420"); for (const v of broke ? [0] : [0, A * 0.89]) { const wl = Math.min(end * (four ? 0.3 : 0.5), n * 0.95); bar(u - wl / 2, v, wl, A * 0.11, iron); bar(u - wl / 2 + n * 0.05, v + A * 0.03, wl - n * 0.1, A * 0.05, "#7a5a3a"); bar(u - n * 0.07, v - A * 0.005, n * 0.14, A * 0.12, "#5a4a3a"); } }
-      for (const v of [A * 0.3, A * 0.66]) bar(end * 0.94, v, L - end * 0.94, Math.max(2, n * 0.07), "#6a4a2c"); bar(L - n * 0.22, A * 0.27, n * 0.08, A * 0.46, "#6a4a2c");
+      /* (0.20.0, ninth review: a coach is drawn by a pair or more): one pole and its crossbar; a cart keeps its two shafts */
+      if (four) { bar(end * 0.94, A * 0.5 - n * 0.045, L - end * 0.94, Math.max(3, n * 0.09), "#6a4a2c"); bar(end + (L - end) * 0.35, A * 0.12, n * 0.09, A * 0.76, "#6a4a2c"); }
+      else { for (const v of [A * 0.3, A * 0.66]) bar(end * 0.94, v, L - end * 0.94, Math.max(2, n * 0.07), "#6a4a2c"); bar(L - n * 0.22, A * 0.27, n * 0.08, A * 0.46, "#6a4a2c"); }
       bar(end * 0.02, v0, end * 0.96, va, shade(col, 0.55)); bar(end * 0.02 + n * 0.07, v0 + n * 0.07, end * 0.96 - n * 0.14, va - n * 0.14, wood);
       const m = Math.max(3, Math.round((va - n * 0.14) / (n * 0.2))); for (let i = 1; i < m; i++) bar(end * 0.02 + n * 0.07, v0 + n * 0.07 + (va - n * 0.14) * i / m, end * 0.96 - n * 0.14, Math.max(1, n * 0.025), shade(col, 0.72));
       if (/coach|covered cart/.test(lab) && !broke) { /* a closed body: a lacquered roof with a rail round it, lighter along its ridge, the driver's seat before it */

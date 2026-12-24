@@ -20,7 +20,7 @@ export const RANGE = 6, HALLWAY = 2, STAIR = 3;
     archway with `kind: "gap"`. One place to change it: the owner has been asked (2026-12-24), and double doors stand until she answers. */
 export const JOIN = { n: 2, kind: "door" };
 /** The great rooms, [along the range, across it]. Real sizes: whether they may be larger is the owner's to say. */
-export const COMMON = { small: { across: 6, along: [12, 14] }, medium: { gable: [9, 10], long: [12, 9] }, large: { long: [[12, 10], [13, 10]] } };
+export const COMMON = { small: { across: 6, along: [12, 14] }, medium: { deep: [9, 10], long: [12, 9] }, large: { long: [[12, 10], [13, 10]] } };
 export const HALL = { small: { along: [9, 10], across: { humble: 6, comfortable: 6, grand: 7 } }, medium: { along: [11, 12], across: { humble: 6, comfortable: 6, grand: 8 } }, large: { along: { humble: [11, 11], comfortable: [12, 12], grand: [12, 12] }, across: { humble: 6, comfortable: 6, grand: 8 } } };   /* (first review: a poor one had the biggest hall; longer than 12 and the house is over one painting's 30 squares; second review: a row of posts down the middle of an 8 deep one stood among the seats, so only a great lord's, roofed in one span, is deeper than 6) */
 const ORD = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth", "twentieth"];
 
@@ -93,7 +93,7 @@ function courtInn(brief, rand, pick) {
   /* the guest range from the road back, by where each room ends: dining room, stair hall, kitchen, then the stores and the keeper's room or, in a large
      inn, the larder, the passage through to the back court and the brewhouse */
   const D = large ? 26 : 25, din = 5, bay = D - din - STAIR, kt = bay - (large ? 7 : 8);
-  const coin = rand() < 0.5, gable = !large && coin && brief.means !== "grand", [cw, ch] = large ? pick(COMMON.large.long) : gable ? COMMON.medium.gable : COMMON.medium.long, c1 = gable || large ? D : D - 1, c0 = c1 - ch;
+  const coin = rand() < 0.5, gable = !large && coin && brief.means !== "grand", [cw, ch] = large ? pick(COMMON.large.long) : gable ? COMMON.medium.deep : COMMON.medium.long, c1 = gable || large ? D : D - 1, c0 = c1 - ch;
   const open1 = rand() >= 0.65, gate = large || brief.means !== "humble" || !open1, /* (sixth review: a rich inn without a gate had a poorer yard than a comfortable one with) */ gw = 4, B = g + HALLWAY, len = D - (gate ? g : 0);   /* the gate bay past the walk */
   const dining = room("dining", 0, D - din, g, din, { label: "the private dining room", zone: "service", kit: "inndining" }), hall = room("corridor", 0, bay, g, STAIR, { label: "the stair hall", floor: "stone" });
   const kitchen = room("kitchen", 0, kt, g, bay - kt, { partOut: true, kit: "greatkitchen" }), common = room("commonroom", -cw, c0, cw, ch, { kit: "innroom" }), walk = room("undergallery", g, 0, HALLWAY, D, { label: "the covered walk" });
@@ -112,7 +112,7 @@ function courtInn(brief, rand, pick) {
     range("back", -cw, 0, cw, 8, "x", "gable", "the roof of the back range", { tall: true });
   } else {
     ale = room("store", 0, 5, g, kt - 5, { kit: "alefood", label: "the ale and food store" }); keeper = room("bedroom", 0, 0, g, 5, { label: "the innkeeper's bedroom", kit: "innkeeper" });
-    door(kitchen, ale, "h", kt, 3); door(walk, keeper, "v", g, 2); door(walk, ale, "v", g, 6, { label: "the wide door the casks come in by, off the covered walk" });
+    door(kitchen, ale, "h", kt, 3); door(walk, keeper, "v", g, 2); door(walk, ale, "v", g, 6, { label: "the door the casks come in by, off the covered walk" });
   }
   /* the low end of the common room: the bar by the kitchen's door, the stair hall, and the dining room by a pair of doors */
   join(common, dining, "v", 0, D - din + 1, "the double doors between the common room and the private dining room");
@@ -126,7 +126,7 @@ function courtInn(brief, rand, pick) {
   p.flights.push({ id: "stair-yard", lower: "ground", upper: "upper", o: "v", c: g + 1, t0: 2, dir: -1 });
   fire(kitchen, "v", 0, kt, kt + 4); fire(dining, "h", D, 1, 4); fire(common, "v", -cw, c0 + Math.floor(ch / 2) - 2, c0 + Math.floor(ch / 2) + 2);
   /* (fifth review: the cook worked by firelight): a window by the garden door, and one in the store */
-  if (!large) p.outs.push({ r: kitchen, o: "v", l: 0, t: c0 - 2, kind: "window" }, { r: ale, o: "v", l: 0, t: 6, kind: "window" });
+  if (!large) p.outs.push({ r: kitchen, o: "v", l: 0, t: c0 - 3, kind: "window" }, { r: ale, o: "v", l: 0, t: 6, kind: "window" });
   if (!large) out(kitchen, "v", 0, c0 - 1, "the garden door from the kitchen", { court: true });   /* (fourth review: no door reached the kitchen garden) */
   /* the front door toward the high end of a long room, clear of the row of posts in a gable end */
   out(common, "h", c1, gable ? pick([-cw + 1, -2]) : -cw + 2 + Math.floor(rand() * (cw - 7)), "the front door", { front: true });
@@ -134,7 +134,7 @@ function courtInn(brief, rand, pick) {
     const n = Math.ceil((t1 - t0) / 3); for (let i = 0; i <= n; i++) { const t = Math.round(t0 + i * (t1 - t0) / n), q = o === "v" ? { x: l, y: t } : { x: t, y: l }; if (!p.pillars.some(z => z.x === q.x && z.y === q.y)) p.pillars.push(q); } }
   open(walk, "v", B, 5, len);   /* (its far end is walled, behind the outside stair and where the yard's back fence meets it) */
   range("main", 0, 0, B, D, "y", tallForm, "the roof of the guest range", { tall: true });
-  range("common", -cw, c0, cw, ch, gable ? "y" : "x", "gable", "the high roof of the common room");
+  range("common", -cw, c0, cw, ch, "x", "gable", "the high roof of the common room");   /* (ninth review: a ridge along the road ran its rain into the tall range's wall) */
   if (gate) {
     const cart = room("cartway", B, D - g, gw, g);
     p.doors.push({ a: cart, b: walk, o: "v", l: B, t: D - g + 1, n: 1, kind: "gap", arch: true, label: "the open archway between the cart way and the covered walk" });
@@ -200,18 +200,18 @@ function manorPlan(brief, rand, some) {
     if (top) p.flights.push({ id: "stair-top", lower: "upper", upper: "top", o: "h", c: b + 2, t0: -4, dir: 1 }, { id: "stair-service-top", lower: "upper", upper: "top", o: "h", c: b + 2, t0: E0 + 1, dir: -1 });
     const L1 = S.room("landing", "corridor", null, `the family's ${word}landing`, -g, b, g, STAIR), L2 = S.room("service-landing", "corridor", null, `the servants' ${word}landing`, E0, b, g, STAIR);
     const m = top ? S.room("guest", "bedroom", "familychamber", poor ? "the guest chamber" : "the best guest chamber", -g, b - parlour, g, parlour) : S.room("master", "bedroom", "manormaster", "the great chamber", -g, b - parlour, g, parlour); S.door(L1, m, "h", b, -6);
-    /* (seventh review: no bed for a guest in any manor of one upper floor): a small one's over the pantry; a bigger one's over the study, on the family's own
+    /* (seventh review: no bed for a guest in any manor of one upper floor): over the study, on the family's own
        landing, the children across the hall over the dining room's fire. (A small poor one keeps a settle bed in its parlour.) */
     const host = !top && brief.upper !== 2 && !(poor && !big);
-    if (study && host && big) { const r = S.room("guest", "bedroom", "familychamber", poor ? "the guest chamber" : "the best guest chamber", -g, b + STAIR, g, study); S.door(L1, r, "h", b + STAIR, -6); }
+    if (study && host) { const r = S.room("guest", "bedroom", "familychamber", poor ? "the guest chamber" : "the best guest chamber", -g, b + STAIR, g, study); S.door(L1, r, "h", b + STAIR, -6); }
     else if (study) { const r = top && !poor ? S.room("maid", "bedroom", big ? "upperservants" : "maid", big ? "the upper servants' chamber" : "the lady's maid's chamber", -g, b + STAIR, g, study) : S.room("family", "bedroom", top ? "familychamber" : "nursery", top ? "the grandparents' chamber" : "the children's chamber", -g, b + STAIR, g, study); S.door(L1, r, "h", b + STAIR, -6); }
-    const many = loft && grand && !top;   /* (eighth review: every floor more was filled with more servants, a poor lord's as a rich one's) */ const spare = top && !grand;   /* (first review: a poor large manor kept as many servants as a rich one) */
+    const many = big && grand && !top;   /* (eighth review: every floor more was filled with more servants, a poor lord's as a rich one's) */ const spare = top && !grand;   /* (first review: a poor large manor kept as many servants as a rich one) */
     const v = S.room("servants", "bedroom", many ? "dormitory" : "servantrow", top ? "the kitchen maids' garret" : "the servants' chamber", E0, b - kit, g, kit); S.door(L2, v, "h", b, E0 + 5);
     /* (third review: a poor small manor slept six servants: the front room is the children's, or its lumber) */
     if (fore >= 4 && (spare || (poor && !big))) { const r = top ? S.room("linen", "store", "lumber", "the lumber room", E0, b + STAIR, g, fore) : S.room("family", "bedroom", "nursery", "the children's chamber", E0, b + STAIR, g, fore); S.door(L2, r, "h", b + STAIR, E0 + 5); }
-    else if (host) { const r = big ? S.room("family", "bedroom", "nursery", "the children's chamber", E0, b + STAIR, g, fore) : S.room("guest", "bedroom", "familychamber", "the guest chamber", E0, b + STAIR, g, fore); S.door(L2, r, "h", b + STAIR, E0 + 5); }
+    else if (host) { const r = S.room("family", "bedroom", "nursery", "the children's chamber", E0, b + STAIR, g, fore); S.door(L2, r, "h", b + STAIR, E0 + 5); }
     else if (fore >= 4) { const r = S.room("servants-2", "bedroom", many ? "dormitory" : "servantrow", top ? "the footmen's garret" : "the maids' chamber", E0, b + STAIR, g, fore); S.door(L2, r, "h", b + STAIR, E0 + 5); }
-    if (loft) { const r = top || poor ? S.room(spare ? "sewing" : "linen", "store", "linenstore", "the linen room", E0, b - kit - larder, g, larder) : S.room("servants-3", "bedroom", "servantrow", "the scullions' chamber", E0, b - kit - larder, g, larder); S.door(v, r, "h", b - kit, E0 + 2); }
+    if (loft) { const r = top || poor ? S.room("linen", "store", top ? "linenstore" : "lumber", top ? "the linen room" : "the box room", E0, b - kit - larder, g, larder) : S.room("servants-3", "bedroom", "servantrow", "the scullions' chamber", E0, b - kit - larder, g, larder); S.door(v, r, "h", b - kit, E0 + 2); }
   }
   p.flip = rand() < 0.5; p.yard = "e"; p.form = "manor"; p.wide = grand && d > RANGE ? hall : null;
   return p;
@@ -260,7 +260,7 @@ function longWindows(rooms, openings, avoid, reserved = []) {
     if (spot) out.push({ kind: "window", ...seg(spot.o, spot.l, spot.t) }); }
   /* (sixth review: no window over the gate, nor in the gables of a rich manor's wings): every chamber and hallway end on the street front looks out on it */
   const street = Math.max(...rooms.map(r => r.y + r.h));
-  for (const r of rooms.filter(r => (r.purpose === "bedroom" || r.purpose === "corridor" || r.purpose === "store") && r.y + r.h === street)) {
+  for (const r of rooms.filter(r => (r.purpose === "bedroom" || r.purpose === "corridor" || r.kit === "lumber") && r.y + r.h === street)) {
     const l = street, ts = Array.from({ length: r.w }, (_, i) => r.x + i).sort((p, q) => Math.abs(p + 0.5 - r.x - r.w / 2) - Math.abs(q + 0.5 - r.x - r.w / 2));
     const mine = out.filter(o => o.kind === "window" && o.a[1] === l && o.b[1] === l && Math.min(o.a[0], o.b[0]) >= r.x && Math.max(o.a[0], o.b[0]) <= r.x + r.w && !shut({ o: "h", l, t: Math.min(o.a[0], o.b[0]) }));
     if (mine.length && r.w < 6) continue;

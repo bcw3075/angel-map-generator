@@ -1028,7 +1028,7 @@ t("yd-1 every brief's yard: something by the front door, planting, nothing on a 
       if (!["fence", "footbridge"].includes(q.kind)) for (const path of p.yard.paths) assert.ok(!ov(q, path), `${tag}: ${q.id} off the path`);
     }
     /* lit lanterns only by a kept shop, each with its fixture; an abandoned yard says so (Fable review 7: a hallway's own lanterns are not the yard's) */
-    const lan = kind === "inn" ? [] : g.lights.filter(l => l.kind === "lantern" && !/(^|-)(hall|screens)-lantern/.test(l.fixture ?? ""));
+    const lan = kind === "inn" ? [] : g.lights.filter(l => l.kind === "lantern" && !/(^|-)(hall|screens|gl)-lantern/.test(l.fixture ?? ""));
     assert.equal(lan.length, condition !== "kept" ? 0 : ["shop", "tavern"].includes(kind) ? 2 : 0, `${tag}: lanterns`);   /* (0.20.0: an inn's own line below) */
     if (kind === "inn") assert.equal(g.lights.filter(l => /^yard-lantern/.test(l.fixture ?? "")).length, condition !== "kept" ? 0 : 1 + (g.pieces.some(q => q.id === "yard-lantern-2") ? 1 : 0), `${tag}: an inn's yard lanterns lit`);
     if (condition === "abandoned") assert.ok(yard.filter(q => q.kind !== "shrub").every(q => /broken|rotted|empty|overgrown|weed|rusted|split|dry|old|sunken|cracked|lichen|rotting/.test(q.label)), `${tag}: an abandoned yard`);
@@ -1925,7 +1925,7 @@ t("fv-4 Fable review 4's rules: a windmill's sails on a face with no door, a gue
       if (!p.buildings.some(x => x.id === "house")) assert.ok(!g.pieces.some(q => q.id === "yard-well"), `${tag}: no well at a lone mill`);
       else { wood.n++; if (g.pieces.some(q => /^yard-house-woodpile/.test(q.id))) wood.got++; }
     }
-    if (kind === "inn") { const rooms = p.floors.flatMap(f => f.rooms.filter(r => r.kit === "guestroom")), beds = all.filter(q => q.kind === "bed" && /guest|companion|truckle/.test(q.label ?? "")).length; assert.ok(beds >= rooms.length * 1.5, `${tag}: ${beds} beds for ${rooms.length} guest rooms`); }
+    if (kind === "inn") { const rooms = p.floors.flatMap(f => f.rooms.filter(r => r.kit === "guestroom")), beds = all.filter(q => q.kind === "bed" && /guest|companion|truckle/.test(q.label ?? "")).reduce((n, q) => n + (q.sleeps ?? 1), 0); /* (0.20.0: a wide bed sleeps two; a small inn's six by four rooms hold one bed or two) */ assert.ok(beds >= rooms.length * (size === "small" ? 1 : 1.5), `${tag}: ${beds} beds for ${rooms.length} guest rooms`); }
     if (kind === "manor") { const pv = g.pieces.find(q => q.id === "yard-privy"); if (pv) for (const o of g.openings.filter(o => o.garden)) assert.ok(Math.hypot(pv.x + 0.6 - (o.a[0] + o.b[0]) / 2, pv.y + 0.6 - (o.a[1] + o.b[1]) / 2) >= 6, `${tag}: the privy off the garden door`); }
     if (kind === "farm" && size === "large") assert.ok(g.pieces.filter(q => q.kind === "stall").length >= 6, `${tag}: a large farm's beasts`);
     if (kind === "temple") { const sc = g.rooms.find(r => r.purpose === "sanctuary"), pv = g.pieces.find(q => q.id === "yard-privy"); if (sc && pv) assert.ok(Math.abs(pv.x + 0.6 - sc.x - sc.w / 2) >= 3, `${tag}: the privy off the altar's axis`); }

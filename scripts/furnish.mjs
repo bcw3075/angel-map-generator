@@ -502,7 +502,7 @@ export const PURPOSES = {
   /* 0.8.0 (Fable review 1): a manor's coach house holds the family's coach, not a farm cart */
   coachhouse: {
     anchor: [
-      { id: "coach-cart", kind: "carriage", label: "the family's coach, polished, its shafts down", at: "free", pointAt: "frontdoor", w: 1.8, h: 3.4, z: 4, color: "#7a5636", want: { near: ["frontdoor", 3] } },
+      { id: "coach-cart", kind: "carriage", label: "the family's coach, polished, its pole down", at: "free", pointAt: "frontdoor", w: 1.8, h: 3.4, z: 4, color: "#7a5636", want: { near: ["frontdoor", 3] } },
       { id: "stall-1", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { door: "away" } }
     ],
     groups: [
@@ -1910,7 +1910,7 @@ export const PURPOSES = {
       { id: "bed", kind: "bed", sleeps: 2, label: "the innkeeper's wide bed", at: "wall", w: 1.5, h: 2, z: 2, color: "#c9b892", head: "wall", group: "sleep", want: { window: "away", door: "away" } }
     ],
     groups: [
-      { id: "keeper-brazier", kind: "brazier", label: "a small iron brazier of glowing coals", at: "free", optional: true, kinds: ["inn"], means: ["comfortable", "grand"], clearOf: [["bed"], 0.9], w: 0.7, h: 0.7, z: 3, color: "#2e3033", want: { door: "away" }, glow: "#ff8a20" },
+      { id: "keeper-brazier", kind: "brazier", label: "a small iron brazier of glowing coals", at: "free", optional: true, kinds: ["inn"], clearOf: [["bed"], 0.9], w: 0.7, h: 0.7, z: 3, color: "#2e3033", want: { door: "away" }, glow: "#ff8a20" },
       { id: "nightstand", kind: "nightstand", label: "a small bedside table", at: "wall", w: 0.6, h: 0.6, z: 2.3, color: C.mid, group: "sleep", want: { beside: ["bed", "head"] }, candle: true },
       { id: "kid-bed-1", kind: "bed", label: "a small bed with a patched quilt", at: "wall", w: 1, h: 1.8, z: 2, color: "#a8865a", head: "wall", want: { window: "away", far: ["bed", 0.6] } },
       INN_POT("keeper-pot"), { id: "strongbox", kind: "chest", label: "the inn's iron-bound strongbox", at: "wall", w: 1, h: 0.6, z: 2, color: "#4a3a2a", want: { near: ["bed", 0.6] }, optional: true }, INN_WASH("keeper-wash", "a plain washstand"),
@@ -2314,16 +2314,17 @@ PURPOSES.innroom = {
   groups: [{ ...PURPOSES.taproom.groups[0], w: 4.6, minArea: 115, offHall: true }, ...PURPOSES.taproom.groups.filter(q => q.id === "bar").map(q => ({ ...q, offHall: true, optional: true, unless: "bar" })),
     /* (fourth review: the rug lay under the tables, and no seat by a big inn's fire): the hearth's own things before the tables */
     { id: "inn-rug", kind: "rug", label: "a wide woven rug before the fire", at: "front", of: "hearth", gap: 0.45, w: 2.6, h: 1.4, z: 0.05, color: C.cloth, means: ["grand"], optional: true },
+    /* (ninth review: the biggest rich inn had neither, its walls all taken) */
+    { id: "inn-hanging", kind: "pegs", label: "a painted cloth of a hunt along the wall", at: "hung", w: 2, h: 0.2, z: 6, color: "#6a4a5a", want: { far: ["hearth", 1.5] }, clearOf: [[["hearth", "shelves"], 0.4], [["bar", "casks"], 1.5]], means: ["grand"], optional: true },
+    { id: "inn-pewter", kind: "shelves", label: "a tall dresser of polished pewter", at: "wall", w: 1.8, h: 0.5, z: 6.5, color: C.dark, want: { window: "away", near: ["bar", 3] }, outOf: "bar", surface: "pewter plates, jugs and candlesticks", clearOf: [["pegs"], 0.2], means: ["grand"], optional: true },
     { ...PURPOSES.taproom.storage[0], want: { near: ["hearth", 1.2], far: ["bar", 2.5] }, optional: true, minArea: 90 },
     ...PURPOSES.taproom.groups.flatMap(q => (q.id === "bar" ? [{ ...q, unless: "bar" }] : q.id !== "bar-casks" ? RICH_SEATS(q) : q.want.only ? [q, ...[1.6, 0.9].map(w => ({ ...q, w, unless: "bar-casks", ...(w < 1 ? { label: "a cask of ale on a low stand behind the bar, tapped" } : {}) }))] : q.w === 0.9 ? [1.6, 0.9].map(w => ({ ...q, w, ...(w > 1 ? { label: "two casks of ale on a low stand by the bar, one tapped" } : {}), want: { near: ["bar", 2.2], keeper: "bar" }, within: ["bar", 2.2], keeperOnly: "bar", unless: "bar-casks" })) : [])),   /* (none on the guests' side at all: the ale store is next door) */
     ...[["table-7", 82, "table-5", "long"], ["table-8", 96, "table-6", "four"], ["table-9", 110, "table-7", "four"]].map(([id, minArea, far, form]) => ({ id, kind: "table", at: "free", z: 2.5, color: "#8a5e38", outOf: "bar", optional: true, minArea, clearOf: [["rug"], 1.1], want: { hug: true, far: [far, 0.8] },
       ...(form === "long" ? { label: "a long trestle table with a bench either side", w: 2.4, h: 1, benches: true, benchKind: "tablebench", roomy: 1.05, surface: "bowls of stew, a loaf and a candle", offWay: 3, candle: true } : { label: "a table with four stools", w: 1.5, h: 1, chairs: 4, seat: "stool", roomy: 0.55, surface: "a jug, mugs and a candle", candle: true }) })).flatMap(q => (q.chairs ? [{ ...q, means: ["humble", "comfortable"] }, { ...q, means: ["grand"], seat: undefined, label: "a polished table with four chairs" }] : [q]))],
   storage: [
     /* (third review: a rich inn's common room was a poor one's) */
-    { id: "inn-hanging", kind: "pegs", label: "a painted cloth of a hunt along the wall", at: "hung", w: 2, h: 0.2, z: 6, color: "#6a4a5a", want: { far: ["hearth", 1.5] }, clearOf: [[["hearth", "shelves"], 0.4], [["bar", "casks"], 1.5]], means: ["grand"], optional: true },
     /* (eighth review: the richest bar showed the least drink) */
     { id: "inn-wine", kind: "shelves", label: "a rack of wine bottles and glasses behind the bar", at: "wall", w: 1.4, h: 0.4, z: 6, color: "#5a3c22", want: { near: ["bar", 1.2], window: "away" }, within: ["bar", 2.2], keeperOnly: "bar", means: ["grand"], optional: true },
-    { id: "inn-pewter", kind: "shelves", label: "a tall dresser of polished pewter", at: "wall", w: 1.8, h: 0.5, z: 6.5, color: C.dark, want: { window: "away", near: ["bar", 3] }, outOf: "bar", surface: "pewter plates, jugs and candlesticks", clearOf: [["pegs"], 0.2], means: ["grand"], optional: true },
     ...[1, 2].map(i => ({ id: `inn-sconce-${i}`, kind: "lantern", label: "a brass wall lantern, lit", at: "hung", w: 0.4, h: 0.2, z: 6.5, color: "#b08a3a", clearOf: [["hearth"], 1.5], want: i === 1 ? { door: "away" } : { far: ["inn-sconce-1", 6], door: "away" }, optional: true, means: ["comfortable", "grand"], light: { kind: "lantern", bright: 15, dim: 30, color: "#ffc070", at: "mouth" } })),
     { ...PURPOSES.taproom.storage[0], unless: "settle" }, { id: "door-pegs", kind: "pegs", label: "wall pegs with travellers' cloaks", at: "hung", w: 1.2, h: 0.2, z: 5, color: "#4f5a3a", want: { near: ["frontdoor", 2.5] } }]
 };
@@ -2353,9 +2354,11 @@ PURPOSES.manorparlour = { ...PURPOSES.parlour, groups: PURPOSES.parlour.groups.f
 /* (eighth review: only the small poor manor has no guest chamber) */
 PURPOSES.settleparlour = { ...PURPOSES.manorparlour, groups: PURPOSES.manorparlour.groups.map(q => (q.id === "settle" ? { ...q, label: "a high-backed settle that opens into a guest's bed" } : q)) };
 /* a manor's dining room: the richer, the longer its table */
-PURPOSES.manordining = { ...PURPOSES.dining, anchor: [{ ...PURPOSES.dining.anchor[0], w: 3.8, chairs: 8, means: ["grand"], optional: true }, { ...PURPOSES.dining.anchor[0], unless: "dining-table" }],
+/* (ninth review: the longer table left the rich dining room no wall for its fire; and nothing in it told a rich table from a plain one) */
+const RICH_TABLE = q => [{ ...q, means: ["humble", "comfortable"] }, { ...q, means: ["grand"], label: "a long dining table with cushioned chairs", color: "#6a3a22" }], RICH_BOARD = q => (q.id === "sideboard" ? [{ ...q, means: ["humble", "comfortable"] }, { ...q, means: ["grand"], label: "a carved sideboard set with silver" }] : [q]);
+PURPOSES.manordining = { ...PURPOSES.dining, groups: [], anchor: [...PURPOSES.dining.groups, { ...RICH_TABLE(PURPOSES.dining.anchor[0])[1], w: 3.8, chairs: 8, optional: true }, ...RICH_TABLE(PURPOSES.dining.anchor[0]).map(q => ({ ...q, unless: "dining-table" }))],
   /* (fifth review: brass sconces in the poor house alone, and never lit) */
-  storage: [...PURPOSES.dining.storage, { id: "dining-sconces", kind: "lantern", label: "a pair of brass candle sconces", at: "hung", w: 0.8, h: 0.2, z: 6, color: "#b08a3a", means: ["comfortable", "grand"], clearOf: [["hearth", "shelves"], 0.4], optional: true, light: { kind: "candle", bright: 5, dim: 10, color: "#ffb95d", at: "mouth" } }], fill: PURPOSES.dining.fill.filter(q => !/sconces/.test(q.label)) };
+  storage: [...PURPOSES.dining.storage.flatMap(RICH_BOARD), { id: "dining-sconces", kind: "lantern", label: "a pair of brass candle sconces", at: "hung", w: 0.8, h: 0.2, z: 6, color: "#b08a3a", means: ["comfortable", "grand"], clearOf: [["hearth", "shelves"], 0.4], optional: true, light: { kind: "candle", bright: 5, dim: 10, color: "#ffb95d", at: "mouth" } }], fill: PURPOSES.dining.fill.filter(q => !/sconces/.test(q.label)) };
 /* (seventh review: dusty bottles in a poor roadside inn) */
 PURPOSES.poorale = { ...PURPOSES.alestore, storage: [], fill: PURPOSES.alestore.fill.map(q => (/wine/.test(q.label) ? { ...q, label: "a small cask of cider" } : q)) };
 /* what a smaller inn keeps by its kitchen: the ale, and the household's food on one shelf */
@@ -2379,7 +2382,7 @@ PURPOSES.manorstudy = { ...PURPOSES.study, fill: PURPOSES.study.fill.map(q => (q
 PURPOSES.familychamber = { ...PURPOSES.bedroom, middle: PURPOSES.bedroom.middle.map(q => (q.kind === "rug" ? { ...q, clearOf: [[["brazier", "hearth"], 0.6], [["bed", "chest"], 0.1]] } : q)), storage: [CLOSE_STOOL, ...PURPOSES.bedroom.storage.filter(q => q !== CLOSE_STOOL)], anchor: [...MANOR_FIRE("flue-fire"), /* (seventh review: the best guest's bed was narrower than two maids') */ ...[["a plain oak bed with a wool coverlet", "#8a8a66", ["humble"]], ["a curtained bed with a feather mattress", "#8a5a40", ["comfortable"]], ["a four-poster bed with silk curtains", "#5a3a5a", ["grand"]]].map(([label, color, means]) => ({ ...PURPOSES.bedroom.anchor[0], label, color, means, w: 1.7, z: 5.5 }))], groups: PURPOSES.bedroom.groups.flatMap(q => (q.id === "flue-fire" ? [{ id: "fam-brazier", kind: "brazier", label: "a small iron brazier of glowing coals", at: "free", unless: "flue-fire", optional: true, clearOf: [["bed", "chest", "rug"], 0.9], w: 0.7, h: 0.7, z: 3, color: "#2e3033", want: { door: "away" }, glow: "#ff8a20" }] : q.id === "chest" ? [{ ...q, optional: true }, { id: "chest", kind: "chest", label: "a wooden chest of clothes and linen", at: "wall", w: 1, h: 0.65, z: 2, color: "#5e3e22", unless: "chest", optional: true }] : [q])) };
 /* the kitchen of a great household or a busy inn: a bread oven by the hearth, a stone sink, a second table to plate up on */
 /* 0.20.0 (second review: half the inns' private dining rooms, six squares by five, had no fire): the fireplace takes its wall first, the table what is left */
-PURPOSES.inndining = { ...PURPOSES.dining, anchor: [...PURPOSES.dining.groups, ...PURPOSES.dining.anchor], groups: [] };
+PURPOSES.inndining = { ...PURPOSES.dining, anchor: [...PURPOSES.dining.groups, ...PURPOSES.dining.anchor.flatMap(RICH_TABLE)], groups: [], storage: PURPOSES.dining.storage.flatMap(RICH_BOARD) };
 /* (third review: the "stool by the hearth" stood four squares from it, the churn out in the floor) */
 const KITCHEN_STOOL = q => (q.id === "stool" ? { ...q, label: "a kitchen stool" } : q.id === "churn" ? { ...q, at: "wall", want: {} } : q);
 PURPOSES.greatkitchen = { ...PURPOSES.kitchen,
