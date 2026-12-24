@@ -863,6 +863,14 @@ export function drawTop(p, g, W, H, n, extra = {}) {
     case "straw": { rect(0, 0, W, H, "#c8a85a"); for (let i = 0; i < 70; i++) { const x0 = r() * W, y0 = r() * H, a = r() * Math.PI; line(x0, y0, x0 + Math.cos(a) * n * 0.25, y0 + Math.sin(a) * n * 0.25, r() > .5 ? "#a8883a" : "#e0c47a", n * 0.025); } break; }
     case "lantern": { rect(0, 0, W, H * 0.3, "#2e2e30"); if (p.lit !== false) { disc(W / 2, H * 0.62, Math.min(W, H) * 0.42, "#2e2e30"); disc(W / 2, H * 0.62, Math.min(W, H) * 0.26, "#ffcf70"); } break; }   /* Fable review 24 (A1-5) */
     case "ring": { rect(0, 0, W, H, "#4a4a4e"); g.strokeStyle = "#2a2a2e"; g.lineWidth = n * 0.05; g.beginPath(); g.arc(W / 2, H / 2, Math.min(W, H) * 0.35, 0, Math.PI * 2); g.stroke(); break; }
+    case "privy": {
+      /* 0.20.0 (the free paintings: a plain brown square came out a stone block or a box of sand): a little shed is seen by its roof, two boarded slopes, one
+         in the light, a ridge board between them and the eaves' dark edge; a castle's garderobe is a seat indoors, as it was */
+      if (p.kind === "garderobe") { border(); break; }
+      const L = long ? W : H, A = long ? H : W, at = (u, v, a, b, c) => (long ? rect(u, v, a, b, c) : rect(v, u, b, a, c)), m = Math.max(4, Math.round(L / (n * 0.24)));
+      for (let i = 0; i < m; i++) for (const e of [0, 1]) at((i * L) / m, e ? A / 2 : 0, L / m + 1, A / 2 + 1, shade(col, (e ? 0.72 : 1.45) * (i % 2 ? 0.93 : 1.05)));
+      for (let i = 1; i < m; i++) at((i * L) / m - n * 0.012, 0, n * 0.024, A, shade(col, 0.42));
+      at(0, A / 2 - n * 0.055, L, n * 0.11, shade(col, 1.9)); at(0, A / 2 + n * 0.055, L, n * 0.03, shade(col, 0.3)); border(shade(col, 0.4), n * 0.05); break; }
     default: border();
   }
 }
@@ -1396,12 +1404,17 @@ export function buildScene(place, floor, doc = globalThis.document) {
       /* slice 2 (round 1, B1-1: dark gaps as wide as the treads read as a ladder or a grate): the treads touch, a nosing shadow a tenth of a
          tread between them, not black; the treads brighten evenly from the foot (still plainly wood or stone) to the head, a little lighter
          than the floor it arrives at (to the eye 0.7 to 1.14: shade works in linear light) */
-      const nose = mat(shade(col, 0.28)), strM = mat(shade(col, 0.42)), tone = i => Math.pow(0.7 + (0.44 * i) / Math.max(1, steps - 1), 2.2);
+      const worn = mat(shade(col, 2.1)), nose = mat(shade(col, 0.28)), strM = mat(shade(col, 0.42)), tone = i => Math.pow(0.7 + (0.44 * i) / Math.max(1, steps - 1), 2.2);
       for (let i = 0; i < steps; i++) { const u0 = (i * run) / steps, u1 = ((i + 1) * run) / steps, hh = rise * (i + 1);
         part(u0, u1, -A / 2 + sw, A / 2 - sw, 0, hh, mat(shade(col, tone(i))));
         part(Math.max(0, u0 - 0.06), u0, -A / 2 + sw, A / 2 - sw, 0, hh - rise + 0.03, nose, { cast: false });   /* under the nosing, on the tread below */
+        part(u0, u0 + 0.13, -A / 2 + sw, A / 2 - sw, hh, hh + 0.02, worn, { cast: false });   /* and its worn front edge, pale all the way up */
         for (const v of [-A / 2, A / 2 - sw]) part(u0, u1, v, v + sw, 0, hh + 0.3, strM); }
-      if (land) { part(run, L, -A / 2, A / 2, 0, top, mat(shade(col, tone(steps)))); part(run - 0.06, run, -A / 2 + sw, A / 2 - sw, 0, top - rise + 0.03, nose, { cast: false }); }
+      /* 0.20.0 (the free paintings of 0.19.0: on boards of its own brown a flight melted into the floor and came out a cot or a box, on flagstones it held): the head's
+         landing is scrubbed paler than any floor, boarded across the flight with a dark edge round it, and a soft shadow lies on the floor along the flight's open sides */
+      const under = new T.MeshBasicMaterial({ color: 0x120a04, transparent: true, opacity: 0.2, depthWrite: false }); for (const g of [0.3, 0.6, 0.9]) part(-g * 0.6, L + g * 0.6, -A / 2 - g, A / 2 + g, 0.05, 0.07 + g * 0.01, under, { cast: false, receive: false });
+      if (land) { const pale = shade(col, 1.75), n = Math.max(2, Math.round(land / 0.95)); part(run, L, -A / 2, A / 2, 0, top, mat(shade(col, 0.42)));
+        for (let i = 0; i < n; i++) part(run + 0.1 + (i * (land - 0.3)) / n, run + 0.02 + ((i + 1) * (land - 0.3)) / n, -A / 2 + sw, A / 2 - sw, top, top + 0.03, mat(i % 2 ? pale : shade(col, 1.6)), { cast: false }); part(run - 0.06, run, -A / 2 + sw, A / 2 - sw, 0, top - rise + 0.03, nose, { cast: false }); }
       /* a long side is walled where a wall runs along it for most of the flight */
       const walls = segments(floor).filter(q => q.type === "wall"), along0 = alongX ? p.x : p.y, along1 = along0 + (alongX ? p.w : p.h);
       const walled = e => walls.some(q => { const hz = Math.abs(q.a[1] - q.b[1]) < 1e-6; if (hz !== alongX || Math.abs((hz ? q.a[1] : q.a[0]) - e) > 0.3) return false;
@@ -1628,8 +1641,9 @@ export function buildScene(place, floor, doc = globalThis.document) {
   const sun = new T.DirectionalLight(0xfff4e2, 1.6); sun.position.set(W / 2 + SUN.x, SUN.y, H / 2 + SUN.z); sun.target.position.set(W / 2, 0, H / 2);
   sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.radius = 6; sun.shadow.bias = -0.0005;
   Object.assign(sun.shadow.camera, { left: -W, right: W, top: H, bottom: -H, near: 1, far: 300 }); scene.add(sun); scene.add(sun.target);
+  /* (0.20.0: a third as strong as it was: the pool on the floor or the rug before a hearth came out as flames in the free paintings) */
   for (const l of floor.lights ?? []) if (l.kind === "forge" || l.kind === "hearth" || l.kind === "brazier") {
-    const p = new T.PointLight(new T.Color(l.color), 40, 9, 2); p.position.set(l.x * F, 3.5, l.y * F); scene.add(p);
+    const p = new T.PointLight(new T.Color(l.color), 13, 7, 2); p.position.set(l.x * F, 3.5, l.y * F); scene.add(p);
   }
   return { scene, W, H, pad };
 }
