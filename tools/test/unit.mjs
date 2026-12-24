@@ -1844,13 +1844,13 @@ t("fv-3 Fable review 3's rules: the service doors, a large tower's watch, a wind
     const all = p.floors.flatMap(f => f.pieces), labels = all.map(q => q.label ?? "").join("\n");
     if (kind === "inn") {
       if (g.rooms.some(r => r.purpose === "corridor")) assert.ok(g.openings.some(o => /yard door at the end of the hallway/.test(o.label ?? "")), `${tag}: the hallway's yard door`);
-      if (size === "large") assert.ok(g.rooms.some(r => r.kit === "alestore"), `${tag}: the ale and wine store`);
+      if (size === "large") assert.ok(g.rooms.some(r => r.kit === "alestore" || r.kit === "poorale"), `${tag}: the ale and wine store`);
       assert.ok(all.some(q => /groom/.test(q.label ?? "")), `${tag}: a groom's cot`);
     }
     if (kind === "manor") {
       const hall = g.rooms.find(r => r.purpose === "corridor"), din = g.rooms.find(r => r.purpose === "dining"), kit = g.rooms.find(r => r.purpose === "kitchen");
       if (hall && din) assert.ok(g.openings.some(o => o.kind === "door" && roomAt(g, o).includes(din) && (g.rooms.some(r => r.purpose === "corridor" && roomAt(g, o).includes(r)) || roomAt(g, o).includes(kit))), `${tag}: the dining room opens off the service side`);
-      if (size === "small") assert.ok(p.floors.some(f => f.rooms.some(r => r.kit === "servants")), `${tag}: a servants' room`);
+      if (size === "small") assert.ok(p.floors.some(f => f.rooms.some(r => r.kit === "servants" || r.kit === "servantrow")), `${tag}: a servants' room`);
     }
     if (kind === "temple" && g.rooms.some(r => r.purpose === "priestroom")) assert.ok(g.openings.some(o => /priest's own door out/.test(o.label ?? "")), `${tag}: the priest's own door`);
     if (kind === "tower") { const k = `${size}|${means}`; bunks[k] = (bunks[k] ?? 0) + all.filter(q => q.kind === "bunk").length * 2 + (p.floors.some(f => f.rooms.some(r => r.kit === "captain")) ? 1 : 0); assert.ok(/pot of stew|kettle/.test(labels), `${tag}: something to cook with`); }
@@ -1925,7 +1925,7 @@ t("fv-4 Fable review 4's rules: a windmill's sails on a face with no door, a gue
       if (!p.buildings.some(x => x.id === "house")) assert.ok(!g.pieces.some(q => q.id === "yard-well"), `${tag}: no well at a lone mill`);
       else { wood.n++; if (g.pieces.some(q => /^yard-house-woodpile/.test(q.id))) wood.got++; }
     }
-    if (kind === "inn") { const rooms = p.floors.flatMap(f => f.rooms.filter(r => r.kit === "guestroom")), beds = all.filter(q => q.kind === "bed" && /guest|companion|truckle/.test(q.label ?? "")).reduce((n, q) => n + (q.sleeps ?? 1), 0); /* (0.20.0: a wide bed sleeps two; a small inn's six by four rooms hold one bed or two) */ assert.ok(beds >= rooms.length * (size === "small" ? 1 : 1.5), `${tag}: ${beds} beds for ${rooms.length} guest rooms`); }
+    if (kind === "inn") { const rooms = p.floors.flatMap(f => f.rooms.filter(r => r.kit === "guestroom")), beds = all.filter(q => q.kind === "bed" && /guest|companion|truckle/.test(q.label ?? "")).reduce((n, q) => n + (q.sleeps ?? 1), 0); /* (0.20.0: a wide bed sleeps two; a small inn's six by four rooms hold one bed or two, and a room that is paid for is slept in alone) */ assert.ok(beds >= rooms.length * (size === "small" || means !== "humble" ? 1 : 1.5), `${tag}: ${beds} beds for ${rooms.length} guest rooms`); }
     if (kind === "manor") { const pv = g.pieces.find(q => q.id === "yard-privy"); if (pv) for (const o of g.openings.filter(o => o.garden)) assert.ok(Math.hypot(pv.x + 0.6 - (o.a[0] + o.b[0]) / 2, pv.y + 0.6 - (o.a[1] + o.b[1]) / 2) >= 6, `${tag}: the privy off the garden door`); }
     if (kind === "farm" && size === "large") assert.ok(g.pieces.filter(q => q.kind === "stall").length >= 6, `${tag}: a large farm's beasts`);
     if (kind === "temple") { const sc = g.rooms.find(r => r.purpose === "sanctuary"), pv = g.pieces.find(q => q.id === "yard-privy"); if (sc && pv) assert.ok(Math.abs(pv.x + 0.6 - sc.x - sc.w / 2) >= 3, `${tag}: the privy off the altar's axis`); }
@@ -2071,7 +2071,7 @@ t("rv-4 every chimney on an upper floor has a stack under it on each floor below
     let p; try { p = placeFromBrief({ kind, size, means, seed, upper, condition: "kept" }); } catch { continue; }
     for (const f of p.floors.filter(f => (f.elev ?? 0) > 0)) for (const c of f.pieces.filter(q => q.kind === "chimney"))
       for (const g of p.floors.filter(g => (g.elev ?? 0) >= 0 && (g.elev ?? 0) < f.elev)) assert.ok(g.pieces.some(q => q.kind === "chimney" && ov(q, c) > 0.05), `${kind} ${size} ${means} ${seed} ${upper}: ${c.id} on ${f.id} has no stack on ${g.id}`);
-    if (kind === "manor") { const up = p.floors.find(f => f.id === "upper"), m = up.rooms.find(r => r.kit === "masterbed");
+    if (kind === "manor") { const up = p.floors.find(f => f.id === "upper"), m = up.rooms.find(r => r.kit === "manormaster");
       assert.equal(up.pieces.filter(q => q.kind === "hearth" && q.x + q.w / 2 >= m.x && q.x + q.w / 2 <= m.x + m.w && q.y + q.h / 2 >= m.y && q.y + q.h / 2 <= m.y + m.h).length, 1, `${size} ${means} ${seed}: the master's one fire`); }
   }
 });
@@ -4034,7 +4034,7 @@ await ta("dp-u1 draftFacts over the fixed sample places: a smithy, a farm, a cry
   assert.deepEqual(facts("smithy-ground").x, { setting: "indoor" });
   assert.equal(draftFloor(benchAsks("smithy-ground").place.floors[0].rooms), null);
   assert.deepEqual(facts("farm-ground").x, { setting: "yard" }, "the ground round a site's buildings");
-  assert.deepEqual(facts("crypt").x, { setting: "under", walls: "stone", floor: "stone" });
+  assert.deepEqual(facts("crypt").x, { setting: "under", walls: "stone", floor: "stone-crypt" }, "0.20.0: with its stone coffins");
   assert.deepEqual(facts("fort-keep").x, { setting: "indoor", walls: "stone", floor: "stone" });
   assert.deepEqual(facts("fort-stable").x, { setting: "indoor", walls: "stone", floor: "dirt" }, "a castle's stable: stone walls, an earth floor");
   assert.deepEqual(facts("fort-guardroom").x, { setting: "indoor", walls: "stone", floor: "wood" });
@@ -4050,7 +4050,7 @@ await ta("dp-u1 draftFacts over the fixed sample places: a smithy, a farm, a cry
   const keepTop = framesOf(fort, fort.floors.find(f => f.id === "fourth")).find(R => R.bld === "keep");
   assert.deepEqual(draftFacts(fort, "fourth", { part: "frame", frame: keepTop }), { setting: "roof" }, "the keep's open roof");
   const barn = framesOf(farm, farm.floors[0]).find(R => R.bld === "barn");
-  assert.deepEqual(draftFacts(farm, farm.floors[0], { part: "frame", frame: barn }), { setting: "indoor", walls: "timber", floor: "dirt" });
+  assert.deepEqual(draftFacts(farm, farm.floors[0], { part: "frame", frame: barn }), { setting: "indoor", walls: "timber", floor: "dirt-grass" }, "0.20.0: grass round it");
   assert.deepEqual(draftFacts(farm, { id: "x", outside: "yard", rooms: [] }), { setting: "yard" }, "no building floor in it");
   /* review 1 (M3): a flight whose lower floor is underground is under, stone, with stairs (a house's cellar stair) */
   const cel = placeFromBrief({ kind: "house", size: "large", means: "comfortable", condition: "kept", seed: 1, upper: 1, cellar: true }), cf = cel.stairs.find(s => s.lower === "cellar");
@@ -4077,13 +4077,13 @@ await ta("dp-u1 draftFacts over the fixed sample places: a smithy, a farm, a cry
   for (const F of court.stairs.filter(s => s.bld != null && s.lower === "top")) assert.equal("walls" in draftFacts(court, "top", { flight: F }), true, `${F.id}: the tower's walk room read`);
   /* every answer is only the fields the bridge passes, each a short word, walls and floor together or neither */
   const allowed = (x, id) => { assert.ok(Object.keys(x).every(k => ["setting", "walls", "floor", "stairs"].includes(k)), id); assert.ok(/^(indoor|yard(-(dry|rough|litter|wet|stony|rock))?|under|roof(-(thatch|reed|tile|sod|slabs|slate|board|earth))?)$/.test(x.setting), id);
-    assert.equal("walls" in x, "floor" in x, `${id}: walls and floor together`); if (x.walls) assert.ok(["stone", "timber"].includes(x.walls) && /^(stone|wood|dirt)(-water)?$/.test(x.floor), id); if ("stairs" in x) assert.equal(x.stairs, true, id); };
+    assert.equal("walls" in x, "floor" in x, `${id}: walls and floor together`); if (x.walls) assert.ok(["stone", "timber"].includes(x.walls) && /^(stone|wood|dirt)(-water|-grass)?$|^stone-crypt$/.test(x.floor), id); if ("stairs" in x) assert.ok(x.stairs === true && !/-(grass|crypt|water)$/.test(x.floor ?? ""), id); };
   for (const P of [fort, court, one, cel, farm]) { for (const f of P.floors) { allowed(draftFacts(P, f), `${P.kind} ${f.id}`); allowed(draftFacts(P, f, { part: "surround" }), `${P.kind} ${f.id} surround`);
     for (const R of framesOf(P, f)) allowed(draftFacts(P, f, { part: "frame", frame: R }), `${P.kind} ${f.id} ${R.bld}`); }
     for (const F of P.stairs ?? []) allowed(draftFacts(P, F.lower, { flight: F }), `${P.kind} ${F.id}`); }
   for (const id of CASE_IDS) { const { x } = facts(id);
     assert.ok(Object.keys(x).every(k => ["setting", "walls", "floor", "stairs"].includes(k)), id); assert.ok(/^(indoor|yard(-(dry|rough|litter|wet|stony|rock))?|under|roof(-(thatch|reed|tile|sod|slabs|slate|board|earth))?)$/.test(x.setting), id);
-    assert.equal("walls" in x, "floor" in x, `${id}: walls and floor together`); if (x.walls) assert.ok(["stone", "timber"].includes(x.walls) && /^(stone|wood|dirt)(-water)?$/.test(x.floor), id); }
+    assert.equal("walls" in x, "floor" in x, `${id}: walls and floor together`); if (x.walls) assert.ok(["stone", "timber"].includes(x.walls) && /^(stone|wood|dirt)(-water|-grass)?$|^stone-crypt$/.test(x.floor), id); }
   /* 0.19.0: the yard by its ground, and a mill's running water beside the floor */
   const dry = placeFromBrief({ kind: "farm", size: "medium", means: "comfortable", condition: "kept", seed: 1, country: "dry" });
   assert.deepEqual(draftFacts(dry, "ground", { part: "surround" }), { setting: "yard-dry" });

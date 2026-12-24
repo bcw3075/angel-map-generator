@@ -420,6 +420,8 @@ export function dressSite(place, land = null) {
   else if (place.site === "manor") manorYard(place, g, kept, boxes);
   else if (place.site === "mill") millYard(place, g, kept, boxes);
   wellAndPrivy(place, g, kept, boxes);
+  /* 0.20.0 (code review: a wood's tree stood on a manor's forecourt, another where the coach's horses stand): no trunk on a great house's way in or its team's ground */
+  if (place.site === "inn" || place.site === "manor") { const clear = [...(place.yard.paths ?? []), ...hitches(g)]; g.pieces = g.pieces.filter(p => p.kind !== "tree" || !clear.some(q => overlap(trunkOf(p), q, 0))); }
   return place;
 }
 
@@ -545,11 +547,15 @@ function kit(place, g, kept, boxes) {
   return { put, grid, worn, cols, rows };
 }
 
+/** A tree's own foot: its crown is over what stands and walks below it. */
+const trunkOf = q => ({ x: q.x + q.w / 2 - 0.3, y: q.y + q.h / 2 - 0.3, w: 0.6, h: 0.6 });
 /** A fence or a hedge along `lines` ([o, l, t0, t1], whole squares), 0.20.0: in lengths, open where a path goes through, round what stands in its line,
     parted at a building's frame edge (where the join would cut it); `broken`: a square gone in every four. */
 function barrier(place, g, boxes, lines, { id, thick, broken = false, join = 0, ...p }) {
+  /* (code review: a trunk on the line left a closed yard's fence open by two squares): a great house felled it when the fence was built */
+  if (place.site === "inn" || place.site === "manor") g.pieces = g.pieces.filter(q => q.kind !== "tree" || !lines.some(([o, l, t0, t1]) => overlap(trunkOf(q), o === "h" ? { x: t0, y: l, w: t1 - t0, h: thick } : { x: l, y: t0, w: thick, h: t1 - t0 }, 0.3)));
   const solid = place.buildings.flatMap(standsOn), cuts = o => new Set(boxes.flatMap(b => (o === "h" ? [b.x - SITE_MARGIN, b.x + b.w + SITE_MARGIN] : [b.y - SITE_MARGIN, b.y + b.h + SITE_MARGIN])));
-  const stand = g.pieces.filter(q => kindOf(q).outside || !g.rooms.some(r => overlap(q, r, -0.05))), ends = cartEnds(g); let n = 0;
+  const stand = g.pieces.filter(q => kindOf(q).outside || !g.rooms.some(r => overlap(q, r, -0.05))).map(q => (q.kind === "tree" ? { ...q, ...trunkOf(q) } : q)), ends = cartEnds(g); let n = 0;
   for (const [o, l, t0, t1] of lines) { const at = (t, len) => (o === "h" ? { x: t, y: l, w: len, h: thick } : { x: l, y: t, w: thick, h: len }), cut = cuts(o); let from = null;
     const shut = t => { const q = at(t, 1); return q.x < 0.2 || q.y < 0.2 || q.x + q.w > place.cols - 0.2 || q.y + q.h > place.rows - 0.2 || solid.some(b => overlap(q, b, -0.02)) || place.yard.paths.some(r => overlap(q, r, -0.02)) || ends.some(r => overlap(q, r, -0.02)) || stand.some(r => overlap(q, r, 0.05) || useZones(r).some(z => overlap(q, z, -0.02))) || (broken && (t - t0) % 4 === 2); };
     /* (`join`: a line down starts hard under the line across it, one corner) */
@@ -585,7 +591,7 @@ function innYard(place, g, kept, boxes) {
   const gdoor = !court && outsideDoors(place).find(d => d.o.court);
   /* (sixth review: the back court stood open to the fields beside a gated, fenced yard): a fence across its open side, a small gate in the middle */
   const room = court && g.rooms.find(r => r.purpose === "commonroom");
-  if (court && room) { const y0 = court.y + court.h, y1 = room.y, west = st && st.x < court.x, x = west ? court.x + court.w - 0.2 : court.x, m = Math.floor((y0 + y1) / 2);
+  if (court && room) { const y0 = court.y + court.h, y1 = room.y, west = st && st.x < court.x, x = west ? court.x + court.w : court.x - 0.2, m = Math.floor((y0 + y1) / 2);
     barrier(place, g, boxes, [["v", x, y0, m], ["v", x, m + 1, y1]], { id: "yard-court-fence", edge: true, kind: "fence", label: worn("a plank fence closing the back court", "a broken, leaning plank fence, half its boards gone"), thick: 0.2, z: 5, color: "#7a5636", broken: !kept });
     if (kept) g.pieces.push({ id: "yard-court-gate", kind: "fence", label: "a small plank gate in the back court's fence, standing open", x: r3(west ? x - 0.98 : x + 0.23), y: r3(m + 0.03), w: 0.95, h: 0.14, z: 5, color: "#7a5636" }); }
   if (court) for (const [i, dx] of [[1, -2.6], [2, 2.6]]) put({ id: `yard-garden-${i}`, kind: "garden", label: worn("a kitchen garden bed of cabbages, leeks and herbs", "an overgrown, weed-choked garden bed"), w: 3, h: 2, z: 0.4, color: "#5e4630" }, grid(3, 2, court.x + court.w / 2 + dx, court.y + court.h + 3.5, 2.5));

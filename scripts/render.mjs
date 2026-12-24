@@ -456,6 +456,24 @@ function drawKeepTop(p, g, W, H, n, r, extra) {
     for (let i = 0; i < 26; i++) { const a = a0 + 2.2 + r() * 3.7, q = R * (0.2 + r() * 0.8), x = cx + Math.cos(a) * q, y = cy + Math.sin(a) * q, l = n * (0.1 + r() * 0.16), b = r() * 6; g.fillStyle = shade(col, 0.55 + r() * 0.6); g.beginPath(); g.moveTo(x + Math.cos(b) * l, y + Math.sin(b) * l); g.lineTo(x + Math.cos(b + 1.9) * l, y + Math.sin(b + 1.9) * l); g.lineTo(x + Math.cos(b + 3) * l * 0.8, y + Math.sin(b + 3) * l * 0.8); g.lineTo(x + Math.cos(b + 4.6) * l, y + Math.sin(b + 4.6) * l); g.closePath(); g.fill(); }
     disc(cx, cy, R * 0.15, shade(col, 0.8)); return true; }
   if (sh === "weeds") { g.clearRect(0, 0, W, H); for (let i = 0; i < W * H / (n * n) * 9; i++) { const a = r() * Math.PI * 2, q = Math.sqrt(r()) * 0.4; tuft(W / 2 + Math.cos(a) * q * W, H / 2 + Math.sin(a) * q * H, 0.2, ["#56692f", "#6b7d3e", "#48582a", "#82884a"]); } return true; }
+  /* 0.20.0 (Rhea, 2026-12-24): hay spilling from a stall: a ragged fan, thick at the stall's edge, single stalks at its far one, over a soft shadow of trodden bits */
+  if (sh === "spill") { g.clearRect(0, 0, W, H); const F = p.face ?? "s", at = (u, v) => ({ s: [u * W, v * H], n: [u * W, (1 - v) * H], e: [v * W, u * H], w: [(1 - v) * W, u * H] })[F], a0 = (W * H) / (n * n), lean = (r() - 0.5) * 0.5, reach = Array.from({ length: 7 }, () => 0.45 + 0.55 * r());
+    const edge = u => { const q = Math.max(0, Math.min(5.999, u * 6)), i = Math.floor(q), t = q - i; return (reach[i] * (1 - t) + reach[i + 1] * t) * Math.min(1, 0.35 + 3.2 * Math.min(u, 1 - u)); };
+    for (let i = 0; i < 500 * a0 + 60; i++) { const u = Math.min(0.97, Math.max(0.03, 0.5 + (r() - 0.5) * 0.98)), v = Math.pow(r(), 1.5) * edge(u), [x, y] = at(Math.min(0.98, Math.max(0.02, u + lean * v * 0.4)), v), t = r() * Math.PI * 2, l = n * (0.05 + 0.09 * r()), c = shade(i % 9 === 0 ? "#8c9a4e" : col, 0.62 + 0.66 * r());
+      line(x - Math.cos(t) * l, y - Math.sin(t) * l, x + Math.cos(t) * l, y + Math.sin(t) * l, c, n * (0.022 + 0.02 * r())); }
+    return true; }
+  /* and what was dropped or leant along the wall: each on its own clear ground */
+  if (sh === "clutter") { g.clearRect(0, 0, W, H); const U = long ? W : H, V = long ? H : W, xy = (a, b) => (long ? [a, b] : [b, a]), ln = (a, b, c, d, C, w) => line(...xy(a, b), ...xy(c, d), C, w), m = Math.min(W, H);
+    if (/fork|broom/.test(L)) { const h = V / 2; ln(n * 0.06, h + n * 0.04, U - n * 0.4, h + n * 0.04, "#2a1c10", n * 0.07); ln(n * 0.06, h, U - n * 0.4, h, "#a07c4c", n * 0.06);
+      if (/fork/.test(L)) { ln(U - n * 0.4, h - n * 0.1, U - n * 0.4, h + n * 0.1, "#5a5d62", n * 0.05); for (const q of [-0.1, 0, 0.1]) ln(U - n * 0.4, h + q * n, U - n * 0.05, h + q * n * 0.9, "#8b8f95", n * 0.035); }
+      else for (let i = 0; i < 26; i++) { const q = (i / 25 - 0.5) * 0.26 * n; ln(U - n * 0.42, h + q * 0.35, U - n * 0.05 - r() * n * 0.05, h + q, i % 2 ? "#b8944e" : "#8d6c36", n * 0.024); } }
+    else if (/rope/.test(L)) for (let i = 0; i < 5; i++) { g.strokeStyle = i % 2 ? "#b99a63" : "#8d7142"; g.lineWidth = n * 0.05; g.beginPath(); g.ellipse(W / 2 + (r() - 0.5) * n * 0.03, H / 2 + (r() - 0.5) * n * 0.03, m * (0.16 + 0.065 * i), m * (0.15 + 0.06 * i), r(), 0, 7); g.stroke(); }
+    else if (/bucket/.test(L)) { g.fillStyle = "#7a5632"; g.beginPath(); g.moveTo(...xy(U * 0.12, V * 0.24)); g.lineTo(...xy(U * 0.72, V * 0.1)); g.lineTo(...xy(U * 0.72, V * 0.9)); g.lineTo(...xy(U * 0.12, V * 0.76)); g.closePath(); g.fill(); for (const q of [0.24, 0.56]) ln(U * q, V * 0.18, U * q, V * 0.82, "#3f3f42", n * 0.035);
+      g.fillStyle = "#2c1e12"; g.beginPath(); g.ellipse(...xy(U * 0.72, V * 0.5), long ? U * 0.12 : V * 0.4, long ? V * 0.4 : U * 0.12, 0, 0, 7); g.fill(); g.strokeStyle = "#a27a4a"; g.lineWidth = n * 0.03; g.stroke(); }
+    else { const cloth = /blanket/.test(L); for (const [a, b, w, h, c] of cloth ? [[0.06, 0.08, 0.88, 0.84, "#7c3f34"]] : [[0.05, 0.2, 0.55, 0.7, "#9c8458"], [0.38, 0.06, 0.55, 0.62, "#b39a68"], [0.3, 0.42, 0.5, 0.5, "#a68d5e"]]) { g.fillStyle = c; g.beginPath(); const X = a * U, Y = b * V, A = w * U, B = h * V, k = () => (r() - 0.5) * n * (cloth ? 0.03 : 0.12);
+        g.moveTo(...xy(X + k(), Y + k())); g.quadraticCurveTo(...xy(X + A / 2, Y + k()), ...xy(X + A + k(), Y + k())); g.quadraticCurveTo(...xy(X + A + k(), Y + B / 2), ...xy(X + A + k(), Y + B + k())); g.quadraticCurveTo(...xy(X + A / 2, Y + B + k()), ...xy(X + k(), Y + B + k())); g.closePath(); g.fill(); g.strokeStyle = shade(c, 0.6); g.lineWidth = n * 0.02; g.stroke();
+        if (cloth) for (const q of [0.3, 0.7]) ln(X + n * 0.03, Y + B * q, X + A - n * 0.03, Y + B * q, "#c9a86a", n * 0.05); else ln(X + A * 0.2, Y + B * 0.3, X + A * 0.7, Y + B * 0.6, shade(c, 0.75), n * 0.025); } }
+    return true; }
   if (sh === "rubble") { g.clearRect(0, 0, W, H);
     /* broken stones of every size, a few big ones and many small; a spread by a fallen wall thick and big at its foot (away from p.face), thin and
        small at its far edge; a heap thickest in its middle, with beams across it where its words have them */
@@ -539,7 +557,7 @@ export function drawTop(p, g, W, H, n, extra = {}) {
   const border = (c = dark, wd = Math.max(2, n * 0.05)) => { g.strokeStyle = c; g.lineWidth = wd; g.strokeRect(wd / 2, wd / 2, W - wd, H - wd); };
   const long = W >= H;
   rect(0, 0, W, H, col);
-  if ((extra.keep || p.kind === "woodpile" || gone(p, extra.dark)) && drawKeepTop(p, g, W, H, n, r, extra)) return;
+  if ((extra.keep || p.mess || p.kind === "woodpile" || gone(p, extra.dark)) && drawKeepTop(p, g, W, H, n, r, extra)) return;
   if (drawGoods(p, g, W, H, n, r, extra)) { laidPewter(p, g, W, H, n, r); return; }
   switch (p.kind === "race" && /silted/.test(p.label ?? "") ? "channel" : k.shape) {   /* (0.15.0: a silted race is the same mud and weeds as its side channel) */
     case "bed": {

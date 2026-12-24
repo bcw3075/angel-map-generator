@@ -26,6 +26,9 @@ export const KINDS = {
   hearth:    { hazard: "fire", handy: "none", tall: true, job: "work",  use: "front", clear: 1, shape: "hearth" },
   chimney:   { hazard: "none", handy: "none", tall: true, job: "work",  shape: "chimney",  outside: true },
   woodbox:   { hazard: "none", handy: "none", tall: false, job: "store", use: "front", clear: 1, shape: "woodbox" },
+  /* 0.20.0, a stable's or a barn's mess (mess.mjs): lies flat, stops, slows and covers nobody */
+  spill:     { hazard: "none", handy: "none", tall: false, job: "none", flat: true, walk: true, shape: "spill", plural: "spills of hay" },
+  clutter:   { hazard: "none", handy: "none", tall: false, job: "none", flat: true, walk: true, shape: "clutter", plural: "odds and ends" },
   rug:       { hazard: "none", handy: "none", tall: false, job: "none", flat: true, shape: "rug" },
   table:     { hazard: "none", handy: "to tip over for cover", tall: false, job: "work", use: "all", clear: 1, shape: "table", surface: true },
   chair:     { hazard: "none", handy: "none", tall: false, job: "rest", shape: "chair",    plural: "chairs" },

@@ -4,6 +4,7 @@
    door's squares, nothing tall against a window, and every door, every piece's use side and the room's middle still reachable by a token
    one square wide. The seed only breaks ties, so the same shell and seed always give the same rooms. Pure logic, no Foundry globals.
    Rhea's rule above all (2026-12-06, 11:43 AM): realism. Every room's list is what that kind of room in a village of that means would hold. */
+import { fightOf } from "./fight.mjs";
 import { kindOf, clearShare } from "./catalog.mjs";
 import { problems, placementProblems, roomAt } from "./place.mjs";
 /** 0.8.1: the gap between two bunks side by side in a barracks row (a bunk's long side is its way in: 1.4 leaves a whole square on the half-square grid a token stands on between two bunks 1.1 wide) */
@@ -2355,15 +2356,15 @@ PURPOSES.manorparlour = { ...PURPOSES.parlour, groups: PURPOSES.parlour.groups.f
 PURPOSES.settleparlour = { ...PURPOSES.manorparlour, groups: PURPOSES.manorparlour.groups.map(q => (q.id === "settle" ? { ...q, label: "a high-backed settle that opens into a guest's bed" } : q)) };
 /* a manor's dining room: the richer, the longer its table */
 /* (ninth review: the longer table left the rich dining room no wall for its fire; and nothing in it told a rich table from a plain one) */
-const RICH_TABLE = q => [{ ...q, means: ["humble", "comfortable"] }, { ...q, means: ["grand"], label: "a long dining table with cushioned chairs", color: "#6a3a22" }], RICH_BOARD = q => (q.id === "sideboard" ? [{ ...q, means: ["humble", "comfortable"] }, { ...q, means: ["grand"], label: "a carved sideboard set with silver" }] : [q]);
-PURPOSES.manordining = { ...PURPOSES.dining, groups: [], anchor: [...PURPOSES.dining.groups, { ...RICH_TABLE(PURPOSES.dining.anchor[0])[1], w: 3.8, chairs: 8, optional: true }, ...RICH_TABLE(PURPOSES.dining.anchor[0]).map(q => ({ ...q, unless: "dining-table" }))],
+const RICH_TABLE = q => [{ ...q, means: ["humble"], surface: "a jug, pewter plates and two candlesticks" }, { ...q, means: ["comfortable"] }, { ...q, means: ["grand"], label: "a long dining table with cushioned chairs", color: "#6a3a22" }], RICH_BOARD = q => (q.id === "sideboard" ? [{ ...q, means: ["humble"], surface: "a jug, a stack of wooden trenchers and a candlestick" }, { ...q, means: ["comfortable"] }, { ...q, means: ["grand"], label: "a carved sideboard set with silver" }] : [q]);
+PURPOSES.manordining = { ...PURPOSES.dining, groups: [], anchor: [...PURPOSES.dining.groups, { ...RICH_TABLE(PURPOSES.dining.anchor[0])[2], w: 3.8, chairs: 8, optional: true }, ...RICH_TABLE(PURPOSES.dining.anchor[0]).map(q => ({ ...q, unless: "dining-table" }))],
   /* (fifth review: brass sconces in the poor house alone, and never lit) */
   storage: [...PURPOSES.dining.storage.flatMap(RICH_BOARD), { id: "dining-sconces", kind: "lantern", label: "a pair of brass candle sconces", at: "hung", w: 0.8, h: 0.2, z: 6, color: "#b08a3a", means: ["comfortable", "grand"], clearOf: [["hearth", "shelves"], 0.4], optional: true, light: { kind: "candle", bright: 5, dim: 10, color: "#ffb95d", at: "mouth" } }], fill: PURPOSES.dining.fill.filter(q => !/sconces/.test(q.label)) };
 /* (seventh review: dusty bottles in a poor roadside inn) */
 PURPOSES.poorale = { ...PURPOSES.alestore, storage: [], fill: PURPOSES.alestore.fill.map(q => (/wine/.test(q.label) ? { ...q, label: "a small cask of cider" } : q)) };
 /* what a smaller inn keeps by its kitchen: the ale, and the household's food on one shelf */
 /* (fifth review: the casks took the food's walls): the shelf and the flour first */
-PURPOSES.alefood = { ...PURPOSES.alestore, storage: PURPOSES.alestore.storage.map(q => (q.id === "as-wine" ? { ...q, means: ["comfortable", "grand"] } : q)), anchor: [{ id: "af-shelf", kind: "shelves", label: "a shelf of bread, cheeses and crocks", at: "wall", w: 1.4, h: 0.5, z: 6, color: "#6a4a2e", want: { window: "away" }, surface: "loaves, cheeses and crocks", optional: true }, { id: "af-flour", kind: "barrel", label: "a barrel of flour", at: "corner", w: 0.8, h: 0.8, z: 3, color: "#7a5a3a", optional: true }, ...PURPOSES.alestore.anchor.map((q, i) => ({ ...q, optional: true, ...(i ? {} : { minArea: 18 }) })), { ...PURPOSES.alestore.anchor[1], label: "an ale cask on a low stand, tapped", w: 0.8, h: 0.7, unless: ["as-casks", "as-casks-2"] }], fill: [{ kind: "sack", label: "sacks of dried peas and beans", minArea: 18, w: 1, h: 0.8, z: 2, color: "#b49a6a", at: "wall", once: true }, ...PURPOSES.alestore.fill] };
+PURPOSES.alefood = { ...PURPOSES.alestore, storage: PURPOSES.alestore.storage.map(q => (q.id === "as-wine" ? { ...q, means: ["comfortable", "grand"] } : q)), anchor: [{ id: "af-shelf", kind: "shelves", label: "a shelf of bread, cheeses and crocks", at: "wall", w: 1.4, h: 0.5, z: 6, color: "#6a4a2e", want: { window: "away" }, surface: "loaves, cheeses and crocks", optional: true }, { id: "af-flour", kind: "barrel", label: "a barrel of flour", at: "corner", w: 0.8, h: 0.8, z: 3, color: "#7a5a3a", optional: true }, ...PURPOSES.alestore.anchor.map((q, i) => ({ ...q, optional: true, ...(i ? {} : { minArea: 18 }) })), { ...PURPOSES.alestore.anchor[1], label: "a cask of ale on a low stand, tapped", w: 0.8, h: 0.7, unless: ["as-casks", "as-casks-2"] }], fill: [{ kind: "sack", label: "sacks of dried peas and beans", minArea: 18, w: 1, h: 0.8, z: 2, color: "#b49a6a", at: "wall", once: true }, ...PURPOSES.alestore.fill] };
 /* (seventh review: thirty people's larder held one shelf, and no great house a drop of ale above its cellar): the household's food by the floor's length,
    its ale, a rich one's wine, and a lantern for the cook */
 PURPOSES.greatlarder = { ...PURPOSES.pantry,
@@ -2371,8 +2372,8 @@ PURPOSES.greatlarder = { ...PURPOSES.pantry,
     { id: "gl-ale", kind: "barrel", label: "a barrel of ale", at: "wall", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", kinds: ["manor"], unless: "gl-ale", optional: true },
     ...PURPOSES.pantry.storage,
     { id: "gl-wine", kind: "rack", label: "a wine rack of dusty bottles", at: "wall", w: 1.4, h: 0.5, z: 5, color: "#5b4129", kinds: ["manor"], means: ["grand"], optional: true },
-    { id: "gl-hams", kind: "pegs", label: "hooks hung with hams and strings of onions", at: "hung", w: 1.4, h: 0.2, z: 6, color: "#8a5a3a", optional: true },
-    { id: "gl-shelves", kind: "shelves", label: "a second run of shelves, of cheeses and cold meats", at: "wall", w: 1.6, h: 0.5, z: 6.5, color: "#6a4a2e", want: { far: ["pantry-shelves", 0.3] }, surface: "cheeses, cold meats and pies", optional: true },
+    { id: "gl-hams", kind: "pegs", label: "hooks hung with hams and strings of onions", at: "hung", w: 1.4, h: 0.2, z: 6, color: "#8a5a3a", clearOf: [["shelves", "rack"], 0.1], optional: true },
+    { id: "gl-shelves", kind: "shelves", label: "a second run of shelves, of cheeses and cold meats", at: "wall", w: 1.6, h: 0.5, z: 6.5, color: "#6a4a2e", want: { far: ["pantry-shelves", 0.3] }, clearOf: [["pegs"], 0.1], surface: "cheeses, cold meats and pies", optional: true },
     { id: "gl-lantern", kind: "lantern", label: "a lantern hung on an iron bracket on the wall", at: "hung", w: 0.4, h: 0.2, z: 6.5, color: "#2e2e30", clearOf: [["shelves", "rack", "pegs"], 0.2], optional: true, light: { kind: "lantern", bright: 15, dim: 30, color: "#ffc070", at: "mouth" } }],
   middle: [{ id: "gl-slab", kind: "table", label: "a stone-topped table for cold meats", at: "free", w: 1.6, h: 0.8, z: 2.8, color: "#8a847a", surface: "a ham, a knife and a covered dish", minArea: 22, optional: true }, ...(PURPOSES.pantry.middle ?? [])],
   fill: PURPOSES.pantry.fill.filter(q => q.kind !== "pegs") };
@@ -2659,6 +2660,9 @@ export function reachable(floor, r, pieces) {
     return { shut, met }; };
   const all = walk(block), bare = walk(stairs);
   for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) if (!all.shut(x, y) && !all.met.has(`${x},${y}`) && bare.met.has(`${x},${y}`)) return false;
+  /* 0.20.0 (inns and manors): and none behind a low piece either, a stool in a corner a token could stand on and never get to */
+  if (WARM.has(floor)) { const hard = walk(block.filter(p => p.stair || fightOf(p).moves));
+    for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) if (!hard.shut(x, y) && !hard.met.has(`${x},${y}`) && bare.met.has(`${x},${y}`)) return false; }
   return true;
 }
 const clip = (z, r) => { const x0 = Math.max(z.x, r.x), y0 = Math.max(z.y, r.y), x1 = Math.min(z.x + z.w, r.x + r.w), y1 = Math.min(z.y + z.h, r.y + r.h); return x1 - x0 > EPS && y1 - y0 > EPS ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null; };
@@ -2712,7 +2716,7 @@ const STACKS = new WeakMap();
 const WARM = new WeakSet();
 const AFLAME = new Set(["hearth", "brazier"]);
 /** how far apart a piece of kind a and one of kind b stand, one of them a fire: bedding a square, anything else that burns half of one */
-const warmGap = (a, b) => { const q = AFLAME.has(a) ? b : AFLAME.has(b) ? a : null; return !q || AFLAME.has(q) ? 0 : q === "bed" ? 0.9 : ["wardrobe", "desk", "chest", "chair", "shelves"].includes(q) ? 0.45 : 0; };
+const warmGap = (a, b) => { const q = AFLAME.has(a) ? b : AFLAME.has(b) ? a : null; return !q || AFLAME.has(q) ? 0 : q === "bed" ? 0.9 : ["wardrobe", "desk", "chest", "chair", "shelves"].includes(q) ? 0.45 : q === "rug" ? 0.3 : 0; };
 /** 0.8.1 (Fable review 3 of the bunk rows): rooms whose bunk rows keep every head off a window (bestWay sets it where the rows still hold
     four bunks, or as many as they would without it) */
 const SLITS = new WeakMap();
@@ -2730,6 +2734,9 @@ function candidates(floor, r, step, placed) {
      places are marked and tried first, the others after (code review: dropped here, one smithy in ten had no forge, because none of the first would hold it) */
   /* (fourth review: a child's bed against the open fire, a wardrobe a foot from one) */
   if (WARM.has(floor) && r.purpose !== "greathall" && r.purpose !== "commonroom" && !step.square) { const near = placed.filter(p => inside(p, r) && warmGap(step.kind, p.kind)); if (near.length) out = out.filter(c => near.every(p => Math.hypot(Math.max(0, p.x - (c.x + c.w), c.x - (p.x + p.w)), Math.max(0, p.y - (c.y + c.h), c.y - (p.y + p.h))) >= warmGap(step.kind, p.kind))); }
+  /* (code review: a chest hard against a hall's open fire, a tapestry and a night candle hung over the flames) */
+  if (WARM.has(floor) && r.purpose === "greathall" && step.kind === "chest") out = out.filter(c => !placed.some(p => p.kind === "hearth" && hits(p, { x: c.x - 0.45, y: c.y - 0.45, w: c.w + 0.9, h: c.h + 0.9 })));
+  if (WARM.has(floor) && step.at === "hung") { const off = out.filter(c => !placed.some(p => p.kind === "hearth" && hits(p, { x: c.x - 0.1, y: c.y - 0.1, w: c.w + 0.2, h: c.h + 0.2 }))); if (off.length || step.kind !== "lantern") out = off; }
   if (step.offLine) { const serve = doorsOf(floor, r).filter(o => o.serve).map(o => { const q = doorSquare(o, r); return o.a[1] === o.b[1] ? { x: q.x, y: q.y - (q.y > r.y + r.h / 2 ? 1 : 0), w: 1, h: 2 } : { x: q.x - (q.x > r.x + r.w / 2 ? 1 : 0), y: q.y, w: 2, h: 1 }; });
     const wide = doorsOf(floor, r).filter(o => o.front && o.pair), ns = o => o.a[1] === o.b[1];
     const off = out.filter(c => !serve.some(w => hits(w, c)) && !wide.some(o => ns(o) ? c.x < Math.max(o.a[0], o.b[0]) && c.x + c.w > Math.min(o.a[0], o.b[0]) : c.y < Math.max(o.a[1], o.b[1]) && c.y + c.h > Math.min(o.a[1], o.b[1]))); for (const c of off) c.off = 1; if (step.offLine === "only") out = off; }

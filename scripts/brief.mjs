@@ -21,6 +21,7 @@ import { surroundingsOf, entryFacts, stampFacts } from "./surroundings.mjs";
 import { homePlan, homeFloors, turnHome, homePaths, stackPieces, floorsFor } from "./ranges.mjs";
 import { tradePlan, millLayout } from "./trades.mjs";
 import { greatPlan, greatFloors, walkPosts } from "./greathouses.mjs";
+import { messUp } from "./mess.mjs";
 /* a crypt's words by means, and its ways in (0.7.0; crypt.mjs re-exports them) */
 export const CRYPT_WORDS = { humble: "family tomb", comfortable: "village catacomb", grand: "noble family's crypt" };
 export const ENTRANCES = { house: "A tomb house above it (a chapel when grand)", none: "Just the crypt: steps up to the surface" };
@@ -1036,6 +1037,13 @@ export const footprintOf = brief => {
   return K.solidWall && !K.site && !K.castle ? { ...sh, cols: sh.cols + 2 * WALLS.tower, rows: sh.rows + 2 * WALLS.tower } : sh;   /* (0.16.0: a guard tower's map grows by its ring) */
 };
 
+/** (0.20.0, code review: cold meats, a ham, coins and dry firewood in a house left for years) what the great houses' own kits hold, turned. In place. */
+function deadHouse(p) {
+  const turn = t => t.replace(/\bcheeses and cold meats\b/, "mould-black cheeses and dried-up meat").replace(/\ba stone-topped table for cold meats\b/, "a stone-topped table, stained and bare").replace(/\bsplit firewood stacked dry\b/, "a rotted stack of old firewood")
+    .replace(/(?<!spoiled )\bsalted beef\b/, "spoiled salted beef").replace(/(?<!mouldy )\boats\b/, "mouldy oats").replace(/ by the warmth\b/, "").replace(/, (cheeses and crocks)\b/, ", mould-black $1").replace(/, tapped\b/, ", long dry");
+  p.label = turn(p.label ?? "");
+  if (p.surface) p.surface = /cold meats|\bham\b/.test(p.surface) ? "gnawed bones and mouse droppings" : turn(p.surface).replace(/,? (?:and )?a stack of coins\b/, "");
+}
 /** A whole place from a brief: the shell, furnished, and dark and cold when abandoned (no lights, no glowing fires). 0.7.0: a ruin's walls
     broken and its furniture wrecked (ruin.mjs); a crypt by its own engine (crypt.mjs), its tomb house's yard dressed as any. */
 export function placeFromBrief(input, { land = null } = {}) {
@@ -1049,7 +1057,7 @@ export function placeFromBrief(input, { land = null } = {}) {
   if (kindDef(brief.kind).keep) {
     const place = shellFromBrief(brief); place.lived = CONDITIONS[brief.condition].lived;
     if (!place.lived) leftAlone(place);
-    dressKeep(place, land); place.cls = kindDef(brief.kind).cls; stampFacts(place, ROOMS);   /* 0.12.0: before a ruin breaks it */
+    dressKeep(place, land); place.cls = kindDef(brief.kind).cls; stampFacts(messUp(place), ROOMS);   /* 0.12.0: before a ruin breaks it */
     if (!CONDITIONS[brief.condition].ruin) return place;
     /* (ruined as the small one, so a large keep, the small tower house for now, falls the same way) */
     const id = place.id; if (brief.size === "large") place.id = `brief-keep-small-${brief.means}-${brief.seed}`;
@@ -1062,19 +1070,19 @@ export function placeFromBrief(input, { land = null } = {}) {
   place.lived = CONDITIONS[brief.condition].lived;
   if (!CONDITIONS[brief.condition].lived) leftAlone(place);
   /* 0.20.0 (first review: tallow candles and a traveller's pack in an inn left for years) */
-  if (!place.lived && GREAT.has(place.site)) for (const f of place.floors) for (const p of f.pieces) if (p.kind === "pegs" && /^a tallow candle/.test(p.label)) p.label = "a rusted tin sconce on the wall, empty"; else if (/^a luggage rack with/.test(p.label)) p.label = "an empty luggage rack, thick with dust"; else if (/^a close stool/.test(p.label)) p.label = "an old close stool, its lid cracked";
+  if (!place.lived && GREAT.has(place.site)) for (const f of place.floors) for (const p of f.pieces) { deadHouse(p); if (p.kind === "pegs" && /^a tallow candle/.test(p.label)) p.label = "a rusted tin sconce on the wall, empty"; else if (/^a luggage rack with/.test(p.label)) p.label = "an empty luggage rack, thick with dust"; else if (/^a close stool/.test(p.label)) p.label = "an old close stool, its lid cracked"; }
   /* 0.5.1: the yard round it (an abandoned one's pieces broken and overgrown, its lanterns dark); 0.5.2: tied to a spot, it matches
      Survey Sheet's read of the land there (`land`, the place's own size, centred on it) */
   if (place.castle) dressCastle(place, land); else wearSpurs(site ? dressSite(place, land) : dressYard(place, land));
   place.cls ??= kindDef(brief.kind).cls;
-  stampFacts(place, ROOMS);   /* 0.12.0: before a ruin breaks it */
+  stampFacts(messUp(place), ROOMS);   /* 0.12.0: before a ruin breaks it */
   const ruin = CONDITIONS[brief.condition].ruin; if (!ruin) return place;
   ruinPlace(place, ruin, brief.seed);
   return place.wall ? ruinRing(place, ruin, rng(hashOf(`${place.id}|ring|${brief.seed}`))) : place;
 }
 
 /* 0.11.1 (bug check, 7): a fire's words after a comma, cut as those after " with " are (every abandoned inn said "a log fire burning, cold") */
-const FIRE = /, (?:a log fire burning|a fire laid in the grate|a few coals in its grate|its fire glowing)\b/g;
+const FIRE = /, (?:a log fire burning|a fire laid in the grate|a few coals in its grate|a few coals in it|its fire glowing below|its fire glowing)\b/g;
 /* 0.11.1 (bug check, 8): what lies on a table or a shelf after years: food rotted (spoiled), a table still laid for a meal turned to dust */
 const LAID = /white cloth|\bsilver\b|decanter|glasses|pewter cups|tankards|a cloth, a|platter|fresh|\bstew\b|(?<!mouldy )\bbread\b(?! crock)|\bloa(?:f|ves)\b/;
 const stale = s => { const t = spoiled(s); return LAID.test(t) ? "dust, a cracked bowl and mouse droppings" : t; };
