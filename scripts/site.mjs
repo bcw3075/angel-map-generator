@@ -167,7 +167,7 @@ const FARMHOUSE = { humble: "humble farmhouse", comfortable: "comfortable farmho
 /** Where each building stands: the main building at the front (the bottom of the map, its front door to the approach), the barn beside it
     across the farmyard, the smaller ones behind. Returns { at: { id: { x, y } }, cols, rows } for boxes `B` ({ id: { w, h } }). The layout
     number mirrors it left to right. */
-function arrange(parts, B, rand, { top = EDGE, side: sideEdge = EDGE, backBySide = false } = {}) {
+function arrange(parts, B, rand, { top = EDGE, side: sideEdge = EDGE, backBySide = false, yardOn = null } = {}) {
   const main = parts[0].id, side = parts[1]?.id, back = parts.slice(2).map(p => p.id);
   const yardW = GAP + 2;   /* the farmyard between the house and the barn: room for a well and a cart */
   const frontH = Math.max(B[main].h, side ? B[side].h : 0);
@@ -183,7 +183,8 @@ function arrange(parts, B, rand, { top = EDGE, side: sideEdge = EDGE, backBySide
   /* behind: spread over the width, the first behind the house */
   let x = sideEdge + bx0; for (const id of back) { at[id] = { x, y: top + backH - B[id].h }; x += B[id].w + GAP; }
   const cols = W + sideEdge + EDGE, rows = y0 + frontH + EDGE;
-  if (rand() < 0.5) for (const id of Object.keys(at)) at[id].x = cols - at[id].x - B[id].w;
+  /* (0.20.0: `yardOn`, the side of the main building its yard is on, "e" or "w", from its own plan; the layout number's coin where it has none) */
+  const coin = rand() < 0.5; if (yardOn ? yardOn === "w" : coin) for (const id of Object.keys(at)) at[id].x = cols - at[id].x - B[id].w;
   return { at, cols, rows };
 }
 
@@ -225,7 +226,7 @@ export function siteShell(brief, { buildOne, words, ruin = false }) {
   }
   const boxes = Object.fromEntries(parts.map(p => [p.id, boxOf2(built[p.id].floors.find(f => f.id === "ground"))]));
   const water = brief.kind === "mill" && brief.power !== "wind";
-  const { at, cols, rows } = arrange(parts, Object.fromEntries(Object.entries(boxes).map(([k, b]) => [k, { w: b.w, h: b.h }])), rand, { top: brief.kind === "manor" ? EDGE + 6 : EDGE, backBySide: brief.kind === "manor", side: water ? EDGE + 1 + SPILL_W : brief.kind === "inn" ? EDGE + 2 : EDGE });   /* Fable review 6: an inn's kitchen yard on its outer side (the well was round the corner) */
+  const { at, cols, rows } = arrange(parts, Object.fromEntries(Object.entries(boxes).map(([k, b]) => [k, { w: b.w, h: b.h }])), rand, { top: brief.kind === "manor" ? EDGE + 6 : brief.kind === "inn" && brief.size === "small" ? EDGE + 5 : EDGE, yardOn: built[parts[0].id].yardOn, backBySide: brief.kind === "manor", side: water ? EDGE + 1 + SPILL_W : brief.kind === "inn" ? EDGE + 2 : EDGE });   /* Fable review 6: an inn's kitchen yard on its outer side (the well was round the corner) */
   /* 2. set each down and join the floors level by level */
   const levels = {}, stairs = [], buildings = [], missed = [], skipped = [];
   for (const [i, part] of parts.entries()) {
@@ -248,7 +249,7 @@ export function siteShell(brief, { buildOne, words, ruin = false }) {
          every other a gable along its longer side */
       const part = parts.find(p => p.id === bd.id), form = part.kind === "manor" || brief.means === "grand" ? "hip" : "gable";
       /* 0.18.0: a home shows a roof over each of its ranges, not one over the box they stand in */
-      if (bd.ranges) { L.roofs.push(...bd.ranges.map(r => ({ x: r.x, y: r.y, w: r.w, h: r.h, form: r.form, ...(r.ridge ? { ridge: r.ridge } : {}), ...(r.high ? { high: r.high } : {}), range: r.id, label: r.id === "main" ? `the roof of the ${partName(brief.kind, part)}` : `${r.label}, at the ${partName(brief.kind, part)}`, below: Math.max(1, Math.round((L.elev - (r.id === "main" ? top : 0)) / 10)), bld: bd.id }))); continue; }
+      if (bd.ranges) { L.roofs.push(...bd.ranges.map(r => ({ x: r.x, y: r.y, w: r.w, h: r.h, form: r.form, ...(r.ridge ? { ridge: r.ridge } : {}), ...(r.high ? { high: r.high } : {}), range: r.id, label: r.id === "main" ? `the roof of the ${partName(brief.kind, part)}` : `${r.label}, at the ${partName(brief.kind, part)}`, below: Math.max(1, Math.round((L.elev - (r.id === "main" || r.tall ? top : 0)) / 10)), bld: bd.id }))); continue; }
       L.roofs.push({ ...bd.box, label: `the roof of the ${partName(brief.kind, part)}`, below: Math.max(1, Math.round((L.elev - top) / 10)), bld: bd.id, form });
     }
     if (!L.roofs.length) delete L.roofs;

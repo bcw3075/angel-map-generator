@@ -190,7 +190,7 @@ function rowsFor(L, least) {
     solid stone on every level below. The rows of all its rooms are picked together, so the fewest posts carry them all; the furnishing then
     goes round them. `skip(room)` leaves a room out; `back` (a stable: the side its stalls stand along) keeps the row three squares or more off
     that wall, clear of the horses' heels. Adds the pieces to `sh.floors`; in place. Returns how many. */
-export function setPosts(sh, { spans = CLEAR_SPAN, skip = () => false, back = null, label = "a stout oak post on a stone pad, holding up the beams" } = {}) {
+export function setPosts(sh, { spans = CLEAR_SPAN, skip = () => false, two = () => false, back = null, label = "a stout oak post on a stone pad, holding up the beams" } = {}) {
   const floors = [...sh.floors].sort((a, b) => (a.elev ?? 0) - (b.elev ?? 0)), H = POST / 2;
   const near = (x, y, r, m) => x > r.x - m && x < r.x + r.w + m && y > r.y - m && y < r.y + r.h + m;
   const onWall = floors.map(f => (x, y) => f.rooms.some(r => r.solid && near(x, y, r, 0)) || f.walls.some(w => near(x, y, { x: Math.min(w.a[0], w.b[0]), y: Math.min(w.a[1], w.b[1]), w: Math.abs(w.a[0] - w.b[0]), h: Math.abs(w.a[1] - w.b[1]) }, E)));
@@ -210,7 +210,7 @@ export function setPosts(sh, { spans = CLEAR_SPAN, skip = () => false, back = nu
       for (const a of ds) for (const b of ds) if (a.s + b.s === "ns" || a.s + b.s === "we") { const lo = Math.max(a.q.t, b.q.t), hi = Math.min(a.q.t + a.q.n, b.q.t + b.q.n); if (hi > lo) for (let t = lo; t <= hi; t++) facing.add(`${a.s + b.s === "ns" ? "x" : "y"}${t}`); } }
     const tries = [];
     /* one row, or two where the room is over two spans across */
-    const lines = []; for (let c = 1; c < S; c++) if (S <= 2 * spans) { if (S > 3 && (c < 2 || S - c < 2)) continue;   /* (Fable review 73: a post a step off a wall holds nothing) */ if (c <= spans && S - c <= spans) lines.push([c]); } else for (let c2 = c + 2; c2 < S; c2++) if (c <= spans && c2 - c <= spans && S - c2 <= spans) lines.push([c, c2]);
+    const lines = []; for (let c = 1; c < S; c++) if (S <= 2 * spans && !two(r)) { if (S > 3 && (c < 2 || S - c < 2)) continue;   /* (Fable review 73: a post a step off a wall holds nothing) */ if (c <= spans && S - c <= spans) lines.push([c]); } else for (let c2 = c + 2; c2 < S; c2++) if ((!two(r) || c >= 3) && c <= spans && c2 - c <= spans && S - c2 <= spans) lines.push([c, c2]);
     const off = c => { const far = wide ? back === "e" : back === "s", mine = back && (wide ? "we" : "ns").includes(back); return !mine || (far ? S - c : c) >= 3; };
     for (const cs of lines.filter(cs => cs.every(off))) for (const row of rowsFor(L, least)) {
       let ok = true, cost = cs.reduce((m, c, j) => m + Math.abs(c - (j + 1) * S / (cs.length + 1)) * 0.6, 0) + row.reduce((m, t, j) => m + Math.abs(t - (j + 1) * L / (row.length + 1)) * 0.2, 0) + row.filter((t, j) => j && t - row[j - 1] < 3).length * 0.5 /* (a whole bay between two posts takes a table) */; const posts = new Set();
