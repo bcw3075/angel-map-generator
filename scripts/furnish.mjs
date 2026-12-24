@@ -1723,7 +1723,8 @@ export const PURPOSES = {
     fill: [
       { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid, once: true },
       { kind: "crate", label: "a crate of apples put up for the winter", w: 0.8, h: 0.8, z: 2, color: "#8a6a44", once: true },
-      { kind: "sack", label: "a bundle of the house's spare linen", w: 0.9, h: 0.7, z: 1.5, color: "#d8cfb8", at: "wall" }
+      { kind: "sack", label: "a bundle of the house's spare linen", w: 0.9, h: 0.7, z: 1.5, color: "#d8cfb8", at: "wall" },
+      { kind: "pegs", label: "a row of plain wooden pegs with a shawl on one", at: "hung", w: 1.4, h: 0.2, z: 5, color: "#5b4a34", kinds: ["manor"] }
     ]
   },
   /* Fable review 2: a family's big upstairs room sleeps the children, three or four small beds */
@@ -1777,7 +1778,9 @@ export const PURPOSES = {
       { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid, once: true },
       { kind: "bucket", label: "a basket of mending", w: 0.7, h: 0.7, z: 2, color: "#a08a60", once: true },
       { kind: "bench", label: "a plain bench along the wall", w: 1.4, h: 0.5, z: 1.5, color: C.mid, at: "wall", once: true },
-      { kind: "shelves", label: "a plain shelf of a few belongings", w: 1.2, h: 0.4, z: 5, color: "#5e3e22", at: "wall", once: true }
+      { kind: "shelves", label: "a plain shelf of a few belongings", w: 1.2, h: 0.4, z: 5, color: "#5e3e22", at: "wall", once: true },
+      /* 0.20.0: a manor's long servants' room keeps no bare wall */
+      { kind: "pegs", label: "a row of plain wooden pegs with a cloak or two", at: "hung", w: 1.4, h: 0.2, z: 5, color: "#5b4a34", kinds: ["manor"] }
     ]
   },
   captain: {
@@ -1807,7 +1810,7 @@ export const PURPOSES = {
   },
   guestroom: {
     anchor: [
-      { ...FLUE, kinds: ["inn"], means: ["grand"] },   /* 0.20.0: a rich inn's best rooms are heated, each over a fire below */
+      { ...FLUE, id: "guest-fire", kinds: ["inn"], means: ["grand"] },   /* 0.20.0: a rich inn's best rooms are heated, each over a fire below */
       { id: "bed", kind: "bed", label: "a guest bed with a straw mattress and a wool blanket", at: "wall", w: 1.3, h: 2, z: 2, color: "#c9b892", head: "wall", group: "sleep", want: { window: "away", door: "away" }, means: ["humble", "comfortable"] },
       { id: "bed", kind: "bed", label: "a wide guest bed with a feather mattress and a quilt", at: "wall", w: 1.6, h: 2, z: 2, color: "#c9b892", head: "wall", group: "sleep", want: { window: "away", door: "away" }, means: ["grand"] }
     ],
@@ -1880,7 +1883,8 @@ export const PURPOSES = {
     fill: [
       { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid, once: true },
       { kind: "bucket", label: "a basket of mending", w: 0.7, h: 0.7, z: 2, color: "#a08a60", once: true },
-      { kind: "bench", label: "a plain bench along the wall", w: 1.4, h: 0.5, z: 1.5, color: C.mid, at: "wall", once: true }
+      { kind: "bench", label: "a plain bench along the wall", w: 1.4, h: 0.5, z: 1.5, color: C.mid, at: "wall", once: true },
+      { kind: "pegs", label: "a row of plain wooden pegs with a cloak or two", at: "hung", w: 1.4, h: 0.2, z: 5, color: "#5b4a34" }
     ]
   },
   /* 0.20.0: the innkeeper's own room: the household's bed, a child's bed or two, the strongbox */
