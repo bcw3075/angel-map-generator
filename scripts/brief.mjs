@@ -18,7 +18,7 @@ import { GREAT_WORDS } from "./greattower.mjs";
 import { addPosts, bayLength, pillarSquares } from "./posts.mjs";
 import { WALLS, ringTower, ruinRing, setPosts } from "./strong.mjs";
 import { surroundingsOf, entryFacts, stampFacts } from "./surroundings.mjs";
-import { homePlan, homeFloors, turnHome, homePaths, stackPieces, floorsFor } from "./ranges.mjs";
+import { homePlan, homeFloors, turnHome, homePaths, stackPieces, floorsFor, deepenYard } from "./ranges.mjs";
 import { tradePlan, millLayout } from "./trades.mjs";
 import { greatPlan, greatFloors, walkPosts } from "./greathouses.mjs";
 import { messUp } from "./mess.mjs";
@@ -685,9 +685,9 @@ export function shellFromBrief(input) {
   /* keeps: the tower house and its yard (keep.mjs), furnished there */
   if (kindDef(brief.kind).keep) return keepShell(brief, { words: keepNames(brief) });
   if (kindDef(brief.kind).castle) return castleShell(brief, { words: castleNames(brief),
-    buildOne: b => carryChimneys(furnish(shellFromBrief(b), { seed: b.seed })) });
+    buildOne: b => carryChimneys(furnish(shellFromBrief({ ...b, inSite: true }), { seed: b.seed })) });
   if (kindDef(brief.kind).site && !input.alone) return siteShell(brief, { words: siteNames(brief), ruin: !!CONDITIONS[brief.condition].ruin,
-    buildOne: b => { const one = carryChimneys(furnish(shellFromBrief(b), { seed: b.seed })); return one; } });
+    buildOne: b => { const one = carryChimneys(furnish(shellFromBrief({ ...b, inSite: true }), { seed: b.seed })); return one; } });
   const rand = rng(hashOf(`${brief.kind}|${brief.size}|${brief.means}|${brief.seed}`));
   const B0 = kindDef(brief.kind), per = v => (v && typeof v === "object" && !Array.isArray(v) ? v[brief.size] : v);
   const R = B0.layout === "ranges" ? null : roomList(brief, rand, input.keep), X0 = YARD, Y0 = YARD;
@@ -960,7 +960,9 @@ export function shellFromBrief(input) {
       /* (or in the corner beside the hearth, where that is all the wall there is) */
       if (!got) for (const s of outer(r)) for (const t of [s.t0, s.t1 - 1]) { const u = unit(s.o, s.l, t); if (!got && ops.free(s.o, s.l, t, 1, "window") && !sqOf(u).some(k => steps.has(k))) got = u; }
       if (got) g.openings.push({ kind: "window", ...got }); }
-    turnHome(shell, home); shell.turned = !!home.turned; if (home.trade) shell.trade = home.form; if (home.great && "we".includes(home.yard)) shell.yardOn = home.yard; shell.yard.paths = homePaths(shell); }
+    turnHome(shell, home); shell.turned = !!home.turned; if (home.trade) shell.trade = home.form; if (home.great && "we".includes(home.yard)) shell.yardOn = home.yard;
+    if (brief.kind === "house" && !input.inSite) deepenYard(shell);
+    shell.yard.paths = homePaths(shell); }
   else if (millRanges) shell.ranges = millRanges;
   if (!home && B.open && brief.upper) openFloors(shell, brief, B.open, { reserved: ops.reserved, rand: frand, keep: input.keep ? (typeof input.keep === "string" ? input.keep : "small") : false, cells: input.cells !== false });   /* castles part 2: a castle's keep (castle.mjs) */
   else if (!home && (brief.upper || brief.cellar)) addFloors(shell, brief, { reserved: ops.reserved, rand: frand, upWord: B.upWord, upFrom: B.upFrom, upKit: B.upKit, master: B.master });

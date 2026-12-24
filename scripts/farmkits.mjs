@@ -50,7 +50,9 @@ export const FARM_KITS = {
     anchor: [{ id: "haybarn-1", kind: "hay", label: "hay piled high under the roof", at: "wall", w: 3, h: 2.2, z: 8, color: HAY, want: { corner: true } }],
     groups: [
       { id: "haybarn-2", kind: "hay", label: "hay piled high under the roof", at: "wall", w: 2.4, h: 1.8, z: 7, color: HAY, want: { far: ["haybarn-1", 1.2], corner: true } },
-      { id: "haybarn-3", kind: "bales", label: "loose sheaves of hay thrown down from the stack", at: "free", w: 1.6, h: 1.1, z: 3, color: HAY, want: { near: ["haybarn-2", 0.8] }, optional: true }
+      { id: "haybarn-3", kind: "bales", label: "loose sheaves of hay thrown down from the stack", at: "free", w: 1.6, h: 1.1, z: 3, color: HAY, want: { near: ["haybarn-2", 0.8] }, optional: true },
+      { id: "haybarn-4", kind: "hay", label: "a stack of hay cut down in steps with the hay knife", at: "free", w: 2.4, h: 1.8, z: 6, color: HAY, optional: true },
+      { id: "haybarn-5", kind: "hay", label: "a stack of hay under the roof", at: "wall", w: 2, h: 1.6, z: 7, color: HAY, optional: true }
     ],
     storage: [{ id: "haybarn-ladder", kind: "rack", label: "a rack of hay forks, rakes and a hay knife", at: "wall", w: 1.4, h: 0.4, z: 5, color: DARK, optional: true }],
     fill: [{ kind: "bales", label: "a few hay sheaves", w: 1.2, h: 0.8, z: 3, color: HAY }]

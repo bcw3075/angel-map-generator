@@ -352,6 +352,11 @@ export function sitePaths(place) {
   /* the main building's front door first, so the others join its path */
   const m0 = place.buildings[0].id, rank = d => (d.o.bld === m0 ? 1 : 0) + (d.o.front && d.o.bld === m0 ? 2 : 0);
   const doors = outsideDoors(place).sort((a, b) => rank(b) - rank(a));   /* the farmhouse's front door first, then its others (review 0.8.0 R-8) */
+  /* 0.21.0: a farm's yard is trodden all over, so a way that reaches it has arrived; one track as wide as a cart goes from it to the lane */
+  const FY = place.farm?.yard, inFY = (x, y) => !!FY && x >= FY.x && y >= FY.y && x < FY.x + FY.w && y < FY.y + FY.h;
+  if (FY) { const clear = (x, y) => [x, x + 1].every(a => a >= 0 && y >= 0 && a < cols && y < rows && !inBld(a, y) && !nearBld(a, y, null) && !underStack(a, y)) ;
+    const way = walk({ from: Array.from({ length: FY.w - 1 }, (_, i) => [FY.x + i, FY.y + FY.h - 1]), clear, done: (x, y) => y === rows - 1 });
+    for (const [x, y] of way ?? []) for (const a of [x, x + 1]) path.add(k(a, y)); }
   let drive = null;
   const seenPair = new Set(), great = place.site === "inn" || place.site === "manor";
   /* 0.20.0: the wheel ruts from an inn's cart way in to the yard, as far as the kitchen's door; the yard's own paths join them */
@@ -363,7 +368,7 @@ export function sitePaths(place) {
   if (F && !F.gate) { const lo = F.west ? F.st.x + F.st.w : F.inner, hi = F.west ? F.inner : F.st.x, mid = Math.floor((lo + hi) / 2) - 1; for (let y = rows - 1; y >= F.box.y + Math.floor(F.box.h * 0.6); y--) for (const x of [mid, mid + 1]) if (!inBld(x, y)) path.add(k(x, y)); }
   for (const d of doors) {
     if (d.o.court) continue;   /* 0.20.0: into an inn's closed back court */
-    const wide = place.site === "inn" && d.o.pair && (/cart gate/.test(d.o.label ?? "") || (d.o.bld === "stable" && !F));   /* (fifth review: a cart's way one square wide) */
+    const fields = FY && d.o.pair && d.side === "n", wide = FY ? !!d.o.pair : place.site === "inn" && d.o.pair && (/cart gate/.test(d.o.label ?? "") || (d.o.bld === "stable" && !F));   /* (fifth review: a cart's way one square wide) */
     if (d.o.pair) { if (seenPair.has(d.o.pair)) { path.add(k(...d.sq)); continue; } seenPair.add(d.o.pair); }
     /* 0.15.0 (plan S-12): the fewest turns among the shortest (it was breadth first, which ran a path under the chimney beside it) */
     const clear = (x, y) => x >= 0 && y >= 0 && x < cols && y < rows && !inBld(x, y) && !nearBld(x, y, d.o.bld) && !inRace(x, y) && !underSails(x, y) && !underStack(x, y) && !shutBy.has(k(x, y));
@@ -371,7 +376,7 @@ export function sitePaths(place) {
        way joins the first one */
     /* (fourth review: an inn's front path ran round its back to the yard): its street doors go straight to the road */
     const street = place.site === "inn" && d.side === "s" && (d.o.front || /cart gate|walkers/.test(d.o.label ?? ""));
-    const way = (great && !street && path.size && walk({ from: [d.sq], clear, done: (x, y) => path.has(k(x, y)) })) || walk({ from: [d.sq], clear, done: (x, y) => y === rows - 1 || path.has(k(x, y)) });
+    const way = (great && !street && path.size && walk({ from: [d.sq], clear, done: (x, y) => path.has(k(x, y)) })) || walk({ from: [d.sq], clear, done: (x, y) => (fields ? y === 0 : y === rows - 1 || inFY(x, y) || path.has(k(x, y))) });
     for (const [x, y] of way ?? []) path.add(k(x, y));
     if (wide) { const mate = doors.find(q => q !== d && q.o.pair === d.o.pair), dx = mate ? mate.sq[0] - d.sq[0] : 0, dy = mate ? mate.sq[1] - d.sq[1] : 0;
       for (const [x, y] of way ?? []) for (const q of [[x + dx, y + dy], [x, y + 1], [x, y - 1]].slice(0, y === d.sq[1] || x === d.sq[0] ? 1 : 2)) if (clear(...q)) path.add(k(...q)); }
@@ -385,6 +390,11 @@ export function sitePaths(place) {
       const leaf = doors.find(q => q !== d && q.o.pair && q.o.pair === d.o.pair);
       if (leaf && d.side === "s") for (let y = d.sq[1] + 1; y < rows; y++) { const [a, b] = [d.sq[0], leaf.sq[0]]; if ([a, b, a - 1, a + 1, b - 1, b + 1].some(x => path.has(k(x, y))) && clear(a, y) && clear(b, y)) { path.add(k(a, y)); path.add(k(b, y)); } } }
   }
+  if (FY) for (const b of place.buildings) {
+    /* the open side of a cart shed (to the lane) and of a hay barn (to the yard): ruts two squares wide from its middle */
+    const mid = b.box.x + Math.floor(b.box.w / 2) - 1; if (!/^(cartshed|haybarn)/.test(b.id)) continue;
+    for (let y = b.box.y + b.box.h; y < rows && !(b.id !== "cartshed" && inFY(mid, y)); y++) { if ([mid, mid + 1].some(x => inBld(x, y))) break; for (const x of [mid, mid + 1]) path.add(k(x, y)); } }
+  if (FY) for (const q of [...path]) if (inFY(...q.split(",").map(Number))) path.delete(q);
   /* 0.20.0 (seventh review: nothing joined a small inn and its stable but the road): the ostler's own way from the stable's doors to the inn's path */
   if (place.site === "inn" && place.brief.size === "small") { const sd = doors.find(d => d.o.bld === "stable"); if (sd) { const clear = (x, y) => x >= 0 && y >= 0 && x < cols && y < rows - 1 && !inBld(x, y) && !underStack(x, y);
     for (const [x, y] of walk({ from: [sd.sq], clear, done: (x, y) => path.has(k(x, y)) && Math.abs(x - sd.sq[0]) > 3 }) ?? []) path.add(k(x, y)); } }
@@ -503,7 +513,7 @@ function wellAndPrivy(place, g, kept, boxes) {
   const millSide = sp => home && Math.hypot(sp.x + 0.6 - home.box.x - home.box.w / 2, sp.y + 0.6 - home.box.y - home.box.h / 2) >= Math.hypot(sp.x + 0.6 - place.buildings[0].box.x - place.buildings[0].box.w / 2, sp.y + 0.6 - place.buildings[0].box.y - place.buildings[0].box.h / 2);
   /* Fable review 8 (a farm's privy in the map's far corner, fifteen squares from the house: round 7's square of ground had outranked the
      nearness): anywhere's privy within twelve squares of its back door first, roomy or not (an inn's nearest the guests' yard door, three squares nearer outranking a square of ground) */
-  const key = sp => (millSide(sp) ? 100 : 0) + (manor ? 2 * band(sp) : (yd ? Math.hypot(sp.x + pw / 2 - yd.sq[0] - 0.5, sp.y + 0.6 - yd.sq[1] - 0.5) / 3 : Math.hypot(sp.x + pw / 2 - bx, sp.y + 0.6 - by) > 12 ? 2 : 0)) + offFence(sp) + (roomy(sp) ? 0 : 1) + (touching(sp) ? 1.5 : 0) + foul(sp);
+  const FY = place.farm?.yard, key = sp => (FY && overlap({ x: sp.x, y: sp.y, w: pw, h: 1.2 }, FY, 0.3) ? 6 : 0) + (millSide(sp) ? 100 : 0) + (manor ? 2 * band(sp) : (yd ? Math.hypot(sp.x + pw / 2 - yd.sq[0] - 0.5, sp.y + 0.6 - yd.sq[1] - 0.5) / 3 : Math.hypot(sp.x + pw / 2 - bx, sp.y + 0.6 - by) > 12 ? 2 : 0)) + offFence(sp) + (roomy(sp) ? 0 : 1) + (touching(sp) ? 1.5 : 0) + foul(sp);
   /* 0.20.0 (fourth review: the muck heap before the privy's door, and the privy before the larder's window) */
   const heaps = place.site === "inn" || place.site === "manor" ? g.pieces.filter(q => q.kind === "muck") : [], stores = heaps.length ? g.openings.filter(o => o.kind === "window" && g.rooms.some(r => (r.purpose === "store" || r.purpose === "kitchen") && [0, 1].every(i => o.a[i] >= (i ? r.y : r.x) - 0.01 && o.a[i] <= (i ? r.y + r.h : r.x + r.w) + 0.01))).map(o => [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2]) : [];
   /* (fifth review: two squares from the larder's wall): a manor's stands four squares or more off any room food is in */

@@ -104,6 +104,8 @@ export const KINDS = {
   race:      { hazard: "current", handy: "none", tall: false, job: "work", flat: true, shape: "trough", outside: true },
   lectern:   { hazard: "none", handy: "none", tall: false, job: "work", use: "front", clear: 1, shape: "nightstand", surface: true, plural: "lecterns" },
   font:      { hazard: "none", handy: "none", tall: false, job: "work", shape: "urn", round: true, plural: "fonts" },
+  yardwall:  { hazard: "none", handy: "none", tall: true, job: "none", shape: "yardwall", outside: true, plural: "lengths of garden wall" },   /* 0.21.0: round a rich house alone in the wilds */
+  gatepost:  { hazard: "none", handy: "none", tall: true, job: "none", shape: "yardwall", outside: true, plural: "stone gateposts" },
   rail:      { hazard: "none", handy: "none", tall: false, job: "none", shape: "fence", outside: true, plural: "hitching rails" },
   carriage:  { hazard: "none", handy: "none", tall: false, job: "store", shape: "cart", plural: "carts" },
   /* 0.8.0 (Fable review 1): a mill's upright shaft and its sack traps */

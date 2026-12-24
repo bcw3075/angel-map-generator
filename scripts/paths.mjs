@@ -58,7 +58,7 @@ export function wearSpurs(place) {
   const g = place.floors.find(f => f.outside === "yard"), paths = place.yard?.paths; if (!g || !paths?.length || place.lived === false) return place;   /* (nobody walks to the well of a house left for years) */
   /* whatever stands out there, a barrel by the wall too (its kind is no yard kind) */
   const out = g.pieces.filter(q => !kindOf(q).walk && !g.rooms.some(r => meetsBox(r, q))), S = place.race?.spill, water = [place.race, ...(S ? [...S.runs, ...S.legs] : [])].filter(Boolean);
-  const stop = [...g.rooms, ...out, ...water], on = (x, y) => paths.some(p => meets(x, y, p));
+  const stop = [...g.rooms, ...out, ...water], on = (x, y) => paths.some(p => meets(x, y, p)) || (place.yard.patches ?? []).some(p => p.worn && meets(x, y, p));   /* (0.21.0: a farmyard is trodden all over) */
   /* the squares along the map's edge are walked only where that saves a long way round (Fable picture review 1: a privy's way went right round
      the house for a chopping stump behind it); a piece that only brushes a square (a twentieth of it) does not shut it */
   const clear = (x, y) => x >= 0 && y >= 0 && x < place.cols && y < place.rows && !stop.some(q => meets(x, y, q, 0.05)), toll = (x, y) => (x < 1 || y < 1 || x >= place.cols - 1 || y >= place.rows - 1 ? 0.5 : 0);

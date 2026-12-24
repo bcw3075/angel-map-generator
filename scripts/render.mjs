@@ -719,7 +719,12 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       break; }
     /* Fable review 2: a pigsty, trodden mud inside a low rail fence */
     case "pen": { rect(0, 0, W, H, "#6a5440"); const t = n * 0.12, c2 = shade(col, 1.1); rect(0, 0, W, t, c2); rect(0, H - t, W, t, c2); rect(0, 0, t, H, c2); rect(W - t, 0, t, H, c2); break; }
-    case "fence": { if (p.kind === "sluice") { /* 0.15.0 (Fable picture review 1: read as one more plank bridge): a thin gate on edge between two stout posts */
+    /* 0.21.0: a garden wall seen from straight above: its coping stones end to end, a dark joint between, one side in the light; a gatepost's square cap */
+    case "yardwall": case "fence": if (k.shape === "yardwall" || /stone wall/.test(p.label ?? "")) {
+      const U = long ? W : H, V = long ? H : W, bar = (u, v, l, d, c) => (long ? rect(u, v, l, d, c) : rect(v, u, d, l, c)); rect(0, 0, W, H, shade(col, 0.45));
+      if (p.kind === "gatepost") { rect(W * 0.08, H * 0.08, W * 0.84, H * 0.84, shade(col, 0.9)); rect(W * 0.24, H * 0.24, W * 0.52, H * 0.52, shade(col, 1.15)); break; }
+      for (let u = 0; u < U;) { const L = n * (0.36 + 0.24 * r()); bar(u + 1, V * 0.08, L - 2, V * 0.84, shade(col, 0.85 + 0.25 * r())); bar(u + 1, V * 0.08, L - 2, V * 0.2, shade(col, 1.2)); u += L; } break; }
+      { if (p.kind === "sluice") { /* 0.15.0 (Fable picture review 1: read as one more plank bridge): a thin gate on edge between two stout posts */
         const s = Math.min(W, H), L = Math.max(W, H), bar = (u, v, l, a, c) => (long ? rect(u, v, l, a, c) : rect(v, u, a, l, c)); g.clearRect(0, 0, W, H); bar(0, s * 0.34, L, s * 0.32, shade(col, 0.5)); bar(0, s * 0.42, L, s * 0.1, shade(col, 1.2));
         for (const u of [0, L - s * 0.8]) { bar(u, s * 0.1, s * 0.8, s * 0.8, shade(col, 0.6)); bar(u + s * 0.12, s * 0.22, s * 0.56, s * 0.56, shade(col, 1.25)); } break; }
       rect(0, 0, W, H, shade(col, 0.8)); for (let x = 0; x < W; x += n * 0.25) rect(x, 0, n * 0.1, H, shade(col, 1.15)); break; }
@@ -992,9 +997,9 @@ function masonryCanvas(col, size, old, doc) {
 }
 /** A keep's trodden paths, all of them on one clear sheet over the map (`paths` in squares, whole squares side by side): one worn track with a
     ragged soft edge, its corners rounded, never slabs laid square by square. */
-function pathSheet(place, paths, tone, doc) {
+function pathSheet(place, paths, tone, doc, past = false) {
   const n = 32, c = doc.createElement("canvas"); c.width = place.cols * n; c.height = place.rows * n; const g = c.getContext("2d"), r = rng(hashOf(`paths|${paths.length}|${place.cols}`)), col = shade(COLORS.path, tone);
-  const on = (x, y) => paths.some(p => x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h), spots = [];
+  const on = (x, y) => (past && (x < 0 || y < 0 || x > place.cols || y > place.rows)) || paths.some(p => x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h), spots = [];
   for (const p of paths) for (let x = p.x + 0.125; x < p.x + p.w; x += 0.25) for (let y = p.y + 0.125; y < p.y + p.h; y += 0.25) if ([[-0.3, 0], [0.3, 0], [0, -0.3], [0, 0.3]].every(([a, b]) => on(x + a, y + b))) spots.push([x, y]);
   const disc = (x, y, q, a, f) => { g.globalAlpha = a; g.fillStyle = f; g.beginPath(); g.arc(x * n, y * n, q * n, 0, 7); g.fill(); };
   for (const [q, a] of [[0.42, 0.22], [0.36, 0.45], [0.29, 1]]) for (const [x, y] of spots) disc(x + (r() - 0.5) * 0.1, y + (r() - 0.5) * 0.1, q * (0.88 + 0.24 * r()), a, col);
@@ -1242,11 +1247,13 @@ export function buildScene(place, floor, doc = globalThis.document) {
   ground.rotation.x = -Math.PI / 2; ground.position.set(W / 2, drop, H / 2); ground.receiveShadow = true; if (!floor.below) scene.add(ground);
   ground.material.map.repeat.set(GW / F / 3, GH / F / 3);
   /* castles part 4, slice C: a court castle's ground inside the curtain (beaten earth, cobbles before the doors), under the paths */
-  if (out !== "earth" && out !== "rock") for (const p of place.yard?.patches ?? []) {
+  if (out !== "earth" && out !== "rock") for (const p of (place.yard?.patches ?? []).filter(p => !p.worn)) {
     const m = new T.Mesh(new T.PlaneGeometry(p.w * F, p.h * F), mat(shade(COLORS[p.tex] ?? COLORS.earth, drop < 0 ? 0.62 : 1))); m.rotation.x = -Math.PI / 2;
     m.position.set((p.x + p.w / 2) * F, drop + (p.tex === "earth" ? 0.01 : p.tex === "grass" ? 0.0125 : 0.015), (p.y + p.h / 2) * F); m.receiveShadow = true; scene.add(m);
   }
-  if (keep && place.yard?.paths?.length) { const m = new T.Mesh(new T.PlaneGeometry(W, H), pathSheet(place, place.yard.paths, drop < 0 ? 0.55 : 1, doc)); m.rotation.x = -Math.PI / 2; m.position.set(W / 2, drop + 0.02, H / 2); m.receiveShadow = true; if (!floor.below) scene.add(m); }
+  /* (0.21.0: a farm's trodden yard and its ways are one worn ground, its edges ragged) */
+  const worn = (place.yard?.patches ?? []).filter(p => p.worn);
+  if ((keep && place.yard?.paths?.length) || (worn.length && out !== "earth" && out !== "rock")) { const m = new T.Mesh(new T.PlaneGeometry(W, H), pathSheet(place, [...worn, ...(place.yard.paths ?? [])].filter(p => keep || !(drop < 0 && p.spur)), drop < 0 ? 0.55 : 1, doc, worn.length > 0)); m.rotation.x = -Math.PI / 2; m.position.set(W / 2, drop + 0.02, H / 2); m.receiveShadow = true; if (!floor.below) scene.add(m); }
   else if (out !== "earth" && out !== "rock") for (const p of (place.yard?.paths ?? []).filter(p => !p.court && !(drop < 0 && p.spur))) {   /* (0.15.0: no way worn to a well or a privy that a picture from above doesn't show) */
     const m = new T.Mesh(new T.PlaneGeometry(p.w * F, p.h * F), mat(drop < 0 ? shade(COLORS.path, 0.62) : COLORS.path)); m.rotation.x = -Math.PI / 2;
     m.position.set((p.x + p.w / 2) * F, drop + 0.02, (p.y + p.h / 2) * F); m.receiveShadow = true; scene.add(m);

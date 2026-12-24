@@ -371,19 +371,23 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
      alone in its yard, whoever owns it: hurdles, pickets, or a town plot's boards at the sides and back. 0.19.0: a trade's and a tavern's at the
      sides and back only, their front open to whoever comes by road */
   const open = row && brief.kind !== "house";
+  /* 0.21.0: a rich house alone in the wilds has a wall no one sees over, and a gate on its way to the road; its gaps for other paths are plain ways through */
+  const walled = row && brief.kind === "house" && brief.means === "grand" && brief.settlement === "alone", T = walled ? 0.4 : 0.15;
   if ((open || brief.kind === "house") && (row || brief.means !== "humble") && (row || front?.side === "s")) {
-    const words = side => (row && brief.means === "grand" ? ["a low stone wall round the grounds", "a low, broken stone wall round the grounds"] : side === "s" && brief.means !== "humble" ? ["a low wooden picket fence along the front, with a gate on the path", "a broken, leaning picket fence along the front"]
+    const words = side => (walled ? ["a stone wall round the grounds, higher than a man", "an old stone wall round the grounds, higher than a man, ivy over it"] : row && brief.means === "grand" ? ["a low stone wall round the grounds", "a low, broken stone wall round the grounds"] : side === "s" && brief.means !== "humble" ? ["a low wooden picket fence along the front, with a gate on the path", "a broken, leaning picket fence along the front"]
       : townhome && side !== "s" ? ["a fence of close boards along the edge of the plot", "a broken fence of boards, half its planks gone"] : brief.means === "humble" ? ["a low fence of woven hurdles", "a rotted, fallen hurdle fence"] : ["a low wooden picket fence round the plot", "a broken, leaning picket fence"]);
     let n = 0;
     for (const side of open ? ["n", "w", "e"] : row ? ["s", "n", "w", "e"] : ["s"]) {
-      const flat = side === "s" || side === "n", len = flat ? cols : rows, line = side === "s" ? rows - 0.45 : side === "e" ? cols - 0.45 : 0.3, ps = place.yard?.paths ?? [];
+      const flat = side === "s" || side === "n", len = flat ? cols : rows, line = side === "s" ? rows - 0.3 - T : side === "e" ? cols - 0.3 - T : 0.3, ps = place.yard?.paths ?? [];
       const gaps = ps.filter(p => (flat ? p.y < line + 0.15 && p.y + p.h > line : p.x < line + 0.15 && p.x + p.w > line)).map(p => (flat ? [p.x - 0.1, p.x + p.w + 0.1] : [p.y - 0.1, p.y + p.h + 0.1])).sort((p, q) => p[0] - q[0]);
       let x = 0.3;
       for (const [g0, g1] of [...gaps, [len - 0.3, len]]) {
-        if (g0 - x >= 1) { const f = { id: `yard-fence-${++n}`, kind: "fence", label: worn(...words(side)), ...(flat ? { x: r3(x), y: r3(line), w: r3(g0 - x), h: 0.15 } : { x: r3(line), y: r3(x), w: 0.15, h: r3(g0 - x) }), z: 3, color: "#8a6a44" };
+        if (g0 - x >= 1) { const f = { id: `yard-fence-${++n}`, kind: walled ? "yardwall" : "fence", label: worn(...words(side)), ...(flat ? { x: r3(x), y: r3(line), w: r3(g0 - x), h: T } : { x: r3(line), y: r3(x), w: T, h: r3(g0 - x) }), z: walled ? 7 : 3, color: row && brief.means === "grand" ? "#8f897e" : "#8a6a44" };
           if (!taken.some(t => t.kind !== "fence" && t.kind !== "tree" && overlap(f, t, 0))) { pieces.push(f); } }   /* a crown is above the fence (review 0.5.2 #2) */
         x = Math.max(x, g1);   /* review 0.5.1 #10 */
       }
+      /* the gate: a stone post each side of the front path, its leaves standing open */
+      if (walled && side === "s") { const g = gaps.find(([a, b]) => front && a < front.sq.x + 0.5 && b > front.sq.x + 0.5) ?? gaps[0]; if (g) for (const [i, at] of [g[0] - 0.55, g[1] - 0.05].entries()) pieces.push({ id: `yard-gatepost-${i + 1}`, kind: "gatepost", label: worn("a tall stone gatepost, its iron gate standing open", "a leaning stone gatepost, its gate long gone"), x: r3(at), y: r3(line - 0.1), w: 0.6, h: 0.6, z: 8, color: "#9a948a" }); }
     }
   }
   return { pieces, lights, ground, season };

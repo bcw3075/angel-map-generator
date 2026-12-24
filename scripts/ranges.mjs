@@ -259,6 +259,27 @@ export function turnHome(shell, plan) {
   return shell;
 }
 
+/** Squares of yard behind a house that stands alone in its ground (0.21.0: three were too few for what a household keeps out there). */
+export const BACK_YARD = 5;
+/** A lone house's ground made BACK_YARD deep on the side its back door opens to (behind it, where it has none), as long as the map stays within the 30
+    squares a painting holds sharp; a town's plot keeps its own depth. In place. */
+export function deepenYard(shell) {
+  if (TOWNS.has(shell.brief.settlement)) return shell;
+  const g = shell.floors[0], inRoom = (x, y) => g.rooms.some(r => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h), M = shell.ranges.find(r => r.id === "main");
+  const sideOf = o => { const h = o.a[1] === o.b[1], x = (o.a[0] + o.b[0]) / 2, y = (o.a[1] + o.b[1]) / 2, a = h ? inRoom(x, y - 0.5) : inRoom(x - 0.5, y), b = h ? inRoom(x, y + 0.5) : inRoom(x + 0.5, y); return a === b ? null : h ? (b ? "n" : "s") : b ? "w" : "e"; };
+  const backs = g.openings.filter(o => o.kind === "door" && !o.front && sideOf(o)), door = backs.find(o => /back door|kitchen/.test(o.label ?? "")) ?? backs[0];
+  /* (a door in the front wall is no way to a back yard) */
+  let side = door ? sideOf(door) : "n"; if (side === "s" && Math.max(door.a[1], door.b[1]) >= M.y + M.h) side = "n";
+  const x0 = Math.min(...g.rooms.map(r => r.x)), y0 = Math.min(...g.rooms.map(r => r.y)), x1 = Math.max(...g.rooms.map(r => r.x + r.w)), y1 = Math.max(...g.rooms.map(r => r.y + r.h));
+  const now = { n: y0, w: x0, s: shell.rows - y1, e: shell.cols - x1 }[side], flat = side === "n" || side === "s", more = Math.max(0, Math.min(BACK_YARD - now, 30 - (flat ? shell.rows : shell.cols)));
+  if (!more) return shell;
+  if (flat) shell.rows += more; else shell.cols += more;
+  const dx = side === "w" ? more : 0, dy = side === "n" ? more : 0; if (!dx && !dy) return shell;
+  const r3 = v => Math.round(v * 1000) / 1000, box = q => { q.x = r3(q.x + dx); q.y = r3(q.y + dy); }, pt = p => [r3(p[0] + dx), r3(p[1] + dy)];
+  for (const f of shell.floors) { f.rooms.forEach(box); (f.roofs ?? []).forEach(box); f.pieces.forEach(box); (f.lights ?? []).forEach(box); for (const w of [...f.walls, ...f.openings]) { w.a = pt(w.a); w.b = pt(w.b); } }
+  (shell.stairs ?? []).forEach(box); shell.ranges.forEach(box); return shell;
+}
+
 /** The paths of a home: from its front door down to the road, round whatever stands between; from any other door out to the nearest edge behind or beside
     it, clear of the walls it passes; and the trodden yard before its back door (across the whole plot behind a town house). */
 export function homePaths(shell) {
