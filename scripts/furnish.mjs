@@ -51,7 +51,8 @@ export const PURPOSES = {
       { id: "trough", kind: "trough", label: "a quench trough of water", at: "wall", w: 1.8, h: 0.8, z: 2.5, color: "#4a3a28", water: true, group: "smith", want: { near: ["stump", 2.2], window: "away" } },
       { id: "coal", kind: "coal", label: "a bin of coal", at: "wall", w: 1.1, h: 1.1, z: 2, color: "#1c1c1c", group: "smith", want: { near: ["forge", 0.4] } },
       { id: "bench", kind: "bench", label: "a long workbench", at: "wall", w: 3.6, h: 0.9, z: 3, color: C.wood, want: { window: "under", far: ["forge", 2] }, surface: "hammers, tongs, files, punches and a few horseshoes", optional: true },
-      { id: "bench", kind: "bench", label: "a workbench", at: "wall", w: 2.4, h: 0.9, z: 3, color: C.wood, want: { window: "under", far: ["forge", 2] }, surface: "hammers, tongs, files, punches and a few horseshoes", unless: "bench" },
+      { id: "bench", kind: "bench", label: "a workbench", at: "wall", w: 2.4, h: 0.9, z: 3, color: C.wood, want: { window: "under", far: ["forge", 2] }, surface: "hammers, tongs, files, punches and a few horseshoes", unless: "bench", optional: true },
+      { id: "bench", kind: "bench", label: "a short workbench", at: "wall", w: 1.6, h: 0.9, z: 3, color: C.wood, want: { window: "under", far: ["forge", 2] }, surface: "hammers, tongs, files, punches and a few horseshoes", unless: "bench" },
       /* optional (0.3.0): a small smithy from a brief may have no wall left for it, and is still a smithy without it (a note, not a miss) */
       { id: "rack", kind: "rack", label: "a tall rack of tongs and hammers", at: "wall", w: 3.2, h: 0.4, z: 6.5, color: "#5b4129", want: { near: ["stump", 4], window: "away" }, optional: true }
     ],
@@ -65,7 +66,7 @@ export const PURPOSES = {
       { id: "slack-tub", kind: "barrel", label: "a slack tub of water for quick quenching", at: "free", offLine: true, w: 0.8, h: 0.8, z: 2.5, color: "#5a4a38", water: true, want: { near: ["stump", 0.6] }, minArea: 40 },
       { id: "tool-tub", kind: "bucket", label: "a bucket of tongs and punches", at: "free", offLine: true, w: 0.6, h: 0.6, z: 2.5, color: "#4b4038", want: { near: ["stump", 0.5], far: ["slack-tub", 0.3] }, minArea: 50 },
       { id: "vise-bench", kind: "bench", label: "a heavy bench with a leg vise", at: "free", offWay: 5, w: 2, h: 0.9, z: 3, color: C.wood, want: { far: ["forge", 3], near: ["bench", 4] }, surface: "a leg vise, files, a rasp and a half-made hinge", minArea: 60 },
-      { id: "second-stump", kind: "stump", label: "a second, smaller anvil on a stump for the striker", at: "free", offWay: 3, w: 0.8, h: 0.8, z: 2, color: "#6a4a2c", want: { near: ["vise-bench", 1.5] }, minArea: 70 },
+      { id: "second-stump", kind: "stump", label: "a second, smaller anvil on a stump for the striker", at: "free", offWay: 3, offLine: "only", w: 0.8, h: 0.8, z: 2, color: "#6a4a2c", want: { near: ["vise-bench", 1.5] }, minArea: 70 },
       { id: "bar-trestle", kind: "barstock", label: "lengths of iron bar laid across a pair of trestles", at: "free", offWay: 3, w: 2, h: 0.8, z: 2.5, color: "#4b4038", want: { far: ["forge", 3], near: ["vise-bench", 3] }, minArea: 90 },
       { id: "wheel", kind: "wheel", label: "a cart wheel waiting for its iron tyre", at: "free", offWay: 3, w: 1.3, h: 1.3, z: 0.6, color: "#6a4a2c", want: { far: ["forge", 2.5] }, minArea: 80 }
     ],
@@ -148,6 +149,7 @@ export const PURPOSES = {
     storage: [
       /* (0.19.0: the way through to the home takes the wall behind the counter: beside it) */
       { id: "shop-shelves-1", kind: "shelves", label: "tall shelves of jars and bottles by the counter", at: "wall", group: "counter", w: 2.4, h: 0.5, z: 6.5, color: "#6a4a2e", want: { near: ["counter", 1.5], window: "away" }, within: ["counter", 2.6], surface: "jars, bottles, rope and lamp oil", optional: true },
+      { id: "shop-shelves-1", kind: "shelves", label: "tall, narrow shelves of jars and bottles by the counter", at: "wall", group: "counter", w: 1.4, h: 0.5, z: 6.5, color: "#6a4a2e", want: { near: ["counter", 1.5], window: "away" }, within: ["counter", 2.6], surface: "jars, bottles, rope and lamp oil", unless: "shop-shelves-1", optional: true },
       { id: "shop-shelves-1", kind: "shelves", label: "tall shelves of jars and bottles", at: "wall", w: 2.4, h: 0.5, z: 6.5, color: "#6a4a2e", want: { near: ["counter", 1.5], window: "away" }, surface: "jars, bottles, rope and lamp oil", unless: "shop-shelves-1" },
       { id: "shop-shelves-2", kind: "shelves", label: "tall shelves of goods", at: "wall", w: 2.4, h: 0.5, z: 6.5, color: "#6a4a2e", want: { window: "away", far: ["counter", 1] }, surface: "baskets, candles and blankets" },
       { id: "shop-shelves-3", kind: "shelves", label: "tall shelves of crockery and tin ware", at: "wall", w: 2.2, h: 0.5, z: 6.5, color: "#6a4a2e", want: { window: "away", far: ["shop-shelves-2", 1] }, surface: "plates, jugs, mugs and pans", optional: true },
@@ -2437,10 +2439,11 @@ function candidates(floor, r, step, placed) {
      the door the household serves by; `outOf: id` keeps guests from behind a bar; `within: [id, d]` holds it to d squares of a piece */
   if (step.blind) out = out.filter(c => !c.wall || !openingsOn(floor, r, c.wall, "window").some(([a, b]) => a < c.along + (c.wall === "n" || c.wall === "s" ? c.w : c.h) - 0.05 && b > c.along + 0.05));
   if (step.offWay) { const ways = doorsOf(floor, r).filter(o => o.front || o.serve).map(o => { const q = doorSquare(o, r), ns = o.a[1] === o.b[1], n = step.offWay === true ? 2 : step.offWay; return ns ? { x: q.x, y: q.y - (q.y > r.y + r.h / 2 ? n - 1 : 0), w: 1, h: n } : { x: q.x - (q.x > r.x + r.w / 2 ? n - 1 : 0), y: q.y, w: n, h: 1 }; }); out = out.filter(c => !ways.some(w => hits(w, c))); }
-  /* `offLine`: where there is a choice of places, the forge and its anvil stand clear of the wide door's line, however deep the room, and of the two squares inside the door from the home */
+  /* `offLine`: the forge and its anvil stand clear of the wide door's line, however deep the room, and of the two squares inside the door from the home, wherever they can: those
+     places are marked and tried first, the others after (code review: dropped here, one smithy in ten had no forge, because none of the first would hold it) */
   if (step.offLine) { const serve = doorsOf(floor, r).filter(o => o.serve).map(o => { const q = doorSquare(o, r); return o.a[1] === o.b[1] ? { x: q.x, y: q.y - (q.y > r.y + r.h / 2 ? 1 : 0), w: 1, h: 2 } : { x: q.x - (q.x > r.x + r.w / 2 ? 1 : 0), y: q.y, w: 2, h: 1 }; });
     const wide = doorsOf(floor, r).filter(o => o.front && o.pair), ns = o => o.a[1] === o.b[1];
-    const off = out.filter(c => !serve.some(w => hits(w, c)) && !wide.some(o => ns(o) ? c.x < Math.max(o.a[0], o.b[0]) && c.x + c.w > Math.min(o.a[0], o.b[0]) : c.y < Math.max(o.a[1], o.b[1]) && c.y + c.h > Math.min(o.a[1], o.b[1]))); if (off.length) out = off; }
+    const off = out.filter(c => !serve.some(w => hits(w, c)) && !wide.some(o => ns(o) ? c.x < Math.max(o.a[0], o.b[0]) && c.x + c.w > Math.min(o.a[0], o.b[0]) : c.y < Math.max(o.a[1], o.b[1]) && c.y + c.h > Math.min(o.a[1], o.b[1]))); for (const c of off) c.off = 1; if (step.offLine === "only") out = off; }
   if (step.outOf) { const q = placed.find(p => p.id === step.outOf); if (q) {   /* (at the end by the way through to the kitchen the strip runs on to the wall) */
     const ns = q.face === "s" || q.face === "n", way = doorsOf(floor, r).find(o => o.serve), w = way && doorSquare(way, r), lo = ns ? q.x : q.y, len = ns ? q.w : q.h, r0 = ns ? r.x : r.y, r1 = r0 + (ns ? r.w : r.h), t = w ? (ns ? w.x : w.y) + 0.5 : null;
     /* (and a square past its casks where they stand beyond its end, or on to the wall when only a corner is left there) */
@@ -2582,18 +2585,27 @@ function spoiled(ps) {
   for (const p of ps) for (let x = Math.floor(p.x + EPS); x < p.x + p.w - EPS; x++) for (let y = Math.floor(p.y + EPS); y < p.y + p.h - EPS; y++) seen.add(`${x},${y}`);
   return seen.size;
 }
+/** 0.19.0 (code review: sacks and the axle shut a mill's front door off from its stores): a watermill's axle comes in after the furnishing, from the
+    west or the east wall to the gear, so the room is kept walkable with it on either side, where the bare room is. */
+function axleWays(floor, r, placed) {
+  const gear = r.purpose === "millroom" && placed.find(p => p.kind === "gear" && /water wheel/.test(p.label)); if (!gear) return [];
+  const y = gear.y + gear.h / 2 - 0.2, east = gear.x + gear.w, bare = placed.filter(p => p.stair || p.kind === "gear");
+  return [{ x: r.x, w: gear.x - r.x }, { x: east, w: r.x + r.w - east }].map((q, i) => ({ id: `axle-${i}`, kind: "axle", y, h: 0.4, z: 3.5, ...q })).filter(a => a.w > 0.3 && reachable(floor, r, [...bare, a]));
+}
 /** Places one step in its room: the best legal candidate that keeps the room reachable, or null. */
 function place1(floor, r, step, placed, rand, only = () => true) {
   /* each square a piece (with its chairs) spoils for fighting costs a little, so pieces sit square to the grid where they can */
-  const cands = candidates(floor, r, step, placed).filter(only).map(c => { const p = piece(step, c); return { c, s: score(floor, r, step, c, placed, rand) - 0.6 * spoiled([p, ...companions(step, p)].filter(stands)) }; }).sort((a, b) => b.s - a.s);
+  const cands = candidates(floor, r, step, placed).filter(only).map(c => { const p = piece(step, c); return { c, s: score(floor, r, step, c, placed, rand) - 0.6 * spoiled([p, ...companions(step, p)].filter(stands)) }; }).sort((a, b) => (b.c.off ?? 0) - (a.c.off ?? 0) || b.s - a.s);
+  const axles = axleWays(floor, r, placed);
   for (const { c } of cands) {
     const p = piece(step, c);
+    if (axles.length && stands(p) && axles.some(q => hits(p, q))) continue;   /* (nor anything in the axle's own way) */
     /* (an upper floor's chimney stacks count already: they are laid after the furnishing, where they stand below) */
     const env = [...placed, ...(STACKS.get(floor) ?? [])];
     if (illegal(floor, r, p, env)) continue;
     const extra = companions(step, p);
     if (extra.some(e => illegal(floor, r, e, [...env, p]))) continue;
-    if (stands(p) && !reachable(floor, r, [...placed, p, ...extra])) continue;
+    if (stands(p) && (!reachable(floor, r, [...placed, p, ...extra]) || axles.some(a => !reachable(floor, r, [...placed, p, ...extra, a])))) continue;
     if (step.chimney && !chimneyFits(floor, r, p, step, placed)) continue;
     if (step.flue && !(STACKS.get(floor) ?? []).some(st => hits(chimneyFor(p, { chimney: { w: 0.8, h: 0.5 } }), st))) continue;
     return [p, ...extra];

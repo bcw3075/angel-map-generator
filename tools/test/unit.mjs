@@ -600,6 +600,54 @@ t("hm-5 what Fable's reviews asked of every home: a kitchen has a window and a w
 });
 t("hm-5b a poor cottage with a loft always has room for its cellar steps (code review: four layouts in ten were refused)", () => {
   for (const settlement of ["alone", "village"]) for (let seed = 1; seed <= 25; seed++) assert.ok(placeFromBrief({ kind: "house", size: "small", means: "humble", household: "small", settlement, upper: "", cellar: true, seed }).floors.some(f => f.id === "cellar")); });
+/* 0.19.0: trades and the tavern as ranges (scripts/trades.mjs) */
+const TRADE_BRIEFS = function* (kinds, seeds = 2) { const T = ["", "alone", "village", "smalltown", "city"]; let n = 0; for (const kind of kinds) for (const size of Object.keys(BSIZES)) for (const means of Object.keys(BMEANS)) for (const household of ["small", "large"]) for (const upper of ["", 0, 1, 2]) for (let seed = 1; seed <= seeds; seed++) yield { kind, size, means, household, upper, seed: ++n, settlement: T[n % 5], condition: "kept", cellar: n % 3 === 0 }; };
+const groundOf = p => p.floors.find(f => f.id === "ground"), leaves = (g, r) => g.openings.filter(o => o.front && o.pair === `${r.id}-front`);
+/** Whether a piece stands in the line of a pair of leaves, however far into the room. */
+const inLine = (q, d) => { const i = d[0].a[1] === d[0].b[1] ? 0 : 1, lo = Math.min(...d.flatMap(o => [o.a[i], o.b[i]])), hi = Math.max(...d.flatMap(o => [o.a[i], o.b[i]])), [a, w] = i ? [q.y, q.h] : [q.x, q.w]; return a < hi - 0.01 && a + w > lo + 0.01; };
+t("tr-1 a smithy, a shop and a tavern are ranges six deep at most, each under its own roof; the work range has its own wide door on the road and the home its own front door", () => {
+  for (const b of TRADE_BRIEFS(["smithy", "shop", "tavern"])) { const p = placeFromBrief(b), g = groundOf(p), tag = JSON.stringify(b), r = g.rooms.find(r => ["smithy", "shop", "taproom"].includes(r.purpose)); assert.ok(r, tag);
+    assert.ok(p.ranges.length, tag); for (const q of p.ranges) assert.ok(Math.min(q.w, q.h) <= 6, `${tag}: ${q.id} is ${q.w} by ${q.h}`);
+    for (const q of g.rooms) assert.equal(p.ranges.filter(z => q.x >= z.x && q.y >= z.y && q.x + q.w <= z.x + z.w && q.y + q.h <= z.y + z.h).length, 1, `${tag}: ${q.label} in one range`);
+    const W = p.ranges.map(q => [q.x + q.w, q.y + q.h]), X = Math.max(...W.map(q => q[0])) - Math.min(...p.ranges.map(q => q.x)), Y = Math.max(...W.map(q => q[1])) - Math.min(...p.ranges.map(q => q.y)); assert.ok(X <= LONGEST && Y <= LONGEST, `${tag}: ${X} by ${Y}`);
+    if (b.kind === "tavern") { assert.ok(r.purpose === "taproom" && Math.min(r.w, r.h) >= 5, tag); assert.ok(!p.floors.some(f => f.rooms.some(q => /guest/.test(q.kit ?? "") || q.purpose === "stable")), `${tag}: no guest rooms, no stable`); continue; }
+    const d = leaves(g, r); assert.equal(d.length, 2, `${tag}: a pair of leaves`); assert.ok(d.every(o => o.a[1] === r.y + r.h && o.b[1] === r.y + r.h), `${tag}: the wide door on the road`);
+    assert.ok(g.openings.some(o => o.front && /^the home's/.test(o.label ?? "")), `${tag}: the home's own front door`); }
+});
+t("tr-2 a smithy works: a forge with its stack, bellows, anvil, tub and coal in every one; the forge off a long front's door line; the anvils and tubs off every one's", () => {
+  /* (code review: one smithy in ten had bellows and an anvil round no forge) */
+  for (const b of [...TRADE_BRIEFS(["smithy"]), { kind: "smithy", size: "small", means: "comfortable", seed: 5043, settlement: "village", upper: 0 }, { kind: "smithy", size: "large", means: "grand", seed: 53, settlement: "largetown", upper: 1 }, { kind: "smithy", size: "small", means: "comfortable", seed: 217, settlement: "city", upper: "" }]) {
+    const p = placeFromBrief(b), g = groundOf(p), tag = JSON.stringify(b), r = g.rooms.find(r => r.purpose === "smithy"), d = leaves(g, r), has = k => g.pieces.filter(q => q.kind === k && q.x + q.w / 2 > r.x && q.x + q.w / 2 < r.x + r.w && q.y + q.h / 2 > r.y && q.y + q.h / 2 < r.y + r.h);
+    assert.deepEqual(p.furnished.missed, [], tag); for (const k of ["forge", "bellows", "stump", "coal"]) assert.ok(has(k).length, `${tag}: ${k}`); assert.ok(g.pieces.some(q => q.kind === "chimney" && /forge/.test(q.label)), `${tag}: the forge's stack`);
+    if (r.w >= 9) assert.ok(!has("forge").some(q => inLine(q, d)), `${tag}: the forge in the door's line`);
+    for (const q of g.pieces.filter(q => /anvil|slack tub|bucket of tongs/.test(q.label ?? ""))) assert.ok(!inLine(q, d), `${tag}: ${q.label}`); }
+});
+t("tr-3 a tavern serves: a bar with its casks within reach, six places to sit or more, none behind the bar, and a fifth of its squares wholly clear", () => {
+  for (const b of TRADE_BRIEFS(["tavern"])) { const p = placeFromBrief(b), g = groundOf(p), tag = JSON.stringify(b), r = g.rooms.find(r => r.purpose === "taproom"), mine = g.pieces.filter(q => q.x + q.w / 2 > r.x && q.x + q.w / 2 < r.x + r.w && q.y + q.h / 2 > r.y && q.y + q.h / 2 < r.y + r.h), bar = mine.find(q => q.kind === "bar"), casks = mine.find(q => /-casks$/.test(q.id));
+    assert.deepEqual(p.furnished.missed, [], tag); assert.ok(bar && casks, `${tag}: bar and casks`); const gap = Math.hypot(Math.max(0, bar.x - casks.x - casks.w, casks.x - bar.x - bar.w), Math.max(0, bar.y - casks.y - casks.h, casks.y - bar.y - bar.h)); assert.ok(gap <= 2, `${tag}: casks ${gap.toFixed(1)} off`);
+    const seats = mine.filter(q => ["stool", "chair", "tablebench"].includes(q.kind)), n = seats.reduce((a, q) => a + (q.kind === "tablebench" ? 2 : 1), 0); assert.ok(n >= 6, `${tag}: ${n} places to sit`);
+    const back = { s: q => q.y + q.h <= bar.y + 0.01, n: q => q.y >= bar.y + bar.h - 0.01, e: q => q.x + q.w <= bar.x + 0.01, w: q => q.x >= bar.x + bar.w - 0.01 }[bar.face], ns = "ns".includes(bar.face);
+    for (const q of seats) assert.ok(!(back(q) && (ns ? q.x < bar.x + bar.w && q.x + q.w > bar.x : q.y < bar.y + bar.h && q.y + q.h > bar.y)), `${tag}: ${q.id} behind the bar`);
+    let open = 0; for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) if (!mine.some(q => !["rug"].includes(q.kind) && x < q.x + q.w - 0.01 && x + 1 > q.x + 0.01 && y < q.y + q.h - 0.01 && y + 1 > q.y + 0.01)) open++; assert.ok(open >= r.w * r.h * 0.2, `${tag}: ${open} of ${r.w * r.h} squares wholly clear`); }
+});
+t("tr-4 a trade's household all has a bed where the floors are its own choice, its main room has daylight, and nineteen shops in twenty have shelves by the counter", () => {
+  let shops = 0, near = 0;
+  for (const b of [...TRADE_BRIEFS(["smithy", "shop", "tavern"]), { kind: "shop", size: "small", means: "grand", seed: 6, upper: 0, household: "large", settlement: "city" }]) { const p = placeFromBrief(b), g = groundOf(p), tag = JSON.stringify(b);
+    if (b.upper === "") assert.ok(sleepersOf(p, { doubles: true }) >= householdOf(p.brief).need, `${tag}: beds for ${sleepersOf(p, { doubles: true })} of ${householdOf(p.brief).need}`);
+    const r = g.rooms.find(r => r.purpose === "living"); if (r) assert.ok(g.openings.some(o => o.kind === "window" && [o.a, o.b].every(([x, y]) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h)), `${tag}: a window in ${r.label}`);
+    if (b.kind === "shop") { shops++; if (g.pieces.some(q => /shelves.*by the counter/.test(q.label ?? ""))) near++; assert.ok(g.pieces.some(q => q.kind === "shelves"), `${tag}: shelves`); } }
+  assert.ok(near >= shops * 0.95, `${near} of ${shops} shops have shelves by the counter`);
+});
+t("tr-5 a mill is one range: every way in walks to every other round the axle, and the hoist has its trap and its landing", () => {
+  let n = 0; for (const size of Object.keys(BSIZES)) for (const means of Object.keys(BMEANS)) for (const power of ["water", "wind"]) for (const upper of [1, 2]) { const b = { kind: "mill", size, means, power, upper, seed: ++n, condition: "kept" }, p = placeFromBrief(b), g = groundOf(p), tag = JSON.stringify(b), r = g.rooms.find(r => r.purpose === "millroom");
+    assert.ok(Math.min(r.w, r.h) <= 6 || power === "wind", `${tag}: ${r.w} by ${r.h}`); assert.ok(g.pieces.some(q => /sack-landing$/.test(q.id)), `${tag}: a landing`); for (const f of p.floors.filter(f => (f.elev ?? 0) > 0 && f.rooms.some(q => q.purpose === "stonefloor" || q.purpose === "binfloor"))) assert.ok(f.pieces.some(q => /sack-trap/.test(q.id)), `${tag} ${f.id}: a trap`);
+    if (power === "water") assert.ok(g.pieces.some(q => q.kind === "axle"), `${tag}: the axle`); assert.deepEqual(briefProblems(p), [], tag); }
+  const b = { kind: "mill", size: "large", means: "humble", condition: "kept", seed: 187, upper: 0, household: "large", settlement: "village", country: "stony", power: "water" }, g = groundOf(placeFromBrief(b)), r = g.rooms.find(r => r.purpose === "millroom");
+  const st = g.pieces.filter(q => !["rug", "race", "spillway"].includes(q.kind)), shut = (x, y) => st.some(q => x < q.x + q.w - 0.01 && x + 0.5 > q.x + 0.01 && y < q.y + q.h - 0.01 && y + 0.5 > q.y + 0.01);
+  const doors = g.openings.filter(o => o.kind === "door" && o.a[1] === o.b[1] && (o.a[1] === r.y || o.a[1] === r.y + r.h) && o.a[0] >= r.x && o.b[0] <= r.x + r.w).map(o => [o.a[0], o.a[1] === r.y ? r.y : r.y + r.h - 1]), seen = new Set([doors[0].join()]), todo = [doors[0]];
+  while (todo.length) { const [x, y] = todo.pop(); for (const [i, j] of [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]]) { const X = x + i, Y = y + j; if (X < r.x || Y < r.y || X >= r.x + r.w || Y >= r.y + r.h || seen.has(`${X},${Y}`) || shut(X, Y)) continue; seen.add(`${X},${Y}`); todo.push([X, Y]); } }
+  assert.ok(doors.length >= 3 && doors.every(d => seen.has(d.join())), "sacks and the axle leave a way from the front door to both stores");
+});
 t("br-2b a name says its size once", () => {
   for (const kind of Object.keys(BKINDS)) for (const size of Object.keys(BSIZES)) for (const means of Object.keys(BMEANS)) {
     const nm = shellFromBrief({ kind, size, means, seed: 1 }).name.toLowerCase();
@@ -2717,7 +2765,7 @@ t("rs-4 a resend keeps the mode; the bridge is never handed a stored or practice
    stairs' words as requestStairs composed them, BEFORE the composer (writer.mjs `askWords`, stairs.mjs `stairsWords`) was taken out of them:
    the refactor must leave every byte as it was. From now on pb-gate guards them. (Castles part 3, run 3, ledger L28-2: fort-stable's frame
    grows round its trough, so its words' positions moved: re-pinned, with a waiver in tools/bench/waivers.json. Castles part 3, run 5: the fort keep's frame takes in the ward's garden beds and water butt beside it, so its frame grew and its positions moved: re-pinned, with a waiver. 0.9.2: every case's words name the setting and its signs of use and each roof's form: all nine re-pinned, a waiver each.) */
-const PINNED = { "smithy-ground": ["0f2577a2521b48ec", "17f876ea7fce0672"], "house-upper": ["a2986086fa8f2e39", "1e0184fb11a68092"], "house-stairs": ["ab5e0ca807d224bc", null], "farm-ground": ["c1778953138ae196", null], "fort-keep": ["e982638f6f5af947", "51d8d2d2afe45576"], "fort-stable": ["e967f8e2ffed04c3", "f20e2b02b5f5c023"], "fort-guardroom": ["c191324eb5806a4d", "d8c5f14677cdf6d4"], "crypt": ["61a2af451bad631c", "a8f6c2432fe32836"], "inn-roof": ["c20297bbcaa64aba", null] };
+const PINNED = { "smithy-ground": ["9f8fd65e59a5bb96", "9994150b1170af46"], "house-upper": ["a2986086fa8f2e39", "1e0184fb11a68092"], "house-stairs": ["ab5e0ca807d224bc", null], "farm-ground": ["c1778953138ae196", null], "fort-keep": ["e982638f6f5af947", "51d8d2d2afe45576"], "fort-stable": ["e967f8e2ffed04c3", "f20e2b02b5f5c023"], "fort-guardroom": ["c191324eb5806a4d", "d8c5f14677cdf6d4"], "crypt": ["61a2af451bad631c", "a8f6c2432fe32836"], "inn-roof": ["c20297bbcaa64aba", null] };
 const benchAsks = (() => { const m = new Map(); return id => { if (!m.has(id)) { const c = CASES.find(x => x.id === id), place = benchPlace(c.brief); m.set(id, { c, place, a: caseAsk(place, c) }); } return m.get(id); }; })();
 await ta("pb-1 all nine cases resolve on today's code and compose an ask: a look exactly for the checked asks, none for the ground, a roof or a flight", async () => {
   assert.equal(CASES.length, 9); assert.equal(new Set(CASE_IDS).size, 9);

@@ -135,8 +135,8 @@ function breakWalls(f, R, level, rand) {
 /* 0.11.1 (bug check, 13: "the rotted, broken wreck of" a stone altar, an iron candlestick, a heap of coal): what each thing is made of says how
    it goes. All say "broken", which is what draws them wrecked (render.mjs goodsOf) */
 const STONE = new Set(["altar", "font", "statue", "urn", "millstones", "sarcophagus", "pillar"]), IRON = new Set(["brazier", "anvil", "cauldron", "barstock"]);
-const ruined = p => { const L = p.label ?? ""; return p.kind === "coal" || p.kind === "basket" ? "the broken, rain-washed remains of" : (STONE.has(p.kind) && !/armour/.test(L)) || /stone cistern|slate shelves|^an? stone bench/.test(L) ? "the broken, weathered remains of"
-  : IRON.has(p.kind) || (p.kind === "stump" && /anvil|swage/.test(L)) ? "the broken, rusted remains of" : "the rotted, broken wreck of"; };
+const ruined = p => { const L = p.label ?? ""; return p.kind === "coal" || p.kind === "basket" ? "the broken, rain-washed remains of" : (STONE.has(p.kind) && !/armour/.test(L)) || /stone cistern|stone sink|slate shelves|^an? stone bench/.test(L) ? "the broken, weathered remains of"
+  : IRON.has(p.kind) || /^an iron ring/.test(L) || (p.kind === "stump" && /anvil|swage/.test(L)) ? "the broken, rusted remains of" : "the rotted, broken wreck of"; };
 
 /* 0.19.0 (Fable review: nothing in a ruined tavern said tavern): the bar and its casks, or a shop's counter, are too heavy to vanish */
 const SIGN = new Set(["bar", "casks", "counter"]);

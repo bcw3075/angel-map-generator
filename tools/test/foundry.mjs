@@ -127,13 +127,13 @@ await t("md-9 the button opens the build window, one at a time, and what is pick
   await press({}); assert.match(dialogs.at(-1).content, /<option value="shop" selected>/); assert.match(dialogs.at(-1).content, /name="seed"[^>]*value="3"/);
 });
 
-await t("md-5 the dialog says what is true of the floors: a keep's and a castle's are their own, a large keep is the tower house for now, a small smithy has no room for two", async () => {
+await t("md-5 the dialog says what is true of the floors: a keep's and a castle's are their own, a large keep is the tower house for now, a small smithy has room for two since 0.19.0", async () => {
   for (const [form, yes, no] of [[{ kind: "keep", upper: "2" }, /A keep has its own floors/, /is built with|no large keep/], [{ kind: "castle", cellar: true }, /A castle has its own floors/, /is built with/], [{ kind: "castle" }, /Built "/, /own floors|is built with/],
     [{ kind: "keep", size: "large" }, /no large keep yet: it is built as the small tower house/, /own floors/], [{ kind: "tower", cellar: true }, /A guard tower is built with two upper floors and no cellar/, /own floors/],
     [{ kind: "keep", condition: "crumbling", upper: "1" }, /A ruin's upper floors fell in/, /own floors/]]) {
     const r = await press(form); assert.equal(r.made, 1, JSON.stringify(form)); assert.match(r.said, yes); assert.doesNotMatch(r.said, no);
   }
-  const s = await press({ kind: "smithy", upper: "2" }); assert.equal(s.made, 0); assert.match(s.said, /ERROR: A small smithy has no room for two upper floors/); assert.doesNotMatch(s.said, /layout number/);
+  const s = await press({ kind: "smithy", upper: "2" }); assert.equal(s.made, 1); assert.doesNotMatch(s.said, /ERROR/);
 });
 
 await t("md-6 every user's page reads each region of a built scene once when it is drawn, a broken one stopping none; other scenes are left alone", async () => {

@@ -386,7 +386,7 @@ t("kp-45 (the tower's first drafts) the painter's words: each window once, the r
 t("kp-46 the draft painter is told what a keep's pictures are: its rooms indoors in stone and voted on (unless too full of furniture), its top roofs and never voted on, its yard a yard", () => {
   let voted = 0; const single = [];
   each(["kept"], (p, b) => { for (const f of p.floors) for (const R of framesOf(p, f)) { const at = `${tag(b)} ${f.id} ${R.bld}`, d = draftFacts(p, f.id, { part: "frame", frame: R }), want = R.roof || f.id === "walk" ? "roof" : "indoor";
-      assert.equal(d.setting, want, at); if (want === "roof") assert.equal(voteFacts(p, f.id, { facts: d, frame: R }), null, at); else if (R.bld === "tower") { assert.equal(d.walls, "stone", at); if (voteFacts(p, f.id, { facts: d, frame: R })) voted++; else single.push(at); } }
+      assert.equal(d.setting.replace(/^roof-(thatch|reed|tile|sod|slabs|slate|board)$/, "roof"), want, at); if (want === "roof") assert.equal(voteFacts(p, f.id, { facts: d, frame: R }), null, at); else if (R.bld === "tower") { assert.equal(d.walls, "stone", at); if (voteFacts(p, f.id, { facts: d, frame: R })) voted++; else single.push(at); } }
     assert.equal(draftFacts(p, "ground", { part: "surround" }).setting, "yard", tag(b)); });
   assert.ok(voted > single.length, `voted ${voted}, too full to vote on ${single.length}: ${single.join("; ")}`);
 });

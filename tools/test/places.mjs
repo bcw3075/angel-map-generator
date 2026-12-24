@@ -74,7 +74,8 @@ t("bc-1 (bug check 1, 11) the writer refuses none of them: only a real fault sto
   none(bad, "faults");
 });
 t("bc-2 (bug check 1) a bare wall is still told to the tests, as quality", () => {
-  const b = { kind: "mill", size: "small", means: "humble", condition: "kept", upper: 2, power: "water", seed: 1 }, p = build(b), all = p.floors.flatMap(f => problems(p, f)), hard = p.floors.flatMap(f => problems(p, f, { quality: false }));
+  const b = { kind: "mill", size: "small", means: "humble", condition: "kept", upper: 2, power: "water", seed: 1 }, p = structuredClone(build(b)); for (const f of p.floors) f.pieces = f.pieces.filter(q => !/-fill-\d+$/.test(q.id));   /* (its fillers taken out: 0.19.0 leaves no small mill bare) */
+  const all = p.floors.flatMap(f => problems(p, f)), hard = p.floors.flatMap(f => problems(p, f, { quality: false }));
   assert.ok(all.some(x => /are bare/.test(x)), "the bin floor's bare wall"); assert.deepEqual(hard, []);
 });
 

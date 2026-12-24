@@ -96,7 +96,7 @@ export function tradePlan(brief, rand) {
     if (shed && form === "street") room("store", 0, d + long, WORK_DEEP, shed, kept);
     else if (shed && form === "yard" && L + 3 <= LONGEST) { room("store", -3, d + 1, 3, 5, kept); ranges.push({ id: "leanto", x: -3, y: d + 1, w: 3, h: 5, high: "E", form: "leanto", label: `the lean-to roof over ${kept.label}` }); }
     else if (shed) lean("store", inLine ? wk.x : 0, inLine ? 5 : kb, kept, kept.label);
-    if (lone) chamber(Math.min(L - 6, kb + 1 + (rand() < 0.5 ? 1 : 0)), 6, children);
+    if (lone) { const off = 1 + (rand() < 0.5 ? 1 : 0); chamber(Math.min(L - 6, kb + (many ? 0 : off)), 6, children); }   /* (Fable review 8: against the young couple's, no dead strip of grass between two wings) */
   }
   const workEnd = L; if (wk.x >= L && L < wk.x + wk.w) L = inOne ? wk.x + wk.w : L;
   if (form === "line" && !inOne) range("work", workEnd, d - WORK_DEEP, wk.w, WORK_DEEP, "x", "gable", `the roof of the ${smith ? "smithy" : "shop"}`);

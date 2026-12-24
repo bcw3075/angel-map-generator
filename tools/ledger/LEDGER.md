@@ -2,24 +2,24 @@
 
 Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow is in README.md.
 
-842 findings, 62 rules (37 checked by the critic, 13 by a unit test, 12 by eye), 0 exceptions.
+950 findings, 62 rules (37 checked by the critic, 13 by a unit test, 12 by eye), 0 exceptions.
 
 ## Kinds of mistake
 
 | Kind | Findings | Principle |
 |---|---|---|
-| K1 | 44 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
-| K2 | 53 | Light and warmth: every room people use has a window where it has outside wall, a light at night, and a fire where its rank expects one; windows never touch, sit along a flight, or all share one wall. |
-| K3 | 51 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
-| K4 | 17 | Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts. |
-| K5 | 109 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
-| K6 | 13 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
-| K7 | 76 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
-| K8 | 141 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
-| K9 | 32 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
-| K10 | 206 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
-| K11 | 47 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
-| K12 | 53 | A real place: its spans, ranges, walls, fires, beds, farm buildings, water and paths are what such a building has where it stands, for who lives there; planned from the facts (class, cover, span, settlement, household), never patched after. |
+| K1 | 66 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
+| K2 | 67 | Light and warmth: every room people use has a window where it has outside wall, a light at night, and a fire where its rank expects one; windows never touch, sit along a flight, or all share one wall. |
+| K3 | 60 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
+| K4 | 18 | Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts. |
+| K5 | 115 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
+| K6 | 25 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
+| K7 | 81 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
+| K8 | 158 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
+| K9 | 33 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
+| K10 | 210 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
+| K11 | 58 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
+| K12 | 59 | A real place: its spans, ranges, walls, fires, beds, farm buildings, water and paths are what such a building has where it stands, for who lives there; planned from the facts (class, cover, span, settlement, household), never patched after. |
 
 ## Rules
 
@@ -388,3 +388,44 @@ Per case its latest line and the one before it, so a change shows (tools/ledger/
 - R89-3 (K1, declined): The farmhands' room has only its own outside door.
 - R89-4 (K2, accepted): A kitchen's only window sits in the corner.
 - R89-5 (K5, deferred): A rich house in the wilds has a village fence.
+- R91-12 (K8, deferred): A guest chamber with a traveller's pack in a shopkeeper's home.
+- R91-13 (K3, declined): Six servants for one shop.
+- R91-16 (K5, deferred): A lone smithy in the forest has a village yard.
+- R91-17 (K12, deferred): No hanging signs, no well at any tavern.
+- R91-20 (K8, declined): An abandoned smithy keeps its anvil.
+- R92-6 (K12, deferred): A big smithy or shop in a town stands on a plot as wide as a village's.
+- R92-12 (K11, deferred): Two children's beds touch in a corner.
+- R92-13 (K5, deferred): The well stands about 20 squares from the kitchen's back door.
+- R92-14 (K1, declined): One upstairs chamber is reached through another.
+- R92-15 (K1, declined): The stockroom's door opens on the customers' side of the counter.
+- R92-19 (K10, deferred): A two-floor windmill's sails are as long as a three-floor one's, and read as a ladder from above.
+- R92-20 (K11, declined): A small table stands in line with the front door.
+- R93-10 (K3, deferred): A large watermill has one pair of stones.
+- R93-11 (K7, deferred): A poor house's three bedrooms each have a spinning wheel.
+- R93-12 (K2, declined): The best chamber over a large household's tavern is the cold one beyond the son's.
+- R93-13 (K8, deferred): An abandoned shop's rotted apples and onions are drawn fresh.
+- R93-15 (K2, declined): Two of a sleeping loft's windows sit over the stairwell.
+- R94-3 (K3, declined): Seats in a tavern barely rise with its size: 15 to 20.
+- R94-5 (K2, deferred): A rich smithy's home has one upstairs window on the street, the maid's closet's.
+- R94-6 (K1, declined): The children's chamber is reached through the apprentices'.
+- R94-8 (K5, deferred): A tavern's midden lies under its back wall.
+- R94-10 (K8, deferred): A comfortable miller's loft has straw mattresses and sheepskins.
+- R94-11 (K12, declined): A ruined shop shows no stair or fallen floor.
+- R94-12 (K6, not-a-fault): The watermill's flight runs along the wheel's wall.
+- R95-4 (K2, deferred): A rich smithy's two upper floors have every window on the yard side.
+- R95-8 (K8, deferred): A smith's settle "by the fire" is seven squares from it.
+- R95-10 (K5, deferred): An apple tree stands close by the forge's chimney.
+- R96-3 (K11, deferred): A mop bucket stands loose where a tavern kitchen's ways meet.
+- R96-4 (K4, accepted): A bed stands in the chamber the stair comes up into.
+- R96-5 (K5, deferred): A smith's house door is reached only round behind the workshop.
+- R96-6 (K11, not-a-fault): A taproom's small tables stand a square off the side wall.
+- R96-7 (K7, not-a-fault): One upstairs room of a big tavern has chests and linen and no bed.
+- R97-4 (K1, deferred): A kitchen door opens between coal bin and bellows into the smith's place.
+- R97-5 (K6, accepted): The anvil is eleven feet from the forge's mouth in two smithies.
+- R98-10 (K11, accepted): Seven stools of 296 taverns wedged between two tables.
+- R98-11 (K8, declined): After an inn is made a tavern the form shows the floors picked earlier for another kind.
+- R98-12 (K10, accepted): A mill's running water is not said when its floor is of two materials.
+- R98-13 (K10, accepted): A castle's outdoor steps say plain yard on dry ground.
+- R98-16 (K5, deferred): A shop in a city stands in a wide fenced grass plot.
+- R98-17 (K6, deferred): The striker's anvil draws as a bare stump.
+- R98-18 (K6, accepted): Open gearing a square inside a mill's front door.
