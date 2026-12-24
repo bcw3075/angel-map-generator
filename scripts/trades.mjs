@@ -55,9 +55,9 @@ export function tradePlan(brief, rand) {
       if (lone) chamber(6 + tapLong - 6, 6, children);
     }
     ranges.unshift({ id: "main", x: 0, y: 0, w: L, h: d, ridge: "x", form: grand && !turned ? "hip" : "gable", label: "the roof of the tavern" });
-    const thru = L - first.w - bay >= 9, great = { ...best, label: "the great chamber" };   /* (the keeper's own best bed is below) */
+    const thru = L - first.w - bay >= 9, great = { ...best, label: poor ? "the front chamber" : "the great chamber" };   /* (the keeper's own best bed is below) */
     return setDown({ trade: true, form: "tavern", d, rooms, ranges, stack, doors, bay, turned, road: turned ? "e" : "s", f: f ?? null, f2, loft: box, first, living, end: null, flip,
-      over: { upper: { a: { ...children, purpose: "bedroom" }, b: thru && (many || up > 1) ? { label: many ? "the married son's chamber" : "the old folks' chamber", kit: poor ? "plainchamber" : "sonchamber" } : { ...great, ...(poor ? {} : { kit: "tavchamber" }) }, c: many || up > 1 ? great : { purpose: "store", kit: "dryloft", label: "the drying loft" } }, top: garret } });
+      over: { upper: { a: { ...children, purpose: "bedroom" }, b: thru ? { label: many ? "the married son's chamber" : "the old folks' chamber", kit: poor ? "plainchamber" : "sonchamber" } : { ...great, ...(poor ? {} : { kit: "tavchamber" }) }, c: great }, top: garret } });
   }
 
   /* ---- a smithy or a shop ---- */

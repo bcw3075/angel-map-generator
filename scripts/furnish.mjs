@@ -64,7 +64,7 @@ export const PURPOSES = {
     middle: [
       { id: "slack-tub", kind: "barrel", label: "a slack tub of water for quick quenching", at: "free", w: 0.8, h: 0.8, z: 2.5, color: "#5a4a38", water: true, want: { near: ["stump", 0.6] }, minArea: 40 },
       { id: "tool-tub", kind: "bucket", label: "a bucket of tongs and punches beside the anvil", at: "free", w: 0.6, h: 0.6, z: 2.5, color: "#4b4038", want: { near: ["stump", 0.5], far: ["slack-tub", 0.3] }, minArea: 50 },
-      { id: "vise-bench", kind: "bench", label: "a heavy bench with a leg vise", at: "free", offWay: 3, w: 2, h: 0.9, z: 3, color: C.wood, want: { far: ["forge", 3], near: ["bench", 4] }, surface: "a leg vise, files, a rasp and a half-made hinge", minArea: 60 },
+      { id: "vise-bench", kind: "bench", label: "a heavy bench with a leg vise", at: "free", offWay: 5, w: 2, h: 0.9, z: 3, color: C.wood, want: { far: ["forge", 3], near: ["bench", 4] }, surface: "a leg vise, files, a rasp and a half-made hinge", minArea: 60 },
       { id: "second-stump", kind: "stump", label: "a second, smaller anvil on a stump for the striker", at: "free", offWay: 3, w: 0.8, h: 0.8, z: 2, color: "#6a4a2c", want: { near: ["vise-bench", 1.5] }, minArea: 70 },
       { id: "bar-trestle", kind: "barstock", label: "lengths of iron bar laid across a pair of trestles", at: "free", offWay: 3, w: 2, h: 0.8, z: 2.5, color: "#4b4038", want: { far: ["forge", 3], near: ["vise-bench", 3] }, minArea: 90 },
       { id: "wheel", kind: "wheel", label: "a cart wheel waiting for its iron tyre", at: "free", offWay: 3, w: 1.3, h: 1.3, z: 0.6, color: "#6a4a2c", want: { far: ["forge", 2.5] }, minArea: 80 }
@@ -2107,12 +2107,12 @@ PURPOSES.taproom = {
     { id: "settle", kind: "bench", label: "a high-backed settle", at: "wall", w: 1.6, h: 0.6, z: 3, color: C.wood, want: { near: ["hearth", 2.5], far: ["bar-casks", 2.5] }, blind: true, outOf: "bar", offWay: true },
     { id: "tap-pegs", kind: "pegs", label: "wall pegs with cloaks and hats", at: "hung", w: 1.4, h: 0.2, z: 5, color: "#4f5a3a", want: { near: ["frontdoor", 2.5] } }
   ],
-  middle: [{ id: "tap-bench", kind: "bench", label: "a bench along the wall", at: "wall", w: 1.8, h: 0.6, z: 2, color: C.wood, want: { window: "under" }, minArea: 50 }],
+  middle: [{ id: "tap-bench", kind: "bench", label: "a bench along the wall", at: "wall", w: 1.8, h: 0.6, z: 2, color: C.wood, want: { window: "under" }, outOf: "bar", minArea: 50 }],
   fill: [
     { kind: "barrel", label: "an upturned barrel to stand a mug on", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", once: true },
-    { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid },
+    { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid, outOf: "bar" },
     { kind: "woodbox", label: "a box of firewood", w: 0.75, h: 0.7, z: 2, color: "#6e5034", at: "wall", once: true },
-    { kind: "bench", label: "a low bench along the wall", w: 1.4, h: 0.5, z: 1.5, color: C.mid, at: "wall", once: true },
+    { kind: "bench", label: "a low bench along the wall", w: 1.4, h: 0.5, z: 1.5, color: C.mid, at: "wall", outOf: "bar", once: true },
     { kind: "crate", label: "a crate of empty jugs", w: 0.8, h: 0.8, z: 2, color: "#8a6a44", once: true },
     { kind: "barrel", label: "an empty keg waiting for the brewer", w: 0.6, h: 0.6, z: 2.5, color: "#6b4a2b", once: true },
     { kind: "pegs", label: "a rail of pewter tankards on hooks", w: 1.4, h: 0.2, z: 5, color: "#7a6a58", at: "hung", once: true }
@@ -2436,7 +2436,11 @@ function candidates(floor, r, step, placed) {
      the door the household serves by; `outOf: id` keeps guests from behind a bar; `within: [id, d]` holds it to d squares of a piece */
   if (step.blind) out = out.filter(c => !c.wall || !openingsOn(floor, r, c.wall, "window").some(([a, b]) => a < c.along + (c.wall === "n" || c.wall === "s" ? c.w : c.h) - 0.05 && b > c.along + 0.05));
   if (step.offWay) { const ways = doorsOf(floor, r).filter(o => o.front || o.serve).map(o => { const q = doorSquare(o, r), ns = o.a[1] === o.b[1]; const n = step.offWay === true ? 2 : step.offWay; return ns ? { x: q.x, y: q.y - (q.y > r.y + r.h / 2 ? n - 1 : 0), w: 1, h: n } : { x: q.x - (q.x > r.x + r.w / 2 ? n - 1 : 0), y: q.y, w: n, h: 1 }; }); out = out.filter(c => !ways.some(w => hits(w, c))); }
-  if (step.outOf) { const q = placed.find(p => p.id === step.outOf), b = q && (q.face === "s" ? { x: q.x - 0.9, y: r.y, w: q.w + 1.8, h: q.y + q.h - r.y } : q.face === "n" ? { x: q.x - 0.9, y: q.y, w: q.w + 1.8, h: r.y + r.h - q.y } : q.face === "e" ? { x: r.x, y: q.y - 0.9, w: q.x + q.w - r.x, h: q.h + 1.8 } : { x: q.x, y: q.y - 0.9, w: r.x + r.w - q.x, h: q.h + 1.8 }); if (b) out = out.filter(c => !hits(c, b)); }
+  if (step.outOf) { const q = placed.find(p => p.id === step.outOf); if (q) {   /* (at the end by the way through to the kitchen the strip runs on to the wall) */
+    const ns = q.face === "s" || q.face === "n", way = doorsOf(floor, r).find(o => o.serve), w = way && doorSquare(way, r), lo = ns ? q.x : q.y, len = ns ? q.w : q.h, r0 = ns ? r.x : r.y, r1 = r0 + (ns ? r.w : r.h), t = w ? (ns ? w.x : w.y) + 0.5 : null;
+    const a = t != null && t < lo + len / 2 ? r0 : lo - 1.2, b = t != null && t >= lo + len / 2 ? r1 : lo + len + 1.2;
+    const box = q.face === "s" ? { x: a, y: r.y, w: b - a, h: q.y + q.h - r.y } : q.face === "n" ? { x: a, y: q.y, w: b - a, h: r.y + r.h - q.y } : q.face === "e" ? { x: r.x, y: a, w: q.x + q.w - r.x, h: b - a } : { x: q.x, y: a, w: r.x + r.w - q.x, h: b - a };
+    out = out.filter(c => !hits(c, box)); } }
   if (step.within) { const q = placed.find(p => p.id === step.within[0]); out = q ? out.filter(c => Math.hypot(Math.max(0, q.x - c.x - c.w, c.x - q.x - q.w), Math.max(0, q.y - c.y - c.h, c.y - q.y - q.h)) <= step.within[1]) : []; }
   /* 0.19.0 (Fable review: flour sacks under the hoist): nothing stands on a mill's sack traps, or where the sacks come down */
   const hoist = floor.pieces?.filter(p => /sack-(trap|landing)/.test(p.id ?? "") && inside(p, r)) ?? []; if (hoist.length) out = out.filter(c => !hoist.some(p => hits(p, c)));
@@ -2880,7 +2884,7 @@ function renamer(rooms) {
     const ids = idsOf(r);
     const ren = id => (ids.has(id) ? `${r.id}-${id}` : id);
     return list.map(s => {
-      const c = { ...s, id: s.id && ren(s.id) }; if (s.of) c.of = ren(s.of); if (s.unless) c.unless = [s.unless].flat().map(ren); if (s.top) c.top = { ...s.top, id: ren(s.top.id) };
+      const c = { ...s, id: s.id && ren(s.id) }; if (s.of) c.of = ren(s.of); if (s.outOf) c.outOf = ren(s.outOf); if (s.within) c.within = [ren(s.within[0]), s.within[1]]; if (s.unless) c.unless = [s.unless].flat().map(ren); if (s.top) c.top = { ...s.top, id: ren(s.top.id) };
       if (s.want) { c.want = { ...s.want }; for (const k of ["near", "far", "mouth", "beside"]) if (Array.isArray(s.want[k])) c.want[k] = [ren(s.want[k][0]), ...s.want[k].slice(1)];
         if (s.want.behind) c.want.behind = ren(s.want.behind); if (s.want.opposite) c.want.opposite = ren(s.want.opposite); }
       return c; });
