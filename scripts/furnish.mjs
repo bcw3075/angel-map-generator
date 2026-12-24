@@ -2936,7 +2936,7 @@ export function furnish(shell, { seed = 1 } = {}) {
 export function plainWords(t) {
   return String(t).replace("a great curtained four-poster bed", "a sturdy oak bed with wool hangings").replace(/\ba carved\b/g, "a plain").replace(/\ban? tall carved\b/g, "a tall plain")
     .replace(/\bcarved /g, "").replace(/, polished/g, "").replace(/\ba polished\b/g, "a plain").replace("a hanging tapestry", "a plain woven hanging")
-    .replace("the family's coach", "the family's old travelling coach").replace("a coachman's", "a groom's");
+    .replace("the family's coach", "the family's old travelling coach").replace("aprons and plain work dresses", "aprons and plain work clothes");
 }
 export function fineWords(t) {
   return String(t).replace("a rag rug beside the bed", "a wool rug by the bed").replace("wall pegs with cloaks", "carved pegs with cloaks")
