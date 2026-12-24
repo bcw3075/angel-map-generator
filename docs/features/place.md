@@ -32,6 +32,7 @@ The place model: a built place as plain data, and everything derived from it (wa
 - **0.15.0: a hall's pillars are said once, by their rows** ("a stone pillar holding up the roof, six of them in two rows of three", then each place), and that hall's pews the same way, so a painting can be counted against the model. A crypt's pillars keep their words.
 - **0.15.0: a chimney seen from above says which roof it stands out of**, in the one line that counts the chimneys; the roof's own line doesn't say it again (told twice, a second stack was painted).
 - **0.18.0: a stack inside the building** (`between`) is left out of its room's list and said in the Chimneys line ("in the wall between the kitchen and the main room").
+- **0.19.0: the strip behind a shop's counter counts as in use** by the bare-wall rule: the shopkeeper stands there, and nothing should fill it.
 
 ## How it works
 - Units are grid squares (5 ft), the map's top-left at (0, 0). A place: `schema`, `id`, `name`, `kind`, `cols`, `rows`, `yard`, `floors`. A floor: `rooms` (`x, y, w, h`, `purpose`, `floor`), `walls` (`a`, `b`, `kind` outer or inner), `openings` (door or window, `a`, `b`, `front`), `pieces` (`id`, `kind` from the catalogue, `label`, `x, y, w, h`, `z` in feet, `face` the side used, `group` pieces that work together, `on` the piece it sits on, `part` named with another, `surface` the small things the painter may lay on it, `plural`), `lights` (`x, y`, `bright`, `dim` in feet, `color`, `fixture` its piece's id). Schema 2 since 0.1.1.

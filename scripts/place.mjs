@@ -302,6 +302,8 @@ export function deadSpace(floor) {
       if (!doorNear && !any.some(q => hits(q, zone) || useZones(q).some(z => hits(z, zone)))) bad.push(`The ${word} corner of ${r.label} is bare.`);
     }
     /* the four sides, a square at a time */
+    /* (0.19.0: the strip behind a shop's counter is where the shopkeeper stands: in use) */
+    const keeps = any.filter(q => q.kind === "counter" && q.face).map(q => q.face === "n" ? { x: q.x, y: q.y + q.h, w: q.w, h: 2 } : q.face === "s" ? { x: q.x, y: q.y - 2, w: q.w, h: 2 } : q.face === "w" ? { x: q.x + q.w, y: q.y, w: 2, h: q.h } : { x: q.x - 2, y: q.y, w: 2, h: q.h });
     const sides = [["top", k => ({ x: r.x + k, y: r.y, w: 1, h: 1 }), r.w, (o, k) => o.a[1] === r.y && o.b[1] === r.y && Math.min(o.a[0], o.b[0]) <= r.x + k && Math.max(o.a[0], o.b[0]) >= r.x + k + 1],
       ["bottom", k => ({ x: r.x + k, y: r.y + r.h - 1, w: 1, h: 1 }), r.w, (o, k) => o.a[1] === r.y + r.h && o.b[1] === r.y + r.h && Math.min(o.a[0], o.b[0]) <= r.x + k && Math.max(o.a[0], o.b[0]) >= r.x + k + 1],
       ["left", k => ({ x: r.x, y: r.y + k, w: 1, h: 1 }), r.h, (o, k) => o.a[0] === r.x && o.b[0] === r.x && Math.min(o.a[1], o.b[1]) <= r.y + k && Math.max(o.a[1], o.b[1]) >= r.y + k + 1],
@@ -310,7 +312,7 @@ export function deadSpace(floor) {
       let run = 0, worst = 0;
       for (let k = 0; k < n; k++) {
         /* a wall square in another piece's clear floor (the lane round a table) is in use: no filler could take it (0.3.0) */
-        const used = floor.openings.some(o => onIt(o, k)) || any.some(q => hits(q, sq(k))) || any.some(q => useZones(q).some(z => hits(z, sq(k))));
+        const used = floor.openings.some(o => onIt(o, k)) || any.some(q => hits(q, sq(k))) || any.some(q => useZones(q).some(z => hits(z, sq(k)))) || keeps.some(z => hits(z, sq(k)));
         run = used ? 0 : run + 1; worst = Math.max(worst, run);
       }
       if (worst > 3) bad.push(`${worst} squares of the ${word} wall of ${r.label} are bare.`);

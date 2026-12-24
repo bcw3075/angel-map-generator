@@ -208,7 +208,7 @@ export function homeFloors(shell, brief, plan, { reserved, rand, X0, Y0 }) {
     if (f2) {
       const s = R("stair", "stairroom", top ? "stairgarret" : "stairroom", top ? "the garret at the stair's head" : "the stair chamber", cols(0, plan.bay)); rooms.push(s);
       ops.push(door("v", vx(0), row, s.label, a.label), door("v", vx(plan.bay), row, s.label, top && thru ? "the drying loft" : b.label));
-    } else if (!maid && open < 0.5) {   /* (no closet: the stair comes up in a chamber of its own, used for what the household stores) */
+    } else if (plan.bay >= 6 || (!maid && open < 0.5)) {   /* (0.19.0: over a tavern's wide kitchen a landing seven long was a hallway: a chamber) */   /* (no closet: the stair comes up in a chamber of its own, used for what the household stores) */
       const s = R("stair", "stairroom", "stairroom", "the stair chamber", cols(0, plan.bay)); rooms.push(s);
       ops.push(door("v", vx(0), row, s.label, a.label), door("v", vx(plan.bay), row, s.label, b.label));
     } else {

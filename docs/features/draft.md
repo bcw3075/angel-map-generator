@@ -58,7 +58,7 @@ The asks a draft can be: a whole floor (no `part`), the ground round the frames 
 | A keep's top (0.10.0: its roofs, the walk round them and the caphouse) | `roof`, never voted on |
 | A wall tower's or gatehouse's frame (`R.wall`), a tower set's shared frame (`R.set`) | its own rooms, solid stone left out: `indoor` (the store, guardroom, fighting room on the walk), walls stone; its open top `roof`; a gatehouse whose level is only its fighting platform `roof` |
 | A view with no building room in it | `yard`, by its ground as above |
-| 0.19.0: any indoor view with a mill's race or spillway in the picture, its water running (not silted) | as above, the floor `wood-water`, `stone-water` or `dirt-water` |
+| 0.19.0: any indoor view with a mill's race or spillway in the picture, its water running (not silted) | as above, the floor's word with "-water" after it (wood, stone or dirt) |
 
 The season is never said to the draft painter: its trainer has words for snow, winter and autumn, but the photograph draws no season, and a word paints only what the photograph can hold.
 

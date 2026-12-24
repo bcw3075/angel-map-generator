@@ -744,7 +744,7 @@ export function shellFromBrief(input) {
     /* 0.18.0: a two-room cottage's fire and its stack stand at its gable end */
     const want = home?.form === "cottage" ? ["w", "e"] : home?.fireAhead && r.purpose === "kitchen" ? ["n"]   /* (a store at its end: the fire on the far side leaves the front passage's to its own door, one passage for both) */
       : B0.fireSide?.[r.purpose], s = (want ? cand.filter(x => want.includes(x.side)) : cand)[0]; if (!s) continue;
-    const mid = (s.t0 + s.t1) / 2, t0 = Math.floor(mid - need / 2);
+    const mid = home?.trade && r.purpose === "smithy" && s.t1 - s.t0 === 8 ? s.t1 - need / 2 - 0.5 : (s.t0 + s.t1) / 2, t0 = Math.floor(mid - need / 2);   /* (0.19.0: in a front of eight the wide door takes the first squares, the forge the last) */
     ops.reserved.push({ o: s.o, l: s.l, t0, t1: t0 + need, room: r.id });
   }
 
@@ -760,7 +760,7 @@ export function shellFromBrief(input) {
   for (const r of rooms.filter(q => (entry ? q.purpose === entry : q.zone === "public") && !parlour(q) && !q.reached)) {
     const n = r.double ? 2 : 1, cand = outer(r).sort((a, b) => (b.side === road) - (a.side === road) || (b.side === "s") - (a.side === "s") || (b.t1 - b.t0) - (a.t1 - a.t0));
     for (const s of cand) {
-      const t = spot(ops, s.o, s.l, s.t0, s.t1, n, r.double ? (endOn || (r.purpose === "shop" && s.t1 - s.t0 <= 6) || aside(r) ? 0.2 : 0.5) : 0.3 + rand() * 0.4, "door", rand); if (t == null) continue;   /* (a gable end six wide: the leaves to one side, a window beside them; a smithy's too, so the forge at the middle of the back wall stands clear of the door's line) */
+      const t = spot(ops, s.o, s.l, s.t0, s.t1, n, r.double ? (endOn || (r.purpose === "shop" && s.t1 - s.t0 <= 6) || (aside(r) && s.t1 - s.t0 > 6) ? 0.2 : 0.5) : 0.3 + rand() * 0.4, "door", rand); if (t == null) continue;   /* (a gable end six wide: the leaves to one side, a window beside them; a smithy's too, so the forge at the middle of the back wall stands clear of the door's line) */
       const home = r.purpose === "living" && rooms.some(q => q.purpose !== "living" && q.zone === "public");
       const label = r.double ? `the ${r.purpose === "shop" ? "shop" : r.purpose === "nave" ? "temple" : r.purpose === "millroom" ? "mill" : "smithy"}'s double front door` : home ? "the home's front door" : "the front door";
       ops.add(s.o, s.l, t, n, { kind: "door", front: true, label, ...(n > 1 ? { pair: `${r.id}-front` } : {}) });

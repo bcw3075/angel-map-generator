@@ -49,6 +49,10 @@ The furnishing engine: fills a building's rooms with pieces by each room's purpo
 - **0.18.0: the best bed** is seven and a half feet by nine with its curtains, a rich one eight and a half by ten.
 - **0.18.0: beds that repeat differ by use** (one made, one with its blanket thrown back), in the piece's words and its picture.
 - **0.18.0: hay stands in sheaves**, tied by hand; a square bale is a machine's. The drawing knows both words.
+- **0.19.0: the wide door's line is kept clear by preference** (`offLine`): a place in the line of the double door, or before the way through to the home, is tried last, never dropped; `offLine: "only"` drops the others (the striker's second anvil).
+- **0.19.0: a mill's axle is tried on either side of the mill room** (`axleWays`), and the way is taken in which every piece can be reached from the door.
+- **0.19.0: a step may name what it stands `within` or `outOf`**: shelves by the counter, guests' tables never behind the bar; narrower shelves and a shorter workbench are tried before a piece is left out.
+- **0.19.0: the bellows** stand beside the forge, 1.2 by 0.8 squares (the builder's size).
 
 ## How it works
 - Castles part 2 (Fable review 24): a step's `benches` lays a bench along each long side of its table (as `chairs` lays chairs). Kit `garrison` is `bunkroom` with 24 bunk steps, so a castle's garrison rows run the length of both long walls (a lone tower's bunk room keeps its eight); kits `watchroom` (rebuilt: the table with benches, the brazier by it, racks, bolts, pegs), `watchstore` and `keeproof`.

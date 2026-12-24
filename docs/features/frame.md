@@ -25,6 +25,7 @@ The framed painting: a building standing in a big stretch of open ground is pain
 - **0.15.0: the draft painter is told a roof's covering** (`draftFacts`: "roof-" and the covering, thatch, tile and six more; draft.md): told only "roof" it painted every one as shingles.
 - **After 0.16.0's first painted castle: a castle's touching buildings keep their own squares** (the keep's rule of 0.10.0, now a castle's too): `keepOff` gives the other buildings' squares for a castle's frames as well, so the margin of the painting laid last no longer fades over its neighbour (a barracks' wall and bed had gone to grass; 16 of 24 castles sampled lost 6 to 14 squares, now none). `framed` leaves out another building's chimney stack (the smithy's stood in the corner of the storehouse's photograph and Google gave the storehouse a chimney). `shareTowers` always lays a tower's own squares, so all four corners of a wall tower are stone. Only a frame whose photograph lost a stack is painted again; the rest re-lay from the store.
 - **0.18.0: one frame for a home of several ranges**: on an upper floor a site home's frame takes in its lower ranges' roofs, and a home with no floor that high is one frame round all its roofs.
+- **0.19.0:** a trade's ranges are framed as a home's are: one frame round all its roofs.
 
 ## How it works, 0.7.1
 - `frameOf(place, floor)`: a ground floor (elevation 0) in its yard whose rooms and YARD squares round them cover at most FRAME_SHARE (0.6) of the map gets a frame (whole squares, inside the map); no building from a brief does (fr-1).

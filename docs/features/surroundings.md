@@ -21,6 +21,8 @@ What a place stands in and who lives there: five facts on the brief, the tables 
 - **0.14.0: strong and holy places keep stone walls, a holy one takes the rich household's roof, and no fire that works all day burns under thatch** (shingles there). A room with such a fire has shutters whatever the means: it wants the air more than the light (the builder's).
 - **0.14.0: dry country is thin.** One photograph of an earth roof and no measured plan stand behind it, so it is offered in the window and never read from a spot. Its ground is bare and pale (`DRY_GROUND`), not grass.
 - **0.14.0: the country never changes a wall, a door, a window's place or a piece**: only words, covers, glazing and (dry) the ground.
+- **0.19.0: C41 to C43, C49's beds and C53's hay and thatch fail for trades and the tavern too** (they warned until then). C48's floors "usual by default" cover them as well.
+- **0.19.0: an inn in a hamlet or a village off a through road is offered as a tavern**, the kind that is usual there (module.md).
 
 ## How it works
 - **The brief's five facts** (`surroundingsOf`, called by `normalBrief`): `country` (farmland, forest, stony, wet, dry), `settlement` (alone, village, smalltown, largetown, city; by kind when not said, `HOME`; a grand house is a town house), `road`, `household` (small, large; large when the place is), and on a farm `grows` (mixed, grain, stock, hay).

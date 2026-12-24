@@ -1,11 +1,11 @@
 ---
 feature: ranges
-files: [scripts/ranges.mjs]
+files: [scripts/ranges.mjs, scripts/trades.mjs]
 functions: []
 dependsOn: [brief, surroundings, floors, furnish, yard, frame]
 since: 0.18.0
 ---
-Homes as ranges: a house, a farmhouse and a miller's house is one or more long narrow parts, each one room deep under its own roof, planned from who lives there and where it stands.
+Homes and trades as ranges: a house, a farmhouse, a miller's house, and since 0.19.0 a smithy, a shop, a mill and a tavern, is one or more long narrow parts, each one room deep under its own roof, planned from who lives there and where it stands.
 
 ## Decisions
 - **Wings, not a square block** (the owner, 2026-12-22: "Sure, that makes since to me", asked whether big buildings should be ranges each with its own roof): a home is never two rooms deep under one roof (check C42).
@@ -26,6 +26,15 @@ Homes as ranges: a house, a farmhouse and a miller's house is one or more long n
 - **One passage for both doors** when a town house has its store at the end: the kitchen's fire takes the far side, its door the front door's.
 - **A farm's hands have their own door** to the yard, and the family doesn't go through their room.
 - **A chamber more, not a corridor**: a home with no maid has a stair chamber in half the layouts, a landing and a closet in the rest; a poor home's closet is a store, not linen.
+- **0.19.0: a trade is its workshop's range and its home's** (`tradePlan`, trades.mjs), in line or at a right angle, never side by side. The smithy's workshop and the shop's floor are 6 deep and longer (`long` 2.7 at most), so they keep their squares; the walk-in shop stays (the owner's, 2026-12-22). A door between forge and home is allowed.
+- **0.19.0: the mill is one range 6 deep**, its store in line with the mill room, so its one-room upper floors are within the span. A windmill is a square stone tower with its cap; a round tower or a post mill is not built (the builder's; named to the owner as a gap).
+- **0.19.0: the tavern** (kind `tavern`): a taproom 5 to 6 wide and as long as its tables need, a bar with its casks, a kitchen, the keeper's room; no guest rooms, no stable. It is a dwelling, so its floors follow the household as a home's do.
+- **0.19.0: every length of a trade is the builder's own**, the forge's hood and the size of its bellows with them: no source of the study gives one.
+- **0.19.0: a smithy's wide door stands to one side** of a front over 6 squares, and in a front of 8 the forge takes the other end, so nobody walks in at the fire. In a gable end six wide the leaves stand in the middle and the forge at the side. The slack tub, a low thing, may reach half a square into the line there (4 in 150).
+- **0.19.0: a small smithy can have two upper floors**: they stand over its home's range (it was refused before).
+- **0.19.0: the way out behind is the workshop's or the shop floor's** where the home has no kitchen or store to give one and its front door is in the only wall left: two doors side by side in one wall looked like a mistake.
+- **0.19.0: a stair bay six squares wide or more is a stair chamber**, never a landing: seven squares of landing is a hallway.
+- **0.19.0: left for later**: a city plot (a narrow front, the neighbours' walls) is the small-town build's; the striker's bare stump waits for the next drawing pass.
 
 ## How it works
 - `homePlan(brief, rand)` gives rooms, ranges, the stack, doors, flights and the loft from the building's own corner; brief.mjs `shellFromBrief` sets it down (a kind with `layout: "ranges"`), then lays doors, windows and walls as for any building. Half the layout numbers are mirrored.
@@ -36,6 +45,8 @@ Homes as ranges: a house, a farmhouse and a miller's house is one or more long n
 - `stackPieces`: the chimney in the wall between two rooms (`between`, said in the painter's Chimneys line) and a fire each side.
 - `homeFloors`: the loft (a level over one end, by a ladder stair) or the upper floors over the front range only; the lower ranges show as roofs beside them. A stair with no window gets one, over its own flight when no other square is free.
 - The range's `form` is its roof: gable, hip for a rich home's front range only (a hipped wing would slope down against the taller range it runs into), `leanto` without a ridge.
+- `tradePlan(brief, rand)` (trades.mjs) answers as `homePlan` does: rooms, ranges, the home's stack, doors and flights. brief.mjs reads `home.trade` for what differs: the wide door's place, the fire's wall (never the road's side of a turned plan), the back door and the last-resort window.
+- A trade's children's chamber stands against the young couple's wing when the household needs both: no strip a square wide between them.
 
 ## Checks
 - (hm-1) {unit} A home is one or more ranges, each one room deep under its own roof, its rooms filling them; the front door into the main room, a way out behind, no plan over 24 squares.
@@ -44,12 +55,19 @@ Homes as ranges: a house, a farmhouse and a miller's house is one or more long n
 - (hm-4) {unit} Round the wings: a path at every outside door, firewood on a wall that isn't the front, the privy behind, nothing standing in a range.
 - (hm-5) {unit} What the reviews asked of every home: a kitchen has a window and a way out (its own, or its dairy's or store's), a wing's roof runs into its range, the privy stands clear of the well and has a way to it, every room but a store has a window (cellar steps that take a room's only one leave it another), a front workroom has a door to the street.
 - (hm-5b) {unit} A small home of any layout takes a cellar: its steps go down from the kitchen, the main room or, last, the inner room.
+- (tr-1) {unit} A smithy, a shop and a tavern are ranges six deep at most, each under its own roof; the work range has its own wide door on the road and the home its own front door.
+- (tr-2) {unit} A smithy works: a forge with its stack, bellows, anvil, tub and coal in every one; the forge and the anvils off the wide door's line, the tubs too but in a gable end six wide.
+- (tr-3) {unit} A tavern serves: a bar with its casks within reach, six places to sit or more, none behind the bar, and a fifth of its squares wholly clear.
+- (tr-4) {unit} A trade's household all has a bed where the floors are its own choice, its main room has daylight, and nineteen shops in twenty have shelves by the counter.
+- (tr-5) {unit} A mill is one range: every way in walks to every other round the axle, and the hoist has its trap and its landing.
+- (tr-6) {live} {player} As Angel with the real button a smithy, a shop and a tavern are built, the tavern by the notice's button; as Test Player with real drags in by the wide door, behind the counter or the bar, through to the home and out behind.
 - (hm-6) {live} {player} As Test Player with real drags through a home with a wing and a loft: in by the front door, out by the back, up to the loft by Change Level and down.
 
 ## Traps
 - The bounding box of a home with a wing holds open ground: use `standsOn`, never `box`, for "is this inside the house".
 - A farm's farmhouse carries its hands and farm facts on its own brief (`farm`, `hands`), set by site.mjs.
 - A fix to homes is walked on fresh random ones (every size, means, household, settlement), never only on the ones that showed the fault: four faults of 0.18.0 were in the fixes themselves.
+- "Rather there than not" is a preference, not a filter: a rule that dropped every place in the door's line left one smithy in ten with no forge (0.19.0, code review). Sort the bad places last, and check that the work's own piece is there.
 
 ## Open items
 - The lobby by the stack with a winding stair (above).

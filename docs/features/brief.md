@@ -43,6 +43,9 @@ The shell from a brief: the GM picks what kind of building, its size, the owner'
 - **0.18.0: a home is laid out by ranges.md, not in strips**: a kind with `layout: "ranges"` (the house, a farm's farmhouse, a mill's house) takes its rooms, doors between them and stack from `homePlan`; the strips below stay for the other kinds. Its way out behind is the kitchen's, else the main room's across from the front door, never on the front wall. A two-room cottage has the front door only.
 - **0.18.0: a house is called by where it stands** (`kindWordsOf`): a country house alone, a village house, a town house in any town.
 - **0.18.0: the brief says who chose the floors** (`floorsBy`: "household" or "gm") and carries `loft`; see ranges.md.
+- **0.19.0: the smithy, the shop, the mill and the new kind `tavern` are laid out by ranges.md too**; the strips stay for inns, manors, temples, towers and the rest.
+- **0.19.0: size words follow the settlement** for trades as for homes: a grand shop is a town's only in a town, and a mill is a "country", "village" or "town" watermill.
+- **0.19.0: a trade's main room always has a window**: where the fire and the doors take every place, the last one goes beside the fire.
 
 ## How it works
 - `shellFromBrief(brief)` returns a shell (rooms, walls, openings, no pieces) on a map with three squares of yard round the building (two before 0.5.1); `placeFromBrief(brief)` furnishes it (furnish.mjs), when abandoned takes the lights and the fires' glow away, and since 0.5.1 dresses the yard (yard.md). `normalBrief` fills and checks a brief; `briefProblems(place)` checks the brief's own rules (room shapes, dead ends, the back door, two doors into one square), on top of place.mjs `problems`.
