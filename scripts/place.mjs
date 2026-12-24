@@ -265,7 +265,7 @@ export function placementProblems(place, floor = place.floors[0], { quality = tr
   for (const p of stand) { const pr = kindOf(p).outside ? null : roomOf(p);
     for (const z0 of useZones(p)) { const z = clipTo(z0, pr); if (!z) continue;
       for (const q of stand) if (q !== p && !q.walled && !q.post && !sameGroup(p, q) && onFloor(q).some(qf => hits(qf, z))) bad.push(`${name(q)} stands in the clear floor ${name(p)} needs.`); } }
-  for (const o of doors) for (const sq of openingSquares(o)) for (const q of stand) if (hits(q, sq) && !q.walk && !(q.walled && o.spiral) && !q.niche && !(o.foot && q.stair)) bad.push(`${name(q)} stands in front of ${o.label ?? "a door"}.`);
+  for (const o of doors) for (const sq of openingSquares(o)) for (const q of stand) if (hits(q, sq) && !q.walk && !q.edge && !(q.walled && o.spiral) && !q.niche && !(o.foot && q.stair)) bad.push(`${name(q)} stands in front of ${o.label ?? "a door"}.`);
   for (const o of windows) for (const sq of openingSquares(o)) for (const q of stand) if (kindOf(q).tall && hits(q, sq)) bad.push(`${name(q)} is tall and stands against a window at ${o.a}.`);
   /* room to fight: at least two fifths of a room's squares fully clear (a third in store rooms); a post on a crossing of the grid (strong.mjs) takes no square */
   for (const r of floor.rooms) {
@@ -581,6 +581,11 @@ const TIGHT_WORDS = [
   ["wall pegs with cloaks and a ring of keys", "wall pegs with cloaks and keys"], ["a crate of clay jugs and tankards", "a crate of tankards"], ["a stout oak post", "an oak post"],
   [" (the lighter treads in the render are the higher ones)", ""], [", seen straight from above with no perspective and no tilt", ", seen straight from above, no tilt"],
   ["tall shelves of bread, cheeses and crocks", "tall shelves of food"], ["a shelf of bread, cheeses and crocks", "a shelf of food"], ["sacks of dried peas and beans", "sacks of beans"], [" Straight things stay straight.", ""],
+  ["an empty, dried-out water barrel", "a dried-out water barrel"], ["a broken, leaning plank fence, half its boards gone", "a broken, leaning plank fence"], ["a wild, overgrown shrub", "an overgrown shrub"], ["a seized, rusted hand pump on a cracked well-head", "a rusted hand pump"],
+  ["a rotted heap of old firewood", "a heap of rotted firewood"], ["an overgrown, weed-choked garden bed", "a weed-choked garden bed"], ["an old, grassed-over muck heap", "a grassed-over muck heap"], ["a long stack of split firewood", "a stack of split firewood"],
+  ["an empty horse stall, its straw rotted black, the manger split", "an empty horse stall, its straw rotted black"], ["a feed bin, empty but for mouse droppings, its lid split", "an empty feed bin, its lid split"], ["a shallow wooden cooling trough for the wort", "a shallow wooden cooling trough"],
+  ["a kitchen garden bed of cabbages, leeks and herbs", "a kitchen garden bed of cabbages"], ["a small plank gate in the back court's fence, standing open", "a small open plank gate"], ["a plank gate in the yard's back fence, standing open", "an open plank gate"],
+  ["a long wooden privy of four seats", "a privy of four seats"], ["a stone well with a wooden winch and a bucket", "a stone well with a winch"], ["a crate of horseshoes and nails", "a crate of horseshoes"], ["hay sheaves stacked by the stable door", "hay sheaves by the stable door"], ["a bench against the wall under the gallery", "a bench against the wall"], ["a stout plank fence closing the inn's yard", "a stout plank fence"],
 ];
 function tightly(text) {
   let t = text.replace(/(\d+)%, (\d+)%/g, "$1,$2").replace("written (across, down)", "written (across,down)")
