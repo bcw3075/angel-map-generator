@@ -2252,8 +2252,11 @@ PURPOSES.manorparlour = { ...PURPOSES.parlour, groups: PURPOSES.parlour.groups.m
 PURPOSES.familychamber = { ...PURPOSES.bedroom, anchor: [{ ...FLUE, kinds: ["manor"] }, ...PURPOSES.bedroom.anchor], groups: PURPOSES.bedroom.groups.flatMap(q => (q.id === "flue-fire" ? [] : q.id === "chest" ? [{ ...q, optional: true }, { id: "chest", kind: "chest", label: "a wooden chest of clothes and linen", at: "wall", w: 1, h: 0.65, z: 2, color: "#5e3e22", unless: "chest", optional: true }] : [q])) };
 /* the kitchen of a great household or a busy inn: a bread oven by the hearth, a stone sink, a second table to plate up on */
 PURPOSES.greatkitchen = { ...PURPOSES.kitchen,
-  groups: [...PURPOSES.kitchen.groups,
-    { id: "bread-oven", kind: "oven", label: "a domed brick bread oven, its fire glowing", at: "wall", w: 1.5, h: 1.3, z: 5, color: C.brick, want: { near: ["hearth", 1.5], door: "away", window: "away", corner: true }, glow: "#ff6a10", optional: true },
+  /* (the oven opens beside the hearth, both under one wide stack that goes up through the floors above) */
+  anchor: PURPOSES.kitchen.anchor.map(q => ({ ...q, want: { outside: true, window: "away", corner: true }, chimney: { ...q.chimney, label: "the great kitchen's wide stone chimney", w: 2.4 } })),
+  groups: [
+    { id: "bread-oven", kind: "oven", label: "a domed brick bread oven, its fire glowing", at: "wall", w: 1.35, h: 1.3, z: 5, color: C.brick, within: ["hearth", 0.25], want: { near: ["hearth", 0.1], door: "away", window: "away" }, glow: "#ff6a10", optional: true },
+    ...PURPOSES.kitchen.groups,
     { id: "side-table", kind: "table", label: "a long side table for plating up", at: "wall", w: 1.8, h: 0.7, z: 2.5, color: "#8a5e38", want: { far: ["hearth", 1.5] }, surface: "stacked trenchers, a ladle and a covered dish", optional: true }],
   storage: [{ id: "sink", kind: "washstand", label: "a stone sink with a wooden pail", at: "wall", w: 1.1, h: 0.6, z: 3, color: "#7d776e", want: { window: "under", near: ["backdoor", 4] }, surface: "dirty pots and a scrubbing brush", optional: true }, ...PURPOSES.kitchen.storage] };
 PURPOSES.fuelstore = {
@@ -2424,7 +2427,7 @@ const FACE = { n: "s", s: "n", e: "w", w: "e" };   /* a piece against the north 
     room): asked only for a room that says so (`partOut`, greathouses.mjs). */
 function outBehind(floor, r, side, p) {
   if (!r.partOut) return false; const ns = side === "n" || side === "s", l = side === "n" ? r.y : side === "s" ? r.y + r.h : side === "w" ? r.x : r.x + r.w, t0 = (ns ? p.x : p.y) - 0.4, t1 = (ns ? p.x + p.w : p.y + p.h) + 0.4;
-  return !floor.rooms.some(q => q !== r && (ns ? (q.y === l || q.y + q.h === l) && q.x < t1 && q.x + q.w > t0 : (q.x === l || q.x + q.w === l) && q.y < t1 && q.y + q.h > t0));
+  return !floor.rooms.some(q => q !== r && ({ n: q.y + q.h, s: q.y, w: q.x + q.w, e: q.x })[side] === l && (ns ? q.x < t1 && q.x + q.w > t0 : q.y < t1 && q.y + q.h > t0));
 }
 /** The room's four walls as sides: which wall line, which way into the room, and whether it is an outside wall. */
 function sides(floor, r) {

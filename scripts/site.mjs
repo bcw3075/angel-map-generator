@@ -572,7 +572,7 @@ function manorYard(place, g, kept, boxes) {
   const fd = outsideDoors(place).find(d => d.o.bld === place.buildings[0].id && d.o.front);
   /* (first review: two squares by two, too small to turn in: the whole ground between the wings, up to six by four) */
   if (fd && fd.side === "s") { const solid = place.buildings.flatMap(standsOn), free = (x, y) => y < place.rows && x >= 0 && x < cols && !solid.some(q => x + 1 > q.x && x < q.x + q.w && y + 1 > q.y && y < q.y + q.h);
-    const want = { small: 5, medium: 6, large: 7 }[size]; for (let y = fd.sq[1]; y < fd.sq[1] + (size === "small" ? 3 : 4); y++) {
+    const want = { small: 5, medium: 6, large: 7 }[size]; for (let y = fd.sq[1]; y < fd.sq[1] + 4; y++) {
       let x0 = fd.sq[0], x1 = x0 + 1; for (let k = 0; k < want && x1 - x0 < want; k++) { if (free(x0 - 1, y)) x0--; if (x1 - x0 < want && free(x1, y)) x1++; }
       if (free(fd.sq[0], y)) place.yard.paths.push({ x: x0, y, w: x1 - x0, h: 1, forecourt: true }); } }
   /* Fable review 7 (no trough or muck heap at a manor with horses): a trough beside the coach house, its muck heap behind it */

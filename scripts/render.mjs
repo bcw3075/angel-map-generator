@@ -2,7 +2,7 @@
    (an orthographic camera, so walls fall exactly on the grid). The painter turns this into the finished look.
    0.1.1, the honest photograph (design doc, "The photograph"): the painter read every dark block of 0.1.0's photograph as furniture, so
    light now comes from almost straight above with short soft shadows; doors are empty one-square doorways with a threshold (Foundry draws the leaf); windows have a frame,
-   a pane and a patch of daylight; each piece is shaped and drawn so it reads as what it is; every light has its fixture; and the picture is
+   a pane; each piece is shaped and drawn so it reads as what it is; every light has its fixture; and the picture is
    padded to the image model's ratio. Runs in any browser with WebGL; no Foundry globals, so the render test runs it as is. */
 import * as T from "./vendor/three.mjs";
 import { agedRoofs, segments, SQ_FT, WALL_T, WALL_H, wallHeight, roomAt, padTo, same } from "./place.mjs";
@@ -13,7 +13,7 @@ import { roofShape, coveringOf, roofStacks } from "./roofsheet.mjs";
 const COLORS = { grass: "#7f9d55", path: "#9b8462", cobble: "#8b857b", earth: "#8a7558", deepEarth: "#4a3c2e", roof: "#6d5a4a", planks: "#9a6b3f", stone: "#898782",
   wallTop: "#c9c1b4", walltop: "#a8a39a", lead: "#7d8895",   /* 0.9.0: a curtain wall's top seen from above (castle.mjs) */
   /* 0.5.2: the yard's ground by the land (yard.mjs GROUND) */
-  rough: "#8a9157", litter: "#7a6a46", wet: "#5f7d4c", stony: "#8f9670", rock: "#8e897c", bedrock: "#3d3a36", wall: "#9e968a", threshold: "#57524b", frame: "#7a5a3a", glass: "#6fa6c0", dry: "#b59f74", daylight: "#fff4c8" };
+  rough: "#8a9157", litter: "#7a6a46", wet: "#5f7d4c", stony: "#8f9670", rock: "#8e897c", bedrock: "#3d3a36", wall: "#9e968a", threshold: "#57524b", frame: "#7a5a3a", glass: "#6fa6c0", dry: "#b59f74" };
 
 /* a small seeded random, so the same model always makes the same picture */
 function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
@@ -1215,11 +1215,6 @@ export function buildScene(place, floor, doc = globalThis.document) {
   if (keep) for (const p of floor.pieces.filter(p => p.spiral)) { const m = new T.Mesh(new T.PlaneGeometry((p.w + 0.08) * F, (p.h + 0.08) * F), mat(shade(p.color ?? "#8a847a", 0.6))); m.rotation.x = -Math.PI / 2; m.position.set((p.x + p.w / 2) * F, 0.04, (p.y + p.h / 2) * F); m.receiveShadow = true; scene.add(m); }
   /* walls, doors and windows from the cut segments */
   const wallM = mat(COLORS.wall), topM = mat(COLORS.wallTop), thM = mat(COLORS.threshold), frameM = mat(COLORS.frame), glassM = mat(COLORS.glass), edgeM = mat("#46331f"), leadM = mat("#33373b"), sillM = mat("#3a2c1e");
-  /* the daylight patch fades out from the window, so it reads as light and never as a mat or a box */
-  const dayC = doc.createElement("canvas"); dayC.width = 64; dayC.height = 64; { const g = dayC.getContext("2d"), gr = g.createLinearGradient(0, 0, 0, 64);
-    gr.addColorStop(0, "rgba(255,244,200,0.55)"); gr.addColorStop(1, "rgba(255,244,200,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }
-  const dayTex = new T.CanvasTexture(dayC);
-  const dayM = new T.MeshBasicMaterial({ map: dayTex, transparent: true, depthWrite: false });
   /* the ends of every doorway: a wall stops there flush, so the gap in the photograph is the door's full square (0.3.1) */
   /* only a doorway in the same wall run counts: a door starting at a corner leaves the wall across it running on to close the corner */
   const doorEnds = segments(floor).filter(x => x.type === "door" || x.type === "gap" || x.type === "stub").flatMap(x => [[x.a, x.wall], [x.b, x.wall]]);
@@ -1338,7 +1333,8 @@ export function buildScene(place, floor, doc = globalThis.document) {
       for (const sgn of [-1, 1]) scene.add(box(horiz ? side : t, h, horiz ? t : side, wallM, cx + sgn * ux * (0.3 + side / 2), h / 2, cz + sgn * uz * (0.3 + side / 2)));
       along(0.6, t, 1.5, 3, wallM); along(0.6, t * 0.4, 3.5, 0.1, mat("#1c1a18"), { cast: false });
     } else {
-      /* a window: low wall, a light frame across the wall's whole thickness, a wide pane, and daylight on the floor inside */
+      /* a window: low wall, a light frame across the wall's whole thickness, and a wide pane (0.20.0: no pale patch of daylight
+         on the floor inside: the free painter made slabs, smoke or pots of it under 34 of 40 windows, and of 1 in 40 without it) */
       along(len, t, 1.5, 3, wallM);
       if (!floor.ruin) along(len, t, 3.15, 0.3, frameM, { cast: false });   /* a ruin's window hole has no frame left either (review 0.7.0) */
       const kind = floor.ruin ? "hole" : s.opening?.glazing ?? "glass";   /* (0.14.0: a model from before says nothing: glass, as it was) */
@@ -1358,13 +1354,6 @@ export function buildScene(place, floor, doc = globalThis.document) {
           const ix = mx + (horiz ? e : -out * 0.5), iy = my + (horiz ? -out * 0.5 : e), ox = ix + (horiz ? 0 : out), oy = iy + (horiz ? out : 0), flat = roomAt(floor, ix, iy) && !roomAt(floor, ox, oy) && !floor.pieces.some(p => p.kind === "chimney" && ox > p.x - 0.3 && ox < p.x + p.w + 0.3 && oy > p.y - 0.3 && oy < p.y + p.h + 0.3);
           const a = !flat ? 1.45 : luck < 0.42 ? 0.45 : 0.06, dir = horiz ? Math.atan2(-out * Math.sin(a), e * Math.cos(a)) : Math.atan2(-e * Math.cos(a), out * Math.sin(a)); leaf.rotation.y = dir;
           leaf.position.set(cx + (horiz ? e * (len / 2 - 0.1) : out * (t / 2 + 0.34)), 4.3, cz + (horiz ? out * (t / 2 + 0.34) : e * (len / 2 - 0.1))); scene.add(leaf); } }
-      const mid = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2], off = horiz ? [[0, -0.5], [0, 0.5]] : [[-0.5, 0], [0.5, 0]];
-      for (const [dx, dy] of off) if (roomAt(floor, mid[0] + dx, mid[1] + dy)) {
-        /* a plane 3.5 ft deep into the room, its texture's top (the bright edge) at the window */
-        const patch = new T.Mesh(new T.PlaneGeometry(len * 0.9, 3.5), dayM); patch.rotation.x = -Math.PI / 2;
-        patch.rotation.z = dy < 0 ? Math.PI : dy > 0 ? 0 : dx < 0 ? -Math.PI / 2 : Math.PI / 2;
-        patch.position.set((mid[0] + dx * 0.7) * F, 0.08, (mid[1] + dy * 0.7) * F); scene.add(patch);
-      }
     }
   }
   /* a keep's breach: the tower's five feet of wall torn off at both ends, stepping down into the gap, no course as long as the next */

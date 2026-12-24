@@ -477,7 +477,7 @@ t("br-3 rooms by purpose: zones, doors by privacy, the back door, windows on out
       if (r.kit === "farmhands" && homeOf(p, r) && out.length) { assert.deepEqual([inside.length, out.length], [0, 1], `${tag}: the hands' own door`); continue; }   /* (0.18.0: hands who sleep under the farmhouse's roof come and go by the yard) */
       if (r.purpose === "bedroom") { assert.equal(inside.length, 1, `${tag}: ${r.label} is a dead end`); assert.equal(out.length, 0, `${tag}: no outside door into ${r.label}`);
         assert.ok(roomsOf(inside[0]).every(q => q === r || q.zone !== "private"), `${tag}: ${r.label} isn't reached through another bedroom`); }
-      if (r.purpose === "store" && !(p.buildings && f.rooms.filter(q => q.bld === r.bld).length === 1)) assert.equal(inside.length, 1, `${tag}: ${r.label} is a dead end`);   /* (0.9.0: a castle's storehouse is a building of one room, its door outside) */
+      if (r.purpose === "store" && !(p.buildings && f.rooms.filter(q => q.bld === r.bld).length === 1)) assert.equal(inside.filter(o => !(r.kit === "alestore" && /covered walk/.test(o.label ?? ""))).length, 1, `${tag}: ${r.label} is a dead end`);   /* (0.20.0: an inn's ale store has its own door for the casks, off the covered walk) */   /* (0.9.0: a castle's storehouse is a building of one room, its door outside) */
     }
     /* a shop's or smithy's front door is a pair of leaves */
     for (const r of f.rooms.filter(r => r.purpose === "shop" || r.purpose === "smithy")) assert.equal(doors.filter(o => o.front && roomsOf(o)[0] === r).length, 2, `${tag}: ${r.label}'s double door`);

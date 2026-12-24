@@ -102,7 +102,7 @@ function courtInn(brief, rand, pick) {
     const back = room("undergallery", -cw, 6, cw, HALLWAY, { label: "the covered walk round the back court", kit: "backwalk" });
     /* (first review: the ale lay past the keeper's bed, the farthest room from the bar) */
     keeper = room("bedroom", -cw, 0, cw - 6, 6, { label: "the innkeeper's bedroom", kit: "innkeeper" }); ale = room("store", -6, 0, 6, 6, { kit: "alestore", label: "the ale and wine store" });
-    door(kitchen, larder, "h", kt, 1); door(pass, brew, "h", 6, 4); door(back, keeper, "h", 6, -cw + 1); door(back, ale, "h", 6, -4);
+    door(kitchen, larder, "h", kt, 3); door(pass, brew, "h", 6, 4); door(back, keeper, "h", 6, -cw + 1); door(back, ale, "h", 6, -4);
     p.doors.push({ a: pass, b: back, o: "v", l: 0, t: 6, n: 2, kind: "gap", arch: true, label: "the open archway between the passage and the back court's walk" }, { a: pass, b: walk, o: "v", l: g, t: 6, n: 2, kind: "gap", arch: true, label: "the open archway between the passage and the walk" });
     open(back, "h", 8, -cw, 0); open(back, "v", -cw, 6, 8); fire(brew, "h", 0, 0, 4); fire(keeper, "h", 0, -cw + 2, -cw + 5);
     /* the short way for ale and a second way out of the common room; and daylight for whoever cooks and brews */
@@ -111,7 +111,7 @@ function courtInn(brief, rand, pick) {
     range("back", -cw, 0, cw, 8, "x", "gable", "the roof of the back range", { tall: true });
   } else {
     ale = room("store", 0, 5, g, kt - 5, { kit: "alestore", label: "the ale store" }); keeper = room("bedroom", 0, 0, g, 5, { label: "the innkeeper's bedroom", kit: "innkeeper" });
-    door(kitchen, ale, "h", kt, 1); door(walk, keeper, "v", g, 2); door(walk, ale, "v", g, 6, { label: "the wide door the casks come in by, off the covered walk" });
+    door(kitchen, ale, "h", kt, 3); door(walk, keeper, "v", g, 2); door(walk, ale, "v", g, 6, { label: "the wide door the casks come in by, off the covered walk" });
   }
   /* the low end of the common room: the bar by the kitchen's door, the stair hall, and the dining room by a pair of doors */
   join(common, dining, "v", 0, D - din + 1, "the double doors between the common room and the private dining room");
