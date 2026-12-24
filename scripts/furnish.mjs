@@ -1902,6 +1902,10 @@ PURPOSES.plainplace = { ...PURPOSES.houseplace, groups: plainHearth,
   fill: PURPOSES.houseplace.fill.filter(s => s.kind !== "chair") };
 PURPOSES.cottageroom = { ...PURPOSES.living, groups: plainHearth, storage: PURPOSES.living.storage.map(s => (s.kind === "sideboard" ? { id: "cottage-chest", kind: "chest", label: "a plank chest with a folded blanket on it", at: "wall", w: 1.2, h: 0.65, z: 2, color: "#5e3e22" } : s)),
   middle: PURPOSES.living.middle.map(s => (s.id === "fireside-chair" ? { ...s, kind: "stool", label: "a stool by the fire", w: 0.5, h: 0.5, z: 1.5 } : s)) };
+/* a small family's children: two beds */
+PURPOSES.fewchildren = { ...PURPOSES.children, groups: PURPOSES.children.groups.filter(s => !["kid-bed-3", "kid-bed-4"].includes(s.id)) };
+/* a home's kitchen, whose walls the loft's ladder, the lean-to's door and the stack take: a narrow shelf where the tall ones find no wall */
+PURPOSES.homekitchen = { ...PURPOSES.kitchen, storage: [...PURPOSES.kitchen.storage, { id: "pot-shelf", kind: "shelves", label: "a narrow shelf of pots and crocks", at: "wall", w: 1.2, h: 0.4, z: 5, color: "#6a4a2e", want: { window: "away" }, surface: "pots and crocks", unless: ["shelves", "dresser"], optional: true }] };
 PURPOSES.innerroom = {
   anchor: [{ ...PURPOSES.bedroom.anchor[0], label: "a low bed with a straw mattress and a patched blanket" }],
   groups: [{ ...PURPOSES.bedroom.groups[1] }],
@@ -1920,7 +1924,12 @@ PURPOSES.innerroom = {
 PURPOSES.homecellar = { ...PURPOSES.cellar, anchor: [{ ...PURPOSES.cellar.anchor[0], label: "a rack of ale casks lying on their sides", w: 2.2, h: 1 }],
   storage: [...PURPOSES.cellar.storage, { id: "cellar-wine", kind: "shelves", label: "a small rack of wine bottles", at: "wall", w: 1.4, h: 0.5, z: 5, color: "#5a3c22", optional: true, means: ["grand"] }] };
 PURPOSES.plainchamber = { ...PURPOSES.innerroom, storage: [{ id: "plain-kist", kind: "chest", label: "a plank chest of the household's clothes", at: "wall", w: 1.1, h: 0.6, z: 2, color: "#5e3e22", want: { far: ["bed", 1] } }, { id: "plain-shelf", kind: "shelves", label: "a rough shelf of folded blankets and a few pots", at: "wall", w: 1.3, h: 0.4, z: 5, color: "#6a4a2e", want: { window: "away", far: ["bed", 0.5] }, surface: "folded blankets and a few pots" }, ...PURPOSES.innerroom.storage.filter(s => s.id !== "inner-sacks" && s.id !== "inner-shelf")],
-  fill: [PURPOSES.innerroom.fill[0], PURPOSES.innerroom.fill[1], { kind: "bench", label: "a low bench along the wall", w: 1.4, h: 0.5, z: 1.5, color: C.mid, at: "wall", once: true }, { kind: "wheel", label: "a spinning wheel", w: 1, h: 0.8, z: 3, color: "#6a4a2c", once: true }] };
+  middle: [
+    { id: "plain-table", kind: "desk", label: "a rough table under the window with a stool", at: "wall", w: 1.3, h: 0.7, z: 2.5, color: "#8a5e38", chairs: 1, want: { window: "under", far: ["bed", 1] }, surface: "mending, a wooden bowl and a candle stub", minArea: 24, optional: true },
+    { id: "plain-wheel", kind: "wheel", label: "a spinning wheel with its stool", at: "free", w: 1, h: 0.8, z: 3, color: "#6a4a2c", want: { far: ["bed", 1] }, minArea: 26, optional: true },
+    { id: "plain-pallet", kind: "sack", label: "a rolled straw pallet and a heap of blankets", at: "wall", w: 1.4, h: 0.7, z: 1.5, color: "#c0b080", want: { far: ["bed", 1] }, minArea: 29, optional: true }
+  ],
+  fill: [PURPOSES.innerroom.fill[0], PURPOSES.innerroom.fill[1], { kind: "bench", label: "a low bench along the wall", w: 1.4, h: 0.5, z: 1.5, color: C.mid, at: "wall", once: true }, { kind: "sack", label: "a sack of wool", w: 0.9, h: 0.7, z: 2, color: "#c8bfa6", once: true }] };
 const RICHER = ["comfortable", "grand"];
 PURPOSES.parlourbed = {
   anchor: [
@@ -1929,6 +1938,8 @@ PURPOSES.parlourbed = {
   ],
   groups: PURPOSES.bedroom.groups.slice(0, 2).map(s => (s.kind === "nightstand" ? { ...s, means: RICHER } : s)),
   storage: [
+    { id: "parlour-settle", kind: "bench", label: "a cushioned settle for company", at: "wall", w: 1.6, h: 0.6, z: 3, color: C.wood, want: { far: ["bed", 0.8] }, means: RICHER },
+    { id: "parlour-settle", kind: "bench", label: "a plain settle against the wall", at: "wall", w: 1.5, h: 0.6, z: 3, color: C.mid, want: { far: ["bed", 0.8] }, means: ["humble"] },
     { id: "press", kind: "wardrobe", label: "a linen press", at: "wall", w: 1.5, h: 0.6, z: 6.5, color: C.dark, want: { window: "away", far: ["bed", 0.5] }, means: RICHER },
     { id: "press", kind: "chest", label: "a long plank chest of linen", at: "wall", w: 1.4, h: 0.65, z: 2, color: "#5e3e22", want: { far: ["bed", 0.5] }, means: ["humble"] },
     { ...CANDLE_WALL("parlour-light"), means: ["humble"] },

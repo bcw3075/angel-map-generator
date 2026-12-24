@@ -309,10 +309,20 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
     const off = p => Math.min(...[[p.x, p.y], [p.x + p.w, p.y], [p.x, p.y + p.h], [p.x + p.w, p.y + p.h], [p.x + p.w / 2, p.y + p.h / 2]].map(([x, y]) => steps.get(`${Math.floor(x)},${Math.floor(y)}`) ?? 99));
     const pane = p => Math.min(9, ...wins.map(([x, y]) => gap(p, { x, y, w: 0, h: 0 }))), wall = p => Math.min(9, ...walls.map(q => gap(p, q)));
     const pv = seek({ id: "yard-privy", kind: "privy", label: worn("a little wooden privy with a crescent cut in its door", "a rotted, leaning wooden privy"), w: 1.2, h: 1.2, z: 7, color: "#7a5636" },
-      p => { const d = off(p); return (d < 4 ? (4 - d) * 4 : d > 6 ? d - 6 : 0) + Math.max(0, 3 - pane(p)) * 5 + Math.max(0, 2 - wall(p)) * 3; });
+      p => { const d = off(p); return (d < 4 ? (4 - d) * 4 : d > 6 ? d - 6 : 0) + Math.max(0, 3 - pane(p)) * 5 + Math.max(0, 3 - wall(p)) * 2; });
     if (brief.means === "grand" || townhome || brief.settlement === "alone") seek({ id: "yard-well", kind: "well", label: worn("a stone well with a wooden winch and a bucket", "an old stone well, its winch rotted away"), w: 1.4, h: 1.4, z: 3, color: "#8a847a" },
       p => off(p) + Math.max(0, 1 - wall(p)) * 9 + (pv ? Math.max(0, 6 - gap(p, pv)) * 6 : 0));
-    if (brief.means !== "grand") { const big = brief.household === "large", sizes = [...(big ? [[6, 3], [3, 6], [5, 3], [4, 3], [3, 4]] : [[4, 2], [3, 3]]), [3, 2], [2, 3]].map(([w, h]) => plot(w, h)); seek(sizes[0], p => off(p) + (pv && gap(p, pv) < 1 ? 9 : 0) + (wall(p) < 0.5 ? 9 : 0), sizes.slice(1)); }
+    if (brief.means === "grand") {
+      const n = [...[1, 2].map(i => ({ ...plot(3, 2), id: `yard-garden-${i}`, label: worn("a neat garden bed of herbs and flowers edged with box", "an overgrown, weed-choked garden bed") }))].filter(q => seek(q, p => 6 + Math.abs(off(p) - 7) * 0.5 + (wall(p) < 1 ? 9 : 0) - (pieces.some(o => o.id === "yard-garden-1") ? 6 / (1 + gap(p, pieces.find(o => o.id === "yard-garden-1"))) : 0))).length;
+      if (n) seek({ id: "yard-garden-bench", kind: "seat", label: worn("a stone garden bench", "an old, cracked stone bench gone green with moss"), w: 1.6, h: 0.5, z: 1.5, color: "#8a847a" }, p => gap(p, pieces.find(o => o.id === "yard-garden-1")) + (wall(p) < 0.5 ? 9 : 0));
+    } else if (!townhome) { const big = brief.household === "large", sizes = [...(big ? [[6, 3], [3, 6], [5, 3], [4, 3], [3, 4]] : [[4, 2], [3, 3]]), [3, 2], [2, 3]].map(([w, h]) => plot(w, h)); seek(sizes[0], p => off(p) + (pv && gap(p, pv) < 1 ? 9 : 0) + (wall(p) < 0.5 ? 9 : 0), sizes.slice(1)); }
+    /* what a household keeps of its own: hens, a heap, a rick out in the country, a few fruit trees */
+    if (brief.means !== "grand" && (!townhome || pick(3, 2))) seek({ id: "yard-coop", kind: "coop", label: worn("a small timber hen coop", "a small, empty timber hen coop, its door hanging and its hens long gone"), w: 1.3, h: 1, z: 3.5, color: "#7a5a3a" }, p => Math.abs(off(p) - 6) + (wall(p) < 0.6 ? 9 : 0) + (gap(p, pv ?? p) < 1 ? 5 : 0));
+    if (brief.means !== "grand" && !townhome && pick(4, 3)) seek({ id: "yard-muck", kind: "muck", label: worn("a household midden heap", "an old midden heap, grassed over"), w: 1.4, h: 1.2, z: 1.5, color: "#5a4632" }, p => Math.abs(off(p) - 9) + Math.max(0, 3 - pane(p)) * 5 + pieces.filter(q => q.kind === "well").reduce((a, q) => a + Math.max(0, 5 - gap(p, q)) * 4, 0));
+    if (brief.settlement === "alone" && brief.means !== "grand") seek({ id: "yard-rick", kind: "haystack", label: worn("a thatched hay rick", "a slumped hay rick, rotted black"), w: 1.8, h: 1.8, z: 6, color: "#b89a50" }, p => Math.abs(off(p) - 10) + (wall(p) < 2 ? 9 : 0));
+    if (!townhome) for (let i = 1, n = 1 + pick(5, 4); i <= n; i++) { const a = (lot >>> (i * 3)) % 97 / 97, tx = 1 + a * (cols - 4), ty = 1 + (((lot >>> (i * 5)) % 89) / 89) * (rows - 4), q = { id: `yard-fruit-${i}`, kind: "shrub", label: worn("a small apple tree", "an apple tree run wild"), w: 1.4, h: 1.4, z: 8, color: "#5a7a38" };
+      let best = null; for (let x = 0.8; x + 1.4 <= cols - 0.8; x += 0.5) for (let y = 0.8; y + 1.4 <= rows - 0.8; y += 0.5) { const p = { ...q, x, y }; if (wall(p) < 1.2 || pane(p) < 1.5 || pieces.some(o => o.kind === "shrub" && gap(o, p) < 2) || !fits(p)) continue; const d = Math.hypot(x - tx, y - ty); if (!best || d < best.d) best = { d, x, y }; }
+      if (best) put({ ...q, x: best.x, y: best.y }); }
   }
   /* 0.5.2: the land's trees, at their own spots, after what stands by the doors and behind (those belong to the household) and before the
      edge planting. A crown may overhang a path or the map's edge (it is above them), never the building or a door's clear squares; its trunk stands on open yard. */
@@ -328,7 +338,7 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
     for (const q of landTrees(land, season, fitsTree)) { pieces.push(q); taken.push(q); }
   }
   /* planting at the edges: a shrub at each of the map's corners, a flower bed along the front of a kept house or shop */
-  const fenced = row ? 0.6 : 0;   /* (inside the plot's fence) */
+  const fenced = row ? 0.6 + pick(6, 5) * 0.4 : 0;   /* (inside the plot's fence) */
   if (corners) [[0.5, 0.5], [cols - 1.5, 0.5], [0.5, rows - 1.5], [cols - 1.5, rows - 1.5]].map(([x, y]) => [x + (x < 1 ? fenced : -fenced), y + (y < 1 ? fenced : -fenced)]).forEach(([x, y], i) => row && (lot >>> (12 + i * 3)) % (townhome ? 4 : 2) ? null :
     put({ id: `yard-shrub-${i + 1}`, kind: "shrub", label: worn(land ? shrubOfLand(land, ground.main) : "a shrub", land ? `${shrubOfLand(land, ground.main)}, wild and overgrown` : "a wild, overgrown shrub"), x, y, w: 1, h: 1, z: 3, color: "#4e6b34" }, [{ x: x + (x < 1 ? 1 : -1), y }, { x, y: y + (y < 1 ? 1 : -1) }]));
   if (front && (brief.kind === "shop" || (brief.kind === "house" && pick(2, 3) !== 1))) {   /* review 0.5.1 #3 */
@@ -338,8 +348,8 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
   }
   /* a low fence along the front of a comfortable or grand house, with a gap for each path (its gate). 0.18.0: right round a home that stands
      alone in its yard, whoever owns it: hurdles, pickets, or a town plot's boards at the sides and back */
-  if (brief.kind === "house" && (row || brief.means !== "humble") && front?.side === "s") {
-    const words = side => (side === "s" && brief.means !== "humble" ? ["a low wooden picket fence along the front, with a gate on the path", "a broken, leaning picket fence along the front"]
+  if (brief.kind === "house" && (row || brief.means !== "humble") && (row || front?.side === "s")) {
+    const words = side => (row && brief.means === "grand" ? ["a low stone wall round the grounds", "a low, broken stone wall round the grounds"] : side === "s" && brief.means !== "humble" ? ["a low wooden picket fence along the front, with a gate on the path", "a broken, leaning picket fence along the front"]
       : townhome && side !== "s" ? ["a fence of close boards along the edge of the plot", "a broken fence of boards, half its planks gone"] : brief.means === "humble" ? ["a low fence of woven hurdles", "a rotted, fallen hurdle fence"] : ["a low wooden picket fence round the plot", "a broken, leaning picket fence"]);
     let n = 0;
     for (const side of row ? ["s", "n", "w", "e"] : ["s"]) {

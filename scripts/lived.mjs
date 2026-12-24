@@ -15,11 +15,11 @@ export const meansOf = place => (["humble", "comfortable", "grand"].includes(pla
 
 /** The room's group, by its kit (furnish.mjs PURPOSES), else its purpose. */
 const IN = {
-  smithy: "smithy", kitchen: "kitchen living cottageroom castlekitchen thkitchen", bakehouse: "bakehouse thbake", hall: "houseplace plainplace commonroom greathall castlehall hallchamber dining thhall", parlour: "parlour stairroom solar thwithdraw thlady gtsolar",
+  smithy: "smithy", kitchen: "kitchen living cottageroom homekitchen castlekitchen thkitchen", bakehouse: "bakehouse thbake", hall: "houseplace plainplace commonroom greathall castlehall hallchamber dining thhall", parlour: "parlour solar thwithdraw thlady gtsolar",
   entrance: "entrance", study: "study", bed: "bedroom chamber innerroom parlourbed bestchamber masterbed lordchamber captain castlecaptain priestroom thlord gtbower", guest: "guestroom thguest gtguest gtbarracks",
-  plainbed: "plainchamber sleeploft maidcloset servants farmhands maid children porter lodge thchild thnurse thmaid thporter gtante gtmen", bunks: "bunkroom lordguard barracks barracksl garrison",
+  plainbed: "plainchamber sleeploft maidcloset servants farmhands maid children porter lodge fewchildren thchild thnurse thmaid thporter gtante gtmen", bunks: "bunkroom lordguard barracks barracksl garrison",
   guard: "guardroom gateguard innergate gatenook towerguard watchroom castlewatch cellguard thgate gtguard", arms: "armoury gatearms watchstore towerwalk gatewalkw gatewalke wtstore strongroom thstrong",
-  store: "dairy scullery store fortstore keepstore towerstore mealstore sackstore alestore pantry buttery cellar homecellar winecellar granary binfloor thvault thwell gtstore gtcellar thlarder", loft: "loft dryloft", attic: "stairgarret garret lumber linenstore thpress",
+  store: "dairy scullery store fortstore keepstore towerstore mealstore sackstore alestore pantry buttery cellar homecellar winecellar granary binfloor thvault thwell gtstore gtcellar thlarder", loft: "loft dryloft", attic: "stairroom stairgarret garret lumber linenstore thpress",
   coal: "coalcellar", stable: "stable coachhouse barn byre thstable thbyre", brew: "brewhouse thbrew", kennels: "kennels", shop: "shop", shed: "shed", mill: "millroom stonefloor",
   chapel: "chapel nave sanctuary sidechapel tombhouse gtchapel", vestry: "vestry", tomb: "tomb crypthall passage", cell: "cell", winch: "winchroom winchrooml",
   top: "rooftop keeproof towertop gateplatform gateplatforml", gate: "gate"

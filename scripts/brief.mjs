@@ -18,7 +18,7 @@ import { GREAT_WORDS } from "./greattower.mjs";
 import { addPosts, bayLength, pillarSquares } from "./posts.mjs";
 import { WALLS, ringTower, ruinRing, setPosts } from "./strong.mjs";
 import { surroundingsOf, entryFacts, stampFacts } from "./surroundings.mjs";
-import { homePlan, homeFloors, stackPieces, floorsFor } from "./ranges.mjs";
+import { homePlan, homeFloors, turnHome, homePaths, stackPieces, floorsFor } from "./ranges.mjs";
 /* a crypt's words by means, and its ways in (0.7.0; crypt.mjs re-exports them) */
 export const CRYPT_WORDS = { humble: "family tomb", comfortable: "village catacomb", grand: "noble family's crypt" };
 export const ENTRANCES = { house: "A tomb house above it (a chapel when grand)", none: "Just the crypt: steps up to the surface" };
@@ -319,7 +319,7 @@ export function normalBrief(b = {}) {
     /* 0.4.0: floors above the ground floor (0 to 2) and a cellar */
     upper: Math.max(0, Math.min(2, Math.round(Number(b.upper) || 0))), cellar: b.cellar === true || b.cellar === "true" || b.cellar === "on",
     /* Fable review 3: a site's farmhouse knows it is one (its second big upstairs room sleeps the farmhands) */
-    ...(b.farm === true ? { farm: true, hands: Math.max(0, Math.min(6, Math.round(Number(b.hands) || 0))) } : {}) };
+    ...(b.farm === true ? { farm: true, hands: Math.max(0, Math.min(6, Math.round(Number(b.hands) || 0))) } : {}), ...(b.part === true ? { part: true } : {}) };   /* (`part`, 0.18.0: one building of a site, which lays it out itself) */
   /* 0.7.0: a crypt takes a crypt's state (kept or worn is tended, a ruin abandoned), the way in, and no floors of a building; a building
      takes a building's condition (tended is kept, defiled abandoned); a ruin's upper floors fell in */
   if (kindDef(out.kind).crypt) {
@@ -738,7 +738,8 @@ export function shellFromBrief(input) {
     if (!ROOMS[r.purpose].hearth && B0.garden?.includes(r.purpose)) cand.sort((a, b) => (a.side === "n") - (b.side === "n"));
     /* castles part 2 (slice B): a kind that says which wall a room's fire takes (a castle hall's: its front, never the curtain's) */
     /* 0.18.0: a two-room cottage's fire and its stack stand at its gable end */
-    const want = home?.form === "cottage" ? ["w", "e"] : B0.fireSide?.[r.purpose], s = (want ? cand.filter(x => want.includes(x.side)) : cand)[0]; if (!s) continue;
+    const want = home?.form === "cottage" ? ["w", "e"] : home?.fireAhead && r.purpose === "kitchen" ? ["s"]   /* (a store at its end: the fire on the front passage's side leaves the other to the back door and its path) */
+      : B0.fireSide?.[r.purpose], s = (want ? cand.filter(x => want.includes(x.side)) : cand)[0]; if (!s) continue;
     const mid = (s.t0 + s.t1) / 2, t0 = Math.floor(mid - need / 2);
     ops.reserved.push({ o: s.o, l: s.l, t0, t1: t0 + need, room: r.id });
   }
@@ -773,6 +774,8 @@ export function shellFromBrief(input) {
     return true;
   };
   const linked = new Set();
+  /* 0.18.0: hands who sleep under the farmhouse's roof have a door of their own to the yard */
+  if (home) for (const q of home.rooms.filter(q => q.own)) { const r = home.room.get(q); for (const s of outer(r).filter(s => s.side !== "s")) { const t = spot(ops, s.o, s.l, s.t0, s.t1, 1, 0.5, "door", rand); if (t == null) continue; ops.add(s.o, s.l, t, 1, { kind: "door", label: "the farmhands' own door" }); r.reached = true; break; } }
   if (home) for (const q of home.doors) { const a = home.room.get(q.a), b = home.room.get(q.b), bare = r => r.label.replace(/ \(.*\)$/, "");
     ops.add(q.o, (q.o === "v" ? X0 : Y0) + q.l, (q.o === "v" ? Y0 : X0) + q.t, 1, { kind: "door", label: `the door between ${bare(a)} and ${bare(b)}` });
     linked.add(`${a.id}|${b.id}`); linked.add(`${b.id}|${a.id}`); a.reached = b.reached = true; }
@@ -915,7 +918,14 @@ export function shellFromBrief(input) {
     if (brief.cellar) {
       /* the cellar steps keep out of the clear floor before the two fires too */
       const S = home.stack, y = S && Y0 + S.y, fires = S ? [-2, -1, 1, 2].map(k => ({ o: "v", l: X0 + S.x + k, t0: Math.floor(y - 1.3), t1: Math.ceil(y + 1.3) })) : [];
-      addFloors(shell, { ...brief, upper: 0 }, { reserved: [...ops.reserved, ...fires], rand: frand }); } }
+      addFloors(shell, { ...brief, upper: 0 }, { reserved: [...ops.reserved, ...fires], rand: frand }); }
+    /* a kitchen whose cellar steps took its window's wall has another beside them */
+    for (const r of rooms.filter(q => ["kitchen", "living"].includes(q.purpose))) { const g = shell.floors[0];
+      if (g.openings.some(o => o.kind === "window" && sqOf(o).some(k => { const [x, y] = k.split(",").map(Number); return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; }))) continue;
+      const steps = new Set(shell.stairs.filter(s => s.lower === "ground" || s.upper === "ground").flatMap(s => { const q = []; for (let x = s.x; x < s.x + s.w; x++) for (let y = s.y; y < s.y + s.h; y++) q.push(`${x},${y}`); return q; }));
+      let got = null; for (const s of outer(r)) for (let t = s.t0 + 1; t + 1 < s.t1 && !got; t++) { const u = unit(s.o, s.l, t); if (!ops.free(s.o, s.l, t, 1, "window") || sqOf(u).some(k => steps.has(k))) continue; got = u; }
+      if (got) g.openings.push({ kind: "window", ...got }); }
+    turnHome(shell, home); shell.turned = !!home.turned; shell.yard.paths = homePaths(shell); }
   else if (B.open && brief.upper) openFloors(shell, brief, B.open, { reserved: ops.reserved, rand: frand, keep: input.keep ? (typeof input.keep === "string" ? input.keep : "small") : false, cells: input.cells !== false });   /* castles part 2: a castle's keep (castle.mjs) */
   else if (brief.upper || brief.cellar) addFloors(shell, brief, { reserved: ops.reserved, rand: frand, upWord: B.upWord, upFrom: B.upFrom, upKit: B.upKit, master: B.master });
   /* 0.8.0 (Fable review 1): a ruin of a kind that always stands two storeys or more keeps the stump of its fallen staircase where the stairs

@@ -216,7 +216,7 @@ export function siteShell(brief, { buildOne, words, ruin = false }) {
   for (const [i, part] of parts.entries()) {
     if (part.kind) built[part.id] = buildOne({ kind: part.kind, size: part.sizeBy?.[brief.means] ?? part.size, means: brief.means, condition: brief.condition, seed: brief.seed + i * 101, upper: i === 0 ? brief.upper : 0, cellar: i === 0 ? brief.cellar : false, power: brief.power, alone: true, farm: brief.kind === "farm",
       /* 0.18.0: a home is planned for who lives in it and where it stands; the farmhouse takes the farm's own choice of floors, any other house its household's */
-      household: brief.household, settlement: brief.settlement, country: brief.country, ...(brief.kind === "farm" ? { hands: householdOf(brief).hands, floorsBy: brief.floorsBy } : part.kind === "house" ? { floorsBy: "household" } : {}) });
+      household: brief.household, settlement: brief.settlement, country: brief.country, ...(brief.kind === "farm" ? { hands: householdOf(brief).hands, floorsBy: brief.floorsBy } : part.kind === "house" ? { floorsBy: "household", part: true } : {}) });
     /* a stable's or coach house's great doors face the approach too (Fable review 1: lying across the map, its gable doors faced the map's
        edge); a shed or granary may lie either way, its door facing down the map */
     else { const along = part.out === "barn" || part.out === "stable" || part.out === "coachhouse" ? (rand(), "v") : rand() < 0.5 ? "h" : "v";

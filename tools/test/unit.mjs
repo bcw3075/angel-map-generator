@@ -553,7 +553,10 @@ t("hm-1 a home is one or more ranges, each one room deep under its own roof, its
     const xs = H.ranges.flatMap(r => [r.x, r.x + r.w]), ys = H.ranges.flatMap(r => [r.y, r.y + r.h]); assert.ok(Math.max(...xs) - Math.min(...xs) <= (b.kind === "farm" ? 27 : LONGEST) && Math.max(...ys) - Math.min(...ys) <= LONGEST, tag);   /* (a farm's hands may have a chamber at the gable besides) */
     if (b.kind === "house") assert.ok(p.cols <= 30 && p.rows <= 30, `${tag}: ${p.cols} by ${p.rows}`);
     const living = rooms.find(r => r.purpose === "living"), front = g.openings.filter(o => o.front && H.own(o)); assert.equal(front.length, 1, tag);
-    assert.ok(front[0].a[1] === living.y + living.h && front[0].a[0] >= living.x && front[0].b[0] <= living.x + living.w, `${tag}: the front door opens into the main room`); }
+    const d = front[0], side = p.turned && [living.x, living.x + living.w].includes(d.a[0]) && d.a[0] === d.b[0] && d.a[1] >= living.y && d.b[1] <= living.y + living.h;   /* (gable end to the road: by the passage at its side) */
+    assert.ok(side || (!p.turned && d.a[1] === living.y + living.h && d.a[0] >= living.x && d.b[0] <= living.x + living.w), `${tag}: the front door opens into the main room`);
+    if (p.turned) { const r = H.ranges.find(r => r.id === "main"); assert.ok(r.h > r.w, `${tag}: its gable on the road`); assert.ok(p.floors.filter(f => f.id !== "cellar").every(f => { const m = Math.max(...f.rooms.map(q => q.y + q.h)); return f.openings.some(o => o.kind === "window" && o.a[1] === m && o.b[1] === m) || g.pieces.some(q => q.kind === "hearth" && q.y + q.h > m - 1.2); }), `${tag}: a window on the road`); } }
+  for (const settlement of ["smalltown", "city"]) for (const size of ["small", "medium"]) for (const means of ["humble", "comfortable"]) assert.ok(placeFromBrief({ kind: "house", size, means, settlement, seed: 3 }).turned, `${settlement} ${size} ${means}: end on to the street`);
   assert.deepEqual([...forms].sort(), ["cottage", "grown", "three", "town"]);
 });
 t("hm-2 a household's floors: a loft over a small country family, an upper floor for a large one or in a town, two in a city for a large one; each lower range shows its roof beside them, and the fires' one stack goes up through every floor", () => {
@@ -653,7 +656,7 @@ t("fl-8 a four-floor house: its own garret on top, one children's room, the tabl
     assert.ok(!kits(up).some(k => k === "garret" || k === "dryloft"), `${tag} ${kits(up)}`);
     assert.equal(new Set(top.rooms.map(r => r.id)).size, top.rooms.length, tag);
     /* where the household eats: the main room's table, or the parlour's in a house without one, seats everyone where it fits */
-    const n = sleepersOf(p), t = p.floors[0].pieces.filter(q => q.kind === "table" && /(chairs)$/.test(q.label ?? "")).map(q => words(q.label.match(/with (\w+) chairs/)?.[1]));
+    const n = sleepersOf(p), t = p.floors[0].pieces.filter(q => q.kind === "table" && /(chairs|either side, for \w+)$/.test(q.label ?? "")).map(q => words(q.label.match(/with (\w+) chairs|for (\w+)$/)?.slice(1).find(Boolean)));
     assert.ok(t.length, `${tag}: no table with chairs`);
     if (size !== "large") assert.ok(Math.max(...t) >= Math.min(n, 12) || Math.max(...t) >= 8, `${tag}: ${n} sleep, the table seats ${t}`);
     fires += p.floors.filter(f => f.id !== "ground").flatMap(f => f.pieces).filter(q => /^(.*-)?flue-fire$/.test(q.id ?? "")).length;
@@ -905,7 +908,7 @@ t("cl-4 a Foundry light finds its model light", () => {
 });
 
 /* 0.5.1, the yard (yard.mjs); 0.8.0: an inn's hitching rail, a manor's flowers, a mill's sacks, a temple's stone bench; Fable review 1: or its bell post, a tower's water barrel */
-const BY_DOOR = { house: "seat", shop: "lanternpost", smithy: "trough", inn: "rail", manor: "flowers", watermill: "sack", windmill: "sack", temple: ["seat", "bellpost"], tower: "barrel" };
+const BY_DOOR = { house: ["seat", "barrel"], shop: "lanternpost", smithy: "trough", inn: "rail", manor: "flowers", watermill: "sack", windmill: "sack", temple: ["seat", "bellpost"], tower: "barrel" };
 t("yd-1 every brief's yard: something by the front door, planting, nothing on a path, before a door, in the building or off the map", () => {
   const ov = (a, b) => a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01;
   for (const kind of BUILD_KINDS.filter(k => !BKINDS[k].castle)) for (const size of Object.keys(BSIZES)) for (const means of Object.keys(BMEANS)) for (const condition of ["kept", "abandoned"]) for (let seed = 1; seed <= 4; seed++) {   /* (a castle's ward: cs-2) */
@@ -915,7 +918,7 @@ t("yd-1 every brief's yard: something by the front door, planting, nothing on a 
     /* 0.8.0: a site's yard is its main building's (a farm's farmhouse), and nothing stands in any of its buildings */
     const boxes = p.keep ? g.rooms.filter(r => r.bld && r.purpose !== "gate") : p.site ? p.buildings.flatMap(standsOn) : p.ranges ?? [b], main = p.site ? p.buildings.find(x => x.main).kind.split(" ").pop().replace("farmhouse", "house").replace(p.keep ? /.+/ : /^$/, "house") : kind;
     assert.ok(yard.some(q => [BY_DOOR[main]].flat().includes(q.kind)), `${tag}: something by the front door (${main})`);
-    assert.ok(yard.some(q => q.kind === "shrub"), `${tag}: planting at the edges`);
+    assert.ok(yard.some(q => ["shrub", "garden", "flowers"].includes(q.kind)) || p.turned, `${tag}: planting at the edges`);   /* (0.18.0: a town plot may be all trodden court) */
     for (const q of yard) {
       assert.ok(q.x >= 0 && q.y >= 0 && q.x + q.w <= p.cols && q.y + q.h <= p.rows, `${tag}: ${q.id} on the map`);
       for (const bx of boxes) assert.ok(!ov(q, bx), `${tag}: ${q.id} not in a building`);
@@ -1875,7 +1878,7 @@ t("pa-14 the stairs' notice says which floor and by how much (u-22); a second tr
 t("pl-14 the big single pieces counted (a second anvil, 0.8.0 live); a roof's frame keeps its chimney (the miller's house)", () => {
   const sm = placeFromBrief({ kind: "smithy", size: "small", means: "humble", seed: 1, condition: "kept" });
   assert.match(paintPrompt2(sm, forPainter(sm.floors[0])), /Exactly one forge, one anvil/);
-  const mill = placeFromBrief({ kind: "mill", size: "medium", means: "comfortable", seed: 1, condition: "kept" }), up = mill.floors.find(f => f.id === "upper");
+  const mill = placeFromBrief({ kind: "farm", size: "medium", means: "comfortable", seed: 1, condition: "kept", upper: 0 }), up = mill.floors.find(f => f.id === "upper");
   const R = framesOf(mill, up).find(q => q.roof && q.bld === "house"), fr = framed(mill, forPainter(up), R);
   assert.equal(fr.floor.pieces.filter(q => q.kind === "chimney").length, 1); assert.match(surroundPrompt(fr.place, fr.floor), /Chimneys: exactly one: the top of the house's great stone chimney/);
   assert.ok(ONE_OF.includes("anvil"));
