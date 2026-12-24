@@ -92,6 +92,7 @@ export function framesOf(place, floor) {
     const x0 = Math.max(0, Math.min(R.x, Math.floor(p.x - 0.5))), y0 = Math.max(0, Math.min(R.y, Math.floor(p.y - 0.5)));
     const x1 = Math.min(place.cols, Math.max(R.x + R.w, Math.ceil(p.x + p.w + 0.5))), y1 = Math.min(place.rows, Math.max(R.y + R.h, Math.ceil(p.y + p.h + 0.5)));
     const G = { ...R, x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    if ((place.site === "inn" || place.site === "manor") && Math.max(G.w, G.h) > Math.max(30, R.w, R.h)) continue;   /* (0.20.0: as below, past 30 squares the piece is the ground's) */
     if (!Rs.some((Q, k) => k !== j && hits(G, Q))) Rs[j] = G;
   }
   /* castles part 2 (slice C): a wall tower or the gatehouse stands in the curtain, so its frame holds the wall round it (the curtain's

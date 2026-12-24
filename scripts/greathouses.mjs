@@ -21,7 +21,7 @@ export const RANGE = 6, HALLWAY = 2, STAIR = 3;
 export const JOIN = { n: 2, kind: "door" };
 /** The great rooms, [along the range, across it]. Real sizes: whether they may be larger is the owner's to say. */
 export const COMMON = { small: { across: 6, along: [12, 14] }, medium: { gable: [9, 10], long: [12, 9] }, large: { long: [[12, 10], [13, 10]] } };
-export const HALL = { small: { along: [9, 10], across: { humble: 6, comfortable: 6, grand: 7 } }, medium: { along: [11, 12], across: { humble: 6, comfortable: 6, grand: 8 } }, large: { along: { humble: [11, 11], comfortable: [12, 12], grand: [12, 12] }, across: 8 } };   /* (first review: a poor one had the biggest hall; longer than 12 and the house is over one painting's 30 squares) */
+export const HALL = { small: { along: [9, 10], across: { humble: 6, comfortable: 6, grand: 7 } }, medium: { along: [11, 12], across: { humble: 6, comfortable: 6, grand: 8 } }, large: { along: { humble: [11, 11], comfortable: [12, 12], grand: [12, 12] }, across: { humble: 6, comfortable: 6, grand: 8 } } };   /* (first review: a poor one had the biggest hall; longer than 12 and the house is over one painting's 30 squares; second review: a row of posts down the middle of an 8 deep one stood among the seats, so only a great lord's, roofed in one span, is deeper than 6) */
 const ORD = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth", "twentieth"];
 
 /** A plan being drawn: lists, and the calls that fill them. */
@@ -79,7 +79,7 @@ function smallInn(brief, rand, some) {
     /* the maids over the kitchen on the topmost floor, then the guest rooms, each the width of its bed and its door */
     const rest = L - k, n = Math.floor(rest / 5), ws = Array.from({ length: n }, (_, i) => Math.floor(rest / n) + (i >= n - (rest % n) ? 1 : 0)); let x = 0;
     for (const [i, w] of [k, ...ws].entries()) {
-      const r = !i && last ? S.room("maids", "bedroom", "servants", "the maids' room", x, HALLWAY, w, d - HALLWAY) : S.room(`guest-room-${i + 1}`, "bedroom", "guestroom", next(), x, HALLWAY, w, d - HALLWAY);
+      const r = !i && last ? S.room("maids", "bedroom", "servantrow", "the maids' room", x, HALLWAY, w, d - HALLWAY) : S.room(`guest-room-${i + 1}`, "bedroom", "guestroom", next(), x, HALLWAY, w, d - HALLWAY);
       S.door(hall, r, "h", HALLWAY, i % 2 ? x + 1 : x + w - 2); x += w; }
   }
   p.flip = rand() < 0.5; p.yard = "n"; p.form = "small";
@@ -120,12 +120,15 @@ function courtInn(brief, rand, pick) {
   door(hall, walk, "v", g, bay + 1, { label: "the yard door at the end of the hallway" });
   door(kitchen, walk, "v", g, kt + 1, { label: "the back door from the kitchen" });
   p.flights.push({ id: "stair-upper", lower: "ground", upper: "upper", o: "h", c: bay, t0: 1, dir: 1 });
+  /* second review (a floor of guest rooms with one stair is a queue in a fight): the outside stair galleried inns have, from the far end of the walk up to the
+     far end of the hallway */
+  p.flights.push({ id: "stair-yard", lower: "ground", upper: "upper", o: "v", c: g + 1, t0: 2, dir: -1 });
   fire(kitchen, "v", 0, kt, kt + 4); fire(dining, "h", D, 1, 4); fire(common, "v", -cw, c0 + Math.floor(ch / 2) - 2, c0 + Math.floor(ch / 2) + 2);
   /* the front door toward the high end of a long room, clear of the row of posts in a gable end */
   out(common, "h", c1, gable ? pick([-cw + 1, -2]) : -cw + 2 + Math.floor(rand() * (cw - 7)), "the front door", { front: true });
   function open(r, o, l, t0, t1) { for (let t = t0; t < t1; t++) p.outs.push({ r, o, l, t, kind: "gap", way: true, label: `the open side of ${r.label}` });
     const n = Math.ceil((t1 - t0) / 3); for (let i = 0; i <= n; i++) { const t = Math.round(t0 + i * (t1 - t0) / n), q = o === "v" ? { x: l, y: t } : { x: t, y: l }; if (!p.pillars.some(z => z.x === q.x && z.y === q.y)) p.pillars.push(q); } }
-  open(walk, "v", B, 1, len);   /* (its far end is walled, where the yard's back fence meets it) */
+  open(walk, "v", B, 5, len);   /* (its far end is walled, behind the outside stair and where the yard's back fence meets it) */
   range("main", 0, 0, B, D, "y", tallForm, "the roof of the guest range", { tall: true });
   range("common", -cw, c0, cw, ch, gable ? "y" : "x", tallForm, "the high roof of the common room");
   if (gate) {
@@ -143,12 +146,14 @@ function courtInn(brief, rand, pick) {
     const guest = (key, x, y, w, h) => S.room(key, "bedroom", "guestroom", next(), x, y, w, h), off = (r, t) => S.door(way, r, "v", g, t);
     off(guest("guest-room-1", 0, D - din, g, din), D - din + 1);
     if (gate) S.door(way, S.room("gate-room", "bedroom", "guestroom", `the ${top ? "upper " : ""}chamber over the gate`, B, D - g, gw, g), "v", B, D - 3);
-    const y0 = large ? 8 : 0, run = bay - y0, n = Math.round(run / (large ? 5 : 4.25)), hs = Array.from({ length: n }, (_, i) => Math.floor(run / n) + (i < run % n ? 1 : 0)); let y = y0;
-    for (const [i, h] of hs.entries()) { const maids = !large && last && !i, r = maids ? S.room("maids", "bedroom", "servants", "the maids' room", 0, y, g, h) : guest(`guest-room-${i + 2}`, 0, y, g, h); off(r, y + (i % 2 ? 1 : h - 2)); y += h; }
+    /* (second review: a poor inn let as many rooms of two beds as a rich one: most of its guests share a long room of plain beds) */
+    const poor = brief.means === "humble", sleepers = (key, x, y, w, h) => S.room(key, "bedroom", "sleepingroom", top ? "the upper common sleeping room" : "the common sleeping room", x, y, w, h);
+    const y0 = large ? 8 : 0, run = bay - y0, n = Math.round(run / (large ? 5 : 4.25)); let hs = Array.from({ length: n }, (_, i) => Math.floor(run / n) + (i < run % n ? 1 : 0)), y = y0; const shared = poor && !large && n > 2 ? n - 2 : -1; if (shared > 0) hs = [...hs.slice(0, shared), hs[shared] + hs[shared + 1]];
+    for (const [i, h] of hs.entries()) { const maids = !large && last && !i, r = maids ? S.room("maids", "bedroom", "servantrow", "the maids' room", 0, y, g, h) : i === shared ? sleepers("sleeping-room", 0, y, g, h) : guest(`guest-room-${i + 2}`, 0, y, g, h); off(r, y + (i % 2 ? 1 : h - 2)); y += h; }
     if (large) {
       const cross = S.room("cross", "corridor", null, `the ${word}back hallway`, -cw, 6, cw + g, HALLWAY); S.arch(cross, way, "v", g, 6, 2);
       const corner = last ? S.room("maids", "bedroom", "dormitory", "the maids' room", 0, 0, g, 6) : guest("guest-room-6", 0, 0, g, 6); S.door(cross, corner, "h", 6, 1);
-      const ws = cw === 13 ? [4, 4, 5] : [4, 4, 4]; let x = -cw; for (const [i, w] of ws.entries()) { S.door(cross, guest(`back-room-${i + 1}`, x, 0, w, 6), "h", 6, x + (i % 2 ? 1 : w - 2)); x += w; }
+      const ws = poor ? [cw - 4, 4] : cw === 13 ? [4, 4, 5] : [4, 4, 4]; let x = -cw; for (const [i, w] of ws.entries()) { S.door(cross, poor && !i ? sleepers("sleeping-room", x, 0, w, 6) : guest(`back-room-${i + 1}`, x, 0, w, 6), "h", 6, x + (i % 2 ? 1 : w - 2)); x += w; }
     }
   }
   p.flip = rand() < 0.5; p.yard = "e"; p.form = "court"; p.gate = gate;
@@ -172,7 +177,9 @@ function manorPlan(brief, rand, some) {
   const ss = room("corridor", E0, b, g, STAIR, { label: "the service stair hall" }), kitchen = room("kitchen", E0, b - kit, g, kit, big ? { kit: "greatkitchen" } : {});
   door(pass, ss, "v", E0, b + 1); door(ss, kitchen, "h", b, E0 + 4);
   const eat = big ? room("dining", E0, b + STAIR, g, fore) : room("store", E0, b + STAIR, g, fore, { kit: "pantry", label: "the pantry" }); door(ss, eat, "h", b + STAIR, E0 + 4);
-  if (larder) { const l = room("store", E0, b - kit - larder, g, larder, { kit: "pantry", label: "the larder" }); door(kitchen, l, "h", b - kit, E0 + 1); if (!loft) range("leanto", E0, b - kit - larder, g, larder, "s", "leanto", "the lean-to roof over the larder"); }
+  /* (second review: the family went in to dinner past the foot of the servants' stair: where the passage reaches it, a door of its own) */
+  if (big && b + STAIR < d) door(pass, eat, "v", E0, b + STAIR, { label: "the door between the screens passage and the dining room" });
+  if (larder) { const l = room("store", E0, b - kit - larder, g, larder, { kit: "pantry", label: "the larder" }); door(kitchen, l, "h", b - kit, E0 + 1); p.outs.push({ r: l, o: "h", l: b - kit - larder, t: E0 + 2, kind: "window" }); if (!loft) range("leanto", E0, b - kit - larder, g, larder, "s", "leanto", "the lean-to roof over the larder"); }
   p.flights.push({ id: "stair-upper", lower: "ground", upper: "upper", o: "h", c: b, t0: -4, dir: -1 }, { id: "stair-service", lower: "ground", upper: "upper", o: "h", c: b, t0: E0 + 1, dir: 1 });
   out(pass, "h", d, hl + 1, "the front door", { front: true }); out(pass, "h", 0, hl + 1, "the back door from the screens passage");
   out(kitchen, "v", E0 + g, b - 2, "the back door from the kitchen");
@@ -187,11 +194,11 @@ function manorPlan(brief, rand, some) {
     if (top) p.flights.push({ id: "stair-top", lower: "upper", upper: "top", o: "h", c: b + 2, t0: -4, dir: 1 }, { id: "stair-service-top", lower: "upper", upper: "top", o: "h", c: b + 2, t0: E0 + 1, dir: -1 });
     const L1 = S.room("landing", "corridor", null, `the family's ${word}landing`, -g, b, g, STAIR), L2 = S.room("service-landing", "corridor", null, `the servants' ${word}landing`, E0, b, g, STAIR);
     const m = top ? S.room("guest", "bedroom", "familychamber", poor ? "the guest chamber" : "the best guest chamber", -g, b - parlour, g, parlour) : S.room("master", "bedroom", "masterbed", "the great chamber", -g, b - parlour, g, parlour); S.door(L1, m, "h", b, -6);
-    if (study) { const r = top && !poor ? S.room("maid", "bedroom", "maid", "the lady's maid's chamber", -g, b + STAIR, g, study) : S.room("family", "bedroom", "familychamber", top ? "the grandparents' chamber" : "the family's chamber", -g, b + STAIR, g, study); S.door(L1, r, "h", b + STAIR, -6); }
+    if (study) { const r = top && !poor ? S.room("maid", "bedroom", "maid", "the lady's maid's chamber", -g, b + STAIR, g, study) : S.room("family", "bedroom", top ? "familychamber" : "nursery", top ? "the grandparents' chamber" : "the children's chamber", -g, b + STAIR, g, study); S.door(L1, r, "h", b + STAIR, -6); }
     const many = loft && !poor;   /* (first review: a poor large manor kept as many servants as a rich one) */
-    const v = S.room("servants", "bedroom", many ? "dormitory" : "servants", top ? "the kitchen maids' garret" : "the servants' chamber", E0, b - kit, g, kit); S.door(L2, v, "h", b, E0 + 5);
-    if (fore >= 4) { const r = S.room("servants-2", "bedroom", many ? "dormitory" : "servants", top ? "the grooms' garret" : "the maids' chamber", E0, b + STAIR, g, fore); S.door(L2, r, "h", b + STAIR, E0 + 5); }
-    if (loft) { const r = top || poor ? S.room("linen", "store", poor ? "lumber" : "linenstore", poor ? (top ? "the box room" : "the lumber room") : "the linen room", E0, b - kit - larder, g, larder) : S.room("servants-3", "bedroom", "servants", "the scullions' chamber", E0, b - kit - larder, g, larder); S.door(v, r, "h", b - kit, E0 + 2); }
+    const v = S.room("servants", "bedroom", many ? "dormitory" : "servantrow", top ? "the kitchen maids' garret" : "the servants' chamber", E0, b - kit, g, kit); S.door(L2, v, "h", b, E0 + 5);
+    if (fore >= 4) { const r = S.room("servants-2", "bedroom", many ? "dormitory" : "servantrow", top ? "the footmen's garret" : "the maids' chamber", E0, b + STAIR, g, fore); S.door(L2, r, "h", b + STAIR, E0 + 5); }
+    if (loft) { const r = top || poor ? S.room("linen", "store", poor && top ? "lumber" : "linenstore", poor && top ? "the lumber room" : "the linen room", E0, b - kit - larder, g, larder) : S.room("servants-3", "bedroom", "servantrow", "the scullions' chamber", E0, b - kit - larder, g, larder); S.door(v, r, "h", b - kit, E0 + 2); }
   }
   p.flip = rand() < 0.5; p.yard = "e"; p.form = "manor"; p.wide = grand && d > RANGE ? hall : null;
   return p;
@@ -206,7 +213,7 @@ function settle(p) {
   for (const q of [...p.doors, ...p.outs, ...p.levels.flatMap(l => l.doors)]) { if (q.o === "v") { q.l = X(q.l); q.t -= y0; } else { q.l -= y0; q.t = X(q.t, q.n ?? 1); } }
   for (const q of p.fires) { if (q.o === "v") { q.l = X(q.l); q.t0 -= y0; q.t1 -= y0; } else { q.l -= y0; [q.t0, q.t1] = [X(q.t0, q.t1 - q.t0), X(q.t0, q.t1 - q.t0) + q.t1 - q.t0]; } }
   for (const q of p.pillars) { q.x = X(q.x); q.y -= y0; }
-  for (const q of p.flights) { q.c -= y0; q.t0 = X(q.t0, 3); if (flip) q.dir = -q.dir; }
+  for (const q of p.flights) { if (q.o === "v") { q.c = X(q.c, 1); q.t0 -= y0; } else { q.c -= y0; q.t0 = X(q.t0, 3); if (flip) q.dir = -q.dir; } }
   if (p.stack) { p.stack.x = X(p.stack.x); p.stack.y -= y0; }
   p.yard = other(p.yard);
   return Object.assign(p, { W, D });
@@ -219,7 +226,8 @@ export function walkPosts(plan, X0, Y0) {
 }
 
 /* first review (a hallway twenty-five squares long over the yard with one window): a window every four squares down a long hallway's open side */
-function longWindows(rooms, openings, avoid) {
+function longWindows(rooms, openings, avoid, reserved = []) {
+  const shut = s => reserved.some(z => z.o === s.o && z.l === s.l && s.t >= z.t0 && s.t < z.t1 && s.t < z.t1 - 1);
   const inAny = (x, y) => rooms.some(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h), out = [...openings];
   for (const r of rooms.filter(r => r.purpose === "corridor" && Math.max(r.w, r.h) >= 10)) {
     const v = r.h > r.w, t0 = v ? r.y : r.x, n = v ? r.h : r.w;
@@ -227,20 +235,27 @@ function longWindows(rooms, openings, avoid) {
       const a = v ? [l, k] : [k, l], b = v ? [l, k + 1] : [k + 1, l], q = v ? [l + d, k] : [k, l + d];
       if (k >= t0 + n - 1 || inAny(...q) || avoid.has(q.join(",")) || avoid.has((v ? [l + d ? r.x + r.w - 1 : r.x, k] : [k, d ? r.y : r.y + r.h - 1]).join(",")) || out.some(o => [o.a, o.b].some(e => [a, b].some(f => e[0] === f[0] && e[1] === f[1])))) continue;
       out.push({ kind: "window", a, b }); break; } }
+  /* (second review: the guest room beside the great stack had no window at all): any chamber left without one gets the first free square of its outside wall */
+  for (const r of rooms.filter(r => r.purpose === "bedroom")) {
+    const sides = [["h", r.y, r.x, r.w, -1], ["h", r.y + r.h, r.x, r.w, 0], ["v", r.x, r.y, r.h, -1], ["v", r.x + r.w, r.y, r.h, 0]].map(([o, l, t0, n, d]) => ({ o, l, d, ts: Array.from({ length: n }, (_, i) => t0 + i) }));
+    const seg = (o, l, t) => (o === "v" ? { a: [l, t], b: [l, t + 1] } : { a: [t, l], b: [t + 1, l] }), same = (p, q) => p.a[0] === q.a[0] && p.a[1] === q.a[1] && p.b[0] === q.b[0] && p.b[1] === q.b[1];
+    if (sides.some(s => s.ts.some(t => out.some(o => o.kind === "window" && same(o, seg(s.o, s.l, t)))))) continue;
+    const spot = sides.flatMap(s => s.ts.map(t => ({ ...s, t, q: s.o === "v" ? [s.l + s.d, t] : [t, s.l + s.d], i: s.o === "v" ? [s.d ? s.l : s.l - 1, t] : [t, s.d ? s.l : s.l - 1] }))).find(s => !inAny(...s.q) && !avoid.has(s.q.join(",")) && !avoid.has(s.i.join(",")) && !shut(s));
+    if (spot) out.push({ kind: "window", ...seg(spot.o, spot.l, spot.t) }); }
   return out;
 }
 
 /** The upper floors of a great house, over its tall ranges only: the hall, the common room and the lean-tos show their roofs beside them. */
 export function greatFloors(shell, brief, plan, { reserved, X0, Y0 }) {
   const ground = shell.floors[0], up = brief.upper ?? 0; shell.stairs ??= [];
-  const fl = g => flight(g.o, Y0 + g.c, X0 + g.t0, g.dir), at = q => ({ ...q, x: X0 + q.x, y: Y0 + q.y });
+  const fl = g => (g.o === "v" ? flight("v", X0 + g.c, Y0 + g.t0, g.dir) : flight("h", Y0 + g.c, X0 + g.t0, g.dir)), at = q => ({ ...q, x: X0 + q.x, y: Y0 + q.y });
   const low = plan.ranges.filter(r => !r.tall).map(at), under = new Set(); for (const r of low) for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) under.add(`${x},${y}`);
   /* (nor a window behind the great stack) */
   if (plan.stack) for (const x of [-1, 0]) for (let y = Math.floor(plan.stack.y - 0.75); y < plan.stack.y + 0.75; y++) under.add(`${X0 + plan.stack.x + x},${Y0 + y}`);
   const made = plan.levels.slice(0, up).map((L, i) => {
     const rooms = L.rooms.map(at), flights = plan.flights.filter(g => g.lower === L.id || g.upper === L.id).filter(g => g.upper !== "top" || up > 1).map(fl), avoid = new Set([...under, ...flights.flatMap(g => g.squares.map(q => q.join(",")))]);
     const openings = L.doors.flatMap(q => Array.from({ length: q.n }, (_, k) => { const t = (q.o === "h" ? X0 : Y0) + q.t + k, l = (q.o === "h" ? Y0 : X0) + q.l; return { kind: q.kind, ...(q.arch ? { arch: true } : {}), ...(q.pair ? { pair: q.pair } : {}), ...(q.o === "h" ? { a: [t, l], b: [t + 1, l] } : { a: [l, t], b: [l, t + 1] }), label: q.label }; }));
-    return { id: L.id, name: FLOOR_NAMES[L.id], elev: ELEV[L.id], height: 10, outside: "below", rooms, walls: wallsOf(rooms), openings: longWindows(rooms, [...openings, ...upperWindows(rooms, brief.means, reserved, openings, avoid)], avoid), pieces: [], lights: [],
+    return { id: L.id, name: FLOOR_NAMES[L.id], elev: ELEV[L.id], height: 10, outside: "below", rooms, walls: wallsOf(rooms), openings: longWindows(rooms, [...openings, ...upperWindows(rooms, brief.means, reserved, openings, avoid)], avoid, reserved), pieces: [], lights: [],
       roofs: low.map(({ id, tall, ...r }) => ({ ...r, range: id, ...(i ? { below: i + 1 } : {}) })) };
   });
   const by = { ground, ...Object.fromEntries(made.map(f => [f.id, f])) };

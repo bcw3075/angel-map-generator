@@ -320,6 +320,14 @@ function outsideDoors(place) {
 function cartEnds(g) {
   return g.rooms.filter(r => r.purpose === "cartway").map(r => ({ x: r.x, y: r.y - 2, w: r.w, h: 2 }));
 }
+/** The lines a gated inn's yard fence runs along (0.20.0), [o, l, t0, t1], the ground inside it, and where things are; null with no gate. */
+function yardFence(place) {
+  const g = place.floors.find(f => f.id === "ground"), inn = place.buildings[0].box, st = place.buildings.find(b => b.id === "stable")?.box, walk = g.rooms.find(r => r.purpose === "undergallery" && r.kit !== "backwalk"), gate = g.rooms.find(r => r.purpose === "cartway");
+  if (place.site !== "inn" || !walk || !st) return null;
+  const west = st.x < walk.x, inner = west ? walk.x : walk.x + walk.w, outer = west ? st.x : st.x + st.w, front = (gate ? gate.y + gate.h : walk.y + walk.h) - 1, from = gate && (west ? gate.x : gate.x + gate.w), near = west ? st.x + st.w : st.x;
+  return { gate, west, inner, outer, st, box: { x: Math.min(inner, outer), y: inn.y, w: Math.abs(outer - inner), h: (gate ? gate.y : front) - inn.y },
+    lines: gate ? [["h", front, Math.min(from, near), Math.max(from, near)], ["v", west ? outer : outer - 0.2, inn.y, st.y], ["h", inn.y, Math.min(inner, outer), Math.max(inner, outer)]] : [] };
+}
 /** Dirt paths: from every outside door, the shortest way round the buildings (never within a square of a wall it doesn't lead to) to the
     approach along the bottom edge of the map, joining paths already laid where it meets them. Returned as one-square-high or -wide runs. */
 export function sitePaths(place) {
@@ -338,17 +346,19 @@ export function sitePaths(place) {
   /* 0.20.0: the wheel ruts from an inn's cart way in to the yard, as far as the kitchen's door; the yard's own paths join them */
   const cw = place.site === "inn" && place.floors.find(f => f.id === "ground").rooms.find(r => r.purpose === "cartway"), kd = cw && doors.find(d => d.o.bld === m0 && /back door from the kitchen/.test(d.o.label ?? ""));
   if (cw) for (let y = cw.y - 1; y >= Math.max(1, kd ? kd.sq[1] : cw.y - 4); y--) for (const x of [cw.x + 1, cw.x + 2]) if (!inBld(x, y)) path.add(k(x, y));
+  /* (second review: the stable's own track ran in through an open square beside the gate): nobody walks through the yard's fence along the road or down its side */
+  const F = yardFence(place), shutBy = new Set((F?.lines ?? []).slice(0, 2).flatMap(([o, l, t0, t1]) => Array.from({ length: t1 - t0 }, (_, i) => (o === "h" ? k(t0 + i, l) : k(Math.floor(l), t0 + i)))));
   for (const d of doors) {
     if (d.o.court) continue;   /* 0.20.0: into an inn's closed back court */
     if (d.o.pair) { if (seenPair.has(d.o.pair)) { path.add(k(...d.sq)); continue; } seenPair.add(d.o.pair); }
     /* 0.15.0 (plan S-12): the fewest turns among the shortest (it was breadth first, which ran a path under the chimney beside it) */
-    const clear = (x, y) => x >= 0 && y >= 0 && x < cols && y < rows && !inBld(x, y) && !nearBld(x, y, d.o.bld) && !inRace(x, y) && !underSails(x, y) && !underStack(x, y);
+    const clear = (x, y) => x >= 0 && y >= 0 && x < cols && y < rows && !inBld(x, y) && !nearBld(x, y, d.o.bld) && !inRace(x, y) && !underSails(x, y) && !underStack(x, y) && !shutBy.has(k(x, y));
     /* 0.20.0 (first review: the coach house, the kitchen and the front door each with a track of its own to the road): in the grounds of an inn or a manor every
        way joins the first one */
     const way = (great && path.size && walk({ from: [d.sq], clear, done: (x, y) => path.has(k(x, y)) })) || walk({ from: [d.sq], clear, done: (x, y) => y === rows - 1 || path.has(k(x, y)) });
     for (const [x, y] of way ?? []) path.add(k(x, y));
     /* a manor's drive is wide enough for a coach */
-    if (place.site === "manor" && d.o.front && d.o.bld === m0) { const side = d.sq[0] + 0.5 < cols / 2 ? 1 : -1; for (const [x, y] of way ?? []) { const q = [side, -side].map(s => [x + s, y]).find(([a, b]) => clear(a, b)); if (q) path.add(k(...q)); } }
+    if (place.site === "manor" && (d.o.front && d.o.bld === m0 || d.o.bld === "coachhouse")) { const side = d.sq[0] + 0.5 < cols / 2 ? 1 : -1; for (const [x, y] of way ?? []) { const q = [side, -side].map(s => [x + s, y]).find(([a, b]) => clear(a, b)); if (q) path.add(k(...q)); } }
   }
   /* 0.19.0 (Fable review: a footbridge that joined no path): the lane goes over the race by it, from the nearest path to the map's edge beyond */
   if (R) { const y = rows - 2, west = R.x < cols / 2, on = [...path].map(q => q.split(",").map(Number)).filter(q => q[1] === y).map(q => q[0]).sort((a, b) => (west ? a - b : b - a))[0];
@@ -434,21 +444,26 @@ function wellAndPrivy(place, g, kept, boxes) {
   /* Fable review 5: never right under a window (a bedroom's, the vestry's), nor by the sluice or the wheel upstream of the mill */
   const wins = g.openings.filter(o => o.kind === "window").map(o => [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2]), water = g.pieces.filter(p => /sluice|waterwheel|millrace|spill/.test(p.id ?? ""));
   const clearOf = sp => wins.every(([wx, wy]) => Math.hypot(sp.x + 0.6 - wx, sp.y + 0.6 - wy) >= 3) && water.every(w => !overlap({ x: sp.x, y: sp.y, w: 1.2, h: 1.2 }, w, 2)) && otherDoors.every(d => Math.hypot(sp.x + 0.6 - d.sq[0] - 0.5, sp.y + 0.6 - d.sq[1] - 0.5) >= 3) && veg.every(v => !overlap({ x: sp.x, y: sp.y, w: 1.2, h: 1.2 }, v, 3))   /* 0.8.2 (0.8.0 look: a farm privy a square off the kitchen garden): three squares */;
-  const pw0 = place.brief?.size !== "small" && (place.brief?.kind === "inn" || place.brief?.kind === "manor") ? 1.8 : 1.2;   /* a two-seat privy is wider */
+  const pw0 = place.brief?.size !== "small" && (place.brief?.kind === "inn" || place.brief?.kind === "manor") ? (place.brief.kind === "inn" && place.brief.size === "large" ? 2.8 : 1.8) : 1.2;   /* a two-seat privy is wider */
   const far = s => !well || Math.hypot(s.x + pw0 / 2 - (well.x + 0.7), s.y + 0.6 - (well.y + 0.7)) >= 6;
   /* behind the main building, toward the corner away from the well */
   const corner = well && well.x + 0.7 < m.x + m.w / 2 ? m.x + m.w + 1.5 : m.x - 1.5;
   /* Fable review 2 (an inn's privy 180 feet off in the map's corner): first right behind the main building, inside its own frame, a few
      steps from the back door; a big inn's or manor's has two seats */
-  const big = place.brief?.size !== "small" && (place.brief?.kind === "inn" || place.brief?.kind === "manor")   /* Fable review 5: a medium inn's or manor's too */, pw = big ? 1.8 : 1.2, near = [];
+  const big = place.brief?.size !== "small" && (place.brief?.kind === "inn" || place.brief?.kind === "manor")   /* Fable review 5: a medium inn's or manor's too */, pw = pw0, near = [];
   for (let x = m.x; x + pw <= m.x + m.w; x += 0.5) near.push({ x, y: m.y - SITE_MARGIN + 0.1, d: Math.abs(x + 0.6 - bx) }, { x, y: m.y - SITE_MARGIN - 1.25, d: Math.abs(x + 0.6 - bx) + 3 });
   for (let y = m.y; y + 1.2 <= m.y + m.h / 2; y += 0.5) for (const x of [m.x - SITE_MARGIN + 0.1, m.x + m.w + SITE_MARGIN - pw - 0.1]) near.push({ x, y, d: Math.hypot(x + 0.6 - bx, y + 0.6 - by) + 2 });
   /* Fable review 6 (an inn's privy twenty squares round from the guests' yard door): an inn's first, a few steps out from that door */
   const yd = place.brief?.kind === "inn" && outs.find(d => /yard door/.test(d.o.label ?? "")), dir = yd && { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[yd.side];
+  /* (second review: it stood where a coach turns in from the gate, one for thirty beds): in a closed yard anywhere against the fence, off the way in */
+  const Y = yardFence(place), turn = Y?.gate && { x: Y.gate.x - 1.5, y: Y.gate.y - 9, w: Y.gate.w + 3, h: 9 };
+  const byFence = Y?.gate && yd ? grid(pw, 1.2, Y.box.x + Y.box.w / 2, Y.box.y + Y.box.h / 2, 9).filter(sp => sp.x > Y.box.x + 0.4 && sp.x + pw < Y.box.x + Y.box.w - 0.4 && sp.y > Y.box.y + 0.4 && sp.y + 1.2 < Y.box.y + Y.box.h) : [];
+  const inY = sp => sp.x > Y.box.x && sp.x + pw < Y.box.x + Y.box.w && sp.y > Y.box.y && sp.y + 1.2 < Y.box.y + Y.box.h;
+  const offFence = sp => (Y?.gate ? !inY(sp) ? 12 : Math.min(sp.y - Y.box.y, Y.west ? sp.x - Y.box.x : Y.box.x + Y.box.w - sp.x - pw) * 0.8 + (overlap({ x: sp.x, y: sp.y, w: pw, h: 1.2 }, turn, 0) ? 20 : 0) : 0);
   const byYard = yd ? grid(pw, 1.2, yd.sq[0] + 0.5 + dir[0] * 3, yd.sq[1] + 0.5 + dir[1] * 3, 3).filter(sp => { const d = Math.hypot(sp.x + pw / 2 - yd.sq[0] - 0.5, sp.y + 0.6 - yd.sq[1] - 0.5); return d >= 2.5 && d <= 6; }) : [];
   /* (a manor's: six to twelve squares from the kitchen door first, then four to six, then farther, the nearest last) */
   const band = sp => { const d = Math.hypot(sp.x + pw / 2 - bx, sp.y + 0.6 - by); return d >= 6 && d <= 12 ? 0 : d >= 4 && d < 6 ? 1 : d > 12 ? 2 : 3; };
-  const privy = { id: "yard-privy", kind: "privy", label: big ? worn("a wooden two-seat privy with a crescent cut in its door", "a rotted, leaning two-seat privy") : worn("a little wooden privy with a crescent cut in its door", "a rotted, leaning wooden privy"), w: pw, h: 1.2, z: 7, color: "#7a5636" };
+  const privy = { id: "yard-privy", kind: "privy", label: pw > 2 ? worn("a long wooden privy of four seats, a crescent cut in each door", "a rotted, leaning wooden privy of four seats") : big ? worn("a wooden two-seat privy with a crescent cut in its door", "a rotted, leaning two-seat privy") : worn("a little wooden privy with a crescent cut in its door", "a rotted, leaning wooden privy"), w: pw, h: 1.2, z: 7, color: "#7a5636" };
   /* Fable review 7 (a privy hard against a bedroom wall, a hedge, a woodpile): a square of ground round it first, where there is any */
   const roomy = sp => { const r = { x: sp.x, y: sp.y, w: pw, h: 1.2 };
     return !boxes.some(b => overlap(r, b, 1)) && !g.pieces.some(q => (/^yard-hedge-|woodpile|stump/.test(q.id ?? "") || q.kind === "woodpile") && overlap(r, q, 1)); };
@@ -456,10 +471,10 @@ function wellAndPrivy(place, g, kept, boxes) {
   const millSide = sp => home && Math.hypot(sp.x + 0.6 - home.box.x - home.box.w / 2, sp.y + 0.6 - home.box.y - home.box.h / 2) >= Math.hypot(sp.x + 0.6 - place.buildings[0].box.x - place.buildings[0].box.w / 2, sp.y + 0.6 - place.buildings[0].box.y - place.buildings[0].box.h / 2);
   /* Fable review 8 (a farm's privy in the map's far corner, fifteen squares from the house: round 7's square of ground had outranked the
      nearness): anywhere's privy within twelve squares of its back door first, roomy or not (an inn's nearest the guests' yard door, three squares nearer outranking a square of ground) */
-  const key = sp => (millSide(sp) ? 100 : 0) + (manor ? 2 * band(sp) : (yd ? Math.hypot(sp.x + pw / 2 - yd.sq[0] - 0.5, sp.y + 0.6 - yd.sq[1] - 0.5) / 3 : Math.hypot(sp.x + pw / 2 - bx, sp.y + 0.6 - by) > 12 ? 2 : 0)) + (roomy(sp) ? 0 : 1) + (touching(sp) ? 1.5 : 0);
+  const key = sp => (millSide(sp) ? 100 : 0) + (manor ? 2 * band(sp) : (yd ? Math.hypot(sp.x + pw / 2 - yd.sq[0] - 0.5, sp.y + 0.6 - yd.sq[1] - 0.5) / 3 : Math.hypot(sp.x + pw / 2 - bx, sp.y + 0.6 - by) > 12 ? 2 : 0)) + offFence(sp) + (roomy(sp) ? 0 : 1) + (touching(sp) ? 1.5 : 0);
   const touching = sp => g.pieces.some(q => (/^yard-hedge-|woodpile|stump/.test(q.id ?? "") || q.kind === "woodpile") && overlap({ x: sp.x, y: sp.y, w: pw, h: 1.2 }, q, 0.5));
   const privySpots = () =>
-    [...byYard, ...near.filter(sp => sp.d >= 2.5).sort((p, q) => p.d - q.d), ...grid(1.2, 1.2, corner, m.y - 1.5, 3), ...grid(1.2, 1.2, corner, m.y + 1.5, 4), ...grid(1.2, 1.2, cols - 2, 2, 3), ...grid(1.2, 1.2, 2, 2, 3),
+    [...byFence, ...byYard, ...near.filter(sp => sp.d >= 2.5).sort((p, q) => p.d - q.d), ...grid(1.2, 1.2, corner, m.y - 1.5, 3), ...grid(1.2, 1.2, corner, m.y + 1.5, 4), ...grid(1.2, 1.2, cols - 2, 2, 3), ...grid(1.2, 1.2, 2, 2, 3),
       /* Fable review 2: a tight map (a windmill and its house) still finds a corner for it, behind any of its buildings or at the map's edge */
       ...place.buildings.slice(1).flatMap(x => [...grid(1.2, 1.2, x.box.x - 1.5, x.box.y - 1.5, 3), ...grid(1.2, 1.2, x.box.x + x.box.w + 1.5, x.box.y - 1.5, 3)]),
       ...grid(1.2, 1.2, cols - 2, place.rows - 2, 3), ...grid(1.2, 1.2, 2, place.rows - 2, 3)].filter(far).filter(ourSide).filter(offSails).filter(outGarden).filter(clearOf)
@@ -504,12 +519,13 @@ function kit(place, g, kept, boxes) {
 
 /** A fence or a hedge along `lines` ([o, l, t0, t1], whole squares), 0.20.0: in lengths, open where a path goes through, round what stands in its line,
     parted at a building's frame edge (where the join would cut it); `broken`: a square gone in every four. */
-function barrier(place, g, boxes, lines, { id, thick, broken = false, ...p }) {
+function barrier(place, g, boxes, lines, { id, thick, broken = false, join = 0, ...p }) {
   const solid = place.buildings.flatMap(standsOn), cuts = o => new Set(boxes.flatMap(b => (o === "h" ? [b.x - SITE_MARGIN, b.x + b.w + SITE_MARGIN] : [b.y - SITE_MARGIN, b.y + b.h + SITE_MARGIN])));
   const stand = g.pieces.filter(q => kindOf(q).outside || !g.rooms.some(r => overlap(q, r, -0.05))), ends = cartEnds(g); let n = 0;
   for (const [o, l, t0, t1] of lines) { const at = (t, len) => (o === "h" ? { x: t, y: l, w: len, h: thick } : { x: l, y: t, w: thick, h: len }), cut = cuts(o); let from = null;
     const shut = t => { const q = at(t, 1); return q.x < 0.2 || q.y < 0.2 || q.x + q.w > place.cols - 0.2 || q.y + q.h > place.rows - 0.2 || solid.some(b => overlap(q, b, -0.02)) || place.yard.paths.some(r => overlap(q, r, -0.02)) || ends.some(r => overlap(q, r, -0.02)) || stand.some(r => overlap(q, r, 0.05) || useZones(r).some(z => overlap(q, z, -0.02))) || (broken && (t - t0) % 4 === 2); };
-    const end = t => { if (from != null && t > from) { const q = at(from + 0.05, t - from - 0.1); g.pieces.push({ id: `${id}-${++n}`, ...p, x: r3(q.x), y: r3(q.y), w: r3(q.w), h: r3(q.h) }); } from = null; };
+    /* (`join`: a line down starts hard under the line across it, one corner) */
+    const end = t => { if (from != null && t > from) { const up = o === "v" && from === t0 ? join : 0, q = at(from + 0.05 - up, t - from - 0.1 + up); g.pieces.push({ id: `${id}-${++n}`, ...p, x: r3(q.x), y: r3(q.y), w: r3(q.w), h: r3(q.h) }); } from = null; };
     for (let t = t0; t < t1; t++) { if (cut.has(t)) end(t); if (shut(t)) end(t); else from ??= t; }
     end(t1); }
   return n;
@@ -536,13 +552,22 @@ function innYard(place, g, kept, boxes) {
   if (court) for (const [i, dx] of [[1, -2.4], [2, 2.4]]) put({ id: `yard-garden-${i}`, kind: "garden", label: worn("a kitchen garden bed of cabbages, leeks and herbs", "an overgrown, weed-choked garden bed"), w: 3, h: 2, z: 0.4, color: "#5e4630" }, grid(3, 2, court.x + court.w / 2 + dx, court.y + court.h + 3.5, 1.5));
   /* 0.20.0: the yard is trodden earth, and where there is a gate a plank fence closes it, from the gate bay to the stable, up the stable's far side and
      across the back, so the way in is the cart gate (first review: one side of it stood open) */
-  const walkway = g.rooms.find(r => r.purpose === "undergallery" && r.kit !== "backwalk");
-  if (walkway && st) {
-    const gate = g.rooms.find(r => r.purpose === "cartway"), west = st.x < walkway.x, inner = west ? walkway.x : walkway.x + walkway.w, outer = west ? st.x : st.x + st.w, front = (gate ? gate.y + gate.h : walkway.y + walkway.h) - 1;
-    place.yard.patches = [...(place.yard.patches ?? []), { x: Math.min(inner, outer), y: inn.y, w: Math.abs(outer - inner), h: (gate ? gate.y : front) - inn.y, tex: "earth" }];
-    if (gate) { const from = west ? gate.x : gate.x + gate.w, near = west ? st.x + st.w : st.x;
-      barrier(place, g, boxes, [["h", front, Math.min(from, near), Math.max(from, near)], ["v", west ? outer : outer - 0.2, inn.y, st.y], ["h", inn.y, Math.min(inner, outer), Math.max(inner, outer)]],
-        { id: "yard-fence", kind: "fence", label: worn("a stout plank fence closing the inn's yard", "a broken, leaning plank fence, half its boards gone"), thick: 0.2, z: 5, color: "#7a5636", broken: !kept }); } }
+  const F = yardFence(place);
+  if (F) {
+    place.yard.patches = [...(place.yard.patches ?? []), { ...F.box, tex: "earth" }];
+    if (F.gate) barrier(place, g, boxes, F.lines, { id: "yard-fence", kind: "fence", label: worn("a stout plank fence closing the inn's yard", "a broken, leaning plank fence, half its boards gone"), thick: 0.2, z: 5, color: "#7a5636", broken: !kept });
+    /* second review (a bare earth rectangle with a well in it: unfinished, and archers in the walk own a field with no cover): what a working yard holds, clear
+       of the way in from the gate: a carrier's wagon being unloaded, its goods beside it, the stable's muck and a lantern by its doors */
+    const { box: B, west, st: S } = F, away = west ? B.x + 3 : B.x + B.w - 3, sd = outsideDoors(place).find(d => d.o.bld === "stable");
+    const wagon = put({ id: "yard-wagon", kind: "cart", label: worn("a carrier's big four-wheeled wagon with a canvas cover, half unloaded", "a wrecked wagon, a wheel gone and its boards rotted"), w: 1.8, h: 3.4, z: 5, color: "#7a5636" }, grid(1.8, 3.4, B.x + B.w / 2, B.y + B.h * 0.42, 5));
+    if (wagon && kept) { put({ id: "yard-goods-1", kind: "crate", label: "a stack of a carrier's crates", w: 1.6, h: 0.9, z: 3.5, color: "#8a6a44" }, grid(1.6, 0.9, wagon.x + 0.9, wagon.y + 4.6, 2.5));
+      put({ id: "yard-goods-2", kind: "barrel", label: "a barrel just unloaded", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" }, grid(0.8, 0.8, wagon.x + (west ? 3 : -1.2), wagon.y + 1.7, 2.5)); }
+    put({ id: "yard-cart", kind: "cart", label: worn("a guest's two-wheeled cart, its shafts resting on the ground", "a broken cart, one wheel gone"), w: 1.2, h: 2.4, z: 3, color: "#7a5636" }, grid(1.2, 2.4, away, B.y + 2.6, 4));
+    if (sd) { put({ id: "yard-muck", kind: "muck", label: worn("a muck heap by the stable, a fork stuck in it", "an old, grassed-over muck heap by the stable"), w: 1.6, h: 1.4, z: 1.5, color: "#5a4632" }, grid(1.6, 1.4, west ? S.x + 1.4 : S.x + S.w - 1.4, S.y - 1.6, 3));
+      put({ id: "yard-hay", kind: "bales", label: worn("hay sheaves stacked by the stable door", "a few rotted hay sheaves"), w: 1.8, h: 0.9, z: 3, color: "#c8a85a" }, grid(1.8, 0.9, sd.sq[0] + (west ? 3.5 : -2.5), sd.sq[1] + 0.4, 2.5));
+      const lamp2 = put({ id: "yard-lantern-2", kind: "lanternpost", label: worn("a lantern on a tall post by the stable doors, lit", "a rusted post with a broken, empty lantern"), w: 0.35, h: 0.35, z: 7, color: "#2e2e30", lit: kept }, grid(0.35, 0.35, sd.sq[0] + (west ? 2.4 : -1.4), sd.sq[1], 1.5));
+      if (lamp2 && kept) g.lights.push({ kind: "lantern", fixture: lamp2.id, x: r3(lamp2.x + 0.175), y: r3(lamp2.y + 0.175), bright: 30, dim: 60, color: "#ffc070", bld: place.buildings[0].id }); }
+  }
   const lamp = g.pieces.find(p => p.id === "yard-lantern");
   if (lamp && kept) g.lights.push({ kind: "lantern", fixture: lamp.id, x: r3(lamp.x + lamp.w / 2), y: r3(lamp.y + lamp.h / 2), bright: 30, dim: 60, color: "#ffc070", bld: place.buildings[0].id });
   return g;
@@ -566,8 +591,10 @@ function manorYard(place, g, kept, boxes) {
   for (const [i, d] of [[1, -1], [2, 1]]) put({ id: `yard-garden-${i}`, kind: "garden", label: bed, w: r3(Math.min(wide, 4)), h: 2, z: 0.4, color: "#5e4630" }, grid(Math.min(wide, 4), 2, gx + d * (0.7 + Math.min(wide, 4) / 2), back + 3.4, 1.5));
   if (!poor) for (const i of means === "grand" ? [1, 2, 3, 4] : [1, 4]) put({ id: `yard-topiary-${i}`, kind: "shrub", label: worn("a clipped round shrub", "a wild, overgrown shrub"), w: 1, h: 1, z: 3, color: "#4e6b34" }, grid(1, 1, gx + (i - 2.5) * (half - 0.7) / 1.5, back + 1.5, 1));
   const L = Math.max(1, axis - half), Rr = Math.min(cols - 1, axis + 1 + half), y1 = Math.round(top) - 1;
-  barrier(place, g, boxes, [["h", back, L, Rr], ["v", L, back + 1, y1], ["v", Rr - 0.4, back + 1, y1 - (Rr < cols - 2 ? 1 : 0)]],
-    poor ? { id: "yard-hedge", kind: "fence", label: worn("a low wattle fence round the garden", "a low wattle fence round the garden, fallen and rotting"), thick: 0.3, z: 2.5, color: "#7a6242", broken: !kept } : { id: "yard-hedge", kind: "fence", label: worn("a low clipped box hedge round the garden", "a wild, overgrown hedge round the garden"), thick: 0.4, z: 2.5, color: "#3f5a2c" });
+  barrier(place, g, boxes, [["h", back, L, Rr], ["v", L, back + 1, y1 - 1], ["v", Rr - 0.4, back + 1, y1 - 1]],   /* (both sides stop a square short of the house: a way through at each) */
+    poor ? { id: "yard-hedge", kind: "fence", label: worn("a low wattle fence round the garden", "a low wattle fence round the garden, fallen and rotting"), thick: 0.3, join: 0.72, z: 2.5, color: "#7a6242", broken: !kept } : { id: "yard-hedge", kind: "fence", label: worn("a low clipped box hedge round the garden", "a wild, overgrown hedge round the garden"), thick: 0.4, join: 0.62, z: 2.5, color: "#3f5a2c", broken: !kept });
+  /* (second review: a rich house had flowers and no vegetables): the kitchen's own bed by the kitchen's door */
+  const kdoor = !poor && outsideDoors(place).find(d => d.o.bld === place.buildings[0].id && /back door from the kitchen/.test(d.o.label ?? ""));
   /* and a forecourt before the front door: the path widened to a gravel sweep where a coach draws up */
   const fd = outsideDoors(place).find(d => d.o.bld === place.buildings[0].id && d.o.front);
   /* (first review: two squares by two, too small to turn in: the whole ground between the wings, up to six by four) */
@@ -580,15 +607,17 @@ function manorYard(place, g, kept, boxes) {
   if (ch) {
     const outer = ch.x + ch.w / 2 < m.x + m.w / 2 ? -1 : 1, sx = outer < 0 ? ch.x - 1.2 : ch.x + ch.w + 1.2, ix = outer < 0 ? ch.x + ch.w + 1.2 : ch.x - 1.2;
     put({ id: "yard-coach-trough", kind: "trough", label: worn("a long water trough by the coach house", "a dry, cracked trough by the coach house"), w: 0.8, h: 1.8, z: 2, color: "#6f6a62" },
-      [...grid(0.8, 1.8, ix, ch.y + ch.h - 2), ...grid(0.8, 1.8, sx, ch.y + ch.h - 2)]);
-    put({ id: "yard-coach-muck", kind: "muck", label: worn("a muck heap behind the coach house", "an old, grassed-over muck heap behind the coach house"), w: 1.6, h: 1.4, z: 1.5, color: "#5a4632" },
-      [...grid(1.6, 1.4, ch.x + ch.w / 2, ch.y - 1.4), ...grid(1.6, 1.4, sx, ch.y + 1.5)]);
+      /* (second review: both stood at walls with no door): at the corner by its doors */
+      [...grid(0.8, 1.8, ix, ch.y + ch.h - 1.2, 1.5), ...grid(0.8, 1.8, sx, ch.y + ch.h - 1.2, 1.5), ...grid(0.8, 1.8, ix, ch.y + ch.h - 2), ...grid(0.8, 1.8, sx, ch.y + ch.h - 2)]);
+    put({ id: "yard-coach-muck", kind: "muck", label: worn("a muck heap beside the coach house", "an old, grassed-over muck heap beside the coach house"), w: 1.6, h: 1.4, z: 1.5, color: "#5a4632" },
+      [...grid(1.6, 1.4, sx - 0.4 * -outer, ch.y + ch.h - 1.5, 3), ...grid(1.6, 1.4, ch.x + ch.w / 2, ch.y - 1.4), ...grid(1.6, 1.4, sx, ch.y + 1.5)]);
   }
   /* 0.20.0: a manor whose kitchen walls are all doors, windows, chimney and paths stacks its firewood out in the kitchen yard, never before the hall */
   const kd = outsideDoors(place).find(d => d.o.bld === place.buildings[0].id && /back door from the kitchen/.test(d.o.label ?? ""));
   if (kd && !g.pieces.some(p => p.id === "yard-woodpile")) {
     const pile = put({ id: "yard-woodpile", kind: "woodpile", label: worn("a long stack of split firewood for the kitchen", "a rotted heap of old firewood"), w: 2, h: 0.9, z: 3, color: "#7a5a3a" }, grid(2, 0.9, kd.sq[0] + 0.5, kd.sq[1] - 2, 7).filter(s => s.y < kd.sq[1] + 3));
     if (pile) put({ id: "yard-stump", kind: "stump", label: worn("a chopping stump with an axe in it", "an old chopping stump, split and mossy"), w: 0.8, h: 0.8, z: 1.5, color: "#7a5a3a" }, grid(0.8, 0.8, pile.x + 1, pile.y + 1.8, 2)); }
+  if (kdoor) put({ id: "yard-garden-3", kind: "garden", label: worn("a kitchen garden bed of cabbages, leeks and herbs", "an overgrown, weed-choked garden bed"), w: 3, h: 2, z: 0.4, color: "#5e4630" }, grid(3, 2, kdoor.sq[0] + 0.5, kdoor.sq[1] - 5, 6).filter(s => Math.hypot(s.x + 1.5 - kdoor.sq[0], s.y + 1 - kdoor.sq[1]) >= 4));
   /* (first review: a bed "along the front" six squares off the wall): hard under the hall's front windows, or a wing's */
   const M = place.buildings[0], fronts = (M.ranges ?? [M.box]).map(q => ({ ...q, hall: q.id === "hall" })).sort((p, q) => q.hall - p.hall);
   put({ id: "yard-manor-flowers", kind: "flowers", label: worn("a flower bed along the front", "a bed of weeds along the front"), w: 2.4, h: 0.7, z: 0.5, color: "#5e4630" }, fronts.flatMap(q => [0.3, 0.7, 0.5].flatMap(t => [-1, -0.5, 0, 0.5, 1].map(d => ({ x: q.x + q.w * t + d - 1.2, y: q.y + q.h + 0.65 })))));

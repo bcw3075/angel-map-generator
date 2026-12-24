@@ -219,9 +219,10 @@ function drawGoods(p, g, W, H, n, r, { dark: unlit = false } = {}) {
     if (!/crate|box/.test(lab) && lab) return false;   /* (a cradle, a sack barrow: no crate) */
     for (let i = 0; i < m; i++) { const x0 = long ? (W * i) / m : 0, y0 = long ? 0 : (H * i) / m, w = long ? W / m : W, h = long ? H : H / m, b = ft * 0.35;
       rect(x0, y0, w, h, shade(col, 0.55)); rect(x0 + 2, y0 + 2, w - 4, h - 4, col);
-      if (open) { rect(x0 + b, y0 + b, w - 2 * b, h - 2 * b, /bottle/.test(lab) ? "#c8a85a" : /onion|turnip/.test(lab) ? "#7a5630" : "#2e2216");   /* (pale onions on a dark bed read as coal) */
-        if (state !== "empty" || /bottle/.test(lab)) for (let q = 0; q < 26; q++) { const x = x0 + b * 1.4 + r() * (w - b * 2.8), y = y0 + b * 1.4 + r() * (h - b * 2.8);
-          /bottle/.test(lab) ? (disc(x, y, ft * 0.2, "#2f4a32"), disc(x, y, ft * 0.07, "#c8b088")) : /nail|horseshoe/.test(lab) ? (g.strokeStyle = "#8a8e94", g.lineWidth = ft * 0.1, g.beginPath(), g.arc(x, y, ft * 0.22, 0, Math.PI * 1.3), g.stroke()) : disc(x, y, ft * 0.22, /apple/.test(lab) ? pick(["#a8302a", "#8a3a24", "#a8a03a"]) : pick(inside ? ["#d09a48", "#e2c48a", "#a85f86"] : ["#5a4a36", "#6e5c44", "#44382a"])); }
+      if (open) { rect(x0 + b, y0 + b, w - 2 * b, h - 2 * b, /bottle/.test(lab) ? "#c8a85a" : /apple/.test(lab) ? "#cdb57a" : /onion|turnip/.test(lab) ? "#7a5630" : "#2e2216");   /* (pale onions on a dark bed read as coal) */
+        if (state !== "empty" || /bottle/.test(lab)) for (let q = 0; q < (/apple/.test(lab) ? 16 : 26); q++) { const x = x0 + b * 1.4 + r() * (w - b * 2.8), y = y0 + b * 1.4 + r() * (h - b * 2.8);
+          /bottle/.test(lab) ? (disc(x, y, ft * 0.2, "#2f4a32"), disc(x, y, ft * 0.07, "#c8b088")) : /nail|horseshoe/.test(lab) ? (g.strokeStyle = "#8a8e94", g.lineWidth = ft * 0.1, g.beginPath(), g.arc(x, y, ft * 0.22, 0, Math.PI * 1.3), g.stroke()) : disc(x, y, ft * (/apple/.test(lab) ? 0.33 : 0.22), /apple/.test(lab) ? pick(["#a63c34", "#8fa648", "#b9b356"])   /* (0.20.0: small red dots on a dark bed read as glowing coals: big apples, more green than red, on straw) */
+               : pick(inside ? ["#d09a48", "#e2c48a", "#a85f86"] : ["#5a4a36", "#6e5c44", "#44382a"])); }
         old(); continue; }
       for (let q = 1; q < 4; q++) long ? line(x0, y0 + (h * q) / 4, x0 + w, y0 + (h * q) / 4, shade(col, 0.6), 2) : line(x0 + (w * q) / 4, y0, x0 + (w * q) / 4, y0 + h, shade(col, 0.6), 2);
       g.strokeStyle = shade(col, 0.45); g.lineWidth = b * 0.6; g.strokeRect(x0 + b * 0.3, y0 + b * 0.3, w - b * 0.6, h - b * 0.6);
@@ -553,7 +554,7 @@ export function drawTop(p, g, W, H, n, extra = {}) {
     case "table": case "nightstand": case "sideboard": case "bench": case "washstand": case "counter": {
       grain(long); border();
       if (k.shape === "sideboard") line(0, p.face === "n" ? n * 0.08 : H - n * 0.08, W, p.face === "n" ? n * 0.08 : H - n * 0.08, "#3b2a1a", n * 0.06);
-      if (k.shape === "bench") { /* a vise at one end */ rect(W - n * 0.35, H * 0.15, n * 0.25, H * 0.35, "#3a3b3e"); }
+      if (k.shape === "bench" && /vise|workbench/.test(p.label ?? "")) { /* a vise at one end (0.20.0: a workbench's, not a dining bench's) */ rect(W - n * 0.35, H * 0.15, n * 0.25, H * 0.35, "#3a3b3e"); }
       if (k.shape === "counter") { /* a thick front board on the customers' side */ const b = n * 0.1; p.face === "n" ? rect(0, 0, W, b, shade(col, 0.7)) : p.face === "s" ? rect(0, H - b, W, b, shade(col, 0.7)) : p.face === "w" ? rect(0, 0, b, H, shade(col, 0.7)) : rect(W - b, 0, b, H, shade(col, 0.7)); }
       if (k.shape === "washstand") { disc(W / 2, H / 2, Math.min(W, H) * 0.3, shade(col, 0.75)); }
       laidPewter(p, g, W, H, n, r);
@@ -594,6 +595,11 @@ export function drawTop(p, g, W, H, n, extra = {}) {
         blob(0.8, "#7a4d24"); const ox = W * 0.03, oy = -W * 0.02; for (let q = 0.76, i = 0; q > 0.05; q -= 0.062, i++) blob(q, i % 2 ? "#9c682f" : "#dcae6c", ox * (1 - q), oy * (1 - q));
         if (/\baxe\b/.test(p.label ?? "")) { line(W * 0.36, H * 0.4, W * 0.98, H * 0.86, "#2a1a0e", n * 0.085); line(W * 0.36, H * 0.4, W * 0.98, H * 0.86, "#a3713c", n * 0.05); g.fillStyle = "#3a3f45"; g.beginPath(); g.moveTo(W * 0.4, H * 0.3); g.lineTo(W * 0.5, H * 0.44); g.lineTo(W * 0.3, H * 0.62); g.lineTo(W * 0.14, H * 0.38); g.closePath(); g.fill(); line(W * 0.3, H * 0.62, W * 0.14, H * 0.38, "#c9d0d6", n * 0.035); } break; }
       if (k.shape === "stump") for (let i = 1; i < 4; i++) { g.strokeStyle = dark; g.lineWidth = 1.5; g.beginPath(); g.arc(W / 2, H / 2, (W / 2) * i / 4, 0, Math.PI * 2); g.stroke(); }
+      if (k.shape === "bucket" && /basket|churn/.test(p.label ?? "")) { /* (0.20.0: a basket of mending and a butter churn were drawn as pails of blue water) */
+        const R = Math.min(W, H) / 2; if (/churn/.test(p.label)) { disc(W / 2, H / 2, R * 0.8, shade(col, 1.15)); disc(W / 2, H / 2, R * 0.16, "#2e2116"); disc(W / 2, H / 2, R * 0.1, "#c9a86a"); break; }
+        for (let i = 0; i < 20; i++) { const t = i / 20 * 6.283; line(W / 2 + Math.cos(t) * R * 0.78, H / 2 + Math.sin(t) * R * 0.78, W / 2 + Math.cos(t + 0.2) * R * 0.98, H / 2 + Math.sin(t + 0.2) * R * 0.98, i % 2 ? "#c2a068" : "#7a5c34", n * 0.04); }
+        disc(W / 2, H / 2, R * 0.76, "#4a3622"); const goods = extra.dark ? ["#4a4032", "#5a4e3c"] : /apple/.test(p.label) ? ["#a63c34", "#8fa648", "#b9b356"] : ["#cfc4ac", "#8d9aa6", "#a88a70", "#b9ad92"];
+        for (let i = 0; i < 9; i++) { const t = i * 2.4, q = R * 0.17 * Math.sqrt(i); disc(W / 2 + Math.cos(t) * q, H / 2 + Math.sin(t) * q, R * 0.24, goods[i % goods.length]); } break; }
       if (k.shape === "bucket") { disc(W / 2, H / 2, W / 2 - n * 0.1, extra.dark ? "#2e2318" : "#4f6f80"); line(W * 0.1, H * 0.9, W * 0.95, -H * 0.2, "#c9a86a", n * 0.06); }
       break; }
     case "sack": { g.clearRect(0, 0, W, H); const m = Math.max(1, Math.round((long ? W : H) / (n * 0.55)));
@@ -656,6 +662,11 @@ export function drawTop(p, g, W, H, n, extra = {}) {
         for (let i = 0; i < W * H / (n * n) * 34; i++) { const x = m + r() * (W - 2 * m), y = m + r() * (H - 2 * m), c = ["#5f7038", "#74834a", "#8a8a50", "#4c5a2e"][i % 4]; for (let j = 0; j < 8; j++) { const t = r() * 6.283, l = n * (0.08 + 0.12 * r()); line(x, y, x + Math.cos(t) * l, y + Math.sin(t) * l, shade(c, 0.85 + 0.35 * r()), n * 0.028); } } break; }
       const plant = (x, y, R, cs) => { for (const [q, e, c] of [[1, 7, cs[0]], [0.7, 6, cs[1]], [0.38, 4, cs[2]]]) for (let i = 0; i < e; i++) { const t = (i / e) * 6.283 + r(); g.fillStyle = shade(c, 0.88 + 0.24 * r()); g.beginPath(); g.ellipse(x + Math.cos(t) * R * q * 0.6, y + Math.sin(t) * R * q * 0.6, R * q * 0.55, R * q * 0.26, t, 0, 7); g.fill(); } };
       const green = [["#2f5a26", "#4a8036", "#7bab55"], ["#3d6a2c", "#5f9440", "#93ba60"], ["#35603a", "#54865a", "#86ad80"]];
+      if (/edged with box/.test(p.label ?? "")) { /* (0.20.0: a rich house's flower bed was drawn as a cabbage patch): a clipped green edge all round and across the middle, flowers in the two halves */
+        const t = n * 0.2, box = (x, y, w, h) => { rect(x, y, w, h, "#33502a"); for (let i = 0; i < w * h / (n * n) * 90; i++) disc(x + r() * w, y + r() * h, n * 0.045, r() < 0.5 ? "#4c7038" : "#5f8646"); };
+        const beds = long ? [[t, t, (W - 3 * t) / 2, H - 2 * t], [(W + t) / 2, t, (W - 3 * t) / 2, H - 2 * t]] : [[t, t, W - 2 * t, (H - 3 * t) / 2], [t, (H + t) / 2, W - 2 * t, (H - 3 * t) / 2]], hues = [["#c8485c", "#efe9dc"], ["#9a68c0", "#e6d04a"]];
+        for (const [b, [x0, y0, w, h]] of beds.entries()) { for (let i = 0; i < w * h / (n * n) * 16; i++) plant(x0 + r() * w, y0 + r() * h, n * 0.13, green[i % 3]); for (let i = 0; i < w * h / (n * n) * 22; i++) { const x = x0 + n * 0.08 + r() * (w - n * 0.16), y = y0 + n * 0.08 + r() * (h - n * 0.16), c = hues[b][i % 2]; for (let q = 0; q < 5; q++) disc(x + Math.cos(q * 1.257) * n * 0.035, y + Math.sin(q * 1.257) * n * 0.035, n * 0.028, c); disc(x, y, n * 0.018, "#6a4a1c"); } }
+        box(0, 0, W, t); box(0, H - t, W, t); box(0, 0, t, H); box(W - t, 0, t, H); long ? box(W / 2 - t / 2, 0, t, H) : box(0, H / 2 - t / 2, W, t); break; }
       if (k.shape === "garden") { const rows = Math.max(2, Math.round(V / (n * 0.55))); for (let j = 0; j < rows; j++) { const v = m + (j + 0.5) * (V - 2 * m) / rows, big = j % 2 === 0, s0 = n * (big ? 0.36 : 0.22); for (let a = m + s0 * 0.5; a < U - m; a += s0) plant(...xy(a, v + (r() - 0.5) * n * 0.04), n * (big ? 0.23 : 0.15) * (0.88 + 0.24 * r()), green[j % 3]); } break; }
       for (let i = 0; i < W * H / (n * n) * 26; i++) plant(m + r() * (W - 2 * m), m + r() * (H - 2 * m), n * (0.12 + 0.06 * r()), green[i % 3]);
       for (let i = 0, e = Math.round(U / (n * 0.3)); i < e; i++) { const c = ["#e6d04a", "#c8485c", "#efe9dc", "#9a68c0"][i % 4], u = m + (i + 0.5) * (U - 2 * m) / e; for (let j = 0; j < 5; j++) { const [x, y] = xy(u + (r() - 0.5) * n * 0.26, m + r() * (V - 2 * m)); for (let t = 0; t < 5; t++) disc(x + Math.cos(t * 1.257) * n * 0.026, y + Math.sin(t * 1.257) * n * 0.026, n * 0.02, c); disc(x, y, n * 0.014, "#6a4a1c"); } }
@@ -823,7 +834,10 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       g.clearRect(0, 0, W, H); const R = W / 2, cs = [col, shade(col, 1.2), shade(col, 0.8), shade(col, 1.05)]; disc(R, R, R * 0.86, shade(col, 0.5));
       for (let i = 0; i < 1500; i++) { const f = 1 - i / 1500, t = r() * 6.283, q = f * R * 0.86, L = R * (0.12 + 0.12 * r()), b = t + (r() - 0.5) * 0.7, lit = 1 - 0.28 * Math.sin(t + 0.8) - 0.12 * f; line(R + Math.cos(t) * q, R + Math.sin(t) * q, R + Math.cos(t) * q + Math.cos(b) * L, R + Math.sin(t) * q + Math.sin(b) * L, shade(cs[i % 4], lit), n * 0.022); }
       for (let i = 0; i < 40; i++) { const t = r() * 6.283; line(R, R, R + Math.cos(t) * R * 0.16 * r(), R + Math.sin(t) * R * 0.16 * r(), shade(col, 1.35), n * 0.022); } break; }
-    case "well": { g.clearRect(0, 0, W, H); disc(W / 2, H / 2, W / 2, shade(col, 0.9)); disc(W / 2, H / 2, W * 0.34, "#1d2a30"); line(W * 0.08, H / 2, W * 0.92, H / 2, "#6a4a2c", n * 0.1); rect(W * 0.44, H * 0.4, W * 0.12, H * 0.2, "#7a5a3a"); break; }
+    case "well": { g.clearRect(0, 0, W, H);
+      if (/hand pump/.test(p.label ?? "")) { /* (0.20.0: a pump by a trough was drawn as a second, smaller well): a square stone slab, the iron barrel on it, its spout and its long handle */
+        rect(W * 0.06, H * 0.06, W * 0.88, H * 0.88, "#4e4a44"); rect(W * 0.1, H * 0.1, W * 0.8, H * 0.8, "#8f897e"); line(W * 0.5, H * 0.1, W * 0.5, H * 0.9, "#6f6a60", n * 0.02); line(W * 0.1, H * 0.5, W * 0.9, H * 0.5, "#6f6a60", n * 0.02);
+        const iron = /rust/.test(p.label) ? "#6e4a34" : "#3c4146"; line(W * 0.5, H * 0.5, W * 0.12, H * 0.5, iron, n * 0.1); line(W * 0.5, H * 0.5, W * 0.9, H * 0.22, iron, n * 0.055); disc(W / 2, H / 2, W * 0.17, "#24282c"); disc(W / 2, H / 2, W * 0.12, iron); break; } disc(W / 2, H / 2, W / 2, shade(col, 0.9)); disc(W / 2, H / 2, W * 0.34, "#1d2a30"); line(W * 0.08, H / 2, W * 0.92, H / 2, "#6a4a2c", n * 0.1); rect(W * 0.44, H * 0.4, W * 0.12, H * 0.2, "#7a5a3a"); break; }
     case "cart": {
       /* a cart's bed of planks, two wheels at its sides, its shafts reaching out at one end */
       const alongX = W >= H, bed = alongX ? [W * 0.08, H * 0.18, W * 0.6, H * 0.64] : [W * 0.18, H * 0.08, W * 0.64, H * 0.6];
