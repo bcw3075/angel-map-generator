@@ -154,5 +154,11 @@
     "prompt": "40a7b10c81aa1c2a",
     "reason": "0.18.0: houses and farmhouses are laid out again as ranges, with new furniture and yards, so this case shows another plan. A layout change by design, not a change in how words are composed; rerun this case's benchmark when the paid painter is next measured.",
     "date": "2026-12-24"
+  },
+  {
+    "case": "smithy-ground",
+    "prompt": "7da082dae195220c",
+    "reason": "0.19.0: the smithy is laid out anew, its workshop and home each a range of its own; a layout change by design, shown free as photographs first; rerun this case's benchmark when the paid painter is next measured.",
+    "date": "2026-12-24"
   }
 ]

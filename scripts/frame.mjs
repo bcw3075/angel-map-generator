@@ -657,23 +657,33 @@ export function draftFacts(place, floor, opts = {}) {
   const bld = opts.frame?.bld ?? (typeof opts.flight === "string" ? place?.stairs?.find(s => s.id === opts.flight) : opts.flight)?.bld, B = bld != null ? place?.buildings?.find(b => b.id === bld) : null;
   return { ...pictureFacts(place, floor, opts), kind: kindShort(B ? { ...place, kind: B.kind ?? place.kind } : { ...place, kind: place?.kind ?? "building" }), means: meansOf(place), condition: conditionOf(place) };
 }
+const DRAFT_COVERS = new Set(["thatch", "reed", "tile", "sod", "slabs", "slate", "board", "earth"]), DRAFT_GROUNDS = new Set(["dry", "rough", "litter", "wet", "stony", "rock"]);
 /* what the picture shows, in the trainer's words */
 function pictureFacts(place, floor, { part = null, flight = null, frame = null } = {}) {
   const fl = typeof floor === "string" ? place?.floors?.find(f => f.id === floor) : floor;
   const known = (f, rooms, R = null) => { const w = draftWalls(place, f, R), m = draftFloor(rooms); return w && m ? { walls: w, floor: m } : {}; };
   const under = f => f?.outside === "rock" || f?.outside === "earth";
   const roomsOf = (f, bld) => (f?.rooms ?? []).filter(r => !r.solid && (bld != null ? r.bld === bld : r.zone !== "wall"));
+  /* 0.19.0: the yard by its ground, where the photograph draws one the trainer has a word for (a plain "yard" is painted as green grass). The
+     season is not said: the photograph shows none */
+  const yard = { setting: DRAFT_GROUNDS.has(place?.yard?.ground) ? `yard-${place.yard.ground}` : "yard" };
   if (flight) {
     const F = typeof flight === "string" ? place?.stairs?.find(s => s.id === flight) : flight, low = place?.floors?.find(f => f.id === F?.lower) ?? fl;
     if (under(low)) return { setting: "under", stairs: true, walls: "stone", floor: "stone" };
     if (place?.castle && F?.bld == null) return { setting: "yard", stairs: true };   /* a castle's stone steps up the curtain's inner face, in the open ward */
     return { setting: "indoor", stairs: true, ...(low ? known(low, roomsOf(low, F?.bld), F?.bld != null ? { bld: F.bld } : null) : {}) };
   }
-  if (part === "roofsheet" || frame?.roof) return { setting: "roof" };
+  if (part === "roofsheet") return { setting: "roof" };
+  /* 0.19.0: a roof's covering by name, where its record says one the trainer has a word for (it paints a plain "roof" as shingles) */
+  if (frame?.roof) { const c = place?.castle ? null : fl?.roofs?.find(r => r.bld === frame.bld && r.cover)?.cover; return { setting: DRAFT_COVERS.has(c) ? `roof-${c}` : "roof" }; }
   if (under(fl)) return { setting: "under", walls: "stone", floor: "stone" };
-  if (part === "surround" || (place?.castle && !frame)) return { setting: "yard" };
+  if (part === "surround" || (place?.castle && !frame)) return yard;
   const rooms = roomsOf(fl, frame?.bld);
-  if (!rooms.length) return { setting: "yard" };
+  if (!rooms.length) return yard;
   if (rooms.every(r => OPEN_TOPS.has(r.purpose)) || (place?.keep && fl?.id === "walk")) return { setting: "roof" };   /* (0.10.0: and a keep's top, roofs and a walk in the open air round a caphouse: never voted on) */
-  return { setting: "indoor", ...known(fl, rooms, frame) };
+  const facts = { setting: "indoor", ...known(fl, rooms, frame) };
+  /* 0.19.0: and the water of a mill's race or spillway in the picture (left unsaid it was painted as a road or a ditch); an abandoned mill's is mud */
+  const sees = p => !frame || (p.x < frame.x + frame.w && p.x + p.w > frame.x && p.y < frame.y + frame.h && p.y + p.h > frame.y);
+  if (facts.floor && fl?.pieces?.some(p => (p.kind === "race" || p.kind === "spillway") && !/silted/.test(p.label ?? "") && sees(p))) facts.floor += "-water";
+  return facts;
 }

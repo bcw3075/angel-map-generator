@@ -41,12 +41,12 @@ const DINING = TABLES.map(t => ({ ...t, label: t.chairs === 4 ? "a polished tabl
 export const PURPOSES = {
   smithy: {
     anchor: [
-      { id: "forge", kind: "forge", label: "a brick forge with glowing coals", at: "wall", w: 3, h: 1.7, z: 3.5, color: C.brick, want: { outside: true, window: "away", door: "away" }, group: "smith", glow: "#ff5a10",
+      { id: "forge", kind: "forge", label: "a brick forge with glowing coals", at: "wall", offLine: true, w: 3, h: 1.7, z: 3.5, color: C.brick, want: { outside: true, window: "away", door: "away" }, group: "smith", glow: "#ff5a10",
         chimney: { label: "the forge's stone chimney", w: 1.8, h: 0.95, z: 16, color: "#6b5a50" }, light: { kind: "forge", bright: 20, dim: 40, color: "#ff6a10", at: "mouth" } }
     ],
     groups: [
       { id: "bellows", kind: "bellows", label: "a pair of leather bellows", at: "wall", w: 1.2, h: 0.8, z: 2.5, color: "#5a3a22", group: "smith", want: { near: ["forge", 0.3] } },
-      { id: "stump", kind: "stump", label: "an iron anvil on a tree stump", at: "free", w: 0.9, h: 0.9, z: 2, color: "#6a4a2c", group: "smith", want: { mouth: ["forge", 1.2, 2.2] },
+      { id: "stump", kind: "stump", label: "an iron anvil on a tree stump", at: "free", offLine: true, w: 0.9, h: 0.9, z: 2, color: "#6a4a2c", group: "smith", want: { mouth: ["forge", 1.2, 2.2] },
         top: { id: "anvil", kind: "anvil", label: "an iron anvil", w: 0.7, h: 0.4, z: 2.9, color: C.iron } },
       { id: "trough", kind: "trough", label: "a quench trough of water", at: "wall", w: 1.8, h: 0.8, z: 2.5, color: "#4a3a28", water: true, group: "smith", want: { near: ["stump", 2.2], window: "away" } },
       { id: "coal", kind: "coal", label: "a bin of coal", at: "wall", w: 1.1, h: 1.1, z: 2, color: "#1c1c1c", group: "smith", want: { near: ["forge", 0.4] } },
@@ -62,8 +62,8 @@ export const PURPOSES = {
     ],
     /* the open floor of a big room: a second place to work, kept off the lanes (Rhea, 4:09 PM: "some rooms look a little sparse for their size") */
     middle: [
-      { id: "slack-tub", kind: "barrel", label: "a slack tub of water for quick quenching", at: "free", w: 0.8, h: 0.8, z: 2.5, color: "#5a4a38", water: true, want: { near: ["stump", 0.6] }, minArea: 40 },
-      { id: "tool-tub", kind: "bucket", label: "a bucket of tongs and punches beside the anvil", at: "free", w: 0.6, h: 0.6, z: 2.5, color: "#4b4038", want: { near: ["stump", 0.5], far: ["slack-tub", 0.3] }, minArea: 50 },
+      { id: "slack-tub", kind: "barrel", label: "a slack tub of water for quick quenching", at: "free", offLine: true, w: 0.8, h: 0.8, z: 2.5, color: "#5a4a38", water: true, want: { near: ["stump", 0.6] }, minArea: 40 },
+      { id: "tool-tub", kind: "bucket", label: "a bucket of tongs and punches", at: "free", offLine: true, w: 0.6, h: 0.6, z: 2.5, color: "#4b4038", want: { near: ["stump", 0.5], far: ["slack-tub", 0.3] }, minArea: 50 },
       { id: "vise-bench", kind: "bench", label: "a heavy bench with a leg vise", at: "free", offWay: 5, w: 2, h: 0.9, z: 3, color: C.wood, want: { far: ["forge", 3], near: ["bench", 4] }, surface: "a leg vise, files, a rasp and a half-made hinge", minArea: 60 },
       { id: "second-stump", kind: "stump", label: "a second, smaller anvil on a stump for the striker", at: "free", offWay: 3, w: 0.8, h: 0.8, z: 2, color: "#6a4a2c", want: { near: ["vise-bench", 1.5] }, minArea: 70 },
       { id: "bar-trestle", kind: "barstock", label: "lengths of iron bar laid across a pair of trestles", at: "free", offWay: 3, w: 2, h: 0.8, z: 2.5, color: "#4b4038", want: { far: ["forge", 3], near: ["vise-bench", 3] }, minArea: 90 },
@@ -2099,7 +2099,8 @@ PURPOSES.taproom = {
     { id: "bar", kind: "bar", label: "the bar, a long wooden counter", at: "wall", group: "bar", unless: "bar", w: 2.6, h: 0.8, z: 3.5, color: "#6e4a2c", inset: 2, want: { far: ["hearth", 0.8], near: ["servedoor", 2.5] }, surface: "tankards, a jug and a wiped cloth" },
     { id: "bar-casks", kind: "casks", label: "casks of ale on a rack behind the bar, one tapped", at: "wall", group: "bar", w: 2.4, h: 0.7, z: 3.5, color: "#6b4a2b", want: { behind: "bar", only: true }, blind: true, optional: true },
     /* (the cellar steps can take the wall behind it) */
-    ...[2.4, 1.6].map(w => ({ id: "bar-casks", kind: "casks", label: "casks of ale on a rack against the wall by the bar, one tapped", at: "wall", group: "bar", w, h: 0.7, z: 3.5, color: "#6b4a2b", want: { near: ["bar", 1.6] }, blind: true, unless: "bar-casks", optional: true })),
+    ...[2.4, 1.6].map(w => ({ id: "bar-casks", kind: "casks", label: "casks of ale on a rack against the wall by the bar, one tapped", at: "wall", group: "bar", w, h: 0.7, z: 3.5, color: "#6b4a2b", want: { near: ["bar", 1.6] }, within: ["bar", 1.6], blind: true, unless: "bar-casks", optional: true })),
+    { id: "bar-casks", kind: "casks", label: "a cask of ale on a low stand by the bar, tapped", at: "wall", group: "bar", w: 0.9, h: 0.7, z: 3.5, color: "#6b4a2b", want: { near: ["bar", 1.6] }, within: ["bar", 1.6], unless: "bar-casks", optional: true },
     { id: "bar-casks", kind: "casks", label: "casks of ale on a rack against the wall by the bar, one tapped", at: "wall", group: "bar", w: 2.4, h: 0.7, z: 3.5, color: "#6b4a2b", want: { near: ["bar", 1.6], window: "away" }, unless: "bar-casks" },
     ...TAP_TABLES
   ],
@@ -2435,10 +2436,16 @@ function candidates(floor, r, step, placed) {
   /* 0.19.0 (Fable reviews): `blind` keeps a piece off every window; `offWay` keeps it out of the way in: two squares deep (or as many as it says) before the front door and
      the door the household serves by; `outOf: id` keeps guests from behind a bar; `within: [id, d]` holds it to d squares of a piece */
   if (step.blind) out = out.filter(c => !c.wall || !openingsOn(floor, r, c.wall, "window").some(([a, b]) => a < c.along + (c.wall === "n" || c.wall === "s" ? c.w : c.h) - 0.05 && b > c.along + 0.05));
-  if (step.offWay) { const ways = doorsOf(floor, r).filter(o => o.front || o.serve).map(o => { const q = doorSquare(o, r), ns = o.a[1] === o.b[1]; const n = step.offWay === true ? 2 : step.offWay; return ns ? { x: q.x, y: q.y - (q.y > r.y + r.h / 2 ? n - 1 : 0), w: 1, h: n } : { x: q.x - (q.x > r.x + r.w / 2 ? n - 1 : 0), y: q.y, w: n, h: 1 }; }); out = out.filter(c => !ways.some(w => hits(w, c))); }
+  if (step.offWay) { const ways = doorsOf(floor, r).filter(o => o.front || o.serve).map(o => { const q = doorSquare(o, r), ns = o.a[1] === o.b[1], n = step.offWay === true ? 2 : step.offWay; return ns ? { x: q.x, y: q.y - (q.y > r.y + r.h / 2 ? n - 1 : 0), w: 1, h: n } : { x: q.x - (q.x > r.x + r.w / 2 ? n - 1 : 0), y: q.y, w: n, h: 1 }; }); out = out.filter(c => !ways.some(w => hits(w, c))); }
+  /* `offLine`: where there is a choice of places, the forge and its anvil stand clear of the wide door's line, however deep the room, and of the two squares inside the door from the home */
+  if (step.offLine) { const serve = doorsOf(floor, r).filter(o => o.serve).map(o => { const q = doorSquare(o, r); return o.a[1] === o.b[1] ? { x: q.x, y: q.y - (q.y > r.y + r.h / 2 ? 1 : 0), w: 1, h: 2 } : { x: q.x - (q.x > r.x + r.w / 2 ? 1 : 0), y: q.y, w: 2, h: 1 }; });
+    const wide = doorsOf(floor, r).filter(o => o.front && o.pair), ns = o => o.a[1] === o.b[1];
+    const off = out.filter(c => !serve.some(w => hits(w, c)) && !wide.some(o => ns(o) ? c.x < Math.max(o.a[0], o.b[0]) && c.x + c.w > Math.min(o.a[0], o.b[0]) : c.y < Math.max(o.a[1], o.b[1]) && c.y + c.h > Math.min(o.a[1], o.b[1]))); if (off.length) out = off; }
   if (step.outOf) { const q = placed.find(p => p.id === step.outOf); if (q) {   /* (at the end by the way through to the kitchen the strip runs on to the wall) */
     const ns = q.face === "s" || q.face === "n", way = doorsOf(floor, r).find(o => o.serve), w = way && doorSquare(way, r), lo = ns ? q.x : q.y, len = ns ? q.w : q.h, r0 = ns ? r.x : r.y, r1 = r0 + (ns ? r.w : r.h), t = w ? (ns ? w.x : w.y) + 0.5 : null;
-    const a = t != null && t < lo + len / 2 ? r0 : lo - 1.2, b = t != null && t >= lo + len / 2 ? r1 : lo + len + 1.2;
+    /* (and a square past its casks where they stand beyond its end, or on to the wall when only a corner is left there) */
+    const k = placed.find(p => p.id === `${step.outOf}-casks`), k0 = k ? (ns ? k.x : k.y) : lo, k1 = k ? k0 + (ns ? k.w : k.h) : lo + len, past0 = k0 < lo ? (k0 - r0 < 4 ? r0 : k0 - 1) : lo - 1.2, past1 = k1 > lo + len ? (r1 - k1 < 4 ? r1 : k1 + 1) : lo + len + 1.2;
+    const a = t != null && t < lo + len / 2 ? r0 : Math.min(lo - 1.2, past0), b = t != null && t >= lo + len / 2 ? r1 : Math.max(lo + len + 1.2, past1);
     const box = q.face === "s" ? { x: a, y: r.y, w: b - a, h: q.y + q.h - r.y } : q.face === "n" ? { x: a, y: q.y, w: b - a, h: r.y + r.h - q.y } : q.face === "e" ? { x: r.x, y: a, w: q.x + q.w - r.x, h: b - a } : { x: q.x, y: a, w: r.x + r.w - q.x, h: b - a };
     out = out.filter(c => !hits(c, box)); } }
   if (step.within) { const q = placed.find(p => p.id === step.within[0]); out = q ? out.filter(c => Math.hypot(Math.max(0, q.x - c.x - c.w, c.x - q.x - q.w), Math.max(0, q.y - c.y - c.h, c.y - q.y - q.h)) <= step.within[1]) : []; }

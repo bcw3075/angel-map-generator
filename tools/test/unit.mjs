@@ -2717,7 +2717,7 @@ t("rs-4 a resend keeps the mode; the bridge is never handed a stored or practice
    stairs' words as requestStairs composed them, BEFORE the composer (writer.mjs `askWords`, stairs.mjs `stairsWords`) was taken out of them:
    the refactor must leave every byte as it was. From now on pb-gate guards them. (Castles part 3, run 3, ledger L28-2: fort-stable's frame
    grows round its trough, so its words' positions moved: re-pinned, with a waiver in tools/bench/waivers.json. Castles part 3, run 5: the fort keep's frame takes in the ward's garden beds and water butt beside it, so its frame grew and its positions moved: re-pinned, with a waiver. 0.9.2: every case's words name the setting and its signs of use and each roof's form: all nine re-pinned, a waiver each.) */
-const PINNED = { "smithy-ground": ["06b20eaf781de6a4", "528973fb3479c65a"], "house-upper": ["a2986086fa8f2e39", "1e0184fb11a68092"], "house-stairs": ["ab5e0ca807d224bc", null], "farm-ground": ["c1778953138ae196", null], "fort-keep": ["e982638f6f5af947", "51d8d2d2afe45576"], "fort-stable": ["e967f8e2ffed04c3", "f20e2b02b5f5c023"], "fort-guardroom": ["c191324eb5806a4d", "d8c5f14677cdf6d4"], "crypt": ["61a2af451bad631c", "a8f6c2432fe32836"], "inn-roof": ["c20297bbcaa64aba", null] };
+const PINNED = { "smithy-ground": ["0f2577a2521b48ec", "17f876ea7fce0672"], "house-upper": ["a2986086fa8f2e39", "1e0184fb11a68092"], "house-stairs": ["ab5e0ca807d224bc", null], "farm-ground": ["c1778953138ae196", null], "fort-keep": ["e982638f6f5af947", "51d8d2d2afe45576"], "fort-stable": ["e967f8e2ffed04c3", "f20e2b02b5f5c023"], "fort-guardroom": ["c191324eb5806a4d", "d8c5f14677cdf6d4"], "crypt": ["61a2af451bad631c", "a8f6c2432fe32836"], "inn-roof": ["c20297bbcaa64aba", null] };
 const benchAsks = (() => { const m = new Map(); return id => { if (!m.has(id)) { const c = CASES.find(x => x.id === id), place = benchPlace(c.brief); m.set(id, { c, place, a: caseAsk(place, c) }); } return m.get(id); }; })();
 await ta("pb-1 all nine cases resolve on today's code and compose an ask: a look exactly for the checked asks, none for the ground, a roof or a flight", async () => {
   assert.equal(CASES.length, 9); assert.equal(new Set(CASE_IDS).size, 9);
@@ -3947,7 +3947,9 @@ await ta("dp-u1 draftFacts over the fixed sample places: a smithy, a farm, a cry
   assert.deepEqual(facts("fort-keep").x, { setting: "indoor", walls: "stone", floor: "stone" });
   assert.deepEqual(facts("fort-stable").x, { setting: "indoor", walls: "stone", floor: "dirt" }, "a castle's stable: stone walls, an earth floor");
   assert.deepEqual(facts("fort-guardroom").x, { setting: "indoor", walls: "stone", floor: "wood" });
-  assert.deepEqual(facts("inn-roof").x, { setting: "roof" });
+  assert.deepEqual(facts("inn-roof").x, { setting: "roof-thatch" }, "0.19.0: a roof's covering by name");
+  for (const [country, means, want] of [["dry", "humble", "roof-earth"], ["forest", "comfortable", "roof"]]) { const p = placeFromBrief({ kind: "inn", size: "medium", means, condition: "kept", seed: 1, country }), f = p.floors.find(f => f.id === "upper"), R = framesOf(p, f).find(R => R.roof), x = draftFacts(p, f, { part: "frame", frame: R }); assert.equal(x.setting, want, `${f.roofs[0].cover}`);
+    const old = { ...f, roofs: f.roofs.map(({ cover, ...r }) => r) }; assert.equal(draftFacts({ ...p, floors: [old] }, old, { part: "frame", frame: R }).setting, "roof", "a place from before the coverings"); }
   assert.deepEqual(facts("house-stairs").x, { setting: "indoor", stairs: true, walls: "timber", floor: "wood" });
   assert.deepEqual(facts("house-upper").x, { setting: "indoor", walls: "timber", floor: "wood" });
   /* the roof sheet, a cellar, a floor of open roof tops, the farm's barn by itself (its words say timber) */
@@ -3983,14 +3985,22 @@ await ta("dp-u1 draftFacts over the fixed sample places: a smithy, a farm, a cry
   assert.deepEqual(draftFacts(court, "ground", { part: "frame", frame: fr("ground", "gatehouse") }), { setting: "indoor", walls: "stone", floor: "stone" });
   for (const F of court.stairs.filter(s => s.bld != null && s.lower === "top")) assert.equal("walls" in draftFacts(court, "top", { flight: F }), true, `${F.id}: the tower's walk room read`);
   /* every answer is only the fields the bridge passes, each a short word, walls and floor together or neither */
-  const allowed = (x, id) => { assert.ok(Object.keys(x).every(k => ["setting", "walls", "floor", "stairs"].includes(k)), id); assert.ok(["indoor", "roof", "yard", "under"].includes(x.setting), id);
-    assert.equal("walls" in x, "floor" in x, `${id}: walls and floor together`); if (x.walls) assert.ok(["stone", "timber"].includes(x.walls) && ["stone", "wood", "dirt"].includes(x.floor), id); if ("stairs" in x) assert.equal(x.stairs, true, id); };
+  const allowed = (x, id) => { assert.ok(Object.keys(x).every(k => ["setting", "walls", "floor", "stairs"].includes(k)), id); assert.ok(/^(indoor|yard(-(dry|rough|litter|wet|stony|rock))?|under|roof(-(thatch|reed|tile|sod|slabs|slate|board|earth))?)$/.test(x.setting), id);
+    assert.equal("walls" in x, "floor" in x, `${id}: walls and floor together`); if (x.walls) assert.ok(["stone", "timber"].includes(x.walls) && /^(stone|wood|dirt)(-water)?$/.test(x.floor), id); if ("stairs" in x) assert.equal(x.stairs, true, id); };
   for (const P of [fort, court, one, cel, farm]) { for (const f of P.floors) { allowed(draftFacts(P, f), `${P.kind} ${f.id}`); allowed(draftFacts(P, f, { part: "surround" }), `${P.kind} ${f.id} surround`);
     for (const R of framesOf(P, f)) allowed(draftFacts(P, f, { part: "frame", frame: R }), `${P.kind} ${f.id} ${R.bld}`); }
     for (const F of P.stairs ?? []) allowed(draftFacts(P, F.lower, { flight: F }), `${P.kind} ${F.id}`); }
   for (const id of CASE_IDS) { const { x } = facts(id);
-    assert.ok(Object.keys(x).every(k => ["setting", "walls", "floor", "stairs"].includes(k)), id); assert.ok(["indoor", "roof", "yard", "under"].includes(x.setting), id);
-    assert.equal("walls" in x, "floor" in x, `${id}: walls and floor together`); if (x.walls) assert.ok(["stone", "timber"].includes(x.walls) && ["stone", "wood", "dirt"].includes(x.floor), id); }
+    assert.ok(Object.keys(x).every(k => ["setting", "walls", "floor", "stairs"].includes(k)), id); assert.ok(/^(indoor|yard(-(dry|rough|litter|wet|stony|rock))?|under|roof(-(thatch|reed|tile|sod|slabs|slate|board|earth))?)$/.test(x.setting), id);
+    assert.equal("walls" in x, "floor" in x, `${id}: walls and floor together`); if (x.walls) assert.ok(["stone", "timber"].includes(x.walls) && /^(stone|wood|dirt)(-water)?$/.test(x.floor), id); }
+  /* 0.19.0: the yard by its ground, and a mill's running water beside the floor */
+  const dry = placeFromBrief({ kind: "farm", size: "medium", means: "comfortable", condition: "kept", seed: 1, country: "dry" });
+  assert.deepEqual(draftFacts(dry, "ground", { part: "surround" }), { setting: "yard-dry" });
+  assert.deepEqual(draftFacts({ ...dry, yard: { ...dry.yard, ground: "litter", season: "snow" } }, "ground", { part: "surround" }), { setting: "yard-litter" }, "the ground, never the season");
+  for (const condition of ["kept", "abandoned"]) { const m = placeFromBrief({ kind: "mill", power: "water", size: "medium", means: "comfortable", condition, seed: 1 }), g = m.floors[0], fs = framesOf(m, g);
+    const race = g.pieces.filter(p => p.kind === "race" || p.kind === "spillway"), by = R => race.some(p => p.x < R.x + R.w && p.x + p.w > R.x && p.y < R.y + R.h && p.y + p.h > R.y);
+    assert.ok(fs.some(by) && fs.some(R => !by(R)), "one building by the race, one away from it");
+    for (const R of fs) { const x = draftFacts(m, g, { part: "frame", frame: R }); if (x.floor) assert.equal(/-water$/.test(x.floor), condition === "kept" && by(R), `${condition} ${R.bld}: ${x.floor}`); } }
   assert.deepEqual([DRAFT_FLOORS.planks, DRAFT_FLOORS.boards, DRAFT_FLOORS.flagstones, DRAFT_FLOORS.cobbles, DRAFT_FLOORS.tiles, DRAFT_FLOORS.earth, DRAFT_FLOORS.straw, DRAFT_FLOORS.walltop], ["wood", "wood", "stone", "stone", "stone", "dirt", "dirt", undefined]);
 });
 t("dp-u9 staleAfter: a draft waits 45 minutes at least, and its draftWaitS and 12 minutes more; withheld (no draft bridge yet) 15; paid, batch and masked as before", () => {
