@@ -46,6 +46,10 @@ The shell from a brief: the GM picks what kind of building, its size, the owner'
 - **0.19.0: the smithy, the shop, the mill and the new kind `tavern` are laid out by ranges.md too**; the strips stay for inns, manors, temples, towers and the rest.
 - **0.19.0: size words follow the settlement** for trades as for homes: a grand shop is a town's only in a town, and a mill is a "country", "village" or "town" watermill.
 - **0.19.0: a trade's main room always has a window**: where the fire and the doors take every place, the last one goes beside the fire.
+- **0.20.0: the inn and the manor are laid out by ranges.md too** (`layout: "ranges"`, `greatPlan`); the strips stay for temples, towers and a farm's buildings. Their plan names every outside door, the wall each fire takes and the side their yard is on (`yardOn`); the strip rules for a hallway, a back door and a garden room don't run for them.
+- **0.20.0: an inn's ale store has two inside doors** (casks in off the covered walk, ale out to the kitchen), the one store that may be walked through; a door onto the covered walk counts as a back door.
+- **0.20.0: a great house's fallen stairs lie where its own flights went up**, one in each stair hall, never in the great hall.
+- **0.20.0: an abandoned place's night candle is an empty sconce** (`aged`): "a tallow candle" was painted burning. The one change to the words of any other kind.
 
 ## How it works
 - `shellFromBrief(brief)` returns a shell (rooms, walls, openings, no pieces) on a map with three squares of yard round the building (two before 0.5.1); `placeFromBrief(brief)` furnishes it (furnish.mjs), when abandoned takes the lights and the fires' glow away, and since 0.5.1 dresses the yard (yard.md). `normalBrief` fills and checks a brief; `briefProblems(place)` checks the brief's own rules (room shapes, dead ends, the back door, two doors into one square), on top of place.mjs `problems`.

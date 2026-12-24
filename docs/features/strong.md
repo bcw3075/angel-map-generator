@@ -13,6 +13,7 @@ The solid stone walls of a strong place: a guard tower's, a wall tower's, a gate
 - **A door through a thick wall is a passage one square wide**, on purpose: a strong place is held at its door. A gate's passage stays two wide.
 - **Posts** (the owner, 2026-12-22, asked whether wide rooms should get posts: "Sure"): under every timber floor more than 6 squares across; never on a square, always on a crossing of the grid, each over a post, a wall or solid stone below. Two squares or more apart, and two or more from a wall (Fable reviews 71 and 73).
 - **Fable reviews 71 to 73**: slits all round a great keep; the posts square, on a pale stone pad; a cellar's ring solid between its rooms; a garderobe set in the wall and dropping where the wall has a free outer face; the square inside every slit clear, so somebody can stand at it.
+- **0.20.0: `two` asks for two rows of posts** where a room is ten or more across: a great lord's hall keeps a clear way of up to eight between them (`setPosts`).
 
 ## How it works
 - `wrapRing(shell, R, T, options)` takes a furnished part whose rooms fill the box `R` and adds the ring, `T` squares thick, on every level. Solid runs are rooms nobody enters (`solid`, purpose `wallstone`); squares cut in are rooms with `inWall`; both carry `ring`. The outline's walls are written again round what was cut.

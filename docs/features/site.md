@@ -33,6 +33,11 @@ A site: several buildings on one map in one yard (a farm's farmhouse, barn, shed
 - **0.15.0: a watermill has a spillway** (the owner, 2026-12-22, "yes" to a side channel that takes the extra water round the wheel): one square wide, a square of ground from the race, leaving it above the race's own sluice and coming back below the wheel, above the footbridge, with a gate between two posts at its mouth and a plank over to the strip where both gates are worked. The race stays two wide. All of it stands on whole squares, so the slow ground is what the picture shows.
 - **0.18.0: a farmhouse and a miller's house are homes as ranges** (ranges.md): each range's roof is named on the floors above, and the paths go into the corners between wings.
 - **0.19.0:** a mill's site has its mill as one range; its store is in line with the mill room. A windmill's sails (`place.sails`) turn on the side away from the miller's house and no path crosses their sweep; a watermill's lane goes on over the race by its footbridge.
+- **0.20.0: an inn's yard is closed when it has a gate** (`yardFence`): trodden earth, a plank fence from the gate bay to the stable and round, ruts from the gate to the kitchen door, a gate in the fence where a path goes through. With no gate the yard is open and nobody's track crosses it from the road.
+- **0.20.0: paths join** in the grounds of an inn or a manor: one drive, two squares wide, that each door's path meets, and one from the drive to the coach house as wide as both its leaves; street doors go straight to the road.
+- **0.20.0: carriages can be hitched**: three squares before a coach's or a wagon's pole stay clear.
+- **0.20.0: the muck heap, the privy, the well and the food keep apart**: the heap by the stable's doors, on their side; the privy off the food's windows and off the way in; more seats, more firewood and more garden beds for more people.
+- **0.20.0: a manor's garden is laid from its garden door**: a walk between two beds to a bench, a hedge round it open by the house; a rich one has clipped shrubs and box edges.
 
 ## How it works
 - `SITES[kind][size]` lists the buildings: `{ id, kind }` (a building kind of brief.mjs, laid out by its own strips) or `{ id, out }` (an `OUTBUILDINGS` entry: one room, laid out by `outbuildingShell`). The first is the main building.
