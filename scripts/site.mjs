@@ -16,6 +16,7 @@ import { kindOf } from "./catalog.mjs";
 import { useZones, openingSquares } from "./place.mjs";
 import { householdOf } from "./surroundings.mjs";
 import { standsOn } from "./ranges.mjs";
+import { farmParts, farmShell, farmPlan, farmYard, isFarmShell } from "./farm.mjs";
 
 /** Squares of open yard kept between any two buildings of a site (the design's "at least 3 clear squares between buildings so a fight can
     move", plus one so each building's painting frame (SITE_MARGIN round it) never reaches its neighbour's). */
@@ -36,8 +37,12 @@ const overlap = (a, b, m = 0) => a.x < b.x + b.w + m && b.x < a.x + a.w + m && a
    a cart drives through (a barn); else one door in the middle of a long side. `loft`: a hayloft over the whole floor, reached by a steep
    wooden stair (a barn of medium size and up). `windows`: one-square windows on the long sides. */
 export const OUTBUILDINGS = {
-  barn: { cls: "farmwork", label: "the barn", short: "barn", purpose: "barn", floor: "earth", sizes: { small: [7, 9], medium: [8, 10], large: [9, 12] }, ends: true, loft: { small: false, medium: true, large: true }, windows: 2,
-    words: { humble: "barn", comfortable: "big barn", grand: "great barn" } },
+  /* 0.21.0: a farm's own (farm.mjs lays them out; here only what they are called) */
+  barn: { cls: "farmwork", label: "the threshing barn", short: "threshing barn", words: { humble: "threshing barn", comfortable: "big threshing barn", grand: "great threshing barn" } },
+  cowhouse: { cls: "farmwork", label: "the cow house", short: "cow house", words: { humble: "low cow house", comfortable: "cow house", grand: "long cow house" } },
+  farmstable: { cls: "farmwork", label: "the stable", short: "stable", words: { humble: "small stable", comfortable: "farm stable", grand: "fine farm stable" } },
+  haybarn: { cls: "farmwork", label: "the hay barn", short: "hay barn", words: { humble: "open-sided hay barn", comfortable: "open-sided hay barn", grand: "big open-sided hay barn" } },
+  cartshed: { cls: "farmwork", label: "the cart shed", short: "cart shed", words: { humble: "open-fronted cart shed", comfortable: "open-fronted cart shed", grand: "open-fronted cart shed" } },
   shed: { cls: "farmwork", label: "the shed", short: "tool shed", purpose: "shed", floor: "earth", sizes: { small: [4, 4], medium: [4, 5], large: [4, 5] }, windows: 1,
     /* Fable review 2: no cart in it and a one-square door, so not a cart shed (the farm cart stands in the yard) */
     words: { humble: "tool shed", comfortable: "tool shed", grand: "tool shed and workshop" } },
@@ -136,12 +141,6 @@ export function outbuildingShell(type, size, means, along, seed, { m = 3, loft =
 /** The buildings of each site kind: `kind` a building kind from brief.mjs (laid out by its own strips), or `out` an outbuilding above. The
     first is the main building: it takes the brief's floors (upper, cellar) and stands at the front. */
 export const SITES = {
-  farm: {
-    small: [{ id: "house", kind: "house", size: "small" }, { id: "barn", out: "barn", size: "small" }],
-    medium: [{ id: "house", kind: "house", size: "medium" }, { id: "barn", out: "barn", size: "medium" }, { id: "shed", out: "shed", size: "medium" }],
-    /* Fable review 2: a large farm's wealth is in its land and buildings; only a grand one keeps a large house (a humble one had ten bedrooms) */
-    large: [{ id: "house", kind: "house", size: "large", sizeBy: { humble: "medium", comfortable: "medium" } }, { id: "barn", out: "barn", size: "large" }, { id: "shed", out: "shed", size: "large" }, { id: "granary", out: "granary", size: "large" }]
-  },
   /* 0.8.0, "More buildings": `name` is what the site's name calls a building (the farm's house is its farmhouse) */
   inn: {
     small: [{ id: "inn", kind: "inn", size: "small" }, { id: "stable", out: "stable", size: "small" }],
@@ -159,6 +158,8 @@ export const SITES = {
     large: [{ id: "mill", kind: "mill", size: "large" }, { id: "house", kind: "house", size: "medium", name: "miller's house" }, { id: "shed", out: "shed", size: "medium" }]
   }
 };
+/** Every building of a brief's site, the main one first: a farm's by what it grows or keeps (farm.mjs, 0.21.0), any other's by its size. */
+export const sitePartsOf = brief => (brief.kind === "farm" ? farmParts(brief) : SITES[brief.kind][brief.size]);
 /** What a site's name and roofs call one of its buildings. */
 export const partName = (site, part) => part.name ?? (part.out ? OUTBUILDINGS[part.out].short : site === "farm" && part.kind === "house" ? "farmhouse" : part.kind);
 /** The words a farmhouse goes by (the house's own are a village house's). */
@@ -211,16 +212,22 @@ export const boxOf2 = floor => { const xs = floor.rooms.flatMap(r => [r.x, r.x +
     brief.mjs, so this file needs none of the strips), then set down and joined. Returns the place before its yard is dressed and before
     any abandoned or ruin pass (brief.mjs `placeFromBrief` runs those over the whole site, as over one building). */
 export function siteShell(brief, { buildOne, words, ruin = false }) {
-  const parts = SITES[brief.kind][brief.size], rand = rng(hashOf(`${brief.kind}|${brief.size}|${brief.means}|${brief.seed}|site`));
+  const parts = sitePartsOf(brief), rand = rng(hashOf(`${brief.kind}|${brief.size}|${brief.means}|${brief.seed}|site`));
   /* 1. each building alone. The barn runs up the map, its great doors facing the approach */
-  const built = {};
+  const built = {}; let farm = null;
   for (const [i, part] of parts.entries()) {
     if (part.kind) built[part.id] = buildOne({ kind: part.kind, size: part.sizeBy?.[brief.means] ?? part.size, means: brief.means, condition: brief.condition, seed: brief.seed + i * 101, upper: i === 0 ? brief.upper : 0, cellar: i === 0 ? brief.cellar : false, power: brief.power, alone: true, farm: brief.kind === "farm",
       /* 0.18.0: a home is planned for who lives in it and where it stands; the farmhouse takes the farm's own choice of floors, any other house its household's */
       household: brief.household, settlement: brief.settlement, country: brief.country, ...(brief.kind === "farm" ? { hands: householdOf(brief).hands, floorsBy: brief.floorsBy } : part.kind === "house" ? { floorsBy: "household", part: true } : {}) });
     /* a stable's or coach house's great doors face the approach too (Fable review 1: lying across the map, its gable doors faced the map's
        edge); a shed or granary may lie either way, its door facing down the map */
-    else { const along = part.out === "barn" || part.out === "stable" || part.out === "coachhouse" ? (rand(), "v") : rand() < 0.5 ? "h" : "v";
+    /* 0.21.0: a farm's stand round its yard, each turned to it, so where they go is settled first, from the finished house (farm.mjs) */
+    else if (brief.kind === "farm") {
+      farm ??= farmPlan(parts, boxOf2(built.house.floors.find(f => f.id === "ground")), { rand, size: brief.size, gap: GAP, edge: EDGE, flip: rand() < 0.5 });
+      const lay = farm.lay[part.id], sh = isFarmShell(part.out) ? farmShell(part, brief.means, { ...lay, loft: !ruin }) : outbuildingShell(part.out, part.size, brief.means, "h", brief.seed + i * 101, lay.yard === "n" ? { door: "n" } : {});
+      const b = carryChimneys(furnish({ ...sh, id: `out-${part.id}-${part.size}-${brief.means}`, brief: { kind: part.out, means: brief.means, site: brief.kind } }, { seed: brief.seed + i * 101 }));
+      built[part.id] = sh.ranges ? Object.assign(b, { ranges: sh.ranges }) : b; }
+    else { const along = part.out === "stable" || part.out === "coachhouse" ? (rand(), "v") : rand() < 0.5 ? "h" : "v";
       const sh = outbuildingShell(part.out, part.size, brief.means, along, brief.seed + i * 101, { loft: !ruin,
         /* 0.20.0 (first review: a cart let in at the gate found no way into the stable): with a gate, its doors are at the yard end */
         ...(part.out === "stable" && built[parts[0].id].floors[0].rooms.some(r => r.purpose === "cartway") ? { doorEnd: "n" }
@@ -230,7 +237,7 @@ export function siteShell(brief, { buildOne, words, ruin = false }) {
   }
   const boxes = Object.fromEntries(parts.map(p => [p.id, boxOf2(built[p.id].floors.find(f => f.id === "ground"))]));
   const water = brief.kind === "mill" && brief.power !== "wind";
-  const { at, cols, rows } = arrange(parts, Object.fromEntries(Object.entries(boxes).map(([k, b]) => [k, { w: b.w, h: b.h }])), rand, { top: brief.kind === "manor" ? EDGE + 6 : brief.kind === "inn" && brief.size === "small" ? EDGE + 5 : EDGE, yardOn: built[parts[0].id].yardOn, backBySide: brief.kind === "manor", backByYard: brief.kind === "inn", side: water ? EDGE + 1 + SPILL_W : brief.kind === "inn" ? EDGE + 2 : EDGE });   /* Fable review 6: an inn's kitchen yard on its outer side (the well was round the corner) */
+  const { at, cols, rows } = farm ?? arrange(parts, Object.fromEntries(Object.entries(boxes).map(([k, b]) => [k, { w: b.w, h: b.h }])), rand, { top: brief.kind === "manor" ? EDGE + 6 : brief.kind === "inn" && brief.size === "small" ? EDGE + 5 : EDGE, yardOn: built[parts[0].id].yardOn, backBySide: brief.kind === "manor", backByYard: brief.kind === "inn", side: water ? EDGE + 1 + SPILL_W : brief.kind === "inn" ? EDGE + 2 : EDGE });   /* Fable review 6: an inn's kitchen yard on its outer side (the well was round the corner) */
   /* 2. set each down and join the floors level by level */
   const levels = {}, stairs = [], buildings = [], missed = [], skipped = [];
   for (const [i, part] of parts.entries()) {
@@ -242,7 +249,7 @@ export function siteShell(brief, { buildOne, words, ruin = false }) {
       L.rooms.push(...f.rooms); L.walls.push(...f.walls); L.openings.push(...f.openings); L.pieces.push(...f.pieces); L.lights.push(...f.lights); L.roofs.push(...(f.roofs ?? []));
     }
     const kindWords = part.kind ? (part.kind === "house" && brief.kind === "farm" ? FARMHOUSE[brief.means] : part.name ? `${b.kind.replace(/ ?(village|town|country) house/, "")} ${part.name}`.trim() : b.kind) : OUTBUILDINGS[part.out].words[brief.means];
-    buildings.push({ id: part.id, kind: kindWords, box: { x: at[part.id].x, y: at[part.id].y, w: bx.w, h: bx.h }, floors: b.floors.map(f => f.id), cls: b.cls ?? OUTBUILDINGS[part.out].cls, main: i === 0 || (brief.kind === "mill" && part.kind === "house"), ...(moved.ranges ? { ranges: moved.ranges } : {}) });   /* Fable review 4: the miller's house has its own yard (firewood, bench) */
+    buildings.push({ id: part.id, kind: kindWords, box: { x: at[part.id].x, y: at[part.id].y, w: bx.w, h: bx.h }, floors: b.floors.map(f => f.id), cls: b.cls ?? OUTBUILDINGS[part.out].cls, ...(part.is ? { is: part.is } : {}), ...(part.extra ? { extra: true } : {}), main: i === 0 || (brief.kind === "mill" && part.kind === "house"), ...(moved.ranges ? { ranges: moved.ranges } : {}) });   /* Fable review 4: the miller's house has its own yard (firewood, bench) */
   }
   /* 3. a building with no floor at a level shows there as its roof, a storey (or two) below */
   for (const L of Object.values(levels)) {
@@ -261,6 +268,7 @@ export function siteShell(brief, { buildOne, words, ruin = false }) {
   const order = ["ground", "cellar", "upper", "top", "fourth"].filter(id => levels[id]);
   const place = { schema: 2, site: brief.kind, id: `brief-${brief.kind}-${brief.size}-${brief.means}-${brief.seed}${brief.power ? `-${brief.power}` : ""}`, name: words.name, kind: words.kind, condition: words.condition,
     cols, rows, brief, buildings, stairs, yard: { ground: "grass", paths: [] }, floors: order.map(id => levels[id]), furnished: { seed: brief.seed, missed, skipped } };
+  if (farm) place.farm = { yard: farm.yard };
   if (water) place.race = raceBox(place);
   if (brief.kind === "mill" && !water) place.sails = sailBox(place);
   place.yard.paths = sitePaths(place);
@@ -407,7 +415,7 @@ export function dressSite(place, land = null) {
       if (p.kind !== "fence") return p;
       const h = p.w >= p.h, a0 = h ? Math.max(p.x, mine.x) : Math.max(p.y, mine.y), a1 = h ? Math.min(p.x + p.w, mine.x + mine.w) : Math.min(p.y + p.h, mine.y + mine.h);
       /* 0.8.0 live: told only "along the front", Google ran the farmhouse's fence across the whole farm's front; the words say whose it is */
-      const label = p.label.replace("along the front", `along the front of the ${partName(place.site, SITES[place.site][brief.size][i])} only (none before the other buildings)`);
+      const label = p.label.replace("along the front", `along the front of the ${partName(place.site, sitePartsOf(brief)[i])} only (none before the other buildings)`);
       return a1 - a0 < 1 ? null : h ? { ...p, label, x: r3(a0), w: r3(a1 - a0) } : { ...p, label, y: r3(a0), h: r3(a1 - a0) };
     }).filter(p => p && !across(p) && !g.pieces.some(q => useZones(q).some(z => overlap(p, z, 0.05))));   /* nor in a piece's clear floor reaching out through a wall (a manor's parlour table, 0.8.0) */
     /* a second building's yard pieces get their own ids (the miller's house beside the mill) */
@@ -415,7 +423,7 @@ export function dressSite(place, land = null) {
     g.pieces.push(...ours.map(p => ({ ...p, id: rid(p.id), bld: bd.id }))); g.lights.push(...lights.filter(l => ours.some(p => p.id === l.fixture)).map(l => ({ ...l, ...(l.fixture ? { fixture: rid(l.fixture) } : {}), ...(l.id ? { id: rid(l.id) } : {}), bld: bd.id })));
     landSpot(place, land, ground, season);
   }
-  if (place.site === "farm") farmYard(place, g, kept, boxes);
+  if (place.site === "farm") farmYard(place, g, kit(place, g, kept, boxes), outsideDoors(place));
   else if (place.site === "inn") innYard(place, g, kept, boxes);
   else if (place.site === "manor") manorYard(place, g, kept, boxes);
   else if (place.site === "mill") millYard(place, g, kept, boxes);
@@ -756,77 +764,6 @@ function millYard(place, g, kept, boxes) {
     g.pieces.push({ id: "yard-sails", kind: "sails", label: worn(`the windmill's four great sails on the ${words} face, canvas spread on their lattice frames, turning slowly`, `the windmill's broken sails on the ${words} face, the canvas rotted away, two stocks snapped`), x: r3(sail.x), y: r3(sail.y), w: r3(sail.w), h: r3(sail.h), z: 30, color: "#d8d0b8" });
     const sweep = { x: sail.x - 0.5, y: sail.y - 0.5, w: sail.w + 1, h: sail.h + 1 };
     for (let i = g.pieces.length - 2; i >= 0; i--) { const p = g.pieces[i]; if (/^yard-/.test(p.id) && !kindOf(p).flat && overlap(p, sweep, 0)) g.pieces.splice(i, 1); }
-  }
-  return g;
-}
-
-/** A farm's working ground: a well in the farmyard between the house and the barn, a water trough by the barn's great doors, a cart, a
-    haystack beside the barn, a muck heap behind it. Each is checked against the buildings (and a square round them), the paths, the
-    squares before every door and the pieces already there; a piece that fits nowhere is left out. */
-function farmYard(place, g, kept, boxes) {
-  const cols = place.cols, rows = place.rows, worn = (a, b) => (kept ? a : b);
-  const doors = [...outsideDoors(place).map(d => ({ x: d.sq[0] - 0.5, y: d.sq[1] - 0.5, w: 2, h: 2 })), ...cartEnds(g)];
-  const taken = () => [...place.yard.paths, ...doors, ...g.pieces.filter(p => kindOf(p).outside || !g.rooms.some(r => overlap(p, r, -0.05)))];
-  /* review 0.8.0 R-4: wholly in a building's frame (its box and SITE_MARGIN round it) or wholly out of every one, never across the edge where
-     the join would cut it */
-  const across = r => boxes.some(b => { const F = { x: b.x - SITE_MARGIN, y: b.y - SITE_MARGIN, w: b.w + 2 * SITE_MARGIN, h: b.h + 2 * SITE_MARGIN };
-    return overlap(r, F, 0) && !(r.x >= F.x && r.y >= F.y && r.x + r.w <= F.x + F.w && r.y + r.h <= F.y + F.h); });
-  const winSq = g.openings.filter(o => o.kind === "window").flatMap(openingSquares);
-  const fits = r => !across(r) && !(kindOf(r).tall && winSq.some(q => overlap(r, q, 0))) && r.x >= 0.3 && r.y >= 0.3 && r.x + r.w <= cols - 0.3 && r.y + r.h <= rows - 0.3 && !boxes.some(b => overlap(r, b, 0.6)) && !taken().some(t => overlap(r, t, kindOf(t).outside && t.id ? 0.5 : 0.1))   /* Fable review 6: yard things half a square apart (a cart against the coop) */
-    && g.pieces.every(p => useZones(p).every(z => !overlap(r, z, 0.05))) && useZones(r).every(z => !g.pieces.some(p => overlap(z, p, 0.05)));   /* its own clear floor too (a tree's crown in a trough's) */
-  const put = (p, spots) => { for (const s of spots) { const q = { ...p, x: r3(s.x), y: r3(s.y) }; if (fits(q)) { g.pieces.push(q); return q; } } return null; };
-  const barn = place.buildings.find(b => b.id === "barn")?.box, house = place.buildings[0].box;
-  /* the farmyard: between the house and the barn, along the front */
-  const yx0 = barn ? Math.min(house.x + house.w, barn.x + barn.w) : house.x + house.w, yx1 = barn ? Math.max(house.x, barn.x) : yx0 + 4;
-  const lo = Math.min(yx0, yx1), hi = Math.max(yx0, yx1), midY = house.y + house.h / 2;
-  const grid = (w, h, cx, cy) => { const out = []; for (let dy = -3; dy <= 3; dy += 0.5) for (let dx = -3; dx <= 3; dx += 0.5) out.push({ x: cx + dx - w / 2, y: cy + dy - h / 2, d: Math.hypot(dx, dy) }); return out.sort((a, b) => a.d - b.d); };
-  /* Fable review 3 (a large farm had no muck heap and no kitchen garden): the last spots anywhere on the map, nearest first */
-  const scan = (w, h, cx, cy) => { const out = []; for (let y = 0.5; y + h <= rows - 0.3; y += 0.5) for (let x = 0.5; x + w <= cols - 0.3; x += 0.5) out.push({ x, y, d: Math.hypot(x + w / 2 - cx, y + h / 2 - cy) }); return out.sort((a, b) => a.d - b.d); };
-  put({ id: "yard-well", kind: "well", label: worn("a stone well with a wooden winch and a bucket", "an old stone well, its winch rotted away"), w: 1.4, h: 1.4, z: 3, color: "#8a847a" }, grid(1.4, 1.4, (lo + hi) / 2, midY));
-  if (barn) {
-    const front = { x: barn.x + barn.w / 2, y: barn.y + barn.h };
-    put({ id: "yard-trough", kind: "trough", label: worn("a long stone water trough for the beasts", "a dry, cracked stone trough"), w: 0.8, h: 1.8, z: 2, color: "#6f6a62", face: barn.x > house.x ? "w" : "e" },
-      grid(0.8, 1.8, barn.x > house.x ? barn.x - 1.2 : barn.x + barn.w + 1.2, barn.y + barn.h - 2.5));
-    /* Fable review 9 (the muck heap dead centre before the barn's cart-wide back doors): to one side of them, three squares of way kept
-       clear; review 10 (a pigsty and a hay stack there too): the cart, the hay and the sty as well */
-    const bdoors = g.openings.filter(o => o.kind === "door" && o.bld === "barn"), offDoors = (w, h) => sp => bdoors.every(o => {
-      const x0 = Math.min(o.a[0], o.b[0]) - 0.6, x1 = Math.max(o.a[0], o.b[0]) + 0.6, y0 = Math.min(o.a[1], o.b[1]) - 0.6, y1 = Math.max(o.a[1], o.b[1]) + 0.6, hz = o.a[1] === o.b[1];
-      return !overlap({ x: sp.x, y: sp.y, w, h }, hz ? { x: x0, y: y0 - 3, w: x1 - x0, h: y1 - y0 + 6 } : { x: x0 - 3, y: y0, w: x1 - x0 + 6, h: y1 - y0 }, 0); });
-    put({ id: "yard-cart", kind: "cart", label: worn("a farm cart, its shafts down", "a broken farm cart, one wheel off"), w: 1.2, h: 2.4, z: 3, color: "#7a5636" }, [...grid(1.2, 2.4, (lo + hi) / 2, front.y - 4), ...grid(1.2, 2.4, barn.x > house.x ? barn.x + barn.w + 1.2 : barn.x - 1.2, barn.y + barn.h / 2),
-      ...scan(1.2, 2.4, barn.x + barn.w / 2, barn.y + barn.h / 2).filter(sp => sp.d <= Math.max(barn.w, barn.h) / 2 + 6)].filter(offDoors(1.2, 2.4)));   /* Fable review 5: a large farm had no cart */
-    put({ id: "yard-haystack", kind: "haystack", label: worn("a tall stack of hay", "a rotted, blackened heap of old hay"), w: 1.4, h: 1.4, z: 7, color: "#c8a85a" },
-      [...grid(1.4, 1.4, barn.x > house.x ? barn.x + barn.w + 1.3 : barn.x - 1.3, barn.y + 2), ...grid(1.4, 1.4, barn.x + barn.w / 2, barn.y - 1.3), ...grid(1.4, 1.4, barn.x > house.x ? barn.x - 1.3 : barn.x + barn.w + 1.3, barn.y + 2)].filter(offDoors(1.4, 1.4)));
-    /* the muck heap behind the barn, well away from the hay (Fable review 2: the two stood side by side) */
-    const well = g.pieces.find(p => p.id === "yard-well"), nearWell = (sp, w, h) => well && Math.hypot(sp.x + w / 2 - well.x - 0.7, sp.y + h / 2 - well.y - 0.7) < 5;
-    const hay = g.pieces.find(p => p.id === "yard-haystack"), offHay = sp => !hay || Math.hypot(sp.x + 0.8 - hay.x - 0.7, sp.y + 0.7 - hay.y - 0.7) >= 4;
-    const muck = put({ id: "yard-muck", kind: "muck", label: worn("a steaming muck heap", "an old, grassed-over muck heap"), w: 1.6, h: 1.4, z: 1.5, color: "#5a4632" },
-      [...grid(1.6, 1.4, barn.x + barn.w / 2, barn.y - 1.4), ...grid(1.6, 1.4, barn.x > house.x ? barn.x + barn.w + 1.4 : barn.x - 1.4, barn.y + barn.h - 2),
-        ...scan(1.6, 1.4, barn.x + barn.w / 2, barn.y + barn.h / 2).filter(sp => sp.d <= Math.max(barn.w, barn.h) / 2 + 5 && !nearWell(sp, 1.6, 1.4))].filter(offHay).filter(offDoors(1.6, 1.4)));
-    /* Fable review 2 ("almost no livestock"): pigs in a sty by the muck heap, hens in a coop near the house */
-    /* Fable review 4: pigs away from the hay; review 6: three squares clear edge to edge (four between middles still left them two apart) */
-    const hayGap = sp => Math.hypot(Math.max(0, Math.max(sp.x, hay.x) - Math.min(sp.x + 2.4, hay.x + hay.w)), Math.max(0, Math.max(sp.y, hay.y) - Math.min(sp.y + 2, hay.y + hay.h)));
-    const styAt = [...(muck ? grid(2.4, 2, muck.x + 0.8 + (barn.x > house.x ? 2.4 : -2.4), muck.y + 0.7) : []), ...grid(2.4, 2, barn.x + barn.w / 2, barn.y - 2.2), ...grid(2.4, 2, barn.x > house.x ? barn.x + barn.w + 2 : barn.x - 2, barn.y + barn.h / 2),
-      ...scan(2.4, 2, barn.x + barn.w / 2, barn.y + barn.h / 2).filter(sp => sp.d <= Math.max(barn.w, barn.h) / 2 + 7 && !nearWell(sp, 2.4, 2))];   /* (review 6: then anywhere near the barn) */
-    /* (a tight small farm: two squares clear, as before) */
-    const offHay2 = sp => !hay || hayGap(sp) >= 3, offHay2b = sp => !hay || hayGap(sp) >= 2;
-    const sty = { id: "yard-sty", kind: "sty", label: worn("a pigsty, two pigs rooting in the mud behind a low rail fence", "an empty pigsty, its rails fallen, weeds in the dried mud"), w: 2.4, h: 2, z: 3, color: "#7a5a3a" };
-    put(sty, styAt.filter(offHay2).filter(offDoors(2.4, 2))) || put(sty, styAt.filter(offHay2b).filter(offDoors(2.4, 2)));
-  }
-  put({ id: "yard-coop", kind: "coop", label: worn("a hen coop on short legs, hens scratching round it", "an empty, rotted hen coop, its roof caved in"), w: 1.2, h: 1, z: 4, color: "#7a5636" },
-    [...grid(1.2, 1, house.x > (barn?.x ?? 0) ? house.x - 1.5 : house.x + house.w + 1.5, house.y + 1.5), ...grid(1.2, 1, house.x + house.w / 2, house.y - 1.5)]);
-  /* the kitchen garden behind the house: rows of cabbages, beans and onions */
-  const veg = { id: "yard-veg", kind: "garden", label: worn("a kitchen garden, rows of cabbages, beans and onions", "an overgrown kitchen garden, gone to seed and weeds"), w: 3, h: 2, z: 0.3, color: "#4f6a34" };
-  /* Fable review 3: on a tight small farm a narrower strip of garden along the back or side of the house */
-  const smallVeg = (w, h) => ({ ...veg, label: worn("a narrow kitchen garden, a strip of cabbages, beans and onions", "a narrow, overgrown kitchen garden gone to weeds"), w, h });
-  /* Fable review 6 (the garden under a square from the pigsty, beside the muck heap): a square and a half clear of the beasts and the muck */
-  const beasts = g.pieces.filter(p => p.id === "yard-sty" || p.id === "yard-muck"), gapOf = (r, q) => Math.hypot(Math.max(0, Math.max(r.x, q.x) - Math.min(r.x + r.w, q.x + q.w)), Math.max(0, Math.max(r.y, q.y) - Math.min(r.y + r.h, q.y + q.h)));
-  const putVeg = (p, spots) => put(p, spots.filter(sp => beasts.every(q => gapOf({ ...sp, w: p.w, h: p.h }, q) >= 1.5)));
-  putVeg(veg,
-    [...grid(3, 2, house.x + house.w / 2, house.y - 1.8), ...grid(3, 2, house.x > (barn?.x ?? 0) ? house.x + house.w + 2.2 : house.x - 2.2, house.y + house.h / 2),
-      ...scan(3, 2, house.x + house.w / 2, house.y + house.h / 2).filter(sp => sp.d <= Math.max(house.w, house.h) / 2 + 9)]);
-  if (!g.pieces.some(p => p.id === "yard-veg")) putVeg(smallVeg(3, 1.1), scan(3, 1.1, house.x + house.w / 2, house.y - 1).filter(sp => sp.d <= Math.max(house.w, house.h) / 2 + 4))
-    || putVeg(smallVeg(1.1, 3), scan(1.1, 3, house.x + house.w / 2, house.y + house.h / 2).filter(sp => sp.d <= Math.max(house.w, house.h) / 2 + 4));
-  if (barn) {
   }
   return g;
 }

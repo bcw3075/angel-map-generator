@@ -11,7 +11,7 @@ import { dressYard } from "./yard.mjs";
 import { wearSpurs } from "./paths.mjs";
 import { ruinPlace, RUIN } from "./ruin.mjs";
 import { cryptFromBrief, cryptShell } from "./crypt.mjs";
-import { siteShell, dressSite, SITES, OUTBUILDINGS, partName } from "./site.mjs";
+import { siteShell, dressSite, sitePartsOf, OUTBUILDINGS, partName } from "./site.mjs";
 import { castleShell, dressCastle, CASTLES, castlePartName, castleFamily, FAMILY_WORDS, LOCKUP, LOCKUP_DOOR } from "./castle.mjs";
 import { keepShell, dressKeep, ruinKeep } from "./keep.mjs";
 import { GREAT_WORDS } from "./greattower.mjs";
@@ -80,10 +80,13 @@ export const ROOMS = {
   gateplatform: { zone: "wall", floor: "stone", windows: 0, long: 99, small: true, label: "the gatehouse's fighting platform", cover: "open", span: 6 },
   /* 0.8.0: a site's outbuildings (site.mjs lays them out itself; these give the brief's checks their shapes) */
   barn:     { zone: "public",   floor: "earth", windows: 0, label: "the barn", cover: "roofed", span: 6 },
-  loft:     { zone: "private",  floor: "planks", windows: 0, label: "the hayloft", cover: "roofed", span: 6 },
+  loft:     { zone: "private",  floor: "planks", windows: 0, long: 3, label: "the hayloft", cover: "roofed", span: 6 },
   shed:     { zone: "public",   floor: "earth", windows: 0, label: "the shed", cover: "roofed", span: 6 },
   granary:  { zone: "public",   floor: "planks", windows: 0, label: "the granary", cover: "roofed", span: 6 },
-  stable:   { zone: "public",   floor: "earth", windows: 0, label: "the stable", cover: "roofed", span: 6 },
+  stable:   { zone: "public",   floor: "earth", windows: 0, long: 3, label: "the stable", cover: "roofed", span: 6 },
+  cowhouse: { zone: "public",   floor: "earth", windows: 0, long: 3, label: "the cow house", cover: "roofed", span: 6 },
+  haybarn:  { zone: "public",   floor: "earth", windows: 0, label: "the hay barn", cover: "roofed", span: 6 },
+  cartshed: { zone: "public",   floor: "earth", windows: 0, label: "the cart shed", cover: "roofed", span: 6 },
   /* 0.8.0, "More buildings": the inn, manor, temple, guard tower and mill (strips as a house's; the tower's and mill's upper floors are one
      open room each, floors.mjs `openFloors`) */
   taproom:    { zone: "public", area: [45, 72], min: 5, long: 2.7, floor: "planks", windows: 6, hearth: 2, label: "the taproom", cover: "roofed", span: 6 },   /* 0.19.0: a tavern's, for its own neighbours */
@@ -992,7 +995,7 @@ export function shellFromBrief(input) {
 /** A site's name and the painter's words (0.8.0): "Medium prosperous farm: farmhouse, barn and tool shed (layout 1)". */
 function siteNames(brief) {
   const B = BUILDINGS[brief.kind], C = CONDITIONS[brief.condition], size = SIZES[brief.size].toLowerCase();
-  const P = SITES[brief.kind][brief.size], parts = P.map(p => partName(brief.kind, p));
+  const P = sitePartsOf(brief), parts = P.map(p => partName(brief.kind, p));
   const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
   const kw = kindWordsOf(brief), core = `${size} ${kw}`, words = C.ruin ? `${C.ruin} ruin of a ${core}` : `${brief.condition === "abandoned" ? "abandoned " : ""}${core}`;
   const fl = [brief.cellar ? "a cellar" : "", brief.upper === 1 ? "an upper floor" : brief.upper === 2 ? "two upper floors" : brief.loft ? "a sleeping loft" : ""].filter(Boolean).join(" and ");

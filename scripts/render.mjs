@@ -732,6 +732,12 @@ export function drawTop(p, g, W, H, n, extra = {}) {
         g.clearRect(0, 0, W, H); for (let i = 0; i < m; i++) bar(e + (i * (L - 2 * e)) / m, (L - 2 * e) / m + 0.5, 0, A, ["#7d3f38", col, "#4a5670", "#a58a55", "#5d6a48"][i % 5]);
         for (let a = n * 0.03; a < A; a += n * 0.09) { bar(0, e, a, n * 0.035, "#cdbd98"); bar(L - e, e, a, n * 0.035, "#cdbd98"); } break; }
       rect(0, 0, W, H, col); const b = n * 0.15; g.strokeStyle = "#d9b26a"; g.lineWidth = n * 0.05; g.strokeRect(b, b, W - 2 * b, H - 2 * b); g.strokeRect(b * 2, b * 2, W - 4 * b, H - 4 * b); break; }
+    /* 0.21.0: a barn's threshing floor: broad worn boards laid across the way through, pale down the middle, chaff in the joints; a cow house's drain: a shallow run of set stones, wet along its middle */
+    case "boards": { rect(0, 0, W, H, shade(col, 0.7)); const m = Math.max(2, Math.round((long ? W : H) / (n * 0.42))), L = (long ? W : H) / m;
+      for (let i = 0; i < m; i++) { const c = shade(col, 0.88 + 0.22 * r()); long ? rect(i * L + 1, 0, L - 2, H, c) : rect(0, i * L + 1, W, L - 2, c); }
+      for (let i = 0; i < 260 * W * H / (n * n * 16); i++) { const x = W * (0.5 + (r() - 0.5) * 0.96), y = H * (0.5 + (r() - 0.5) * 0.96), a = r() * 3.14; line(x, y, x + Math.cos(a) * n * 0.07, y + Math.sin(a) * n * 0.07, r() > 0.5 ? "#d9c07c" : "#c4a55e", n * 0.018); } break; }
+    case "drain": { rect(0, 0, W, H, "#4c4a44"); const U = long ? W : H, V = long ? H : W, bar = (u, v, l, d, c) => (long ? rect(u, v, l, d, c) : rect(v, u, d, l, c));
+      for (let u = 0; u < U; u += n * 0.32) for (const v of [0, V * 0.72]) bar(u + 1, v, n * 0.32 - 2, V * 0.28, shade(col, 0.95 + 0.3 * r())); bar(0, V * 0.36, U, V * 0.28, "#2f2e28"); break; }
     case "dais": { rect(0, 0, W, H, shade(col, 1.08)); const e = n * 0.12; rect(0, H - e, W, e, shade(col, 0.75)); rect(W - e, 0, e, H, shade(col, 0.75)); break; }   /* castles part 2 (slice B): a stone step up, its edge shadowed */
     case "pegs": { rect(0, 0, W, H, "#5e4128"); for (let i = 0; i < 3; i++) disc(W / 2, H * (i + 0.5) / 3, n * 0.16, ["#4f5a3a", "#6a3a32", "#3d4a5a"][i]); break; }
     case "candle": { g.clearRect(0, 0, W, H); const hot = burns(p, extra.dark); disc(W / 2, H / 2, W / 2, /black/.test(p.label ?? "") ? "#26232a" : "#efe6cf"); disc(W / 2, H / 2, W * 0.18, hot ? p.flame ?? "#ffcf60" : "#2a2622"); break; }

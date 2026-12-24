@@ -5,6 +5,7 @@
    one square wide. The seed only breaks ties, so the same shell and seed always give the same rooms. Pure logic, no Foundry globals.
    Rhea's rule above all (2026-12-06, 11:43 AM): realism. Every room's list is what that kind of room in a village of that means would hold. */
 import { fightOf } from "./fight.mjs";
+import { FARM_KITS } from "./farmkits.mjs";
 import { kindOf, clearShare } from "./catalog.mjs";
 import { problems, placementProblems, roomAt } from "./place.mjs";
 /** 0.8.1: the gap between two bunks side by side in a barracks row (a bunk's long side is its way in: 1.4 leaves a whole square on the half-square grid a token stands on between two bunks 1.1 wide) */
@@ -380,68 +381,8 @@ export const PURPOSES = {
     ],
     fill: []
   },
-  /* ---------- 0.8.0: a farm's outbuildings (site.mjs) ---------- */
-  barn: {
-    /* the stalls in a row down one wall, away from the great doors, so the threshing floor between the doors stays open */
-    anchor: [
-      /* Fable review 9 (a poor smallholding with two horses and one cow): a humble farm keeps an ox for its plough and cows, no horses */
-      { id: "stall-1", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { door: "away" }, means: ["comfortable", "grand"] },
-      { id: "stall-1", kind: "stall", label: "an ox stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { door: "away" }, means: ["humble"] }
-    ],
-    groups: [
-      { id: "stall-2", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-1", 0.1] }, means: ["comfortable", "grand"] },
-      { id: "stall-2", kind: "stall", label: "a cow stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-1", 0.1] }, means: ["humble"] },
-      /* Fable review 6 (a small barn's cow stalls took every wall: no hay, no harness, no plough): those first, then the cows */
-      { id: "barn-hay", kind: "hay", label: "a stack of hay sheaves piled high", at: "corner", w: 2, h: 1.6, z: 7, color: "#c8a85a", want: { far: ["stall-1", 1], window: "away" }, maxArea: 70 },
-      { id: "tack", kind: "rack", label: "a rack of harness, halters and tack", at: "wall", w: 1.6, h: 0.4, z: 5.5, color: "#5b4129", want: { near: ["stall-2", 3], window: "away" }, optional: true, maxArea: 70 },
-      { id: "plough", kind: "plough", label: "a wooden plough with an iron share", at: "free", w: 2.2, h: 0.9, z: 2.5, color: "#6a4a2c", want: { far: ["stall-1", 2] }, minArea: 56, optional: true, maxArea: 70 },
-      { id: "stall-3", kind: "stall", label: "a cow stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-2", 0.1], far: ["stall-1", 1] }, optional: true },
-      /* Fable review 2: a farm keeps its milk cows, as many stalls as the barn's wall takes */
-      { id: "stall-4", kind: "stall", label: "a cow stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-3", 0.1] }, optional: true },
-      { id: "stall-5", kind: "stall", label: "a cow stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-4", 0.1] }, optional: true },
-      /* Fable review 4 (a large farm kept no more beasts than a small one): a bigger barn takes more, a plough team and more cows */
-      { id: "stall-6", kind: "stall", label: "an ox stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-5", 0.1] }, optional: true, minArea: 90 },
-      { id: "stall-7", kind: "stall", label: "an ox stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-6", 0.1] }, optional: true, minArea: 90 },
-      { id: "stall-8", kind: "stall", label: "a cow stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-7", 0.1] }, optional: true, minArea: 100 }
-    ],
-    storage: [
-      { id: "barn-hay", kind: "hay", label: "a stack of hay sheaves piled high", at: "corner", w: 2, h: 1.6, z: 7, color: "#c8a85a", want: { far: ["stall-1", 1], window: "away" }, minArea: 71 },
-      { id: "tack", kind: "rack", label: "a rack of harness, halters and tack", at: "wall", w: 1.6, h: 0.4, z: 5.5, color: "#5b4129", want: { near: ["stall-2", 3], window: "away" }, optional: true, minArea: 71 },
-      { id: "feed-bin", kind: "bin", label: "a feed bin of oats", at: "wall", w: 1.4, h: 0.8, z: 3, color: "#7a5a3a", want: { near: ["stall-1", 2] } },
-    ],
-    middle: [
-      /* 0.8.2 (Fable review 10, finding 12): loose in the floor, the sacks sat a square inside the back double doors: they stand against a wall now, and
-         the plough (a wall has no room for it in a medium barn) keeps away from the doors */
-      { id: "plough", kind: "plough", label: "a wooden plough with an iron share", at: "free", w: 2.2, h: 0.9, z: 2.5, color: "#6a4a2c", want: { far: ["stall-1", 2], door: "away" }, minArea: 71 },
-      { id: "grain-sacks", kind: "sack", label: "sacks of grain", at: "wall", w: 1.0, h: 0.8, z: 2, color: "#b09a70", want: { near: ["feed-bin", 2], door: "away" }, minArea: 70 }
-    ],
-    fill: [
-      { kind: "bales", label: "a few hay sheaves", w: 1.2, h: 0.8, z: 3, color: "#c8a85a" },
-      { kind: "barrel", label: "a water barrel", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" },
-      { kind: "rack", label: "a rack of pitchforks, rakes and scythes", w: 1.6, h: 0.4, z: 5.5, color: "#5b4129", at: "wall" },
-      { kind: "bucket", label: "a milking pail and stool", w: 0.6, h: 0.6, z: 2.5, color: "#7a6a50" },
-      { kind: "sack", label: "sacks of feed", w: 1.0, h: 0.8, z: 2, color: "#b09a70" }
-    ]
-  },
-  loft: {
-    anchor: [
-      { id: "loft-hay-1", kind: "hay", label: "loose hay piled high", at: "wall", w: 3, h: 2, z: 7, color: "#c8a85a", want: { window: "away" } }
-    ],
-    groups: [
-      { id: "loft-hay-2", kind: "hay", label: "loose hay piled high", at: "wall", w: 3, h: 2, z: 7, color: "#c8a85a", want: { far: ["loft-hay-1", 2], window: "away" }, optional: true }
-    ],
-    storage: [
-      { id: "loft-bales", kind: "bales", label: "a row of hay sheaves", at: "wall", w: 2.4, h: 0.9, z: 3, color: "#c8a85a", want: { far: ["loft-hay-1", 1] } },
-      { id: "loft-sacks", kind: "sack", label: "sacks of seed grain", at: "corner", w: 1.0, h: 0.8, z: 2, color: "#b09a70" }
-    ],
-    fill: [
-      { kind: "bales", label: "a few hay sheaves", w: 1.2, h: 0.8, z: 3, color: "#c8a85a" },
-      { kind: "sack", label: "sacks of seed grain", w: 1.0, h: 0.8, z: 2, color: "#b09a70" },
-      { kind: "crate", label: "a crate of old harness", w: 0.8, h: 0.8, z: 2, color: "#8a6a44", once: true },
-      { kind: "sack", label: "a heap of loose straw", w: 1.2, h: 1.0, z: 1.5, color: "#c8b070" },
-      { kind: "rack", label: "a rack of hay rakes and forks", w: 1.4, h: 0.4, z: 5, color: "#5b4129", at: "wall", once: true }
-    ]
-  },
+  /* ---------- 0.8.0: a farm's outbuildings (site.mjs); 0.21.0: its barn, cow house, stable, hay barn and cart shed (farmkits.mjs) ---------- */
+  ...FARM_KITS,
   shed: {
     anchor: [
       { id: "shed-bench", kind: "bench", label: "a workbench", at: "wall", w: 2, h: 0.8, z: 3, color: "#7b5634", want: { window: "under" }, surface: "a saw, a mallet, nails and a whetstone" }

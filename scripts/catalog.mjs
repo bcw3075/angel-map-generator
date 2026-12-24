@@ -87,6 +87,12 @@ export const KINDS = {
   well:      { hazard: "fall", handy: "none", tall: false, job: "work", shape: "well",     round: true, outside: true, plural: "wells" },
   cart:      { hazard: "none", handy: "none", tall: false, job: "store", shape: "cart",     outside: true, plural: "carts" },
   haystack:  { hazard: "none", handy: "none", tall: true, job: "store", hay: true,  shape: "haystack", round: true, outside: true, plural: "haystacks" },
+  /* 0.21.0, a farm's own floors and yard (farm.mjs): the threshing boards between a barn's cart doors and the drain behind a cow house's stalls (flat, walked over),
+     the steps up to a granary on its stones, and the cattle's open-fronted shelter */
+  boards:    { hazard: "none", handy: "none", tall: false, job: "work", flat: true, walk: true, shape: "boards", plural: "threshing floors" },
+  drain:     { hazard: "none", handy: "none", tall: false, job: "none", flat: true, walk: true, shape: "drain", plural: "drains" },
+  doorstep:  { hazard: "none", handy: "none", tall: false, job: "none", flat: true, walk: true, shape: "dais", outside: true, plural: "steps" },
+  shelter:   { hazard: "none", handy: "none", tall: true, job: "rest",  shape: "privy",    outside: true, plural: "cattle shelters" },
   muck:      { hazard: "none", handy: "none", tall: false, job: "work", shape: "muck",     outside: true },
   /* 0.8.0, the inn, manor, temple, guard tower and mill (brief.mjs, furnish.mjs): new kinds drawn with the shapes above */
   bar:       { hazard: "none", handy: "none", tall: false, job: "work", use: "front", clear: 1, shape: "counter", surface: true, plural: "bars" },
@@ -164,4 +170,4 @@ export const opensDown = p => !p.entry && (p.kind === "trapdoor" ? /\bopen\b/.te
 export const kindOf = p => KINDS[p.kind] ?? { tall: (p.z ?? 0) > 3, shape: "box" };
 
 /** The share of a room's squares kept fully clear for a fight: two fifths (Rhea, 2026-12-06, 4:19 PM, card "Two-fifths clear"), a third in store rooms. */
-export const clearShare = r => /store|pantry|cellar|shed|granary|stable|byre|vestry|sidechapel/.test(r.purpose) || r.purpose === "tomb" ? 1 / 3 : 2 / 5;   /* a cellar is a store (0.4.0); 0.8.0: a shed and a granary are too; a keep's byre a stable */
+export const clearShare = r => /store|pantry|cellar|shed|granary|stable|byre|cowhouse|haybarn|vestry|sidechapel/.test(r.purpose) || r.purpose === "tomb" ? 1 / 3 : 2 / 5;   /* a cellar is a store (0.4.0); 0.8.0: a shed and a granary are too; a keep's byre a stable */
