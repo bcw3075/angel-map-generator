@@ -210,7 +210,7 @@ export function bedsForAll(place) {
 
 /* ---------- C50, C51: a farm's buildings, a mill's water ---------- */
 export function farmSet(place) {
-  const want = farmBuildingsOf(place.brief ?? {}); if (!want) return []; const have = (place.buildings ?? []).filter(b => b.cls === "farmwork");
+  const want = farmBuildingsOf(place.brief ?? {}); if (!want) return []; const have = (place.buildings ?? []).filter(b => b.cls === "farmwork" && !b.extra);   /* (0.21.0: what any farm of its size also has isn't the table's) */
   if (!have.length || have.some(b => !b.is)) return [{ value: 0, missing: true, keys: [], said: "its farm buildings don't say which of the table's they are" }];
   const a = want.map(x => x.is).sort(), b = have.map(x => x.is).sort(); return a.join() === b.join() ? [] : [{ value: b.length, keys: [], said: `its farm buildings are ${b.join(", ")}, the table's ${a.join(", ")}` }];
 }

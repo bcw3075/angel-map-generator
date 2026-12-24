@@ -406,13 +406,14 @@ export const PURPOSES = {
     ]
   },
   /* ---------- 0.8.0, "More buildings": the inn, manor, temple, guard tower and mill ---------- */
+  /* 0.21.0: a horse's stall is 6 by 9 feet (real-places, "Stable"; they stood 10 by 11), in one row down the long wall away from the doors, a passage behind them (site.mjs sets `back`) */
   stable: {
     anchor: [
-      { id: "stall-1", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { door: "away" } }
+      { id: "stall-1", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 1.25, h: 1.85, z: 4.5, color: "#7b5634", want: { door: "away", corner: true } }
     ],
     groups: [
-      { id: "stall-2", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-1", 0.1] } },
-      { id: "stall-3", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-2", 0.1] }, optional: true },
+      { id: "stall-2", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 1.25, h: 1.85, z: 4.5, color: "#7b5634", want: { near: ["stall-1", 0.1] } },
+      { id: "stall-3", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 1.25, h: 1.85, z: 4.5, color: "#7b5634", want: { near: ["stall-2", 0.1] }, optional: true },
       /* Fable review 3: the groom and the feed before the extra stalls take the walls */
       /* Fable review 2: the groom who keeps the horses sleeps by them */
       { id: "stable-groom-cot", kind: "bed", label: "a groom's cot with a horse blanket", at: "corner", w: 1, h: 2, z: 1.8, color: "#bfb08a", head: "wall", want: { door: "away" }, optional: true },
@@ -422,11 +423,13 @@ export const PURPOSES = {
       { id: "stable-hay", kind: "hay", label: "a heap of hay for the horses", at: "corner", w: 1.2, h: 1.2, z: 5, color: "#c8a85a", optional: true },
       /* 0.8.0 (Fable review 1): an inn's stable holds about half as many horses as it has guest beds, at least four; as many stalls as
          the walls take */
-      { id: "stall-4", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-3", 0.1] }, optional: true },
-      { id: "stall-5", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-4", 0.1] }, optional: true },
-      { id: "stall-6", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-5", 0.1] }, optional: true },
-      { id: "stall-7", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-6", 0.1] }, optional: true },
-      { id: "stall-8", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-7", 0.1] }, optional: true }
+      { id: "stall-4", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 1.25, h: 1.85, z: 4.5, color: "#7b5634", want: { near: ["stall-3", 0.1] }, optional: true },
+      { id: "stall-5", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 1.25, h: 1.85, z: 4.5, color: "#7b5634", want: { near: ["stall-4", 0.1] }, optional: true },
+      { id: "stall-6", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 1.25, h: 1.85, z: 4.5, color: "#7b5634", want: { near: ["stall-5", 0.1] }, optional: true },
+      { id: "stall-7", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 1.25, h: 1.85, z: 4.5, color: "#7b5634", want: { near: ["stall-6", 0.1] }, optional: true },
+      { id: "stall-8", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 1.25, h: 1.85, z: 4.5, color: "#7b5634", want: { near: ["stall-7", 0.1] }, optional: true },
+      { id: "stall-9", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 1.25, h: 1.85, z: 4.5, color: "#7b5634", want: { near: ["stall-8", 0.1] }, optional: true },
+      { id: "stall-10", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 1.25, h: 1.85, z: 4.5, color: "#7b5634", want: { near: ["stall-9", 0.1] }, optional: true }
     ],
     storage: [],
     middle: [
@@ -444,11 +447,9 @@ export const PURPOSES = {
   /* 0.8.0 (Fable review 1): a manor's coach house holds the family's coach, not a farm cart */
   coachhouse: {
     anchor: [
-      { id: "coach-cart", kind: "carriage", label: "the family's coach, polished, its pole down", at: "free", pointAt: "frontdoor", w: 1.8, h: 3.4, z: 4, color: "#7a5636", want: { near: ["frontdoor", 3] } },
-      { id: "stall-1", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { door: "away" } }
+      { id: "coach-cart", kind: "carriage", label: "the family's coach, polished, its pole down", at: "free", pointAt: "frontdoor", w: 1.8, h: 3.4, z: 4, color: "#7a5636", want: { near: ["frontdoor", 3] } }
     ],
     groups: [
-      { id: "stall-2", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-1", 0.1] } },
       /* Fable review 3: the groom and the feed before the extra stalls take the walls */
       /* Fable review 2: the groom who keeps the horses sleeps by them */
       { id: "coach-groom-cot", kind: "bed", label: "a groom's cot with a horse blanket", at: "corner", w: 1, h: 2, z: 1.8, color: "#bfb08a", head: "wall", want: { door: "away" }, optional: true },
@@ -456,15 +457,8 @@ export const PURPOSES = {
       { id: "coach-tack", kind: "rack", label: "a rack of saddles, bridles and harness", at: "wall", w: 1.6, h: 0.4, z: 5.5, color: "#5b4129", want: { window: "away" } },
       { id: "coach-bin", kind: "bin", label: "a feed bin of oats", at: "wall", w: 1.4, h: 0.8, z: 3, color: "#7a5a3a", want: { near: ["stall-1", 2] } },
       /* Fable review 8 (a small manor's coach house with no hay: the groom's cot and the coach took the corners): against any wall */
-      { id: "coach-hay", kind: "hay", label: "a heap of hay for the horses", at: "wall", w: 1.2, h: 1.2, z: 5, color: "#c8a85a", optional: true },
-      { id: "stall-3", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-2", 0.1] }, optional: true },
-      /* 0.8.0 (Fable review 1): an inn's stable holds about half as many horses as it has guest beds, at least four; as many stalls as
-         the walls take */
-      { id: "stall-4", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-3", 0.1] }, optional: true },
-      { id: "stall-5", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-4", 0.1] }, optional: true },
-      { id: "stall-6", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-5", 0.1] }, optional: true },
-      { id: "stall-7", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-6", 0.1] }, optional: true },
-      { id: "stall-8", kind: "stall", label: "a horse stall with straw and a manger", at: "wall", w: 2, h: 2.2, z: 4.5, color: "#7b5634", want: { near: ["stall-7", 0.1] }, optional: true }
+      { id: "coach-hay", kind: "hay", label: "a heap of hay for the horses", at: "wall", w: 1.2, h: 1.2, z: 5, color: "#c8a85a", optional: true }
+      /* 0.21.0: its stalls are laid first, in one row (site.mjs, `stallRow`) */
     ],
     storage: [
     ],
@@ -1970,6 +1964,8 @@ export const PURPOSES = {
     ]
   }
 };
+/** 0.21.0: an inn's stable: the stable's things without its stalls, which are laid first, in one row (site.mjs). */
+PURPOSES.innstable = { ...PURPOSES.stable, anchor: [], groups: PURPOSES.stable.groups.filter(q => q.kind !== "stall") };
 
 /** A room's furnishing list: its own kit where it has one (0.8.0), else its purpose's. */
 /* Fable review 4: a farm's hands sleep as servants do, but hang smocks and work coats, not livery */

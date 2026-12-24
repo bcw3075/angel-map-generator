@@ -16,7 +16,7 @@ import { kindOf } from "./catalog.mjs";
 import { useZones, openingSquares } from "./place.mjs";
 import { householdOf } from "./surroundings.mjs";
 import { standsOn } from "./ranges.mjs";
-import { farmParts, farmShell, farmPlan, farmYard, isFarmShell } from "./farm.mjs";
+import { farmParts, farmShell, farmPlan, farmYard, isFarmShell, stallRow } from "./farm.mjs";
 
 /** Squares of open yard kept between any two buildings of a site (the design's "at least 3 clear squares between buildings so a fight can
     move", plus one so each building's painting frame (SITE_MARGIN round it) never reaches its neighbour's). */
@@ -49,10 +49,11 @@ export const OUTBUILDINGS = {
   granary: { cls: "farmwork", label: "the granary", short: "granary", purpose: "granary", floor: "planks", sizes: { small: [4, 5], medium: [5, 5], large: [5, 6] }, windows: 0,
     words: { humble: "small granary", comfortable: "granary", grand: "big granary" } },
   /* 0.8.0, the inn's stable and the manor's coach house: one room of stalls, a pair of doors in a gable end for a horse and cart */
-  stable: { cls: "farmwork", label: "the stable", short: "stable", purpose: "stable", floor: "earth", sizes: { small: [7, 9], medium: [8, 10], large: [9, 12] }, ends: "front", windows: 2,
+  stable: { cls: "farmwork", label: "the stable", short: "stable", purpose: "stable", floor: "earth", sizes: { small: [5, 9], medium: [6, 11], large: [6, 14] }, ends: "front", windows: 2,
     words: { humble: "small stable", comfortable: "stable", grand: "long stable" } },
+  /* (0.21.0: both one span deep, five or six squares, and longer instead: stalls of a real size down one side leave the coach its room) */
   /* 0.8.0: a seven-wide coach house, so the coach lies end-on to its doors with two stalls past it (6 wide left no room for both) */
-  coachhouse: { cls: "farmwork", label: "the coach house", short: "coach house", purpose: "stable", kit: "coachhouse", floor: "earth", sizes: { small: [7, 9], medium: [8, 10], large: [9, 11] }, ends: "front", windows: 2,
+  coachhouse: { cls: "farmwork", label: "the coach house", short: "coach house", purpose: "stable", kit: "coachhouse", floor: "earth", sizes: { small: [6, 9], medium: [6, 11], large: [6, 13] }, ends: "front", windows: 2,
     words: { humble: "coach house and stable", comfortable: "coach house and stable", grand: "fine coach house and stable" } },
   /* 0.9.0 (castle.mjs): a fort's storehouse against the curtain's inner face, its door to the ward; no windows (stores are kept dark and dry) */
   storehouse: { cls: "farmwork", label: "the storehouse", short: "storehouse", purpose: "store", kit: "fortstore", floor: "stone", sizes: { small: [5, 6], medium: [6, 8], large: [7, 10] }, windows: 0,
@@ -228,11 +229,15 @@ export function siteShell(brief, { buildOne, words, ruin = false }) {
       const b = carryChimneys(furnish({ ...sh, id: `out-${part.id}-${part.size}-${brief.means}`, brief: { kind: part.out, means: brief.means, site: brief.kind } }, { seed: brief.seed + i * 101 }));
       built[part.id] = sh.ranges ? Object.assign(b, { ranges: sh.ranges }) : b; }
     else { const along = part.out === "stable" || part.out === "coachhouse" ? (rand(), "v") : rand() < 0.5 ? "h" : "v";
+      /* 0.21.0: a stable's stalls stand in one row down the side away from its yard, with no window over their mangers */
+      const back = part.out === "stable" ? (built[parts[0].id].yardOn === "w" ? "w" : "e") : part.out === "coachhouse" ? "e" : null;
       const sh = outbuildingShell(part.out, part.size, brief.means, along, brief.seed + i * 101, { loft: !ruin,
         /* 0.20.0 (first review: a cart let in at the gate found no way into the stable): with a gate, its doors are at the yard end */
         ...(part.out === "stable" && built[parts[0].id].floors[0].rooms.some(r => r.purpose === "cartway") ? { doorEnd: "n" }
           /* (sixth review: a stable with its back to its own yard): in an open yard its doors are in the side facing the inn */
-          : part.out === "stable" && brief.kind === "inn" && brief.size !== "small" ? { courtDoor: true, door: built[parts[0].id].yardOn === "w" ? "e" : "w" } : {}) });   /* a ruin's loft fell in, as its upper floors do */
+          : part.out === "stable" && brief.kind === "inn" && brief.size !== "small" ? { courtDoor: true, door: built[parts[0].id].yardOn === "w" ? "e" : "w" } : {}),
+        ...(back ? { blind: [back] } : {}) });   /* a ruin's loft fell in, as its upper floors do */
+      if (back) { const r = sh.floors[0].rooms[0]; if (part.out === "stable") r.kit = "innstable"; sh.floors[0].pieces.push(...stallRow(r, part.out, part.size, brief.means, { back, doorEnd: sh.floors[0].openings.some(o => o.kind === "door" && o.a[1] === r.y && o.b[1] === r.y) ? "n" : "s" })); }
       built[part.id] = carryChimneys(furnish({ ...sh, id: `out-${part.out}-${part.size}-${brief.means}`, brief: { kind: part.out, means: brief.means, site: brief.kind } }, { seed: brief.seed + i * 101 })); }
   }
   const boxes = Object.fromEntries(parts.map(p => [p.id, boxOf2(built[p.id].floors.find(f => f.id === "ground"))]));

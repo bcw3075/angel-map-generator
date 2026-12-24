@@ -86,7 +86,9 @@ function roomMess(f, r, place, roll) {
 /** Lays the mess on a finished place's rooms. In place; a place not lived in keeps its own years of neglect. */
 export function messUp(place) {
   if (!place?.lived) return place;
-  const lay = (f, r, out) => { for (const [i, p] of out.entries()) f.pieces.push({ id: `mess-${r.id}-${i + 1}`, ...p, x: r3(p.x), y: r3(p.y), w: r3(p.w), h: r3(p.h), mess: true }); };
+  /* (a castle's towers have rooms of the same id on a floor: each room's own prefix) */
+  const lay = (f, r, out) => { const twin = f.rooms.filter(q => q.id === r.id), pre = twin.length > 1 && twin[0] !== r ? `mess-${r.bld ?? twin.indexOf(r)}-${r.id}` : `mess-${r.id}`;
+    for (const [i, p] of out.entries()) f.pieces.push({ id: `${pre}-${i + 1}`, ...p, x: r3(p.x), y: r3(p.y), w: r3(p.w), h: r3(p.h), mess: true }); };
   for (const f of place.floors) for (const r of f.rooms) {
     if (r.solid || MESSY.test(r.kit ?? "") || MESSY.test(r.purpose ?? "") || f.pieces.some(p => p.kind === "stall" && inRoom(p, r))) continue;
     lay(f, r, roomMess(f, r, place, rolls(`${place.brief?.kind}|${place.brief?.size}|${place.brief?.seed}|${f.id}|${r.id}|room`))); }

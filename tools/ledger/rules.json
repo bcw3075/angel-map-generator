@@ -44,7 +44,8 @@
    "version": "0.20.0"
   },
   "RP-8": {
-   "title": "Farms"
+   "title": "Farms",
+   "version": "0.21.0"
   },
   "RP-9": {
    "title": "Holy places and burial"
@@ -1030,7 +1031,6 @@
     "crypts": true
    },
    "waits": {
-    "farmwork": "RP-8",
     "under": "RP-9"
    },
    "taught": []
@@ -1057,9 +1057,6 @@
      "tended"
     ],
     "crypts": true
-   },
-   "waits": {
-    "farmwork": "RP-8"
    },
    "taught": []
   },
@@ -1252,10 +1249,6 @@
     ],
     "crypts": true
    },
-   "waits": {
-    "all": "RP-8"
-   },
-   "facts": "RP-8",
    "taught": []
   },
   {
@@ -1330,9 +1323,6 @@
      "tended"
     ],
     "crypts": true
-   },
-   "waits": {
-    "farmwork": "RP-8"
    },
    "taught": []
   },

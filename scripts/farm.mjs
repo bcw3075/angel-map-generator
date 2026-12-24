@@ -59,6 +59,14 @@ function stalls(r, side, from, n, beast, id) {
 /** The drain behind a row of stalls, along its open ends. */
 function drain(r, side, from, n, id) { const W = wallOf(r, side); return { id, kind: "drain", label: "a shallow stone drain along the stalls", ...W.box(W.t0 + from, r3(n * STALL.along), 0.3, STALL.deep + 0.2), z: 0.03, color: "#6d6a62", keep: true }; }
 
+/** 0.21.0: the horses of an inn's stable or a manor's coach house: one row of real stalls (about half as many as an inn has guest beds, at least four) down the
+    room's `back`, from its end away from the doors, the drain behind them. */
+const HORSES = { stable: { small: [4, 5, 5], medium: [5, 6, 7], large: [7, 8, 9] }, coachhouse: { small: [3, 4, 4], medium: [4, 5, 6], large: [5, 6, 7] } };
+export function stallRow(r, type, size, means, { back, doorEnd = "s" }) {
+  const n = HORSES[type][size][["humble", "comfortable", "grand"].indexOf(means)] ?? 4, from = doorEnd === "n" ? r3(r.h - 0.15 - n * STALL.along) : 0.15;
+  return [...stalls(r, back, from, n, "horse", "stall"), drain(r, back, from, n, `${type}-drain`)];
+}
+
 /** One farm building as a shell of its own at (m, m), its rooms furnished later. `lie`: "h" along the map or "v" up it; `yard`: the side the yard lies on; `back`: for
     one that lies "v", the long side away from the yard's middle (its stalls stand there); `loft`: false in a ruin. */
 export function farmShell(part, means, { lie = "h", yard = "s", back = lie === "h" ? FACING[yard] : "e", loft = true, m = 3 } = {}) {

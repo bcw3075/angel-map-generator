@@ -186,7 +186,8 @@ function scaleCheck(placesByKey, P) { const out = [], SZ = ["small", "medium", "
   return out; }
 
 /* ---------- the sweep ---------- */
-const KINDS = Object.keys(BUILDINGS).filter(k => !BUILDINGS[k].crypt);
+/* (while mending one kind: `--only inn,farm`; the counts then say nothing and no baseline is held against them) */
+const ONLY = args.includes("--only") ? args[args.indexOf("--only") + 1].split(",") : null, KINDS = Object.keys(BUILDINGS).filter(k => !BUILDINGS[k].crypt && (!ONLY || ONLY.includes(k)));
 const briefs = [];
 for (const kind of KINDS) for (const size of ["small", "medium", "large"]) for (const means of ["humble", "comfortable", "grand"])
   for (const seed of FULL ? [1, 2, 3, 4] : [1, 2]) briefs.push({ kind, size, means, condition: "kept", seed, upper: 1 });
@@ -224,7 +225,7 @@ const line = h => `${h.check ?? h.rule} ${h.level} ${h.key}: ${h.said}${h.taught
 if (JSON_OUT) writeFileSync(JSON_OUT, JSON.stringify({ when: new Date().toISOString(), places: briefs.length, hits }, null, 1));
 if (BASE) { writeFileSync(ROOT + "tools/ledger/baseline.json", JSON.stringify({ note: "warn counts per rule on the gate's sweep; the critic fails if one rises", sweep: FULL ? "full" : "gate", counts }, null, 1) + "\n"); console.log("baseline written", counts); }
 const base = BASE ? counts : (() => { try { return read("tools/ledger/baseline.json").counts; } catch { return {}; } })();
-const rose = Object.entries(counts).filter(([k, v]) => v > (base[k] ?? 0) && !FULL && !args.includes("--castles"));
+const rose = Object.entries(counts).filter(([k, v]) => v > (base[k] ?? 0) && !FULL && !ONLY && !args.includes("--castles"));
 for (const h of fails) console.log(line(h));
 for (const [k, v] of rose) { console.log(`${k} warnings rose: ${v}, baseline ${base[k] ?? 0}`); for (const h of warns.filter(h => h.rule === k)) console.log("  " + line(h)); }
 console.log(`critic: ${briefs.length} places, ${RULES.length} rules, ${fails.length} failing, ${warns.length} warnings (${Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(", ") || "none"}) in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
