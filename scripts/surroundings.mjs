@@ -137,9 +137,13 @@ export const MATERIALS = {
 const STONE_BY = { humble: "fieldstone", comfortable: "mortared", grand: "dressed" }, THATCHES = ["thatch", "reed"];
 /** What one part is built of: { walls, roof }. A strong or a holy part keeps its stone walls, a holy one takes the rich household's roof, and
     no fire that works all day burns under thatch. */
-export function materialsOf({ country, means }, { cls = null, hotWork = false } = {}) {
+/* a house in a town is never under thatch or turf, for fear of fire: a poor one's cover, any other's (0.18.0; 0.19.0: a smithy's, a shop's and a
+   tavern's too) */
+const TOWN_ROOFS = { thatch: ["board", "tile"], reed: ["board", "tile"], sod: ["board", "slabs"] }, TOWN_KINDS = ["house", "smithy", "shop", "tavern"];
+export function materialsOf({ country, means, kind, settlement }, { cls = null, hotWork = false } = {}) {
   const T = MATERIALS[country] ?? MATERIALS.farmland, [w, r] = T[means] ?? T.humble, stone = cls === "strong" || cls === "holy", roof = stone ? T.grand[1] : r;
-  return { walls: stone ? STONE_BY[means] ?? STONE_BY.humble : w, roof: hotWork && THATCHES.includes(roof) ? "shingles" : roof };
+  const town = !stone && !hotWork && TOWN_KINDS.includes(kind) && ["smalltown", "largetown", "city"].includes(settlement) && TOWN_ROOFS[roof];
+  return { walls: stone ? STONE_BY[means] ?? STONE_BY.humble : w, roof: hotWork && THATCHES.includes(roof) ? "shingles" : town ? town[means === "humble" ? 0 : 1] : roof };
 }
 
 /* what stands in a window: plain board shutters and no glass, small leaded panes, or glass. By class and means: [everywhere, the best room]. */
@@ -223,8 +227,6 @@ const saidCover = r => (/thatch/.test(r.label ?? "") ? "thatch" : /slate/.test(r
     cover, stacks }, on each building of a site (on the place itself when it is one building), whether or not a picture shows the roof. Every roof a
     floor shows gets the same `cover`. A castle's and a keep's keep the roofs their own builders gave them, and their own stone. `form` "open": a
     platform walled by its parapet; "flat": an earth roof. */
-/* a house in a town is never under thatch or turf, for fear of fire: a poor one's cover, any other's (0.18.0) */
-const TOWN_ROOFS = { thatch: ["board", "tile"], reed: ["board", "tile"], sod: ["board", "slabs"] };
 function stampRoofs(place) {
   const own = !!(place.castle || place.keep), brief = place.brief ?? {}, up = place.floors.filter(f => (f.elev ?? 0) >= 0), parts = place.buildings?.length ? place.buildings : [null];
   const boxOf = q => ({ x: q.x, y: q.y, w: q.w, h: q.h }), k = b => [b.x, b.y, b.w, b.h].map(v => Math.round(v * 100)).join(), once = list => [...new Map(list.map(b => [k(b), b])).values()];
@@ -233,7 +235,7 @@ function stampRoofs(place) {
     const top = floors.at(0) && floors.reduce((a, b) => ((b.f.elev ?? 0) > (a.f.elev ?? 0) ? b : a)), ground = floors.reduce((a, b) => ((b.f.elev ?? 0) < (a.f.elev ?? 0) ? b : a));
     const cls = B?.cls ?? ground.f.cls ?? place.cls, stacks = once(up.flatMap(f => f.pieces.filter(p => p.kind === "chimney" && mine(p)).map(boxOf)));
     const shown = up.flatMap(f => (f.roofs ?? []).filter(r => !r.flat && mine(r))), open = top.rooms.every(r => r.cover === "open");
-    const M = materialsOf(brief, { cls, hotWork: floors.some(e => e.rooms.some(r => r.hotWork)) }), cover = own ? null : home.ranges && TOWN_ROOFS[M.roof] && ["smalltown", "largetown", "city"].includes(brief.settlement) && brief.kind === "house" ? (M.roof = TOWN_ROOFS[M.roof][brief.means === "humble" ? 0 : 1]) : M.roof, earth = cover === "earth";
+    const M = materialsOf(brief, { cls, hotWork: floors.some(e => e.rooms.some(r => r.hotWork)) }), cover = own ? null : M.roof, earth = cover === "earth";
     if (!own) home.materials = M;
     for (const r of shown) { r.cover = own ? saidCover(r) : cover; if (earth) r.form = "flat"; }
     const x0 = Math.min(...top.rooms.map(r => r.x)), y0 = Math.min(...top.rooms.map(r => r.y)), x1 = Math.max(...top.rooms.map(r => r.x + r.w)), y1 = Math.max(...top.rooms.map(r => r.y + r.h));

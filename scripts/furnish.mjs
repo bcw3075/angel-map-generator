@@ -22,7 +22,7 @@ export const HOT_WORK = new Set(["smithy", "bakehouse", "brewhouse"]);
 const C = { wood: "#7b5634", dark: "#5a3c22", mid: "#6e4a2c", iron: "#2e3033", stone: "#7d776e", brick: "#7a3b2a", cloth: "#8a3b30" };
 /* 0.8.3 (Fable review 10: the house's chimney rose past a box room and no bedroom had a fire): a bedroom upstairs that the ground floor's stack
    rises past has a small fire on that stack, in a house of comfortable means or better (`flue`: only against the stack, no stack of its own) */
-const FLUE = { id: "flue-fire", kind: "hearth", label: "a small fireplace in the wall, a few coals in its grate", at: "wall", w: 1.2, h: 0.6, z: 3.5, color: "#7d776e", flue: true, optional: true, means: ["comfortable", "grand"], kinds: ["house", "smithy", "shop"], glow: "#ff8a20",
+const FLUE = { id: "flue-fire", kind: "hearth", label: "a small fireplace in the wall, a few coals in its grate", at: "wall", w: 1.2, h: 0.6, z: 3.5, color: "#7d776e", flue: true, optional: true, means: ["comfortable", "grand"], kinds: ["house", "smithy", "shop", "tavern"], glow: "#ff8a20",
   light: { kind: "hearth", bright: 5, dim: 15, color: "#ff8a20", at: "mouth" } };
 /* 0.8.3 (Fable review 10: twelve beds and one table for four): the main room's table seats the household; `seats` is the range of sleepers
    in the house it is for (the house's beds and cots, guests' not counted); the longest that fits, biggest first, each smaller one only
@@ -2045,6 +2045,54 @@ PURPOSES.bestchamber = { ...PURPOSES.bedroom, anchor: [
 ] };
 /* Fable review 7: farmhands sleep on farmhands' cots (not a "servant's"), and wear smocks whatever the means (one pegs line) */
 PURPOSES.farmhands = Object.fromEntries(Object.entries(PURPOSES.servants).map(([k, v]) => [k, Array.isArray(v) ? v.filter(st => !(st.id === "sv-pegs" && st.means?.includes("humble"))).map(st => (st.id === "sv-pegs" ? { ...st, label: "pegs with smocks, hats and work coats", means: undefined } : /^cot-/.test(st.id ?? "") ? { ...st, label: "a farmhand's narrow cot" } : st)) : v]));
+/* 0.19.0 (trades and the tavern, trades.mjs): the taproom of a tavern, its neighbours' room and nobody's lodging: tables by the floor's length, the bar
+   by the kitchen door with the casks behind it; what a smithy keeps under its lean-to, what a shop keeps behind; an apprentice's cot. What a smith
+   works with is from the study (hearth at waist height, bellows beside it, anvil close to the fire, water, coal and bar iron to hand); no source gives a
+   size, so every size here is Angel's. */
+const TAP_TABLES = [
+  { id: "table-1", kind: "table", label: "a long trestle table with a bench either side", at: "free", w: 2.4, h: 1, z: 2.5, color: "#8a5e38", benches: true, benchKind: "tablebench", surface: "tankards, a jug of ale and a candle", candle: true },
+  { id: "table-2", kind: "table", label: "a round table with three stools", at: "free", w: 1.3, h: 1.3, z: 2.5, color: "#8a5e38", want: { far: ["table-1", 1.2] }, surface: "a game of dice and three mugs" },
+  { id: "table-3", kind: "table", label: "a round table with three stools", at: "free", w: 1.3, h: 1.3, z: 2.5, color: "#8a5e38", want: { far: ["table-2", 1.2] }, surface: "bowls of stew and a candle", candle: true, optional: true },
+  { id: "table-4", kind: "table", label: "a long trestle table with a bench either side", at: "free", w: 2.4, h: 1, z: 2.5, color: "#8a5e38", benches: true, benchKind: "tablebench", want: { far: ["table-1", 1.2] }, surface: "mugs and a platter of bread and cheese", minArea: 60, optional: true }
+];
+PURPOSES.taproom = {
+  anchor: [{ id: "hearth", kind: "hearth", label: "a broad stone fireplace with a log fire burning", at: "wall", w: 2, h: 0.8, z: 4, color: C.stone, want: { outside: true, window: "away", door: "away" }, glow: "#ff8a20",
+    chimney: { label: "the tavern's stone chimney", w: 1.4, h: 0.9, z: 18, color: "#6b5a50" }, light: { kind: "hearth", bright: 20, dim: 40, color: "#ff8a20", at: "mouth" } }],
+  groups: [
+    { id: "bar", kind: "bar", label: "the bar, a long wooden counter", at: "wall", w: 2.8, h: 0.8, z: 3.5, color: "#6e4a2c", want: { far: ["hearth", 1.2], near: ["servedoor", 2.5] }, surface: "tankards, a jug and a wiped cloth" },
+    { id: "bar-casks", kind: "casks", label: "casks of ale on a rack by the bar", at: "wall", w: 1.8, h: 0.8, z: 3.5, color: "#6b4a2b", want: { near: ["bar", 1.4] } },
+    ...TAP_TABLES
+  ],
+  storage: [
+    { id: "settle", kind: "bench", label: "a high-backed settle by the fire", at: "wall", w: 1.6, h: 0.6, z: 3, color: C.wood, want: { near: ["hearth", 2.5] } },
+    { id: "tap-pegs", kind: "pegs", label: "wall pegs with cloaks and hats", at: "hung", w: 1.4, h: 0.2, z: 5, color: "#4f5a3a", want: { near: ["frontdoor", 2.5] } }
+  ],
+  middle: [{ id: "tap-bench", kind: "bench", label: "a bench along the wall", at: "wall", w: 1.8, h: 0.6, z: 2, color: C.wood, want: { window: "under" }, minArea: 50 }],
+  fill: [
+    { kind: "barrel", label: "an upturned barrel to stand a mug on", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", once: true },
+    { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid },
+    { kind: "woodbox", label: "a box of firewood", w: 0.75, h: 0.7, z: 2, color: "#6e5034", at: "wall", once: true },
+    { kind: "crate", label: "a crate of empty jugs", w: 0.8, h: 0.8, z: 2, color: "#8a6a44", once: true }
+  ]
+};
+PURPOSES.fuelstore = {
+  anchor: [{ id: "fuel-coal", kind: "coal", label: "a deep bin of charcoal", at: "wall", w: 1.8, h: 1, z: 2.5, color: "#1c1c1c" }],
+  storage: [
+    { id: "fuel-iron", kind: "barstock", label: "a rack of iron bars", at: "wall", w: 1.6, h: 0.8, z: 2.5, color: "#4b4038" },
+    { id: "fuel-sacks", kind: "sack", label: "sacks of charcoal", at: "wall", w: 1.2, h: 0.8, z: 2, color: "#3a332c" }
+  ],
+  fill: [{ kind: "barrel", label: "a barrel of scrap iron", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", once: true }, { kind: "crate", label: "a crate of worn horseshoes", w: 0.8, h: 0.8, z: 2, color: "#8a6a44", once: true }, { kind: "bucket", label: "a coal shovel and a scuttle", w: 0.6, h: 0.6, z: 2, color: "#4b4038", once: true }]
+};
+PURPOSES.stockroom = {
+  anchor: [{ id: "stock-shelves", kind: "shelves", label: "tall shelves of stock: bolts of cloth, crocks and boxes", at: "wall", w: 2.4, h: 0.5, z: 6.5, color: "#6a4a2e", want: { window: "away", door: "away" }, surface: "bolts of cloth, crocks and boxes" }],
+  storage: [
+    { id: "stock-crates", kind: "crate", label: "a stack of packing crates", at: "corner", w: 1, h: 1, z: 3, color: "#8a6a44" },
+    { id: "stock-sacks", kind: "sack", label: "sacks of flour and dried beans", at: "wall", w: 1.6, h: 0.8, z: 2, color: "#b49a6a" },
+    { id: "stock-chest", kind: "chest", label: "a long chest of better goods, corded shut", at: "wall", w: 1.3, h: 0.65, z: 2, color: "#5e3e22", minArea: 24 }
+  ],
+  fill: [{ kind: "barrel", label: "a barrel of nails", w: 0.7, h: 0.7, z: 2.5, color: "#6b4a2b", once: true }, { kind: "crate", label: "a crate of candles in straw", w: 0.8, h: 0.8, z: 2, color: "#8a6a44", once: true }, { kind: "sack", label: "a coil of new rope and a bale of sacking", w: 1, h: 0.8, z: 2, color: "#a08a60", once: true }]
+};
+PURPOSES.apprentices = Object.fromEntries(Object.entries(PURPOSES.farmhands).map(([k, v]) => [k, Array.isArray(v) ? v.map(st => (st.id === "sv-pegs" ? { ...st, label: "pegs with leather aprons and work shirts" } : /^cot-/.test(st.id ?? "") ? { ...st, label: "an apprentice's narrow cot" } : st)) : v]));
 /* Fable review 7 (a manor's 25-square hallway and an inn's landing bare and dark): a lantern hung on the wall, lit after dark (no floor) */
 PURPOSES.cellpassage = { storage: [] };   /* castles part 2 (slice B): the cell passage, lit only by the guard's lantern at its gate */
 PURPOSES.corridor = { storage: [

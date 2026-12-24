@@ -19,7 +19,7 @@ import { FLOOR_NAMES, ELEV, flight, boxOf, stairPieces, clearWindows, upperWindo
 export const DEEP = { humble: [5], other: [5, 6], tall: [6] };
 /** The longest a home's plan may be either way, so a house alone keeps to a map of 30 squares with its yard. */
 export const LONGEST = 24;
-const TOWNS = new Set(["smalltown", "largetown", "city"]);
+export const TOWNS = new Set(["smalltown", "largetown", "city"]);
 
 /* a farm by a small town still stands in its own fields */
 const isFarm = b => b.farm === true || b.kind === "farm";
@@ -134,23 +134,28 @@ export function homePlan(brief, rand) {
     box = { x: 0, y: 0, w: form === "cottage" ? kb + 1 : kb, h: d };
   }
 
-  /* ---- set down with its corner at 0, 0, and mirrored for half the layout numbers ---- */
+  return setDown({ form, d, rooms, ranges, stack, doors, bay, turned, fireAhead: line && big > 0, f, f2, loft: box, first, living, end, flip });
+}
+
+/** A plan set down with its corner at 0, 0, and mirrored left to right where it says `flip`: { ...plan, W, D }. In place. */
+export function setDown(plan) {
+  const { rooms, ranges, stack, doors, flip, loft: box } = plan;
   const x0 = Math.min(...rooms.map(r => r.x)), y0 = Math.min(...rooms.map(r => r.y)), W = Math.max(...rooms.map(r => r.x + r.w)) - x0, D = Math.max(...rooms.map(r => r.y + r.h)) - y0;
   const X = (x, w = 0) => (flip ? W - (x - x0) - w : x - x0), box2 = q => Object.assign(q, { x: X(q.x, q.w), y: q.y - y0 });
   for (const q of [...rooms, ...ranges, ...(box ? [box] : [])]) box2(q);
   for (const q of doors) { if (q.o === "v") { q.l = X(q.l); q.t -= y0; } else { q.l -= y0; q.t = X(q.t, 1); } }
   const lay = g => (g ? (g.o === "h" ? { o: "h", c: g.c - y0, t0: X(g.t0, 3), dir: flip ? -g.dir : g.dir } : { o: "v", c: X(g.c, 1), t0: g.t0 - y0, dir: g.dir }) : null);
   if (stack) { stack.x = X(stack.x); stack.y -= y0; }
-  return { form, W, D, d, rooms, ranges, stack, doors, bay, turned, fireAhead: line && big > 0, f: lay(f), f2: lay(f2), loft: box, first, living, end, flip };
+  return { ...plan, W, D, f: lay(plan.f), f2: lay(plan.f2) };
 }
 
 /** The pieces of a stack between two rooms: the chimney through the wall between them and a fire each side, back to back. `X0`, `Y0`: where the
     building stands. */
 export function stackPieces(plan, ids, X0, Y0) {
   const S = plan.stack; if (!S) return [];
-  const x = X0 + S.x, cy = Y0 + S.y, r3 = v => Math.round(v * 1000) / 1000, out = [{ id: "house-stack", kind: "chimney", label: "the house's great stone chimney", x: r3(x - 0.45), y: r3(cy - 0.7), w: 0.9, h: 1.4, z: 18, color: "#6b5a50", keep: true, onWall: true, between: [S.a, S.b].map(r => r.label ?? (r.purpose === "kitchen" ? "the kitchen" : "the parlour")).join(" and ") }];
-  for (const r of [S.a, S.b]) {
-    const west = r.x < S.x, cook = r.purpose === "kitchen", len = cook ? 2.2 : 2, deep = 0.8;
+  const x = X0 + S.x, cy = Y0 + S.y, r3 = v => Math.round(v * 1000) / 1000, out = [{ id: "house-stack", kind: "chimney", label: "the house's great stone chimney", x: r3(x - 0.45), y: r3(cy - 0.7), w: 0.9, h: 1.4, z: 18, color: "#6b5a50", keep: true, onWall: true, between: [S.a, S.b].filter(Boolean).map(r => r.label ?? (r.purpose === "kitchen" ? "the kitchen" : "the parlour")).join(" and ") }];
+  for (const r of [S.a, S.b].filter(Boolean)) {   /* (a two-room home's stack against its workshop has the one fire, `cook`) */
+    const west = r.x < S.x, cook = r.purpose === "kitchen" || !!S.cook, len = cook ? 2.2 : 2, deep = 0.8;
     out.push({ id: `${ids.get(r)}-hearth`, kind: "hearth", label: cook ? "a wide cooking hearth with a pot on its hook" : r.purpose === "parlour" ? "a stone fireplace with a log fire burning" : "a broad stone fireplace with a log fire burning", x: r3(west ? x - 0.5 - deep : x + 0.5), y: r3(cy - len / 2), w: deep, h: len, z: 4, color: "#7d776e",
       face: west ? "w" : "e", glow: "#ff8a20", keep: true, stack: "house-stack" });
   }
@@ -188,10 +193,11 @@ export function homeFloors(shell, brief, plan, { reserved, rand, X0, Y0 }) {
   /* the stair's bay, on the main room's side of the partition, and the chambers either side of it */
   const kb = X0 + (plan.flip ? plan.living.x + plan.living.w : plan.living.x), dir = plan.flip ? -1 : 1, cols = (from, n) => (dir > 0 ? { x: kb + from, w: n } : { x: kb - from - n, w: n });
   const A = plan.first.w, rest = m.w - A - plan.bay, split = rest >= 9 && rest > m.h ? Math.floor(rest / 2) : 0;
-  const poor = brief.means === "humble", large = brief.household === "large", town = plan.form === "town", farm = brief.farm && (brief.hands ?? 0) > 0 && !plan.rooms.some(r => r.kit === "farmhands"), maid = brief.farm ? brief.means === "grand" : brief.means !== "humble";   /* (a rich farm has its dairymaid) */
+  const poor = brief.means === "humble", large = brief.household === "large", town = plan.form === "town", farm = brief.farm && (brief.hands ?? 0) > 0 && !plan.rooms.some(r => r.kit === "farmhands"), maid = brief.farm || plan.over ? brief.means === "grand" : brief.means !== "humble";   /* (a rich farm has its dairymaid, a rich trade its maid) */
   const open = rand();
   const lay = (id, below) => {
-    const top = id === "top", R = (key, purpose, kit, label, c, y = m.y, h = m.h) => ({ id: `${id}-${key}`, purpose, ...(kit ? { kit } : {}), zone: purpose === "corridor" ? "corridor" : purpose === "store" ? "service" : "private", label, ...c, y, h, floor: "planks" });
+    /* (0.19.0: `plan.over` names a trade's chambers for who sleeps there: { upper: { a, b, c }, top }, each { purpose, kit, label }) */
+    const top = id === "top", R = (key, purpose0, kit0, label0, c, y = m.y, h = m.h) => { const { purpose = purpose0, kit = kit0, label = label0 } = plan.over?.[id]?.[key.replace("chamber-", "")] ?? {}; return { id: `${id}-${key}`, purpose, ...(kit ? { kit } : {}), zone: purpose === "corridor" ? "corridor" : purpose === "store" ? "service" : "private", label, ...c, y, h, floor: "planks" }; };
     const rooms = [], ops = [], vx = n => (dir > 0 ? kb + n : kb - n), row = m.y + 1;
     /* the best bed is in the parlour below, or in the chamber over it: never in a room walked through */
     const a = top ? (maid ? R("chamber-a", "bedroom", "servants", "the servants' garret", cols(-A, A)) : R("chamber-a", "store", "garret", "the garret store", cols(-A, A))) : town ? R("chamber-a", "bedroom", poor ? "plainchamber" : "bestchamber", "the best chamber", cols(-A, A)) : R("chamber-a", "bedroom", farm ? "farmhands" : poor ? "plainchamber" : null, farm ? "the farmhands' chamber" : "the chamber over the kitchen", cols(-A, A));
