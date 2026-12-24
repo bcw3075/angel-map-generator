@@ -115,7 +115,8 @@ function courtInn(brief, rand, pick) {
   }
   /* the low end of the common room: the bar by the kitchen's door, the stair hall, and the dining room by a pair of doors */
   join(common, dining, "v", 0, D - din + 1, "the double doors between the common room and the private dining room");
-  door(common, hall, "v", 0, bay + 1); door(common, kitchen, "v", 0, Math.max(c0, bay - 3), { serve: true }); door(hall, kitchen, "h", bay, 4); door(hall, dining, "h", bay + STAIR, 4);
+  door(common, hall, "v", 0, bay + 1); door(common, kitchen, "v", 0, Math.max(c0, bay - (large ? 1 : 3)), { serve: true });   /* (a large inn's a square on from the kitchen's window) */
+  door(hall, kitchen, "h", bay, 4); door(hall, dining, "h", bay + STAIR, 4);
   door(hall, walk, "v", g, bay + 1, { label: "the yard door at the end of the hallway" });
   door(kitchen, walk, "v", g, kt + 1, { label: "the back door from the kitchen" });
   p.flights.push({ id: "stair-upper", lower: "ground", upper: "upper", o: "h", c: bay, t0: 1, dir: 1 });
