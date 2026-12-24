@@ -844,7 +844,12 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       rect(...bed, col); for (let i = 1; i < 5; i++) alongX ? line(bed[0] + bed[2] * i / 5, bed[1], bed[0] + bed[2] * i / 5, bed[1] + bed[3], shade(col, 0.7), n * 0.03) : line(bed[0], bed[1] + bed[3] * i / 5, bed[0] + bed[2], bed[1] + bed[3] * i / 5, shade(col, 0.7), n * 0.03);
       if (alongX) { rect(W * 0.3, 0, W * 0.16, H * 0.16, "#3a2a1a"); rect(W * 0.3, H * 0.84, W * 0.16, H * 0.16, "#3a2a1a"); line(W * 0.68, H * 0.3, W, H * 0.35, "#6a4a2c", n * 0.06); line(W * 0.68, H * 0.7, W, H * 0.65, "#6a4a2c", n * 0.06); }
       else { rect(0, H * 0.3, W * 0.16, H * 0.16, "#3a2a1a"); rect(W * 0.84, H * 0.3, W * 0.16, H * 0.16, "#3a2a1a"); line(W * 0.3, H * 0.68, W * 0.35, H, "#6a4a2c", n * 0.06); line(W * 0.7, H * 0.68, W * 0.65, H, "#6a4a2c", n * 0.06); }
-      g.clearRect(...(alongX ? [W * 0.68, 0, W * 0.32, H * 0.25] : [0, H * 0.68, W * 0.25, H * 0.32])); break; }
+      g.clearRect(...(alongX ? [W * 0.68, 0, W * 0.32, H * 0.25] : [0, H * 0.68, W * 0.25, H * 0.32]));
+      if (/canvas cover/.test(p.label ?? "")) { /* (0.20.0) a carrier's wagon: pale canvas over its hoops on the half of the bed away from the shafts */
+        const [x0, y0, bw, bh] = bed, cl = (alongX ? bw : bh) * 0.62; rect(...(alongX ? [x0, y0 - H * 0.03, cl, bh + H * 0.06] : [x0 - W * 0.03, y0, bw + W * 0.06, cl]), "#cfc6ae");
+        for (let i = 0; i <= 4; i++) { const a = cl * i / 4; alongX ? line(x0 + a, y0 - H * 0.03, x0 + a, y0 + bh + H * 0.03, "#a89e84", n * 0.05) : line(x0 - W * 0.03, y0 + a, x0 + bw + W * 0.03, y0 + a, "#a89e84", n * 0.05); }
+        alongX ? line(x0, y0 + bh / 2, x0 + cl, y0 + bh / 2, "#e8e0ca", n * 0.08) : line(x0 + bw / 2, y0, x0 + bw / 2, y0 + cl, "#e8e0ca", n * 0.08); }
+      break; }
     case "muck": if (/\bold\b/.test(p.label ?? "")) { /* years on: a low green mound of nettles, dark earth showing at its edge */
       g.clearRect(0, 0, W, H); g.fillStyle = "#4a4630"; g.beginPath(); g.ellipse(W / 2, H / 2, W * 0.47, H * 0.44, 0, 0, Math.PI * 2); g.fill();
       for (let i = 0; i < 90; i++) { const a = r() * Math.PI * 2, q = Math.sqrt(r()) * 0.42, x = W * (0.5 + Math.cos(a) * q), y = H * (0.5 + Math.sin(a) * q), t = r() * Math.PI * 2; for (const k of [0, 2.1, 4.2]) line(x, y, x + Math.cos(t + k) * n * 0.1, y + Math.sin(t + k) * n * 0.1, r() > 0.5 ? "#5f7a36" : "#47602a", n * 0.035); } break; }

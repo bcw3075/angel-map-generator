@@ -555,6 +555,7 @@ function innYard(place, g, kept, boxes) {
   const F = yardFence(place);
   if (F) {
     place.yard.patches = [...(place.yard.patches ?? []), { ...F.box, tex: "earth" }];
+    if (F.gate) place.yard.patches.push({ x: F.lines[0][2], y: F.gate.y, w: F.lines[0][3] - F.lines[0][2], h: F.lines[0][1] - F.gate.y, tex: "earth" });   /* (the strip between the stable and the gate, inside the fence) */
     if (F.gate) barrier(place, g, boxes, F.lines, { id: "yard-fence", kind: "fence", label: worn("a stout plank fence closing the inn's yard", "a broken, leaning plank fence, half its boards gone"), thick: 0.2, z: 5, color: "#7a5636", broken: !kept });
     /* second review (a bare earth rectangle with a well in it: unfinished, and archers in the walk own a field with no cover): what a working yard holds, clear
        of the way in from the gate: a carrier's wagon being unloaded, its goods beside it, the stable's muck and a lantern by its doors */

@@ -2282,6 +2282,8 @@ PURPOSES.manorparlour = { ...PURPOSES.parlour, groups: PURPOSES.parlour.groups.m
 /* a manor's good bedchambers: the fire on the stack from the room below has its wall before the bed does */
 PURPOSES.familychamber = { ...PURPOSES.bedroom, anchor: [{ ...FLUE, kinds: ["manor"] }, ...PURPOSES.bedroom.anchor], groups: PURPOSES.bedroom.groups.flatMap(q => (q.id === "flue-fire" ? [] : q.id === "chest" ? [{ ...q, optional: true }, { id: "chest", kind: "chest", label: "a wooden chest of clothes and linen", at: "wall", w: 1, h: 0.65, z: 2, color: "#5e3e22", unless: "chest", optional: true }] : [q])) };
 /* the kitchen of a great household or a busy inn: a bread oven by the hearth, a stone sink, a second table to plate up on */
+/* 0.20.0 (second review: half the inns' private dining rooms, six squares by five, had no fire): the fireplace takes its wall first, the table what is left */
+PURPOSES.inndining = { ...PURPOSES.dining, anchor: [...PURPOSES.dining.groups, ...PURPOSES.dining.anchor], groups: [] };
 PURPOSES.greatkitchen = { ...PURPOSES.kitchen,
   /* (the oven opens beside the hearth, both under one wide stack that goes up through the floors above) */
   anchor: PURPOSES.kitchen.anchor.map(q => ({ ...q, want: { outside: true, window: "away", corner: true }, chimney: { ...q.chimney, label: "the great kitchen's wide stone chimney", w: 2.4 } })),

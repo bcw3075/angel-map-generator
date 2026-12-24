@@ -94,7 +94,7 @@ function courtInn(brief, rand, pick) {
   const D = large ? 26 : 25, din = 5, bay = D - din - STAIR, kt = bay - (large ? 7 : 8);
   const coin = rand() < 0.5, gable = !large && coin && brief.means !== "grand", [cw, ch] = large ? pick(COMMON.large.long) : gable ? COMMON.medium.gable : COMMON.medium.long, c1 = gable || large ? D : D - 1, c0 = c1 - ch;
   const gate = large || rand() < 0.65, gw = 4, B = g + HALLWAY, len = D - (gate ? g : 0);   /* the gate bay past the walk */
-  const dining = room("dining", 0, D - din, g, din, { label: "the private dining room", zone: "service" }), hall = room("corridor", 0, bay, g, STAIR, { label: "the stair hall", floor: "stone" });
+  const dining = room("dining", 0, D - din, g, din, { label: "the private dining room", zone: "service", kit: "inndining" }), hall = room("corridor", 0, bay, g, STAIR, { label: "the stair hall", floor: "stone" });
   const kitchen = room("kitchen", 0, kt, g, bay - kt, { partOut: true, kit: "greatkitchen" }), common = room("commonroom", -cw, c0, cw, ch, { kit: "innroom" }), walk = room("undergallery", g, 0, HALLWAY, D, { label: "the covered walk under the gallery" });
   let keeper, ale;
   if (large) {
