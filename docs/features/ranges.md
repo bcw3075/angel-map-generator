@@ -87,6 +87,9 @@ Homes and trades as ranges: a house, a farmhouse, a miller's house, and since 0.
 - A fix to homes is walked on fresh random ones (every size, means, household, settlement), never only on the ones that showed the fault: four faults of 0.18.0 were in the fixes themselves.
 - "Rather there than not" is a preference, not a filter: a rule that dropped every place in the door's line left one smithy in ten with no forge (0.19.0, code review). Sort the bad places last, and check that the work's own piece is there.
 - Moving a wide door is walked again for every plan (long front, front of eight, gable end six wide): the move that cured one put another's door before the forge (0.19.0).
+- "On a stack" means its own stack: a check that took any stack in line passed cold hearths for two reviews (0.20.0).
+- Upper windows make way for a chimney before the furnishing, never after: a fire that finds no wall is simply left out (0.20.0).
+- A new kit's labels are read at once as a ruin's and as a house left for years: iron "rotted", a ham stayed fresh (0.20.0; bc-9).
 
 ## Open items
 - The lobby by the stack with a winding stair (above).

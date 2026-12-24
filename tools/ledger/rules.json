@@ -1281,7 +1281,7 @@
   {
    "id": "R-paths-lead",
    "kind": "K12",
-   "says": "Every path in a yard runs to a door, a gate, a stair, the well, the privy, a garden seat, another path or the map's edge; none ends in open ground.",
+   "says": "Every path in a yard runs to a door, a gate, a stair, the well, the privy, a garden seat, a kitchen garden, another path or the map's edge; none ends in open ground.",
    "check": {
     "by": "critic",
     "id": "C52"
@@ -1294,7 +1294,8 @@
      "footbridge",
      "stairs",
      "spiral",
-     "seat"
+     "seat",
+     "garden"
     ]
    },
    "level": "fail",

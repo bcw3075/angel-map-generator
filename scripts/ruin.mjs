@@ -136,7 +136,7 @@ function breakWalls(f, R, level, rand) {
    it goes. All say "broken", which is what draws them wrecked (render.mjs goodsOf) */
 const STONE = new Set(["altar", "font", "statue", "urn", "millstones", "sarcophagus", "pillar"]), IRON = new Set(["brazier", "anvil", "cauldron", "barstock"]);
 const ruined = p => { const L = p.label ?? ""; return p.kind === "coal" || p.kind === "basket" ? "the broken, rain-washed remains of" : (STONE.has(p.kind) && !/armour/.test(L)) || /stone cistern|stone sink|slate shelves|^an? stone bench/.test(L) ? "the broken, weathered remains of"
-  : IRON.has(p.kind) || /^an iron ring/.test(L) || (p.kind === "stump" && /anvil|swage/.test(L)) ? "the broken, rusted remains of" : "the rotted, broken wreck of"; };
+  : IRON.has(p.kind) || /^an iron ring|^an? (?:rusted )?iron (?:bracket|wall sconce)/.test(L) || (p.kind === "stump" && /anvil|swage/.test(L)) ? "the broken, rusted remains of" : "the rotted, broken wreck of"; };
 
 /* 0.19.0 (Fable review: nothing in a ruined tavern said tavern): the bar and its casks, or a shop's counter, are too heavy to vanish */
 const SIGN = new Set(["bar", "casks", "counter"]);
@@ -165,7 +165,7 @@ function wreck(f, R, rand) {
     /* Fable review 9 ("the rotted, broken wreck of a tall vase of dried flowers"): a vase or an urn breaks, it doesn't rot */
     else if (q.kind === "urn" && !/stone/.test(q.label ?? "")) q.label = "the shards of a broken vase among the rubble";
     else if (MASONRY.has(q.kind)) q.label = `${(q.label ?? q.kind).replace(/ with .*$/, "").replace(/, cold.*$/, "")}, cold, cracked and weathered`;
-    else if (!q.stair && q.kind !== "stairs" && q.kind !== "stairwell" && !kindOf(q).outside && !q.fallen) q.label = `${ruined(q)} ${(q.label ?? q.kind).replace(/^(a bucket) of tongs.*$/, "$1").replace(/\b(dried-out|dry|cracked|broken|empty|rotted|old),? /g, "").replace(/, polished/, "").replace(/^(a|the) (rotted )?wreck of /, "").replace(/ set with silver$/, "").replace(/^the (?!family's|inn's|innkeeper's)/, "a ").replace(/\b(spare|new|fresh|clean) /, "").replace(/ with .*$/, "").replace(/, .*$/, "").replace(/^an ([^aeiou])/, "a $1").replace(/^a ([aeiou])/, "an $1")}`;   /* Fable review 3: no "wreck of a spare chair"; review 4: nor its straw */
+    else if (!q.stair && q.kind !== "stairs" && q.kind !== "stairwell" && !kindOf(q).outside && !q.fallen) q.label = `${ruined(q)} ${(q.label ?? q.kind).replace(/^a rusted iron (?=bracket|wall sconce)/, "an iron ").replace(/^(a bucket) of tongs.*$/, "$1").replace(/\b(dried-out|dry|cracked|broken|empty|rotted|old),? /g, "").replace(/, polished/, "").replace(/^(a|the) (rotted )?wreck of /, "").replace(/ set with silver$/, "").replace(/^the (?!family's|inn's|innkeeper's)/, "a ").replace(/\b(spare|new|fresh|clean) /, "").replace(/ with .*$/, "").replace(/, .*$/, "").replace(/^an ([^aeiou])/, "a $1").replace(/^a ([aeiou])/, "an $1")}`;   /* Fable review 3: no "wreck of a spare chair"; review 4: nor its straw */
     else if (kindOf(q).outside && WOODEN_YARD.has(q.kind) && !/stone/.test(q.label ?? "")) { const base = (q.label ?? q.kind).replace(/^(an?|the) /, "").replace(/,? ?\b(rotted|rotting|leaning|broken|empty|old)\b[, ]+/g, " ").trim().replace(/, .*$/, ""); q.label = `the collapsed, rotted remains of ${/^[aeiou]/.test(base) ? "an" : "a"} ${base}`; }   /* review 4: no wooden privy left standing in a ruin */
     out.push(q);
   }

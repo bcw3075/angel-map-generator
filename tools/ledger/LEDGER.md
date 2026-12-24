@@ -83,7 +83,7 @@ Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow
 | R-bed-for-all | K12 | critic C49 | fail | There is a bed for everyone in the household, a double bed for two. |
 | R-farm-set | K12 | critic C50 | fail | A farm's buildings are those its work calls for: what it grows or keeps, by its size. |
 | R-spillway | K12 | critic C51 | fail | A watermill's race has a spillway round the wheel. |
-| R-paths-lead | K12 | critic C52 | fail | Every path in a yard runs to a door, a gate, a stair, the well, the privy, a garden seat, another path or the map's edge; none ends in open ground. |
+| R-paths-lead | K12 | critic C52 | fail | Every path in a yard runs to a door, a gate, a stair, the well, the privy, a garden seat, a kitchen garden, another path or the map's edge; none ends in open ground. |
 | R-fire-from-hay | K12 | critic C53 | fail | No hay, hayloft or straw lies within 4 squares of a room that does hot work, through walls too. |
 | R-kitchen-apart | K12 | critic C53K | fail | In a great house and a castle the kitchen opens onto service rooms, the hall's low end or the yard, never onto a parlour or a chamber. |
 | R-room-facts | K12 | critic C54 | fail | Every room of a built place knows its class, its cover and its span. |

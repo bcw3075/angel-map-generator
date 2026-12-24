@@ -123,6 +123,7 @@ A **parapet** (a tower's roof, floors.md) is 3.5 ft in `WALL_H`, so `foundryWall
 ## Traps
 - The longest prompts are a great defiled crypt's, and they differ by layout number: a sweep of layouts 1 and 2 stayed under the bridge's 8,000 while layout 3 was 8,040 (0.9.2). After any change to the words, run cr-3 (layouts 1 to 3) as well as bd-6.
 - What a picture is told of must stand in that picture (0.15.0, bug check): `framed` clips the yard's paths but keeps their facts, so a barn was told of a way to a well outside its frame. Read such a fact from the pieces in the frame.
+- Words that run too long are shortened in a fixed order, the least missed first (trees and shrubs, then phrases, firewood and garden beds last), and never by leaving a piece out (0.20.0: two fixes in a row dropped the wrong thing).
 
 ## Open items
 - Seen live 2026-12-06: Nano Banana 2.1 answered 1152 x 928 for 5:4 at 1K (1.241, not 1.25); stretched over 2000 x 1600 it is 0.7% off and the walls still met the painting. Bigger places with other ratios may drift more: check at 0.4.0.

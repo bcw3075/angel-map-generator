@@ -194,6 +194,7 @@ t("sr-15 C49 to C51: a household short of beds is told, a full one not; a farm's
 t("sr-16 C52: a path that stops in the grass is told; one that ends at a door, the well, another path or the map's edge isn't, nor the paving's own side before a door", () => {
   const P = (paths, o = {}) => R.pathsLead(fake("dwelling", [room(10, 10, 6, 6)], { paths, openings: [door([12, 16], [13, 16])], ...o })), run = (x, y, w, h) => ({ x, y, w, h });
   assert.deepEqual(P([run(12, 16, 1, 24)]), [], "door to edge"); assert.match(said(P([run(12, 16, 1, 10)])), /open ground at 12,25/); assert.deepEqual(P([run(12, 16, 1, 10)], { pieces: [{ id: "yard-well", kind: "well", x: 12, y: 26.2, w: 1.5, h: 1.5 }] }), []);
+  assert.deepEqual(P([run(12, 16, 1, 10)], { pieces: [{ id: "yard-garden-1", kind: "garden", x: 11, y: 26.5, w: 3, h: 2 }] }), [], "0.20.0: a kitchen garden is somewhere to go");
   assert.deepEqual(P([run(12, 16, 1, 24), run(13, 30, 27, 1)]), [], "a branch to the east edge"); assert.equal(P([run(12, 16, 1, 24), run(13, 30, 8, 1)]).length, 1); assert.deepEqual(P([run(10, 16, 5, 2), run(12, 18, 1, 22)]), [], "a forecourt"); assert.equal(P([run(12, 16, 2, 24), run(14, 30, 8, 2)]).length, 1, "two wide");
 });
 t("sr-17 C53: hay within 4 squares of hot work is told through walls, and a hayloft by its room; a great house's kitchen may not open onto a chamber or a parlour", () => {

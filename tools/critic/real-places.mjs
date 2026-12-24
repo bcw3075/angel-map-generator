@@ -235,7 +235,7 @@ export function pathEnds(paths) {
       if (run.length <= 3 && run.every(([a, b]) => !has(a + dx, b + dy) && has(a - dx, b - dy))) out.push({ cells: run, dir }); } }
   return out;
 }
-export function pathsLead(place, P = { ends: ["well", "wellhead", "privy", "footbridge", "stairs", "spiral"] }) {
+export function pathsLead(place, P = { ends: ["well", "wellhead", "privy", "footbridge", "stairs", "spiral", "seat", "garden"] }) {
   const f = place.floors.find(f => f.outside === "yard"), paths = place.yard?.paths ?? []; if (!f || !paths.length) return []; const out = [];
   const doors = f.openings.filter(o => ["door", "gap", "portcullis"].includes(o.kind)).map(o => ({ at: opMid(o), flat: Math.abs(o.a[1] - o.b[1]) < E })), goals = f.pieces.filter(q => P.ends.includes(q.kind));
   for (const e of pathEnds(paths)) { const box = { x: e.cells[0][0], y: e.cells[0][1], w: e.cells.at(-1)[0] - e.cells[0][0] + 1, h: e.cells.at(-1)[1] - e.cells[0][1] + 1 };

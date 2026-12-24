@@ -2237,7 +2237,8 @@ const KID_ROW = (q, i) => ({ ...q, want: i ? { row: [`kid-bed-${i}`, 0.7], axis:
 const KID_POT = { id: "kid-pot", kind: "bucket", label: "a chamber pot under a cloth", at: "wall", w: 0.5, h: 0.5, z: 1, color: "#7a6a50", want: { near: ["kid-bed-1", 0.6] }, clearOf: [["hearth"], 0.6], optional: true };
 PURPOSES.nursery = { ...PURPOSES.children, storage: [PURPOSES.children.storage[0], { id: "kid-pot", kind: "bucket", label: "a chamber pot under a cloth", at: "wall", w: 0.5, h: 0.5, z: 1, color: "#7a6a50", clearOf: [["hearth"], 0.6], unless: "kid-pot", optional: true }, ...PURPOSES.children.storage.slice(1).filter(q => q.id !== "kid-wash").flatMap(q => (q.id === "kid-toys" ? [{ ...q, label: "a toy chest", optional: true }, { ...q, label: "a small toy chest", w: 0.7, h: 0.5, unless: "kid-toys", optional: true }] : [q]))],
   middle: PURPOSES.children.middle ?? [],
-  anchor: [...MANOR_FIRE("kid-fire"), ...PURPOSES.children.anchor.map(q => KID_ROW(q, 0))], fill: PURPOSES.children.fill.map(q => (q.kind === "rug" ? { ...q, once: true } : q)),
+  anchor: [...MANOR_FIRE("kid-fire"), ...PURPOSES.children.anchor.map(q => KID_ROW(q, 0))], /* (a rich child's floor has a woven rug, not one braided from rags) */
+  fill: PURPOSES.children.fill.flatMap(q => (q.kind === "rug" ? [{ ...q, once: true, means: ["humble"] }, { ...q, label: "a woven rug", color: "#7a4a3a", once: true, means: ["comfortable", "grand"] }] : [q])),
   /* (third review: three small children and nobody within call): the nurse before the third bed */
   groups: [KID_ROW(PURPOSES.children.groups.find(q => q.id === "kid-bed-2"), 1), { ...KID_ROW(PURPOSES.children.groups.find(q => q.id === "kid-bed-3"), 2), minArea: 40 },   /* (seventh review: three beds and a nurse left no floor for a pot, a basin or a toy) */
     { id: "kid-nurse", kind: "bed", label: "the nurse's narrow cot", at: "wall", w: 1, h: 2, z: 1.8, color: "#bfb08a", head: "wall", want: { near: ["door", 3] }, optional: true },
