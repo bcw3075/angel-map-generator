@@ -100,12 +100,14 @@ export function framesOf(place, floor) {
   /* castles part 3, run 3 (ledger L28-2): a castle's frame grows round an outdoor piece it would paint until the piece stands in its solid
      zone (SOLID_IN inside a blended side), as long as it stays on the map, reaches no other frame it didn't and the piece is then solid
      (the curtain's inner face may still cut it); what isn't is the ground painting's (`ownYard`) */
-  if (place.castle || place.keep) for (const p of floor.pieces.filter(q => outdoor(floor, q) && q.kind !== "race")) {
+  const whole = place.castle || place.keep || place.site === "inn" || place.site === "manor";   /* (0.20.0: a great house's yard is painted again whole, so it takes the castles' rule) */
+  if (whole) for (const p of floor.pieces.filter(q => outdoor(floor, q) && q.kind !== "race")) {
     const j = Rs.findIndex(R => paintsYard(place, R) && insideH(R, p.x + p.w / 2, p.y + p.h / 2)), R = Rs[j]; if (!R) continue;
     if (layOver(layOf(place, floor, { ...R, cut: [] }), p).lo >= SOLID_A) continue;
     const x0 = Math.max(0, Math.min(R.x, Math.floor(p.x - SOLID_IN))), y0 = Math.max(0, Math.min(R.y, Math.floor(p.y - SOLID_IN)));
     const x1 = Math.min(place.cols, Math.max(R.x + R.w, Math.ceil(p.x + p.w + SOLID_IN))), y1 = Math.min(place.rows, Math.max(R.y + R.h, Math.ceil(p.y + p.h + SOLID_IN)));
     const G = { ...R, x: x0, y: y0, w: x1 - x0, h: y1 - y0, ...(R.wall ? { box: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } } : {}) };
+    if (place.site && !place.castle && !place.keep && Math.max(G.w, G.h) > Math.max(30, R.w, R.h)) continue;   /* (30 squares are all one painting holds sharp: past that the piece is the ground's) */
     /* (no frame it didn't reach before: a castle's frames may already overlap at the corners, a wall tower's on the stable's) */
     if (!Rs.some((Q, k) => k !== j && hits(G, Q) && !hits(R, Q)) && layOver(layOf(place, floor, G), p).lo >= SOLID_A) Rs[j] = G;
   }
@@ -114,7 +116,7 @@ export function framesOf(place, floor) {
      gate stays a frame. Taken out only here, after the frames grew, so every other frame is as it was */
   const sheet = sheetOfPlace(place);
   const list = shareTowers(place, floor, sheet ? Rs.filter(R => !R.roof || R.flat) : Rs, m);
-  if (place.castle || place.keep) ownYard(place, floor, list);   /* (0.10.0, the first painted tower house: its well and its muck heap half gone at a frame's edge) */
+  if (whole) ownYard(place, floor, list);   /* (0.10.0, the first painted tower house: its well and its muck heap half gone at a frame's edge) */
   return list;
 }
 /* whether a frame's own painting may hold a yard piece: not a pitched roof's (the roof alone) and not a tower set's (the tower alone) */
