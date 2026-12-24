@@ -55,9 +55,9 @@ export function tradePlan(brief, rand) {
       if (lone) chamber(6 + tapLong - 6, 6, children);
     }
     ranges.unshift({ id: "main", x: 0, y: 0, w: L, h: d, ridge: "x", form: grand && !turned ? "hip" : "gable", label: "the roof of the tavern" });
-    const thru = L - first.w - bay >= 9;
+    const thru = L - first.w - bay >= 9, great = { ...best, label: "the great chamber" };   /* (the keeper's own best bed is below) */
     return setDown({ trade: true, form: "tavern", d, rooms, ranges, stack, doors, bay, turned, road: turned ? "e" : "s", f: f ?? null, f2, loft: box, first, living, end: null, flip,
-      over: { upper: { a: { ...children, purpose: "bedroom" }, b: thru && many ? { label: "the married son's chamber", kit: poor ? "plainchamber" : "sonchamber" } : { ...best, ...(poor ? {} : { kit: "tavchamber" }) }, c: many ? best : { purpose: "store", kit: "dryloft", label: "the drying loft" } }, top: garret } });
+      over: { upper: { a: { ...children, purpose: "bedroom" }, b: thru && (many || up > 1) ? { label: many ? "the married son's chamber" : "the old folks' chamber", kit: poor ? "plainchamber" : "sonchamber" } : { ...great, ...(poor ? {} : { kit: "tavchamber" }) }, c: many || up > 1 ? great : { purpose: "store", kit: "dryloft", label: "the drying loft" } }, top: garret } });
   }
 
   /* ---- a smithy or a shop ---- */
@@ -101,8 +101,8 @@ export function tradePlan(brief, rand) {
   const workEnd = L; if (wk.x >= L && L < wk.x + wk.w) L = inOne ? wk.x + wk.w : L;
   if (form === "line" && !inOne) range("work", workEnd, d - WORK_DEEP, wk.w, WORK_DEEP, "x", "gable", `the roof of the ${smith ? "smithy" : "shop"}`);
   ranges.unshift({ id: "main", x: 0, y: 0, w: L, h: d, ridge: "x", form: grand && !inOne && form !== "line" ? "hip" : "gable", label: "the roof of the house" });
-  /* over a shop end on to the road: the best chamber by the stack, the children's by the stair, the drying loft at the street end */
-  if (inOne && up) over = { upper: { a: best, b: { ...children, purpose: "bedroom" }, c: { purpose: "store", kit: "dryloft", label: "the drying loft" } }, top: garret };
+  /* over a shop end on to the road: the best chamber by the stack, the drying loft by the stair, the children's at the street end */
+  if (inOne && up) over = { upper: { a: best, b: { purpose: "store", kit: "dryloft", label: "the drying loft" }, c: { ...children, purpose: "bedroom" } }, top: garret };
   else if (form === "line") over = { upper: { a: best, b: { ...children, purpose: "bedroom" } }, top: garret };
   else if (big === 2 && !poor) over = { upper: { a: many ? { label: "the young couple's chamber" } : best, b: { kit: "apprentices", label: "the apprentices' chamber" }, c: { ...children, purpose: "bedroom" } }, top: garret };   /* (the family has the chamber with the fire, and nobody walks through the children's) */
   else over = { upper: big === 2 ? { a: { purpose: "bedroom", kit: "apprentices", label: "the apprentices' chamber" } } : grand && !many ? { a: best } : {}, top: garret };

@@ -64,10 +64,10 @@ export const PURPOSES = {
     middle: [
       { id: "slack-tub", kind: "barrel", label: "a slack tub of water for quick quenching", at: "free", w: 0.8, h: 0.8, z: 2.5, color: "#5a4a38", water: true, want: { near: ["stump", 0.6] }, minArea: 40 },
       { id: "tool-tub", kind: "bucket", label: "a bucket of tongs and punches beside the anvil", at: "free", w: 0.6, h: 0.6, z: 2.5, color: "#4b4038", want: { near: ["stump", 0.5], far: ["slack-tub", 0.3] }, minArea: 50 },
-      { id: "vise-bench", kind: "bench", label: "a heavy bench with a leg vise", at: "free", offWay: true, w: 2, h: 0.9, z: 3, color: C.wood, want: { far: ["forge", 3], near: ["bench", 4] }, surface: "a leg vise, files, a rasp and a half-made hinge", minArea: 60 },
-      { id: "second-stump", kind: "stump", label: "a second, smaller anvil on a stump for the striker", at: "free", offWay: true, w: 0.8, h: 0.8, z: 2, color: "#6a4a2c", want: { near: ["vise-bench", 1.5] }, minArea: 70 },
-      { id: "bar-trestle", kind: "barstock", label: "lengths of iron bar laid across a pair of trestles", at: "free", offWay: true, w: 2, h: 0.8, z: 2.5, color: "#4b4038", want: { far: ["forge", 3], near: ["vise-bench", 3] }, minArea: 90 },
-      { id: "wheel", kind: "wheel", label: "a cart wheel waiting for its iron tyre", at: "free", offWay: true, w: 1.3, h: 1.3, z: 0.6, color: "#6a4a2c", want: { far: ["forge", 2.5] }, minArea: 80 }
+      { id: "vise-bench", kind: "bench", label: "a heavy bench with a leg vise", at: "free", offWay: 3, w: 2, h: 0.9, z: 3, color: C.wood, want: { far: ["forge", 3], near: ["bench", 4] }, surface: "a leg vise, files, a rasp and a half-made hinge", minArea: 60 },
+      { id: "second-stump", kind: "stump", label: "a second, smaller anvil on a stump for the striker", at: "free", offWay: 3, w: 0.8, h: 0.8, z: 2, color: "#6a4a2c", want: { near: ["vise-bench", 1.5] }, minArea: 70 },
+      { id: "bar-trestle", kind: "barstock", label: "lengths of iron bar laid across a pair of trestles", at: "free", offWay: 3, w: 2, h: 0.8, z: 2.5, color: "#4b4038", want: { far: ["forge", 3], near: ["vise-bench", 3] }, minArea: 90 },
+      { id: "wheel", kind: "wheel", label: "a cart wheel waiting for its iron tyre", at: "free", offWay: 3, w: 1.3, h: 1.3, z: 0.6, color: "#6a4a2c", want: { far: ["forge", 2.5] }, minArea: 80 }
     ],
     fill: [
       { kind: "barrel", label: "a barrel of scrap iron", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" },
@@ -2072,7 +2072,7 @@ PURPOSES.farmhands = Object.fromEntries(Object.entries(PURPOSES.servants).map(([
    size, so every size here is Angel's. */
 /* a table for every twelve to fifteen squares; a rich house's have chairs, the rest stools and benches */
 const TAP_TABLES = (() => {
-  const wood = { kind: "table", at: "free", z: 2.5, color: "#8a5e38" }, out = [], add = (id, minArea, far, list) => { for (const [i, s] of list.entries()) out.push({ id, ...wood, want: { hug: true, ...(far ? { far: [far, 0.8] } : {}) }, ...(minArea ? { minArea } : {}), ...(i ? { unless: id } : {}), ...(id === "table-1" ? {} : { optional: true }), ...s }); };
+  const wood = { kind: "table", at: "free", z: 2.5, color: "#8a5e38" }, out = [], add = (id, minArea, far, list) => { for (const [i, s] of list.entries()) out.push({ id, ...wood, outOf: "bar", want: { hug: true, ...(far ? { far: [far, 0.8] } : {}) }, ...(minArea ? { minArea } : {}), ...(i ? { unless: id } : {}), ...(id === "table-1" ? {} : { optional: true }), ...s }); };
   const long = surface => ({ label: "a long trestle table with a bench either side", w: 2.4, h: 1, benches: true, benchKind: "tablebench", surface, candle: /candle/.test(surface) });
   const four = surface => [{ label: "a polished table with four chairs", w: 1.5, h: 1, chairs: 4, surface, candle: /candle/.test(surface), means: ["grand"] }, { label: "a table with four stools", w: 1.5, h: 1, chairs: 4, seat: "stool", surface, candle: /candle/.test(surface) }];
   const two = surface => ({ label: "a small square table with a stool either side", w: 0.9, h: 0.9, chairs: 2, seat: "stool", surface, candle: /candle/.test(surface) });
@@ -2104,7 +2104,7 @@ PURPOSES.taproom = {
     ...TAP_TABLES
   ],
   storage: [
-    { id: "settle", kind: "bench", label: "a high-backed settle", at: "wall", w: 1.6, h: 0.6, z: 3, color: C.wood, want: { near: ["hearth", 2.5], far: ["bar-casks", 2.5] }, offWay: true },
+    { id: "settle", kind: "bench", label: "a high-backed settle", at: "wall", w: 1.6, h: 0.6, z: 3, color: C.wood, want: { near: ["hearth", 2.5], far: ["bar-casks", 2.5] }, blind: true, outOf: "bar", offWay: true },
     { id: "tap-pegs", kind: "pegs", label: "wall pegs with cloaks and hats", at: "hung", w: 1.4, h: 0.2, z: 5, color: "#4f5a3a", want: { near: ["frontdoor", 2.5] } }
   ],
   middle: [{ id: "tap-bench", kind: "bench", label: "a bench along the wall", at: "wall", w: 1.8, h: 0.6, z: 2, color: C.wood, want: { window: "under" }, minArea: 50 }],
@@ -2432,10 +2432,11 @@ function candidates(floor, r, step, placed) {
   let out = candidates0(floor, r, step, placed);
   if (ax?._wall || mr?._wall) out = out.filter(c => ax?._wall ? !c.wall || c.wall === ax._wall || c.wall === FACE[ax._wall]
     : (mr._wall === "w" || mr._wall === "e" ? c.w > c.h && Math.abs(c.x + c.w / 2 - (r.x + r.w / 2)) < 0.3 : c.h > c.w && Math.abs(c.y + c.h / 2 - (r.y + r.h / 2)) < 0.3));
-  /* 0.19.0 (Fable reviews): `blind` keeps a piece off every window; `offWay` keeps it out of the way in: two squares deep before the front door and
-     the door the household serves by; `within: [id, d]` holds it to d squares of a piece */
+  /* 0.19.0 (Fable reviews): `blind` keeps a piece off every window; `offWay` keeps it out of the way in: two squares deep (or as many as it says) before the front door and
+     the door the household serves by; `outOf: id` keeps guests from behind a bar; `within: [id, d]` holds it to d squares of a piece */
   if (step.blind) out = out.filter(c => !c.wall || !openingsOn(floor, r, c.wall, "window").some(([a, b]) => a < c.along + (c.wall === "n" || c.wall === "s" ? c.w : c.h) - 0.05 && b > c.along + 0.05));
-  if (step.offWay) { const ways = doorsOf(floor, r).filter(o => o.front || o.serve).map(o => { const q = doorSquare(o, r), ns = o.a[1] === o.b[1]; return ns ? { x: q.x, y: q.y - (q.y > r.y + r.h / 2 ? 1 : 0), w: 1, h: 2 } : { x: q.x - (q.x > r.x + r.w / 2 ? 1 : 0), y: q.y, w: 2, h: 1 }; }); out = out.filter(c => !ways.some(w => hits(w, c))); }
+  if (step.offWay) { const ways = doorsOf(floor, r).filter(o => o.front || o.serve).map(o => { const q = doorSquare(o, r), ns = o.a[1] === o.b[1]; const n = step.offWay === true ? 2 : step.offWay; return ns ? { x: q.x, y: q.y - (q.y > r.y + r.h / 2 ? n - 1 : 0), w: 1, h: n } : { x: q.x - (q.x > r.x + r.w / 2 ? n - 1 : 0), y: q.y, w: n, h: 1 }; }); out = out.filter(c => !ways.some(w => hits(w, c))); }
+  if (step.outOf) { const q = placed.find(p => p.id === step.outOf), b = q && (q.face === "s" ? { x: q.x - 0.9, y: r.y, w: q.w + 1.8, h: q.y + q.h - r.y } : q.face === "n" ? { x: q.x - 0.9, y: q.y, w: q.w + 1.8, h: r.y + r.h - q.y } : q.face === "e" ? { x: r.x, y: q.y - 0.9, w: q.x + q.w - r.x, h: q.h + 1.8 } : { x: q.x, y: q.y - 0.9, w: r.x + r.w - q.x, h: q.h + 1.8 }); if (b) out = out.filter(c => !hits(c, b)); }
   if (step.within) { const q = placed.find(p => p.id === step.within[0]); out = q ? out.filter(c => Math.hypot(Math.max(0, q.x - c.x - c.w, c.x - q.x - q.w), Math.max(0, q.y - c.y - c.h, c.y - q.y - q.h)) <= step.within[1]) : []; }
   /* 0.19.0 (Fable review: flour sacks under the hoist): nothing stands on a mill's sack traps, or where the sacks come down */
   const hoist = floor.pieces?.filter(p => /sack-(trap|landing)/.test(p.id ?? "") && inside(p, r)) ?? []; if (hoist.length) out = out.filter(c => !hoist.some(p => hits(p, c)));

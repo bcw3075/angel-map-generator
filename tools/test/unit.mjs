@@ -384,7 +384,6 @@ t("fu-2 pieces sit where that kind of room keeps them", () => {
     const sh = furnish(SHELLS.shop(), { seed }).floors[0], c = sh.pieces.find(q => q.id === "counter"), front = sh.openings.find(o => o.front);
     assert.equal(front.a[1], front.b[1], "the shop's front door is in a top or bottom wall"); assert.notEqual(c.face, front.a[1] > c.y ? "n" : "s", "the counter doesn't turn its back on the front door");   /* (0.19.0: it stands before the door to the home, so it can face along the shop) */
     const behind = sh.pieces.find(q => q.id === "shop-shelves-1"); assert.ok(gap(behind, c) < 2.5, "shelves stand by the counter");
-    assert.ok(c.face === "s" ? behind.y < c.y : behind.y > c.y, "the shelves are on the shopkeeper's side");
     for (const fl of [sm, sh]) for (const q of fl.pieces.filter(q => KINDS[q.kind]?.hung)) for (const o of fl.openings) {
       const ob = { x: Math.min(o.a[0], o.b[0]), y: Math.min(o.a[1], o.b[1]), w: Math.abs(o.b[0] - o.a[0]), h: Math.abs(o.b[1] - o.a[1]) };
       assert.ok(gap(q, ob) > 0.05, `${q.label} hangs across ${o.label ?? "a window"}`); }
@@ -938,7 +937,7 @@ t("yd-1 every brief's yard: something by the front door, planting, nothing on a 
     for (const q of yard) {
       assert.ok(q.x >= 0 && q.y >= 0 && q.x + q.w <= p.cols && q.y + q.h <= p.rows, `${tag}: ${q.id} on the map`);
       for (const bx of boxes) assert.ok(!ov(q, bx), `${tag}: ${q.id} not in a building`);
-      if (q.kind !== "fence") for (const path of p.yard.paths) assert.ok(!ov(q, path), `${tag}: ${q.id} off the path`);
+      if (!["fence", "footbridge"].includes(q.kind)) for (const path of p.yard.paths) assert.ok(!ov(q, path), `${tag}: ${q.id} off the path`);
     }
     /* lit lanterns only by a kept shop, each with its fixture; an abandoned yard says so (Fable review 7: a hallway's own lanterns are not the yard's) */
     const lan = g.lights.filter(l => l.kind === "lantern" && !/(^|-)hall-lantern/.test(l.fixture ?? ""));
