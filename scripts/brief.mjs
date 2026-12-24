@@ -1084,7 +1084,7 @@ export function placeFromBrief(input, { land = null } = {}) {
 /* 0.11.1 (bug check, 7): a fire's words after a comma, cut as those after " with " are (every abandoned inn said "a log fire burning, cold") */
 const FIRE = /, (?:a log fire burning|a fire laid in the grate|a few coals in its grate|a few coals in it|its fire glowing below|its fire glowing)\b/g;
 /* 0.11.1 (bug check, 8): what lies on a table or a shelf after years: food rotted (spoiled), a table still laid for a meal turned to dust */
-const LAID = /white cloth|\bsilver\b|decanter|glasses|pewter cups|tankards|a cloth, a|platter|fresh|\bstew\b|(?<!mouldy )\bbread\b(?! crock)|\bloa(?:f|ves)\b/;
+const LAID = /white cloth|a jug, (?:pewter plates|a stack of wooden trenchers) and (?:a|two) candlesticks?|\bsilver\b|decanter|glasses|pewter cups|tankards|a cloth, a|platter|fresh|\bstew\b|(?<!mouldy )\bbread\b(?! crock)|\bloa(?:f|ves)\b/;
 const stale = s => { const t = spoiled(s); return LAID.test(t) ? "dust, a cracked bowl and mouse droppings" : t; };
 
 /** A place left for years (not lived in): its lights out, its fires cold, its food rotted, its front door weathered. In place. */

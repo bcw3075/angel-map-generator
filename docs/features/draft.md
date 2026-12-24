@@ -59,7 +59,7 @@ The asks a draft can be: a whole floor (no `part`), the ground round the frames 
 | A keep's top (0.10.0: its roofs, the walk round them and the caphouse) | `roof`, never voted on |
 | A wall tower's or gatehouse's frame (`R.wall`), a tower set's shared frame (`R.set`) | its own rooms, solid stone left out: `indoor` (the store, guardroom, fighting room on the walk), walls stone; its open top `roof`; a gatehouse whose level is only its fighting platform `roof` |
 | A view with no building room in it | `yard`, by its ground as above |
-| 0.20.0: a lone building's or a site building's ground floor with plain grass round it, no trodden earth and no running water in the view, not a castle's or keep's | the floor's word with `-grass` (`dirt-grass`, `wood-grass`, `stone-grass`; `DRAFT_GRASSED`); never on a flight's sheet, whose stairs words say the ground themselves |
+| 0.20.0: a lone building's or a site building's ground floor with plain grass round it, no bare trodden earth (`yard.patches`) and no running water in the view (the narrow paths to its doors may be), not a castle's or keep's | the floor's word with `-grass` (`dirt-grass`, `wood-grass`, `stone-grass`; `DRAFT_GRASSED`); never on a flight's sheet, whose stairs words say the ground themselves |
 | 0.19.0: any indoor view with a mill's race or spillway in the picture, its water running (not silted) | as above, the floor's word with "-water" after it (wood, stone or dirt) |
 
 The season is never said to the draft painter: its trainer has words for snow, winter and autumn, but the photograph draws no season, and a word paints only what the photograph can hold.

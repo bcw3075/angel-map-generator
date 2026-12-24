@@ -36,7 +36,7 @@ export function messUp(place) {
     const ways = f.openings.filter(o => o.kind !== "window").flatMap(o => openingSquares(o)), out = [];
     for (const s of here.filter(p => p.kind === "stall" || p.kind === "hay" || p.kind === "bales")) {
       if (s.kind === "stall" && roll() < 0.12) continue;   /* (one stall in eight was swept this morning) */
-      const q = fanOf(s, r, stand, ways, roll); if (q) out.push({ kind: "spill", label: s.kind === "stall" ? "loose hay and straw spilling out of the stall" : "loose hay fallen from the stack", ...q, z: 0.05, color: "#c9ad62" });
+      const q = fanOf(s, r, stand, [...ways, ...out], roll); if (q) out.push({ kind: "spill", label: s.kind === "stall" ? "loose hay and straw spilling out of the stall" : "loose hay fallen from the stack", ...q, z: 0.05, color: "#c9ad62" });
     }
     const had = here.map(p => `${p.label ?? ""} ${p.surface ?? ""}`).join(" "), many = Math.max(1, Math.min(4, Math.round((r.w * r.h) / 28)));
     const left = CLUTTER.filter(c => !c[3].test(had)).map(c => [roll(), c]).sort((a, b) => a[0] - b[0]).map(q => q[1]); let n = 0;
@@ -54,5 +54,5 @@ export function messUp(place) {
 export function messWords(floor, r) {
   const mine = floor.pieces.filter(p => p.mess && inRoom(p, r)); if (!mine.length) return "";
   const hay = mine.filter(p => p.kind === "spill"), things = mine.filter(p => p.kind === "clutter").map(p => p.label.replace(/ (?:leant against the wall|dropped in a heap)$/, ""));
-  return `; lying flat, each where the render shows it: ${[...(hay.length ? [`loose hay spilling ${hay.some(p => /stall/.test(p.label)) ? "out of the stalls" : "from the stack"}`] : []), ...things].join(", ")}`;
+  return `; lying flat: ${[...(hay.length ? [`loose hay spilling ${hay.some(p => /stall/.test(p.label)) ? "out of the stalls" : "from the stack"}`] : []), ...things].join(", ")}`;
 }

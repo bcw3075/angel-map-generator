@@ -18,7 +18,7 @@ The lived-in mess of stables and barns that needs its own spot: hay spilling out
 - `messUp(place)` runs last in `placeFromBrief`, before the facts are stamped, on rolls of its own (kind, size, seed, floor, room): no other piece, light or word moves for it.
 - A room is messy by its kit or purpose (`MESSY`) or because it has stalls. `fanOf` lays a `spill` against a stall's open side (or a hay heap's), 0.4 to 1.3 squares deep, tried shallower when it doesn't fit, else left out. One to four `clutter` pieces by the room's size, along the walls, never two of a kind the room has already (`CLUTTER`).
 - Both kinds are flat and walked over: they stop, slow and cover nobody. None lies in a doorway's squares, under or over a standing piece, or outside its room. A leaning thing leans where nothing hangs.
-- `messWords` ends the room's line in the prompt with them once ("; lying flat, each where the render shows it: ..."); the room's list of pieces leaves them out (`mess: true`). The free painter gets no words for them yet: its side sends the ones that work.
+- `messWords` ends the room's line in the prompt with them once ("; lying flat: ..."); the room's list of pieces leaves them out (`mess: true`). The free painter gets no words for them yet: its side sends the ones that work.
 - `render.mjs` draws them on clear ground (`drawKeepTop`, shapes `spill` and `clutter`): single stalks, thick at the stall and ragged at the far edge.
 
 ## Checks
