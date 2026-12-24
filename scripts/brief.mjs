@@ -181,7 +181,7 @@ export const BUILDINGS = {
   },
   manor: {
     label: "Manor (hall, parlour, kitchen wing, stable, garden)", cls: "great", layout: "ranges", site: true, upper: [1, 2], upKit: "bedroom", master: true,
-    words: { humble: "modest country manor", comfortable: "country manor", grand: "great manor house" },
+    words: { humble: "modest country manor", comfortable: "country manor", grand: "stately manor house" },
     rooms: { small: "a small manor: a great hall open to its roof between two wings, a screens passage, a parlour, a kitchen and pantry, chambers upstairs, and a coach house", medium: "a manor: a great hall open to its roof between a family wing and a service wing, a dining room, a study, a great chamber and bedrooms upstairs, a coach house and a hedged garden", large: "a great manor: a great hall with its rows of posts between a family wing and a service wing, a dining room, a study, a great chamber, bedrooms and the servants' rooms upstairs, a coach house, a granary and a hedged garden" },
     /* Fable review 1: one principal entrance (the great hall's door in a small manor, an entrance hall in the middle of the front in a bigger
        one), every front room off the hall, the kitchen behind the dining room across the hallway (or off the great hall), the parlour at
@@ -1101,6 +1101,10 @@ function leftAlone(place) {
     if left yesterday): bedding mouldered, weapons rusted, water barrels dry, braziers cold. Pure. */
 export function aged(label, kind) { return years(String(label ?? "").replace(/\b(?:polished|scrubbed) (?!by )/g, ""), kind).replace(/,\s*,/g, ","); }
 function years(t, kind) {
+  /* (0.20.0: the great houses' own lights and braziers) */
+  if (kind === "brazier") t = t.replace(/ of glowing coals\b/, "");
+  if (t === "a brass wall lantern, lit") return "a tarnished brass wall lantern, dark for years";
+  if (/^a (?:wax|night) candle in a (?:brass|tin) sconce(?:, high)? on the wall$/.test(t)) return "a tarnished sconce on the wall, empty";
   /* Fable review 3: "an iron brazier of coals for warmth, cold" read both ways; an empty brazier says only that it is cold */
   if (kind === "brazier" && !/candle/.test(t)) return /, cold and /.test(t) ? t : `${t.replace(/, cold$/, "").replace(/ (stacked with wood|of coals for warmth|of coals)/, "")}, cold and empty`.replace(/, cold and empty, cold and empty$/, ", cold and empty");
   if (/mouldered|rusted|dried-out|cold and empty|rotted|broken|cracked|, cold$/.test(t)) return t;

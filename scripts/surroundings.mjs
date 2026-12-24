@@ -87,8 +87,8 @@ export function householdOf(b) {
     case "mill": return b.size === "small" ? who([0, 0]) : who(F);   /* a small mill stands alone: the miller lives in the village */
     case "farm": return who(F, { hands: BY_SIZE.hands[b.size] });
     case "inn": return who([3, 4], { servants: BY_SIZE.innStaff[b.size] });
-    /* (0.20.0: a poor lord in a large house keeps no more servants than a medium one: Angel's pick) */
-    case "manor": return who([4, 6], { servants: BY_SIZE.manorStaff[b.size === "large" && b.means === "humble" ? "medium" : b.size] });
+    /* (0.20.0: a poor lord in a large house keeps no more servants than a medium one, and two in a small one: Angel's pick) */
+    case "manor": return who([4, 6], { servants: b.means !== "humble" ? BY_SIZE.manorStaff[b.size] : b.size === "small" ? 2 : BY_SIZE.manorStaff.medium });
     case "temple": return who([0, 0], { priest: b.size === "small" ? 0 : 1 });   /* a wayside chapel's keeper lives elsewhere */
     default: return null;
   }

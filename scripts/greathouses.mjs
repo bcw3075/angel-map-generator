@@ -163,7 +163,7 @@ function courtInn(brief, rand, pick) {
 /* ---------- the manors ---------- */
 function manorPlan(brief, rand, some) {
   const { p, room, door, join, out, fire, range } = drawing(), g = RANGE, poor = brief.means === "humble", grand = brief.means === "grand", big = { small: 0, medium: 1, large: 2 }[brief.size];
-  const H = HALL[brief.size], d = H.across[brief.means] ?? H.across, hl = some(H.along[brief.means] ?? H.along), b = Math.floor((d - STAIR + 1) / 2) + (d === 6 ? 1 : 0), PASS = 2;
+  const H = HALL[brief.size], d = H.across[brief.means] ?? H.across, hl = some(H.along[brief.means] ?? H.along), b = Math.floor((d - STAIR + 1) / 2), PASS = 2;
   /* how far each wing runs back past the stair hall and forward of it: unlike where the money grew by and by, alike in a grand house, whose front is
      mirrored about its middle */
   const parlour = [6, 7, 8][big], study = grand ? [5, 6, 7][big] : [poor ? 0 : 5, poor ? 5 : 6, 6][big], kit = [6, 7, 7][big], fore = grand ? study : [poor ? 5 : 4, 6, 7][big], larder = [0, 3, 4][big], loft = big === 2;   /* (a medium manor's larder is a lean-to behind the kitchen) */
@@ -171,17 +171,19 @@ function manorPlan(brief, rand, some) {
   /* the high end: the parlour behind, over the garden; the stair hall; the study before */
   const par = room("parlour", -g, b - parlour, g, parlour, { zone: "private", kit: "manorparlour" }), hs = room("corridor", -g, b, g, STAIR, { label: "the family's stair hall" });
   join(hall, par, "v", 0, b - 2, "the double doors between the great hall and the parlour"); door(hall, hs, "v", 0, b + 1); door(hs, par, "h", b, -5);
-  if (study) { const st = room("study", -g, b + STAIR, g, study); door(hs, st, "h", b + STAIR, -5); fire(st, "v", -g, b + STAIR + 1, b + STAIR + 4); }
+  if (study) { const st = room("study", -g, b + STAIR, g, study, { kit: "manorstudy" }); door(hs, st, "h", b + STAIR, -5); fire(st, "v", -g, b + STAIR + 1, b + STAIR + 4); }
   /* the low end: the screen with its two ways, the service stair hall, the kitchen behind, the dining room or the pantry before */
   p.doors.push(...[1, d - 2].map((t, i) => ({ a: hall, b: pass, o: "v", l: hl, t, n: 1, kind: "gap", arch: true, label: `the ${i ? "front" : "back"} way through the carved screen between the great hall and the screens passage` })));
-  const ss = room("corridor", E0, b, g, STAIR, { label: "the service stair hall" }), kitchen = room("kitchen", E0, b - kit, g, kit, big ? { kit: "greatkitchen" } : {});
+  const ss = room("corridor", E0, b, g, STAIR, { label: "the service stair hall" }), kitchen = room("kitchen", E0, b - kit, g, kit, { kit: "greatkitchen" });
   door(pass, ss, "v", E0, b + 1); door(ss, kitchen, "h", b, E0 + 4);
   const eat = big ? room("dining", E0, b + STAIR, g, fore) : room("store", E0, b + STAIR, g, fore, { kit: "pantry", label: "the pantry" }); door(ss, eat, "h", b + STAIR, E0 + 4);
+  if (!big) p.outs.push({ r: eat, o: "h", l: b + STAIR + fore, t: E0 + 2, kind: "window" });   /* (third review: a blank room on the show front) */
   /* (second review: the family went in to dinner past the foot of the servants' stair: where the passage reaches it, a door of its own) */
   if (big && b + STAIR < d) door(pass, eat, "v", E0, b + STAIR, { label: "the door between the screens passage and the dining room" });
   if (larder) { const l = room("store", E0, b - kit - larder, g, larder, { kit: "pantry", label: "the larder" }); door(kitchen, l, "h", b - kit, E0 + 1); p.outs.push({ r: l, o: "h", l: b - kit - larder, t: E0 + 2, kind: "window" }); if (!loft) range("leanto", E0, b - kit - larder, g, larder, "s", "leanto", "the lean-to roof over the larder"); }
   p.flights.push({ id: "stair-upper", lower: "ground", upper: "upper", o: "h", c: b, t0: -4, dir: -1 }, { id: "stair-service", lower: "ground", upper: "upper", o: "h", c: b, t0: E0 + 1, dir: 1 });
-  out(pass, "h", d, hl + 1, "the front door", { front: true }); out(pass, "h", 0, hl + 1, "the back door from the screens passage");
+  out(pass, "h", d, big && d === 6 ? hl : hl + 1, "the front door", { front: true });   /* (six deep: clear of the dining room's own door) */
+  out(pass, "h", 0, hl + 1, "the back door from the screens passage");
   out(kitchen, "v", E0 + g, b - 2, "the back door from the kitchen");
   out(par, "h", b - parlour, -3, "the garden door from the parlour", { garden: true });
   fire(par, "v", -g, b - parlour + 1, b - parlour + 5); fire(hall, "h", 0, Math.floor(hl / 2) - 2, Math.floor(hl / 2) + 2);
@@ -197,7 +199,9 @@ function manorPlan(brief, rand, some) {
     if (study) { const r = top && !poor ? S.room("maid", "bedroom", "maid", "the lady's maid's chamber", -g, b + STAIR, g, study) : S.room("family", "bedroom", top ? "familychamber" : "nursery", top ? "the grandparents' chamber" : "the children's chamber", -g, b + STAIR, g, study); S.door(L1, r, "h", b + STAIR, -6); }
     const many = loft && !poor;   /* (first review: a poor large manor kept as many servants as a rich one) */
     const v = S.room("servants", "bedroom", many ? "dormitory" : "servantrow", top ? "the kitchen maids' garret" : "the servants' chamber", E0, b - kit, g, kit); S.door(L2, v, "h", b, E0 + 5);
-    if (fore >= 4) { const r = S.room("servants-2", "bedroom", many ? "dormitory" : "servantrow", top ? "the footmen's garret" : "the maids' chamber", E0, b + STAIR, g, fore); S.door(L2, r, "h", b + STAIR, E0 + 5); }
+    /* (third review: a poor small manor slept six servants: the front room is its linen or its lumber) */
+    if (fore >= 4 && poor && !big) { const r = S.room("linen", "store", top ? "lumber" : "linenstore", top ? "the lumber room" : "the linen room", E0, b + STAIR, g, fore); S.door(L2, r, "h", b + STAIR, E0 + 5); }
+    else if (fore >= 4) { const r = S.room("servants-2", "bedroom", many ? "dormitory" : "servantrow", top ? "the footmen's garret" : "the maids' chamber", E0, b + STAIR, g, fore); S.door(L2, r, "h", b + STAIR, E0 + 5); }
     if (loft) { const r = top || poor ? S.room("linen", "store", poor && top ? "lumber" : "linenstore", poor && top ? "the lumber room" : "the linen room", E0, b - kit - larder, g, larder) : S.room("servants-3", "bedroom", "servantrow", "the scullions' chamber", E0, b - kit - larder, g, larder); S.door(v, r, "h", b - kit, E0 + 2); }
   }
   p.flip = rand() < 0.5; p.yard = "e"; p.form = "manor"; p.wide = grand && d > RANGE ? hall : null;
@@ -228,7 +232,7 @@ export function walkPosts(plan, X0, Y0) {
 /* first review (a hallway twenty-five squares long over the yard with one window): a window every four squares down a long hallway's open side */
 function longWindows(rooms, openings, avoid, reserved = []) {
   const shut = s => reserved.some(z => z.o === s.o && z.l === s.l && s.t >= z.t0 && s.t < z.t1 && s.t < z.t1 - 1);
-  const inAny = (x, y) => rooms.some(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h), out = [...openings];
+  const inAny = (x, y) => rooms.some(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h); let out = [...openings];
   for (const r of rooms.filter(r => r.purpose === "corridor" && Math.max(r.w, r.h) >= 10)) {
     const v = r.h > r.w, t0 = v ? r.y : r.x, n = v ? r.h : r.w;
     for (const [l, d] of v ? [[r.x, -1], [r.x + r.w, 0]] : [[r.y, -1], [r.y + r.h, 0]]) for (let t = t0 + 2; t < t0 + n - 1; t += 4) for (const k of [t, t + 1]) {
@@ -239,7 +243,10 @@ function longWindows(rooms, openings, avoid, reserved = []) {
   for (const r of rooms.filter(r => r.purpose === "bedroom")) {
     const sides = [["h", r.y, r.x, r.w, -1], ["h", r.y + r.h, r.x, r.w, 0], ["v", r.x, r.y, r.h, -1], ["v", r.x + r.w, r.y, r.h, 0]].map(([o, l, t0, n, d]) => ({ o, l, d, ts: Array.from({ length: n }, (_, i) => t0 + i) }));
     const seg = (o, l, t) => (o === "v" ? { a: [l, t], b: [l, t + 1] } : { a: [t, l], b: [t + 1, l] }), same = (p, q) => p.a[0] === q.a[0] && p.a[1] === q.a[1] && p.b[0] === q.b[0] && p.b[1] === q.b[1];
-    if (sides.some(s => s.ts.some(t => out.some(o => o.kind === "window" && same(o, seg(s.o, s.l, t)))))) continue;
+    /* (a window behind the stack is taken out when the stack goes up: third review, a medium inn's room over the kitchen still had none) */
+    const mine = sides.flatMap(s => s.ts.map(t => ({ ...s, t }))).flatMap(s => out.filter(o => o.kind === "window" && same(o, seg(s.o, s.l, s.t))).map(o => ({ o, s })));
+    if (mine.some(m => !shut(m.s))) continue;
+    out = out.filter(o => !mine.some(m => m.o === o));
     const spot = sides.flatMap(s => s.ts.map(t => ({ ...s, t, q: s.o === "v" ? [s.l + s.d, t] : [t, s.l + s.d], i: s.o === "v" ? [s.d ? s.l : s.l - 1, t] : [t, s.d ? s.l : s.l - 1] }))).find(s => !inAny(...s.q) && !avoid.has(s.q.join(",")) && !avoid.has(s.i.join(",")) && !shut(s));
     if (spot) out.push({ kind: "window", ...seg(spot.o, spot.l, spot.t) }); }
   return out;

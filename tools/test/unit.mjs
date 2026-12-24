@@ -1026,8 +1026,9 @@ t("yd-1 every brief's yard: something by the front door, planting, nothing on a 
       if (!["fence", "footbridge"].includes(q.kind)) for (const path of p.yard.paths) assert.ok(!ov(q, path), `${tag}: ${q.id} off the path`);
     }
     /* lit lanterns only by a kept shop, each with its fixture; an abandoned yard says so (Fable review 7: a hallway's own lanterns are not the yard's) */
-    const lan = g.lights.filter(l => l.kind === "lantern" && !/(^|-)hall-lantern/.test(l.fixture ?? ""));
-    assert.equal(lan.length, condition !== "kept" ? 0 : ["shop", "tavern"].includes(kind) ? 2 : kind === "inn" ? 1 : 0, `${tag}: lanterns`);
+    const lan = kind === "inn" ? [] : g.lights.filter(l => l.kind === "lantern" && !/(^|-)(hall|screens)-lantern/.test(l.fixture ?? ""));
+    assert.equal(lan.length, condition !== "kept" ? 0 : ["shop", "tavern"].includes(kind) ? 2 : 0, `${tag}: lanterns`);   /* (0.20.0: an inn's own line below) */
+    if (kind === "inn") assert.equal(g.lights.filter(l => /^yard-lantern/.test(l.fixture ?? "")).length, condition !== "kept" ? 0 : 1 + (g.pieces.some(q => q.id === "yard-lantern-2") ? 1 : 0), `${tag}: an inn's yard lanterns lit`);
     if (condition === "abandoned") assert.ok(yard.filter(q => q.kind !== "shrub").every(q => /broken|rotted|empty|overgrown|weed|rusted|split|dry|old|sunken|cracked|lichen|rotting/.test(q.label)), `${tag}: an abandoned yard`);
     assert.ok(paintPrompt(p).includes("in the yard, each once where the render shows it"), `${tag}: the prompt lists the yard`);
   }

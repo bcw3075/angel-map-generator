@@ -560,6 +560,11 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       laidPewter(p, g, W, H, n, r);
       break; }
     case "chair": {
+      if (/armchair|reading chair|high-backed|cushioned chair/.test(p.label ?? "")) { /* (0.20.0, third review: a red square read as a box): a back and two arms round a cushion, the back to its wall or away from its table */
+        const t = extra.awayFrom, cx = p.x + p.w / 2, cy = p.y + p.h / 2, e = n * 0.2, dk = shade(col, 0.62);
+        const side = t ? (Math.abs(cx - t[0]) > Math.abs(cy - t[1]) ? (cx > t[0] ? "e" : "w") : cy > t[1] ? "s" : "n") : { n: "s", s: "n", e: "w", w: "e" }[p.face] ?? "n";
+        g.clearRect(0, 0, W, H); rect(0, 0, W, H, dk); const o = n * 0.13, x0 = side === "w" ? e : side === "e" ? 0 : o, x1 = side === "e" ? W - e : side === "w" ? W : W - o, y0 = side === "n" ? e : side === "s" ? 0 : o, y1 = side === "s" ? H - e : side === "n" ? H : H - o;
+        rect(x0, y0, x1 - x0, y1 - y0, shade(col, 1.25)); rect(x0 + n * 0.05, y0 + n * 0.05, x1 - x0 - n * 0.1, y1 - y0 - n * 0.1, shade(col, 1.45)); break; }
       rect(0, 0, W, H, col); border(dark, n * 0.06);
       const t = extra.awayFrom; if (t) { const cx = p.x + p.w / 2, cy = p.y + p.h / 2, dx = cx - t[0], dy = cy - t[1], b = n * 0.12;
         if (Math.abs(dx) > Math.abs(dy)) rect(dx > 0 ? W - b : 0, 0, b, H, dark); else rect(0, dy > 0 ? H - b : 0, W, b, dark); }
@@ -600,6 +605,8 @@ export function drawTop(p, g, W, H, n, extra = {}) {
         for (let i = 0; i < 20; i++) { const t = i / 20 * 6.283; line(W / 2 + Math.cos(t) * R * 0.78, H / 2 + Math.sin(t) * R * 0.78, W / 2 + Math.cos(t + 0.2) * R * 0.98, H / 2 + Math.sin(t + 0.2) * R * 0.98, i % 2 ? "#c2a068" : "#7a5c34", n * 0.04); }
         disc(W / 2, H / 2, R * 0.76, "#4a3622"); const goods = extra.dark ? ["#4a4032", "#5a4e3c"] : /apple/.test(p.label) ? ["#a63c34", "#8fa648", "#b9b356"] : ["#cfc4ac", "#8d9aa6", "#a88a70", "#b9ad92"];
         for (let i = 0; i < 9; i++) { const t = i * 2.4, q = R * 0.17 * Math.sqrt(i); disc(W / 2 + Math.cos(t) * q, H / 2 + Math.sin(t) * q, R * 0.24, goods[i % goods.length]); } break; }
+      if (k.shape === "bucket" && /chamber pot/.test(p.label ?? "")) { /* a glazed pot with a cloth over it, not a pail of water */
+        const R = Math.min(W, H) / 2; disc(W / 2, H / 2, R * 0.86, "#8a8274"); disc(W / 2, H / 2, R * 0.72, "#d8d0bc"); line(W / 2 - R * 0.4, H / 2 - R * 0.2, W / 2 + R * 0.35, H / 2 + R * 0.25, "#b8ae96", n * 0.03); line(W / 2 + R * 0.85, H / 2, W / 2 + R, H / 2, "#8a8274", n * 0.1); break; }
       if (k.shape === "bucket") { disc(W / 2, H / 2, W / 2 - n * 0.1, extra.dark ? "#2e2318" : "#4f6f80"); line(W * 0.1, H * 0.9, W * 0.95, -H * 0.2, "#c9a86a", n * 0.06); }
       break; }
     case "sack": { g.clearRect(0, 0, W, H); const m = Math.max(1, Math.round((long ? W : H) / (n * 0.55)));
@@ -839,16 +846,18 @@ export function drawTop(p, g, W, H, n, extra = {}) {
         rect(W * 0.06, H * 0.06, W * 0.88, H * 0.88, "#4e4a44"); rect(W * 0.1, H * 0.1, W * 0.8, H * 0.8, "#8f897e"); line(W * 0.5, H * 0.1, W * 0.5, H * 0.9, "#6f6a60", n * 0.02); line(W * 0.1, H * 0.5, W * 0.9, H * 0.5, "#6f6a60", n * 0.02);
         const iron = /rust/.test(p.label) ? "#6e4a34" : "#3c4146"; line(W * 0.5, H * 0.5, W * 0.12, H * 0.5, iron, n * 0.1); line(W * 0.5, H * 0.5, W * 0.9, H * 0.22, iron, n * 0.055); disc(W / 2, H / 2, W * 0.17, "#24282c"); disc(W / 2, H / 2, W * 0.12, iron); break; } disc(W / 2, H / 2, W / 2, shade(col, 0.9)); disc(W / 2, H / 2, W * 0.34, "#1d2a30"); line(W * 0.08, H / 2, W * 0.92, H / 2, "#6a4a2c", n * 0.1); rect(W * 0.44, H * 0.4, W * 0.12, H * 0.2, "#7a5a3a"); break; }
     case "cart": {
-      /* a cart's bed of planks, two wheels at its sides, its shafts reaching out at one end */
-      const alongX = W >= H, bed = alongX ? [W * 0.08, H * 0.18, W * 0.6, H * 0.64] : [W * 0.18, H * 0.08, W * 0.64, H * 0.6];
-      rect(...bed, col); for (let i = 1; i < 5; i++) alongX ? line(bed[0] + bed[2] * i / 5, bed[1], bed[0] + bed[2] * i / 5, bed[1] + bed[3], shade(col, 0.7), n * 0.03) : line(bed[0], bed[1] + bed[3] * i / 5, bed[0] + bed[2], bed[1] + bed[3] * i / 5, shade(col, 0.7), n * 0.03);
-      if (alongX) { rect(W * 0.3, 0, W * 0.16, H * 0.16, "#3a2a1a"); rect(W * 0.3, H * 0.84, W * 0.16, H * 0.16, "#3a2a1a"); line(W * 0.68, H * 0.3, W, H * 0.35, "#6a4a2c", n * 0.06); line(W * 0.68, H * 0.7, W, H * 0.65, "#6a4a2c", n * 0.06); }
-      else { rect(0, H * 0.3, W * 0.16, H * 0.16, "#3a2a1a"); rect(W * 0.84, H * 0.3, W * 0.16, H * 0.16, "#3a2a1a"); line(W * 0.3, H * 0.68, W * 0.35, H, "#6a4a2c", n * 0.06); line(W * 0.7, H * 0.68, W * 0.65, H, "#6a4a2c", n * 0.06); }
-      g.clearRect(...(alongX ? [W * 0.68, 0, W * 0.32, H * 0.25] : [0, H * 0.68, W * 0.25, H * 0.32]));
-      if (/canvas cover/.test(p.label ?? "")) { /* (0.20.0) a carrier's wagon: pale canvas over its hoops on the half of the bed away from the shafts */
-        const [x0, y0, bw, bh] = bed, cl = (alongX ? bw : bh) * 0.62; rect(...(alongX ? [x0, y0 - H * 0.03, cl, bh + H * 0.06] : [x0 - W * 0.03, y0, bw + W * 0.06, cl]), "#cfc6ae");
-        for (let i = 0; i <= 4; i++) { const a = cl * i / 4; alongX ? line(x0 + a, y0 - H * 0.03, x0 + a, y0 + bh + H * 0.03, "#a89e84", n * 0.05) : line(x0 - W * 0.03, y0 + a, x0 + bw + W * 0.03, y0 + a, "#a89e84", n * 0.05); }
-        alongX ? line(x0, y0 + bh / 2, x0 + cl, y0 + bh / 2, "#e8e0ca", n * 0.08) : line(x0 + bw / 2, y0, x0 + bw / 2, y0 + cl, "#e8e0ca", n * 0.08); }
+      /* a cart from above (0.20.0, third review: it read as a flat board with notches): the bed of planks inside its rails, the wheels standing out edge-on at its sides on their
+         axle, two thin shafts reaching out at one end; a wagon has two axles, a coach a closed roof and a driver's seat */
+      g.clearRect(0, 0, W, H); const lab = p.label ?? "", X = W >= H, L = X ? W : H, A = X ? H : W, bar = (u, v, l, a, c) => (X ? rect(u, v, l, a, c) : rect(v, u, a, l, c)), wood = shade(col, 1.15), iron = "#2a2622";
+      const four = /wagon|coach/.test(lab), broke = /wreck|broken/.test(lab), end = L * 0.7, v0 = A * 0.17, va = A * 0.66;
+      for (const u of four ? [end * 0.2, end * 0.8] : [end * 0.5]) { bar(u - n * 0.05, A * 0.04, n * 0.1, A * 0.92, "#4a3420"); for (const v of broke ? [0] : [0, A * 0.89]) { const wl = Math.min(end * (four ? 0.3 : 0.5), n * 0.95); bar(u - wl / 2, v, wl, A * 0.11, iron); bar(u - wl / 2 + n * 0.05, v + A * 0.03, wl - n * 0.1, A * 0.05, "#7a5a3a"); bar(u - n * 0.07, v - A * 0.005, n * 0.14, A * 0.12, "#5a4a3a"); } }
+      for (const v of [A * 0.3, A * 0.66]) bar(end * 0.94, v, L - end * 0.94, Math.max(2, n * 0.07), "#6a4a2c"); bar(L - n * 0.22, A * 0.27, n * 0.08, A * 0.46, "#6a4a2c");
+      bar(end * 0.02, v0, end * 0.96, va, shade(col, 0.55)); bar(end * 0.02 + n * 0.07, v0 + n * 0.07, end * 0.96 - n * 0.14, va - n * 0.14, wood);
+      const m = Math.max(3, Math.round((va - n * 0.14) / (n * 0.2))); for (let i = 1; i < m; i++) bar(end * 0.02 + n * 0.07, v0 + n * 0.07 + (va - n * 0.14) * i / m, end * 0.96 - n * 0.14, Math.max(1, n * 0.025), shade(col, 0.72));
+      if (/coach|covered cart/.test(lab) && !broke) { /* a closed body: a lacquered roof with a rail round it, lighter along its ridge, the driver's seat before it */
+        const c = /coach/.test(lab) ? "#5a2e26" : "#b9ae93", u0 = end * 0.03, ul = end * 0.76; bar(u0, v0 - A * 0.02, ul, va + A * 0.04, shade(c, 0.6)); bar(u0 + n * 0.06, v0 + n * 0.04, ul - n * 0.12, va - n * 0.08, c); bar(u0 + n * 0.12, v0 + va * 0.4, ul - n * 0.24, va * 0.2, shade(c, 1.3)); bar(end * 0.83, v0 + va * 0.12, n * 0.3, va * 0.76, "#3a2a1e"); }
+      if (/canvas cover/.test(lab)) { /* a carrier's wagon: pale canvas over its hoops, its open end toward the shafts */
+        const cl = end * 0.72, c = "#cfc6ae"; bar(end * 0.01, v0 - A * 0.04, cl, va + A * 0.08, shade(c, 0.72)); bar(end * 0.01 + n * 0.04, v0 - A * 0.01, cl - n * 0.08, va + A * 0.02, c); bar(end * 0.01 + n * 0.04, v0 + va * 0.36, cl - n * 0.08, va * 0.28, "#e6dec8"); for (let i = 1; i < 5; i++) bar(end * 0.01 + cl * i / 5, v0 - A * 0.03, n * 0.05, va + A * 0.06, "#a89e84"); }
       break; }
     case "muck": if (/\bold\b/.test(p.label ?? "")) { /* years on: a low green mound of nettles, dark earth showing at its edge */
       g.clearRect(0, 0, W, H); g.fillStyle = "#4a4630"; g.beginPath(); g.ellipse(W / 2, H / 2, W * 0.47, H * 0.44, 0, 0, Math.PI * 2); g.fill();

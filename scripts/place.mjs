@@ -569,12 +569,25 @@ const SAID_TWICE = [[" Nothing in or around a doorway: no door leaf, open or shu
 /* 0.20.0 (inns and manors only: a castle this long is painted building by building): a great house's ground floor, its yard's whole list with it, is still past the bridge's length: its places without their percent signs
    (the list says what they are), the candles on a room's tables counted, its fires not named a second and a third time, the longest things
    standing in it by their first words */
+/* long labels and their short twins, for a list of pieces that would run past the bridge's length: the piece is still named */
+const TIGHT_WORDS = [
+  [", in the outside walls only)", ")"], [" of glowing coals on three legs", " on three legs"], ["a chamber pot under a cloth", "a chamber pot"], ["in a brass sconce on the wall", "in a brass sconce"],
+  ["a lantern hung on an iron bracket on the wall", "a lantern on a wall bracket"], ["a rusted iron bracket on the wall", "a rusted wall bracket"], [" (from above an open gap in the wall: the floor runs straight through it, with no stone, sill or beam drawn across it)", ""],
+  ["a small fireplace in the wall", "a small fireplace"], ["a wooden staircase going up to the", "a wooden stair up to the"], [" on a stone pad, holding up the beams", " on a stone pad"], ["split firewood stacked dry against the wall", "a stack of split firewood"],
+  ["Each rusted iron bracket on the wall", "Each rusted wall bracket"], ["Never paint a doorway wider. ", ""], [", and nowhere else. Windows with", ". Windows with"], [", thick with dust", ""], ["an upturned barrel to stand a mug on", "an upturned barrel"], ["a wide woven rug before the fire", "a woven rug"], [" lying on their sides", ""], [" by the kitchen garden", ""], ["a painted cloth of a hunt along the wall", "a painted wall cloth of a hunt"], ["a small square table", "a small table"],
+  ["Windows with clear glass", "Glass windows"], ["the bar, a long wooden counter", "the bar"], ["a glass-fronted china cabinet", "a china cabinet"], ["a painting in a gilt frame", "a gilt-framed painting"],
+  [" with a bench either side", " with two benches"], [" with a stool either side", " with two stools"], ["scrubbed kitchen work table", "kitchen work table"], ["a wide wooden mash tun", "a wooden mash tun"],
+];
 function tightly(text) {
   let t = text.replace(/(\d+)%, (\d+)%/g, "$1,$2").replace("written (across, down)", "written (across,down)")
     .replace(/soot near the .+?, and small things/, "soot near the fires, and small things").replace(/(straight above\. )The [^.]+? shows? coals and flame/, "$1The fires show coals and flame")
     .replaceAll("(floor of worn wooden planks)", "(plank floor)").replaceAll("(floor of packed earth)", "(earth floor)").replace(" None stands against any other stretch of outside wall, whichever room it is.", "")
     .replace(" Paint each piece once, over its shape in the render, and nowhere else:", " Paint each once, over its shape in the render, and nowhere else:");
   t = t.split("\n").map(l => { if (!l.startsWith("- ")) return l; const lit = l.match(/; a candle on the [^;.]+/g) ?? []; return lit.length > 1 ? `${lit.reduce((s, c) => s.replace(c, ""), l).replace(/\.$/, "")}; ${count(lit.length)} candles, on its tables.` : l; }).join("\n");
+  /* (a long fence by where the render shows it, not length by length) */
+  if (t.length > PROMPT_MAX) t = t.replace(/ \(in (?:four|five|six|seven|eight|nine|ten|\d+) lengths: [^)]+\)/g, " (all along its line in the render)");
+  /* (the great houses' commonest labels in fewer words, one after another, only as many as must) */
+  for (const [a, b] of TIGHT_WORDS) { if (t.length <= PROMPT_MAX) break; t = t.replaceAll(a, b); }
   /* (a ruin's wrecks in fewer words, and its breaches and stubs by where the render shows them, not wall by wall) */
   if (t.length > PROMPT_MAX) t = t.replaceAll("the rotted, broken wreck of", "the rotted wreck of").replace(/(broken footing) \([^)]+\)/, "$1 (each where the render shows a gap with its fan of stones)").replace(/^Low broken walls \([^)]+\): where/m, "Low broken walls: where");
   /* (the trimmings of the longest labels go last, longest first, only as many as must) */
