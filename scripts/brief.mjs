@@ -832,6 +832,9 @@ export function shellFromBrief(input) {
       const t = spot(ops, s.o, s.l, s.t0, s.t1, 1, r.purpose === "kitchen" ? 0.15 : 0.5, "door", rand); if (t == null) continue;
       ops.add(s.o, s.l, t, 1, { kind: "door", label: `the back door from ${r.label.replace(/ \(.*\)$/, "")}` }); done = true; break; } if (done) break; }
   }
+  /* 0.18.0: a home's kitchen shut in by its loft's ladder and its dairy goes out through that, or through its lean-to store */
+  if (home) { const k = rooms.find(q => q.purpose === "kitchen"), dy = rooms.find(q => ["dairy", "store"].includes(q.purpose) && k && shared(q, k)), out = q => ops.list.some(o => o.kind === "door" && outer(q).some(s => s.o === (o.a[1] === o.b[1] ? "h" : "v") && s.l === (s.o === "h" ? o.a[1] : o.a[0]) && Math.min(...(s.o === "h" ? [o.a[0], o.b[0]] : [o.a[1], o.b[1]])) >= s.t0 && Math.max(...(s.o === "h" ? [o.a[0], o.b[0]] : [o.a[1], o.b[1]])) <= s.t1));
+    if (dy && !out(k) && !out(dy)) outDoor(dy, `${dy.label.replace(/ \(.*\)$/, "")}'s door to the yard`, false, 0.85); }
   /* 0.8.0 (Fable review 1): a manor's garden door, from the parlour (or the study, or the hall) out to the garden behind */
   if (B0.garden) for (const r of B0.garden.map(p => rooms.find(q => q.purpose === p)).filter(Boolean)) {
     const s = outer(r).find(x => x.side === "n"); if (!s) continue;
@@ -925,6 +928,8 @@ export function shellFromBrief(input) {
       if (g.openings.some(o => o.kind === "window" && sqOf(o).some(k => { const [x, y] = k.split(",").map(Number); return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; }))) continue;
       const steps = new Set(shell.stairs.filter(s => s.lower === "ground" || s.upper === "ground").flatMap(s => { const q = []; for (let x = s.x; x < s.x + s.w; x++) for (let y = s.y; y < s.y + s.h; y++) q.push(`${x},${y}`); return q; }));
       let got = null; for (const s of outer(r)) for (let t = s.t0 + 1; t + 1 < s.t1 && !got; t++) { const u = unit(s.o, s.l, t); if (!ops.free(s.o, s.l, t, 1, "window") || sqOf(u).some(k => steps.has(k))) continue; got = u; }
+      /* (or in the corner beside the hearth, where that is all the wall there is) */
+      if (!got) for (const s of outer(r)) for (const t of [s.t0, s.t1 - 1]) { const u = unit(s.o, s.l, t); if (!got && ops.free(s.o, s.l, t, 1, "window") && !sqOf(u).some(k => steps.has(k))) got = u; }
       if (got) g.openings.push({ kind: "window", ...got }); }
     turnHome(shell, home); shell.turned = !!home.turned; shell.yard.paths = homePaths(shell); }
   else if (B.open && brief.upper) openFloors(shell, brief, B.open, { reserved: ops.reserved, rand: frand, keep: input.keep ? (typeof input.keep === "string" ? input.keep : "small") : false, cells: input.cells !== false });   /* castles part 2: a castle's keep (castle.mjs) */

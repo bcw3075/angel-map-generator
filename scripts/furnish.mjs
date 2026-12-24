@@ -1902,6 +1902,14 @@ PURPOSES.plainplace = { ...PURPOSES.houseplace, groups: plainHearth,
   fill: PURPOSES.houseplace.fill.filter(s => s.kind !== "chair") };
 PURPOSES.cottageroom = { ...PURPOSES.living, groups: plainHearth, storage: PURPOSES.living.storage.map(s => (s.kind === "sideboard" ? { id: "cottage-chest", kind: "chest", label: "a plank chest with a folded blanket on it", at: "wall", w: 1.2, h: 0.65, z: 2, color: "#5e3e22" } : s)),
   middle: PURPOSES.living.middle.map(s => (s.id === "fireside-chair" ? { ...s, kind: "stool", label: "a stool by the fire", w: 0.5, h: 0.5, z: 1.5 } : s)) };
+/* a poor home's closet at the stair's head: what is kept dry, and no linen to speak of */
+PURPOSES.plaincloset = {
+  anchor: [{ id: "closet-sacks", kind: "sack", label: "sacks of meal and dried beans", at: "wall", w: 1.4, h: 0.8, z: 2, color: "#b49a6a" }],
+  storage: [
+    { id: "closet-shelf", kind: "shelves", label: "a rough shelf of crocks and onions", at: "wall", w: 1.4, h: 0.4, z: 5, color: "#6a4a2e", want: { window: "away" }, surface: "crocks, strings of onions and a coil of rope" },
+    { id: "closet-chest", kind: "chest", label: "a plank chest of winter blankets", at: "wall", w: 1.1, h: 0.6, z: 2, color: "#5e3e22", optional: true }
+  ]
+};
 /* a small family's children: two beds */
 PURPOSES.fewchildren = { ...PURPOSES.children, groups: PURPOSES.children.groups.filter(s => !["kid-bed-3", "kid-bed-4"].includes(s.id)) };
 /* a home's kitchen, whose walls the loft's ladder, the lean-to's door and the stack take: a narrow shelf where the tall ones find no wall */
@@ -1949,7 +1957,7 @@ const RICHER = ["comfortable", "grand"];
 PURPOSES.parlourbed = {
   anchor: [
     { ...PURPOSES.bedroom.anchor[0], w: 1.6, label: "the best bed, with a feather mattress and a wool coverlet", means: ["humble"] },
-    { ...PURPOSES.bedroom.anchor[0], w: 1.8, h: 2.1, z: 5.5, color: "#8a5a40", label: "the best bed, curtained in wool", means: ["comfortable", "grand"] }
+    { ...PURPOSES.bedroom.anchor[0], w: 1.5, h: 1.8, z: 5.5, color: "#8a5a40", label: "the best bed, curtained in wool", means: ["comfortable", "grand"] }
   ],
   groups: PURPOSES.bedroom.groups.slice(0, 2).map(s => (s.kind === "nightstand" ? { ...s, means: RICHER } : s)),
   storage: [
@@ -2025,8 +2033,8 @@ PURPOSES.stairgarret = {
 };
 PURPOSES.chamber = PURPOSES.bedroom;
 PURPOSES.bestchamber = { ...PURPOSES.bedroom, anchor: [
-  { ...PURPOSES.bedroom.anchor[0], w: 1.8, h: 2.1, z: 5.5, color: "#8a5a40", label: "a curtained bed with a feather mattress", means: ["comfortable"] },
-  { ...PURPOSES.masterbed.anchor.find(s => s.id === "bed"), means: ["grand"] }
+  { ...PURPOSES.bedroom.anchor[0], w: 1.5, h: 1.8, z: 5.5, color: "#8a5a40", label: "a curtained bed with a feather mattress", means: ["comfortable"] },
+  { ...PURPOSES.masterbed.anchor.find(s => s.id === "bed"), w: 1.7, h: 2, means: ["grand"] }
 ] };
 /* Fable review 7: farmhands sleep on farmhands' cots (not a "servant's"), and wear smocks whatever the means (one pegs line) */
 PURPOSES.farmhands = Object.fromEntries(Object.entries(PURPOSES.servants).map(([k, v]) => [k, Array.isArray(v) ? v.filter(st => !(st.id === "sv-pegs" && st.means?.includes("humble"))).map(st => (st.id === "sv-pegs" ? { ...st, label: "pegs with smocks, hats and work coats", means: undefined } : /^cot-/.test(st.id ?? "") ? { ...st, label: "a farmhand's narrow cot" } : st)) : v]));

@@ -93,7 +93,7 @@ export function homePlan(brief, rand) {
   /* ---- behind it, or before it: wings and lean-tos, one more for each size up ---- */
   /* the stair stands against the back wall at the main room's near end: what is behind the main room begins past it */
   const past = kb + (up ? bay : 1), fore = !townhouse && rand() < 0.5;
-  const wing = (x, w, parts, label, ahead = false) => { let y = ahead ? d : 0, h = 0; for (const [p, hh, more] of parts) { if (!ahead) y -= hh; h += hh; room(p, x, y, w, hh, more); if (ahead) y += hh; } range(ranges.some(r => r.id === "wing") ? "wing-2" : "wing", x, ahead ? d : y, w, h, "y", roof, label); };
+  const wing = (x, w, parts, label, ahead = false) => { let y = ahead ? d : 0, h = 0; for (const [p, hh, more] of parts) { if (!ahead) y -= hh; h += hh; room(p, x, y, w, hh, more); if (ahead) y += hh; } range(ranges.some(r => r.id === "wing") ? "wing-2" : "wing", x, ahead ? d : y, w, h, "y", "gable", label); };   /* (a gable whoever owns it: a hipped end would slope down against the taller range it runs into) */
   const lean = (p, x, w, h, more, label) => { room(p, x, -h, w, h, more); range("leanto", x, -h, w, h, "s", "leanto", label); };
   /* a chamber wing: before the kitchen, or behind the main room where the stair leaves it four squares */
   const chamber = (label, more) => { const w = some(5, 6), room4 = L - past >= 5 && main - (up ? bay : 1) >= 4; if (fore || !room4) wing(0, kb, [["bedroom", some(5, 6), { label, ...more }]], "the lower roof of the wing in front", true); else wing(past, Math.min(w, L - past), [["bedroom", some(5, 6), { label, ...more }]], "the lower roof of the wing behind"); return fore || !room4; };
@@ -197,12 +197,12 @@ export function homeFloors(shell, brief, plan, { reserved, rand, X0, Y0 }) {
     rooms.push(a);
     if (f2) {
       const s = R("stair", "stairroom", top ? "stairgarret" : "stairroom", top ? "the garret at the stair's head" : "the stair chamber", cols(0, plan.bay)); rooms.push(s);
-      ops.push(door("v", vx(0), row, s.label, a.label), door("v", vx(plan.bay), row, s.label, b.label));
+      ops.push(door("v", vx(0), row, s.label, a.label), door("v", vx(plan.bay), row, s.label, top && thru ? "the drying loft" : b.label));
     } else if (!maid && open < 0.5) {   /* (no closet: the stair comes up in a chamber of its own, used for what the household stores) */
       const s = R("stair", "stairroom", "stairroom", "the stair chamber", cols(0, plan.bay)); rooms.push(s);
       ops.push(door("v", vx(0), row, s.label, a.label), door("v", vx(plan.bay), row, s.label, b.label));
     } else {
-      const s = R("landing", "corridor", null, "the landing", cols(0, plan.bay), m.y, 2), c = R("closet", "store", maid ? "maidcloset" : "linenstore", maid ? "the maid's closet" : "the linen closet", cols(0, plan.bay), m.y + 2, m.h - 2); rooms.push(s, c);
+      const s = R("landing", "corridor", null, "the landing", cols(0, plan.bay), m.y, 2), c = R("closet", "store", maid ? "maidcloset" : poor ? "plaincloset" : "linenstore", maid ? "the maid's closet" : poor ? "the store closet" : "the linen closet", cols(0, plan.bay), m.y + 2, m.h - 2); rooms.push(s, c);
       const k = rand() < 0.5 ? 1 : 2;
       ops.push(door("v", vx(0), row, s.label, a.label), door("v", vx(plan.bay), row, s.label, b.label), door("h", m.y + 2, dir > 0 ? kb + k : kb - k - 1, s.label, c.label));
     }
@@ -261,6 +261,10 @@ export function homePaths(shell) {
   const b = doors.find(d => !d.o.front && /back door/.test(d.o.label ?? "")); if (!b) return out;
   const top = Math.min(...g.rooms.map(r => r.y));
   if (town && shell.turned && top >= 4) { const deep = top > 5, k = (shell.brief.seed ?? 1) % 3, cut = !deep ? 5 : k === 0 ? 2 : k === 1 ? 5 : 6, h = deep && k !== 1 ? 3 : 2; out.push({ x: cut === 2 || b.x < cols / 2 ? 1 : cut - 1, y: top - h, w: cols - cut, h }); }   /* (leaving the far end of the yard, or in a short one its far corner, to the privy) */
+  else if (town && !shell.turned) {   /* (a broad town house's court: the ground behind its front range, up to its wings) */
+    const m = shell.ranges.find(r => r.id === "main"), h = Math.min(6, m.y - 1); let best = null;
+    for (let x = 1; x < cols - 1; x++) for (let w = 3; x + w <= cols - 1; w++) for (let k = 3; k <= h; k++) { const q = { x, y: m.y - k, w, h: k }; if (clear(q) && (!best || w * k > best.w * best.h)) best = q; }
+    if (best) out.push(best); }
   else { const q = b.dy ? { x: b.x - 1, y: b.dy < 0 ? b.y - 1 : b.y, w: 3, h: 2 } : { x: b.dx < 0 ? b.x - 1 : b.x, y: b.y - 1, w: 2, h: 3 }; if (clear(q)) out.push(q); }
   return out;
 }

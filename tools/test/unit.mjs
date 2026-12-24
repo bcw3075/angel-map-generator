@@ -476,6 +476,7 @@ t("br-3 rooms by purpose: zones, doors by privacy, the back door, windows on out
       /* 0.8.0 (Fable review 1): a kind with one way in (inn, manor, temple, tower) has its front door on that room only */
       const entry = BKINDS[b.kind].entry, entryId = entry && (typeof entry === "string" ? entry : entry[b.size]);
       if (entryId && (!p.buildings || r.bld === p.buildings[0].id)) assert.equal(out.filter(o => o.front).length > 0, r.purpose === entryId, `${tag}: only the ${entryId} has a front door (${r.label})`);
+      if (r.kit === "farmhands" && homeOf(p, r) && out.length) { assert.deepEqual([inside.length, out.length], [0, 1], `${tag}: the hands' own door`); continue; }   /* (0.18.0: hands who sleep under the farmhouse's roof come and go by the yard) */
       if (r.purpose === "bedroom") { assert.equal(inside.length, 1, `${tag}: ${r.label} is a dead end`); assert.equal(out.length, 0, `${tag}: no outside door into ${r.label}`);
         assert.ok(roomsOf(inside[0]).every(q => q === r || q.zone !== "private"), `${tag}: ${r.label} isn't reached through another bedroom`); }
       if (r.purpose === "store" && !(p.buildings && f.rooms.filter(q => q.bld === r.bld).length === 1)) assert.equal(inside.length, 1, `${tag}: ${r.label} is a dead end`);   /* (0.9.0: a castle's storehouse is a building of one room, its door outside) */
@@ -494,7 +495,7 @@ t("br-3 rooms by purpose: zones, doors by privacy, the back door, windows on out
   });
 });
 t("br-4 the rule checks catch a broken shell", () => {
-  const p = shellFromBrief({ kind: "house", size: "medium", means: "humble", seed: 2 }), f = p.floors[0];
+  const p = shellFromBrief({ kind: "house", size: "medium", means: "humble", seed: 2, settlement: "alone" }), f = p.floors[0];
   assert.deepEqual(briefProblems(p), []);
   /* a second inside door into a bedroom makes it a room walked through */
   const bed = f.rooms.find(r => r.purpose === "bedroom"), other = f.rooms.find(r => r !== bed && r.y === bed.y && (r.x === bed.x + bed.w || r.x + r.w === bed.x));
@@ -582,6 +583,15 @@ t("hm-4 round a home's wings: every door outside has a path to it, the woodpile 
     for (const o of g.openings.filter(o => o.kind === "door")) { const h = o.a[1] === o.b[1], x = Math.min(o.a[0], o.b[0]), y = Math.min(o.a[1], o.b[1]), sides = (h ? [[x, y - 1], [x, y]] : [[x - 1, y], [x, y]]).filter(([i, j]) => !inRoom(i + 0.5, j + 0.5)); if (sides.length !== 1) continue; const [i, j] = sides[0];
       assert.ok(p.yard.paths.some(q => i + 0.5 > q.x && i + 0.5 < q.x + q.w && j + 0.5 > q.y && j + 0.5 < q.y + q.h), `${tag}: no path at ${o.label}`); }
     const pile = g.pieces.find(q => q.id === "yard-woodpile"), privy = g.pieces.find(q => q.id === "yard-privy"); assert.ok(pile, `${tag}: firewood`); assert.ok(pile.y < main.y + main.h, `${tag}: not before the front`); if (privy) assert.ok(privy.y + privy.h <= main.y + 0.01, `${tag}: the privy behind`); }
+});
+t("hm-5 what Fable's reviews asked of every home: a kitchen has a window and a way out (its own door, or its dairy's or store's), a wing's roof runs into the range it leans on, and no well stands by the privy", () => {
+  for (const b of HOME_BRIEFS()) { const p = placeFromBrief(b), g = p.floors.find(f => f.id === "ground"), H = homePart(p), tag = JSON.stringify(b), rooms = H.mine(g);
+    const at = o => { const h = o.a[1] === o.b[1], x = Math.min(o.a[0], o.b[0]), y = Math.min(o.a[1], o.b[1]); return (h ? [[x, y - 1], [x, y]] : [[x - 1, y], [x, y]]).map(([i, j]) => rooms.find(r => i >= r.x && i < r.x + r.w && j >= r.y && j < r.y + r.h)); };
+    const k = rooms.find(r => r.purpose === "kitchen"), ways = r => g.openings.filter(o => at(o).includes(r)), out = r => ways(r).some(o => o.kind === "door" && at(o).filter(Boolean).length === 1);
+    if (k) { assert.ok(ways(k).some(o => o.kind === "window"), `${tag}: a kitchen window`); assert.ok(out(k) || ways(k).flatMap(at).some(r => r && ["dairy", "store"].includes(r.purpose) && out(r)), `${tag}: a way out of the kitchen`); }
+    for (const r of H.ranges.filter(r => /^wing/.test(r.id))) assert.equal(r.form, "gable", tag);
+    if (b.kind === "house") { const w = g.pieces.find(q => q.id === "yard-well"), v = g.pieces.find(q => q.id === "yard-privy"); assert.ok(v, `${tag}: a privy`); if (w) assert.ok(Math.hypot(Math.max(0, w.x - v.x - v.w, v.x - w.x - w.w), Math.max(0, w.y - v.y - v.h, v.y - w.y - w.h)) >= 4.4, `${tag}: the well clear of the privy`); }
+    for (const f of p.floors) for (const o of f.openings.filter(o => /drying loft/.test(o.label ?? ""))) assert.ok(at.call(null, o) && f.rooms.some(r => r.kit === "dryloft"), tag); }
 });
 t("br-2b a name says its size once", () => {
   for (const kind of Object.keys(BKINDS)) for (const size of Object.keys(BSIZES)) for (const means of Object.keys(BMEANS)) {
@@ -4361,7 +4371,7 @@ t("bd-2 every roof of every kind has a form from the known set that agrees with 
   const forms = {}; let n = 0;
   for (const { p, b, tag } of BD()) for (const f of p.floors) for (const r of f.roofs ?? []) { n++; const w = `${tag} ${f.id} ${r.label}`; forms[r.form] = (forms[r.form] ?? 0) + 1;
     assert.ok(["gable", "hip", "leanto", "flat"].includes(r.form), w); assert.equal(r.form === "flat", !!r.flat, w); if (p.buildings?.some(x => x.id === r.bld)) assert.notEqual(r.form, "flat", w);
-    if (p.castle) assert.equal(r.form, r.flat ? "flat" : "gable", w); else if (p.keep) assert.equal(r.form === "leanto", ["stable", "byre", "brewhouse", "bakehouse"].includes(r.bld) || /^the forebuilding/.test(r.label), w); else if (p.site) assert.equal(r.form, b.means === "grand" || p.buildings.find(x => x.id === r.bld)?.type === "manor" ? "hip" : "gable", w); else assert.equal(r.form, p.ranges?.find(q => q.id === r.range)?.form ?? "leanto", w);
+    if (p.castle) assert.equal(r.form, r.flat ? "flat" : "gable", w); else if (p.keep) assert.equal(r.form === "leanto", ["stable", "byre", "brewhouse", "bakehouse"].includes(r.bld) || /^the forebuilding/.test(r.label), w); else if (p.site) assert.equal(r.form, p.buildings.find(x => x.id === r.bld)?.ranges?.find(q => q.id === r.range)?.form ?? (b.means === "grand" || p.buildings.find(x => x.id === r.bld)?.type === "manor" ? "hip" : "gable"), w); else assert.equal(r.form, p.ranges?.find(q => q.id === r.range)?.form ?? "leanto", w);
     assert.equal(!roofWords(r, f), !!r.flat, w); }
   assert.ok(n > 200 && Object.keys(forms).length === 4, JSON.stringify(forms));
 });
