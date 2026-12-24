@@ -695,7 +695,7 @@ export function shellFromBrief(input) {
     /* 0.18.0: a home as ranges one room deep: see ranges.mjs `homePlan` */
     home = GREAT.has(brief.kind) ? greatPlan(brief, rand) : TRADES.has(brief.kind) ? tradePlan(brief, rand) : homePlan(brief, rand); W = home.W; D = home.D; home.room = new Map();
     for (const r of home.rooms) { const Q = ROOMS[r.purpose];
-      home.room.set(r, mk({ purpose: r.purpose, kit: r.kit, nth: r.nth, zone: r.zone ?? Q.zone, label: r.label ?? Q.label.replace(/^the /, `the ${r.nth > 1 ? ORD[r.nth] : ""}`), facts: {}, ...(r.double ? { double: true } : {}) }, X0 + r.x, Y0 + r.y, r.w, r.h)); }
+      home.room.set(r, mk({ purpose: r.purpose, kit: r.kit, nth: r.nth, zone: r.zone ?? Q.zone, label: r.label ?? Q.label.replace(/^the /, `the ${r.nth > 1 ? ORD[r.nth] : ""}`), facts: { ...(r.partOut ? { partOut: true } : {}), ...(r.floor ? { floor: r.floor } : {}) }, ...(r.double ? { double: true } : {}) }, X0 + r.x, Y0 + r.y, r.w, r.h)); }
   } else if (B0.layout === "temple") {
     /* 0.8.0 (Fable review 1): a temple on one axis, not strips: see `templeLayout` */
     temple = templeLayout(R, brief, rand, mk, X0, Y0, !!input.chapel); if (!temple) throw new Error(`No layout fits a ${brief.size} ${B0.words[brief.means]}.`);
@@ -956,7 +956,7 @@ export function shellFromBrief(input) {
       /* (or in the corner beside the hearth, where that is all the wall there is) */
       if (!got) for (const s of outer(r)) for (const t of [s.t0, s.t1 - 1]) { const u = unit(s.o, s.l, t); if (!got && ops.free(s.o, s.l, t, 1, "window") && !sqOf(u).some(k => steps.has(k))) got = u; }
       if (got) g.openings.push({ kind: "window", ...got }); }
-    turnHome(shell, home); shell.turned = !!home.turned; if (home.trade) shell.trade = home.form; if (home.great && "we".includes(home.yard)) Object.defineProperty(shell, "yardOn", { value: home.yard, enumerable: false, configurable: true }); shell.yard.paths = homePaths(shell); }
+    turnHome(shell, home); shell.turned = !!home.turned; if (home.trade) shell.trade = home.form; if (home.great && "we".includes(home.yard)) shell.yardOn = home.yard; shell.yard.paths = homePaths(shell); }
   else if (millRanges) shell.ranges = millRanges;
   if (!home && B.open && brief.upper) openFloors(shell, brief, B.open, { reserved: ops.reserved, rand: frand, keep: input.keep ? (typeof input.keep === "string" ? input.keep : "small") : false, cells: input.cells !== false });   /* castles part 2: a castle's keep (castle.mjs) */
   else if (!home && (brief.upper || brief.cellar)) addFloors(shell, brief, { reserved: ops.reserved, rand: frand, upWord: B.upWord, upFrom: B.upFrom, upKit: B.upKit, master: B.master });

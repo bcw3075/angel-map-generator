@@ -543,11 +543,12 @@ export const PURPOSES = {
       { id: "door-pegs", kind: "pegs", label: "wall pegs with travellers' cloaks", at: "hung", w: 1.6, h: 0.2, z: 5, color: "#4f5a3a", want: { near: ["frontdoor", 2.5] } }
     ],
     middle: [
-      { id: "table-4", kind: "table", label: "a long trestle table with benches", at: "free", w: 2.4, h: 1.2, z: 2.5, color: "#8a5e38", want: { far: ["table-1", 1.2] }, surface: "tankards and a candle", candle: true, minArea: 90 },
+      { id: "table-4", kind: "table", label: "a long trestle table with benches", at: "free", w: 2.4, h: 1.2, z: 2.5, color: "#8a5e38", want: { far: ["table-1", 1.2] }, surface: "tankards and a candle", candle: true, minArea: 70 },
       { id: "wall-bench", kind: "bench", label: "a bench along the wall", at: "wall", w: 2, h: 0.6, z: 2, color: C.wood, want: { window: "under" }, minArea: 80 },
       /* tables by the floor's size (Fable review 1): a big common room seats more */
-      { id: "table-5", kind: "table", label: "a round table with three stools", at: "free", w: 1.4, h: 1.4, z: 2.5, color: "#8a5e38", want: { far: ["table-2", 1.2] }, surface: "mugs and a candle", candle: true, minArea: 100 },
-      { id: "table-6", kind: "table", label: "a table with four chairs", at: "free", w: 1.6, h: 1.2, z: 2.5, color: "#8a5e38", want: { far: ["table-4", 1.2] }, surface: "a supper of bread and stew", chairs: 4, minArea: 115 }
+      { id: "table-5", kind: "table", label: "a round table with three stools", at: "free", w: 1.4, h: 1.4, z: 2.5, color: "#8a5e38", want: { far: ["table-2", 1.2] }, surface: "mugs and a candle", candle: true, minArea: 88 },
+      { id: "table-6", kind: "table", label: "a table with four chairs", at: "free", w: 1.6, h: 1.2, z: 2.5, color: "#8a5e38", want: { far: ["table-4", 1.2] }, surface: "a supper of bread and stew", chairs: 4, minArea: 98 },
+      { id: "table-7", kind: "table", label: "a table with four chairs", at: "free", w: 1.6, h: 1.2, z: 2.5, color: "#8a5e38", want: { far: ["table-6", 1.2] }, surface: "a lute, a mug and a candle", chairs: 4, candle: true, minArea: 118 }
     ],
     fill: [
       { kind: "barrel", label: "a barrel of ale", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" },
@@ -1855,6 +1856,41 @@ export const PURPOSES = {
       { kind: "pegs", label: "a hanging tapestry", w: 1.6, h: 0.2, z: 6, color: "#6a4a5a", at: "hung" }
     ]
   },
+  /* 0.20.0 (greathouses.mjs): the passage between a manor's outside doors: a way through, with only what hangs on its walls */
+  screens: {
+    anchor: [],
+    groups: [],
+    storage: [{ id: "hall-pegs", kind: "pegs", label: "a row of pegs with cloaks and a hunting horn", at: "hung", w: 1.4, h: 0.2, z: 5, color: "#4f5a3a", want: { near: ["frontdoor", 2] } }],
+    fill: []
+  },
+  /* 0.20.0: a manor's hall: the high table across its high end, the long tables down its length, the fire on a long wall */
+  manorhall: {
+    anchor: [
+      { id: "hearth", kind: "hearth", label: "a great carved stone fireplace", at: "wall", w: 3, h: 0.9, z: 5, color: C.stone, want: { outside: true, window: "away", door: "away", centred: true }, means: ["comfortable", "grand"], glow: "#ff8a20",
+        chimney: { label: "the hall's great stone chimney", w: 1.8, h: 1, z: 22, color: "#6b5a50" }, light: { kind: "hearth", bright: 20, dim: 40, color: "#ff8a20", at: "mouth" } },
+      { id: "hearth", kind: "hearth", label: "a great plain stone fireplace", at: "wall", w: 3, h: 0.9, z: 5, color: C.stone, want: { outside: true, window: "away", door: "away", centred: true }, means: ["humble"], glow: "#ff8a20",
+        chimney: { label: "the hall's great stone chimney", w: 1.8, h: 1, z: 22, color: "#6b5a50" }, light: { kind: "hearth", bright: 20, dim: 40, color: "#ff8a20", at: "mouth" } }
+    ],
+    groups: [
+      { id: "high-table", kind: "table", label: "the family's high table, carved oak", at: "free", w: 3, h: 1.1, z: 2.5, color: "#7a5434", want: { high: 1.8 }, surface: "silver candlesticks, a cloth and a bowl of fruit", chairs: 4, candle: true, means: ["comfortable", "grand"] },
+      { id: "high-table", kind: "table", label: "the family's high table, plain oak", at: "free", w: 2.4, h: 1, z: 2.5, color: "#7a5434", want: { high: 1.8 }, surface: "pewter candlesticks and a bowl of apples", chairs: 4, candle: true, means: ["humble"] },
+      { id: "long-table", kind: "table", label: "a long oak trestle table with benches", at: "free", w: 4, h: 1.4, z: 2.5, color: "#8a5e38", want: { lane: 0.8, far: ["hearth", 1.4] }, surface: "jugs, trenchers and a candle", candle: true },
+      { id: "long-table-2", kind: "table", label: "a second long oak trestle table with benches", at: "free", w: 4, h: 1.4, z: 2.5, color: "#8a5e38", want: { lane: 2.4, far: ["hearth", 1.4] }, surface: "a loaf, jugs and a candle", candle: true, minArea: 85 },
+      { id: "armchair", kind: "chair", label: "a high-backed chair by the fire", at: "free", w: 0.8, h: 0.8, z: 3.5, color: "#7a4a3a", want: { near: ["hearth", 1.4] } }
+    ],
+    storage: [
+      { id: "dresser", kind: "shelves", label: "a tall oak dresser with pewter", at: "wall", w: 2, h: 0.6, z: 6.5, color: C.dark, want: { window: "away", far: ["hearth", 2] }, surface: "pewter plates and jugs" },
+      { id: "banner", kind: "pegs", label: "a hanging banner of the family's arms", at: "hung", w: 1.8, h: 0.2, z: 7, color: "#6a3a3a", want: { near: ["high-table", 2] } }
+    ],
+    middle: [
+      { id: "suit", kind: "statue", label: "a suit of armour on a stand", at: "corner", w: 0.8, h: 0.8, z: 6, color: "#7d7f84", minArea: 60, means: ["comfortable", "grand"] },
+      { id: "chest", kind: "chest", label: "a great iron-bound chest", at: "wall", w: 1.4, h: 0.8, z: 2.5, color: "#5e3e22", minArea: 60 }
+    ],
+    fill: [
+      { kind: "bench", label: "a bench along the wall", w: 1.8, h: 0.6, z: 2, color: C.wood, at: "wall" },
+      { kind: "pegs", label: "a hanging tapestry", w: 1.6, h: 0.2, z: 6, color: "#6a4a5a", at: "hung", means: ["comfortable", "grand"] }
+    ]
+  },
   entrance: {
     anchor: [
       { id: "hall-table", kind: "sideboard", label: "a narrow hall table", at: "wall", w: 1.4, h: 0.5, z: 3, color: "#74502f", want: { door: "away" }, surface: "a bowl for calling cards and a candlestick", candle: true }
@@ -2285,6 +2321,12 @@ const hashOf = str => [...String(str)].reduce((h, c) => (h * 31 + c.charCodeAt(0
 const r3 = v => Math.round(v * 1000) / 1000;
 const FACE = { n: "s", s: "n", e: "w", w: "e" };   /* a piece against the north wall faces south, into the room */
 
+/** 0.20.0: whether the stretch of room r's wall behind box p is an outside wall, where only part of that side is (a kitchen half behind the common
+    room): asked only for a room that says so (`partOut`, greathouses.mjs). */
+function outBehind(floor, r, side, p) {
+  if (!r.partOut) return false; const ns = side === "n" || side === "s", l = side === "n" ? r.y : side === "s" ? r.y + r.h : side === "w" ? r.x : r.x + r.w, t0 = (ns ? p.x : p.y) - 0.4, t1 = (ns ? p.x + p.w : p.y + p.h) + 0.4;
+  return !floor.rooms.some(q => q !== r && (ns ? (q.y === l || q.y + q.h === l) && q.x < t1 && q.x + q.w > t0 : (q.x === l || q.x + q.w === l) && q.y < t1 && q.y + q.h > t0));
+}
 /** The room's four walls as sides: which wall line, which way into the room, and whether it is an outside wall. */
 function sides(floor, r) {
   const outer = (a, b) => floor.walls.some(w => w.kind === "outer" && [a, b].every(p => {
@@ -2483,7 +2525,7 @@ function candidates0(floor, r, step, placed) {
     /* (`outer`: an outside wall only, a garderobe's chute through the outer face) */
     for (const s of sides(floor, r).filter(x => (!step.walls || step.walls.includes(x.side)) && !(step.chimney && r.blind?.includes(x.side)) && (!step.outer || x.outside) && !(step.kind === "stall" && r.back && x.side !== r.back))) for (let a = 0.1; a <= s.len - w - 0.1 + 1e-6; a += STEP) {   /* a tenth of a square off the side walls too */
       if (step.at === "corner" && !(a < 0.3 || a > s.len - w - 0.3)) continue;
-      out.push({ ...onSide(r, s.side, a, w, h, inset), face: FACE[s.side], wall: s.side, outside: s.outside, along: a, len: s.len, room: r });
+      const box = onSide(r, s.side, a, w, h, inset); out.push({ ...box, face: FACE[s.side], wall: s.side, outside: s.outside || outBehind(floor, r, s.side, box), along: a, len: s.len, room: r });
     }
   } else if (step.at === "free") {
     /* 0.8.0 (Fable review 2 prep): a piece that rolls out of a door (a coach) lies end-on to it, its long side square to that wall */
@@ -2557,6 +2599,12 @@ function score(floor, r, step, c, placed, rand) {
     s += (ew ? c.w > c.h : c.h > c.w) ? 0 : -20; s -= (ew ? Math.abs(c.x + c.w / 2 - (r.x + r.w / 2)) : Math.abs(c.y + c.h / 2 - (r.y + r.h / 2))) * 8; } }
   /* 0.19.0: `hug`: along a wall or in a corner, the middle left to walk (a taproom's tables) */
   if (want.hug) { const gx = Math.min(c.x - r.x, r.x + r.w - c.x - c.w), gy = Math.min(c.y - r.y, r.y + r.h - c.y - c.h); s -= Math.min(gx, gy) * 2 + Math.max(gx, gy) * 0.4; }
+  /* 0.20.0: a hall's axis runs from the screen at its low end (greathouses.mjs) to its high end. `high`: across the high end, that many squares off its
+     wall; `lane`: long side along the axis, that many squares off the middle line */
+  if (want.high != null || want.lane != null) { const scr = floor.openings.find(o => /carved screen/.test(o.label ?? "") && onRoom(o, r));
+    if (scr) { const ew = scr.a[0] === scr.b[0], lowAt = ew ? scr.a[0] : scr.a[1], a0 = ew ? r.x : r.y, a1 = ew ? r.x + r.w : r.y + r.h, c0 = ew ? c.x : c.y, c1 = c0 + (ew ? c.w : c.h), mid = ew ? c.y + c.h / 2 - r.y - r.h / 2 : c.x + c.w / 2 - r.x - r.w / 2, off = lowAt === a0 ? a1 - c1 : c0 - a0;
+      if (want.high != null) s += ((c.w > c.h) === ew ? -20 : 0) - Math.abs(off - want.high) * 5 - Math.abs(mid) * 2;
+      else s += ((c.w > c.h) === ew ? 0 : -20) - Math.abs(Math.abs(mid) - want.lane) * 4 - Math.abs(off - (a1 - a0) * 0.62) * 0.6; } }
   if (want.far) { const [id, d] = want.far, q = byId(id); if (q) { const g = gap(c, q); s += g >= d ? 1 : -(d - g) * 3; } }
   /* 0.8.2 (Fable review 11: a grand crypt's pillars at 19,6 and 20,14 while all else mirrors on the hall's axis): a pair mirrors its
      partner across the axis that runs to a wall piece (the altar): the line through its middle, square to its wall */
@@ -2571,6 +2619,8 @@ function score(floor, r, step, c, placed, rand) {
   if (step.pass === "storage" && c.wall && step.at !== "hung") s += Math.max(0, 1 - Math.min(c.along, c.len - c.along - (c.wall === "n" || c.wall === "s" ? c.w : c.h)) / 3) * 0.5;
   return s;
 }
+/** Whether an opening lies on one of room r's walls. */
+function onRoom(o, r) { const v = o.a[0] === o.b[0], t = Math.min(v ? o.a[1] : o.a[0], v ? o.b[1] : o.b[0]); return v ? (o.a[0] === r.x || o.a[0] === r.x + r.w) && t >= r.y && t < r.y + r.h : (o.a[1] === r.y || o.a[1] === r.y + r.h) && t >= r.x && t < r.x + r.w; }
 /** A point in front of a piece's working side, `d` squares out. */
 function mouthPoint(p, d) { const [cx, cy] = centre(p), f = p.face ?? "s"; return f === "e" ? [p.x + p.w + d, cy] : f === "w" ? [p.x - d, cy] : f === "n" ? [cx, p.y - d] : [cx, p.y + p.h + d]; }
 /** Beside a bed's head, on its open side. */
@@ -2655,7 +2705,7 @@ function companions(step, p) {
 /** A hearth or forge needs its chimney outside the wall behind it, clear of every other outside piece and inside the map. */
 function chimneyFits(floor, r, p, step, placed = []) {
   const ch = chimneyFor(p, step), place = floor._place; if (!ch) return false;
-  if (!sides(floor, r).find(s => s.side === p._wall)?.outside) return false;                       /* only through an outside wall */
+  if (!sides(floor, r).find(s => s.side === p._wall)?.outside && !outBehind(floor, r, p._wall, p)) return false;                       /* only through an outside wall */
   if (ch.x < 0 || ch.y < 0 || (place && (ch.x + ch.w > place.cols || ch.y + ch.h > place.rows))) return false;
   if (floor.rooms.some(q => overlapArea(ch, q) > 0.01)) return false;                                /* never into another room */
   if (placed.some(q => kindOf(q).outside && hits(ch, q))) return false;                               /* clear of the woodpile and other chimneys */
