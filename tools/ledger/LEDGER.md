@@ -2,24 +2,24 @@
 
 Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow is in README.md.
 
-807 findings, 62 rules (37 checked by the critic, 13 by a unit test, 12 by eye), 0 exceptions.
+842 findings, 62 rules (37 checked by the critic, 13 by a unit test, 12 by eye), 0 exceptions.
 
 ## Kinds of mistake
 
 | Kind | Findings | Principle |
 |---|---|---|
-| K1 | 38 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
-| K2 | 49 | Light and warmth: every room people use has a window where it has outside wall, a light at night, and a fire where its rank expects one; windows never touch, sit along a flight, or all share one wall. |
-| K3 | 47 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
-| K4 | 16 | Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts. |
-| K5 | 103 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
+| K1 | 44 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
+| K2 | 53 | Light and warmth: every room people use has a window where it has outside wall, a light at night, and a fire where its rank expects one; windows never touch, sit along a flight, or all share one wall. |
+| K3 | 51 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
+| K4 | 17 | Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts. |
+| K5 | 109 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
 | K6 | 13 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
-| K7 | 73 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
-| K8 | 140 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
-| K9 | 30 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
+| K7 | 76 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
+| K8 | 141 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
+| K9 | 32 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
 | K10 | 206 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
-| K11 | 46 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
-| K12 | 46 | A real place: its spans, ranges, walls, fires, beds, farm buildings, water and paths are what such a building has where it stands, for who lives there; planned from the facts (class, cover, span, settlement, household), never patched after. |
+| K11 | 47 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
+| K12 | 53 | A real place: its spans, ranges, walls, fires, beds, farm buildings, water and paths are what such a building has where it stands, for who lives there; planned from the facts (class, cover, span, settlement, household), never patched after. |
 
 ## Rules
 
@@ -373,3 +373,18 @@ Per case its latest line and the one before it, so a change shows (tools/ledger/
 - R86-22 (K2, accepted): The old folks' chamber is never heated.
 - R86-24 (K5, accepted): A kitchen door beside the cellar stair's open top.
 - R86-25 (K5, declined): Fences have gaps and no gates.
+- R87-7 (K3, declined): A small house for a large family outbuilds a medium one.
+- R87-10 (K2, accepted): Old folks' chamber and best parlour unheated.
+- R87-12 (K12, declined): A rich city house has vegetable beds.
+- R87-13 (K7, accepted): Two kitchens with no shelf of pots.
+- R87-14 (K5, accepted): Side paths run off the map.
+- R87-15 (K3, accepted): Three servants' beds in a small comfortable garret.
+- R87-16 (K11, accepted): Strip houses are one chain of rooms.
+- R88-7 (K1, accepted): Guests go through the children's chamber.
+- R88-8 (K5, accepted): A strip house's stack stands out into the far side of its plot.
+- R88-9 (K7, accepted): Many chambers are large and nearly bare.
+- R88-10 (K3, declined): Wealth reads the wrong way round in two places.
+- R89-2 (K9, accepted): A deep thatched lean-to is one slope.
+- R89-3 (K1, declined): The farmhands' room has only its own outside door.
+- R89-4 (K2, accepted): A kitchen's only window sits in the corner.
+- R89-5 (K5, deferred): A rich house in the wilds has a village fence.
