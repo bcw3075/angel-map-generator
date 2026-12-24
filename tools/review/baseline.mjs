@@ -4,7 +4,8 @@
    power and a crypt's ways in; hashes the place's JSON, each floor's painter prompt and frames, and the castle's culling floors.
    A castle gets a second hash, its ward: everything on the ground that is not the keep's (the lean-tos, the gate, the wall stair, the
    dressing, the paths), so the fort's ward is shown unchanged while its keep grows.
-   baseline-0.19.0.json is the current one (0.19.0 lays smithies, shops and mills out as ranges, and has taverns).
+   baseline-0.20.0.json is the current one (0.20.0 lays inns and manors out as ranges, messes up stables and barns, and gives a place left for years an empty sconce; with the mess taken out every other kind kept is 0.19.0's).
+   baseline-0.19.0.json was the one before (0.19.0 lays smithies, shops and mills out as ranges, and has taverns).
    baseline-0.18.0.json was the one before (0.18.0 lays houses, farmhouses and millers' houses out as ranges, and says hay in sheaves; every other kind is 0.16.0's but for that word).
    baseline-0.16.0.json was the one before (0.16.0 moved every tower and castle, their walls solid stone, and the yards of some keeps, hay off the ovens; every other kind is 0.15.0's).
    baseline-0.15.0.json was the one before (0.15.0 moved places as well as words: worn paths, temple pillars and pews, a crypt's chapel, a mill's spillway, every fire's stack; houses, smithies, shops and castles are 0.14.0's but for the stacks a roof record names).

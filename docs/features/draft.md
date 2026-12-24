@@ -24,6 +24,7 @@ The draft painter: a third painter beside Paid and Practice, free and painted on
 - **0.9.3: only the place model knows which floor is empty**, so the ask carries it, as boxes in the photograph's own pixels (`voteFacts`): numbers only, so nothing new can put words in front of the painter. A floor with under 15% of its rooms free (`VOTE_FREE`), under 4 free squares, or a photograph over 8 million pixels is painted once: three paintings would buy nothing, or take too long.
 - **0.9.3: the PC says whether it votes** (`draftSeen.vote`, passed on by bridge 0.18.0), and only then does an ask want a vote. So voting is switched off in one place, on the PC (`vote: false` in its painter file), and with it off, or with an older bridge or helper, every ask, key and stored draft is exactly as before.
 - **0.9.3: a voted draft has its own key** (`draft:<round>:vote1`, `VOTE_REV`), so it never stands in for a single painting nor the other way round. An ask that wanted a vote and came back as one painting is shown and says why (the vote failed, took too long, the card was needed), and isn't stored, so the next build tries again; one with no floor to vote on is stored, since asking again would end the same.
+- **0.20.0: words for the grass round a building and for stone coffins** (Rhea, 2026-12-24, by card: "Yes, use the new words"). Without them the free painter paved the yard or laid a second wall, and closed coffins came back as beds or tables. The painter knows only the words its trainer gave it: an unknown one adds nothing at all, so a new word waits until the painter has it. `draftFloor` is left alone, because the vote reads it.
 
 ## How it works
 - The vote (0.9.3): `askFacts` adds `vote` to an indoor ask's facts while `draftSeen.vote` is true (`voteFacts(place, floor, { facts, frame, pad })`: `{ v, w, h, s: 64, rooms: [[x0, y0, x1, y1, material]], pieces, keep, lights }`, from the view the painter sees: `framed` and `forPainter`, with that photograph's own pad; rooms start at their walls' faces, `keep` are walls crossing a room, `lights` the fires and lamps, whose glow is no made-up thing). `sendAsk` keeps `draftVote` beside it, because the answer writes over `draft`; `draftKey`, `draftStorable`, `entryOf` and `tallyAdd` read `draftVote`. The answer's `draft` says `votes: 3` or `unvoted: "failed" | "slow" | "busy" | "nofloor"` (`voteOf`; anything else reads as failed); the notice, the panel, the floor's check and the tally say it (`voteWords`). The voting itself is the bridge repo's `helper/vote.py`.
@@ -44,7 +45,7 @@ The asks a draft can be: a whole floor (no `part`), the ground round the frames 
 
 | Picture | Facts sent |
 | --- | --- |
-| Any picture of an underground level (`outside` rock or earth): whole floor, frame, surround | `under`, walls stone, floor stone |
+| Any picture of an underground level (`outside` rock or earth): whole floor, frame, surround | `under`, walls stone, floor stone; 0.20.0: `stone-crypt` where a stone coffin or an altar is in the view |
 | A flight's sheet, lower floor underground (a cellar stair) | `under`, walls stone, floor stone, stairs |
 | A flight's sheet, a castle's stone steps up the curtain (no building) | `yard`, stairs |
 | Any other flight's sheet | `indoor`, stairs, walls and floor of its lower floor (its building's rooms) when both are known |
@@ -53,11 +54,12 @@ The asks a draft can be: a whole floor (no `part`), the ground round the frames 
 | The ground round the frames (surround) | `yard`; 0.19.0: `yard-<ground>` where the yard's ground (yard.mjs `GROUND`, or dry country's) is dry, rough, litter, wet, stony or rock |
 | A castle's whole floor (one picture a floor: the open ward) | `yard`, by its ground as above |
 | A lone building's whole floor, its ground frame, its upper floor's frame (`up`) | `indoor`, walls and floor when both are known; `roof` when every room is an open top (a guard tower's roof) |
-| A site's building frame (a farm's house, barn, shed) | `indoor`, walls and floor of that building's rooms when known |
+| A site's building frame (a farm's house, barn, shed) | `indoor`, walls and floor of that building's rooms when known; 0.20.0: `-grass` as below |
 | A castle building's frame (keep, hall, chapel, stable...) | `indoor`, walls stone, floor of its rooms when known; the keep's open roof `roof` |
 | A keep's top (0.10.0: its roofs, the walk round them and the caphouse) | `roof`, never voted on |
 | A wall tower's or gatehouse's frame (`R.wall`), a tower set's shared frame (`R.set`) | its own rooms, solid stone left out: `indoor` (the store, guardroom, fighting room on the walk), walls stone; its open top `roof`; a gatehouse whose level is only its fighting platform `roof` |
 | A view with no building room in it | `yard`, by its ground as above |
+| 0.20.0: a lone building's or a site building's ground floor with plain grass round it, no trodden earth and no running water in the view, not a castle's or keep's | the floor's word with `-grass` (`dirt-grass`, `wood-grass`, `stone-grass`; `DRAFT_GRASSED`); never on a flight's sheet, whose stairs words say the ground themselves |
 | 0.19.0: any indoor view with a mill's race or spillway in the picture, its water running (not silted) | as above, the floor's word with "-water" after it (wood, stone or dirt) |
 
 The season is never said to the draft painter: its trainer has words for snow, winter and autumn, but the photograph draws no season, and a word paints only what the photograph can hold.

@@ -2303,7 +2303,7 @@ t("cs-13 (castles part 2, A) the fifth level touches nothing else: every other k
   /* (0.14.0: what the walls, roofs and windows are of changed every place's words; the places themselves are still 0.11.1's, those facts aside; 0.15.0
      moved the places too: paths, pillars, pews, stacks and a spillway, so both were held to its own; 0.16.0: towers, castles and the yards of
      some keeps moved for their solid walls, the rest as 0.15.0 left it: held to 0.16.0's, the small fort's ward too, painted as one picture) */
-  const was = JSON.parse(readFileSync(new URL("../review/baseline-0.19.0.json", import.meta.url), "utf8")), now = was;   /* (0.18.0: houses, farms and millers' houses are ranges now and hay stands in sheaves; every other kind was compared with 0.17.0 and is the same but for that word) */
+  const was = JSON.parse(readFileSync(new URL("../review/baseline-0.20.0.json", import.meta.url), "utf8")), now = was;   /* (0.18.0: houses, farms and millers' houses are ranges now and hay stands in sheaves; every other kind was compared with 0.17.0 and is the same but for that word) */
   let same = 0, wards = 0;
   /* (castles part 2, slice B: the medium and large castles are built now, so only the small fort's ward is held to the baseline) */
   for (const b of idBriefs().filter(b => (b.kind === "castle" && b.size === "small") || (b.kind !== "castle" && b.kind !== "keep" && b.seed === 1 && ["kept", "tended"].includes(b.condition)))) {
@@ -2668,7 +2668,7 @@ t("cs-28 (castles part 2, C) culling, frames and painting: every tower and the g
 });
 t("cs-29 (castles part 2, C) slice C touches nothing else: every other kind's places and the small forts byte for byte as before it (a sample of the identity sweep's baseline from before slice C; the whole sweep is tools/review/baseline.mjs check)", () => {
   const base = JSON.parse(readFileSync(new URL("../review/baseline-before-castles-c.json", import.meta.url), "utf8"));
-  const now = JSON.parse(readFileSync(new URL("../review/baseline-0.19.0.json", import.meta.url), "utf8"));   /* (0.15.0: see cs-13) */
+  const now = JSON.parse(readFileSync(new URL("../review/baseline-0.20.0.json", import.meta.url), "utf8"));   /* (0.15.0: see cs-13) */
   let same = 0, forts = 0;
   for (const b of idBriefs().filter(b => (b.kind === "castle" && b.size === "small") || (b.kind !== "castle" && b.kind !== "keep" && b.seed === 1 && ["kept", "tended"].includes(b.condition)))) {
     const k = JSON.stringify(b), o = base[k] || (b.kind === "tavern" && now[k]); assert.ok(o, k);   /* taverns are new since that baseline (0.19.0) */
@@ -4516,7 +4516,7 @@ t("bd-6 over the sweep no prompt passes the bridge's length, and the setting sen
   let n = 0;
   for (const { b, asks, tag } of BD()) for (const a of asks) { const w = `${tag} ${a.f.id} ${a.R?.bld ?? a.part ?? ""}`; assert.ok(a.prompt.length <= PROMPT_MAX, `${w}: ${a.prompt.length}`);
     const rock = a.part && ["rock", "earth"].includes(a.f.outside); assert.equal(a.prompt.split(SETTING_HEAD).length - 1, a.R?.roof || rock ? 0 : 1, w); if (a.R?.roof || rock) continue; n++;
-    assert.doesNotMatch(a.prompt, /may lie only|Nothing lies on top/, w); assert.ok(a.prompt.includes({ humble: "of humble means", comfortable: "of comfortable means", grand: "of rich means" }[b.means]), w); if (!a.part) assert.match(a.prompt, b.kind === "keep" && a.f.id === "walk" ? /Nothing that stands on the walk, the roofs or the walls: / : /Nothing that stands on the floor or the ground, and no new, moved or missing furniture, door, window or stair\./, w); }   /* (a keep's top is roofs and a walk in the open air) */
+    assert.doesNotMatch(a.prompt, /may lie only|Nothing lies on top/, w); assert.ok(a.prompt.includes({ humble: "of humble means", comfortable: "of comfortable means", grand: "of rich means" }[b.means]), w); if (!a.part) assert.match(a.prompt, b.kind === "keep" && a.f.id === "walk" ? /Nothing that stands on the walk, the roofs or the walls: / : /Nothing that stands on the floor or the ground, and no new, moved or missing furniture, door, window or stair\.|(?<=[^]{7000})Nothing new that stands on the floor or the ground\./, w); }   /* (0.20.0: a very long one says it shorter) (a keep's top is roofs and a walk in the open air) */
   assert.ok(n > 1500, `${n}`);
 });
 t("bd-7 the look and the count are told the same rule (small signs are no pieces, added furniture still is) and never list a room's signs as pieces; the answers' shapes as before", () => {
@@ -4550,6 +4550,26 @@ t("bd-9 (review of 0.9.2) a sign is only said of what its piece holds, in every 
 t("bd-10 (review of 0.9.2) a repaint's long list of bare spots never pushes the words past the bridge's length", () => {
   const p = placeFromBrief({ kind: "crypt", size: "large", means: "grand", condition: "defiled", seed: 1 }), bare = Array.from({ length: 40 }, (_, i) => `the middle of the ${i}th stretch of empty floor by the wall`);
   for (const f of p.floors) assert.ok(paintPrompt(p, f, { bare }).length <= PROMPT_MAX, f.id);
+});
+/* 0.20.0: the mess of stables and barns (mess.mjs) */
+const MESS_BRIEFS = [["inn", "medium"], ["inn", "large"], ["manor", "medium"], ["manor", "large"], ["farm", "small"], ["farm", "large"], ["castle", "medium"], ["keep", "small"]].flatMap(([kind, size]) => [1, 2].map(seed => ({ kind, size, means: ["humble", "comfortable", "grand"][seed], condition: "kept", seed })));
+t("ms-1 a lived-in stable or barn has hay before its stalls and something along a wall, none of it in a doorway, over a standing piece or out of its room, and it stops and slows nobody; a place left for years has none", () => {
+  const over = (a, b) => a.x < b.x + b.w - 0.01 && a.x + a.w > b.x + 0.01 && a.y < b.y + b.h - 0.01 && a.y + a.h > b.y + 0.01; let hay = 0, stalls = 0;
+  for (const b of MESS_BRIEFS) { const p = placeFromBrief(b), tag = JSON.stringify(b), all = p.floors.flatMap(f => f.pieces.filter(q => q.mess)); assert.ok(all.some(q => q.kind === "spill") && all.some(q => q.kind === "clutter"), tag);
+    for (const f of p.floors) { stalls += f.pieces.filter(q => q.kind === "stall").length;
+      for (const m of f.pieces.filter(q => q.mess)) { hay += m.kind === "spill" && /stall/.test(m.label) ? 1 : 0; const r = f.rooms.find(q => `mess-${q.id}-` === m.id.replace(/\d+$/, "")); assert.ok(r && m.x >= r.x && m.y >= r.y && m.x + m.w <= r.x + r.w && m.y + m.h <= r.y + r.h, `${tag} ${m.id} in its room`);
+        for (const o of f.openings) if (o.kind !== "window") for (const q of openingSquares(o)) assert.ok(!over(m, q), `${tag} ${m.id} in the way of ${o.label}`);
+        for (const q of f.pieces) if (!q.mess && !q.on && !kindOf(q).hung && !kindOf(q).flat) assert.ok(!over(m, q), `${tag} ${m.id} (${m.label}) under ${q.label}`);
+        const x = fightOf(m); assert.ok(!x.moves && x.cover == null && x.role !== "slow", `${tag} ${m.id} in a fight: ${x.role}`); }
+      const with_ = paintPrompt(p, f); if (f.pieces.some(q => q.mess && q.kind === "spill" && /stall/.test(q.label))) assert.match(with_, /loose hay spilling out of the stalls/, tag); if (b.kind !== "castle") assert.ok(with_.length <= PROMPT_MAX, `${tag} ${f.id}: ${with_.length}`);   /* (a castle is sent in frames: bd-6) */ } 
+    assert.ok(!placeFromBrief({ ...b, condition: "abandoned" }).floors.some(f => f.pieces.some(q => q.mess)), `${tag} left for years`); }
+  assert.ok(hay > stalls * 0.5, `hay before ${hay} of ${stalls} stalls`);
+});
+t("ms-2 no two stalls spill alike, a brief gives the same mess twice, and nothing else is moved by it", () => {
+  for (const b of MESS_BRIEFS.slice(0, 6)) { const p = placeFromBrief(b), of = q => q.floors.flatMap(f => f.pieces.filter(x => x.mess)); assert.deepEqual(of(placeFromBrief(b)), of(p));
+    const fans = of(p).filter(q => q.kind === "spill").map(q => `${Math.max(q.w, q.h)},${Math.min(q.w, q.h)}`); assert.equal(new Set(fans).size, fans.length, JSON.stringify(b));
+    /* (laid last: every mess piece stands after all the others of its floor) */
+    for (const f of p.floors) { const i = f.pieces.findIndex(q => q.mess); if (i >= 0) assert.ok(f.pieces.slice(i).every(q => q.mess), `${JSON.stringify(b)} ${f.id}`); } }
 });
 console.log(`unit: ${n} passed${SK > 1 ? ` of ${seen} (shard ${SI + 1} of ${SK})` : ""}`);
 if (failed.length) { console.log(`unit: ${failed.length} failed: ${failed.join(" ")}`); process.exitCode = 1; }
