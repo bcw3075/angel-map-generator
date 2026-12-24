@@ -529,13 +529,13 @@ function manorYard(place, g, kept, boxes) {
      bench at its end, clipped shrubs along the back */
   /* Fable review 5 (the garden door opened beside the hedged garden, not into it): the garden's middle walk starts at that door */
   const gd = outsideDoors(place).find(d => d.o.bld === place.buildings[0].id && d.o.garden);
-  const gx = gd ? Math.min(Math.max(gd.sq[0] + 0.5, m.x + 6.5), m.x + m.w - 6.5) : m.x + m.w / 2, gy = m.y - 4.5;
+  const gx = gd ? Math.min(Math.max(gd.sq[0] + 0.5, m.x + 6.5), m.x + m.w - 6.5) : m.x + m.w / 2, top = gd?.side === "n" ? gd.sq[1] + 1 : m.y, gy = top - 4.5;   /* (0.20.0: by the parlour's own back wall, not the longest wing's) */
   for (const [i, d] of [[1, -2.2], [2, 2.2]]) put({ id: `yard-garden-${i}`, kind: "garden", label: worn("a neat garden bed of herbs and flowers edged with box", "an overgrown, weed-choked garden bed"), w: 3, h: 2, z: 0.4, color: "#5e4630" }, grid(3, 2, gx + d * 1.4, gy, 2.5));
   put({ id: "yard-garden-bench", kind: "seat", label: worn("a stone garden bench", "an old, cracked stone bench gone green with moss"), w: 1.6, h: 0.5, z: 1.5, color: "#8a847a" }, grid(1.6, 0.5, gx, gy - 1.8, 2));
   for (const i of [1, 2, 3, 4]) put({ id: `yard-topiary-${i}`, kind: "shrub", label: worn("a clipped round shrub", "a wild, overgrown shrub"), w: 1, h: 1, z: 3, color: "#4e6b34" }, grid(1, 1, gx + (i - 2.5) * 3.2, gy - 3.3, 1.5));
   /* Fable review 1: a low hedge round the garden, open where the walk comes in from the house (sides, then the back in lengths) */
   /* (its sides: the clipped shrubs close its back, and the house its front) */
-  const hy0 = Math.max(0.4, r3(gy - 4.2)) /* Fable review 6: from the garden's back, not the map's edge */, hy1 = m.y - SITE_MARGIN - 0.1, hedge = worn("a low clipped box hedge along the side of the garden", "a wild, overgrown hedge along the side of the garden");
+  const hy0 = Math.max(0.4, r3(gy - 4.2)) /* Fable review 6: from the garden's back, not the map's edge */, hy1 = top - SITE_MARGIN - 0.1, hedge = worn("a low clipped box hedge along the side of the garden", "a wild, overgrown hedge along the side of the garden");
   for (const [i, x] of [[1, gx - 6.4], [2, gx + 6]]) for (const dx of [0, 0.4, -0.4, 0.8, -0.8])
     if (put({ id: `yard-hedge-${i}`, kind: "fence", label: hedge, w: 0.4, h: r3(hy1 - hy0), z: 2.5, color: "#3f5a2c" }, [{ x: r3(x + dx), y: hy0 }, { x: r3(x + dx), y: hy0 + 0.3 }])) break;
   /* and a forecourt before the front door: the path widened to a gravel sweep where a coach draws up */

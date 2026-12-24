@@ -648,6 +648,44 @@ t("tr-5 a mill is one range: every way in walks to every other round the axle, a
   while (todo.length) { const [x, y] = todo.pop(); for (const [i, j] of [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]]) { const X = x + i, Y = y + j; if (X < r.x || Y < r.y || X >= r.x + r.w || Y >= r.y + r.h || seen.has(`${X},${Y}`) || shut(X, Y)) continue; seen.add(`${X},${Y}`); todo.push([X, Y]); } }
   assert.ok(doors.length >= 3 && doors.every(d => seen.has(d.join())), "sacks and the axle leave a way from the front door to both stores");
 });
+/* 0.20.0: inns and manors as ranges (scripts/greathouses.mjs) */
+const GREAT_BRIEFS = function* (conditions = ["kept"], seeds = 3) { for (const kind of ["inn", "manor"]) for (const size of Object.keys(BSIZES)) for (const means of Object.keys(BMEANS)) for (const condition of conditions) for (const upper of [1, 2]) for (let seed = 1; seed <= seeds; seed++) yield { kind, size, means, condition, upper, seed }; };
+const mainOf = p => p.buildings.find(b => b.main) ?? p.buildings[0], within = (q, r) => q.x >= r.x - 0.01 && q.y >= r.y - 0.01 && q.x + q.w <= r.x + r.w + 0.01 && q.y + q.h <= r.y + r.h + 0.01;
+/** The rooms each side of a wall's stretch. */
+const sidesOf = (f, o) => f.rooms.filter(r => openingSquares(o).some(q => q.x + q.w / 2 > r.x && q.x + q.w / 2 < r.x + r.w && q.y + q.h / 2 > r.y && q.y + q.h / 2 < r.y + r.h));
+t("gh-1 an inn and a manor are ranges, each one room deep under its own roof; the common room and the great hall have a range to themselves, open to its roof, with posts where they are over six wide; the front door opens where guests go in", () => {
+  for (const b of GREAT_BRIEFS()) { const p = placeFromBrief(b), g = groundOf(p), B = mainOf(p), tag = JSON.stringify(b), rooms = g.rooms.filter(r => r.bld === B.id), big = rooms.find(r => r.purpose === (b.kind === "inn" ? "commonroom" : "greathall"));
+    assert.ok(B.ranges.length >= 2 && B.roofRecords.length === B.ranges.length, tag); for (const r of rooms) assert.ok(B.ranges.some(q => within(r, q)) || r.purpose === "undergallery", `${tag}: ${r.label} in one range`);
+    if (b.size !== "small" || b.kind === "manor") { const R = B.ranges.find(q => within(big, q)); assert.ok(rooms.every(r => r === big || r.purpose === "entrance" || !within(r, R)), `${tag}: the ${big.purpose}'s own range`);
+      for (const f of p.floors.filter(f => (f.elev ?? 0) > 0)) assert.ok(!f.rooms.some(r => r.x < R.x + R.w && R.x < r.x + r.w && r.y < R.y + R.h && R.y < r.y + r.h), `${tag}: nothing over the ${big.purpose}`); }
+    const across = Math.min(big.w, big.h), posts = g.pieces.filter(q => q.kind === "pillar" && !q.walk && within(q, big)); if (across > 8) assert.ok(posts.length >= 3, `${tag}: ${posts.length} posts in a room ${across} wide`);
+    const front = g.openings.filter(o => o.kind === "door" && o.front && o.bld === B.id); assert.ok(front.length, `${tag}: a front door`); for (const o of front) assert.deepEqual(sidesOf(g, o).map(r => r.purpose), [b.kind === "inn" ? "commonroom" : "entrance"], tag); }
+});
+t("gh-2 an inn's covered walk: its open side has only thin posts, three or four squares apart and none in a door's squares, the kitchen's and the hallway's doors give on it, and a cart gate leads under the gate chamber to it", () => {
+  let gates = 0, none = 0;
+  for (const b of GREAT_BRIEFS()) { if (b.kind !== "inn" || b.size === "small") continue; const p = placeFromBrief(b), g = groundOf(p), tag = JSON.stringify(b), walk = g.rooms.find(r => r.purpose === "undergallery"), posts = g.pieces.filter(q => q.walk); assert.ok(walk && walk.cover === "open", tag); assert.ok(posts.length >= 4, tag);
+    for (const q of posts) { const cx = q.x + q.w / 2, cy = q.y + q.h / 2; assert.ok(Math.abs(cx - Math.round(cx)) < 0.01 && Math.abs(cy - Math.round(cy)) < 0.01 && q.w <= 0.5, `${tag}: ${q.id} on a corner of the grid`); const near = Math.min(...posts.filter(z => z !== q).map(z => Math.hypot(z.x - q.x, z.y - q.y))); assert.ok(near <= 4.01 && near >= 1.9, `${tag}: ${q.id} ${near} from the next`); }
+    for (const what of [/back door from the kitchen/, /yard door/]) assert.ok(g.openings.some(o => o.kind === "door" && what.test(o.label ?? "") && sidesOf(g, o).includes(walk)), `${tag}: ${what}`);
+    const cart = g.rooms.find(r => r.purpose === "cartway"); if (cart) { gates++; assert.equal(g.openings.filter(o => /cart gate/.test(o.label ?? "")).length, 2, tag); assert.ok(g.openings.some(o => o.kind === "gap" && sidesOf(g, o).includes(cart) && sidesOf(g, o).includes(walk)), tag); } else none++;
+    assert.match(paintPrompt(p), /A covered walk has no wall on its open side: its floor meets the yard, with only \w+ square timber posts/); assert.doesNotMatch(paintPrompt(p), /a timber post of the covered walk/); }
+  assert.ok(gates > none && none > 0, `${gates} with a cart gate, ${none} without`);
+});
+t("gh-3 a manor's hall: the high table at the end away from the screen, two ways through the screen, no door from the hall into the kitchen, and the family's and the servants' stairs in their own wings", () => {
+  for (const b of GREAT_BRIEFS()) { if (b.kind !== "manor") continue; const p = placeFromBrief(b), g = groundOf(p), tag = JSON.stringify(b), hall = g.rooms.find(r => r.purpose === "greathall"), pass = g.rooms.find(r => r.purpose === "entrance"), high = g.pieces.find(q => /high table/.test(q.label ?? "") && !q.on);
+    const ways = g.openings.filter(o => o.kind === "gap" && sidesOf(g, o).includes(hall) && sidesOf(g, o).includes(pass)); assert.equal(ways.length, 2, tag); assert.ok(high, `${tag}: a high table`);
+    const far = Math.abs(high.x + high.w / 2 - pass.x - pass.w / 2); assert.ok(far > hall.w * 0.55, `${tag}: the high table ${far} from the screens in a hall ${hall.w} long`);
+    assert.ok(!g.openings.some(o => sidesOf(g, o).includes(hall) && sidesOf(g, o).some(r => r.purpose === "kitchen")), `${tag}: the kitchen apart from the hall`);
+    const flights = p.stairs.filter(s => s.lower === "ground" && s.upper === "upper"); assert.equal(flights.length, 2, tag); assert.ok(flights.some(s => s.x < hall.x) && flights.some(s => s.x >= hall.x + hall.w), `${tag}: a stair in each wing`); }
+});
+t("gh-4 everyone in a great house has a bed: the family and the servants of its size, and an inn's guest rooms a bed and a half each at least", () => {
+  for (const b of GREAT_BRIEFS()) { const p = placeFromBrief(b), tag = JSON.stringify(b), beds = sleepersOf(p, { doubles: true }), need = householdOf(p.brief).need; assert.ok(beds >= need, `${tag}: beds for ${beds} of ${need}`); }
+});
+t("gh-5 the painter's words for the biggest great houses fit the bridge's length, kept or ruined, and lose no line of theirs", () => {
+  let tight = 0;
+  for (const b of GREAT_BRIEFS(["kept", "abandoned", "crumbling"], 2)) for (const p of [placeFromBrief({ ...b, cellar: true })]) for (const f of p.floors) { const t = paintPrompt(p, f), tag = `${JSON.stringify(b)} ${f.id}`; assert.ok(t.length <= PROMPT_MAX, `${tag}: ${t.length}`);
+    if (/written \(across,down\)/.test(t)) { tight++; assert.doesNotMatch(t, /\d%, \d/, tag); for (const r of f.rooms.filter(r => r.purpose !== "corridor")) assert.ok(t.includes(r.label), `${tag}: ${r.label} is named`); assert.match(t, /^Light: /m, tag); assert.match(t, /^Style: /m, tag); } }
+  assert.ok(tight > 20, `${tight} shortened`);
+});
 t("br-2b a name says its size once", () => {
   for (const kind of Object.keys(BKINDS)) for (const size of Object.keys(BSIZES)) for (const means of Object.keys(BMEANS)) {
     const nm = shellFromBrief({ kind, size, means, seed: 1 }).name.toLowerCase();

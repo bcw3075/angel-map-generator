@@ -1,11 +1,11 @@
 ---
 feature: ranges
-files: [scripts/ranges.mjs, scripts/trades.mjs]
+files: [scripts/ranges.mjs, scripts/trades.mjs, scripts/greathouses.mjs]
 functions: []
 dependsOn: [brief, surroundings, floors, furnish, yard, frame]
 since: 0.18.0
 ---
-Homes and trades as ranges: a house, a farmhouse, a miller's house, and since 0.19.0 a smithy, a shop, a mill and a tavern, is one or more long narrow parts, each one room deep under its own roof, planned from who lives there and where it stands.
+Homes and trades as ranges: a house, a farmhouse, a miller's house, and since 0.19.0 a smithy, a shop, a mill and a tavern, and since 0.20.0 an inn and a manor, is one or more long narrow parts, each one room deep under its own roof, planned from who lives there and where it stands.
 
 ## Decisions
 - **Wings, not a square block** (the owner, 2026-12-22: "Sure, that makes since to me", asked whether big buildings should be ranges each with its own roof): a home is never two rooms deep under one roof (check C42).
@@ -34,6 +34,12 @@ Homes and trades as ranges: a house, a farmhouse, a miller's house, and since 0.
 - **0.19.0: a small smithy can have two upper floors**: they stand over its home's range (it was refused before).
 - **0.19.0: the way out behind is the workshop's or the shop floor's** where the home has no kitchen or store to give one and its front door is in the only wall left: two doors side by side in one wall looked like a mistake.
 - **0.19.0: a stair bay six squares wide or more is a stair chamber**, never a landing: seven squares of landing is a hallway.
+- **0.20.0: an inn is its ranges round a yard** (`greatPlan`, greathouses.mjs). Small: one range (kitchen, common room, the keeper's room), the ale store under a lean-to, the guest rooms off a hallway upstairs. Medium: a guest range and the common room's own range, an L. Large: a back range behind them, a U, with a brewhouse and a back court. The guest rooms open off a hallway that stands over a covered walk (`undergallery`), posts along its open side; most have a gate bay with a chamber over it (`cartway`).
+- **0.20.0: a manor is a hall between two wings**: the great hall open to its roof, the screens passage at its low end with the front and the back door, the family's wing at the high end (parlour, study, great chamber over), the service wing at the low end (kitchen, pantry or dining room, servants over). Its front is alike each side only when it is rich; the front door stays at the screens' end either way.
+- **0.20.0: the hall's and the common room's sizes are real ones** (`HALL`, `COMMON`): 6 to 9 across for a hall, 12 for a great lord's with its rows of posts. Whether they may be bigger than real for a fight's sake is a question for the owner; the two tables are the one place to change.
+- **0.20.0: how two great rooms join is one constant** (`JOIN`): a pair of doors two squares wide, until the owner says otherwise (`kind: "gap"` makes it an open archway).
+- **0.20.0: servants share wide beds**, two to a bed, in rooms over the kitchen; a great house's household is its family and its servants (surroundings.mjs `householdOf`).
+- **0.20.0: firewood stands dry under the gallery**, not in the open yard, where there is one; the inn's kitchen garden is in the back court.
 - **0.19.0: left for later**: a city plot (a narrow front, the neighbours' walls) is the small-town build's; the striker's bare stump waits for the next drawing pass.
 
 ## How it works
@@ -46,6 +52,9 @@ Homes and trades as ranges: a house, a farmhouse, a miller's house, and since 0.
 - `homeFloors`: the loft (a level over one end, by a ladder stair) or the upper floors over the front range only; the lower ranges show as roofs beside them. A stair with no window gets one, over its own flight when no other square is free.
 - The range's `form` is its roof: gable, hip for a rich home's front range only (a hipped wing would slope down against the taller range it runs into), `leanto` without a ridge.
 - `tradePlan(brief, rand)` (trades.mjs) answers as `homePlan` does: rooms, ranges, the home's stack, doors and flights. brief.mjs reads `home.trade` for what differs: the wide door's place, the fire's wall (never the road's side of a turned plan), the back door and the last-resort window.
+- `greatPlan(brief, rand)` answers as `homePlan` does, with more: `outs` (every outside door and open side), `fires` (the stretch of wall each fire takes), `pillars` (the walk's posts), `flights` and `levels` (the upper floors' rooms, drawn with the ground's). `settle` puts its corner at 0, 0 and mirrors the whole plan. `greatFloors` builds the levels over the tall ranges only.
+- A `walk` post stands where four squares meet and takes none; the place's checks and the painter's list leave it out, and the prompt says the walk's open side once, with its posts counted.
+- A great house's ground prompt can pass the bridge's 8,000 characters: place.mjs `tightly` says it in fewer words before anything is left out.
 - A trade's children's chamber stands against the young couple's wing when the household needs both: no strip a square wide between them.
 
 ## Checks
@@ -61,6 +70,12 @@ Homes and trades as ranges: a house, a farmhouse, a miller's house, and since 0.
 - (tr-4) {unit} A trade's household all has a bed where the floors are its own choice, its main room has daylight, and nineteen shops in twenty have shelves by the counter.
 - (tr-5) {unit} A mill is one range: every way in walks to every other round the axle, and the hoist has its trap and its landing.
 - (tr-6) {live} {player} As Angel with the real button a smithy, a shop and a tavern are built, the tavern by the notice's button; as Test Player with real drags in by the wide door, behind the counter or the bar, through to the home and out behind.
+- (gh-1) {unit} An inn and a manor are ranges one room deep; the common room or the great hall has its own, open to its roof, with posts; the front door opens into the common room or the screens passage.
+- (gh-2) {unit} The covered walk has only thin posts on its open side, the kitchen and the hallway give on it, and the cart gate leads to it.
+- (gh-3) {unit} The high table stands away from the screen, the screen has two ways, the kitchen is apart from the hall, and each wing has its stair.
+- (gh-4) {unit} Everyone of the household has a bed.
+- (gh-5) {unit} The painter's words of the biggest ones fit the bridge's length and still name every room.
+- (gh-6) {live} {player} As Angel with the real button an inn and a manor are built; as Test Player with real drags in by the front door, through the hall or common room, out to the yard under the gallery and between its posts, up each stair by Change Level and down.
 - (hm-6) {live} {player} As Test Player with real drags through a home with a wing and a loft: in by the front door, out by the back, up to the loft by Change Level and down.
 
 ## Traps
