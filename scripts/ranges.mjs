@@ -270,9 +270,10 @@ export function homePaths(shell) {
     const straight = across(x, y, dx), beyond = { ...straight, ...(dx < 0 ? { w: x } : { x: x + 1, w: cols - x - 1 }) }, back = up(x, y);
     out.push(!(town && clear(back)) && clear(beyond, 1) || !clear(back) ? straight : back);
   }
-  const b = doors.find(d => !d.o.front && /back door/.test(d.o.label ?? "")); if (!b) return out;
+  /* (0.19.0: a trade along the street keeps its yard behind the work, where its home's own door opens) */
+  const street = shell.trade === "street", b = doors.find(d => (street ? d.o.front && /^the home's/.test(d.o.label ?? "") : !d.o.front && /back door/.test(d.o.label ?? ""))); if (!b) return out;
   const top = Math.min(...g.rooms.map(r => r.y));
-  if (town && shell.turned && top >= 4) { const deep = top > 5, k = (shell.brief.seed ?? 1) % 3, cut = !deep ? 5 : k === 0 ? 2 : k === 1 ? 5 : 6, h = deep && k !== 1 ? 3 : 2; out.push({ x: cut === 2 || b.x < cols / 2 ? 1 : cut - 1, y: top - h, w: cols - cut, h }); return out; }   /* (leaving the far end of the yard, or in a short one its far corner, to the privy) */
+  if (town && shell.turned && !street && top >= 4) { const deep = top > 5, k = (shell.brief.seed ?? 1) % 3, cut = !deep ? 5 : k === 0 ? 2 : k === 1 ? 5 : 6, h = deep && k !== 1 ? 3 : 2; out.push({ x: cut === 2 || b.x < cols / 2 ? 1 : cut - 1, y: top - h, w: cols - cut, h }); return out; }   /* (leaving the far end of the yard, or in a short one its far corner, to the privy) */
   if (town && !shell.turned) {   /* (a broad town house's court: the ground behind its front range, up to its wings, that its back door opens on) */
     const m = shell.ranges.find(r => r.id === "main"), h = Math.min(6, m.y - 1); let best = null;
     for (let x = 1; x < cols - 1; x++) for (let w = 3; x + w <= cols - 1; w++) for (let k = 3; k <= h; k++) { const q = { x, y: m.y - k, w, h: k }; if (clear(q) && b.x >= x && b.x < x + w && b.y >= q.y && b.y < m.y && (!best || w * k > best.w * best.h)) best = q; }

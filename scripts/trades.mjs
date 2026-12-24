@@ -17,7 +17,7 @@ export const WORK_DEEP = 6;
 /** How long a workshop or a shop floor is: [fewest, most] squares, by size. */
 export const WORK_LONG = { smithy: { small: [10, 11], medium: [12, 13], large: [14, 15] }, shop: { small: [9, 10], medium: [11, 12], large: [13, 15] } };
 /** How long a taproom is, for its tables; two more (12 at most) where the cellar steps go down from it. */
-export const TAP_LONG = { small: [9, 9], medium: [10, 10], large: [12, 12] };
+export const TAP_LONG = { small: [10, 10], medium: [11, 11], large: [12, 12] };
 const WHO = { smithy: "smith", shop: "shopkeeper", tavern: "keeper" };
 
 export function tradePlan(brief, rand) {

@@ -2056,17 +2056,21 @@ PURPOSES.farmhands = Object.fromEntries(Object.entries(PURPOSES.servants).map(([
    size, so every size here is Angel's. */
 const TAP_TABLES = [
   { id: "table-1", kind: "table", label: "a long trestle table with a bench either side", at: "free", w: 2.4, h: 1, z: 2.5, color: "#8a5e38", benches: true, benchKind: "tablebench", surface: "tankards, a jug of ale and a candle", candle: true },
-  { id: "table-2", kind: "table", label: "a round table with three stools", at: "free", w: 1.3, h: 1.3, z: 2.5, color: "#8a5e38", want: { far: ["table-1", 1.2] }, surface: "a game of dice and three mugs", optional: true, unless: "table-2" },
-  { id: "table-2", kind: "table", label: "a small round table with two stools", at: "free", w: 1, h: 1, z: 2.5, color: "#8a5e38", want: { far: ["table-1", 0.8] }, surface: "a game of dice and two mugs", unless: "table-2" },
-  { id: "table-3", kind: "table", label: "a round table with three stools", at: "free", w: 1.3, h: 1.3, z: 2.5, color: "#8a5e38", want: { far: ["table-2", 1.2] }, surface: "bowls of stew and a candle", candle: true, minArea: 50, optional: true },
-  { id: "table-4", kind: "table", label: "a long trestle table with a bench either side", at: "free", w: 2.4, h: 1, z: 2.5, color: "#8a5e38", benches: true, benchKind: "tablebench", want: { far: ["table-1", 1.2] }, surface: "mugs and a platter of bread and cheese", minArea: 60, optional: true }
+  { id: "table-2", kind: "table", label: "a table with four stools", at: "free", w: 1.5, h: 1, z: 2.5, color: "#8a5e38", chairs: 4, seat: "stool", want: { far: ["table-1", 1] }, surface: "a game of dice and three mugs", optional: true },
+  { id: "table-2", kind: "table", label: "a small square table with a stool either side", at: "free", w: 0.9, h: 0.9, z: 2.5, color: "#8a5e38", chairs: 2, seat: "stool", want: { far: ["table-1", 0.8] }, surface: "a game of dice and two mugs", unless: "table-2", optional: true },
+  { id: "table-2", kind: "table", label: "a small table against the wall with a stool", at: "wall", w: 0.9, h: 0.7, z: 2.5, color: "#8a5e38", chairs: 1, seat: "stool", want: { window: "under" }, surface: "a mug and a crust", unless: "table-2" },
+  { id: "table-3", kind: "table", label: "a table with four stools", at: "free", w: 1.5, h: 1, z: 2.5, color: "#8a5e38", chairs: 4, seat: "stool", want: { far: ["table-2", 1] }, surface: "bowls of stew and a candle", candle: true, minArea: 50, optional: true },
+  { id: "table-3", kind: "table", label: "a small square table with a stool either side", at: "free", w: 0.9, h: 0.9, z: 2.5, color: "#8a5e38", chairs: 2, seat: "stool", want: { far: ["table-2", 0.8] }, surface: "a jug, two mugs and a candle", candle: true, unless: "table-3", minArea: 50, optional: true },
+  { id: "table-4", kind: "table", label: "a long trestle table with a bench either side", at: "free", w: 2.4, h: 1, z: 2.5, color: "#8a5e38", benches: true, benchKind: "tablebench", want: { far: ["table-1", 1] }, surface: "mugs and a platter of bread and cheese", minArea: 60, optional: true }
 ];
 PURPOSES.taproom = {
   anchor: [{ id: "hearth", kind: "hearth", label: "a broad stone fireplace with a log fire burning", at: "wall", w: 2, h: 0.8, z: 4, color: C.stone, want: { outside: true, window: "away", door: "away" }, glow: "#ff8a20",
     chimney: { label: "the tavern's stone chimney", w: 1.4, h: 0.9, z: 18, color: "#6b5a50" }, light: { kind: "hearth", bright: 20, dim: 40, color: "#ff8a20", at: "mouth" } }],
   groups: [
-    { id: "bar", kind: "bar", label: "the bar, a long wooden counter", at: "wall", group: "bar", w: 2.8, h: 0.8, z: 3.5, color: "#6e4a2c", inset: 2, want: { far: ["hearth", 0.8], near: ["servedoor", 2.5] }, surface: "tankards, a jug and a wiped cloth" },
-    { id: "bar-casks", kind: "casks", label: "casks of ale on a rack behind the bar, one tapped", at: "wall", group: "bar", w: 2.4, h: 0.7, z: 3.5, color: "#6b4a2b", want: { behind: "bar" } },
+    { id: "bar", kind: "bar", label: "the bar, a long wooden counter", at: "wall", group: "bar", w: 2.6, h: 0.8, z: 3.5, color: "#6e4a2c", inset: 2, want: { far: ["hearth", 0.8], near: ["servedoor", 2.5] }, surface: "tankards, a jug and a wiped cloth" },
+    { id: "bar-casks", kind: "casks", label: "casks of ale on a rack behind the bar, one tapped", at: "wall", group: "bar", w: 2.4, h: 0.7, z: 3.5, color: "#6b4a2b", want: { behind: "bar", only: true }, optional: true },
+    /* (the cellar steps can take the wall behind it) */
+    { id: "bar-casks", kind: "casks", label: "casks of ale on a rack against the wall by the bar, one tapped", at: "wall", group: "bar", w: 2.4, h: 0.7, z: 3.5, color: "#6b4a2b", want: { near: ["bar", 1.6] }, unless: "bar-casks" },
     ...TAP_TABLES
   ],
   storage: [
@@ -2406,6 +2410,8 @@ function candidates(floor, r, step, placed) {
     out = out.filter(c => them.every(p => { const g = Math.hypot(Math.max(0, p.x - (c.x + c.w), c.x - (p.x + p.w)), Math.max(0, p.y - (c.y + c.h), c.y - (p.y + p.h))); return g >= d - 0.05 || (flush && g <= 0.15); })); }
   if (step.slitsClear || (step.kind === "bunk" && step.at === "wall" && SLITS.get(r))) out = out.filter(c => !c.wall || !openingsOn(floor, r, c.wall, "window").some(([a, b]) => { const span = c.wall === "n" || c.wall === "s" ? c.w : c.h; return a < c.along + span - 0.15 && b > c.along + 0.15;   /* (a bunk's edge a tenth over a slit's jamb leaves the slit clear) */ }));
   /* and never nearer than the row's gap to a like piece on the same wall (a row restarted from a corner ran up close to the first row's end) */
+  /* 0.19.0: `behind` with `only`: along the bar's own back, or not at all */
+  if (want.only) { const q = placed.find(p => p.id === want.behind); if (q) out = out.filter(c => c.wall && FACE[c.wall] === q.face && (q.face === "s" || q.face === "n" ? Math.min(c.x + c.w, q.x + q.w) - Math.max(c.x, q.x) : Math.min(c.y + c.h, q.y + q.h) - Math.max(c.y, q.y)) >= 1.2); }
   if (want.row && step.at === "wall") { const g = want.row[1], like = placed.filter(p => p.kind === step.kind && p._wall && inside(p, r));
     out = out.filter(c => !like.some(p => { if (p._wall !== c.wall) return false; const ns = c.wall === "n" || c.wall === "s", d = ns ? Math.max(c.x - (p.x + p.w), p.x - (c.x + c.w)) : Math.max(c.y - (p.y + p.h), p.y - (c.y + c.h)); return d < g - 0.05; })); }
   /* a middle row's bunks the same gap apart (Fable review 1's sheet: two stood touching) */
@@ -2566,16 +2572,17 @@ function companions(step, p) {
   if (step.benches) { const long = p.w >= p.h, bh = 0.45, g = 0.1;
     for (const side of [0, 1]) { const b = long ? { x: p.x + 0.1, y: side ? p.y + p.h + g : p.y - g - bh, w: p.w - 0.2, h: bh } : { x: side ? p.x + p.w + g : p.x - g - bh, y: p.y + 0.1, w: bh, h: p.h - 0.2 };
       out.push({ id: `${p.id}-bench-${side + 1}`, kind: step.benchKind ?? "bench", label: "a bench at the table", x: r3(b.x), y: r3(b.y), w: r3(b.w), h: r3(b.h), z: 1.8, color: "#7a5434", part: p.id }); } }
+  const seat = step.seat === "stool" ? { kind: "stool", label: "a stool at the table", z: 2 } : { kind: "chair", label: "a chair", z: 3 };
   if (step.chairs === 1) {   /* one chair, on the side the table is used from */
     const cw = 0.55, f = p.face ?? "s", cx = p.x + p.w / 2 - cw / 2, cy = p.y + p.h / 2 - cw / 2;
     const c = f === "n" ? { x: cx, y: p.y - cw - 0.1 } : f === "s" ? { x: cx, y: p.y + p.h + 0.1 } : f === "w" ? { x: p.x - cw - 0.1, y: cy } : { x: p.x + p.w + 0.1, y: cy };
-    out.push({ id: `${p.id}-chair-1`, kind: "chair", label: "a chair", x: r3(c.x), y: r3(c.y), w: cw, h: cw, z: 3, color: "#6e4a2c", part: p.id });
+    out.push({ id: `${p.id}-chair-1`, ...seat, x: r3(c.x), y: r3(c.y), w: cw, h: cw, color: "#6e4a2c", part: p.id });
   } else if (step.chairs) {
     const long = p.w >= p.h, n = step.chairs / 2, cw = 0.55;
     for (let i = 0; i < n; i++) for (const side of [0, 1]) {
       const t = (i + 0.5) / n;
       const c = long ? { x: p.x + p.w * t - cw / 2, y: side ? p.y + p.h + 0.1 : p.y - cw - 0.1 } : { x: side ? p.x + p.w + 0.1 : p.x - cw - 0.1, y: p.y + p.h * t - cw / 2 };
-      out.push({ id: `${p.id}-chair-${i * 2 + side + 1}`, kind: "chair", label: "a chair", x: r3(c.x), y: r3(c.y), w: cw, h: cw, z: 3, color: "#6e4a2c", part: p.id });
+      out.push({ id: `${p.id}-chair-${i * 2 + side + 1}`, ...seat, x: r3(c.x), y: r3(c.y), w: cw, h: cw, color: "#6e4a2c", part: p.id });
     }
   }
   return out;

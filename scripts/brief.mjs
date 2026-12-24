@@ -823,8 +823,9 @@ export function shellFromBrief(input) {
   /* 0.8.0 (Fable review 1): from the kitchen first (the cook's door to the woodpile and the well), and none from a guard tower (one door) */
   const real = rooms.filter(r => r.purpose !== "corridor" && r.purpose !== "entrance");
   if ((real.length >= 3 || home) && B0.backDoor !== false) {
-    /* (0.18.0: a home whose wing and lean-to stand round its kitchen goes out behind from the main room, across from the front door) */
-    const pref = home ? ["kitchen", "living", "dairy", "store"] : ["kitchen", "dairy", "store", "living", "corridor", "vestry", "priestroom"], cands = rooms.filter(r => pref.includes(r.purpose) && (home || r.zone !== "public")).sort((a, b) => pref.indexOf(a.purpose) - pref.indexOf(b.purpose));
+    /* (0.18.0: a home whose wing and lean-to stand round its kitchen goes out behind from the main room, across from the front door. 0.19.0: a trade's goes out through its lean-to store
+       first: its main room has its own door to the yard already, and two stood side by side) */
+    const pref = home?.trade ? ["kitchen", "store", "living"] : home ? ["kitchen", "living", "dairy", "store"] : ["kitchen", "dairy", "store", "living", "corridor", "vestry", "priestroom"], cands = rooms.filter(r => pref.includes(r.purpose) && (home || r.zone !== "public")).sort((a, b) => pref.indexOf(a.purpose) - pref.indexOf(b.purpose));
     let done = false;
     /* Fable review 2: a kitchen with no back or side wall free (an inn's, in the front strip) has its door at the far end of the front wall,
        a side door to the yard, before any store's */
@@ -934,7 +935,7 @@ export function shellFromBrief(input) {
       /* (or in the corner beside the hearth, where that is all the wall there is) */
       if (!got) for (const s of outer(r)) for (const t of [s.t0, s.t1 - 1]) { const u = unit(s.o, s.l, t); if (!got && ops.free(s.o, s.l, t, 1, "window") && !sqOf(u).some(k => steps.has(k))) got = u; }
       if (got) g.openings.push({ kind: "window", ...got }); }
-    turnHome(shell, home); shell.turned = !!home.turned; shell.yard.paths = homePaths(shell); }
+    turnHome(shell, home); shell.turned = !!home.turned; if (home.trade) shell.trade = home.form; shell.yard.paths = homePaths(shell); }
   else if (B.open && brief.upper) openFloors(shell, brief, B.open, { reserved: ops.reserved, rand: frand, keep: input.keep ? (typeof input.keep === "string" ? input.keep : "small") : false, cells: input.cells !== false });   /* castles part 2: a castle's keep (castle.mjs) */
   else if (brief.upper || brief.cellar) addFloors(shell, brief, { reserved: ops.reserved, rand: frand, upWord: B.upWord, upFrom: B.upFrom, upKit: B.upKit, master: B.master });
   /* 0.8.0 (Fable review 1): a ruin of a kind that always stands two storeys or more keeps the stump of its fallen staircase where the stairs
