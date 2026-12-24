@@ -39,7 +39,7 @@ export const ROOMS = {
   living:   { zone: "public",   area: [40, 64], min: 5, floor: "planks", windows: 6, hearth: 2, label: "the main room (kitchen and hearth)", cover: "roofed", span: 6 },
   parlour:  { zone: "public",   area: [36, 56], min: 5, floor: "planks", windows: 6, hearth: 2, label: "the parlour", cover: "roofed", span: 6, quiet: true },
   shop:     { zone: "public",   area: [54, 100], min: 6, long: 2.7, floor: "planks", windows: 4, label: "the shop floor", cover: "roofed", span: 6 },
-  smithy:   { zone: "public",   area: [60, 96], min: 6, long: 2.7, floor: "earth",  windows: 4, hearth: 3, label: "the smithy (workshop)", cover: "roofed", span: 6, hotWork: true },
+  smithy:   { zone: "public",   area: [48, 96], min: 6, long: 2.7, floor: "earth",  windows: 4, hearth: 3, label: "the smithy (workshop)", cover: "roofed", span: 6, hotWork: true },
   kitchen:  { zone: "service",  area: [25, 40], min: 5, floor: "stone",  windows: 3, hearth: 2.2, label: "the kitchen", cover: "roofed", span: 6, cooks: true },
   /* 0.18.0 (homes as ranges, ranges.mjs): a dairy or scullery is walked through to the chamber beyond it; `chamber`: an upstairs bedroom the next one
      opens off (never the best bed's); the stair's furnished room where two flights meet; the loft under the roof */
@@ -217,7 +217,7 @@ export const BUILDINGS = {
     }
   },
   mill: {
-    label: "Mill (water or wind)", cls: "trade", site: true, upper: [1, 2], cellar: false, power: true, layout: "mill", open: { upper: "stonefloor", top: "binfloor", from: ["millroom"] },
+    label: "Mill (water or wind)", cls: "trade", site: true, upper: [1, 2], cellar: false, power: true, layout: "mill", double: ["millroom"], open: { upper: "stonefloor", top: "binfloor", from: ["millroom"] },
     words: { humble: "humble village mill", comfortable: "village mill", grand: "great mill" },
     rooms: { small: "a mill: the meal floor and its store, the stone floor above (a bin floor with two upper floors)", medium: "a mill and the miller's house", large: "a big mill and the miller's house" },
     sizes: {
@@ -684,7 +684,7 @@ export function shellFromBrief(input) {
   const rooms = [], ids = {};
   const mk = (r, x, y, w, h) => { const id = `${r.purpose}${r.nth > 1 ? `-${r.nth}` : ""}`; ids[id] = true;
     const q = { id, purpose: r.purpose, ...(r.kit ? { kit: r.kit } : {}), zone: r.zone, label: r.label, x, y, w, h, floor: ROOMS[r.purpose].floor, double: r.double, ...r.facts }; rooms.push(q); return q; };
-  let W, D, temple = null, hall = null, home = null;
+  let W, D, temple = null, hall = null, home = null, millRanges = null;
   if (B0.layout === "ranges") {
     /* 0.18.0: a home as ranges one room deep: see ranges.mjs `homePlan` */
     home = TRADES.has(brief.kind) ? tradePlan(brief, rand) : homePlan(brief, rand); W = home.W; D = home.D; home.room = new Map();
@@ -698,8 +698,8 @@ export function shellFromBrief(input) {
     /* castles part 2 (slice B): a castle's hall on one axis, its kitchen at the low end: see `hallLayout` */
     hall = hallLayout(R, brief, mk, X0, Y0, input.lowEnd === "w" ? "w" : "e", input.span, input.chamber); W = hall.W; D = hall.D;
   } else if (B0.layout === "mill") {
-    /* 0.19.0: a mill as one range, end on to the road */
-    ({ W, D } = millLayout(R, mk, X0, Y0));
+    /* 0.19.0: a watermill as one range end on to the road, a windmill as a tower with its store beside it */
+    ({ W, D, ranges: millRanges } = millLayout(R, mk, X0, Y0, brief.power === "wind"));
   } else {
     const fp = footprint(R, rand);
     if (!fp) throw new Error(`No layout fits a ${brief.size} ${B0.words[brief.means]}.`);
@@ -754,13 +754,14 @@ export function shellFromBrief(input) {
   /* castles part 2 (slice B): a hall's great door where `hallLayout` puts it, at the low end of the front */
   if (hall) { ops.add("h", hall.door.l, hall.door.t, 1, { kind: "door", front: true, label: hall.door.label }); hall.door.room.reached = true; }
   /* (0.19.0: a trade's home has its one front door, at the main room: a rich parlour opened on the yard by a second, four squares from the first) */
+  const endOn = home?.form === "gable";
   const parlour = q => home?.trade && q.purpose === "parlour" && rooms.some(o => o.purpose === "living" && o.zone === "public");
   for (const r of rooms.filter(q => (entry ? q.purpose === entry : q.zone === "public") && !parlour(q) && !q.reached)) {
     const n = r.double ? 2 : 1, cand = outer(r).sort((a, b) => (b.side === road) - (a.side === road) || (b.side === "s") - (a.side === "s") || (b.t1 - b.t0) - (a.t1 - a.t0));
     for (const s of cand) {
-      const t = spot(ops, s.o, s.l, s.t0, s.t1, n, r.double ? 0.5 : 0.3 + rand() * 0.4, "door", rand); if (t == null) continue;
+      const t = spot(ops, s.o, s.l, s.t0, s.t1, n, r.double ? (endOn ? 0.2 : 0.5) : 0.3 + rand() * 0.4, "door", rand); if (t == null) continue;   /* (a gable end six wide: the leaves to one side, a window beside them) */
       const home = r.purpose === "living" && rooms.some(q => q.purpose !== "living" && q.zone === "public");
-      const label = r.double ? `the ${r.purpose === "shop" ? "shop" : r.purpose === "nave" ? "temple" : "smithy"}'s double front door` : home ? "the home's front door" : "the front door";
+      const label = r.double ? `the ${r.purpose === "shop" ? "shop" : r.purpose === "nave" ? "temple" : r.purpose === "millroom" ? "mill" : "smithy"}'s double front door` : home ? "the home's front door" : "the front door";
       ops.add(s.o, s.l, t, n, { kind: "door", front: true, label, ...(n > 1 ? { pair: `${r.id}-front` } : {}) });
       r.reached = true; break;
     }
@@ -938,8 +939,9 @@ export function shellFromBrief(input) {
       if (!got) for (const s of outer(r)) for (const t of [s.t0, s.t1 - 1]) { const u = unit(s.o, s.l, t); if (!got && ops.free(s.o, s.l, t, 1, "window") && !sqOf(u).some(k => steps.has(k))) got = u; }
       if (got) g.openings.push({ kind: "window", ...got }); }
     turnHome(shell, home); shell.turned = !!home.turned; if (home.trade) shell.trade = home.form; shell.yard.paths = homePaths(shell); }
-  else if (B.open && brief.upper) openFloors(shell, brief, B.open, { reserved: ops.reserved, rand: frand, keep: input.keep ? (typeof input.keep === "string" ? input.keep : "small") : false, cells: input.cells !== false });   /* castles part 2: a castle's keep (castle.mjs) */
-  else if (brief.upper || brief.cellar) addFloors(shell, brief, { reserved: ops.reserved, rand: frand, upWord: B.upWord, upFrom: B.upFrom, upKit: B.upKit, master: B.master });
+  else if (millRanges) shell.ranges = millRanges;
+  if (!home && B.open && brief.upper) openFloors(shell, brief, B.open, { reserved: ops.reserved, rand: frand, keep: input.keep ? (typeof input.keep === "string" ? input.keep : "small") : false, cells: input.cells !== false });   /* castles part 2: a castle's keep (castle.mjs) */
+  else if (!home && (brief.upper || brief.cellar)) addFloors(shell, brief, { reserved: ops.reserved, rand: frand, upWord: B.upWord, upFrom: B.upFrom, upKit: B.upKit, master: B.master });
   /* 0.8.0 (Fable review 1): a ruin of a kind that always stands two storeys or more keeps the stump of its fallen staircase where the stairs
      went up (its upper floors fell in, so the stairs went with them) */
   if (CONDITIONS[brief.condition].ruin && B.upper?.[0] > 0) {

@@ -219,9 +219,9 @@ function drawGoods(p, g, W, H, n, r, { dark: unlit = false } = {}) {
     if (!/crate|box/.test(lab) && lab) return false;   /* (a cradle, a sack barrow: no crate) */
     for (let i = 0; i < m; i++) { const x0 = long ? (W * i) / m : 0, y0 = long ? 0 : (H * i) / m, w = long ? W / m : W, h = long ? H : H / m, b = ft * 0.35;
       rect(x0, y0, w, h, shade(col, 0.55)); rect(x0 + 2, y0 + 2, w - 4, h - 4, col);
-      if (open) { rect(x0 + b, y0 + b, w - 2 * b, h - 2 * b, /bottle/.test(lab) ? "#c8a85a" : "#2e2216");
+      if (open) { rect(x0 + b, y0 + b, w - 2 * b, h - 2 * b, /bottle/.test(lab) ? "#c8a85a" : /onion|turnip/.test(lab) ? "#7a5630" : "#2e2216");   /* (pale onions on a dark bed read as coal) */
         if (state !== "empty" || /bottle/.test(lab)) for (let q = 0; q < 26; q++) { const x = x0 + b * 1.4 + r() * (w - b * 2.8), y = y0 + b * 1.4 + r() * (h - b * 2.8);
-          /bottle/.test(lab) ? (disc(x, y, ft * 0.2, "#2f4a32"), disc(x, y, ft * 0.07, "#c8b088")) : /nail|horseshoe/.test(lab) ? (g.strokeStyle = "#8a8e94", g.lineWidth = ft * 0.1, g.beginPath(), g.arc(x, y, ft * 0.22, 0, Math.PI * 1.3), g.stroke()) : disc(x, y, ft * 0.22, /apple/.test(lab) ? pick(["#a8302a", "#8a3a24", "#a8a03a"]) : pick(inside ? ["#c8a050", "#e0d8c8", "#8a4a6a"] : ["#5a4a36", "#6e5c44", "#44382a"])); }
+          /bottle/.test(lab) ? (disc(x, y, ft * 0.2, "#2f4a32"), disc(x, y, ft * 0.07, "#c8b088")) : /nail|horseshoe/.test(lab) ? (g.strokeStyle = "#8a8e94", g.lineWidth = ft * 0.1, g.beginPath(), g.arc(x, y, ft * 0.22, 0, Math.PI * 1.3), g.stroke()) : disc(x, y, ft * 0.22, /apple/.test(lab) ? pick(["#a8302a", "#8a3a24", "#a8a03a"]) : pick(inside ? ["#d09a48", "#e2c48a", "#a85f86"] : ["#5a4a36", "#6e5c44", "#44382a"])); }
         old(); continue; }
       for (let q = 1; q < 4; q++) long ? line(x0, y0 + (h * q) / 4, x0 + w, y0 + (h * q) / 4, shade(col, 0.6), 2) : line(x0 + (w * q) / 4, y0, x0 + (w * q) / 4, y0 + h, shade(col, 0.6), 2);
       g.strokeStyle = shade(col, 0.45); g.lineWidth = b * 0.6; g.strokeRect(x0 + b * 0.3, y0 + b * 0.3, w - b * 0.6, h - b * 0.6);

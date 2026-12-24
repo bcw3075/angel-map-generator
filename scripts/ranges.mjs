@@ -170,6 +170,8 @@ export function homeFloors(shell, brief, plan, { reserved, rand, X0, Y0 }) {
   const low = plan.ranges.filter(r => r !== M), roofsOf = below => low.map(r => ({ ...at(r), form: r.form, ...(r.ridge ? { ridge: r.ridge } : {}), ...(r.high ? { high: r.high } : {}), label: r.label, range: r.id, ...(below > 1 ? { below } : {}) }));
   /* no window looks into a lower roof, nor stands behind a flight */
   const under = new Set(); for (const r of low.map(at)) for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) under.add(`${x},${y}`);
+  /* (0.19.0: nor behind the stack, which would take it away again: a middle chamber was left with none) */
+  if (plan.trade && plan.stack) for (const x of [-1, 0]) for (let y = Math.floor(plan.stack.y - 0.75); y < plan.stack.y + 0.75; y++) under.add(`${X0 + plan.stack.x + x},${Y0 + y}`);
   const floor = (id, name, rooms, openings, roofs, flights) => {
     const avoid = new Set([...under, ...flights.flatMap(g => g.squares.map(p => p.join(",")))]);
     const windows = upperWindows(rooms, brief.means, reserved, openings, avoid);

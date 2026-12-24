@@ -15,7 +15,7 @@ import { DEEP, LONGEST, TOWNS, setDown } from "./ranges.mjs";
 /** How deep a place of work is, wall to wall: one span. */
 export const WORK_DEEP = 6;
 /** How long a workshop or a shop floor is: [fewest, most] squares, by size. */
-export const WORK_LONG = { smithy: { small: [10, 11], medium: [12, 13], large: [14, 15] }, shop: { small: [9, 10], medium: [11, 12], large: [13, 15] } };
+export const WORK_LONG = { smithy: { small: [8, 9], medium: [10, 11], large: [12, 13] }, shop: { small: [8, 9], medium: [10, 11], large: [12, 14] } };
 /** How long a taproom is, for its tables; two more (12 at most) where the cellar steps go down from it. */
 export const TAP_LONG = { small: [10, 10], medium: [11, 11], large: [12, 12] };
 const WHO = { smithy: "smith", shop: "shopkeeper", tavern: "keeper" };
@@ -56,14 +56,14 @@ export function tradePlan(brief, rand) {
     ranges.unshift({ id: "main", x: 0, y: 0, w: L, h: d, ridge: "x", form: grand && !turned ? "hip" : "gable", label: "the roof of the tavern" });
     const thru = L - first.w - bay >= 9;
     return setDown({ trade: true, form: "tavern", d, rooms, ranges, stack, doors, bay, turned, road: turned ? "e" : "s", f: f ?? null, f2, loft: box, first, living, end: null, flip,
-      over: { upper: { a: { ...children, purpose: "bedroom" }, b: thru ? (many ? { label: "the married son's chamber", kit: "plainchamber" } : { purpose: "store", kit: "dryloft", label: "the drying loft" }) : best, c: best }, top: garret } });
+      over: { upper: { a: { ...children, purpose: "bedroom" }, b: thru ? (many ? { label: "the married son's chamber", kit: poor ? "plainchamber" : "sonchamber" } : { purpose: "store", kit: "dryloft", label: "the drying loft" }) : best, c: best }, top: garret } });
   }
 
   /* ---- a smithy or a shop ---- */
   const smith = brief.kind === "smithy", work = { double: true }, forms = ["street"];
   if (!big && !lone && !many && up < 2 && !town) forms.push("line");
   if (smith || !town) forms.push("yard");
-  if (!smith && town && up === 1 && !many && big < 2) forms.push("gable", "gable");
+  if (!smith && town && up === 1 && !many) forms.push("gable", "gable", "gable");   /* (a town plot is narrow: most stand end on) */
   const form = pick(forms), inOne = !smith && (form === "gable" || (form === "line" && !poor)), d = up > 1 || inOne ? 6 : poor ? DEEP.humble[0] : pick(DEEP.other);
   const main = { label: `the ${who}'s main room`, kit: poor ? "plainplace" : "houseplace" }, cook = { kit: "homekitchen" };
   let first, living, end = null, stack, f = null, f2 = null, box = null, L, kb, over, wk;
@@ -75,22 +75,26 @@ export function tradePlan(brief, rand) {
     doors.push({ a: first, b: living, o: "v", l: kb, t: loft ? 0 : 1 }, { a: living, b: wk, o: "v", l: L, t: 1 });
     if (loft) { f = { o: "v", c: kb, t0: 1, dir: -1 }; box = { x: 0, y: 0, w: kb + 1, h: d }; }
   } else {
-    kb = 6; const inLine = form === "line" || form === "gable", m = up > 1 ? 10 : up ? 8 + (big && !inLine ? 1 : 0) : 7 + (big ? 1 : 0) + (rand() < 0.4 ? 1 : 0), long = Math.min(some(WORK_LONG[brief.kind][brief.size]), inLine ? LONGEST - kb - m : 99, LONGEST - d - (lone ? 5 : big ? 3 : 0));
+    /* the store belongs to the work, a door straight in: at the workshop's far end under its roof along a street, else a lean-to against its side */
+    const shed = !big || (lone && many) ? 0 : lone ? 3 : 4;
+    kb = 6; const inLine = form === "line" || form === "gable", m = up > 1 ? 10 : up ? 8 + (big && !inLine ? 1 : 0) : 7 + (big ? 1 : 0) + (rand() < 0.4 ? 1 : 0), long = Math.min(some(WORK_LONG[brief.kind][brief.size]), inLine ? LONGEST - kb - m : 99, LONGEST - d - (lone ? 5 : 0) - (form === "street" ? shed : 0));
     wk = inLine ? room(brief.kind, kb + m, d - WORK_DEEP, long, WORK_DEEP, work) : room(brief.kind, 0, d, WORK_DEEP, long, work);
     first = room("kitchen", 0, 0, kb, d, cook); living = room("living", kb, 0, m, d, main); L = kb + m;
     stack = { x: kb, y: up > 1 ? d - 2.05 : d - 1.6, a: first, b: living }; doors.push({ a: first, b: living, o: "v", l: kb, t: 1 });
-    if (inLine) doors.push({ a: living, b: wk, o: "v", l: L, t: d - 2 });
+    if (inLine) doors.push({ a: living, b: wk, o: "v", l: L, t: d - 2, serve: true });
     else {
-      end = grand && up && !many ? room("parlour", L, 0, 6, d) : room("bedroom", L, 0, 6, d, { label: many ? "the parlour with the old folks' bed" : "the parlour with the best bed", kit: "parlourbed" }); L += 6;
-      doors.push({ a: first, b: wk, o: "h", l: d, t: 1 + Math.floor(rand() * 2) });
-      range("work", 0, d, WORK_DEEP, long, "y", "gable", `the roof of the ${smith ? "smithy" : "shop"}`);
+      const ew = shed && form === "yard" && L + 9 > LONGEST ? 5 : 6;
+      end = grand && up && !many ? room("parlour", L, 0, ew, d) : room("bedroom", L, 0, ew, d, { label: many ? "the parlour with the old folks' bed" : "the parlour with the best bed", kit: "parlourbed" }); L += ew;
+      doors.push({ a: first, b: wk, o: "h", l: d, t: 1 + Math.floor(rand() * 2), serve: true });
+      range("work", 0, d, WORK_DEEP, long + (form === "street" ? shed : 0), "y", "gable", `the roof of the ${smith ? "smithy" : "shop"}`);
     }
     if (up) { f = { o: "h", c: 0, t0: kb + 1, dir: -1 }; if (up > 1) f2 = { o: "h", c: d - 1, t0: kb + 1, dir: -1 }; }
     else if (loft) { f = { o: "v", c: 0, t0: 1, dir: -1 }; box = { x: 0, y: 0, w: kb, h: d }; }
-    /* behind: the store under a lean-to, against the kitchen or (a smithy's fuel and iron, where it doesn't stand on the street) the workshop itself */
     if (lone && many) chamber(0, 6, { label: "the young couple's chamber", ...plain }, "wing-2");
-    else if (big && !lone && smith && form === "yard" && rand() < 0.6 && L + 3 <= LONGEST) { const y = d + long - 6; room("store", -3, y, 3, 5, { kit: "fuelstore", label: "the fuel and iron store" }); ranges.push({ id: "leanto", x: -3, y, w: 3, h: 5, high: "E", form: "leanto", label: "the lean-to roof over the fuel and iron store" }); }
-    else if (big) lean("store", 0, kb, smith ? { kit: "fuelstore", label: "the fuel and iron store" } : { kit: "stockroom", label: "the stockroom" }, smith ? "the fuel and iron store" : "the stockroom");
+    const kept = smith ? { kit: "fuelstore", label: "the fuel and iron store" } : { kit: "stockroom", label: "the stockroom" };
+    if (shed && form === "street") room("store", 0, d + long, WORK_DEEP, shed, kept);
+    else if (shed && form === "yard" && L + 3 <= LONGEST) { room("store", -3, d + 1, 3, 5, kept); ranges.push({ id: "leanto", x: -3, y: d + 1, w: 3, h: 5, high: "E", form: "leanto", label: `the lean-to roof over ${kept.label}` }); }
+    else if (shed) lean("store", inLine ? wk.x : 0, inLine ? 5 : kb, kept, kept.label);
     if (lone) chamber(Math.min(L - 6, kb + 1 + (rand() < 0.5 ? 1 : 0)), 6, children);
   }
   const workEnd = L; if (wk.x >= L && L < wk.x + wk.w) L = inOne ? wk.x + wk.w : L;
@@ -105,11 +109,13 @@ export function tradePlan(brief, rand) {
   return setDown({ trade: true, form, d, rooms: [wk, ...rooms.filter(r => r !== wk)], ranges, stack, doors, bay, turned, road: turned ? "e" : "s", f, f2, loft: box, first, living, end, flip, over });
 }
 
-/** The mill building: one range 6 squares wide standing end on to the road, so a race runs down its long side with the wheel in line with the gear;
-    the meal floor at the front with its door, the store (a big mill's two, a light wall between them) in line behind. Calls `mk(entry, x, y, w, h)`
-    for each room; returns { W, D }. */
-export function millLayout(R, mk, X0, Y0) {
-  const W = WORK_DEEP, [room] = R.front, stores = R.back.flat(), deep = stores.length > 1 ? 5 : 4, long = Math.max(7, Math.min(10, Math.round(room.area / W)));
+/** The mill building. A watermill is one range 6 squares wide standing end on to the road, so a race runs down its long side with the wheel in line
+    with the gear; the meal floor at the front with its wide door, the store (a big mill's two, a light wall between them) in line behind. A windmill
+    is a square stone tower, 6 by 6, that carries the upper floors, the cap and the sails, its store a low range of its own against the back. Calls
+    `mk(entry, x, y, w, h)` for each room; returns { W, D } and, for a windmill, its `ranges`. */
+export function millLayout(R, mk, X0, Y0, wind = false) {
+  const W = WORK_DEEP, [room] = R.front, stores = R.back.flat(), deep = stores.length > 1 ? 5 : 4, long = wind ? W : Math.max(7, Math.min(10, Math.round(room.area / W)));
   if (stores.length > 1) stores.forEach((r, i) => mk(r, X0 + i * 3, Y0, 3, deep)); else mk(stores[0], X0, Y0, W, deep);
-  mk(room, X0, Y0 + deep, W, long); return { W, D: deep + long };
+  mk(room, X0, Y0 + deep, W, long);
+  return { W, D: deep + long, ...(wind ? { ranges: [{ id: "main", x: X0, y: Y0 + deep, w: W, h: W, ridge: "x", form: "hip", label: "the windmill's cap" }, { id: "store", x: X0, y: Y0, w: W, h: deep, ridge: "y", form: "gable", label: "the low roof of the store against the tower's foot" }] } : {}) };
 }

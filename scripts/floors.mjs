@@ -17,6 +17,7 @@ export const ELEV = { cellar: -10, ground: 0, upper: 10, top: 20, fourth: 30 };
 const UP_FROM = ["living", "corridor", "shop", "parlour"];   /* where an up stair may start, best first (0.8.0, Fable review 1: never a kitchen, a service room) */
 const DOWN_FROM = ["store", "kitchen", "living", "corridor", "shop", "parlour", "smithy"];   /* where cellar steps may start, best first (a smithy's coal cellar may open from the workshop) */
 
+const r3 = v => Math.round(v * 1000) / 1000;
 const k2 = (x, y) => `${x},${y}`;
 const inRect = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 const roomOf = (rooms, x, y) => rooms.find(r => inRect(r, x, y));
@@ -434,6 +435,8 @@ export function addFloors(shell, brief, { reserved = [], rand, upWord, upFrom, u
 function cellarFor(ground, blocked, brief, rand, shell) {
   /* 0.18.0: a kitchen that holds the loft's ladder has no floor left for cellar steps as well; a cottage's one room may not either, so its inner room is the last resort */
   const from = !shell?.ranges ? DOWN_FROM : brief.loft ? ["taproom", "living", "dairy", "kitchen", "store", "bedroom"] : ["taproom", "kitchen", "dairy", "living", "store", "parlour"];   /* (0.19.0: a tavern's casks go down by the bar) */
+  /* 0.19.0: a taproom's cellar steps at the kitchen's end, by the bar they serve */
+  const serve = ground.openings.find(o => o.serve), offBar = f => (serve ? Math.min(...f.squares.map(([x, y]) => Math.hypot(x + 0.5 - (serve.a[0] + serve.b[0]) / 2, y + 0.5 - (serve.a[1] + serve.b[1]) / 2))) * 0.8 : 0);
   const F = footprintOf(ground), cands = [];
   for (const r of ground.rooms.filter(q => from.includes(q.purpose))) {
     for (const o of ["h", "v"]) {
@@ -451,7 +454,7 @@ function cellarFor(ground, blocked, brief, rand, shell) {
         const [fx, fy] = f.foot; if (!inRect(C, fx, fy)) continue;
         const outerWall = o === "h" ? (c === F.y || c === F.y + F.h - 1) : (c === F.x || c === F.x + F.w - 1);
         const t = Math.min(t0 - t0r, t1r - (t0 + FLIGHT)), fd = shell?.ranges && ground.openings.find(op => op.kind === "door" && op.front), nearDoor = fd && f.squares.some(([x, y]) => Math.hypot(x + 0.5 - (fd.a[0] + fd.b[0]) / 2, y + 0.5 - (fd.a[1] + fd.b[1]) / 2) < 2.3);
-        cands.push({ f, C, s: from.indexOf(r.purpose) * 3 + (shell?.ranges && C.w * C.h < 25 ? 20 : 0) - (outerWall ? 1 : 0) + (nearDoor ? 4 : 0) + Math.min(t, 3) * 0.3 + rand() * 0.5 });
+        cands.push({ f, C, s: from.indexOf(r.purpose) * 3 + (shell?.ranges && C.w * C.h < 25 ? 20 : 0) - (outerWall ? 1 : 0) + (nearDoor ? 4 : 0) + (r.purpose === "taproom" ? offBar(f) : 0) + Math.min(t, 3) * 0.3 + rand() * 0.5 });
       }
     }
   }
@@ -470,7 +473,7 @@ function cellarFloor(C, f, brief, rand, home = false) {
   const second = kind === "smithy" ? "the coal cellar" : humble ? "the root cellar" : "the wine cellar";
   const rooms = [], openings = [];
   const split = !home && (L >= 12 || (brief.means === "grand" && L >= 8));
-  if (!split) rooms.push({ id: "cellar", purpose: "cellar", ...(home ? { kit: "homecellar" } : {}), zone: "service", label: "the cellar", ...C, floor: "stone" });
+  if (!split) rooms.push({ id: "cellar", purpose: "cellar", ...(home ? { kit: kind === "tavern" ? "tavcellar" : "homecellar" } : {}), zone: "service", label: "the cellar", ...C, floor: "stone" });
   else {
     const tries = [];
     for (let s = 4; s <= L - 4; s++) tries.push({ s, d: Math.abs(s - L / 2) + rand() * 0.3 });
@@ -508,6 +511,8 @@ export const floorsUp = place => [...place.floors].sort((a, b) => (a.elev ?? 0) 
 export function openFloors(shell, brief, open, { reserved = [], rand, keep = false, cells = true }) {
   const ground = shell.floors[0], up = Math.max(1, Math.min(2, brief.upper)), xs = ground.rooms.flatMap(r => [r.x, r.x + r.w]), ys = ground.rooms.flatMap(r => [r.y, r.y + r.h]);
   const U = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+  /* 0.19.0: a windmill's upper floors stand over its tower alone, its low store's roof beside them */
+  const M = shell.ranges?.find(r => r.id === "main"), low = M ? shell.ranges.filter(r => r !== M) : []; if (M) Object.assign(U, { x: M.x, y: M.y, w: M.w, h: M.h });
   const inU = ([x, y]) => inRect(U, x, y), blocked = blockedOn(ground, reserved), wheelWalls = brief.kind === "mill" && brief.power !== "wind";
   /* castles part 2 (slice A): a castle's keep is a storey taller, with cells under it and one spiral stair the whole height */
   if (keep) return keepFloors(shell, brief, open, U, { reserved, rand, blocked, keep: typeof keep === "string" ? keep : "small", cells });
@@ -539,7 +544,7 @@ export function openFloors(shell, brief, open, { reserved = [], rand, keep = fal
   const level = (id, purpose) => {
     const r = room(`${id}-${purpose}`, purpose), walls = wallsOf([r]);
     if (purpose === "rooftop") for (const w of walls) w.kind = "parapet";
-    return { id, name: FLOOR_NAMES[id], elev: ELEV[id], height: 10, outside: "below", rooms: [r], walls, openings: [], pieces: [], lights: [] };
+    return { id, name: FLOOR_NAMES[id], elev: ELEV[id], height: 10, outside: "below", rooms: [r], walls, openings: [], pieces: [], lights: [], ...(low.length ? { roofs: low.map(q => ({ x: q.x, y: q.y, w: q.w, h: q.h, form: q.form, ridge: q.ridge, label: q.label, range: q.id, ...(id === "top" ? { below: 2 } : {}) })) } : {}) };
   };
   const u1 = level("upper", open.upper);
   const floors = [u1];
@@ -563,6 +568,7 @@ export function openFloors(shell, brief, open, { reserved = [], rand, keep = fal
   const outer = reserved.filter(z => z.room), slits = brief.kind === "tower";
   /* Fable review 7 (a windmill's stone floor left two windows when a flight took its third): windows are chosen clear of the flights */
   const flightSq = new Set([...f1.squares, f1.head, ...(f2 ? [...f2.squares, f2.foot, f2.head] : [])].map(p => k2(...p)));
+  for (const q of low) for (let x = q.x; x < q.x + q.w; x++) for (let y = q.y; y < q.y + q.h; y++) flightSq.add(k2(x, y));   /* (nor looking into the store's roof) */
   for (const L of floors) if (L.rooms[0].purpose !== "rooftop") L.openings = slits ? slitsOf(U, outer) : upperWindows(L.rooms, brief.means, outer, [], flightSq);
   /* 0.8.0 (Fable review 1): a large tower's captain sleeps upstairs, in a room walled off one end of the bunk room */
   if (capEnd) captainRoom(u1, U, [...f1.squares, f1.head, ...(f2 ? [...f2.squares, f2.foot, f2.head] : [])]);
@@ -847,11 +853,16 @@ function millLine(shell, ground, floors, brief, flights, blocked) {
   const g = spots.sort((a, b) => a.d - b.d)[0]; if (!g) return;
   const wind = brief.power === "wind", box = { x: g.x + 0.1, y: g.y + 0.1, w: 1.8, h: 1.8 };
   ground.pieces.push({ id: "gear", kind: "gear", label: wind ? "the great spur wheel on the upright shaft coming down from the sails" : "the pit wheel on the water wheel's axle, meshing with the great spur wheel on its upright shaft", ...box, z: 8, color: "#6e4a2c", keep: true });
+  /* 0.19.0 (Fable review: the bin stood four squares off): the meal bin right beside the gear, under the stones' spout; upstairs the hopper over the stones */
+  const beside = (L, s) => { const off = [[0, -1], [0, 2]].find(([, dy]) => free(g.x, g.y + dy, 2, 1)); if (!L || !off) return; const up = off[1] < 0;
+    L.pieces.push({ ...s, x: g.x + (2 - s.w) / 2, y: r3(up ? g.y + 0.05 - s.h : g.y + 1.95), z: s.z, face: up ? "n" : "s", keep: true }); };
+  beside(ground, { id: "meal-bin", kind: "bin", label: "the meal bin under the spout from the stones above", w: 1.8, h: 0.8, z: 3, color: "#7a5a3a" });
   const [u, t] = floors;
+  if (u) u.pieces.push({ id: "hopper-1", kind: "hopper", label: "a square grain hopper standing over the stones, its feed shoe under it", x: r3(g.x + 0.15), y: r3(g.y + 0.15), w: 0.9, h: 0.9, z: 5, color: "#a07a4a", on: "stones-1", keep: true });
   if (u) u.pieces.push({ id: "stones-1", kind: "millstones", label: "a pair of millstones in their wooden casing, the upright shaft rising beside them", ...box, z: 3, color: "#8a847a", keep: true });
   if (t) t.pieces.push({ id: "shaft", kind: "shaft", label: wind ? "the great upright shaft rising to the sails' cap" : "the upright shaft and the crown wheel that drives the sack hoist", x: g.x + 0.6, y: g.y + 0.6, w: 0.8, h: 0.8, z: 10, color: "#6e4a2c", keep: true });
   /* the sack traps: a square by the front wall, clear on every floor */
-  const fy = room.y + room.h - 1, tx = [...Array(room.w - 2)].map((_, i) => room.x + 1 + i).filter(x => !busy.has(k2(x, fy)) && Math.abs(x - g.x) > 2).sort((a, b) => Math.abs(a - cx) - Math.abs(b - cx))[0];
+  const fy = room.y + room.h - 1, tx = [...Array(room.w - 2)].map((_, i) => room.x + 1 + i).filter(x => !busy.has(k2(x, fy)) && (fy - g.y >= 3 || Math.abs(x - g.x) > 2)).sort((a, b) => Math.abs(a - cx) - Math.abs(b - cx))[0];
   if (tx == null) return;
   for (const [i, L] of floors.entries()) L.pieces.push({ id: `sack-trap-${i + 1}`, kind: "trapdoor", label: "the sack trap: two wooden flaps in the floor, open, the hoist chain hanging through", x: tx + 0.1, y: fy + 0.1, w: 0.8, h: 0.8, z: 0.1, color: "#5a3c22", keep: true });
 }

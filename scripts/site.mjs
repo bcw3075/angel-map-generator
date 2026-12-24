@@ -257,6 +257,7 @@ export function siteShell(brief, { buildOne, words, ruin = false }) {
   const place = { schema: 2, site: brief.kind, id: `brief-${brief.kind}-${brief.size}-${brief.means}-${brief.seed}${brief.power ? `-${brief.power}` : ""}`, name: words.name, kind: words.kind, condition: words.condition,
     cols, rows, brief, buildings, stairs, yard: { ground: "grass", paths: [] }, floors: order.map(id => levels[id]), furnished: { seed: brief.seed, missed, skipped } };
   if (water) place.race = raceBox(place);
+  if (brief.kind === "mill" && !water) place.sails = sailBox(place);
   place.yard.paths = sitePaths(place);
   return place;
 }
@@ -274,6 +275,14 @@ export function raceBox(place) {
   const x0 = west ? mill.x - RACE_W : mill.x + mill.w, x1 = x0 + RACE_W;
   return { x: r3(x0), y: 0, w: r3(x1 - x0), h: place.rows, west };
 }
+/** A windmill's sails (0.19.0): the tower's outer side wall, away from the miller's house, and a long thin box in front of it wider than the tower. */
+function sailBox(place) {
+  const T = towerOf(place), home = place.buildings.find(b => b.id === "house")?.box, right = home ? home.x + home.w / 2 < T.x + T.w / 2 : T.x + T.w / 2 > place.cols / 2;
+  return { face: right ? "e" : "w", x: r3(right ? T.x + T.w + 0.3 : T.x - 0.9), y: T.y - 2, w: 0.6, h: T.h + 4 };
+}
+/** A windmill's tower, without its low store. */
+const towerOf = place => place.buildings[0].ranges?.find(r => r.id === "main") ?? place.buildings[0].box;
+
 /** A watermill's spillway (0.15.0; the owner's answer of 2026-12-22: "yes" to a side channel that takes the extra water round the wheel): on whole
     squares, so the slow ground is what the picture shows. From the top: the channel's mouth out of the race, a square clear, the race's own sluice
     (`gate`: the line it stands on, two squares above the wheel's), the wheel, and the channel's way back in, a square below the wheel where the
@@ -308,6 +317,7 @@ export function sitePaths(place) {
   const nearBld = (x, y, except) => place.buildings.some(b => b.id !== except && standsOn(b).some(q => near(q, x, y, 1)));
   const inBld = (x, y) => place.buildings.some(b => standsOn(b).some(q => near(q, x, y, 0)));
   const path = new Set(), R = place.race, inRace = (x, y) => !!R && x + 1 > R.x && x < R.x + R.w;   /* never along a watermill's race */
+  const S = place.sails, underSails = (x, y) => !!S && y + 1 > S.y && y < S.y + S.h && (S.face === "w" ? x < S.x + S.w : x + 1 > S.x);   /* 0.19.0: nobody walks through the sails' sweep, nor beyond it */
   const stacks = place.floors.find(f => f.id === "ground").pieces.filter(p => p.kind === "chimney"), underStack = (x, y) => stacks.some(q => overlap({ x, y, w: 1, h: 1 }, q, -0.05));   /* 0.15.0: nor through a chimney's foot */
   /* the main building's front door first, so the others join its path */
   const m0 = place.buildings[0].id, rank = d => (d.o.bld === m0 ? 1 : 0) + (d.o.front && d.o.bld === m0 ? 2 : 0);
@@ -316,9 +326,12 @@ export function sitePaths(place) {
   for (const d of doors) {
     if (d.o.pair) { if (seenPair.has(d.o.pair)) { path.add(k(...d.sq)); continue; } seenPair.add(d.o.pair); }
     /* 0.15.0 (plan S-12): the fewest turns among the shortest (it was breadth first, which ran a path under the chimney beside it) */
-    const way = walk({ from: [d.sq], clear: (x, y) => x >= 0 && y >= 0 && x < cols && y < rows && !inBld(x, y) && !nearBld(x, y, d.o.bld) && !inRace(x, y) && !underStack(x, y), done: (x, y) => y === rows - 1 || path.has(k(x, y)) });
+    const way = walk({ from: [d.sq], clear: (x, y) => x >= 0 && y >= 0 && x < cols && y < rows && !inBld(x, y) && !nearBld(x, y, d.o.bld) && !inRace(x, y) && !underSails(x, y) && !underStack(x, y), done: (x, y) => y === rows - 1 || path.has(k(x, y)) });
     for (const [x, y] of way ?? []) path.add(k(x, y));
   }
+  /* 0.19.0 (Fable review: a footbridge that joined no path): the lane goes over the race by it, from the nearest path to the map's edge beyond */
+  if (R) { const y = rows - 2, west = R.x < cols / 2, on = [...path].map(q => q.split(",").map(Number)).filter(q => q[1] === y).map(q => q[0]).sort((a, b) => (west ? a - b : b - a))[0];
+    if (on != null) for (let x = on; x >= 0 && x < cols; x += west ? -1 : 1) if (!inRace(x, y)) path.add(k(x, y)); }
   return runsOf(path);
 }
 
@@ -570,13 +583,9 @@ function millYard(place, g, kept, boxes) {
   /* Fable review 3 (a windmill with no sails): the four sails on the back face, seen from above edge-on as a long lattice of stocks and
      canvas frames reaching past the walls either side; high overhead, so they stand in no one's way */
   if (place.brief.power === "wind") {
-    /* Fable review 4 (the sails swept over the meal store's back door): on a face with no door, the back first, then a side; anything
-       standing loose in their sweep is moved off (a sail's tip comes down near the ground) */
-    const doors = outsideDoors(place).filter(d => d.o.bld === place.buildings[0].id), home = place.buildings.find(b => b.id === "house")?.box,
-      /* Fable review 5: a side face away from the miller's house first (the sails swept the yard he crosses to the mill) */
-      sides = home && home.x + home.w / 2 < mill.x + mill.w / 2 ? ["e", "w"] : ["w", "e"], face = ["n", ...sides].find(f => !doors.some(d => d.side === f)) ?? "n";
-    const words = { n: "back", w: "west", e: "east" }[face];
-    const sail = face === "n" ? { x: mill.x - 2, y: mill.y - 0.9, w: mill.w + 4, h: 0.6 } : { x: face === "w" ? mill.x - 0.9 : mill.x + mill.w + 0.3, y: mill.y - 2, w: 0.6, h: mill.h + 4 };
+    /* Fable reviews 4 and 5: off every door and away from the miller's house (`sailBox`); anything standing loose in their sweep is moved off (a sail's
+       tip comes down near the ground) */
+    const sail = place.sails ?? sailBox(place), words = { w: "west", e: "east" }[sail.face];
     g.pieces.push({ id: "yard-sails", kind: "sails", label: worn(`the windmill's four great sails on the ${words} face, canvas spread on their lattice frames, turning slowly`, `the windmill's broken sails on the ${words} face, the canvas rotted away, two stocks snapped`), x: r3(sail.x), y: r3(sail.y), w: r3(sail.w), h: r3(sail.h), z: 30, color: "#d8d0b8" });
     const sweep = { x: sail.x - 0.5, y: sail.y - 0.5, w: sail.w + 1, h: sail.h + 1 };
     for (let i = g.pieces.length - 2; i >= 0; i--) { const p = g.pieces[i]; if (/^yard-/.test(p.id) && !kindOf(p).flat && overlap(p, sweep, 0)) g.pieces.splice(i, 1); }
