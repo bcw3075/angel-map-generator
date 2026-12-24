@@ -32,8 +32,8 @@ size: ${Object.keys(SIZES).map(k => `"${k}"`).join(", ")} (the room lists above)
 means (the owner's wealth, which sets room sizes, windows and the painting's look): ${Object.entries(MEANS).map(([k, v]) => `"${k}"`).join(", ")}.
 condition: for a building ${Object.entries(CONDITIONS).filter(([, v]) => v.for !== "crypt").map(([k, v]) => `"${k}" (${v.words})`).join(", ")}; for a crypt ${Object.entries(CONDITIONS).filter(([, v]) => v.for !== "building").map(([k, v]) => `"${k}" (${k === "abandoned" ? "abandoned for years, dark and dusty" : v.words})`).join(", ")}.
 entrance (a crypt only): ${Object.entries(ENTRANCES).map(([k, v]) => `"${k}" (${v})`).join(", ")}.
-upper: 0, 1 or 2 (upper floors above the ground floor, with bedrooms and storerooms off a landing; a smithy's workshop stays open to its roof), or "household" (a house or a farm only: the floors such a family would build, a sleeping loft for a small one in the country, an upper floor for a large one or in a town).
-household (a house or a farm only, who lives there): ${Object.entries(HOUSEHOLDS).map(([k, v]) => `"${k}" (${v})`).join(", ")}.
+upper: 0, 1 or 2 (upper floors above the ground floor, with bedrooms and storerooms off a landing), or "household" (a house, a farm, a smithy, a shop or a tavern only: the floors such a family would build, a sleeping loft for a small one in the country, an upper floor for a large one or in a town).
+household (a house, a farm, a smithy, a shop or a tavern only, who lives there): ${Object.entries(HOUSEHOLDS).map(([k, v]) => `"${k}" (${v})`).join(", ")}.
 cellar: true or false (a cellar under part of the building, reached by stone steps).
 gate (a castle only): ${Object.entries(GATES).map(([k, v]) => `"${k}" (${v})`).join(", ")}.
 power (a mill only): "water" (a water wheel), "wind" (sails).
@@ -42,7 +42,7 @@ road: true or false (it stands on a busy through road).
 country (the land round it, which sets what its walls and roof are made of): ${Object.entries(COUNTRIES).map(([k, v]) => `"${k}" (${v})`).join(", ")}, or "" (nothing said).
 
 Rules:
-- Pick the kind whose purpose fits best (a forge or blacksmith is "smithy"; a store, trader or general goods is "shop"; a home, cottage or a farmhouse on its own is "house"; a farm, farmstead, homestead or a farmhouse with its barn is "farm"; an inn, tavern, alehouse, coaching inn or roadhouse is "inn"; a manor, manor house, hall, mansion or a lord's country house is "manor"; a temple, chapel, church, shrine building or priory is "temple"; a guard tower, watchtower, lookout tower or keep's tower is "tower"; a mill, watermill, windmill or grist mill is "mill"; a castle, fort, fortress, stronghold or citadel is "castle"; a keep, tower house, peel tower, donjon or great tower standing without a castle round it is "keep").
+- Pick the kind whose purpose fits best (a forge or blacksmith is "smithy"; a store, trader or general goods is "shop"; a home, cottage or a farmhouse on its own is "house"; a farm, farmstead, homestead or a farmhouse with its barn is "farm"; a tavern, alehouse, taproom or pub with no beds to let is "tavern"; an inn, hostel, coaching inn or roadhouse, or a tavern with guest rooms or stables, is "inn"; a manor, manor house, hall, mansion or a lord's country house is "manor"; a temple, chapel, church, shrine building or priory is "temple"; a guard tower, watchtower, lookout tower or keep's tower is "tower"; a mill, watermill, windmill or grist mill is "mill"; a castle, fort, fortress, stronghold or citadel is "castle"; a keep, tower house, peel tower, donjon or great tower standing without a castle round it is "keep").
 - A castle's size: a fort or small castle is "small", a castle "medium", a great or royal castle "large". A keep's: a tower house is "small", a great tower or donjon "medium"; never "large", which is built as "small" for now.
 - A castle's gate: open, raised or welcoming is "open"; barred, locked, sealed or under siege is "barred"; with no hint, "shut". Leave gate out for any other kind.
 - A mill's power: a watermill, a water wheel, a mill by a river or stream is "water"; a windmill or sails is "wind"; with no hint, "water". Leave power out for any other kind.
@@ -52,7 +52,7 @@ Rules:
 - Pick the size from how big it sounds or how many rooms are asked for; with no hint, "medium". Means: with no hint, "humble". Condition: with no hint, "kept"; deserted or empty is "abandoned"; shabby, old or run-down but lived in is "worn"; a ruin, ruined, roofless or tumbledown building is "crumbling", and one mostly fallen down to low walls or foundations is "fallen".
 - A crypt, tomb, catacomb, mausoleum, burial vault or barrow is "crypt". Its condition: with no hint "abandoned"; cared for, visited or candle-lit is "tended"; cultists, necromancers, undead, desecrated or haunted is "defiled". Its entrance: under a chapel, a mausoleum or a tomb house, or with no hint, "house"; just the crypt, a hidden way in or steps from the surface is "none". A crypt has no upper floors and no cellar.
 - A ruin's upper floors fell in, so a ruin has upper 0.
-- Upper floors: "two-storey", "with an upstairs" or "a loft" is 1; "three-storey" or "tall" is 2; with no hint, 0. But a house or a farm is "household" with no hint or with "a loft", and 0 only when the words say one floor or no upstairs. Household: grandparents, several generations, many children or a big family is "large"; with no hint, "small". Leave household out for any other kind. Cellar: a cellar, basement, undercroft or wine cellar is true; with no hint, false.
+- Upper floors: "two-storey", "with an upstairs" or "a loft" is 1; "three-storey" or "tall" is 2; with no hint, 0. But a house, a farm, a smithy, a shop or a tavern is "household" with no hint or with "a loft", and 0 only when the words say one floor or no upstairs. Household: grandparents, several generations, many children or a big family is "large"; with no hint, "small". Leave household out for any other kind. Cellar: a cellar, basement, undercroft or wine cellar is true; with no hint, false.
 - In "notes", say in one or two short plain sentences what in the words the form can't do (for example more than two upper floors, a kind of building it doesn't have, a room the size doesn't give), or "" when everything fits.
 - If the words describe no building at all, answer {"none": "why, in one sentence"}.
 
@@ -69,7 +69,7 @@ export function readAnswer(a) {
   for (const [f, table] of Object.entries(tables)) { const v = String(a[f] ?? "").trim().toLowerCase(); if (Object.hasOwn(table, v)) values[f] = v; else unread.push(f); }
   /* 0.4.0: the floors, only as the form has them (0 to 2 upper floors, a cellar or none) */
   const up = typeof a.upper === "number" || /^\s*\d\s*$/.test(String(a.upper ?? "")) ? Number(a.upper) : NaN;   /* null, "" or false is no reading (review 7) */
-  /* 0.18.0: a home's floors by its household ("" in the form), and who lives there (only read for a house or a farm) */
+  /* 0.18.0: a home's floors by its household ("" in the form), and who lives there (only read for a home: a house, a farm, a trade or a tavern) */
   const home = HOMES.has(values.kind);
   if (home && String(a.upper ?? "").trim().toLowerCase() === "household") values.upper = ""; else if (Number.isInteger(up) && up >= 0 && up <= 2) values.upper = up; else unread.push("upper");
   if (home && CONDITIONS[values.condition]?.ruin && values.upper === 0) values.upper = "";   /* (a ruin has none either way, and the choice waits for a change of condition) */

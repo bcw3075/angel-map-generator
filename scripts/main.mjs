@@ -123,8 +123,6 @@ async function buildDialog() {
        (5): and a large keep is the small one for now */
     const K = KINDS[brief.kind], ownFloors = !CONDITIONS[brief.condition].ruin && (K.castle || K.keep);
     if (K.keep && brief.size === "large") ui.notifications.info("There is no large keep yet: it is built as the small tower house for now. Medium is the bigger one, the great tower.");
-    /* (places 12: another layout number never helps here; a grand one fits now and then) */
-    if (brief.kind === "smithy" && brief.size === "small" && brief.upper === 2 && brief.means !== "grand") throw new Error("A small smithy has no room for two upper floors: pick one upper floor, or a bigger size.");
     if (ownFloors) { if (upper || cellar) ui.notifications.info(`A ${K.castle ? "castle" : "keep"} has its own floors: the Upper floors and Cellar choices don't change it.`); }
     else if ((upper !== "" && brief.upper !== upper) || brief.cellar !== cellar) ui.notifications.info(KINDS[brief.kind].crypt ? "A crypt has no upper floors or cellar: built without them."
       : CONDITIONS[brief.condition].ruin ? `A ruin's upper floors fell in: built without them${cellar && !brief.cellar ? ", and with no cellar" : ""}.`

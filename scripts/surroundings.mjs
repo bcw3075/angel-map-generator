@@ -49,7 +49,7 @@ const WHY = {
   shop: { alone: "A shop needs neighbours to sell to." },
   farm: { largetown: "A farm stands outside a large town, with its fields round it.", city: "A farm stands outside a city, with its fields round it." }
 };
-/* the usual thing a later release builds instead: the dialog offers it from then on */
+/* the usual thing there instead: the dialog offers it once it is a kind that can be built (a tavern since 0.19.0) */
 const USUAL = { inn: "tavern", temple: "shrine", chapel: "shrine", crypt: "burial" };
 
 /** The row a brief reads: a small temple is the wayside chapel its own words call it. */
@@ -135,11 +135,11 @@ export const MATERIALS = {
   dry: { humble: ["mudbrick", "earth"], comfortable: ["limewashed", "earth"], grand: ["limewashed", "earth"] }
 };
 const STONE_BY = { humble: "fieldstone", comfortable: "mortared", grand: "dressed" }, THATCHES = ["thatch", "reed"];
-/** What one part is built of: { walls, roof }. A strong or a holy part keeps its stone walls, a holy one takes the rich household's roof, and
-    no fire that works all day burns under thatch. */
 /* a house in a town is never under thatch or turf, for fear of fire: a poor one's cover, any other's (0.18.0; 0.19.0: a smithy's, a shop's and a
    tavern's too) */
 const TOWN_ROOFS = { thatch: ["board", "tile"], reed: ["board", "tile"], sod: ["board", "slabs"] }, TOWN_KINDS = ["house", "smithy", "shop", "tavern"];
+/** What one part is built of: { walls, roof }. A strong or a holy part keeps its stone walls, a holy one takes the rich household's roof, and
+    no fire that works all day burns under thatch. */
 export function materialsOf({ country, means, kind, settlement }, { cls = null, hotWork = false } = {}) {
   const T = MATERIALS[country] ?? MATERIALS.farmland, [w, r] = T[means] ?? T.humble, stone = cls === "strong" || cls === "holy", roof = stone ? T.grand[1] : r;
   const town = !stone && !hotWork && TOWN_KINDS.includes(kind) && ["smalltown", "largetown", "city"].includes(settlement) && TOWN_ROOFS[roof];

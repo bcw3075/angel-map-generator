@@ -184,7 +184,14 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
       const barrel = { id: "yard-water-barrel", kind: "barrel", label: worn("a water barrel for the watch beside the tower door", "a rotted, empty water barrel beside the tower door"), w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" };
       for (const off of [1.5, -1.5, 2.2, -2.2]) { const at = beside(front, 0.8, 0.8, off); if (put({ ...barrel, ...at })) break; }
     }
-    if (brief.kind === "shop") {
+    /* 0.19.0: a tavern's bench by its door, for a mug in the sun, and its empty casks waiting for the brewer */
+    if (brief.kind === "tavern") {
+      const bench = { id: "yard-bench", kind: "seat", label: worn("a long wooden bench against the wall beside the tavern door", "a broken bench against the wall beside the tavern door"), ...lie(front.side, 1.8, 0.5), z: 1.5, color: "#7a5636", face: front.side };
+      for (const off of [2.6, -2.6, 3.4, -3.4, 1.9, -1.9].map(o => o * hand)) if (put({ ...bench, ...beside(front, bench.w, bench.h, off) })) break;
+      const cask = { kind: "barrel", label: worn("an empty ale cask stood on its end", "a rotted ale cask, its hoops sprung"), w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" }, d = backs.find(x => /kitchen|store/.test(x.o.label ?? ""));
+      let off = 1.5; for (const i of [1, 2]) { for (const o of d ? [off, -off, off + 1, -off - 1] : []) if (put({ id: `yard-cask-${i}`, ...cask, ...beside(d, 0.8, 0.8, o) })) break; off += 0.95; }
+    }
+    if (brief.kind === "shop" || brief.kind === "tavern") {
       for (const [i, sgn] of [[1, 1], [2, -1]]) {
         const post = { id: `yard-lantern-${i}`, kind: "lanternpost", label: worn("a lantern on an iron post beside the front door", "a rusted post with a broken, empty lantern beside the front door"), w: 0.35, h: 0.35, z: 7, color: "#2e2e30", lit: kept };   /* lit: drawn with a warm lamp (review 0.5.1 #5) */
         const tries = [1.4, 1.9, 2.4].map(o => sgn * (o + front.half)), first = beside(front, 0.35, 0.35, tries[0], 0.35);
@@ -192,7 +199,7 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
         /* a hooded lantern's light by Pathfinder's rules (bright 30 ft, dim 60): lit after dark by the clock (no room, clock.mjs) */
         if (q && kept) lights.push({ kind: "lantern", fixture: q.id, x: r3(q.x + q.w / 2), y: r3(q.y + q.h / 2), bright: 30, dim: 60, color: "#ffc070" });
       }
-      const goods = [{ id: "yard-crate-1", kind: "crate", label: worn("a crate of goods for sale", "an empty, split crate"), w: 0.8, h: 0.8, z: 2, color: "#8a6a44" },
+      const goods = brief.kind !== "shop" ? [] : [{ id: "yard-crate-1", kind: "crate", label: worn("a crate of goods for sale", "an empty, split crate"), w: 0.8, h: 0.8, z: 2, color: "#8a6a44" },
         { id: "yard-barrel-1", kind: "barrel", label: worn("a barrel of goods", "an empty barrel on its side"), w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" }];
       let off = 2.4; for (const g of goods) { for (const o of [off, -off, off + 1, -off - 1]) if (put({ ...g, ...beside(front, g.w, g.h, o) })) break; off += 1; }
     }
@@ -246,8 +253,8 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
       for (const at of [...behind(1.4, 1.4, 1.2), ...side(1.4, 1.4, 1.2)].sort((p, q) => toPd(p) - toPd(q))) if ((!pv || Math.hypot(at.x + 0.7 - pv.x - 0.6, at.y + 0.7 - pv.y - 0.6) >= 6) && put({ ...well, ...at })) break;
     }
   }
-  /* by a back door of a house or smithy: the woodpile and the chopping stump (the fire's fuel, near the kitchen) */
-  if ((backs.length || main) && brief.kind !== "shop" && brief.kind !== "mill") {   /* Fable review 4: a mill keeps no fire (flour dust); its firewood is the miller's house's */
+  /* by a back door of a house, a smithy or a tavern: the woodpile and the chopping stump (the fire's fuel, near the kitchen) */
+  if ((backs.length || main) && (row || (brief.kind !== "shop" && brief.kind !== "mill"))) {   /* Fable review 4: a mill keeps no fire (flour dust); its firewood is the miller's house's */
     /* Fable review 6 (an inn's firewood at its guests' yard door, the far end from the kitchen): by the kitchen's door when there is one */
     const pile = { id: "yard-woodpile", kind: "woodpile", label: worn("a stack of split firewood", "a rotted heap of old firewood"), w: 2, h: 0.9, z: 3, color: "#7a5a3a" };
     /* never stacked up under a window (Fable review 1) */
@@ -348,18 +355,20 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
   const fenced = row ? 0.6 + pick(6, 5) * 0.4 : 0;   /* (inside the plot's fence) */
   if (corners) [[0.5, 0.5], [cols - 1.5, 0.5], [0.5, rows - 1.5], [cols - 1.5, rows - 1.5]].map(([x, y]) => [x + (x < 1 ? fenced : -fenced), y + (y < 1 ? fenced : -fenced)]).forEach(([x, y], i) => row && (lot >>> (12 + i * 3)) % (townhome ? 4 : 2) ? null :
     put({ id: `yard-shrub-${i + 1}`, kind: "shrub", label: worn(land ? shrubOfLand(land, ground.main) : "a shrub", land ? `${shrubOfLand(land, ground.main)}, wild and overgrown` : "a wild, overgrown shrub"), x, y, w: 1, h: 1, z: 3, color: "#4e6b34" }, [{ x: x + (x < 1 ? 1 : -1), y }, { x, y: y + (y < 1 ? 1 : -1) }]));
-  if (front && (brief.kind === "shop" || (brief.kind === "house" && pick(2, 3) !== 1))) {   /* review 0.5.1 #3 */
+  if (front && (brief.kind === "shop" || (brief.kind === "tavern" && brief.means !== "humble") || (brief.kind === "house" && pick(2, 3) !== 1))) {   /* review 0.5.1 #3 */
     const bed = { id: "yard-flowers", kind: "flowers", label: worn("a flower bed along the front wall", "a bed of weeds along the front wall"), w: 2, h: 0.7, z: 0.5, color: "#5e4630" };
     const along = front.side === "n" || front.side === "s", bw = along ? 2 : 0.7, bh = along ? 0.7 : 2;
     for (const off of [-2.2, 2.2, -3.4, 3.4, -4.6, 4.6].map(o => o * hand)) if (put({ ...bed, w: bw, h: bh, ...beside(front, bw, bh, off) })) break;
   }
   /* a low fence along the front of a comfortable or grand house, with a gap for each path (its gate). 0.18.0: right round a home that stands
-     alone in its yard, whoever owns it: hurdles, pickets, or a town plot's boards at the sides and back */
-  if (brief.kind === "house" && (row || brief.means !== "humble") && (row || front?.side === "s")) {
+     alone in its yard, whoever owns it: hurdles, pickets, or a town plot's boards at the sides and back. 0.19.0: a trade's and a tavern's at the
+     sides and back only, their front open to whoever comes by road */
+  const open = row && brief.kind !== "house";
+  if ((open || brief.kind === "house") && (row || brief.means !== "humble") && (row || front?.side === "s")) {
     const words = side => (row && brief.means === "grand" ? ["a low stone wall round the grounds", "a low, broken stone wall round the grounds"] : side === "s" && brief.means !== "humble" ? ["a low wooden picket fence along the front, with a gate on the path", "a broken, leaning picket fence along the front"]
       : townhome && side !== "s" ? ["a fence of close boards along the edge of the plot", "a broken fence of boards, half its planks gone"] : brief.means === "humble" ? ["a low fence of woven hurdles", "a rotted, fallen hurdle fence"] : ["a low wooden picket fence round the plot", "a broken, leaning picket fence"]);
     let n = 0;
-    for (const side of row ? ["s", "n", "w", "e"] : ["s"]) {
+    for (const side of open ? ["n", "w", "e"] : row ? ["s", "n", "w", "e"] : ["s"]) {
       const flat = side === "s" || side === "n", len = flat ? cols : rows, line = side === "s" ? rows - 0.45 : side === "e" ? cols - 0.45 : 0.3, ps = place.yard?.paths ?? [];
       const gaps = ps.filter(p => (flat ? p.y < line + 0.15 && p.y + p.h > line : p.x < line + 0.15 && p.x + p.w > line)).map(p => (flat ? [p.x - 0.1, p.x + p.w + 0.1] : [p.y - 0.1, p.y + p.h + 0.1])).sort((p, q) => p[0] - q[0]);
       let x = 0.3;

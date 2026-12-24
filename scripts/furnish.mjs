@@ -165,6 +165,8 @@ export const PURPOSES = {
       /* 0.8.0: the fill cap (two of one thing a room) needs more kinds of thing to fill a shop's walls */
       { kind: "bucket", label: "a basket of apples", w: 0.7, h: 0.7, z: 1.5, color: "#a07a48" },
       { kind: "rack", label: "a rack of brooms, rakes and buckets for sale", w: 1.2, h: 0.4, z: 5, color: "#5b4129", at: "wall" },
+      { kind: "bench", label: "a bench for waiting customers", w: 1.4, h: 0.5, z: 2, color: C.wood, at: "wall", once: true },
+      { kind: "pegs", label: "a row of pegs hung with harness, straps and hats for sale", w: 1.6, h: 0.2, z: 5, color: "#6b4a2b", at: "hung", once: true },
       { kind: "crate", label: "a coil of rope and a crate of lamp oil", w: 0.8, h: 0.8, z: 2, color: "#8a6a44" }
     ]
   },
@@ -2076,6 +2078,7 @@ PURPOSES.taproom = {
     { kind: "barrel", label: "an upturned barrel to stand a mug on", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", once: true },
     { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid },
     { kind: "woodbox", label: "a box of firewood", w: 0.75, h: 0.7, z: 2, color: "#6e5034", at: "wall", once: true },
+    { kind: "bench", label: "a low bench along the wall", w: 1.4, h: 0.5, z: 1.5, color: C.mid, at: "wall", once: true },
     { kind: "crate", label: "a crate of empty jugs", w: 0.8, h: 0.8, z: 2, color: "#8a6a44", once: true }
   ]
 };

@@ -4,7 +4,7 @@ import { ID } from "./ids.mjs";
 import { BUILDINGS as KINDS, SIZES, MEANS, CONDITIONS, HOMES, normalBrief, placeFromBrief } from "./brief.mjs";
 import { ENTRANCES } from "./crypt.mjs";
 import { STANDS } from "./stand.mjs";
-import { COUNTRIES, SETTLEMENTS, HOUSEHOLDS, householdOf, noticesOf, prisonOf } from "./surroundings.mjs";
+import { COUNTRIES, SETTLEMENTS, HOUSEHOLDS, fitsOf, householdOf, noticesOf, prisonOf } from "./surroundings.mjs";
 import { floorsWords, unusualFloors } from "./ranges.mjs";
 import { GATES, TEXT_MAX, describe } from "./describe.mjs";
 import { paintCount } from "./frame.mjs";
@@ -41,17 +41,21 @@ export function floorsFor({ kind, size, means, condition, entrance = "house", se
   if (K.keep) return { upper: [0], cellar: false, plain: "Its own: vaults, hall, chambers, wall walk", hint: "" };
   const [lo, hi] = K.upper ?? [0, 2];
   if (lo === hi) return { upper: [lo], cellar, plain: `${["No upper floors", "One upper floor", "Two upper floors"][lo]}${cellar ? "" : lo ? ", no cellar" : " or cellar"}`, hint: kind === "tower" ? "A guard tower is always this high. Its top is an open roof." : "" };
-  const tight = kind === "smithy" && size === "small", no = tight && means !== "grand";
-  return { upper: UPPERS.map((_, n) => n).filter(n => n >= lo && n <= hi && !(no && n === 2)), refused: no ? [2] : [], cellar, plain: null,
-    hint: no ? "A small smithy has no room for two upper floors." : tight ? "Two upper floors almost never fit in a small smithy, whatever the layout number."
-      : kind === "smithy" && size === "large" && means === "humble" ? "Two upper floors fit a large humble smithy on some layout numbers only."
-      : lo ? `${/^[aeiou]/i.test(K.label) ? "An" : "A"} ${short(K.label).toLowerCase()} has at least one upper floor${cellar ? "" : " and never a cellar"}.` : "" };
+  return { upper: UPPERS.map((_, n) => n).filter(n => n >= lo && n <= hi), cellar, plain: null,
+    hint: lo ? `${/^[aeiou]/i.test(K.label) ? "An" : "A"} ${short(K.label).toLowerCase()} has at least one upper floor${cellar ? "" : " and never a cellar"}.` : "" };
+}
+
+/** What the settlement's notice offers in place of an unusual kind (0.19.0): { kind, words }, or null where the usual one isn't built yet
+    (a shrine) or wouldn't be usual there either (a tavern off the road in the wilds). It changes the form; only Build builds. */
+export function insteadOf(b) {
+  const kind = fitsOf(b).instead;
+  return kind && KINDS[kind] && fitsOf({ ...b, kind }).usual ? { kind, words: `Make it a ${short(KINDS[kind].label).toLowerCase()} instead` } : null;
 }
 
 /** Everything the window shows for what it holds: which rows (`show`), each list's choices (`options`: [value, label, greyed]), the values as
     they will be built (`values`), and the words (`hints`, `plain`, `labels`). `w` keeps the last pick of a hidden or changed question. */
 export function formFor(w, { size: paint = "1K", price = 0, draft = {}, sheet = true, onSheet = true, party = true } = {}) {
-  const fixed = isFixed(w.kind), K = fixed ? null : KINDS[w.kind] ?? KINDS.house, kind = fixed ? w.kind : KINDS[w.kind] ? w.kind : "house", values = { ...w, kind }, locked = {}, hints = {}, options = {}, plain = {}, blocks = {}, labels = { means: K?.crypt ? "Family's means" : "Owner's means", faith: K?.castle ? "Chapel's faith" : "Faith" };
+  const fixed = isFixed(w.kind), K = fixed ? null : KINDS[w.kind] ?? KINDS.house, kind = fixed ? w.kind : KINDS[w.kind] ? w.kind : "house", values = { ...w, kind }, locked = {}, hints = {}, offers = {}, options = {}, plain = {}, blocks = {}, labels = { means: K?.crypt ? "Family's means" : "Owner's means", faith: K?.castle ? "Chapel's faith" : "Faith" };
   const row = (table, off = {}) => Object.entries(table).map(([k, v]) => [k, `${v.label ?? v}${off[k] ? ` (${off[k]})` : ""}`, !!off[k]]);
   if (K) {
     /* no large keep yet: the brief builds the small one, so the window offers the bigger of the two there are */
@@ -65,7 +69,7 @@ export function formFor(w, { size: paint = "1K", price = 0, draft = {}, sheet = 
     /* 0.18.0: a home's floors go by its household unless a number is picked; "" is that choice */
     const home = HOMES.has(kind) && !F.plain, byHouse = home && !["0", "1", "2"].includes(String(w.upper ?? ""));
     values.household = Object.hasOwn(HOUSEHOLDS, w.household) ? w.household : "small";
-    options.upper = UPPERS.map((l, n) => [String(n), F.refused?.includes(n) ? `${l} (no room)` : l, !!F.refused?.includes(n)]).filter(([n]) => F.upper.includes(+n) || F.refused?.includes(+n));
+    options.upper = UPPERS.map((l, n) => [String(n), l, false]).filter(([n]) => F.upper.includes(+n));
     if (home) options.upper.unshift(["", `By the household (${floorsWords(normalBrief({ ...values, upper: "" }))})`, false]);
     values.upper = byHouse ? "" : F.upper.includes(up) ? up : up > F.upper.at(-1) ? F.upper.at(-1) : F.upper[0];
     if (K.castle || K.keep) values.upper = 0;
@@ -77,6 +81,7 @@ export function formFor(w, { size: paint = "1K", price = 0, draft = {}, sheet = 
       /* one floor and no loft, a GM's own pick, seldom sleeps them all (324 homes counted, live test 0.18.0): the line doesn't promise it */
       hints.household = values.upper === 0 ? `${n} people${more ? `, and ${more}` : ""}. With no upper floor there may not be a bed for everyone.` : `Beds for ${n}${more ? `, and for ${more}` : ""}.`; }
     hints.settlement = w.settlement || K.castle ? noticesOf(normalBrief({ ...values })).join(" ") : "";   /* only of a settlement that was picked (review 2); a castle's always, as it says how to get cells (0.16.0) */
+    offers.instead = w.settlement ? insteadOf(normalBrief({ ...values })) : null;
     hints.stand = !w.stand || w.stand === "none" ? "Or on a spot of your overland map, with its ground, trees and season." : w.stand === "party" ? (party ? "The yard takes its ground, trees and season from the land there." : "The party isn't on an overland sheet or the World Map: put its token on one first.")
       : onSheet ? "Press Build, then click the spot on this sheet; a right click cancels. The yard takes its ground, trees and season from the land there." : "Open an overland sheet or the World Map first: press Build there, then click the spot.";
     if (w.stand === "party" && !party) blocks.stand = "The party isn't on an overland sheet"; else if (w.stand === "click" && !onSheet) blocks.stand = "No overland sheet is open";
@@ -96,19 +101,16 @@ export function formFor(w, { size: paint = "1K", price = 0, draft = {}, sheet = 
   const spot = values.stand && values.stand !== "none"; locked.country = !!spot;
   hints.country = spot ? "Read from the spot when you press Build." : "What walls and roofs are made of there.";
   values.onepicture = show.onepicture && !!w.onepicture; values.fresh = show.fresh && !!w.fresh;
-  return { show, locked, options, values, hints, plain, labels, blocks, dot: values.painter === "draft" ? { ready, words: `PC painter ${draftWords(draft).replace(/ \(.*\)$/, "")}` } : null, bright: values.painter === "paid" };
+  return { show, locked, options, values, hints, offers, plain, labels, blocks, dot: values.painter === "draft" ? { ready, words: `PC painter ${draftWords(draft).replace(/ \(.*\)$/, "")}` } : null, bright: values.painter === "paid" };
 }
 
 /** Money as said on the bar: cents under a dollar, dollars above. */
 const money = d => (d < 0.995 ? `${Math.max(1, Math.round(d * 100))} cent${Math.round(d * 100) > 1 ? "s" : ""}` : `$${d.toFixed(2)}`);
 /** The Build bar's cost in words (MG-6), from store.mjs `estimate`. */
 export const costWords = e => `about ${money(e.dollars)}${e.mostDollars > e.dollars ? `, at most ${money(e.mostDollars)}` : ""}`;
-/** Whether some layout numbers of a pick can't be built: a smithy with two upper floors, the only one found (every kind but the castle, 0.12.1). */
-export const mayFail = v => v.kind === "smithy" && +v.upper === 2;
 /** What a place's paintings depend on: everything of its brief but the layout number (seen the same on every layout tried, 0.12.1), a castle's settlement by the prison it
-    gives (cells are a level more to paint, 0.16.0), save in
-    the one case where most layouts don't work at all. */
-export const costKey = v => (isFixed(v.kind) ? `${v.kind} ${v.seed}` : JSON.stringify([v.kind, v.size, v.means, v.condition, v.upper, ...(HOMES.has(v.kind) ? [v.household, v.settlement, v.seed] : []), v.cellar, v.entrance, v.power, v.onepicture, mayFail(v) ? v.seed : 0, ...(v.kind === "castle" ? [prisonOf(v)] : [])]));
+    gives (cells are a level more to paint, 0.16.0). A home's, a trade's and a tavern's turn on their layout too. */
+export const costKey = v => (isFixed(v.kind) ? `${v.kind} ${v.seed}` : JSON.stringify([v.kind, v.size, v.means, v.condition, v.upper, ...(HOMES.has(v.kind) ? [v.household, v.settlement, v.seed] : []), v.cellar, v.entrance, v.power, v.onepicture, ...(v.kind === "castle" ? [prisonOf(v)] : [])]));
 
 /* ---------- where it opens (pure) ---------- */
 /** A place on the screen no open window's corner already takes: from `spot`, one title bar down and right at a time. */
@@ -137,6 +139,7 @@ export const CSS = `
 .amg-build .form-fields { display: flex; flex-wrap: nowrap; justify-content: flex-start; align-items: center; gap: var(--spacer-8); min-height: var(--input-height); }
 .amg-build .form-fields select { flex: 1 1 auto; width: auto; min-width: 0; }
 .amg-build .form-fields input[type="number"] { flex: 0 0 6rem; text-align: right; }
+.amg-build [data-amg-instead] { grid-column: 2; justify-self: start; width: auto; }
 .amg-build [data-amg-row="road"] .form-fields { min-height: 0; }
 .amg-build .form-fields button { flex: 0 0 auto; width: auto; }
 .amg-build .form-fields label { flex: 0 0 auto; display: flex; align-items: center; gap: var(--spacer-4); cursor: var(--cursor-pointer); }
@@ -179,7 +182,7 @@ function markup(w, fixed, faiths) {
     ${rowOf("household", "Household", fill("household", HOUSEHOLDS, w.household ?? "small"))}
     ${rowOf("floors", "Floors", `<select name="upper" id="amg-floors"></select><span data-amg-plain="upper"></span>${tick("cellar", "A cellar").replace("<label>", `<label data-amg-cellar>`)}<span data-amg-plain="cellar"></span>`)}
     <h3 class="amg-sec" data-amg-where>Where it stands</h3>
-    ${rowOf("settlement", "Settlement", fill("settlement", { "": "Wherever such a building is usual", ...SETTLEMENTS }, w.settlement ?? ""))}
+    ${rowOf("settlement", "Settlement", fill("settlement", { "": "Wherever such a building is usual", ...SETTLEMENTS }, w.settlement ?? "")).replace(/<\/div>$/, `<button type="button" data-amg-instead hidden></button></div>`)}
     ${tickRow("road", "On a busy through road")}
     ${rowOf("country", "The country round it", fill("country", COUNTRIES, w.country ?? "farmland"))}
     ${rowOf("stand", "Place", fill("stand", STANDS, w.stand ?? "none"))}
@@ -238,10 +241,10 @@ function wire(app, w, { fixed, sheet }) {
   const sayCost = v => {
     const why = Object.values(F.blocks)[0] ?? ""; lock(why);
     clearTimeout(timer);
-    const paid = v.painter === "paid"; if (!paid && !mayFail(v)) { cost.textContent = "No cost"; return; }
-    const key = costKey(v), tell = () => { const c = costs.get(key); cost.textContent = !c ? `This layout doesn't work${F.show.seed ? ": change the number" : ""}` : paid ? costWords(estimate(c, stats, size)).replace(/^a/, "A") : "No cost"; lock(why || (c ? "" : "This layout doesn't work")); };
+    const paid = v.painter === "paid"; if (!paid) { cost.textContent = "No cost"; return; }
+    const key = costKey(v), tell = () => { const c = costs.get(key); cost.textContent = !c ? `This layout doesn't work${F.show.seed ? ": change the number" : ""}` : costWords(estimate(c, stats, size)).replace(/^a/, "A"); lock(why || (c ? "" : "This layout doesn't work")); };
     if (costs.has(key)) return tell();
-    cost.textContent = paid ? "Working out the cost..." : "Trying the layout..."; lock(why || cost.textContent);
+    cost.textContent = "Working out the cost..."; lock(why || cost.textContent);
     timer = setTimeout(() => { try { costs.set(key, paintCount(isFixed(v.kind) ? fixed[v.kind.slice(6)].make(v.seed) : placeFromBrief({ ...v, frames: !v.onepicture }))); } catch (e) { costs.set(key, null); console.warn(`${ID} | the cost of`, v, e); } if (app.rendered) tell(); }, 250);
   };
   const canAsk = () => { const none = !words.value.trim(); fill.disabled = reading || none; ask.textContent = none ? "Type a description first. Costs about a cent." : "Costs about a cent. Check the form afterwards."; };
@@ -253,6 +256,7 @@ function wire(app, w, { fixed, sheet }) {
     for (const [name, off] of Object.entries(F.locked)) get(name).disabled = off;
     for (const [name, text] of Object.entries(F.hints)) q(`[data-amg-hint="${name}"]`).textContent = text;
     for (const [name, words] of Object.entries(F.labels)) q(`[data-amg-row="${name}"] > label`).textContent = words;
+    const other = q("[data-amg-instead]"); other.hidden = !F.offers.instead; other.textContent = F.offers.instead?.words ?? "";
     q('[data-amg-hint="stand"]').classList.toggle("amg-bad", !!F.blocks.stand); q("[data-amg-where]").hidden = !F.show.settlement;
     get("upper").hidden = F.plain.upper != null; q("[data-amg-cellar]").hidden = !F.plain.canCellar;
     for (const k of ["upper", "cellar"]) { const s = q(`[data-amg-plain="${k}"]`); s.textContent = F.plain[k] ?? ""; s.hidden = !F.plain[k]; }
@@ -263,6 +267,8 @@ function wire(app, w, { fixed, sheet }) {
     app.setPosition();   /* its height follows its questions: kept on the screen */
   };
   el.addEventListener("change", ev => { const c = ev.target, n = c.name; if (!n || n === "words") return; w[n] = c.type === "checkbox" ? c.checked : n === "seed" ? seedOf(c.value) : n === "upper" ? (c.value === "" ? "" : Number(c.value)) : c.value; if (n === "seed") c.value = w.seed; if (!reading) said.textContent = ""; refresh(); });
+  /* the usual kind in place of an unusual one: the form changes as if it was picked, and the eye is taken to what changed */
+  q("[data-amg-instead]").addEventListener("click", () => { const to = F.offers.instead; if (!to) return; w.kind = to.kind; said.textContent = ""; refresh(); get("kind").focus(); });
   /* a number counts as it is typed, or a refused layout would stay refused until the field is left */
   get("seed").addEventListener("input", ev => { w.seed = seedOf(ev.target.value); refresh(); });
   words.addEventListener("input", () => { w.words = words.value; canAsk(); });
