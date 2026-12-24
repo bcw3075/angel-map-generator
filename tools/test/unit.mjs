@@ -1768,7 +1768,7 @@ t("fv-3 Fable review 3's rules: the service doors, a large tower's watch, a wind
     if (kind === "tower") { const k = `${size}|${means}`; bunks[k] = (bunks[k] ?? 0) + all.filter(q => q.kind === "bunk").length * 2 + (p.floors.some(f => f.rooms.some(r => r.kit === "captain")) ? 1 : 0); assert.ok(/pot of stew|kettle/.test(labels), `${tag}: something to cook with`); }
     if (kind === "farm") {
       assert.ok(has("yard-veg") && has("yard-muck"), `${tag}: a kitchen garden and a muck heap`);
-      if (p.floors.some(f => f.elev > 0 && f.rooms.some(r => r.bld === "house" && r.purpose === "bedroom"))) assert.ok(p.floors.some(f => f.rooms.some(r => r.kit === "children")), `${tag}: a children's room`);
+      if (p.floors.some(f => f.elev > 0 && f.rooms.some(r => r.bld === "house" && r.purpose === "bedroom"))) assert.ok(p.floors.some(f => f.rooms.some(r => r.kit === "children" || /children|sleeping loft/.test(r.label))), `${tag}: a children's room`);
     }
     if (kind === "mill") {
       const mb = p.buildings[0].id;

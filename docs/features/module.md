@@ -55,6 +55,7 @@ The dialog offers the five new kinds, a row **A mill's power** (water or wind, s
 - 0.11.1: the dialog tells the truth about floors: a castle and a keep "have their own floors", whatever was picked (said only when something was); a large keep is built as the small tower house for now, said in the form and again at the build; a small smithy with two upper floors (never found to fit, except now and then a grand one) is refused with "pick one upper floor, or a bigger size" instead of "another layout number".
 - 0.11.1: when a scene of this module is drawn (`canvasReady`), every user's page reads each region's `polygonTree` once. Foundry's own move of a token by a script (a teleport) fails with "testPoint" on a region nobody has looked at on that page.
 - `ready` also asks about half-made scenes (writer.md) and closes an old "Describe it" ask (describe.md).
+- The build dialog starts as a small family's house with its floors "by the household" (0.18.0): `upper` is `""` for that, a number when the GM picks one. For a kind that has no household, `""` counts as none, so no notice says floors were taken away. The last picks, the household too, are held on the page until it reloads.
 
 ## Checks
 - (md-1) {live} The module loads in PF2 Test with no console error on the bridge's page, Angel's and Test Player's; `api` is there; the setting shows in Configure Settings.
