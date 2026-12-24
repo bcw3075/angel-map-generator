@@ -800,7 +800,8 @@ export const PURPOSES = {
     ],
     groups: [
       { id: "meal-bin", kind: "bin", label: "the meal bin under the spouts", at: "wall", walls: ["n", "s"], w: 2, h: 1, z: 3, color: "#7a5a3a", want: { near: ["gear", 4] }, optional: true },
-      { id: "meal-sacks", kind: "sack", label: "filled sacks of flour", at: "wall", walls: ["n", "s"], w: 1.6, h: 0.8, z: 2, color: "#d8cfb8", want: { near: ["meal-bin", 1.5] } }
+      { id: "meal-sacks", kind: "sack", label: "filled sacks of flour", at: "wall", walls: ["n", "s"], w: 1.6, h: 0.8, z: 2, color: "#d8cfb8", want: { near: ["meal-bin", 1.5] }, optional: true },
+      { id: "meal-sacks", kind: "sack", label: "filled sacks of flour", at: "wall", w: 1.6, h: 0.8, z: 2, color: "#d8cfb8", want: { near: ["meal-bin", 1.5] }, unless: "meal-sacks" }
     ],
     storage: [
       { id: "sack-hoist", kind: "rack", label: "the sack hoist's chain and a scale", at: "wall", w: 1.4, h: 0.4, z: 6, color: "#5b4129", want: { window: "away" }, optional: true }
@@ -843,7 +844,12 @@ export const PURPOSES = {
       { id: "bin-sacks", kind: "sack", label: "sacks of grain waiting to be tipped", at: "corner", w: 1.0, h: 0.8, z: 2, color: "#b09a70" }
     ],
     fill: [
-      { kind: "sack", label: "sacks of grain", w: 1.0, h: 0.8, z: 2, color: "#b09a70" }
+      { kind: "sack", label: "sacks of grain", w: 1.0, h: 0.8, z: 2, color: "#b09a70" },
+      { kind: "sack", label: "a row of full grain sacks along the wall", w: 1.8, h: 0.8, z: 2, color: "#b09a70", at: "wall", once: true },
+      { kind: "sack", label: "a stack of empty sacks", w: 1.2, h: 0.7, z: 1.2, color: "#c8b48a", at: "wall", once: true },
+      { kind: "crate", label: "a sack barrow", w: 0.7, h: 1.1, z: 2, color: "#6b4a2b", at: "wall", once: true },
+      { kind: "bucket", label: "a wooden shovel and a bushel measure", w: 0.7, h: 0.6, z: 1.5, color: "#7a6a50", at: "wall", once: true },
+      { kind: "pegs", label: "a coil of hoist rope and a spare hook on pegs", w: 1.2, h: 0.2, z: 5, color: "#8a7450", at: "hung", once: true }
     ]
   },
   /* ---------- 0.8.0 (Fable review 1): rooms of one purpose furnished for what they are (`kit` on the room, brief.mjs and floors.mjs) ---------- */

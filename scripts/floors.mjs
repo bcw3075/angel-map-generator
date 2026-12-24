@@ -854,8 +854,13 @@ function millLine(shell, ground, floors, brief, flights, blocked) {
   const wind = brief.power === "wind", box = { x: g.x + 0.1, y: g.y + 0.1, w: 1.8, h: 1.8 };
   ground.pieces.push({ id: "gear", kind: "gear", label: wind ? "the great spur wheel on the upright shaft coming down from the sails" : "the pit wheel on the water wheel's axle, meshing with the great spur wheel on its upright shaft", ...box, z: 8, color: "#6e4a2c", keep: true });
   /* 0.19.0 (Fable review: the bin stood four squares off): the meal bin right beside the gear, under the stones' spout; upstairs the hopper over the stones */
-  const beside = (L, s) => { const off = [[0, -1], [0, 2]].find(([, dy]) => free(g.x, g.y + dy, 2, 1)); if (!L || !off) return; const up = off[1] < 0;
-    L.pieces.push({ ...s, x: g.x + (2 - s.w) / 2, y: r3(up ? g.y + 0.05 - s.h : g.y + 1.95), z: s.z, face: up ? "n" : "s", keep: true }); };
+  const beside = (L, s) => {
+    /* the bin's own square and the one before it, clear; above or below the gear, or in a windmill (no axle) on either side of it */
+    const ways = [["n", 0, -1, 2, 1, 0, -2], ["s", 0, 2, 2, 1, 0, 3], ...(wind ? [["w", -1, 0, 1, 2, -2, 0], ["e", 2, 0, 1, 2, 3, 0]] : [])];
+    const way = ways.find(([, x, y, w, h, fx, fy]) => free(g.x + x, g.y + y, w, h) && free(g.x + fx, g.y + fy, w, h)); if (!way) return;
+    const face = way[0], flat = face === "n" || face === "s", w = flat ? s.w : s.h, h = flat ? s.h : s.w;
+    L.pieces.push({ ...s, w, h, x: r3(face === "w" ? g.x + 0.05 - w : face === "e" ? g.x + 1.95 : g.x + 1 - w / 2), y: r3(face === "n" ? g.y + 0.05 - h : face === "s" ? g.y + 1.95 : g.y + 1 - h / 2), face, keep: true });
+  };
   beside(ground, { id: "meal-bin", kind: "bin", label: "the meal bin under the spout from the stones above", w: 1.8, h: 0.8, z: 3, color: "#7a5a3a" });
   const [u, t] = floors;
   if (u) u.pieces.push({ id: "hopper-1", kind: "hopper", label: "a square grain hopper standing over the stones, its feed shoe under it", x: r3(g.x + 0.15), y: r3(g.y + 0.15), w: 0.9, h: 0.9, z: 5, color: "#a07a4a", on: "stones-1", keep: true });
