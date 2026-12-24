@@ -6,7 +6,7 @@
    Node over hundreds of layout numbers. The same brief always gives the same place; the layout number only breaks near-ties.
    Rhea's rule above all (2026-12-06, 11:43 AM): realism. A room is there because that kind of building, for those people, has it. */
 import { furnish } from "./furnish.mjs";
-import { addFloors, openFloors, carryChimneys, FLOOR_NAMES } from "./floors.mjs";
+import { addFloors, openFloors, carryChimneys, boxOf, flight, FLOOR_NAMES } from "./floors.mjs";
 import { dressYard } from "./yard.mjs";
 import { wearSpurs } from "./paths.mjs";
 import { ruinPlace, RUIN } from "./ruin.mjs";
@@ -962,7 +962,11 @@ export function shellFromBrief(input) {
   else if (!home && (brief.upper || brief.cellar)) addFloors(shell, brief, { reserved: ops.reserved, rand: frand, upWord: B.upWord, upFrom: B.upFrom, upKit: B.upKit, master: B.master });
   /* 0.8.0 (Fable review 1): a ruin of a kind that always stands two storeys or more keeps the stump of its fallen staircase where the stairs
      went up (its upper floors fell in, so the stairs went with them) */
-  if (CONDITIONS[brief.condition].ruin && B.upper?.[0] > 0) {
+  /* 0.20.0 (first review: the one fallen stair lay in the great hall, none in the stair halls): a great house's lie where its own flights went up */
+  if (CONDITIONS[brief.condition].ruin && home?.great) {
+    for (const [i, q] of home.flights.filter(q => q.lower === "ground").entries()) { const st = boxOf(flight(q.o, Y0 + q.c, X0 + q.t0, q.dir));
+      shell.floors[0].pieces.push({ id: i ? `fallen-stair-${i + 1}` : "fallen-stair", kind: "rubble", label: "the stump of a collapsed staircase, its upper steps fallen into a heap of broken treads and stone", x: st.x, y: st.y, w: st.w, h: st.h, z: 2, color: "#7d776e", fallen: true, keep: true }); }
+  } else if (CONDITIONS[brief.condition].ruin && B.upper?.[0] > 0) {
     try {
       const ghost = JSON.parse(JSON.stringify(shell)), gb = { ...brief, upper: B.upper[0] }, gr = rng(hashOf(`${brief.kind}|${brief.size}|${brief.means}|${brief.seed}|floors`));
       if (B.open) openFloors(ghost, gb, B.open, { reserved: ops.reserved, rand: gr }); else addFloors(ghost, gb, { reserved: ops.reserved, rand: gr, upFrom: B.upFrom });
@@ -1057,6 +1061,8 @@ export function placeFromBrief(input, { land = null } = {}) {
   const place = site ? shellFromBrief(brief) : kindDef(brief.kind).solidWall ? ringTower(one) : one;
   place.lived = CONDITIONS[brief.condition].lived;
   if (!CONDITIONS[brief.condition].lived) leftAlone(place);
+  /* 0.20.0 (first review: tallow candles and a traveller's pack in an inn left for years) */
+  if (!place.lived && GREAT.has(place.site)) for (const f of place.floors) for (const p of f.pieces) if (p.kind === "pegs" && /^a tallow candle/.test(p.label)) p.label = "a rusted tin sconce on the wall, empty"; else if (/^a luggage rack with/.test(p.label)) p.label = "an empty luggage rack, thick with dust"; else if (/^a close stool/.test(p.label)) p.label = "an old close stool, its lid cracked";
   /* 0.5.1: the yard round it (an abandoned one's pieces broken and overgrown, its lanterns dark); 0.5.2: tied to a spot, it matches
      Survey Sheet's read of the land there (`land`, the place's own size, centred on it) */
   if (place.castle) dressCastle(place, land); else wearSpurs(site ? dressSite(place, land) : dressYard(place, land));
@@ -1207,7 +1213,8 @@ function floorProblems(f) {
     /* (a door into a closet reached only through this room, its box room since Fable review 7, is not a way through) */
     const inside = doors.filter(o => !o.spiral && roomsAt(o).length === 2 && roomsAt(o).includes(r)).filter(o => { const q = roomsAt(o).find(x => x !== r);
       return doors.filter(d => d !== o && roomsAt(d).includes(q)).length > 0; });
-    if (ROOMS[r.purpose]?.dead && inside.length > 1) bad.push(`${r.label} is walked through (${inside.length} inside doors); it should be a dead end.`);
+    /* (0.20.0: an inn's ale store takes its casks in from the covered walk and hands them out to the kitchen) */
+    if (ROOMS[r.purpose]?.dead && inside.length > 1 && !(r.kit === "alestore" && inside.some(o => roomsAt(o).some(q => q.purpose === "undergallery")))) bad.push(`${r.label} is walked through (${inside.length} inside doors); it should be a dead end.`);
   }
   /* 0.7.0: a ruin's doorways are empty gaps, so its back doorway is a gap */
   const ways = f.openings.filter(o => o.kind === "door" || (o.kind === "gap" && o.was === "door"));

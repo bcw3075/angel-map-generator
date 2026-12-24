@@ -1846,7 +1846,7 @@ t("fv-3 Fable review 3's rules: the service doors, a large tower's watch, a wind
     }
     if (kind === "manor") {
       const hall = g.rooms.find(r => r.purpose === "corridor"), din = g.rooms.find(r => r.purpose === "dining"), kit = g.rooms.find(r => r.purpose === "kitchen");
-      if (hall && din) assert.ok(g.openings.some(o => o.kind === "door" && roomAt(g, o).includes(din) && (roomAt(g, o).includes(hall) || roomAt(g, o).includes(kit))), `${tag}: the dining room opens off the service side`);
+      if (hall && din) assert.ok(g.openings.some(o => o.kind === "door" && roomAt(g, o).includes(din) && (g.rooms.some(r => r.purpose === "corridor" && roomAt(g, o).includes(r)) || roomAt(g, o).includes(kit))), `${tag}: the dining room opens off the service side`);
       if (size === "small") assert.ok(p.floors.some(f => f.rooms.some(r => r.kit === "servants")), `${tag}: a servants' room`);
     }
     if (kind === "temple" && g.rooms.some(r => r.purpose === "priestroom")) assert.ok(g.openings.some(o => /priest's own door out/.test(o.label ?? "")), `${tag}: the priest's own door`);
@@ -1941,7 +1941,9 @@ t("fv-6 Fable review 6's rules: a temple's privy clear of every window, every la
     const pv = g.pieces.find(q => q.id === "yard-privy"), well = g.pieces.find(q => q.id === "yard-well");
     if (kind === "temple" && pv) assert.ok(g.openings.filter(o => o.kind === "window").every(o => Math.hypot(pv.x + 0.6 - ctr(o)[0], pv.y + 0.6 - ctr(o)[1]) >= 3), `${tag}: the privy three squares from every window`);
     for (const f of p.floors.filter(f => f.elev > 0)) for (const r of f.rooms.filter(r => r.purpose === "corridor"))
-      assert.ok(f.openings.some(o => o.kind === "window" && (r.bld == null || o.bld === r.bld) && [o.a, o.b].every(([x, y]) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h)), `${tag}: ${f.id} ${r.label} has a window`);
+      { /* (0.20.0: or an open archway to a hallway that has one: an inn's landing has the guest range on one side and the common room's roof on the other) */
+        const on = (o, q) => (q.bld == null || o.bld === q.bld) && [o.a, o.b].every(([x, y]) => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h), lit = q => f.openings.some(o => o.kind === "window" && on(o, q));
+        assert.ok(lit(r) || f.rooms.some(q => q !== r && q.purpose === "corridor" && lit(q) && f.openings.some(o => o.arch && on(o, r) && on(o, q))), `${tag}: ${f.id} ${r.label} has a window`); }
     if (kind === "manor") {
       const kd = g.openings.find(o => o.kind === "door" && o.bld === p.buildings[0].id && /back door from the kitchen/.test(o.label ?? ""));
       if (kd && pv && well) { const dp = Math.hypot(pv.x + pv.w / 2 - ctr(kd)[0], pv.y + 0.6 - ctr(kd)[1]), dw = Math.hypot(well.x + 0.7 - ctr(kd)[0], well.y + 0.7 - ctr(kd)[1]); assert.ok(dp >= 4 && dw <= 10, `${tag}: the privy four squares or more from the kitchen door, the well within ten`); }
