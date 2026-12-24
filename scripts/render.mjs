@@ -867,7 +867,11 @@ export function drawTop(p, g, W, H, n, extra = {}) {
         for (let i = 0; i < 80; i++) { const a = r() * 7, q = Math.sqrt(r()) * 0.42, x = W * (0.5 + Math.cos(a) * q), y = H * (0.5 + Math.sin(a) * q), t = r() * 3; line(x, y, x + Math.cos(t) * n * 0.13, y + Math.sin(t) * n * 0.13, r() > 0.5 ? "#a58d55" : "#7d6838", n * 0.018); } break; }
     case "plough": { g.clearRect(0, 0, W, H); const alongX = W >= H; alongX ? (line(0, H / 2, W * 0.8, H / 2, col, n * 0.12), rect(W * 0.75, H * 0.25, W * 0.2, H * 0.5, "#4b4038"), line(0, H * 0.2, W * 0.3, H / 2, col, n * 0.08), line(0, H * 0.8, W * 0.3, H / 2, col, n * 0.08))
       : (line(W / 2, 0, W / 2, H * 0.8, col, n * 0.12), rect(W * 0.25, H * 0.75, W * 0.5, H * 0.2, "#4b4038"), line(W * 0.2, 0, W / 2, H * 0.3, col, n * 0.08), line(W * 0.8, 0, W / 2, H * 0.3, col, n * 0.08)); break; }
-    case "barrow": { g.clearRect(0, 0, W, H); const alongX = W >= H; rect(alongX ? W * 0.15 : W * 0.1, alongX ? H * 0.1 : H * 0.15, alongX ? W * 0.55 : W * 0.8, alongX ? H * 0.8 : H * 0.55, col); disc(alongX ? W * 0.85 : W / 2, alongX ? H / 2 : H * 0.85, Math.min(W, H) * 0.18, "#3a2a1a"); break; }
+    case "barrow": { /* (0.20.0, fifth review: a box and a dot): a tray narrowing to its wheel, two handles behind */
+      g.clearRect(0, 0, W, H); const alongX = W >= H, L = alongX ? W : H, A = alongX ? H : W, P = (u, v) => (alongX ? [u, v] : [v, u]), poly = (pts, c) => { g.fillStyle = c; g.beginPath(); pts.forEach(([u, v], i) => g[i ? "lineTo" : "moveTo"](...P(u, v))); g.closePath(); g.fill(); };
+      for (const v of [0.14, 0.86]) poly([[0, A * v - n * 0.035], [L * 0.8, A * (v < 0.5 ? 0.4 : 0.6) - n * 0.035], [L * 0.8, A * (v < 0.5 ? 0.4 : 0.6) + n * 0.035], [0, A * v + n * 0.035]], shade(col, 1.25));
+      poly([[L * 0.26, A * 0.04], [L * 0.74, A * 0.24], [L * 0.74, A * 0.76], [L * 0.26, A * 0.96]], shade(col, 1.35)); poly([[L * 0.32, A * 0.15], [L * 0.69, A * 0.31], [L * 0.69, A * 0.69], [L * 0.32, A * 0.85]], shade(col, 0.55));
+      poly([[L * 0.78, A * 0.42], [L, A * 0.42], [L, A * 0.58], [L * 0.78, A * 0.58]], "#2a1e14"); break; }
     case "bin": { border(shade(col, 0.6), n * 0.08); rect(n * 0.1, n * 0.1, W - n * 0.2, H - n * 0.2, "#c8a85a"); for (let i = 0; i < 40; i++) disc(n * 0.12 + r() * (W - n * 0.24), n * 0.12 + r() * (H - n * 0.24), n * 0.025, "#a8883a"); for (let i = 1; i < 3; i++) line(W * i / 3, 0, W * i / 3, H, shade(col, 0.6), n * 0.05); break; }
     /* castles part 2 (slice A): a spiral stair from above, wedge steps round a newel post rising clockwise (darker as they go down), its
        open side (p.face) the way on; a straw pallet; an iron ring in a cell's wall */
@@ -1582,7 +1586,7 @@ export function buildScene(place, floor, doc = globalThis.document) {
       if (p.glow && p.lit !== false && place.lived !== false) pt2(L / 2 - hm * 0.7, L / 2 + hm * 0.7, v1 - 0.4, v1 + 0.05, 4.67, 4.7, new T.MeshBasicMaterial({ color: new T.Color("#ff8a2a") }), { cast: false });
       continue;
     }
-    if (k.shape === "cauldron" && /copper/.test(gd.L)) {
+    if ((k.shape === "cauldron" || (p.kind === "hearth" && /brewing/.test(gd.L))) && /copper/.test(gd.L)) {   /* (0.20.0, fifth review: an inn's was drawn as an open fire) */
       /* 0.10.0 (an orange ring round a black disc came back as a well): a brewing copper is a wide copper pan set in a square block of brick, its
          bright rolled rim standing over it, full of brown wort with foam at its edge, a stoke hole with the fire in it low in the block's front */
       const { L, A, part } = partOf(p, scene), old = /split|verdigris/.test(gd.L), b = "#8a4f3a", brick = canvasMat(doc, (g, S, r) => { g.fillStyle = "#5d5046"; g.fillRect(0, 0, S, S); for (let y = 0, i = 0; y < S; y += 14, i++) for (let u = -(i % 2) * 14; u < S; u += 28) { g.fillStyle = shade(b, 0.8 + 0.45 * r()); g.fillRect(u + 1.5, y + 1.5, 25, 11); } }), R = Math.min(w, d) * 0.4;
@@ -1591,6 +1595,13 @@ export function buildScene(place, floor, doc = globalThis.document) {
           for (let i = 0; i < 90; i++) { const a = r() * 6.3, q = S * (0.5 - 0.09 * r() * r()); g.fillStyle = r() > 0.4 ? "#e6d6b0" : "#cdb98c"; g.beginPath(); g.arc(S / 2 + Math.cos(a) * q, S / 2 + Math.sin(a) * q, S * (0.012 + 0.022 * r()), 0, 7); g.fill(); } } });   /* (dark wort, the light on it, foam at the rim; wisps of steam were painted as an octopus) */
       for (const [rad, y1, m] of [[R, 3.5, cu], [R * 0.86, 3.52, mat(old ? "#40594d" : "#7d4524")], [R * 0.82, 3.54, ale]]) { const c = new T.Mesh(new T.CylinderGeometry(rad, rad, y1, 36), m); c.position.set(x, y1 / 2, z); c.castShadow = rad === R; c.receiveShadow = true; scene.add(c); }
       part(L / 2 - 0.75, L / 2 + 0.75, A - 0.55, A, 2.8, 2.84, mat("#14100d"), { cast: false }); if (!old && p.lit !== false && place.lived !== false) part(L / 2 - 0.5, L / 2 + 0.5, A - 0.32, A, 2.85, 2.87, new T.MeshBasicMaterial({ color: new T.Color("#ff8a2a") }), { cast: false });
+      continue;
+    }
+    if (/mash tun/.test(gd.L) && gd.state !== "wreck") {
+      /* 0.20.0 (fifth review: it read as a straw bale): a wide tub of staves, its rim standing over the wet mash, an oar across it */
+      const R = Math.min(w, d) * 0.47, old = place.lived === false, wood = mat("#6b4a2b"), { part, L, A } = partOf(p, scene);
+      for (const [rad, y1, m] of [[R, 3.5, wood], [R * 0.86, 3.52, mat("#3f2a18")], [R * 0.82, 3.54, mat(old ? "#3a3026" : "#b08d55")]]) { const c = new T.Mesh(new T.CylinderGeometry(rad, rad, y1, 32), m); c.position.set(x, y1 / 2, z); c.castShadow = rad === R; c.receiveShadow = true; scene.add(c); }
+      part(L / 2 - 0.14, L / 2 + 0.14, A * 0.1, A * 0.95, 3.6, 3.75, mat("#c39a62")); part(L / 2 - 0.42, L / 2 + 0.42, A * 0.1, A * 0.36, 3.6, 3.78, mat("#c39a62"));
       continue;
     }
     if (k.shape === "hay" && !/bale|sheaves/.test(gd.L)) {

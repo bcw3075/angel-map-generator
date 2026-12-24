@@ -124,6 +124,8 @@ function courtInn(brief, rand, pick) {
      far end of the hallway */
   p.flights.push({ id: "stair-yard", lower: "ground", upper: "upper", o: "v", c: g + 1, t0: 2, dir: -1 });
   fire(kitchen, "v", 0, kt, kt + 4); fire(dining, "h", D, 1, 4); fire(common, "v", -cw, c0 + Math.floor(ch / 2) - 2, c0 + Math.floor(ch / 2) + 2);
+  /* (fifth review: the cook worked by firelight): a window by the garden door, and one in the store */
+  if (!large) p.outs.push({ r: kitchen, o: "v", l: 0, t: c0 - 2, kind: "window" }, { r: ale, o: "v", l: 0, t: 6, kind: "window" });
   if (!large) out(kitchen, "v", 0, c0 - 1, "the garden door from the kitchen", { court: true });   /* (fourth review: no door reached the kitchen garden) */
   /* the front door toward the high end of a long room, clear of the row of posts in a gable end */
   out(common, "h", c1, gable ? pick([-cw + 1, -2]) : -cw + 2 + Math.floor(rand() * (cw - 7)), "the front door", { front: true });
@@ -167,7 +169,7 @@ function manorPlan(brief, rand, some) {
   const H = HALL[brief.size], d = H.across[brief.means] ?? H.across, hl = some(H.along[brief.means] ?? H.along), b = Math.floor((d - STAIR + 1) / 2), PASS = 2;
   /* how far each wing runs back past the stair hall and forward of it: unlike where the money grew by and by, alike in a grand house, whose front is
      mirrored about its middle */
-  const parlour = [6, 7, 8][big], study = grand ? [5, 6, 7][big] : [poor ? 0 : 5, poor ? 5 : 6, 6][big], kit = [6, 7, 7][big], fore = grand ? study : [poor ? 5 : 4, 6, 7][big], larder = [0, 3, 4][big], loft = big === 2;   /* (a medium manor's larder is a lean-to behind the kitchen) */
+  const parlour = [6, 7, 8][big], study = grand ? [5, 6, 7][big] : [poor ? 0 : 5, poor ? 5 : 6, 6][big], kit = [6, 7, 8][big], fore = grand ? study : [poor ? 5 : 4, 6, 7][big], larder = [0, 3, 4][big], loft = big === 2;   /* (a medium manor's larder is a lean-to behind the kitchen) */
   const E0 = hl + PASS, hall = room("greathall", 0, 0, hl, d, { kit: "manorhall", ...(grand && d > RANGE ? { span: 8 } : {}) }), pass = room("entrance", hl, 0, PASS, d, { label: "the screens passage", kit: "screens" });
   /* the high end: the parlour behind, over the garden; the stair hall; the study before */
   const par = room("parlour", -g, b - parlour, g, parlour, { zone: "private", kit: "manorparlour" }), hs = room("corridor", -g, b, g, STAIR, { label: "the family's stair hall" });
@@ -253,9 +255,11 @@ function longWindows(rooms, openings, avoid, reserved = []) {
   /* (fourth review: the great chamber looked only at the other wing): a big chamber lit from one side gets a window in another outside wall, near its middle */
   for (const r of rooms.filter(r => r.purpose === "bedroom" && r.w * r.h >= 36)) {
     const sides = [["h", r.y, r.x, r.w, -1], ["h", r.y + r.h, r.x, r.w, 0], ["v", r.x, r.y, r.h, -1], ["v", r.x + r.w, r.y, r.h, 0]].map(([o, l, t0, n, d]) => ({ o, l, d, ts: Array.from({ length: n }, (_, i) => t0 + i).sort((p, q) => Math.abs(p + 0.5 - t0 - n / 2) - Math.abs(q + 0.5 - t0 - n / 2)) }));
-    const at = (s, t) => out.some(w => w.a.join() === (s.o === "v" ? [s.l, t] : [t, s.l]).join() && w.b.join() === (s.o === "v" ? [s.l, t + 1] : [t + 1, s.l]).join()), lit = sides.filter(s => s.ts.some(t => at(s, t))); if (lit.length !== 1) continue;
+    const at = (s, t) => out.some(w => w.kind === "window" && w.a.join() === (s.o === "v" ? [s.l, t] : [t, s.l]).join() && w.b.join() === (s.o === "v" ? [s.l, t + 1] : [t + 1, s.l]).join()), lit = sides.filter(s => s.ts.some(t => at(s, t))); if (lit.length !== 1) continue;
     const spot = sides.filter(s => s !== lit[0]).flatMap(s => s.ts.map(t => ({ ...s, t, q: s.o === "v" ? [s.l + s.d, t] : [t, s.l + s.d], i: s.o === "v" ? [s.d ? s.l : s.l - 1, t] : [t, s.d ? s.l : s.l - 1] }))).find(s => !inAny(...s.q) && !avoid.has(s.q.join(",")) && !avoid.has(s.i.join(",")) && !shut(s));
-    if (spot) out.push({ kind: "window", a: spot.o === "v" ? [spot.l, spot.t] : [spot.t, spot.l], b: spot.o === "v" ? [spot.l, spot.t + 1] : [spot.t + 1, spot.l] }); }
+    /* (fifth review: ten sleepers by one small window): a common sleeping room with one outside wall gets its second window in that wall, about two squares off the first */
+    const first = lit[0].ts.find(t => at(lit[0], t)), again = spot || r.kit !== "sleepingroom" ? null : lit[0].ts.filter(t => Math.abs(t - first) >= 2).sort((p, q) => Math.abs(Math.abs(p - first) - 3) - Math.abs(Math.abs(q - first) - 3)).map(t => ({ ...lit[0], t })).find(s => { const q = s.o === "v" ? [s.l + s.d, s.t] : [s.t, s.l + s.d], i = s.o === "v" ? [s.d ? s.l : s.l - 1, s.t] : [s.t, s.d ? s.l : s.l - 1]; return !inAny(...q) && !avoid.has(q.join(",")) && !avoid.has(i.join(",")) && !shut(s); }), one = spot ?? again;
+    if (one) out.push({ kind: "window", a: one.o === "v" ? [one.l, one.t] : [one.t, one.l], b: one.o === "v" ? [one.l, one.t + 1] : [one.t + 1, one.l] }); }
   return out;
 }
 

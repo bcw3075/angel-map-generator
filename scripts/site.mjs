@@ -167,7 +167,7 @@ const FARMHOUSE = { humble: "humble farmhouse", comfortable: "comfortable farmho
 /** Where each building stands: the main building at the front (the bottom of the map, its front door to the approach), the barn beside it
     across the farmyard, the smaller ones behind. Returns { at: { id: { x, y } }, cols, rows } for boxes `B` ({ id: { w, h } }). The layout
     number mirrors it left to right. */
-function arrange(parts, B, rand, { top = EDGE, side: sideEdge = EDGE, backBySide = false, yardOn = null } = {}) {
+function arrange(parts, B, rand, { top = EDGE, side: sideEdge = EDGE, backBySide = false, backByYard = false, yardOn = null } = {}) {
   const main = parts[0].id, side = parts[1]?.id, back = parts.slice(2).map(p => p.id);
   const yardW = GAP + 2;   /* the farmyard between the house and the barn: room for a well and a cart */
   const frontH = Math.max(B[main].h, side ? B[side].h : 0);
@@ -181,7 +181,7 @@ function arrange(parts, B, rand, { top = EDGE, side: sideEdge = EDGE, backBySide
   at[main] = { x: sideEdge, y: y0 + frontH - B[main].h };
   if (side) at[side] = { x: sideEdge + B[main].w + yardW, y: y0 + frontH - B[side].h };
   /* behind: spread over the width, the first behind the house */
-  let x = sideEdge + bx0; for (const id of back) { at[id] = { x, y: top + backH - B[id].h }; x += B[id].w + GAP; }
+  let x = sideEdge + (backByYard && side ? B[main].w + 1 : bx0); for (const id of back) { at[id] = { x, y: top + backH - B[id].h }; x += B[id].w + GAP; }
   const cols = W + sideEdge + EDGE, rows = y0 + frontH + EDGE;
   /* (0.20.0: `yardOn`, the side of the main building its yard is on, "e" or "w", from its own plan; the layout number's coin where it has none) */
   const coin = rand() < 0.5; if (yardOn ? yardOn === "w" : coin) for (const id of Object.keys(at)) at[id].x = cols - at[id].x - B[id].w;
@@ -228,7 +228,7 @@ export function siteShell(brief, { buildOne, words, ruin = false }) {
   }
   const boxes = Object.fromEntries(parts.map(p => [p.id, boxOf2(built[p.id].floors.find(f => f.id === "ground"))]));
   const water = brief.kind === "mill" && brief.power !== "wind";
-  const { at, cols, rows } = arrange(parts, Object.fromEntries(Object.entries(boxes).map(([k, b]) => [k, { w: b.w, h: b.h }])), rand, { top: brief.kind === "manor" ? EDGE + 6 : brief.kind === "inn" && brief.size === "small" ? EDGE + 5 : EDGE, yardOn: built[parts[0].id].yardOn, backBySide: brief.kind === "manor", side: water ? EDGE + 1 + SPILL_W : brief.kind === "inn" ? EDGE + 2 : EDGE });   /* Fable review 6: an inn's kitchen yard on its outer side (the well was round the corner) */
+  const { at, cols, rows } = arrange(parts, Object.fromEntries(Object.entries(boxes).map(([k, b]) => [k, { w: b.w, h: b.h }])), rand, { top: brief.kind === "manor" ? EDGE + 6 : brief.kind === "inn" && brief.size === "small" ? EDGE + 5 : EDGE, yardOn: built[parts[0].id].yardOn, backBySide: brief.kind === "manor", backByYard: brief.kind === "inn", side: water ? EDGE + 1 + SPILL_W : brief.kind === "inn" ? EDGE + 2 : EDGE });   /* Fable review 6: an inn's kitchen yard on its outer side (the well was round the corner) */
   /* 2. set each down and join the floors level by level */
   const levels = {}, stairs = [], buildings = [], missed = [], skipped = [];
   for (const [i, part] of parts.entries()) {
@@ -351,6 +351,7 @@ export function sitePaths(place) {
   const F = yardFence(place), shutBy = new Set((F?.lines ?? []).slice(0, 2).flatMap(([o, l, t0, t1]) => Array.from({ length: t1 - t0 }, (_, i) => (o === "h" ? k(t0 + i, l) : k(Math.floor(l), t0 + i)))));
   for (const d of doors) {
     if (d.o.court) continue;   /* 0.20.0: into an inn's closed back court */
+    const wide = place.site === "inn" && d.o.pair && (/cart gate/.test(d.o.label ?? "") || (d.o.bld === "stable" && !F?.gate));   /* (fifth review: a cart's way one square wide) */
     if (d.o.pair) { if (seenPair.has(d.o.pair)) { path.add(k(...d.sq)); continue; } seenPair.add(d.o.pair); }
     /* 0.15.0 (plan S-12): the fewest turns among the shortest (it was breadth first, which ran a path under the chimney beside it) */
     const clear = (x, y) => x >= 0 && y >= 0 && x < cols && y < rows && !inBld(x, y) && !nearBld(x, y, d.o.bld) && !inRace(x, y) && !underSails(x, y) && !underStack(x, y) && !shutBy.has(k(x, y));
@@ -360,6 +361,8 @@ export function sitePaths(place) {
     const street = place.site === "inn" && d.side === "s" && (d.o.front || /cart gate|walkers/.test(d.o.label ?? ""));
     const way = (great && !street && path.size && walk({ from: [d.sq], clear, done: (x, y) => path.has(k(x, y)) })) || walk({ from: [d.sq], clear, done: (x, y) => y === rows - 1 || path.has(k(x, y)) });
     for (const [x, y] of way ?? []) path.add(k(x, y));
+    if (wide) { const mate = doors.find(q => q !== d && q.o.pair === d.o.pair), dx = mate ? mate.sq[0] - d.sq[0] : 0, dy = mate ? mate.sq[1] - d.sq[1] : 0;
+      for (const [x, y] of way ?? []) for (const q of [[x + dx, y + dy], [x, y + 1], [x, y - 1]].slice(0, y === d.sq[1] || x === d.sq[0] ? 1 : 2)) if (clear(...q)) path.add(k(...q)); }
     /* a manor's drive is wide enough for a coach */
     if (place.site === "manor" && d.o.front && d.o.bld === m0) { const side = d.sq[0] + 0.5 < cols / 2 ? 1 : -1; for (const [x, y] of way ?? []) { const q = [side, -side].map(s => [x + s, y]).find(([a, b]) => clear(a, b)); if (q) path.add(k(...q)); } }
     if (place.site === "manor" && d.o.front && d.o.bld === m0) drive = new Set(path);
@@ -481,7 +484,9 @@ function wellAndPrivy(place, g, kept, boxes) {
   const key = sp => (millSide(sp) ? 100 : 0) + (manor ? 2 * band(sp) : (yd ? Math.hypot(sp.x + pw / 2 - yd.sq[0] - 0.5, sp.y + 0.6 - yd.sq[1] - 0.5) / 3 : Math.hypot(sp.x + pw / 2 - bx, sp.y + 0.6 - by) > 12 ? 2 : 0)) + offFence(sp) + (roomy(sp) ? 0 : 1) + (touching(sp) ? 1.5 : 0) + foul(sp);
   /* 0.20.0 (fourth review: the muck heap before the privy's door, and the privy before the larder's window) */
   const heaps = place.site === "inn" || place.site === "manor" ? g.pieces.filter(q => q.kind === "muck") : [], stores = heaps.length ? g.openings.filter(o => o.kind === "window" && g.rooms.some(r => (r.purpose === "store" || r.purpose === "kitchen") && [0, 1].every(i => o.a[i] >= (i ? r.y : r.x) - 0.01 && o.a[i] <= (i ? r.y + r.h : r.x + r.w) + 0.01))).map(o => [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2]) : [];
-  const foul = sp => (heaps.some(q => overlap({ x: sp.x, y: sp.y, w: pw, h: 3.2 }, q, 0.3)) ? 30 : 0) + (stores.some(([x, y]) => Math.hypot(sp.x + pw / 2 - x, sp.y + 0.6 - y) < 5) ? 12 : 0);
+  /* (fifth review: two squares from the larder's wall): a manor's stands four squares or more off any room food is in */
+  const food = place.site === "manor" ? g.rooms.filter(r => r.bld === place.buildings[0].id && (r.purpose === "kitchen" || /pantry|larder/.test(r.label ?? ""))) : [];
+  const foul = sp => (food.some(r => overlap({ x: sp.x, y: sp.y, w: pw, h: 1.2 }, r, 4)) ? 12 : 0) + (heaps.some(q => overlap({ x: sp.x, y: sp.y, w: pw, h: 3.2 }, q, 0.3)) ? 30 : 0) + (stores.some(([x, y]) => Math.hypot(sp.x + pw / 2 - x, sp.y + 0.6 - y) < 5) ? 12 : 0);
   const touching = sp => g.pieces.some(q => (/^yard-hedge-|woodpile|stump/.test(q.id ?? "") || q.kind === "woodpile") && overlap({ x: sp.x, y: sp.y, w: pw, h: 1.2 }, q, 0.5));
   const privySpots = () =>
     [...byFence, ...byYard, ...near.filter(sp => sp.d >= 2.5).sort((p, q) => p.d - q.d), ...grid(1.2, 1.2, corner, m.y - 1.5, 3), ...grid(1.2, 1.2, corner, m.y + 1.5, 4), ...grid(1.2, 1.2, cols - 2, 2, 3), ...grid(1.2, 1.2, 2, 2, 3),
@@ -550,7 +555,8 @@ function innYard(place, g, kept, boxes) {
     /* (first review: nine to sixteen squares from the door) */
     [...(fdoor ? [...grid(2.6, 0.2, fdoor.sq[0] - 2.6, front, 1.5), ...grid(2.6, 0.2, fdoor.sq[0] + 4, front, 1.5)] : []), ...grid(2.6, 0.2, inn.x + inn.w * 0.25, front, 2), ...grid(2.6, 0.2, inn.x + inn.w * 0.75, front, 2)]);
   put({ id: "yard-inn-trough", kind: "trough", label: worn("a stone water trough for horses", "a dry, cracked stone trough"), w: 1.6, h: 0.7, z: 2, color: "#6f6a62", face: "s" },
-    [...grid(1.6, 0.7, inn.x + inn.w * 0.25, front + 1.2, 2), ...grid(1.6, 0.7, inn.x + inn.w * 0.75, front + 1.2, 2)]);
+    /* (fifth review: under the dining room's window, six squares from the rail): beside the rail, no window behind it */
+    [...(g.pieces.some(q => q.id === "yard-rail") ? (r => [...grid(1.6, 0.7, r.x + 4.2, front + 0.3, 1.2), ...grid(1.6, 0.7, r.x - 1.6, front + 0.3, 1.2), ...grid(1.6, 0.7, r.x + 1.3, front + 1.3, 1)])(g.pieces.find(q => q.id === "yard-rail")).filter(q => !g.openings.some(o => o.kind === "window" && o.a[1] === inn.y + inn.h && o.b[1] === inn.y + inn.h && Math.abs((o.a[0] + o.b[0]) / 2 - q.x - 0.8) < 1.4)) : []), ...grid(1.6, 0.7, inn.x + inn.w * 0.25, front + 1.2, 2), ...grid(1.6, 0.7, inn.x + inn.w * 0.75, front + 1.2, 2)]);
   if (st) put({ id: "yard-stable-trough", kind: "trough", label: worn("a long water trough by the stable", "a dry, cracked trough by the stable"), w: 0.8, h: 1.8, z: 2, color: "#6f6a62" },
     /* Fable review 7: on the stable's side toward the inn and its well (it stood on the far side, forty squares from water) */
     /* (third review: at a small inn with no yard it stood along a wall with no door): by the corner nearest the stable's doors */
@@ -609,7 +615,7 @@ function manorYard(place, g, kept, boxes) {
      the beds to the bench, a hedge down both sides and across the end with a gap in one side, the garden wider for a bigger house and plainer for a poorer one */
   const { size, means } = place.brief, poor = means === "humble", axis = gd ? gd.sq[0] : Math.floor(m.x + m.w / 2), gx = axis + 0.5, half = Math.min({ small: 4, medium: 5, large: 6 }[size], axis - 1, cols - 2 - axis), back = Math.max(1, Math.round(top - 6));
   if (gd?.side === "n") place.yard.paths.push(...runsOf(Array.from({ length: Math.max(0, Math.round(top - 1) - (back + 2)) }, (_, i) => `${gd.sq[0]},${back + 2 + i}`).filter(q => !place.yard.paths.some(p => overlap({ x: +q.split(",")[0], y: +q.split(",")[1], w: 1, h: 1 }, p, -0.05)))));
-  const bed = poor ? worn("a garden bed of kitchen herbs and beans", "an overgrown, weed-choked garden bed") : worn("a neat garden bed of herbs and flowers edged with box", "an overgrown, weed-choked garden bed");
+  const bed = poor ? worn("a plain garden bed of herbs and a few flowers", "an overgrown, weed-choked garden bed") : worn("a neat garden bed of herbs and flowers edged with box", "an overgrown, weed-choked garden bed");
   put({ id: "yard-garden-bench", kind: "seat", label: poor ? worn("a plain garden bench", "an old, rotted garden bench") : worn("a stone garden bench", "an old, cracked stone bench gone green with moss"), w: 1.6, h: 0.5, z: 1.5, color: poor ? "#7a5636" : "#8a847a" }, grid(1.6, 0.5, gx, back + 1.4, 1));
   const wide = half - 1.4;
   for (const [i, d] of [[1, -1], [2, 1]]) put({ id: `yard-garden-${i}`, kind: "garden", label: bed, w: r3(Math.min(wide, 4)), h: 2, z: 0.4, color: "#5e4630" }, grid(Math.min(wide, 4), 2, gx + d * (0.7 + Math.min(wide, 4) / 2), back + 3.4, 1.5));
@@ -618,7 +624,7 @@ function manorYard(place, g, kept, boxes) {
   barrier(place, g, boxes, [["h", back, L, Rr], ["v", L, back + 1, y1 - 1], ["v", Rr - 0.4, back + 1, y1 - 1]],   /* (both sides stop a square short of the house: a way through at each) */
     poor ? { id: "yard-hedge", kind: "fence", label: worn("a low wattle fence round the garden", "a low wattle fence round the garden, fallen and rotting"), thick: 0.3, join: 0.72, z: 2.5, color: "#7a6242", broken: !kept } : { id: "yard-hedge", kind: "fence", label: worn("a low clipped box hedge round the garden", "a wild, overgrown hedge round the garden"), thick: 0.4, join: 0.62, z: 2.5, color: "#3f5a2c", broken: !kept });
   /* (second review: a rich house had flowers and no vegetables): the kitchen's own bed by the kitchen's door */
-  const kdoor = !poor && outsideDoors(place).find(d => d.o.bld === place.buildings[0].id && /back door from the kitchen/.test(d.o.label ?? ""));
+  const kdoor = outsideDoors(place).find(d => d.o.bld === place.buildings[0].id && /back door from the kitchen/.test(d.o.label ?? ""));
   /* and a forecourt before the front door: the path widened to a gravel sweep where a coach draws up */
   const fd = outsideDoors(place).find(d => d.o.bld === place.buildings[0].id && d.o.front);
   /* (first review: two squares by two, too small to turn in: the whole ground between the wings, up to six by four) */
@@ -633,7 +639,9 @@ function manorYard(place, g, kept, boxes) {
     put({ id: "yard-coach-trough", kind: "trough", label: worn("a long water trough by the coach house", "a dry, cracked trough by the coach house"), w: 0.8, h: 1.8, z: 2, color: "#6f6a62" },
       /* (second review: both stood at walls with no door): at the corner by its doors */
       [...grid(0.8, 1.8, ix, ch.y + ch.h - 1.2, 1.5), ...grid(0.8, 1.8, sx, ch.y + ch.h - 1.2, 1.5), ...grid(0.8, 1.8, ix, ch.y + ch.h - 2), ...grid(0.8, 1.8, sx, ch.y + ch.h - 2)]);
-    put({ id: "yard-coach-muck", kind: "muck", label: worn("a muck heap beside the coach house", "an old, grassed-over muck heap beside the coach house"), w: 1.6, h: 1.4, z: 1.5, color: "#5a4632" },
+    const muck = { id: "yard-coach-muck", kind: "muck", label: worn("a muck heap beside the coach house", "an old, grassed-over muck heap beside the coach house"), z: 1.5, color: "#5a4632" }, side = outer < 0 ? ch.x - 1.3 : ch.x + ch.w + 1.3;
+    /* (fifth review: twenty squares by barrow from the only doors, and four from the well): on the outer side, by the corner nearest the doors */
+    if (!put({ ...muck, w: 1.3, h: 1.8 }, [1.5, 2, 2.5, 3, 3.5, 4, 5, 6].map(d => ({ x: side - 0.65, y: ch.y + ch.h - d - 0.9 })))) put({ ...muck, w: 1.6, h: 1.4 },
       /* (third review: behind the coach house's blind wall, every barrow round the whole house) */
       /* (fourth review: between the coach house and the dining room's window): at the back corner by the yard, clear of the house */
       [...grid(1.6, 1.4, outer < 0 ? ch.x + ch.w - 1 : ch.x + 1, ch.y - 1.5, 1.5), ...grid(1.6, 1.4, sx, ch.y + ch.h - 1.5, 3), ...grid(1.6, 1.4, ix - 0.3 * outer, ch.y + ch.h - 4.5, 2), ...grid(1.6, 1.4, ch.x + ch.w / 2, ch.y - 1.4), ...grid(1.6, 1.4, sx, ch.y + 1.5)]);

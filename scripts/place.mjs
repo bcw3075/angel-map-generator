@@ -580,6 +580,7 @@ const TIGHT_WORDS = [
   ["a carrier's big four-wheeled wagon", "a carrier's wagon"], ["a stack of a carrier's crates", "a stack of crates"], ["a hand pump on a small stone well-head", "a hand pump on a stone foot"], ["a small iron brazier of glowing coals", "a small iron brazier"],
   ["wall pegs with cloaks and a ring of keys", "wall pegs with cloaks and keys"], ["a crate of clay jugs and tankards", "a crate of tankards"], ["a stout oak post", "an oak post"],
   [" (the lighter treads in the render are the higher ones)", ""], [", seen straight from above with no perspective and no tilt", ", seen straight from above, no tilt"],
+  ["tall shelves of bread, cheeses and crocks", "tall shelves of food"], ["a shelf of bread, cheeses and crocks", "a shelf of food"], ["sacks of dried peas and beans", "sacks of beans"], [" Straight things stay straight.", ""],
 ];
 function tightly(text) {
   let t = text.replace(/(\d+)%, (\d+)%/g, "$1,$2").replace("written (across, down)", "written (across,down)")
