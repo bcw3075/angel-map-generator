@@ -342,6 +342,7 @@ export function sitePaths(place) {
   /* the main building's front door first, so the others join its path */
   const m0 = place.buildings[0].id, rank = d => (d.o.bld === m0 ? 1 : 0) + (d.o.front && d.o.bld === m0 ? 2 : 0);
   const doors = outsideDoors(place).sort((a, b) => rank(b) - rank(a));   /* the farmhouse's front door first, then its others (review 0.8.0 R-8) */
+  let drive = null;
   const seenPair = new Set(), great = place.site === "inn" || place.site === "manor";
   /* 0.20.0: the wheel ruts from an inn's cart way in to the yard, as far as the kitchen's door; the yard's own paths join them */
   const cw = place.site === "inn" && place.floors.find(f => f.id === "ground").rooms.find(r => r.purpose === "cartway"), kd = cw && doors.find(d => d.o.bld === m0 && /back door from the kitchen/.test(d.o.label ?? ""));
@@ -358,7 +359,11 @@ export function sitePaths(place) {
     const way = (great && path.size && walk({ from: [d.sq], clear, done: (x, y) => path.has(k(x, y)) })) || walk({ from: [d.sq], clear, done: (x, y) => y === rows - 1 || path.has(k(x, y)) });
     for (const [x, y] of way ?? []) path.add(k(x, y));
     /* a manor's drive is wide enough for a coach */
-    if (place.site === "manor" && (d.o.front && d.o.bld === m0 || d.o.bld === "coachhouse")) { const side = d.sq[0] + 0.5 < cols / 2 ? 1 : -1; for (const [x, y] of way ?? []) { const q = [side, -side].map(s => [x + s, y]).find(([a, b]) => clear(a, b)); if (q) path.add(k(...q)); } }
+    if (place.site === "manor" && d.o.front && d.o.bld === m0) { const side = d.sq[0] + 0.5 < cols / 2 ? 1 : -1; for (const [x, y] of way ?? []) { const q = [side, -side].map(s => [x + s, y]).find(([a, b]) => clear(a, b)); if (q) path.add(k(...q)); } }
+    if (place.site === "manor" && d.o.front && d.o.bld === m0) drive = new Set(path);
+    /* (second review: a coach's way one square wide): the coach house's own way, two wide as far as the drive */
+    if (drive && d.o.bld === "coachhouse") { const on = way && walk({ from: [d.sq], clear, done: (x, y) => drive.has(k(x, y)) }) || [];
+      for (const [i, [x, y]] of on.entries()) { path.add(k(x, y)); const [px, py] = on[i + 1] ?? on[i - 1] ?? [x + 1, y], q = (px === x ? [[x + 1, y], [x - 1, y]] : [[x, y + 1], [x, y - 1]]).find(([a, b]) => clear(a, b) && b < rows); if (q) path.add(k(...q)); } }
   }
   /* 0.19.0 (Fable review: a footbridge that joined no path): the lane goes over the race by it, from the nearest path to the map's edge beyond */
   if (R) { const y = rows - 2, west = R.x < cols / 2, on = [...path].map(q => q.split(",").map(Number)).filter(q => q[1] === y).map(q => q[0]).sort((a, b) => (west ? a - b : b - a))[0];
