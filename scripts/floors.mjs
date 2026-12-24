@@ -863,12 +863,13 @@ function millLine(shell, ground, floors, brief, flights, blocked) {
   };
   beside(ground, { id: "meal-bin", kind: "bin", label: "the meal bin under the spout from the stones above", w: 1.8, h: 0.8, z: 3, color: "#7a5a3a" });
   const [u, t] = floors;
-  if (u) u.pieces.push({ id: "hopper-1", kind: "hopper", label: "a square grain hopper standing over the stones, its feed shoe under it", x: r3(g.x + 0.15), y: r3(g.y + 0.15), w: 0.9, h: 0.9, z: 5, color: "#a07a4a", on: "stones-1", keep: true });
+  if (u) u.pieces.push({ id: "hopper-1", kind: "hopper", label: "a square grain hopper standing over the stones, its feed shoe under it", x: r3(g.x + 0.55), y: r3(g.y + 0.55), w: 0.9, h: 0.9, z: 5, color: "#a07a4a", on: "stones-1", keep: true });
   if (u) u.pieces.push({ id: "stones-1", kind: "millstones", label: "a pair of millstones in their wooden casing, the upright shaft rising beside them", ...box, z: 3, color: "#8a847a", keep: true });
   if (t) t.pieces.push({ id: "shaft", kind: "shaft", label: wind ? "the great upright shaft rising to the sails' cap" : "the upright shaft and the crown wheel that drives the sack hoist", x: g.x + 0.6, y: g.y + 0.6, w: 0.8, h: 0.8, z: 10, color: "#6e4a2c", keep: true });
   /* the sack traps: a square by the front wall, clear on every floor */
   const fy = room.y + room.h - 1, tx = [...Array(room.w - 2)].map((_, i) => room.x + 1 + i).filter(x => !busy.has(k2(x, fy)) && (fy - g.y >= 3 || Math.abs(x - g.x) > 2)).sort((a, b) => Math.abs(a - cx) - Math.abs(b - cx))[0];
   if (tx == null) return;
+  ground.pieces.push({ id: "sack-landing", kind: "rug", label: "a mat of old sacking under the hoist chain that comes down from the trap above", x: tx + 0.1, y: fy + 0.1, w: 0.8, h: 0.8, z: 0.05, color: "#a08a60", keep: true });
   for (const [i, L] of floors.entries()) L.pieces.push({ id: `sack-trap-${i + 1}`, kind: "trapdoor", label: "the sack trap: two wooden flaps in the floor, open, the hoist chain hanging through", x: tx + 0.1, y: fy + 0.1, w: 0.8, h: 0.8, z: 0.1, color: "#5a3c22", keep: true });
 }
 

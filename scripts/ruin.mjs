@@ -138,6 +138,9 @@ const STONE = new Set(["altar", "font", "statue", "urn", "millstones", "sarcopha
 const ruined = p => { const L = p.label ?? ""; return p.kind === "coal" || p.kind === "basket" ? "the broken, rain-washed remains of" : (STONE.has(p.kind) && !/armour/.test(L)) || /stone cistern|slate shelves|^an? stone bench/.test(L) ? "the broken, weathered remains of"
   : IRON.has(p.kind) || (p.kind === "stump" && /anvil|swage/.test(L)) ? "the broken, rusted remains of" : "the rotted, broken wreck of"; };
 
+/* 0.19.0 (Fable review: nothing in a ruined tavern said tavern): the bar and its casks, or a shop's counter, are too heavy to vanish */
+const SIGN = new Set(["bar", "casks", "counter"]);
+
 /** What is left of the furniture: masonry and stairs stay, cloth and candles rot away, a share of the rest survives as wrecks. */
 function wreck(f, R, rand) {
   const keep = new Set(), out = [];
@@ -149,7 +152,7 @@ function wreck(f, R, rand) {
     /* Fable review 9 (a ruined manor's yard lost its stone trough): a yard's trough outlasts the walls */
     if (p.kind === "trough" && /^yard-/.test(p.id ?? "")) { keep.add(p); continue; }
     if (ROTTED.has(p.kind) || p.on || p.part) continue;
-    if (rand() < R.keep || p.kind === "pillar" && /holding up the roof/.test(p.label)) keep.add(p);   /* 0.15.0: a hall's pillars are its strongest stone: they stand, broken off, in every ruin of it */
+    if (rand() < R.keep || (SIGN.has(p.kind) && /^(taproom|shop)-/.test(p.id ?? "")) || p.kind === "pillar" && /holding up the roof/.test(p.label)) keep.add(p);   /* 0.15.0: a hall's pillars are its strongest stone: they stand, broken off, in every ruin of it */
   }
   const WOODEN_YARD = new Set(["privy", "coop", "seat", "cart", "rail", "sty", "bench"]);
   for (const p of f.pieces) {

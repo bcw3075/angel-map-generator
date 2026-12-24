@@ -759,7 +759,7 @@ export function shellFromBrief(input) {
   for (const r of rooms.filter(q => (entry ? q.purpose === entry : q.zone === "public") && !parlour(q) && !q.reached)) {
     const n = r.double ? 2 : 1, cand = outer(r).sort((a, b) => (b.side === road) - (a.side === road) || (b.side === "s") - (a.side === "s") || (b.t1 - b.t0) - (a.t1 - a.t0));
     for (const s of cand) {
-      const t = spot(ops, s.o, s.l, s.t0, s.t1, n, r.double ? (endOn ? 0.2 : 0.5) : 0.3 + rand() * 0.4, "door", rand); if (t == null) continue;   /* (a gable end six wide: the leaves to one side, a window beside them) */
+      const t = spot(ops, s.o, s.l, s.t0, s.t1, n, r.double ? (endOn || (r.purpose === "shop" && s.t1 - s.t0 <= 6) ? 0.2 : 0.5) : 0.3 + rand() * 0.4, "door", rand); if (t == null) continue;   /* (a gable end six wide: the leaves to one side, a window beside them) */
       const home = r.purpose === "living" && rooms.some(q => q.purpose !== "living" && q.zone === "public");
       const label = r.double ? `the ${r.purpose === "shop" ? "shop" : r.purpose === "nave" ? "temple" : r.purpose === "millroom" ? "mill" : "smithy"}'s double front door` : home ? "the home's front door" : "the front door";
       ops.add(s.o, s.l, t, n, { kind: "door", front: true, label, ...(n > 1 ? { pair: `${r.id}-front` } : {}) });

@@ -793,13 +793,24 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       /* straw on the floor only: the plank sides, posts, manger and bucket are modelled (buildScene, builder detail slice 1) */
       rect(0, 0, W, H, "#c9ad6a"); for (let i = 0; i < 90; i++) { const x0 = r() * W, y0 = r() * H, a = r() * Math.PI; line(x0, y0, x0 + Math.cos(a) * n * 0.3, y0 + Math.sin(a) * n * 0.3, r() > .5 ? "#dcc27c" : "#a8894a", n * 0.025); }
       break; }
+    case "grave": { /* (a plain grey slab was painted as a plank, a bedroll and a fire pit: a long low mound of turned earth going back to grass, its headstone standing at the head) */
+      g.clearRect(0, 0, W, H); const L = Math.max(W, H), B = Math.min(W, H), old = /sunken|tilted/.test(p.label ?? ""), xy = (a, b) => (W > H ? [b, a] : [a, b]);
+      for (let i = 0; i < 420; i++) { const t = r() * 6.283, q = Math.sqrt(1 - i / 420), a = B * (0.5 + Math.cos(t) * q * 0.4), b = L * (0.58 + Math.sin(t) * q * 0.37), lit = 0.72 + 0.4 * (1 - q) + 0.16 * r(); disc(...xy(a, b), n * (0.035 + 0.03 * r()), shade(old ? "#6d6a3e" : "#7a6242", lit)); }
+      for (let i = 0; i < (old ? 150 : 60); i++) { const t = r() * 6.283, q = Math.sqrt(r()), a = B * (0.5 + Math.cos(t) * q * 0.42), b = L * (0.58 + Math.sin(t) * q * 0.39); line(...xy(a, b), ...xy(a + (r() - 0.5) * n * 0.07, b - n * 0.09), r() > 0.5 ? "#6f8a3c" : "#557030", n * 0.022); }
+      const tilt = old ? (r() - 0.5) * 0.4 : 0, c = Math.cos(tilt), d = Math.sin(tilt), box = (a, b, w, h, C) => { g.fillStyle = C; g.beginPath(); [[-w, -h], [w, -h], [w, h], [-w, h]].forEach(([x, y], i) => { const q = xy(B / 2 + a + x * c - y * d, L * 0.12 + b + x * d + y * c); i ? g.lineTo(...q) : g.moveTo(...q); }); g.closePath(); g.fill(); };
+      box(0, n * 0.05, B * 0.36, L * 0.075, "#3c3a34"); box(0, 0, B * 0.36, L * 0.06, "#a5a29a"); box(0, -L * 0.03, B * 0.34, L * 0.014, "#c6c3ba"); if (old) for (let i = 0; i < 7; i++) disc(...xy(B * (0.22 + 0.56 * r()), L * (0.09 + 0.06 * r())), n * 0.03, "#7f8a52");
+      break; }
     case "hay": case "bales": {
       /* bales in rows (straw-gold blocks with dark twine), or loose hay heaped */
-      if (k.shape === "bales" || /bale|sheaves/.test(p.label ?? "")) { /* (oblong blocks were painted as crates and a bed: tied sheaves side by side, pinched at the band, their ends spread) */
-        g.clearRect(0, 0, W, H); const U = long ? W : H, V = long ? H : W, m = Math.max(2, Math.round(U / (n * 0.42))), rows = Math.max(1, Math.round(V / (n * 0.95))), LL = V / rows, xy = (a, b) => (long ? [a, b] : [b, a]);
-        for (let j = 0; j < rows; j++) for (let i = 0; i < m; i++) { const u = (i + 0.5) * U / m, hw = U / m * 0.56, v0 = j * LL, tilt = (r() - 0.5) * n * 0.08; for (let s = 0; s < 80; s++) { const a = (r() - 0.5) * 2, end = 0.03 + 0.07 * r(), edge = 1 - 0.38 * Math.abs(a), c = shade(col, (0.62 + 0.75 * r()) * edge), P = [[u + a * hw - tilt, v0 + LL * end], [u + a * hw * 0.42, v0 + LL * 0.45], [u + a * hw * 0.42, v0 + LL * 0.52], [u + a * hw + tilt, v0 + LL * (1 - end)]].map(q => xy(Math.max(1, Math.min(U - 1, q[0])), q[1]));
-            g.strokeStyle = c; g.lineWidth = n * 0.03; g.beginPath(); g.moveTo(...P[0]); g.lineTo(...P[1]); g.lineTo(...P[2]); g.lineTo(...P[3]); g.stroke(); }
-          line(...xy(u - hw * 0.46, v0 + LL * 0.485), ...xy(u + hw * 0.46, v0 + LL * 0.485), "#5a3f1c", n * 0.06); }
+      if (k.shape === "bales" || /bale|sheaves/.test(p.label ?? "")) { /* (oblong blocks were painted as crates and a bed, a neat row of hourglasses as patterned cloth: tied sheaves thrown down on loose straw, each at its own slant, every other one the other way round, their ears spread wide and ragged) */
+        g.clearRect(0, 0, W, H); const U = long ? W : H, V = long ? H : W, m = Math.max(2, Math.round(U / (n * 0.36))), rows = Math.max(1, Math.round(V / (n * 0.95))), LL = V / rows, xy = (a, b) => (long ? [a, b] : [b, a]), stalk = (a, b, c, d, C, w) => line(...xy(a, b), ...xy(c, d), C, w);
+        for (let i = 0; i < 260 * U * V / (n * n); i++) { const u = U * (0.04 + 0.92 * r()), v = V * (0.06 + 0.88 * r()), t = r() * 6.283, L = n * 0.09; stalk(u - Math.cos(t) * L, v - Math.sin(t) * L, u + Math.cos(t) * L, v + Math.sin(t) * L, shade(col, 0.42 + 0.3 * r()), n * 0.025); }
+        for (let j = 0; j < rows; j++) for (const i of [...Array(m).keys()].sort((x, y) => (x * 7) % m - (y * 7) % m)) {
+          const cu = (i + 0.5) * U / m, cv = (j + 0.5) * LL, t = (r() - 0.5) * 0.55, up = (i + j) % 2 ? 1 : -1, half = LL * (0.4 + 0.06 * r()), wide = n * 0.25;
+          const at = (a, b) => { const q = b * up; return [Math.max(1, Math.min(U - 1, cu + a * Math.cos(t) - q * Math.sin(t))), Math.max(1, Math.min(V - 1, cv + a * Math.sin(t) + q * Math.cos(t)))]; };
+          for (let s = 0; s < 110; s++) { const a = (r() - 0.5) * 2, e = 1 - 0.45 * Math.abs(a), c = shade(col, (0.6 + 0.7 * r()) * e), butt = at(a * wide * 0.5, -half * (0.85 + 0.15 * r())), tie = at(a * wide * 0.36, -half * 0.25), ear = at(a * wide * (0.8 + 0.3 * r()), half * (0.72 + 0.33 * r()));
+            stalk(...butt, ...tie, c, n * 0.024); stalk(...tie, ...ear, c, n * 0.024); if (s % 3 === 0) stalk(...ear, ...at(a * wide * 1.02, half * 0.7), shade(col, 0.72), n * 0.045); }
+          stalk(...at(-wide * 0.4, -half * 0.25), ...at(wide * 0.4, -half * 0.25), "#5a3f1c", n * 0.05); }
         break; }
       rect(0, 0, W, H, shade(col, 0.5)); const bw = n * 0.7, bh = n * 0.4;   /* (0.10.0: smooth yellow blocks came back as planks: straw ends all over each bale, dark gaps between, stalks loose on top) */
       const stalk = (x0, y0, a, L, c) => line(x0, y0, x0 + Math.cos(a) * L, y0 + Math.sin(a) * L, c, n * 0.014);

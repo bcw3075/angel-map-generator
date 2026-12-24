@@ -16,15 +16,16 @@ import { DEEP, LONGEST, TOWNS, setDown } from "./ranges.mjs";
 export const WORK_DEEP = 6;
 /** How long a workshop or a shop floor is: [fewest, most] squares, by size. */
 export const WORK_LONG = { smithy: { small: [8, 9], medium: [10, 11], large: [12, 13] }, shop: { small: [8, 9], medium: [10, 11], large: [12, 14] } };
-/** How long a taproom is, for its tables; two more (12 at most) where the cellar steps go down from it. */
-export const TAP_LONG = { small: [10, 10], medium: [11, 11], large: [12, 12] };
+/** How long a taproom is, for its tables; two more (13 at most) where the cellar steps go down from it. */
+export const TAP_LONG = { small: [10, 10], medium: [11, 11], large: [13, 13] };
 const WHO = { smithy: "smith", shop: "shopkeeper", tavern: "keeper" };
 
 export function tradePlan(brief, rand) {
   const up = brief.upper ?? 0, loft = !!brief.loft && !up, poor = brief.means === "humble", grand = brief.means === "grand", many = brief.household === "large", big = { small: 0, medium: 1, large: 2 }[brief.size], town = TOWNS.has(brief.settlement), who = WHO[brief.kind];
   const some = ([lo, hi]) => lo + Math.floor(rand() * (hi - lo + 1)), pick = list => list[Math.floor(rand() * list.length)];
   /* a GM who wants one floor sleeps the family on it, in chambers of their own behind; a ruin keeps its plan, its chambers fallen in */
-  const lone = !up && !loft && !["crumbling", "fallen"].includes(brief.condition), bay = up > 1 ? 5 : 4;
+  const lone = !up && !loft && !["crumbling", "fallen"].includes(brief.condition);
+  let bay = up > 1 ? 5 : 4;
   const rooms = [], ranges = [], doors = [], seen = {}, plain = poor ? { kit: "plainchamber" } : {};
   const room = (purpose, x, y, w, h, more = {}) => { seen[purpose] = (seen[purpose] ?? 0) + 1; const r = { purpose, nth: seen[purpose], x, y, w, h, ...more }; rooms.push(r); return r; };
   const range = (id, x, y, w, h, ridge, form, label) => ranges.push({ id, x, y, w, h, ...(form === "leanto" ? { high: ridge } : { ridge }), form, label });
@@ -32,17 +33,17 @@ export function tradePlan(brief, rand) {
   const chamber = (x, w, more, id = "wing") => { room("bedroom", x, -5, w, 5, more); range(id, x, -5, w, 5, "y", "gable", "the lower roof of the chamber behind"); };
   const children = { kit: many ? "children" : "fewchildren", label: "the children's chamber" }, best = { purpose: "bedroom", kit: poor ? "plainchamber" : "bestchamber", label: "the best chamber" };
   /* the servants of a house carried up two floors sleep at its top, and nobody who pays for a bed */
-  const garret = { b: { purpose: "bedroom", kit: "servants", label: "the servants' chamber" } };
+  const garret = { a: { purpose: "store", kit: "garret", label: "the garret store" }, b: { purpose: "bedroom", kit: "servants", label: "the servants' chamber" } };
 
   if (brief.kind === "tavern") {
-    const d = WORK_DEEP, tapLong = Math.min(12, some(TAP_LONG[brief.size]) + (brief.cellar ? 2 : 0)), side = rand(), turned = up && (town || side < 0.3) ? { mirror: rand() < 0.5 } : null, flip = turned ? false : rand() < 0.5;
+    const d = WORK_DEEP, tapLong = Math.min(13, some(TAP_LONG[brief.size]) + (brief.cellar ? 2 : 0)), side = rand(), turned = up && (town || side < 0.3) ? { mirror: rand() < 0.5 } : null, flip = turned ? false : rand() < 0.5;
     const keeper = { label: "the keeper's room", kit: poor ? "plainchamber" : "parlourbed" };
     let first, living, stack, f, f2 = null, box = null, L;
     if (up) {
       /* the kitchen between, its stair against the back wall; its fire and the taproom's back to back, the way through to the bar beside them */
-      const kitchen = (up > 1 ? 8 : 7) + (up < 2 && big < 2 && rand() < 0.5 ? 1 : 0), kb = Math.min(6, LONGEST - kitchen - tapLong);
+      const kitchen = 7, kb = Math.min(6, LONGEST - kitchen - tapLong);
       const tap = room("taproom", kb + kitchen, 0, tapLong, d); first = room("bedroom", 0, 0, kb, d, keeper); living = room("kitchen", kb, 0, kitchen, d, { kit: "homekitchen" }); L = kb + kitchen + tapLong;
-      stack = { x: kb + kitchen, y: up > 1 ? d - 2.05 : d - 1.6, a: living, b: tap };
+      stack = { x: kb + kitchen, y: up > 1 ? d - 2.05 : d - 1.6, a: living, b: tap }; bay = kitchen;   /* (upstairs a wall stands on the stack's line too: it rose through the middle of a chamber) */
       doors.push({ a: living, b: first, o: "v", l: kb, t: d - 2 }, { a: living, b: tap, o: "v", l: kb + kitchen, t: 1, serve: true });
       f = { o: "h", c: 0, t0: kb + 1, dir: -1 }; if (up > 1) f2 = { o: "h", c: d - 1, t0: kb + 1, dir: -1 };
       if (big) lean("store", kb + kitchen - 3, 5, { kit: "alestore", label: "the ale store" }, "the ale store");
@@ -77,7 +78,7 @@ export function tradePlan(brief, rand) {
   } else {
     /* the store belongs to the work, a door straight in: at the workshop's far end under its roof along a street, else a lean-to against its side */
     const shed = !big || (lone && many) ? 0 : lone ? 3 : 4;
-    kb = 6; const inLine = form === "line" || form === "gable", m = up > 1 ? 10 : up ? 8 + (big && !inLine ? 1 : 0) : 7 + (big ? 1 : 0) + (rand() < 0.4 ? 1 : 0), long = Math.min(some(WORK_LONG[brief.kind][brief.size]), inLine ? LONGEST - kb - m : 99, LONGEST - d - (lone ? 5 : 0) - (form === "street" ? shed : 0));
+    kb = 6; const inLine = form === "line" || form === "gable", m = up > 1 ? 10 + (rand() < 0.5 ? 1 : 0) : up ? 8 + (big && !inLine ? 1 : 0) : 7 + (big ? 1 : 0) + (rand() < 0.4 ? 1 : 0), long = Math.min(some(WORK_LONG[brief.kind][brief.size]), inLine ? LONGEST - kb - m : 99, LONGEST - d - (lone ? 5 : 0) - (form === "street" ? shed : 0));
     wk = inLine ? room(brief.kind, kb + m, d - WORK_DEEP, long, WORK_DEEP, work) : room(brief.kind, 0, d, WORK_DEEP, long, work);
     first = room("kitchen", 0, 0, kb, d, cook); living = room("living", kb, 0, m, d, main); L = kb + m;
     stack = { x: kb, y: up > 1 ? d - 2.05 : d - 1.6, a: first, b: living }; doors.push({ a: first, b: living, o: "v", l: kb, t: 1 });
@@ -103,6 +104,7 @@ export function tradePlan(brief, rand) {
   /* over a shop: the stock goes up the stair to a room beside it, the best chamber looks out on the street */
   if (inOne && up) over = { upper: { a: { ...children, purpose: "bedroom" }, b: { purpose: "store", kit: "stockroom", label: "the upper stockroom" }, c: best }, top: garret };
   else if (form === "line") over = { upper: { a: best, b: { ...children, purpose: "bedroom" } }, top: garret };
+  else if (big === 2 && !smith && !many && !poor) over = { upper: { a: best, b: { kit: "apprentices", label: "the apprentices' chamber" }, c: { ...children, purpose: "bedroom" } }, top: garret };   /* (a rich shopkeeper has the chamber with the fire) */
   else over = { upper: big === 2 ? { a: { purpose: "bedroom", kit: "apprentices", label: "the apprentices' chamber" } } : grand && !many ? { a: best } : {}, top: garret };
   const turned = form === "street" || form === "gable" ? { mirror: rand() < 0.5 } : null, coin = rand() < 0.5, flip = form === "street" ? true : form === "gable" ? false : coin;
   for (const r of ranges) if (r.high === "E") r.high = flip ? "w" : "e";

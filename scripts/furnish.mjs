@@ -146,7 +146,8 @@ export const PURPOSES = {
       { id: "display-2", kind: "table", label: "a display table of goods", at: "free", w: 1.6, h: 1.0, z: 2.5, color: "#8a5e38", want: { middle: true, far: ["display-1", 2] }, surface: "boots, belts and a few knives" }
     ],
     storage: [
-      { id: "shop-shelves-1", kind: "shelves", label: "tall shelves of goods behind the counter", at: "wall", group: "counter", w: 2.4, h: 0.5, z: 6.5, color: "#6a4a2e", want: { behind: "counter", window: "away" }, surface: "jars, bottles, rope and lamp oil" },
+      /* (0.19.0: the way through to the home takes the wall behind the counter: beside it) */
+      { id: "shop-shelves-1", kind: "shelves", label: "tall shelves of jars and bottles by the counter", at: "wall", group: "counter", w: 2.4, h: 0.5, z: 6.5, color: "#6a4a2e", want: { near: ["counter", 1.5], window: "away" }, surface: "jars, bottles, rope and lamp oil" },
       { id: "shop-shelves-2", kind: "shelves", label: "tall shelves of goods", at: "wall", w: 2.4, h: 0.5, z: 6.5, color: "#6a4a2e", want: { window: "away", far: ["counter", 1] }, surface: "baskets, candles and blankets" },
       { id: "shop-shelves-3", kind: "shelves", label: "tall shelves of crockery and tin ware", at: "wall", w: 2.2, h: 0.5, z: 6.5, color: "#6a4a2e", want: { window: "away", far: ["shop-shelves-2", 1] }, surface: "plates, jugs, mugs and pans", optional: true },
       { id: "shop-shelves-4", kind: "shelves", label: "tall shelves of bolts of cloth", at: "wall", w: 2, h: 0.5, z: 6.5, color: "#6a4a2e", want: { window: "away", far: ["shop-shelves-3", 1] }, surface: "bolts of wool, linen and sacking", minArea: 60, optional: true },
@@ -168,6 +169,7 @@ export const PURPOSES = {
       { kind: "rack", label: "a rack of brooms, rakes and buckets for sale", w: 1.2, h: 0.4, z: 5, color: "#5b4129", at: "wall" },
       { kind: "bench", label: "a bench for waiting customers", w: 1.4, h: 0.5, z: 2, color: C.wood, at: "wall", once: true },
       { kind: "shelves", label: "a low set of shelves of baskets and brushes", w: 1.6, h: 0.5, z: 3.5, color: "#6a4a2e", at: "wall", once: true },
+      { kind: "rack", label: "a stand of rolled matting and hides for sale", w: 1.4, h: 0.5, z: 4, color: "#7a5a3a", at: "wall", once: true },
       { kind: "chest", label: "an open chest of ribbons and buttons", w: 1.1, h: 0.6, z: 2, color: "#5e3e22", at: "wall", once: true },
       { kind: "pegs", label: "a row of pegs hung with harness, straps and hats for sale", w: 1.6, h: 0.2, z: 5, color: "#6b4a2b", at: "hung", once: true },
       { kind: "crate", label: "a coil of rope and a crate of lamp oil", w: 0.8, h: 0.8, z: 2, color: "#8a6a44" }
@@ -804,7 +806,7 @@ export const PURPOSES = {
       { id: "meal-sacks", kind: "sack", label: "filled sacks of flour", at: "wall", w: 1.6, h: 0.8, z: 2, color: "#d8cfb8", want: { near: ["meal-bin", 1.5] }, unless: "meal-sacks" }
     ],
     storage: [
-      { id: "sack-hoist", kind: "rack", label: "the sack hoist's chain and a scale", at: "wall", w: 1.4, h: 0.4, z: 6, color: "#5b4129", want: { window: "away" }, optional: true }
+      { id: "sack-hoist", kind: "rack", label: "a beam scale with its weights, and sack hooks on the wall", at: "wall", w: 1.4, h: 0.4, z: 6, color: "#5b4129", want: { window: "away" }, optional: true }
     ],
     fill: [
       { kind: "sack", label: "sacks of grain", w: 1.0, h: 0.8, z: 2, color: "#b09a70" },
@@ -819,7 +821,7 @@ export const PURPOSES = {
       { id: "hopper-1", kind: "hopper", label: "a grain hopper and its feed shoe", at: "free", w: 1, h: 1, z: 4, color: "#7a5a3a", want: { near: ["stones-1", 1.2] }, optional: true }
     ],
     storage: [
-      { id: "spare-stone", kind: "millstones", label: "a spare millstone leaning on the wall", at: "wall", w: 1.8, h: 0.5, z: 5, color: "#8a847a", optional: true },
+      { id: "spare-stone", kind: "millstones", label: "a spare millstone leaning on the wall", at: "wall", w: 1.8, h: 0.5, z: 5, color: "#8a847a", want: { window: "away" }, optional: true },
       { id: "stone-tools", kind: "rack", label: "a rack of mill bills and picks for dressing the stones", at: "wall", w: 1.4, h: 0.4, z: 5, color: "#5b4129", optional: true }
     ],
     fill: [
@@ -2074,12 +2076,13 @@ const TAP_TABLES = (() => {
   const four = surface => [{ label: "a polished table with four chairs", w: 1.5, h: 1, chairs: 4, surface, candle: /candle/.test(surface), means: ["grand"] }, { label: "a table with four stools", w: 1.5, h: 1, chairs: 4, seat: "stool", surface, candle: /candle/.test(surface) }];
   const two = surface => ({ label: "a small square table with a stool either side", w: 0.9, h: 0.9, chairs: 2, seat: "stool", surface, candle: /candle/.test(surface) });
   const wall = surface => ({ label: "a small table against the wall with a stool", at: "wall", w: 0.9, h: 0.7, chairs: 1, seat: "stool", surface, want: { window: "under" } });
+  const cask = { kind: "barrel", label: "an upturned cask for a table, a stool drawn up to it", w: 0.8, h: 0.8, z: 2.8, color: "#6b4a2b", chairs: 1, seat: "stool", surface: undefined };   /* (where no table goes: a narrow end of the room) */
   add("table-1", 0, null, [long("tankards, a jug of ale and a candle")]);
-  add("table-2", 0, "table-1", [...four("a game of dice and three mugs"), two("a game of dice and two mugs"), wall("a mug and a crust")]);
-  add("table-3", 0, "table-2", [...four("bowls of stew and a candle"), two("a jug, two mugs and a candle"), wall("a jug and a mug")]);
-  add("table-4", 60, "table-3", [two("two mugs and a heel of bread"), wall("a bowl and a spoon")]);
-  add("table-5", 64, "table-1", [long("mugs and a platter of bread and cheese"), two("two mugs and a hand of cards"), wall("a mug and a pipe")]);
-  add("table-6", 70, "table-4", [two("a jug and two mugs"), wall("a mug and a plate")]);
+  add("table-2", 0, "table-1", [...four("a game of dice and three mugs"), two("a game of dice and two mugs"), wall("a mug and a crust"), cask]);
+  add("table-3", 0, "table-2", [...four("bowls of stew and a candle"), two("a jug, two mugs and a candle"), wall("a jug and a mug"), cask]);
+  add("table-4", 60, "table-3", [two("two mugs and a heel of bread"), wall("a bowl and a spoon"), cask]);
+  add("table-5", 64, "table-1", [long("mugs and a platter of bread and cheese"), two("two mugs and a hand of cards"), wall("a mug and a pipe"), cask]);
+  add("table-6", 70, "table-4", [two("a jug and two mugs"), wall("a mug and a plate"), cask]);
   return out;
 })();
 /* a grown son and his wife over a tavern: the chamber's own things, the chest by a wall where the way through takes the bed's foot */
@@ -2092,11 +2095,11 @@ PURPOSES.taproom = {
     { id: "bar", kind: "bar", label: "the bar, a long wooden counter", at: "wall", group: "bar", unless: "bar", w: 2.6, h: 0.8, z: 3.5, color: "#6e4a2c", inset: 2, want: { far: ["hearth", 0.8], near: ["servedoor", 2.5] }, surface: "tankards, a jug and a wiped cloth" },
     { id: "bar-casks", kind: "casks", label: "casks of ale on a rack behind the bar, one tapped", at: "wall", group: "bar", w: 2.4, h: 0.7, z: 3.5, color: "#6b4a2b", want: { behind: "bar", only: true }, optional: true },
     /* (the cellar steps can take the wall behind it) */
-    { id: "bar-casks", kind: "casks", label: "casks of ale on a rack against the wall by the bar, one tapped", at: "wall", group: "bar", w: 2.4, h: 0.7, z: 3.5, color: "#6b4a2b", want: { near: ["bar", 1.6] }, unless: "bar-casks" },
+    { id: "bar-casks", kind: "casks", label: "casks of ale on a rack against the wall by the bar, one tapped", at: "wall", group: "bar", w: 2.4, h: 0.7, z: 3.5, color: "#6b4a2b", want: { near: ["bar", 1.6], window: "away" }, unless: "bar-casks" },
     ...TAP_TABLES
   ],
   storage: [
-    { id: "settle", kind: "bench", label: "a high-backed settle by the fire", at: "wall", w: 1.6, h: 0.6, z: 3, color: C.wood, want: { near: ["hearth", 2.5] } },
+    { id: "settle", kind: "bench", label: "a high-backed settle", at: "wall", w: 1.6, h: 0.6, z: 3, color: C.wood, want: { near: ["hearth", 2.5] } },
     { id: "tap-pegs", kind: "pegs", label: "wall pegs with cloaks and hats", at: "hung", w: 1.4, h: 0.2, z: 5, color: "#4f5a3a", want: { near: ["frontdoor", 2.5] } }
   ],
   middle: [{ id: "tap-bench", kind: "bench", label: "a bench along the wall", at: "wall", w: 1.8, h: 0.6, z: 2, color: C.wood, want: { window: "under" }, minArea: 50 }],
@@ -2424,6 +2427,8 @@ function candidates(floor, r, step, placed) {
   let out = candidates0(floor, r, step, placed);
   if (ax?._wall || mr?._wall) out = out.filter(c => ax?._wall ? !c.wall || c.wall === ax._wall || c.wall === FACE[ax._wall]
     : (mr._wall === "w" || mr._wall === "e" ? c.w > c.h && Math.abs(c.x + c.w / 2 - (r.x + r.w / 2)) < 0.3 : c.h > c.w && Math.abs(c.y + c.h / 2 - (r.y + r.h / 2)) < 0.3));
+  /* 0.19.0 (Fable review: flour sacks under the hoist): nothing stands on a mill's sack traps, or where the sacks come down */
+  const hoist = floor.pieces?.filter(p => /sack-(trap|landing)/.test(p.id ?? "") && inside(p, r)) ?? []; if (hoist.length) out = out.filter(c => !hoist.some(p => hits(p, c)));
   /* 0.8.1 (Fable review 1 of the bunk rows): `clearOf: [[kinds], d]` keeps a piece d squares clear of every placed piece of those kinds
      (a brazier off the bunks and the stairs, a bunk a square off a flight); `slitsClear`: no bunk's head across a window, so the watch
      can reach its slits */

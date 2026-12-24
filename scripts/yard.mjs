@@ -194,7 +194,7 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
     if (brief.kind === "shop" || brief.kind === "tavern") {
       for (const [i, sgn] of [[1, 1], [2, -1]]) {
         const post = { id: `yard-lantern-${i}`, kind: "lanternpost", label: worn("a lantern on an iron post beside the front door", "a rusted post with a broken, empty lantern beside the front door"), w: 0.35, h: 0.35, z: 7, color: "#2e2e30", lit: kept };   /* lit: drawn with a warm lamp (review 0.5.1 #5) */
-        const tries = [1.4, 1.9, 2.4].map(o => sgn * (o + front.half)), first = beside(front, 0.35, 0.35, tries[0], 0.35);
+        const tries = [1.4, 1.9, 2.4, 1].map(o => sgn * (o + front.half)), first = beside(front, 0.35, 0.35, tries[0], 0.35);
         const q = put({ ...post, ...first }, tries.slice(1).flatMap(o => [beside(front, 0.35, 0.35, o, 0.35), beside(front, 0.35, 0.35, o, 0.15)]));
         /* a hooded lantern's light by Pathfinder's rules (bright 30 ft, dim 60): lit after dark by the clock (no room, clock.mjs) */
         if (q && kept) lights.push({ kind: "lantern", fixture: q.id, x: r3(q.x + q.w / 2), y: r3(q.y + q.h / 2), bright: 30, dim: 60, color: "#ffc070" });

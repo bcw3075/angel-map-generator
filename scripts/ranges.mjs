@@ -222,7 +222,7 @@ export function homeFloors(shell, brief, plan, { reserved, rand, X0, Y0 }) {
       ops.push(door("v", vx(plan.bay + split), m.y + (rand() < 0.5 ? 1 : m.h - 2), b.label, c.label)); }
     const made = floor(id, FLOOR_NAMES[id], rooms, ops, roofsOf(below), [f, ...(f2 ? [f2] : [])].filter(g => !(top && g === f)));
     /* one chamber has a fire of its own, on the great stack that rises past it: never a poor house's, never the garret's, nor a chamber too small for bed and fire */
-    const S = plan.stack; if (!top && S && a.w >= 6 && brief.means !== "humble" && X0 + S.x === (a.x < kb ? a.x + a.w : a.x)) { const west = a.x < kb, x = X0 + S.x;
+    const S = plan.stack, by = [a, ...(plan.over ? [b] : [])].find(r => S && r.w >= 5 + (r === a) && [r.x, r.x + r.w].includes(X0 + S.x)); if (!top && by && brief.means !== "humble") { const x = X0 + S.x, west = by.x < x;
       made.pieces.push({ id: "upper-flue-fire", kind: "hearth", label: "a small fireplace in the wall, a few coals in its grate", x: Math.round((west ? x - 1.1 : x + 0.5) * 1000) / 1000, y: Math.round((Y0 + S.y - 0.6) * 1000) / 1000, w: 0.6, h: 1.2, z: 3.5, color: "#7d776e",
         face: west ? "w" : "e", glow: "#ff8a20", keep: true, stack: "house-stack" });
       made.lights.push({ kind: "hearth", fixture: "upper-flue-fire", x: west ? x - 1.3 : x + 1.3, y: Y0 + S.y, bright: 5, dim: 15, color: "#ff8a20" }); }

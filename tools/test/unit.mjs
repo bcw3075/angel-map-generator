@@ -382,9 +382,8 @@ t("fu-2 pieces sit where that kind of room keeps them", () => {
     assert.ok(gap(by("stump"), by("forge")) < 2.5, "the anvil is a step from the forge");
     assert.ok(gap(by("bellows"), by("forge")) < 0.5, "the bellows are at the forge");
     const sh = furnish(SHELLS.shop(), { seed }).floors[0], c = sh.pieces.find(q => q.id === "counter"), front = sh.openings.find(o => o.front);
-    assert.equal(front.a[1], front.b[1], "the shop's front door is in a top or bottom wall"); assert.equal(c.face, front.a[1] > c.y ? "s" : "n", "the counter faces the front door");
-    const behind = sh.pieces.find(q => q.id === "shop-shelves-1"); assert.ok(gap(behind, c) < 1.5, "shelves stand behind the counter");
-    assert.ok(Math.min(behind.x + behind.w, c.x + c.w) - Math.max(behind.x, c.x) > 1, "the shelves are behind the counter, not beside it");
+    assert.equal(front.a[1], front.b[1], "the shop's front door is in a top or bottom wall"); assert.notEqual(c.face, front.a[1] > c.y ? "n" : "s", "the counter doesn't turn its back on the front door");   /* (0.19.0: it stands before the door to the home, so it can face along the shop) */
+    const behind = sh.pieces.find(q => q.id === "shop-shelves-1"); assert.ok(gap(behind, c) < 2.5, "shelves stand by the counter");
     assert.ok(c.face === "s" ? behind.y < c.y : behind.y > c.y, "the shelves are on the shopkeeper's side");
     for (const fl of [sm, sh]) for (const q of fl.pieces.filter(q => KINDS[q.kind]?.hung)) for (const o of fl.openings) {
       const ob = { x: Math.min(o.a[0], o.b[0]), y: Math.min(o.a[1], o.b[1]), w: Math.abs(o.b[0] - o.a[0]), h: Math.abs(o.b[1] - o.a[1]) };
@@ -745,7 +744,7 @@ t("fl-2 floors are the same for the same brief, and say so in the name", () => {
   /* a smithy's top floor sees the workshop roof two storeys down (review 6) */
   const sm = placeFromBrief({ kind: "smithy", size: "medium", means: "grand", seed: 1, upper: 2 });
   assert.deepEqual(sm.floors.filter(f => f.roofs).map(f => [f.id, f.roofs[0].below ?? 1]), [["upper", 1], ["top", 2]]);
-  assert.match(paintPrompt(sm, sm.floors.find(f => f.id === "top")), /two storeys down\), each roofed with small red-brown clay tiles/);
+  assert.match(paintPrompt(sm, sm.floors.find(f => f.id === "top")), /two storeys down\), (each )?roofed with small red-brown clay tiles/);
   assert.equal(normalBrief({ upper: 7, cellar: 1 }).upper, 2); assert.equal(normalBrief({ upper: -1 }).upper, 0); assert.equal(normalBrief({ cellar: "on" }).cellar, true); assert.equal(normalBrief({ cellar: 1 }).cellar, false);
 });
 t("fl-3 a cellar or an upper floor is reached by its stairs; a room cut off from them is a problem", () => {
