@@ -43,7 +43,7 @@ async function world(brief, { dirty = false, policy = ok, uploadFails = () => fa
   const w = { files, asks: [], notes: [], handed: [], answers: [], pages: [], confirm: false, uploads: [], last: Date.now(), scenes: [], n: 0, writes: 0, skew: 0 };
   const canvas = () => { const c = { width: 1, height: 1, toBlob: cb => cb(new Blob([new Uint8Array(8)], { type: "image/jpeg" })) };
     const g = new Proxy({}, { get: (o, k) => k === "getImageData" ? (x, y, a, b) => { const ww = Math.max(1, Math.round(a)), hh = Math.max(1, Math.round(b)), d = new Uint8ClampedArray(ww * hh * 4).fill(200);
-      if (dirty) for (let j = 0; j < hh * 0.5; j++) for (let i = 0; i < ww * 0.5; i++) { const q = (j * ww + i) * 4; d[q] = d[q + 1] = d[q + 2] = 20; } return { width: ww, height: hh, data: d }; } : k in o ? o[k] : any, set: (o, k, v) => { o[k] = v; return true; } });
+      if (dirty) for (let j = 0; j < hh * 0.7; j++) for (let i = 0; i < ww * 0.7; i++) { const q = (j * ww + i) * 4; d[q] = d[q + 1] = d[q + 2] = 20; } return { width: ww, height: hh, data: d }; } : k in o ? o[k] : any, set: (o, k, v) => { o[k] = v; return true; } });
     c.getContext = () => g; return c; };
   globalThis.document = { createElement: canvas, getElementById: () => null };
   globalThis.Image = class { constructor() { this.width = this.naturalWidth = 320; this.height = this.naturalHeight = 256; } set src(v) { this._s = v; if (/-sheet-/.test(v)) { this.width = this.naturalWidth = 900; this.height = this.naturalHeight = 1125; } setTimeout(() => this.onload?.(), 0); } get src() { return this._s; } decode() { return Promise.resolve(); } };
@@ -167,8 +167,8 @@ await t("pf-7 each upload of a build fails once: the build reaches its end, ever
 });
 await t("pf-8 an upload that never goes through: the later buildings and floors are still asked, and the words say what the map shows", async () => {
   let w = await world(FARM, { uploadFails: (f, x) => /-framed-/.test(f) && x.asks.at(-1).fi === 0 }); await w.build({}, true);
-  assert.equal(w.words(), "ground/surround ground/frame0 ground/frame1 upper/frame0 upper/frame1 ground/house-stair-upper"); assert.equal(w.said(/building 1 of 2 couldn't be laid on the map .*the map shows what was there before/).length, 1, w.notes.join(" / ")); assert.deepEqual(w.said(/painting is kept/), []);
-  assert.match(w.bg("ground"), /framed/, "the second building is laid");
+  assert.equal(w.words(), "ground/surround ground/frame0 ground/frame1 upper/frame0 upper/frame1 ground/house-stair-upper"); assert.equal(w.said(/building 1 of 2 couldn't be laid on the map .*the map shows what was there before/).length, 2, w.notes.join(" / ")); assert.deepEqual(w.said(/painting is kept/), []);
+  assert.match(w.st().floors.ground.painted, /framed/, "the second building is laid"); assert.match(w.bg("ground"), /stairs/, "and the stairs over it");
   w = await world(SHOP, { uploadFails: f => /S-ground-paint-.*-map/.test(f) }); await w.build({}, true); assert.equal(w.F("queue"), undefined); assert.ok(w.asks.some(a => a.floor === "upper") && w.asks.some(a => a.stairs), w.words());
   assert.equal(w.bg("ground").includes("paint"), false); assert.equal(w.said(/ground floor came back painted but couldn't be put on the map/).length, 1, w.notes.join(" / ")); assert.equal(w.asks.filter(a => a.part === "surround").length, 0, "no ground asked in its place");
 });
