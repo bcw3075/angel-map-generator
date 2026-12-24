@@ -243,6 +243,8 @@ export function pathsLead(place, P = { ends: ["well", "wellhead", "privy", "foot
     /* (the side edge of the paving before a door, along its wall, is no run's end) */
     const side = e.dir === "w" || e.dir === "e", back = i => ({ ...box, x: box.x - i * (e.dir === "e" ? 1 : e.dir === "w" ? -1 : 0), y: box.y - i * (e.dir === "s" ? 1 : e.dir === "n" ? -1 : 0) });
     if (doors.some(({ at: [x, y], flat }) => [0, 1, 2].some(i => (!i || flat === side) && boxGap(back(i), { x, y, w: 0, h: 0 }) < 0.6)) || goals.some(q => boxGap(box, q) < 1)) continue;
+    /* (0.21.0: a farmyard is trodden all over, `worn`: a way that runs into it has arrived) */
+    if ((place.yard?.patches ?? []).some(q => q.worn && boxGap(box, q) < 0.01)) continue;
     out.push({ value: 0, keys: [], said: `a path ends in open ground at ${box.x},${box.y}` }); }
   return out;
 }

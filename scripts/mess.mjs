@@ -3,7 +3,7 @@
    that needs its own spot: hay fanned out of each stall, a different one each time, and a thing or two dropped or leant along the walls. All of it
    lies flat: it stops, slows and covers nobody, and none of it lies in a doorway. Runs last, on its own rolls, so no other piece moves.
    docs/features/mess.md. Pure data, no Foundry globals. */
-import { openingSquares } from "./place.mjs";
+import { openingSquares, stairEnd } from "./place.mjs";
 import { kindOf } from "./catalog.mjs";
 import { groupOf } from "./lived.mjs";
 
@@ -12,10 +12,10 @@ const hits = (a, b, gap = 0) => a.x < b.x + b.w + gap && a.x + a.w > b.x - gap &
 const inRoom = (p, r) => { const x = p.x + p.w / 2, y = p.y + p.h / 2; return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h; };
 /** The room purposes and kits that are a stable or a barn. */
 const MESSY = /^(?:th|castle|great|inn|farm)?(?:stable|coachhouse|barn|byre|cowhouse|haybarn)$/;
-/** What lies about, along a wall: [label, along it, off it, the words that say the room has one already]. */
-export const CLUTTER = [["a pitchfork leant against the wall", 1.3, 0.35, /fork/], ["a coil of rope", 0.55, 0.55, /rope/], ["a few empty sacks dropped in a heap", 0.9, 0.6, /\bsacks?\b/],
+/** What lies about, along a wall (no coil of rope: the free painter made a clay pot of it in 9 of 12, 2026-12-24): [label, along it, off it, the words that say the room has one already]. */
+export const CLUTTER = [["a pitchfork leant against the wall", 1.3, 0.35, /fork/], ["a few empty sacks dropped in a heap", 0.9, 0.6, /\bsacks?\b/],
   ["a tipped-over wooden bucket", 0.6, 0.45, /bucket/], ["a stable broom leant against the wall", 1.2, 0.3, /broom/], ["a folded horse blanket", 0.7, 0.55, /blanket/]];
-const BROOM = ["a broom leant against the wall", 1.2, 0.3, /broom/], ROPE = CLUTTER[1], SACKS = CLUTTER[2], BUCKET = CLUTTER[3], KINDLING = ["split kindling dropped by the fire", 0.8, 0.5, /kindling/, "hearth oven"],
+const BROOM = ["a broom leant against the wall", 1.2, 0.3, /broom/], SACKS = CLUTTER[1], BUCKET = CLUTTER[2], KINDLING = ["split kindling dropped by the fire", 0.8, 0.5, /kindling/, "hearth oven"],
   BOOTS = ["a pair of muddy boots", 0.6, 0.55, /boots/], SHIRT = ["a shirt dropped on the floor", 0.7, 0.55, /shirt/, "bed bunk chest"], CLOAK = ["a cloak slipped from its peg", 0.8, 0.6, /cloak/], STRAW = ["loose straw scattered on the floor", 1, 0.7, /straw/];
 /** What lies about in every other kind of room, by its group (lived.mjs): as CLUTTER, and the kinds of piece it lies beside, where it has one. A room named in neither has nothing
     (a cloister of a passage, a stair). */
@@ -31,22 +31,22 @@ export const ROOM_CLUTTER = {
   guest: [["a traveller's pack, half unpacked", 0.7, 0.6, /pack\b/, "bed chest"], ["a pair of boots by the bed", 0.6, 0.55, /boots/, "bed"], SHIRT],
   plainbed: [["a pair of worn boots by a bed", 0.6, 0.55, /boots/, "bed"], SHIRT, ["a bundle of mending", 0.6, 0.5, /mending/]],
   bunks: [["a pair of boots by a bunk", 0.6, 0.55, /boots/, "bunk"], ["a blanket slid off a bunk", 0.8, 0.6, /blanket/, "bunk"], SHIRT],
-  guard: [BOOTS, CLOAK, ["a few logs for the brazier", 0.8, 0.5, /logs/, "brazier hearth"], ROPE],
-  arms: [["a few arrows loose on the floor", 0.9, 0.5, /loose on the floor/], ["an oily rag and a whetstone", 0.5, 0.4, /whetstone/, "rack bench"], ROPE, ["broken straps and a buckle", 0.5, 0.4, /straps/, "rack chest"]],
-  store: [["a spill of grain", 0.9, 0.6, /spill of grain/, "sack bin"], SACKS, ROPE, BROOM, ["wisps of packing straw", 0.9, 0.6, /straw/, "crate barrel"]],
-  loft: [["loose hay strewn over the boards", 1.2, 0.8, /strewn/, "hay bales"], CLUTTER[0], ROPE],
-  attic: [["a heap of old cloth", 0.8, 0.6, /old cloth/], ROPE, ["a basket on its side", 0.6, 0.5, /basket/]],
+  guard: [BOOTS, CLOAK, ["a few logs for the brazier", 0.8, 0.5, /logs/, "brazier hearth"]],
+  arms: [["a few arrows loose on the floor", 0.9, 0.5, /loose on the floor/], ["an oily rag and a whetstone", 0.5, 0.4, /whetstone/, "rack bench"], ["broken straps and a buckle", 0.5, 0.4, /straps/, "rack chest"]],
+  store: [["a spill of grain", 0.9, 0.6, /spill of grain/, "sack bin"], SACKS, BROOM, ["wisps of packing straw", 0.9, 0.6, /straw/, "crate barrel"]],
+  loft: [["loose hay strewn over the boards", 1.2, 0.8, /strewn/, "hay bales"], CLUTTER[0]],
+  attic: [["a heap of old cloth", 0.8, 0.6, /old cloth/], ["a basket on its side", 0.6, 0.5, /basket/]],
   coal: [["loose coal and black dust spilt on the floor", 1.1, 0.7, /spilt/]],
   brew: [["spent grain spilt on the floor", 0.9, 0.6, /spent grain/, "cauldron casks barrel"], BUCKET, SACKS],
   kennels: [["a few gnawed bones", 0.6, 0.45, /bone/], STRAW],
   shop: [["wisps of packing straw", 0.9, 0.6, /straw/, "crate barrel shelves"], BROOM, ["a ball of twine rolled across the floor", 0.5, 0.4, /twine/, "counter"]],
   craft: [["snips of cloth and loose thread", 0.9, 0.6, /snips/, "table chair"], ["a basket of wool tipped over, its balls rolled out", 0.8, 0.55, /wool/]],
-  shed: [["wood shavings under the bench", 0.9, 0.6, /shavings/, "bench table"], ["a spade leant against the wall", 1.2, 0.3, /spade/], ROPE, SACKS, BUCKET],
+  shed: [["wood shavings under the bench", 0.9, 0.6, /shavings/, "bench table"], ["a spade leant against the wall", 1.2, 0.3, /spade/], SACKS, BUCKET],
   mill: [["meal spilt by the sacks", 0.9, 0.6, /meal spilt/, "sack millstones"], SACKS, BROOM],
   chapel: [["candle ends and drips of wax on the floor", 0.6, 0.45, /candle ends/, "altar candle"], ["a few fallen petals", 0.6, 0.5, /petals/, "altar"]],
   vestry: [["candle ends and drips of wax on the floor", 0.6, 0.45, /candle ends/, "chest desk"], BROOM],
   tomb: [["withered flowers laid on the flags", 0.6, 0.5, /flowers/, "sarcophagus altar"]],
-  cell: [STRAW], winch: [ROPE, ["greasy rags on the floor", 0.55, 0.45, /rags/, "winch"]], top: [ROPE, ["a few arrows loose on the floor", 0.9, 0.5, /loose on the floor/]], gate: [STRAW]
+  cell: [STRAW], winch: [["greasy rags on the floor", 0.55, 0.45, /rags/, "winch"]], top: [["a few arrows loose on the floor", 0.9, 0.5, /loose on the floor/]], gate: [STRAW]
 };
 /** How many of a hundred rooms are found tidy, by the owner's means. */
 const TIDY = { humble: 10, comfortable: 25, grand: 55 };
@@ -64,12 +64,15 @@ function fanOf(s, r, stand, ways, roll) {
   return null;
 }
 
+/** The square a token steps on at each end of a flight: nothing is dropped there. */
+const feet = f => f.pieces.filter(p => p.stair && p.face).flatMap(p => [p.face, { n: "s", s: "n", e: "w", w: "e" }[p.face]].map(face => { const e = stairEnd({ ...p, face }); return { x: e.x, y: e.y, w: e.w ?? 1, h: e.h ?? 1 }; }));
+
 /** A room of any other kind: one to three things that fit its work, each beside the piece it goes with, else along a wall, all off the doorways and the
     ways before them, clear of every piece and of the ground a piece is used from. */
 function roomMess(f, r, place, roll) {
   const list = ROOM_CLUTTER[groupOf(r)]; if (!list || roll() * 100 < (TIDY[place.brief?.means] ?? 25)) return [];
   const here = f.pieces.filter(p => inRoom(p, r)), stand = f.pieces.filter(p => !p.on && !kindOf(p).hung && hits(p, r)), hung = f.pieces.filter(p => kindOf(p).hung), out = [];
-  const ways = f.openings.filter(o => o.kind !== "window").flatMap(o => openingSquares(o)), had = here.map(p => `${p.label ?? ""} ${p.surface ?? ""}`).join(" ");
+  const ways = f.openings.filter(o => o.kind !== "window").flatMap(o => openingSquares(o)).concat(feet(f)), had = here.map(p => `${p.label ?? ""} ${p.surface ?? ""}`).join(" ");
   const many = Math.max(1, Math.min(3, Math.round((r.w * r.h) / 24))), inside = q => q.x >= r.x + 0.1 && q.y >= r.y + 0.1 && q.x + q.w <= r.x + r.w - 0.1 && q.y + q.h <= r.y + r.h - 0.1;
   const left = list.filter(c => !c[3].test(had)).map(c => [roll(), c]).sort((a, b) => a[0] - b[0]).map(q => q[1]);
   for (const [label, along, deep, , by] of left) { if (out.length >= many) break; const at = [];
@@ -95,7 +98,7 @@ export function messUp(place) {
   for (const f of place.floors) for (const r of f.rooms.filter(q => MESSY.test(q.kit ?? "") || MESSY.test(q.purpose ?? "") || f.pieces.some(p => p.kind === "stall" && inRoom(p, q)))) {
     const roll = rolls(`${place.brief?.kind}|${place.brief?.size}|${place.brief?.seed}|${f.id}|${r.id}`), here = f.pieces.filter(p => inRoom(p, r)), stand = f.pieces.filter(p => !p.on && !kindOf(p).hung && p.kind !== "drain" && p.kind !== "boards" && hits(p, r)), cows = /cowhouse|haybarn/.test(`${r.kit} ${r.purpose}`);   /* (hay falls over a drain and a threshing floor) */
     /* the doorway's own squares and the one before it, on both sides */
-    const ways = f.openings.filter(o => o.kind !== "window").flatMap(o => openingSquares(o)), out = [];
+    const ways = f.openings.filter(o => o.kind !== "window").flatMap(o => openingSquares(o)).concat(feet(f)), out = [];
     for (const s of here.filter(p => p.kind === "stall" || p.kind === "hay" || p.kind === "bales")) {
       if (s.kind === "stall" && roll() < 0.12) continue;   /* (one stall in eight was swept this morning) */
       const q = fanOf(s, r, stand, [...ways, ...out], roll); if (q) out.push({ kind: "spill", label: s.kind === "stall" ? "loose hay and straw spilling out of the stall" : "loose hay fallen from the stack", ...q, z: 0.05, color: "#c9ad62" });

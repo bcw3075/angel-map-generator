@@ -13,6 +13,7 @@ import { SQ_FT } from "./place.mjs";
 
 /* each kind's part in a fight: "block" (tall), "slow" (low), or none. Kinds not named here get nothing. */
 export const ROLES = {
+  shelter: "block", yardwall: "block", gatepost: "block",
   forge: "block", rack: "block", hearth: "block", chimney: "block", shelves: "block", wardrobe: "block", tree: "block",
   bellows: "slow", stump: "slow", trough: "slow", coal: "slow", bench: "slow", grindstone: "slow", crate: "slow", barrel: "slow",
   woodbox: "slow", table: "slow", sideboard: "slow", bed: "slow", chest: "slow", washstand: "slow", counter: "slow", desk: "slow",

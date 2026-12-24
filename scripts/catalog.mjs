@@ -172,4 +172,4 @@ export const opensDown = p => !p.entry && (p.kind === "trapdoor" ? /\bopen\b/.te
 export const kindOf = p => KINDS[p.kind] ?? { tall: (p.z ?? 0) > 3, shape: "box" };
 
 /** The share of a room's squares kept fully clear for a fight: two fifths (Rhea, 2026-12-06, 4:19 PM, card "Two-fifths clear"), a third in store rooms. */
-export const clearShare = r => /store|pantry|cellar|shed|granary|stable|byre|cowhouse|haybarn|vestry|sidechapel/.test(r.purpose) || r.purpose === "tomb" ? 1 / 3 : 2 / 5;   /* a cellar is a store (0.4.0); 0.8.0: a shed and a granary are too; a keep's byre a stable */
+export const clearShare = r => r.purpose === "cartshed" ? 1 / 4 /* (0.21.0: open down one side, and what it is for is carts) */ : /store|pantry|cellar|shed|granary|stable|byre|cowhouse|haybarn|vestry|sidechapel/.test(r.purpose) || r.purpose === "tomb" ? 1 / 3 : 2 / 5;   /* a cellar is a store (0.4.0); 0.8.0: a shed and a granary are too; a keep's byre a stable */
