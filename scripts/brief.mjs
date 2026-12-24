@@ -39,7 +39,7 @@ export const ROOMS = {
   living:   { zone: "public",   area: [40, 64], min: 5, floor: "planks", windows: 6, hearth: 2, label: "the main room (kitchen and hearth)", cover: "roofed", span: 6 },
   parlour:  { zone: "public",   area: [36, 56], min: 5, floor: "planks", windows: 6, hearth: 2, label: "the parlour", cover: "roofed", span: 6, quiet: true },
   shop:     { zone: "public",   area: [54, 100], min: 6, long: 2.7, floor: "planks", windows: 4, label: "the shop floor", cover: "roofed", span: 6 },
-  smithy:   { zone: "public",   area: [60, 96], min: 6, long: 1.6, floor: "earth",  windows: 4, hearth: 3, label: "the smithy (workshop)", cover: "roofed", span: 6, hotWork: true },
+  smithy:   { zone: "public",   area: [60, 96], min: 6, long: 2.7, floor: "earth",  windows: 4, hearth: 3, label: "the smithy (workshop)", cover: "roofed", span: 6, hotWork: true },
   kitchen:  { zone: "service",  area: [25, 40], min: 5, floor: "stone",  windows: 3, hearth: 2.2, label: "the kitchen", cover: "roofed", span: 6, cooks: true },
   /* 0.18.0 (homes as ranges, ranges.mjs): a dairy or scullery is walked through to the chamber beyond it; `chamber`: an upstairs bedroom the next one
      opens off (never the best bed's); the stair's furnished room where two flights meet; the loft under the roof */
@@ -753,7 +753,9 @@ export function shellFromBrief(input) {
   const entry = per(B0.entry), road = home?.road ?? "s";   /* (0.19.0: the side of a plan that ends up on the road once it is turned) */
   /* castles part 2 (slice B): a hall's great door where `hallLayout` puts it, at the low end of the front */
   if (hall) { ops.add("h", hall.door.l, hall.door.t, 1, { kind: "door", front: true, label: hall.door.label }); hall.door.room.reached = true; }
-  for (const r of rooms.filter(q => (entry ? q.purpose === entry : q.zone === "public") && !q.reached)) {
+  /* (0.19.0: a trade's home has its one front door, at the main room: a rich parlour opened on the yard by a second, four squares from the first) */
+  const parlour = q => home?.trade && q.purpose === "parlour" && rooms.some(o => o.purpose === "living" && o.zone === "public");
+  for (const r of rooms.filter(q => (entry ? q.purpose === entry : q.zone === "public") && !parlour(q) && !q.reached)) {
     const n = r.double ? 2 : 1, cand = outer(r).sort((a, b) => (b.side === road) - (a.side === road) || (b.side === "s") - (a.side === "s") || (b.t1 - b.t0) - (a.t1 - a.t0));
     for (const s of cand) {
       const t = spot(ops, s.o, s.l, s.t0, s.t1, n, r.double ? 0.5 : 0.3 + rand() * 0.4, "door", rand); if (t == null) continue;

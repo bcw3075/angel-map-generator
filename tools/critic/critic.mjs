@@ -58,10 +58,11 @@ const CHECKS = {
     for (const pv of yard(f, "privy")) for (const o of f.openings.filter(o => o.kind === "window" && !o.inner)) { const d = dist(mid(pv), opMid(o));   /* middle to middle, as fv-6 */
       if (d < P.min) out.push({ value: +d.toFixed(1), said: `privy ${d.toFixed(1)} from a window of ${o.bld ?? "the building"} (at least ${P.min})` }); }
     return out; },
-  /* C04: the well within reach of the dwelling's nearest outside door that isn't the front */
+  /* C04: the well within reach of the dwelling's nearest outside door that isn't the front (a trade's home has its own front
+     door on the yard, beside the shop's or the forge's: that one counts) */
   C04: (place, P) => { const f = ground(place), wells = yard(f, "well"); if (!wells.length) return [];
     const bld = dwelling(place); if (f.pieces.some(q => q.kind === "wellhead" && q.bld === bld)) return [];   /* castles part 2 (slice B): a keep draws its water from its own well */
-    const doors = outsideDoors(place, f, bld).filter(o => !o.front); const use = doors.length ? doors : outsideDoors(place, f, bld); if (!use.length) return [];
+    const all = outsideDoors(place, f, bld), shop = all.some(o => o.front && o.pair), doors = all.filter(o => !o.front || (shop && !o.pair)); const use = doors.length ? doors : outsideDoors(place, f, bld); if (!use.length) return [];
     const d = Math.min(...wells.flatMap(w => use.map(o => boxGap(w, { x: opMid(o)[0], y: opMid(o)[1], w: 0, h: 0 }))));
     return d > P.max ? [{ value: +d.toFixed(1), said: `the nearest well is ${d.toFixed(1)} from the house's back or side door (at most ${P.max})` }] : []; },
   /* C06: nothing but the path before an outbuilding's doors */

@@ -205,7 +205,9 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
     }
     if (brief.kind === "smithy") {
       const trough = { id: "yard-trough", kind: "trough", label: worn("a water trough for horses", "a dry, cracked water trough"), ...lie(front.side, 1.6, 0.7), z: 2, color: "#6f6a62", face: front.side };
-      for (const off of [2, -2, 3, -3]) if (put({ ...trough, ...beside(front, trough.w, trough.h, off, 0.6) })) break;
+      /* (0.19.0: a workshop six wide has two squares of wall either side of its leaves: the trough then stands end on to it) */
+      const [out, along] = [1.6, 0.7], end = front.side === "n" || front.side === "s" ? { w: along, h: out } : { w: out, h: along };
+      if (![2, -2, 3, -3].some(off => put({ ...trough, ...beside(front, trough.w, trough.h, off, 0.6) }))) [2.2, -2.2, 2.6, -2.6].some(off => put({ ...trough, ...end, ...beside(front, end.w, end.h, off, 0.15) }));
       const wheel = { id: "yard-wheel", kind: "wheel", label: worn("a cart wheel waiting for its iron rim", "a broken cart wheel"), w: 1.0, h: 1.0, z: 0.6, color: "#7a5a3a" };
       for (const off of [-2.2, 2.2, -3.2, 3.2]) if (put({ ...wheel, ...beside(front, 1, 1, off, 0.4) })) break;
     }
@@ -312,7 +314,8 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
     const seek = (p, cost, least) => { const spots = []; for (let x = 0.8; x + p.w <= cols - 0.8; x += 0.5) for (let y = 0.8; y + p.h <= main.y; y += 0.5) { const at = { ...p, x, y }, c = cost(at); if (c < 90 && fits(at)) spots.push([c, at]); }
       spots.sort((m, n) => m[0] - n[0]); return spots.length ? put(spots[0][1]) : least?.length ? seek(least[0], cost, least.slice(1)) : null; };
     /* how far each spot is on foot from the back door, round the walls and what already stands there */
-    const steps = new Map([[`${back.sq.x},${back.sq.y}`, 0]]), line = [[back.sq.x, back.sq.y]], shut = (x, y) => x < 0 || y < 0 || x >= cols || y >= rows || [...walls, ...pieces].some(w => overlap({ x, y, w: 1, h: 1 }, w, -0.05));
+    /* (0.19.0: a trade's household goes out by its own front door too, onto the yard beside the shop or forge) */
+    const from = [back, ...doors.filter(d => d !== back && !leaves.includes(d) && d.o.front)].map(d => [d.sq.x, d.sq.y]), steps = new Map(from.map(([x, y]) => [`${x},${y}`, 0])), line = [...from], shut = (x, y) => x < 0 || y < 0 || x >= cols || y >= rows || [...walls, ...pieces].some(w => overlap({ x, y, w: 1, h: 1 }, w, -0.05));
     for (const [x, y] of line) for (const [i, j] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) { const k = `${x + i},${y + j}`; if (!steps.has(k) && !shut(x + i, y + j)) { steps.set(k, steps.get(`${x},${y}`) + 1); line.push([x + i, y + j]); } }
     const off = p => Math.min(...[[p.x, p.y], [p.x + p.w, p.y], [p.x, p.y + p.h], [p.x + p.w, p.y + p.h], [p.x + p.w / 2, p.y + p.h / 2]].map(([x, y]) => steps.get(`${Math.floor(x)},${Math.floor(y)}`) ?? 99));
     const pane = p => Math.min(9, ...wins.map(([x, y]) => gap(p, { x, y, w: 0, h: 0 }))), wall = p => Math.min(9, ...walls.map(q => gap(p, q)));

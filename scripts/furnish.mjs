@@ -2058,7 +2058,7 @@ const TAP_TABLES = [
   { id: "table-1", kind: "table", label: "a long trestle table with a bench either side", at: "free", w: 2.4, h: 1, z: 2.5, color: "#8a5e38", benches: true, benchKind: "tablebench", surface: "tankards, a jug of ale and a candle", candle: true },
   { id: "table-2", kind: "table", label: "a table with four stools", at: "free", w: 1.5, h: 1, z: 2.5, color: "#8a5e38", chairs: 4, seat: "stool", want: { far: ["table-1", 1] }, surface: "a game of dice and three mugs", optional: true },
   { id: "table-2", kind: "table", label: "a small square table with a stool either side", at: "free", w: 0.9, h: 0.9, z: 2.5, color: "#8a5e38", chairs: 2, seat: "stool", want: { far: ["table-1", 0.8] }, surface: "a game of dice and two mugs", unless: "table-2", optional: true },
-  { id: "table-2", kind: "table", label: "a small table against the wall with a stool", at: "wall", w: 0.9, h: 0.7, z: 2.5, color: "#8a5e38", chairs: 1, seat: "stool", want: { window: "under" }, surface: "a mug and a crust", unless: "table-2" },
+  { id: "table-2", kind: "table", label: "a small table against the wall with a stool", at: "wall", w: 0.9, h: 0.7, z: 2.5, color: "#8a5e38", chairs: 1, seat: "stool", want: { window: "under" }, surface: "a mug and a crust", unless: "table-2", optional: true },
   { id: "table-3", kind: "table", label: "a table with four stools", at: "free", w: 1.5, h: 1, z: 2.5, color: "#8a5e38", chairs: 4, seat: "stool", want: { far: ["table-2", 1] }, surface: "bowls of stew and a candle", candle: true, minArea: 50, optional: true },
   { id: "table-3", kind: "table", label: "a small square table with a stool either side", at: "free", w: 0.9, h: 0.9, z: 2.5, color: "#8a5e38", chairs: 2, seat: "stool", want: { far: ["table-2", 0.8] }, surface: "a jug, two mugs and a candle", candle: true, unless: "table-3", minArea: 50, optional: true },
   { id: "table-4", kind: "table", label: "a long trestle table with a bench either side", at: "free", w: 2.4, h: 1, z: 2.5, color: "#8a5e38", benches: true, benchKind: "tablebench", want: { far: ["table-1", 1] }, surface: "mugs and a platter of bread and cheese", minArea: 60, optional: true }
@@ -2574,17 +2574,17 @@ function companions(step, p) {
   if (step.benches) { const long = p.w >= p.h, bh = 0.45, g = 0.1;
     for (const side of [0, 1]) { const b = long ? { x: p.x + 0.1, y: side ? p.y + p.h + g : p.y - g - bh, w: p.w - 0.2, h: bh } : { x: side ? p.x + p.w + g : p.x - g - bh, y: p.y + 0.1, w: bh, h: p.h - 0.2 };
       out.push({ id: `${p.id}-bench-${side + 1}`, kind: step.benchKind ?? "bench", label: "a bench at the table", x: r3(b.x), y: r3(b.y), w: r3(b.w), h: r3(b.h), z: 1.8, color: "#7a5434", part: p.id }); } }
-  const seat = step.seat === "stool" ? { kind: "stool", label: "a stool at the table", z: 2 } : { kind: "chair", label: "a chair", z: 3 };
+  const seat = step.seat === "stool" ? { kind: "stool", label: "a stool at the table" } : { kind: "chair", label: "a chair" }, seatZ = step.seat === "stool" ? 2 : 3;
   if (step.chairs === 1) {   /* one chair, on the side the table is used from */
     const cw = 0.55, f = p.face ?? "s", cx = p.x + p.w / 2 - cw / 2, cy = p.y + p.h / 2 - cw / 2;
     const c = f === "n" ? { x: cx, y: p.y - cw - 0.1 } : f === "s" ? { x: cx, y: p.y + p.h + 0.1 } : f === "w" ? { x: p.x - cw - 0.1, y: cy } : { x: p.x + p.w + 0.1, y: cy };
-    out.push({ id: `${p.id}-chair-1`, ...seat, x: r3(c.x), y: r3(c.y), w: cw, h: cw, color: "#6e4a2c", part: p.id });
+    out.push({ id: `${p.id}-chair-1`, ...seat, x: r3(c.x), y: r3(c.y), w: cw, h: cw, z: seatZ, color: "#6e4a2c", part: p.id });
   } else if (step.chairs) {
     const long = p.w >= p.h, n = step.chairs / 2, cw = 0.55;
     for (let i = 0; i < n; i++) for (const side of [0, 1]) {
       const t = (i + 0.5) / n;
       const c = long ? { x: p.x + p.w * t - cw / 2, y: side ? p.y + p.h + 0.1 : p.y - cw - 0.1 } : { x: side ? p.x + p.w + 0.1 : p.x - cw - 0.1, y: p.y + p.h * t - cw / 2 };
-      out.push({ id: `${p.id}-chair-${i * 2 + side + 1}`, ...seat, x: r3(c.x), y: r3(c.y), w: cw, h: cw, color: "#6e4a2c", part: p.id });
+      out.push({ id: `${p.id}-chair-${i * 2 + side + 1}`, ...seat, x: r3(c.x), y: r3(c.y), w: cw, h: cw, z: seatZ, color: "#6e4a2c", part: p.id });
     }
   }
   return out;

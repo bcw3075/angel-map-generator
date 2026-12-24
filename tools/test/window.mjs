@@ -7,6 +7,7 @@ boot(); fresh();
 const { formFor, floorsFor, ASKS, costKey, costWords, freeSpot, filledWords, CSS } = await import("../../scripts/window.mjs");
 const { BUILDINGS, SIZES, MEANS, CONDITIONS, normalBrief, placeFromBrief } = await import("../../scripts/brief.mjs");
 const { ENTRANCES } = await import("../../scripts/crypt.mjs"), { SETTLEMENTS } = await import("../../scripts/surroundings.mjs"), { paintCount } = await import("../../scripts/frame.mjs");
+const SIZE_KEYS = Object.keys(SIZES);
 
 let n = 0; const fails = [];
 const t = (name, f) => { try { f(); n++; } catch (e) { fails.push(name); console.log(`FAIL ${name}\n  ${String(e.message).split("\n").slice(0, 8).join("\n  ")}`); } };
@@ -15,7 +16,7 @@ const form = (w, ctx) => formFor({ ...HELD, ...w }, { price: 0.034, ...ctx }), s
 const EVERY = ["country", "size", "means", "condition", "floors", "settlement", "road", "stand", "seed"];
 
 t("wn-1 only the questions that fit the kind are asked: way in, power, faith, gate and the one picture where they mean something, and nothing but the layout number for a fixed test building", () => {
-  const extra = { crypt: ["entrance"], mill: ["power"], temple: ["faith"], house: ["household"], farm: ["household"], castle: ["faith", "gate"] };
+  const extra = { crypt: ["entrance"], mill: ["power"], temple: ["faith"], house: ["household"], farm: ["household"], smithy: ["household"], shop: ["household"], tavern: ["household"], castle: ["faith", "gate"] };
   for (const k of Object.keys(BUILDINGS)) assert.deepEqual(shown(form({ kind: k, painter: "practice" })), [...EVERY, ...(extra[k] ?? [])].filter(q => q !== "country" || !["castle", "keep"].includes(k)).sort(), k);
   assert.ok(!form({ kind: "crypt", entrance: "none" }).show.country, "a crypt with nothing above ground has no walls to choose");
   assert.ok(form({ kind: "castle", size: "small" }).show.onepicture); assert.ok(!form({ kind: "castle", size: "small", painter: "none" }).show.onepicture); assert.ok(!form({ kind: "castle", onepicture: true }).values.onepicture);
@@ -32,7 +33,6 @@ t("wn-2 whatever is held, the window's own values are what the brief builds, and
     if (own) assert.deepEqual([v.upper, v.cellar], [0, false], at);
     for (const f of ["size", "means", "condition", "upper"]) { const o = F.options[f].find(([k]) => k === String(v[f])); assert.ok(o && !o[2], `${at}: ${f} ${v[f]} isn't offered`); }
     if (F.plain.upper == null) assert.ok(F.options.upper.filter(o => !o[2]).length > 1, `${at}: a choice of one`);
-    assert.ok(!(kind === "smithy" && size === "small" && v.upper === 2 && means !== "grand"), at);
     for (const h of Object.values(F.hints)) { assert.doesNotMatch(h, /undefined|\[object/, at); assert.ok(h.length <= 170, `${at}: a paragraph: ${h}`); }
   }
   assert.ok(seen > 1500, `${seen}`);
@@ -49,8 +49,9 @@ t("wn-4 the floors are said in words where there is no choice, with why", () => 
   assert.match(f({ kind: "castle", settlement: "city" }), /^Its own: cells/); assert.match(f({ kind: "castle", settlement: "village", size: "small" }), /^Its own: two storeys/); assert.match(f({ kind: "castle", size: "large" }), /^Its own: a pit prison, two storeys/); assert.match(f({ kind: "keep" }), /^Its own: vaults/); assert.match(f({ kind: "tower" }), /^Two upper floors, no cellar \| A guard tower is always this high/);
   assert.match(f({ kind: "temple" }), /^No upper floors or cellar$/); assert.match(f({ kind: "mill" }), /No cellar \| A mill has at least one upper floor and never a cellar\./); assert.match(f({ kind: "inn" }), /^An inn has at least one upper floor\.$/);
   assert.match(f({ kind: "house", condition: "crumbling" }), /No upper floors \| A ruin's upper floors fell in\.$/); assert.match(f({ kind: "crypt" }), /^The crypt, under its tomb house$/); assert.equal(f({ kind: "house" }), "");
-  const o = form({ kind: "smithy", size: "small" }); assert.notEqual(costKey(form({ kind: "smithy", size: "small", means: "grand", upper: 2 }).values), costKey(form({ kind: "smithy", size: "small", means: "grand", upper: 2, seed: 2 }).values)); assert.match(form({ kind: "smithy", size: "large" }).hints.floors, /some layout numbers only/); assert.match(form({ kind: "castle" }).hints.settlement, /row of cells/); assert.match(form({ kind: "castle", settlement: "alone" }).hints.settlement, /row of cells/); assert.match(o.hints.floors, /no room for two upper floors/); assert.deepEqual(o.options.upper.at(-1), ["2", "Two upper floors (no room)", true]);
-  assert.match(form({ kind: "smithy", size: "small", means: "grand" }).hints.floors, /almost never fit/);
+  assert.match(form({ kind: "castle" }).hints.settlement, /row of cells/); assert.match(form({ kind: "castle", settlement: "alone" }).hints.settlement, /row of cells/);
+  /* (0.19.0: a trade's upper floors stand over its home's range, so every size and layout number has room for two) */
+  for (const kind of ["smithy", "shop", "tavern"]) for (const size of SIZE_KEYS) assert.ok(form({ kind, size, means: "humble" }).options.upper.every(o => !o[2]), `${kind} ${size}: an upper floor greyed`);
   const keep = form({ kind: "keep", size: "large" }); assert.equal(keep.values.size, "medium"); assert.match(keep.options.size.at(-1)[1], /not built yet/); assert.ok(keep.options.size.at(-1)[2]);
   assert.ok(form({ kind: "castle" }).options.condition.filter(o => CONDITIONS[o[0]].ruin).every(o => o[2]));
 });
@@ -73,7 +74,7 @@ t("wn-7 the cost: in words, and the same for every pick the cost's key leaves ou
     const base = form(b).values, was = count(base);
     for (const d of [{ seed: 4 }, { road: true }, { gate: "barred" }, ...Object.keys(SETTLEMENTS).map(settlement => ({ settlement }))]) { const v = form({ ...b, ...d }).values; if (b.kind === "castle" && ["largetown", "city"].includes(v.settlement)) { assert.notEqual(costKey(v), costKey(base), "0.16.0: cells are more to paint"); assert.notEqual(count(v), was); continue; }
       /* 0.18.0: a home's rooms and wings go by its settlement and layout number, so its key holds them */
-      if (["house", "farm"].includes(b.kind) && (d.seed || (d.settlement && d.settlement !== base.settlement))) { assert.notEqual(costKey(v), costKey(base)); continue; }
+      if (["house", "farm", "shop"].includes(b.kind) && (d.seed || (d.settlement && d.settlement !== base.settlement))) { assert.notEqual(costKey(v), costKey(base)); continue; }
       assert.equal(costKey(v), costKey(base)); assert.equal(count(v), was, `${b.kind} ${JSON.stringify(d)}`); }
   }
 });
@@ -86,7 +87,14 @@ t("wn-15 a home's floors go by its household until a number is picked, said befo
   assert.equal(F({ upper: 1, household: "large" }).hints.floors, ""); assert.match(F({ kind: "farm", size: "large" }).hints.household, /and for 4 farm hands/);
   /* (live test 0.18.0: "Beds for 8 to 10" beside "No upper floor", in a house with beds for four) */
   assert.equal(F({ household: "large", upper: 0 }).hints.household, "8 to 10 people. With no upper floor there may not be a bed for everyone."); assert.match(F({ household: "large", upper: 0, means: "comfortable" }).hints.household, /^8 to 10 people, and a servant\. With/); assert.match(F({ household: "large", upper: 1 }).hints.household, /^Beds for 8 to 10/);
-  assert.equal(form({ kind: "smithy", upper: "" }).values.upper, 0); assert.equal(form({ kind: "inn", upper: "" }).values.upper, 1); assert.ok(F({ condition: "fallen" }).show.household && /sets the plan/.test(F({ condition: "fallen" }).hints.household)); assert.equal(F({ condition: "fallen" }).values.upper, 0);
+  assert.equal(form({ kind: "smithy", upper: "" }).values.upper, "", "0.19.0: a trade's home goes by its household too"); assert.equal(form({ kind: "inn", upper: "" }).values.upper, 1); assert.ok(F({ condition: "fallen" }).show.household && /sets the plan/.test(F({ condition: "fallen" }).hints.household)); assert.equal(F({ condition: "fallen" }).values.upper, 0);
+});
+
+t("wn-16 an inn where none belongs is offered as a tavern by a button, and nothing is offered where the pick is usual, where a tavern isn't either, or before a settlement is picked", () => {
+  const offer = w => form(w).offers.instead;
+  assert.deepEqual(offer({ kind: "inn", settlement: "village" }), { kind: "tavern", words: "Make it a tavern instead" });
+  for (const w of [{ kind: "inn", settlement: "village", road: true }, { kind: "inn", settlement: "city" }, { kind: "inn", settlement: "" }, { kind: "inn", settlement: "alone" }, { kind: "tavern", settlement: "village" }, { kind: "house", settlement: "village" }, { kind: "temple", settlement: "village" }]) assert.equal(offer(w) ?? null, null, JSON.stringify(w));
+  const made = form({ kind: offer({ kind: "inn", settlement: "village" }).kind, settlement: "village" }); assert.equal(made.values.kind, "tavern"); assert.equal(made.offers.instead ?? null, null);
 });
 
 t("wn-8 it opens where it was left, never exactly over another window, and always on the screen", () => {

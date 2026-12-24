@@ -489,7 +489,8 @@ t("br-3 rooms by purpose: zones, doors by privacy, the back door, windows on out
       /* Fable review 4: a hallway's two-square end wall takes its window, corner or no */
       /* (the keep: nor has a corner tower's closet, two squares a side, any other place for its slit; 0.11.0: a great tower's window or slit has its own one-square
          recess through the thick wall, which it fills: no corner to sit at) */
-      if (!(r.purpose === "embrasure" && along[1] === 1) && !((r.purpose === "corridor" || (p.keep && o.slit)) && along[1] === 2)) assert.ok(along[0] >= 1 && along[0] <= along[1] - 2, `${tag}: a window at ${o.a} sits at a corner of ${r.label}`);
+      /* (0.18.0: nor has a home's room whose steps took its wall any other place for its one window; 0.19.0: seen first in a smith's kitchen) */
+      if (!(r.purpose === "embrasure" && along[1] === 1) && !((r.purpose === "corridor" || (p.keep && o.slit)) && along[1] === 2) && !(homeOf(p, r) && p.stairs.length && f.openings.filter(q => q.kind === "window" && roomsOf(q)[0] === r).length === 1)) assert.ok(along[0] >= 1 && along[0] <= along[1] - 2, `${tag}: a window at ${o.a} sits at a corner of ${r.label}`);
       assert.ok(!doors.some(d => [d.a, d.b].some(p => [o.a, o.b].some(q => p[0] === q[0] && p[1] === q[1]))), `${tag}: a window at ${o.a} touches a door`);
     }
   });
@@ -612,14 +613,14 @@ t("dc-1 the reading's prompt names every choice, and an answer fills only values
   for (const k of [...Object.keys(BKINDS), ...Object.keys(BSIZES), ...Object.keys(BMEANS), "kept", "worn", "abandoned"]) assert.ok(sys.includes(`"${k}"`), k);
   assert.ok(sys.length < 30000);
   const ok = readAnswer({ kind: "Smithy", size: "small", means: "humble", condition: "worn", upper: 1, cellar: true, settlement: "City", road: true, notes: " A loft. " });
-  assert.deepEqual(ok, { values: { kind: "smithy", size: "small", means: "humble", condition: "worn", upper: 1, cellar: true, settlement: "city", road: true }, notes: "A loft.", unread: [] });
+  assert.deepEqual(ok, { values: { kind: "smithy", size: "small", means: "humble", condition: "worn", upper: 1, cellar: true, settlement: "city", road: true }, notes: "A loft.", unread: ["household"] });   /* (0.19.0: a smith's household is asked too) */
   const part = readAnswer({ kind: "shop", size: "huge", means: "rich", condition: "kept", upper: 3, cellar: "yes" });
-  assert.deepEqual(part.values, { kind: "shop", condition: "kept", settlement: "", road: false }); assert.deepEqual(part.unread, ["size", "means", "upper", "cellar"]);
+  assert.deepEqual(part.values, { kind: "shop", condition: "kept", settlement: "", road: false }); assert.deepEqual(part.unread, ["size", "means", "upper", "household", "cellar"]);
   assert.deepEqual(readAnswer({ kind: "inn", settlement: "the moon", road: "yes" }).unread.slice(-2), ["settlement", "road"]);   /* 0.12.0 */
   assert.ok(sys.includes("upper: 0, 1 or 2") && sys.includes("cellar: true or false"));
   assert.deepEqual(readAnswer({ kind: "house", upper: null, cellar: false }).unread.includes("upper"), true);   /* no reading is not "none" (review 7) */
   assert.equal(readAnswer({ kind: "house", upper: "2", cellar: true }).values.upper, 2);
-  assert.match(readAnswer({ kind: "tavern", size: "small" }).error, /no building/);
+  assert.match(readAnswer({ kind: "bathhouse", size: "small" }).error, /no building/);
   assert.match(readAnswer({ none: "That is a dragon." }).error, /dragon/);
   assert.ok(readAnswer(null).error && readAnswer("smithy").error && readAnswer([]).error);
   assert.equal(readAnswer({ kind: "fixed:smithy" }).error !== undefined, true);   /* the fixed test buildings are not the reading's to pick */
@@ -682,15 +683,14 @@ t("fl-8 a four-floor house: its own garret on top, one children's room, the tabl
   assert.ok(fires > 0, "some bedroom over the hearth has its own small fire");
 });
 t("fl-1 every brief with floors is sound on every floor, or says in plain words why it can't be built", () => {
-  let n = 0, built = 0, refused = 0, dead = 0;
-  const tooSmall = [];
+  let n = 0, built = 0, dead = 0;
   everyBrief(4, b => {
     if (BKINDS[b.kind].crypt || BKINDS[b.kind].site || BKINDS[b.kind].upper) return;   /* a crypt has no upper floors or cellar (cr-1); a site's floors are si-1's; a kind with its own floors is bk-1's */
     for (const [upper, cellar] of COMBOS) {
       const brief = { ...b, upper, cellar }, tag = JSON.stringify(brief); n++;
       let p; try { p = placeFromBrief(brief); } catch (e) {
-        /* only two upper floors over a smithy (its workshop is open to its roof) may be refused, and in plain words */
-        assert.ok(b.kind === "smithy" && upper === 2, `${tag}: ${e.message}`); assert.match(e.message, /has no room for two upper floors.*try another layout number/); refused++; continue;
+        /* (0.19.0: a smithy's upper floors stand over its home's range, so nothing is refused any more) */
+        assert.fail(`${tag}: ${e.message}`);
       }
       built++;
       assert.deepEqual(briefProblems(p), [], tag);
@@ -724,15 +724,14 @@ t("fl-1 every brief with floors is sound on every floor, or says in plain words 
          behind a flight is not made */
       const plain = placeFromBrief(b).floors[0], g = p.floors[0];
       const under = new Set(p.stairs.filter(st => st.lower === "ground" || st.upper === "ground").flatMap(st => stairSquares(st)));
-      if (b.kind === "house") continue;   /* 0.18.0: a home is planned with its floors (a stair needs its bay): hm-1 */
+      if (["house", "smithy", "shop", "tavern"].includes(b.kind)) continue;   /* 0.18.0: a home is planned with its floors (a stair needs its bay): hm-1; 0.19.0: a trade's home and a tavern too */
       assert.deepEqual(g.rooms, plain.rooms, tag);
       assert.deepEqual(g.openings, plain.openings.filter(op => op.kind !== "window" || !edgeSquares(op).some(k => under.has(k))), tag);
     }
   });
   /* dead space (a bare corner or wall stretch) is the furnishing's quality rule, not a fault: allowed in under 1% of the floors */
   assert.ok(dead <= Math.ceil(built * 0.01), `dead space on ${dead} floors of ${built} buildings`);
-  assert.ok(refused <= 3 * 3 * 4, `${refused} refused`);
-  assert.equal(n, 3 * 3 * 3 * 4 * COMBOS.length);
+  assert.equal(n, 4 * 3 * 3 * 4 * COMBOS.length);
 });
 t("fl-2 floors are the same for the same brief, and say so in the name", () => {
   const b = { kind: "house", size: "medium", means: "comfortable", seed: 2, upper: 2, cellar: true };
@@ -746,7 +745,7 @@ t("fl-2 floors are the same for the same brief, and say so in the name", () => {
   /* a smithy's top floor sees the workshop roof two storeys down (review 6) */
   const sm = placeFromBrief({ kind: "smithy", size: "medium", means: "grand", seed: 1, upper: 2 });
   assert.deepEqual(sm.floors.filter(f => f.roofs).map(f => [f.id, f.roofs[0].below ?? 1]), [["upper", 1], ["top", 2]]);
-  assert.match(paintPrompt(sm, sm.floors.find(f => f.id === "top")), /two storeys down\), roofed with small red-brown clay tiles/);
+  assert.match(paintPrompt(sm, sm.floors.find(f => f.id === "top")), /two storeys down\), each roofed with small red-brown clay tiles/);
   assert.equal(normalBrief({ upper: 7, cellar: 1 }).upper, 2); assert.equal(normalBrief({ upper: -1 }).upper, 0); assert.equal(normalBrief({ cellar: "on" }).cellar, true); assert.equal(normalBrief({ cellar: 1 }).cellar, false);
 });
 t("fl-3 a cellar or an upper floor is reached by its stairs; a room cut off from them is a problem", () => {
@@ -926,7 +925,7 @@ t("cl-4 a Foundry light finds its model light", () => {
 });
 
 /* 0.5.1, the yard (yard.mjs); 0.8.0: an inn's hitching rail, a manor's flowers, a mill's sacks, a temple's stone bench; Fable review 1: or its bell post, a tower's water barrel */
-const BY_DOOR = { house: ["seat", "barrel"], shop: "lanternpost", smithy: "trough", inn: "rail", manor: "flowers", watermill: "sack", windmill: "sack", temple: ["seat", "bellpost"], tower: "barrel" };
+const BY_DOOR = { house: ["seat", "barrel"], shop: "lanternpost", smithy: "trough", tavern: ["seat", "barrel"], inn: "rail", manor: "flowers", watermill: "sack", windmill: "sack", temple: ["seat", "bellpost"], tower: "barrel" };
 t("yd-1 every brief's yard: something by the front door, planting, nothing on a path, before a door, in the building or off the map", () => {
   const ov = (a, b) => a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01;
   for (const kind of BUILD_KINDS.filter(k => !BKINDS[k].castle)) for (const size of Object.keys(BSIZES)) for (const means of Object.keys(BMEANS)) for (const condition of ["kept", "abandoned"]) for (let seed = 1; seed <= 4; seed++) {   /* (a castle's ward: cs-2) */
@@ -944,7 +943,7 @@ t("yd-1 every brief's yard: something by the front door, planting, nothing on a 
     }
     /* lit lanterns only by a kept shop, each with its fixture; an abandoned yard says so (Fable review 7: a hallway's own lanterns are not the yard's) */
     const lan = g.lights.filter(l => l.kind === "lantern" && !/(^|-)hall-lantern/.test(l.fixture ?? ""));
-    assert.equal(lan.length, condition !== "kept" ? 0 : kind === "shop" ? 2 : kind === "inn" ? 1 : 0, `${tag}: lanterns`);
+    assert.equal(lan.length, condition !== "kept" ? 0 : ["shop", "tavern"].includes(kind) ? 2 : kind === "inn" ? 1 : 0, `${tag}: lanterns`);
     if (condition === "abandoned") assert.ok(yard.filter(q => q.kind !== "shrub").every(q => /broken|rotted|empty|overgrown|weed|rusted|split|dry|old|sunken|cracked|lichen|rotting/.test(q.label)), `${tag}: an abandoned yard`);
     assert.ok(paintPrompt(p).includes("in the yard, each once where the render shows it"), `${tag}: the prompt lists the yard`);
   }
@@ -1339,7 +1338,7 @@ t("ck-12 the count: a piece painted on the square at a flight's foot or head is 
   const hit = j.added.find(a => a.blocks); assert.ok(hit && hit.major, JSON.stringify(j.added));
   assert.ok(lookSpots(sp, fl, j, pad).some(x => /end of the stairs, which must be left clear/.test(x.words)));
   /* the same barrel two squares into the room is a small kind's extra: minor */
-  const away = { ...foot, x: foot.x + (d[0] ? 0 : 0), y: foot.y + (d[1] ? 0 : 3) + (d[0] ? 3 : 0) };
+  const away = { ...foot, x: foot.x - (d[1] ? 3 : 0), y: foot.y + (d[0] ? 3 : 0) };
   const j2 = judgeCount(sp, fl, JSON.stringify({ zones: fair.map(z => z.zone !== zn.n ? z : { ...z, pieces: [...z.pieces, { kind: "barrel", box_2d: box(away) }] }), walls: [] }), pad);
   assert.ok(!j2.added.some(a => a.blocks), JSON.stringify(j2.added));
 });
@@ -1915,7 +1914,8 @@ t("si-8 a lone building's upper floors are framed on the ground floor's yard (Rh
 });
 t("pl-15 a flight's squares and its two ends stay bare in the floor's painting (Fable review 10: a barrel, a pan stand); the look counts chimneys; barn sacks on a wall", () => {
   const sm = placeFromBrief({ kind: "smithy", size: "small", means: "humble", upper: 1, seed: 1, condition: "kept" });
-  for (const f of sm.floors) { const v = forPainter(f); assert.equal(v.later.length, 1, f.id); assert.match(paintPrompt2(sm, v), /Kept clear \(something is laid there later\): plain bare floor[^\n]*: \d+% to \d+% across, \d+% to \d+% down\./); }
+  /* (0.19.0: a smithy's ground floor is long enough for the short wording of the same line) */
+  for (const f of sm.floors) { const v = forPainter(f); assert.equal(v.later.length, 1, f.id); assert.match(paintPrompt2(sm, v), /Kept clear \(something is laid there later\): plain bare floor[^\n]*: \d+% to \d+% across, \d+% to \d+% down\.|Kept clear: plain bare floor, nothing on it: \d+-\d+%, \d+-\d+%\./); }
   const st = sm.floors[0].pieces.find(p => p.stair), v = forPainter(sm.floors[0]).later[0];
   assert.deepEqual([v.x, v.y, v.w, v.h], [st.x, st.y, st.w, st.h]);
   /* a site: each frame names only its own building's flights, in its own squares */
@@ -2214,7 +2214,7 @@ t("cs-13 (castles part 2, A) the fifth level touches nothing else: every other k
   /* (0.14.0: what the walls, roofs and windows are of changed every place's words; the places themselves are still 0.11.1's, those facts aside; 0.15.0
      moved the places too: paths, pillars, pews, stacks and a spillway, so both were held to its own; 0.16.0: towers, castles and the yards of
      some keeps moved for their solid walls, the rest as 0.15.0 left it: held to 0.16.0's, the small fort's ward too, painted as one picture) */
-  const was = JSON.parse(readFileSync(new URL("../review/baseline-0.18.0.json", import.meta.url), "utf8")), now = was;   /* (0.18.0: houses, farms and millers' houses are ranges now and hay stands in sheaves; every other kind was compared with 0.17.0 and is the same but for that word) */
+  const was = JSON.parse(readFileSync(new URL("../review/baseline-0.19.0.json", import.meta.url), "utf8")), now = was;   /* (0.18.0: houses, farms and millers' houses are ranges now and hay stands in sheaves; every other kind was compared with 0.17.0 and is the same but for that word) */
   let same = 0, wards = 0;
   /* (castles part 2, slice B: the medium and large castles are built now, so only the small fort's ward is held to the baseline) */
   for (const b of idBriefs().filter(b => (b.kind === "castle" && b.size === "small") || (b.kind !== "castle" && b.kind !== "keep" && b.seed === 1 && ["kept", "tended"].includes(b.condition)))) {
@@ -2579,7 +2579,7 @@ t("cs-28 (castles part 2, C) culling, frames and painting: every tower and the g
 });
 t("cs-29 (castles part 2, C) slice C touches nothing else: every other kind's places and the small forts byte for byte as before it (a sample of the identity sweep's baseline from before slice C; the whole sweep is tools/review/baseline.mjs check)", () => {
   const base = JSON.parse(readFileSync(new URL("../review/baseline-before-castles-c.json", import.meta.url), "utf8"));
-  const now = JSON.parse(readFileSync(new URL("../review/baseline-0.18.0.json", import.meta.url), "utf8"));   /* (0.15.0: see cs-13) */
+  const now = JSON.parse(readFileSync(new URL("../review/baseline-0.19.0.json", import.meta.url), "utf8"));   /* (0.15.0: see cs-13) */
   let same = 0, forts = 0;
   for (const b of idBriefs().filter(b => (b.kind === "castle" && b.size === "small") || (b.kind !== "castle" && b.kind !== "keep" && b.seed === 1 && ["kept", "tended"].includes(b.condition)))) {
     const k = JSON.stringify(b), o = base[k]; assert.ok(o, k);

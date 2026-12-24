@@ -154,9 +154,9 @@ export function setDown(plan) {
 export function stackPieces(plan, ids, X0, Y0) {
   const S = plan.stack; if (!S) return [];
   const x = X0 + S.x, cy = Y0 + S.y, r3 = v => Math.round(v * 1000) / 1000, out = [{ id: "house-stack", kind: "chimney", label: "the house's great stone chimney", x: r3(x - 0.45), y: r3(cy - 0.7), w: 0.9, h: 1.4, z: 18, color: "#6b5a50", keep: true, onWall: true, between: [S.a, S.b].filter(Boolean).map(r => r.label ?? (r.purpose === "kitchen" ? "the kitchen" : "the parlour")).join(" and ") }];
-  for (const r of [S.a, S.b].filter(Boolean)) {   /* (a two-room home's stack against its workshop has the one fire, `cook`) */
+  for (const r of [S.a, S.b].filter(Boolean)) {   /* (a two-room home's stack against its shop has the one fire, `cook`: furnish.mjs knows a lone fire as "hearth", and lit a second beside it) */
     const west = r.x < S.x, cook = r.purpose === "kitchen" || !!S.cook, len = cook ? 2.2 : 2, deep = 0.8;
-    out.push({ id: `${ids.get(r)}-hearth`, kind: "hearth", label: cook ? "a wide cooking hearth with a pot on its hook" : r.purpose === "parlour" ? "a stone fireplace with a log fire burning" : "a broad stone fireplace with a log fire burning", x: r3(west ? x - 0.5 - deep : x + 0.5), y: r3(cy - len / 2), w: deep, h: len, z: 4, color: "#7d776e",
+    out.push({ id: S.cook ? "hearth" : `${ids.get(r)}-hearth`, kind: "hearth", label: cook ? "a wide cooking hearth with a pot on its hook" : r.purpose === "parlour" ? "a stone fireplace with a log fire burning" : "a broad stone fireplace with a log fire burning", x: r3(west ? x - 0.5 - deep : x + 0.5), y: r3(cy - len / 2), w: deep, h: len, z: 4, color: "#7d776e",
       face: west ? "w" : "e", glow: "#ff8a20", keep: true, stack: "house-stack" });
   }
   return out;
