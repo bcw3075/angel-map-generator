@@ -66,12 +66,14 @@ export function homePlan(brief, rand) {
      and some in a village by the layout number (`turnHome` lays it so once it is built) */
   const alone = !brief.farm && !brief.part, trade = rand(), line = townhouse && !poor && brief.means !== "grand" && big < 2, side2 = rand(), turned = alone && (line || (townhouse && poor) || (brief.settlement === "village" && brief.means !== "grand" && side2 < 0.3)) ? { mirror: rand() < 0.5 } : null;
   if (turned) flip = townhouse ? !poor : form === "cottage";   /* the parlour, or a poor family's main room, is the end on the road, and the kitchen the end by the back yard */
+  /* a town house whose GM wants one floor sleeps its people on it (live test 0.18.0: the chambers were all over it, so nobody had a bed). A ruin keeps its plan: its chambers fell in */
+  const lone = form === "town" && !up && !["crumbling", "fallen"].includes(brief.condition);
   let first, main, end = null;
   if (form === "cottage") {
     main = up ? bay + 5 : 8 + (turn < 0.5 ? 1 : 0);
     first = room("bedroom", 0, 0, 5, d, { label: "the inner room", kit: "innerroom" });
   } else if (form === "town" && !poor) {
-    first = room("parlour", 0, 0, line && big ? 6 : 6 + Math.min(big, 1) + (d === 5 && turn < 0.5 ? 1 : 0), d, line && turned && !many && trade < 0.6 ? { kit: "craftroom", label: "the front workroom" } : line && many ? { kit: "parlourbed", label: "the parlour with the old folks' bed" } : up ? {} : { kit: "parlourbed", label: "the parlour with the best bed" });
+    first = room("parlour", 0, 0, line && big ? 6 : 6 + Math.min(big, 1) + (d === 5 && turn < 0.5 ? 1 : 0), d, line && turned && !many && !lone && trade < 0.6 ? { kit: "craftroom", label: "the front workroom" } : line && many ? { kit: "parlourbed", label: "the parlour with the old folks' bed" } : up ? {} : { kit: "parlourbed", label: "the parlour with the best bed" });
     main = line && big ? (up > 1 ? 9 : 8) : up > 1 ? 10 : 9;
   } else {
     /* (a poor family in a town has its kitchen and its main room on the street, and no parlour) */
@@ -85,7 +87,7 @@ export function homePlan(brief, rand) {
     end = room("bedroom", L, 0, Math.min(6 + (form === "grown" ? 0 : (big === 2 ? 1 : 0) + (d === 5 && side < 0.4 ? 1 : 0)), LONGEST - L), d, { label: "the parlour with the best bed", kit: "parlourbed" }); L += end.w;
   } else if (line) {
     room("kitchen", L, 0, 6, d, { kit: "homekitchen" }); L += 6; if (big) { room("store", L, 0, 3, d); L += 3; }
-  } else if (form === "town" && many) { end = poor && turned && up ? room("parlour", L, 0, 5, d, { label: "the front workroom", kit: "plaincraft" }) : room("bedroom", L, 0, 5, d, { label: "the old folks' chamber", ...plain }); L += 5; }   /* (and so a third chamber over it) */
+  } else if (form === "town" && (many || (poor && lone))) { end = poor && turned && up ? room("parlour", L, 0, 5, d, { label: "the front workroom", kit: "plaincraft" }) : room("bedroom", L, 0, 5, d, { label: many ? "the old folks' chamber" : "the chamber", ...plain }); L += 5; }   /* (and so a third chamber over it) */
   const study = form === "town" && !poor && brief.size === "large", twoWings = study && (many || brief.means === "grand" || turn < 0.5);
   if (study && !twoWings) { end = room("study", L, 0, 5, d); L += 5; }
   range("main", 0, 0, L, d, "x", roof, "the roof of the house's front range");

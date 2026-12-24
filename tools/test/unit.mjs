@@ -574,6 +574,8 @@ t("hm-2 a household's floors: a loft over a small country family, an upper floor
 });
 t("hm-3 everyone in the household has a bed, and the two fires stand back to back on one stack in the wall between their rooms", () => {
   for (const b of HOME_BRIEFS()) { const p = placeFromBrief(b), tag = JSON.stringify(b), need = householdOf(p.brief).need; assert.ok(sleepersOf(p, { doubles: true }) >= need, `${tag}: beds for ${sleepersOf(p, { doubles: true })} of ${need}`); }
+  /* (live test 0.18.0: a town house of one floor, a GM's pick, had its chambers in the floor it lacks, so nobody a bed; a ruin's fell in) */
+  for (const settlement of ["village", "city"]) for (const size of ["small", "medium", "large"]) for (const means of ["humble", "comfortable", "grand"]) for (const household of ["small", "large"]) for (const seed of [1, 2, 3]) { const b = { kind: "house", size, means, settlement, household, upper: 0, seed }; assert.ok(sleepersOf(placeFromBrief(b), { doubles: true }) >= 2, `${JSON.stringify(b)}: a bed on its one floor`); }
   const plan = homePlan(normalBrief({ kind: "house", size: "medium", means: "comfortable" }), () => 0.3), out = stackPieces(plan, new Map([[plan.first, "kitchen"], [plan.living, "living"]]), 3, 3);
   assert.deepEqual(out.map(q => q.kind), ["chimney", "hearth", "hearth"]); const [c, a, z] = out; assert.ok(Math.abs(c.x + c.w / 2 - 3 - plan.stack.x) < 0.01); assert.ok((a.x + a.w <= c.x + 0.01) !== (z.x + z.w <= c.x + 0.01), "one fire each side"); assert.match(c.between, /kitchen/);
   assert.deepEqual(stackPieces(homePlan(normalBrief({ kind: "house", size: "small", means: "humble" }), () => 0.3), new Map(), 0, 0), [], "a cottage's fire is at its gable");

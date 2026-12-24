@@ -40,7 +40,7 @@ Homes as ranges: a house, a farmhouse and a miller's house is one or more long n
 ## Checks
 - (hm-1) {unit} A home is one or more ranges, each one room deep under its own roof, its rooms filling them; the front door into the main room, a way out behind, no plan over 24 squares.
 - (hm-2) {unit} A household's floors: a loft over a small country family, an upper floor for a large one or in a town, two in a city for a large one; each lower range shows its roof beside them; the fires' one stack goes up through every floor.
-- (hm-3) {unit} Everyone in the household has a bed; the two fires stand back to back on one stack in the wall between their rooms.
+- (hm-3) {unit} Everyone in the household has a bed, and a home whose GM picked no upper floor has one at least, in a town too; the two fires stand back to back on one stack in the wall between their rooms.
 - (hm-4) {unit} Round the wings: a path at every outside door, firewood on a wall that isn't the front, the privy behind, nothing standing in a range.
 - (hm-5) {unit} What the reviews asked of every home: a kitchen has a window and a way out (its own, or its dairy's or store's), a wing's roof runs into its range, the privy stands clear of the well and has a way to it, every room but a store has a window (cellar steps that take a room's only one leave it another), a front workroom has a door to the street.
 - (hm-5b) {unit} A small home of any layout takes a cellar: its steps go down from the kitchen, the main room or, last, the inner room.

@@ -49,7 +49,7 @@ The build window: what it asks for each kind of building, how it says it, what i
 - (wn-12) {live} Dragged, closed and opened again it is where it was left; opened where another window's corner is, it stands a title bar down and right of it; the tool pressed twice gives one window; Enter in the layout number, or as it opens, builds nothing.
 - (wn-13) {live} "Place" with a spot to click: the hint, the click, and the brief's spot; with no overland sheet open, the hint says so.
 - (wn-14) {live} With real clicks: the country shows for a house and not for a castle or a keep; picked, it is on the scene's brief; with a spot to click it is greyed and says why.
-- (wn-15) {unit} The household shows for a house and a farm, a ruined one too (who lived there once), and for no other kind; its line says who gets a bed; "By the household" says its floors, and a picked number that is unusual gets one line.
+- (wn-15) {unit} The household shows for a house and a farm, a ruined one too (who lived there once), and for no other kind; its line says who gets a bed, and with no upper floor picked that there may not be one for everyone; "By the household" says its floors, and a picked number that is unusual gets one line.
 
 ## Traps
 - DialogV2 takes a textarea's `placeholder` and `maxlength` out of its content, and may call `render` twice: `wire` puts them back and runs once.
