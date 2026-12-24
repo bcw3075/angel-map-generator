@@ -68,6 +68,7 @@ Homes and trades as ranges: a house, a farmhouse, a miller's house, and since 0.
 - A farm's farmhouse carries its hands and farm facts on its own brief (`farm`, `hands`), set by site.mjs.
 - A fix to homes is walked on fresh random ones (every size, means, household, settlement), never only on the ones that showed the fault: four faults of 0.18.0 were in the fixes themselves.
 - "Rather there than not" is a preference, not a filter: a rule that dropped every place in the door's line left one smithy in ten with no forge (0.19.0, code review). Sort the bad places last, and check that the work's own piece is there.
+- Moving a wide door is walked again for every plan (long front, front of eight, gable end six wide): the move that cured one put another's door before the forge (0.19.0).
 
 ## Open items
 - The lobby by the stack with a winding stair (above).
