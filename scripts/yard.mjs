@@ -157,7 +157,7 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
   if (front) {
     if (brief.kind === "house") {
       const bench = { id: "yard-bench", kind: "seat", label: worn("a wooden bench against the wall beside the front door", "a broken bench against the wall beside the front door"), ...lie(front.side, 1.6, 0.5), z: 1.5, color: "#7a5636", face: front.side };
-      if (pick(1, 4) !== 1) for (const off of [1.8, -1.8, 2.6, -2.6].map(o => o * hand)) { const at = beside(front, bench.w, bench.h, off); if (put({ ...bench, ...at })) break; }
+      if (!row || pick(1, 4) !== 1) for (const off of [1.8, -1.8, 2.6, -2.6].map(o => o * hand)) { const at = beside(front, bench.w, bench.h, off); if (put({ ...bench, ...at })) break; }
       const barrel = { id: "yard-rain-barrel", kind: "barrel", label: worn("a rain barrel", "a rotted, empty rain barrel"), w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" };
       const f = main ? { x0: main.x, y0: main.y, x1: main.x + main.w, y1: main.y + main.h } : b;
       const corners = [[f.x0 - 0.92, f.y1 - 0.8], [f.x1 + 0.12, f.y1 - 0.8], [f.x0 - 0.92, f.y0], [f.x1 + 0.12, f.y0]].sort((p, q) => Math.hypot(p[0] - front.sq.x, p[1] - front.sq.y) - Math.hypot(q[0] - front.sq.x, q[1] - front.sq.y));
@@ -310,8 +310,8 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
     const pane = p => Math.min(9, ...wins.map(([x, y]) => gap(p, { x, y, w: 0, h: 0 }))), wall = p => Math.min(9, ...walls.map(q => gap(p, q)));
     const pv = seek({ id: "yard-privy", kind: "privy", label: worn("a little wooden privy with a crescent cut in its door", "a rotted, leaning wooden privy"), w: 1.2, h: 1.2, z: 7, color: "#7a5636" },
       p => { const d = off(p); return (d < 4 ? (4 - d) * 4 : d > 6 ? d - 6 : 0) + Math.max(0, 3 - pane(p)) * 5 + Math.max(0, 3 - wall(p)) * 2; });
-    if (brief.means === "grand" || townhome || brief.settlement === "alone") seek({ id: "yard-well", kind: "well", label: worn("a stone well with a wooden winch and a bucket", "an old stone well, its winch rotted away"), w: 1.4, h: 1.4, z: 3, color: "#8a847a" },
-      p => off(p) + Math.max(0, 1 - wall(p)) * 9 + (pv ? Math.max(0, 6 - gap(p, pv)) * 6 : 0));
+    if (brief.means === "grand" || (townhome && brief.means !== "humble") || brief.settlement === "alone") seek({ id: "yard-well", kind: "well", label: worn("a stone well with a wooden winch and a bucket", "an old stone well, its winch rotted away"), w: 1.4, h: 1.4, z: 3, color: "#8a847a" },
+      p => off(p) + Math.max(0, 1 - wall(p)) * 9 + (pv ? gap(p, pv) < 4.5 ? 99 : Math.max(0, 6 - gap(p, pv)) * 6 : 0));   /* (never close by the privy: a short town plot then draws from the street's) */
     if (brief.means === "grand") {
       const n = [...[1, 2].map(i => ({ ...plot(3, 2), id: `yard-garden-${i}`, label: worn("a neat garden bed of herbs and flowers edged with box", "an overgrown, weed-choked garden bed") }))].filter(q => seek(q, p => 6 + Math.abs(off(p) - 7) * 0.5 + (wall(p) < 1 ? 9 : 0) - (pieces.some(o => o.id === "yard-garden-1") ? 6 / (1 + gap(p, pieces.find(o => o.id === "yard-garden-1"))) : 0))).length;
       if (n) seek({ id: "yard-garden-bench", kind: "seat", label: worn("a stone garden bench", "an old, cracked stone bench gone green with moss"), w: 1.6, h: 0.5, z: 1.5, color: "#8a847a" }, p => gap(p, pieces.find(o => o.id === "yard-garden-1")) + (wall(p) < 0.5 ? 9 : 0));

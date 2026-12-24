@@ -20,7 +20,7 @@ const IN = {
   plainbed: "plainchamber sleeploft maidcloset servants farmhands maid children porter lodge fewchildren thchild thnurse thmaid thporter gtante gtmen", bunks: "bunkroom lordguard barracks barracksl garrison",
   guard: "guardroom gateguard innergate gatenook towerguard watchroom castlewatch cellguard thgate gtguard", arms: "armoury gatearms watchstore towerwalk gatewalkw gatewalke wtstore strongroom thstrong",
   store: "dairy scullery store fortstore keepstore towerstore mealstore sackstore alestore pantry buttery cellar homecellar winecellar granary binfloor thvault thwell gtstore gtcellar thlarder", loft: "loft dryloft", attic: "stairroom stairgarret garret lumber linenstore thpress",
-  coal: "coalcellar", stable: "stable coachhouse barn byre thstable thbyre", brew: "brewhouse thbrew", kennels: "kennels", shop: "shop", shed: "shed", mill: "millroom stonefloor",
+  coal: "coalcellar", stable: "stable coachhouse barn byre thstable thbyre", brew: "brewhouse thbrew", kennels: "kennels", shop: "shop", shed: "shed", craft: "craftroom", mill: "millroom stonefloor",
   chapel: "chapel nave sanctuary sidechapel tombhouse gtchapel", vestry: "vestry", tomb: "tomb crypthall passage", cell: "cell", winch: "winchroom winchrooml",
   top: "rooftop keeproof towertop gateplatform gateplatforml", gate: "gate"
 };
@@ -60,6 +60,7 @@ export const SIGNS = {
     brew: [["cauldron", "soot on the stones round the copper"], ["barrel casks", "wet rings and a dribble of ale by the casks"], ["", "spent grain trodden into the wet floor"]],
     kennels: [["kennel", "flattened straw and a gnawed bone in the kennels"], ["", "claw scratches on the floor"]],
     shop: [["counter", { humble: "the floor worn hollow before the counter", comfortable: "the floor worn pale before the counter", grand: "the clean-swept floor worn smooth before the counter" }], ["counter", "a few coins and a ball of twine on the counter"], ["table", "goods turned over on the tables by many hands"]],
+    craft: [["table", "snips of cloth and loose thread on the cutting table", /cutting/i], ["", "threads and scraps of wool on the floor"], ["chair", "a half-sewn sleeve over the back of a chair"], FIRE],
     shed: [["bench", "wood shavings and sawdust under the workbench"], ["", "dried mud trodden in from the yard"]],
     mill: [["", "a film of pale flour over everything, with footprints through it"], ["sack", "small spills of meal by the sacks"], ["millstones", "a ring of meal round the millstones"]],
     chapel: [["candle altar pegs", "wax drips under the candles", /candle/i], ["altar", { humble: "the flags worn hollow before the altar", comfortable: "the flags worn hollow before the altar", grand: "a sprig of evergreen on the altar and the flags worn hollow before it" }], ["pew bench", "the seats worn smooth"], ["", "the floor worn pale from the door"]],
@@ -93,6 +94,7 @@ export const SIGNS = {
     brew: [["cauldron", "old ash and dead leaves under the copper"], ["", "damp stains on the floor"]],
     kennels: [["", "rotted straw and old bones in the kennels"]],
     shop: [["counter", "a broken pair of scales under the dust on the counter"], ["shelves", "gaps and rat droppings on the shelves"]],
+    craft: [["table", "a rusted pair of shears under the dust on the cutting table", /cutting/i], ["", "moth-eaten scraps of cloth on the floor"]],
     shed: [["", "dead leaves and rust stains on the floor"]],
     mill: [["", "caked, mouldy meal in the cracks of the floor"]],
     chapel: [["altar", "stubs of long-dead wax on the altar"], ["", "damp stains spreading over the flags"]],

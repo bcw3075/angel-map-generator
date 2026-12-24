@@ -4361,7 +4361,7 @@ t("bd-2 every roof of every kind has a form from the known set that agrees with 
   const forms = {}; let n = 0;
   for (const { p, b, tag } of BD()) for (const f of p.floors) for (const r of f.roofs ?? []) { n++; const w = `${tag} ${f.id} ${r.label}`; forms[r.form] = (forms[r.form] ?? 0) + 1;
     assert.ok(["gable", "hip", "leanto", "flat"].includes(r.form), w); assert.equal(r.form === "flat", !!r.flat, w); if (p.buildings?.some(x => x.id === r.bld)) assert.notEqual(r.form, "flat", w);
-    if (p.castle) assert.equal(r.form, r.flat ? "flat" : "gable", w); else if (p.keep) assert.equal(r.form === "leanto", ["stable", "byre", "brewhouse", "bakehouse"].includes(r.bld) || /^the forebuilding/.test(r.label), w); else if (p.site) assert.equal(r.form, b.means === "grand" || p.buildings.find(x => x.id === r.bld)?.type === "manor" ? "hip" : "gable", w); else assert.equal(r.form, "leanto", w);
+    if (p.castle) assert.equal(r.form, r.flat ? "flat" : "gable", w); else if (p.keep) assert.equal(r.form === "leanto", ["stable", "byre", "brewhouse", "bakehouse"].includes(r.bld) || /^the forebuilding/.test(r.label), w); else if (p.site) assert.equal(r.form, b.means === "grand" || p.buildings.find(x => x.id === r.bld)?.type === "manor" ? "hip" : "gable", w); else assert.equal(r.form, p.ranges?.find(q => q.id === r.range)?.form ?? "leanto", w);
     assert.equal(!roofWords(r, f), !!r.flat, w); }
   assert.ok(n > 200 && Object.keys(forms).length === 4, JSON.stringify(forms));
 });

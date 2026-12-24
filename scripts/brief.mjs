@@ -738,7 +738,7 @@ export function shellFromBrief(input) {
     if (!ROOMS[r.purpose].hearth && B0.garden?.includes(r.purpose)) cand.sort((a, b) => (a.side === "n") - (b.side === "n"));
     /* castles part 2 (slice B): a kind that says which wall a room's fire takes (a castle hall's: its front, never the curtain's) */
     /* 0.18.0: a two-room cottage's fire and its stack stand at its gable end */
-    const want = home?.form === "cottage" ? ["w", "e"] : home?.fireAhead && r.purpose === "kitchen" ? ["s"]   /* (a store at its end: the fire on the front passage's side leaves the other to the back door and its path) */
+    const want = home?.form === "cottage" ? ["w", "e"] : home?.fireAhead && r.purpose === "kitchen" ? ["n"]   /* (a store at its end: the fire on the far side leaves the front passage's to its own door, one passage for both) */
       : B0.fireSide?.[r.purpose], s = (want ? cand.filter(x => want.includes(x.side)) : cand)[0]; if (!s) continue;
     const mid = (s.t0 + s.t1) / 2, t0 = Math.floor(mid - need / 2);
     ops.reserved.push({ o: s.o, l: s.l, t0, t1: t0 + need, room: r.id });
@@ -825,7 +825,8 @@ export function shellFromBrief(input) {
     let done = false;
     /* Fable review 2: a kitchen with no back or side wall free (an inn's, in the front strip) has its door at the far end of the front wall,
        a side door to the yard, before any store's */
-    const doorSides = r => B0.backFrom ? outer(r).filter(s => B0.backFrom.includes(s.side)) : [...outer(r).filter(s => s.side !== "s").sort((a, b) => (b.side === "n") - (a.side === "n")), ...(r.purpose === "kitchen" && B0.entry && !home ? outer(r).filter(s => s.side === "s") : [])];
+    const doorSides = r => home?.turned ? outer(r).filter(s => s.side !== "s" || home.fireAhead).sort((a, b) => ("we".includes(b.side) - "we".includes(a.side)) || (b.side === "s") - (a.side === "s"))   /* (an end-on home: out of its back gable, else into the passage its front door has) */
+      : B0.backFrom ? outer(r).filter(s => B0.backFrom.includes(s.side)) : [...outer(r).filter(s => s.side !== "s").sort((a, b) => (b.side === "n") - (a.side === "n")), ...(r.purpose === "kitchen" && B0.entry && !home ? outer(r).filter(s => s.side === "s") : [])];
     for (const r of cands) { for (const s of doorSides(r)) {
       /* a kitchen's back door keeps to one end of its wall, leaving the middle to the cooking hearth */
       const t = spot(ops, s.o, s.l, s.t0, s.t1, 1, r.purpose === "kitchen" ? 0.15 : 0.5, "door", rand); if (t == null) continue;
@@ -842,7 +843,7 @@ export function shellFromBrief(input) {
   const mul = MEANS[brief.means].windows;
   for (const r of rooms) {
     const rate = ROOMS[r.purpose].windows; if (!rate) continue;
-    const area = r.w * r.h; let want = Math.max(rate >= 4 ? 2 : 1, ROOMS[r.purpose].minWindows ?? 0, Math.round(rate * mul * area / 100));   /* Fable review 3: a mill floor at least 3 */
+    const area = r.w * r.h; let want = Math.max(home && area >= 40 && brief.means !== "humble" ? 3 : home && area >= 40 ? 2 : 0, rate >= 4 ? 2 : 1, ROOMS[r.purpose].minWindows ?? 0, Math.round(rate * mul * area / 100));   /* Fable review 3: a mill floor at least 3 */
     const ss = outer(r).filter(s => s.t1 - s.t0 >= 3);
     /* Fable review 4: a hallway's light is the window in its end wall (two squares wide, so the corner rule gives way) */
     if (r.purpose === "corridor") { for (const s of outer(r).filter(s => s.t1 - s.t0 === 2)) for (const t of [s.t0, s.t0 + 1]) if (want > 0 && ops.free(s.o, s.l, t, 1, "window")) { ops.add(s.o, s.l, t, 1, { kind: "window" }); want--; } continue; }

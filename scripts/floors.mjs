@@ -473,8 +473,8 @@ function cellarFor(ground, blocked, brief, rand, shell) {
         if (Math.min(C.w, C.h) < 3) continue;
         const [fx, fy] = f.foot; if (!inRect(C, fx, fy)) continue;
         const outerWall = o === "h" ? (c === F.y || c === F.y + F.h - 1) : (c === F.x || c === F.x + F.w - 1);
-        const t = Math.min(t0 - t0r, t1r - (t0 + FLIGHT));
-        cands.push({ f, C, s: from.indexOf(r.purpose) * 3 + (shell?.ranges && C.w * C.h < 25 ? 20 : 0) - (outerWall ? 1 : 0) + Math.min(t, 3) * 0.3 + rand() * 0.5 });
+        const t = Math.min(t0 - t0r, t1r - (t0 + FLIGHT)), fd = shell?.ranges && ground.openings.find(op => op.kind === "door" && op.front), nearDoor = fd && f.squares.some(([x, y]) => Math.hypot(x + 0.5 - (fd.a[0] + fd.b[0]) / 2, y + 0.5 - (fd.a[1] + fd.b[1]) / 2) < 2.3);
+        cands.push({ f, C, s: from.indexOf(r.purpose) * 3 + (shell?.ranges && C.w * C.h < 25 ? 20 : 0) - (outerWall ? 1 : 0) + (nearDoor ? 4 : 0) + Math.min(t, 3) * 0.3 + rand() * 0.5 });
       }
     }
   }

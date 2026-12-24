@@ -63,15 +63,15 @@ export function homePlan(brief, rand) {
   /* the bay the stair or landing takes at the main room's near end, and what the chambers past it need */
   const bay = up > 1 ? 5 : 4, poor = brief.means === "humble", many = brief.household === "large", townhouse = TOWNS.has(brief.settlement) && !isFarm(brief), plain = poor ? { kit: "plainchamber" } : {};
   /* gable end to the street, its rooms in line behind and its front door in the passage at its side: a town house but a wide-fronted large or rich one,
-     and some in the country by the layout number (`turnHome` lays it so once it is built) */
-  const alone = !brief.farm && !brief.part, line = townhouse && !poor && brief.means !== "grand" && big < 2, side2 = rand(), turned = alone && (line || (townhouse && poor) || (!townhouse && brief.means !== "grand" && side2 < 0.3)) ? { mirror: rand() < 0.5 } : null;
+     and some in a village by the layout number (`turnHome` lays it so once it is built) */
+  const alone = !brief.farm && !brief.part, trade = rand(), line = townhouse && !poor && brief.means !== "grand" && big < 2, side2 = rand(), turned = alone && (line || (townhouse && poor) || (brief.settlement === "village" && brief.means !== "grand" && side2 < 0.3)) ? { mirror: rand() < 0.5 } : null;
   if (turned) flip = townhouse ? !poor : form === "cottage";   /* the parlour, or a poor family's main room, is the end on the road, and the kitchen the end by the back yard */
   let first, main, end = null;
   if (form === "cottage") {
     main = up ? bay + 5 : 8 + (turn < 0.5 ? 1 : 0);
     first = room("bedroom", 0, 0, 5, d, { label: "the inner room", kit: "innerroom" });
   } else if (form === "town" && !poor) {
-    first = room("parlour", 0, 0, line && big ? 6 : 6 + Math.min(big, 1) + (d === 5 && turn < 0.5 ? 1 : 0), d, line && many ? { kit: "parlourbed", label: "the parlour with the old folks' bed" } : up ? {} : { kit: "parlourbed", label: "the parlour with the best bed" });
+    first = room("parlour", 0, 0, line && big ? 6 : 6 + Math.min(big, 1) + (d === 5 && turn < 0.5 ? 1 : 0), d, line && !many && trade < 0.45 ? { kit: "craftroom", label: "the front workroom" } : line && many ? { kit: "parlourbed", label: "the parlour with the old folks' bed" } : up ? {} : { kit: "parlourbed", label: "the parlour with the best bed" });
     main = line && big ? (up > 1 ? 9 : 8) : up > 1 ? 10 : 9;
   } else {
     /* (a poor family in a town has its kitchen and its main room on the street, and no parlour) */
@@ -113,7 +113,7 @@ export function homePlan(brief, rand) {
   } else if (form === "three" && (big || brief.farm)) {
     /* the store under the slope of a lean-to: behind the kitchen, or behind the main room; and in a large house a chamber to spare */
     const spare = big === 2 && !poor, ahead = spare && chamber("the guest chamber", { kit: "guestroom" });
-    const w = Math.min(6, Math.max(5, kb)), atMain = !up && side < 0.4 && main >= 7 && (!spare || ahead);
+    const w = Math.min(6, Math.max(5, kb)), atMain = !up && (loft || side < 0.4) && main >= 7 && (!spare || ahead);
     lean("store", atMain ? kb + main - w : 0, atMain ? w : kb, 3, {}, "the lean-to roof over the storeroom");
   }
 
@@ -187,6 +187,7 @@ export function homeFloors(shell, brief, plan, { reserved, rand, X0, Y0 }) {
   const kb = X0 + (plan.flip ? plan.living.x + plan.living.w : plan.living.x), dir = plan.flip ? -1 : 1, cols = (from, n) => (dir > 0 ? { x: kb + from, w: n } : { x: kb - from - n, w: n });
   const A = plan.first.w, rest = m.w - A - plan.bay, split = rest >= 9 && rest > m.h ? Math.floor(rest / 2) : 0;
   const poor = brief.means === "humble", large = brief.household === "large", town = plan.form === "town", farm = brief.farm && (brief.hands ?? 0) > 0 && !plan.rooms.some(r => r.kit === "farmhands"), maid = brief.farm ? brief.means === "grand" : brief.means !== "humble";   /* (a rich farm has its dairymaid) */
+  const open = rand();
   const lay = (id, below) => {
     const top = id === "top", R = (key, purpose, kit, label, c, y = m.y, h = m.h) => ({ id: `${id}-${key}`, purpose, ...(kit ? { kit } : {}), zone: purpose === "corridor" ? "corridor" : purpose === "store" ? "service" : "private", label, ...c, y, h, floor: "planks" });
     const rooms = [], ops = [], vx = n => (dir > 0 ? kb + n : kb - n), row = m.y + 1;
@@ -197,13 +198,17 @@ export function homeFloors(shell, brief, plan, { reserved, rand, X0, Y0 }) {
     if (f2) {
       const s = R("stair", "stairroom", top ? "stairgarret" : "stairroom", top ? "the garret at the stair's head" : "the stair chamber", cols(0, plan.bay)); rooms.push(s);
       ops.push(door("v", vx(0), row, s.label, a.label), door("v", vx(plan.bay), row, s.label, b.label));
+    } else if (!maid && open < 0.5) {   /* (no closet: the stair comes up in a chamber of its own, used for what the household stores) */
+      const s = R("stair", "stairroom", "stairroom", "the stair chamber", cols(0, plan.bay)); rooms.push(s);
+      ops.push(door("v", vx(0), row, s.label, a.label), door("v", vx(plan.bay), row, s.label, b.label));
     } else {
       const s = R("landing", "corridor", null, "the landing", cols(0, plan.bay), m.y, 2), c = R("closet", "store", maid ? "maidcloset" : "linenstore", maid ? "the maid's closet" : "the linen closet", cols(0, plan.bay), m.y + 2, m.h - 2); rooms.push(s, c);
       const k = rand() < 0.5 ? 1 : 2;
       ops.push(door("v", vx(0), row, s.label, a.label), door("v", vx(plan.bay), row, s.label, b.label), door("h", m.y + 2, dir > 0 ? kb + k : kb - k - 1, s.label, c.label));
     }
     rooms.push(b);
-    if (thru) { const c = R("chamber-c", "bedroom", top ? null : large ? (poor ? "plainchamber" : null) : "guestroom", top ? "the end chamber" : large ? "the young couple's chamber" : "the guest chamber", cols(plan.bay + split, rest - split)); if (top) { c.kit = "dryloft"; c.purpose = "store"; c.zone = "service"; c.label = "the drying loft"; } rooms.push(c);
+    if (thru) { const c = R("chamber-c", "bedroom", top ? null : large ? (poor ? "plainchamber" : null) : "guestroom", top ? "the end chamber" : large ? "the young couple's chamber" : "the guest chamber", cols(plan.bay + split, rest - split)); if (top) { Object.assign(c, { purpose: b.purpose === "chamber" ? "bedroom" : b.purpose, kit: b.kit, label: b.label }); if (!c.kit) delete c.kit; Object.assign(b, { purpose: "store", kit: "dryloft", zone: "service", label: "the drying loft" }); }   /* (the washing by the stair, the chamber at the end: nobody carries it through a bedroom) */
+      rooms.push(c);
       ops.push(door("v", vx(plan.bay + split), m.y + (rand() < 0.5 ? 1 : m.h - 2), b.label, c.label)); }
     const made = floor(id, FLOOR_NAMES[id], rooms, ops, roofsOf(below), [f, ...(f2 ? [f2] : [])].filter(g => !(top && g === f)));
     /* one chamber has a fire of its own, on the great stack that rises past it: never a poor house's, never the garret's, nor a chamber too small for bed and fire */
@@ -255,7 +260,7 @@ export function homePaths(shell) {
   }
   const b = doors.find(d => !d.o.front && /back door/.test(d.o.label ?? "")); if (!b) return out;
   const top = Math.min(...g.rooms.map(r => r.y));
-  if (town && shell.turned && top >= 4) { const deep = top > 5, w = cols - (deep ? 2 : 5); out.push({ x: deep || b.x < cols / 2 ? 1 : 4, y: top - (deep ? 3 : 2), w, h: deep ? 3 : 2 }); }   /* (leaving the far end of the yard, or in a short one its far corner, to the privy) */
+  if (town && shell.turned && top >= 4) { const deep = top > 5, k = (shell.brief.seed ?? 1) % 3, cut = !deep ? 5 : k === 0 ? 2 : k === 1 ? 5 : 6, h = deep && k !== 1 ? 3 : 2; out.push({ x: cut === 2 || b.x < cols / 2 ? 1 : cut - 1, y: top - h, w: cols - cut, h }); }   /* (leaving the far end of the yard, or in a short one its far corner, to the privy) */
   else { const q = b.dy ? { x: b.x - 1, y: b.dy < 0 ? b.y - 1 : b.y, w: 3, h: 2 } : { x: b.dx < 0 ? b.x - 1 : b.x, y: b.y - 1, w: 2, h: 3 }; if (clear(q)) out.push(q); }
   return out;
 }

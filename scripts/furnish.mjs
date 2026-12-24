@@ -1906,6 +1906,21 @@ PURPOSES.cottageroom = { ...PURPOSES.living, groups: plainHearth, storage: PURPO
 PURPOSES.fewchildren = { ...PURPOSES.children, groups: PURPOSES.children.groups.filter(s => !["kid-bed-3", "kid-bed-4"].includes(s.id)) };
 /* a home's kitchen, whose walls the loft's ladder, the lean-to's door and the stack take: a narrow shelf where the tall ones find no wall */
 PURPOSES.homekitchen = { ...PURPOSES.kitchen, storage: [...PURPOSES.kitchen.storage, { id: "pot-shelf", kind: "shelves", label: "a narrow shelf of pots and crocks", at: "wall", w: 1.2, h: 0.4, z: 5, color: "#6a4a2e", want: { window: "away" }, surface: "pots and crocks", unless: ["shelves", "dresser"], optional: true }] };
+/* a small town household that works at home: the room on the street is where the cloth is cut and the wool spun, by the light of its windows */
+PURPOSES.craftroom = {
+  anchor: [{ ...PURPOSES.parlour.anchor[0], label: "a stone fireplace with a log fire burning" }],
+  groups: [
+    { id: "craft-table", kind: "table", label: "a broad cutting table", at: "free", w: 2.6, h: 1.1, z: 2.8, color: "#8a5e38", want: { far: ["hearth", 1.5] }, surface: "folded wool cloth, shears, chalk and pins" },
+    { id: "craft-stool", kind: "stool", label: "a stool at the cutting table", at: "free", w: 0.5, h: 0.5, z: 1.5, color: C.mid, want: { near: ["craft-table", 0.7] } }
+  ],
+  storage: [
+    { id: "craft-cloth", kind: "shelves", label: "tall shelves of folded cloth and spools", at: "wall", w: 2, h: 0.5, z: 6.5, color: "#6a4a2e", want: { window: "away", far: ["hearth", 1] }, surface: "bolts of cloth and spools of thread" },
+    { id: "craft-chest", kind: "chest", label: "a chest of finished cloaks", at: "wall", w: 1.3, h: 0.65, z: 2, color: "#5e3e22", want: { far: ["hearth", 1] } },
+    { id: "craft-pegs", kind: "pegs", label: "half-made coats on wall pegs", at: "hung", w: 1.4, h: 0.2, z: 5, color: "#5a4a6a" }
+  ],
+  middle: [{ id: "craft-wheel", kind: "wheel", label: "a spinning wheel with its stool", at: "free", w: 1, h: 0.8, z: 3, color: "#6a4a2c", want: { near: ["hearth", 3], far: ["craft-table", 1] } }],
+  fill: [{ kind: "bucket", label: "a basket of wool", w: 0.7, h: 0.7, z: 2, color: "#a08a60", once: true }, { kind: "chair", label: "a rush-seated chair for a customer", w: 0.6, h: 0.6, z: 3, color: C.mid, at: "wall", once: true }, { kind: "sack", label: "a sack of raw wool", w: 0.9, h: 0.7, z: 2, color: "#c8bfa6", once: true }]
+};
 PURPOSES.innerroom = {
   anchor: [{ ...PURPOSES.bedroom.anchor[0], label: "a low bed with a straw mattress and a patched blanket" }],
   groups: [{ ...PURPOSES.bedroom.groups[1] }],
