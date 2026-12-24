@@ -585,6 +585,12 @@ function innYard(place, g, kept, boxes) {
   if (court) for (const [i, dx] of [[1, -2.6], [2, 2.6]]) put({ id: `yard-garden-${i}`, kind: "garden", label: worn("a kitchen garden bed of cabbages, leeks and herbs", "an overgrown, weed-choked garden bed"), w: 3, h: 2, z: 0.4, color: "#5e4630" }, grid(3, 2, court.x + court.w / 2 + dx, court.y + court.h + 3.5, 2.5));
   /* (third review: the smaller inns grew nothing, with a lawn by the kitchen) */
   else { const c = g.rooms.find(r => r.purpose === "commonroom"), kr = g.rooms.find(r => r.purpose === "kitchen"); if (c && kr) put({ id: "yard-garden-1", kind: "garden", label: worn("a kitchen garden bed of cabbages, leeks and herbs", "an overgrown, weed-choked garden bed"), w: 3, h: 2, z: 0.4, color: "#5e4630" }, gdoor ? grid(3, 2, gdoor.sq[0] + (gdoor.side === "w" ? -3 : 4), gdoor.sq[1] - 1.5, 3) : grid(3, 2, (c.x + c.w / 2 + kr.x + kr.w / 2) / 2, c.y - 3.5, 3)); }
+  /* (eighth review: no way led to the kitchen garden): from the nearest path to the bed's edge */
+  if (!court) for (const bed of g.pieces.filter(q => q.id === "yard-garden-1")) { const on = new Set(place.yard.paths.flatMap(q => Array.from({ length: q.w * q.h }, (_, i) => `${q.x + (i % q.w)},${q.y + Math.floor(i / q.w)}`)));
+    const clear = (x, y) => x >= 1 && y >= 1 && x < place.cols - 1 && y < place.rows - 1 && !overlap(bed, { x, y, w: 1, h: 1 }, 0) && !place.buildings.some(b => standsOn(b).some(z => overlap(z, { x, y, w: 1, h: 1 }, 0))) && !g.pieces.some(q => q.kind !== "path" && overlap(q, { x, y, w: 1, h: 1 }, 0));
+    const beside = [[bed.x + bed.w / 2, bed.y + bed.h + 0.5], [bed.x + bed.w + 0.5, bed.y + bed.h / 2], [bed.x - 0.5, bed.y + bed.h / 2]].map(q => q.map(Math.floor)).filter(q => clear(...q));
+    const way = beside.map(q => walk({ from: [q], clear: (x, y) => on.has(`${x},${y}`) || clear(x, y), done: (x, y) => on.has(`${x},${y}`) })).filter(Boolean).sort((p, q) => p.length - q.length)[0];
+    if (way && way.length <= 14) place.yard.paths.push(...way.filter(q => !on.has(q.join(","))).map(([x, y]) => ({ x, y, w: 1, h: 1 }))); }
   /* 0.20.0: the yard is trodden earth, and where there is a gate a plank fence closes it, from the gate bay to the stable, up the stable's far side and
      across the back, so the way in is the cart gate (first review: one side of it stood open) */
   const F = yardFence(place);
@@ -601,7 +607,7 @@ function innYard(place, g, kept, boxes) {
        of the way in from the gate: a carrier's wagon being unloaded, its goods beside it, the stable's muck and a lantern by its doors */
     const { box: B, west, st: S } = F, away = west ? B.x + 3 : B.x + B.w - 3, sd = outsideDoors(place).find(d => d.o.bld === "stable");
     const wagon = put({ id: "yard-wagon", kind: "cart", label: worn("a carrier's big four-wheeled wagon with a canvas cover, half unloaded", "a broken wagon, a wheel gone and its boards rotted"), w: 1.8, h: 3.4, z: 5, color: "#7a5636" }, grid(1.8, 3.4, B.x + B.w / 2, B.y + B.h * 0.42, 5));
-    if (wagon && kept) { put({ id: "yard-goods-1", kind: "crate", label: "a stack of a carrier's crates", w: 1.6, h: 0.9, z: 3.5, color: "#8a6a44" }, grid(1.6, 0.9, wagon.x + 0.9, wagon.y + 4.6, 2.5));
+    if (wagon && kept) { put({ id: "yard-goods-1", kind: "crate", label: "a stack of a carrier's crates", w: 1.6, h: 0.9, z: 3.5, color: "#8a6a44" }, [...grid(1.6, 0.9, wagon.x + 0.9, wagon.y - 1.2, 1.5).filter(s => s.y + 0.9 < wagon.y - 0.3), ...grid(1.6, 0.9, wagon.x + 0.9, wagon.y + 1.5, 4).filter(s => s.x + 1.6 < wagon.x - 0.3 || s.x > wagon.x + 2.1)]);   /* (eighth review: before the shafts, where the team is hitched) */
       put({ id: "yard-goods-2", kind: "barrel", label: "a barrel just unloaded", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b" }, grid(0.8, 0.8, wagon.x + (west ? 3 : -1.2), wagon.y + 1.7, 2.5)); }
     /* (sixth review: eleven fires and no woodpile): the kitchen's split wood stacked at the yard's edge, more of it for more fires */
     const kb = outsideDoors(place).find(d => d.o.bld === place.buildings[0].id && /back door from the kitchen/.test(d.o.label ?? "")), wy = kb ? kb.sq[1] : B.y + B.h * 0.4, wx = F.inner + (west ? -2.1 : 2.1);
@@ -676,9 +682,6 @@ function manorYard(place, g, kept, boxes) {
   const M = place.buildings[0], fronts = (M.ranges ?? [M.box]).map(q => ({ ...q, hall: q.id === "hall" })).sort((p, q) => q.hall - p.hall);
   const bedsAt = fronts.flatMap(q => [0.3, 0.7, 0.5].flatMap(t => [-1, -0.5, 0, 0.5, 1].map(d => ({ x: q.x + q.w * t + d - 1.2, y: q.y + q.h + 0.65 }))));
   const first = put({ id: "yard-manor-flowers", kind: "flowers", label: worn("a flower bed along the front", "a bed of weeds along the front"), w: 2.4, h: 0.7, z: 0.5, color: "#5e4630" }, bedsAt);
-  /* (seventh review: nothing out front told a rich house from a poor one) */
-  if (fd?.side === "s" && means === "grand") for (const pair of [[-1.3, 1.4], [-1.3, -4.6], [1.4, 4.7]]) { const two = pair.map((dx, i) => ({ id: `yard-manor-yew-${i + 1}`, kind: "shrub", label: worn("a clipped yew in a carved stone urn", "a dead shrub in a cracked stone urn"), x: r3(fd.sq[0] + dx), y: r3(fd.sq[1] + 0.12), w: 0.9, h: 0.9, z: 3, color: "#3e5a34" }));   /* (on the forecourt itself, either side of the door, or a pair along the front where the door stands in a corner; both or neither) */
-    if (two.every(q => !place.buildings.some(b => standsOn(b).some(z => overlap(q, z, 0.05))) && !g.pieces.some(z => overlap(q, z, 0.1)))) { g.pieces.push(...two); break; } }
   if (first && !poor) put({ ...first, id: "yard-manor-flowers-2" }, bedsAt.filter(q => Math.abs(q.x - first.x) >= 3.4).sort((p, q) => Math.abs(p.y - first.y) - Math.abs(q.y - first.y)));   /* (sixth review: one bed on one side) */
   return g;
 }

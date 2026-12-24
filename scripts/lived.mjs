@@ -15,7 +15,7 @@ export const meansOf = place => (["humble", "comfortable", "grand"].includes(pla
 
 /** The room's group, by its kit (furnish.mjs PURPOSES), else its purpose. */
 const IN = {
-  smithy: "smithy", kitchen: "greatkitchen kitchen living cottageroom homekitchen castlekitchen thkitchen", bakehouse: "bakehouse thbake", hall: "manorhall innroom houseplace plainplace commonroom taproom greathall castlehall hallchamber inndining manordining dining thhall", parlour: "manorparlour parlour solar thwithdraw thlady gtsolar",
+  smithy: "smithy", kitchen: "greatkitchen kitchen living cottageroom homekitchen castlekitchen thkitchen", bakehouse: "bakehouse thbake", hall: "manorhall innroom houseplace plainplace commonroom taproom greathall castlehall hallchamber inndining manordining dining thhall", parlour: "manorparlour settleparlour parlour solar thwithdraw thlady gtsolar",
   entrance: "entrance", study: "manorstudy study", bed: "innkeeper familychamber bedroom chamber innerroom parlourbed bestchamber sonchamber tavchamber masterbed manormaster lordchamber captain castlecaptain priestroom thlord gtbower", guest: "guestroom thguest gtguest gtbarracks",
   plainbed: "dormitory servantrow upperservants sleepingroom nursery plainchamber apprentices sleeploft maidcloset servants farmhands maid children porter lodge fewchildren thchild thnurse thmaid thporter gtante gtmen", bunks: "bunkroom lordguard barracks barracksl garrison",
   guard: "guardroom gateguard innergate gatenook towerguard watchroom castlewatch cellguard thgate gtguard", arms: "armoury gatearms watchstore towerwalk gatewalkw gatewalke wtstore strongroom thstrong",
