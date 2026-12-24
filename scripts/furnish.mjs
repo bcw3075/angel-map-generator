@@ -1817,7 +1817,7 @@ export const PURPOSES = {
       { id: "washstand", kind: "washstand", label: "a washstand", at: "wall", w: 0.9, h: 0.6, z: 3, color: "#7a5a3a", want: { window: "under" }, surface: "a basin, a jug and a towel" },
       { id: "luggage", kind: "chest", label: "a luggage rack with a traveller's pack", at: "wall", w: 1, h: 0.6, z: 2, color: "#5e3e22", want: { near: ["door", 2.5] } },
       { id: "pegs", kind: "pegs", label: "wall pegs for cloaks", at: "hung", w: 1.2, h: 0.2, z: 5, color: "#4f5a3a", want: { near: ["door", 2] } },
-      { id: "g-light", kind: "pegs", label: "a tallow candle in a tin sconce on the wall", at: "hung", w: 0.3, h: 0.2, z: 5, color: "#8a8a80", light: { kind: "candle", bright: 0, dim: 10, color: "#ffb95d", at: "mouth" }, ifDark: true }
+      { id: "g-light", kind: "pegs", label: "a tallow candle in a tin sconce on the wall", at: "hung", w: 0.3, h: 0.2, z: 5, color: "#8a8a80", light: { kind: "candle", bright: 0, dim: 10, color: "#ffb95d", at: "mouth" }, ifDark: true, kinds: ["inn"] }
     ],
     fill: [
       { kind: "chair", label: "a chair", w: 0.6, h: 0.6, z: 2.5, color: C.mid, once: true },
@@ -1954,6 +1954,7 @@ export const PURPOSES = {
     ],
     fill: [
       { kind: "bench", label: "a bench along the wall", w: 1.8, h: 0.6, z: 2, color: C.wood, at: "wall" },
+      { kind: "stool", label: "a stack of joint stools", w: 0.7, h: 0.7, z: 3, color: C.wood, at: "wall" },
       { kind: "pegs", label: "a hanging tapestry", w: 1.6, h: 0.2, z: 6, color: "#6a4a5a", at: "hung", means: ["comfortable", "grand"] }
     ]
   },

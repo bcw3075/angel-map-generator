@@ -352,6 +352,8 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
       if (walls.some(w => overlap(q, w, 0.15))) return false;
       if (paths.some(p => overlap(trunk, p, 0.1))) return false;
       if (taken.some(t => !t.path && overlap(q, t, 0.05))) return false;
+      /* (0.20.0: nor over the way out from under an inn's gallery or its cart way) */
+      if (floor.rooms.some(r => (r.purpose === "undergallery" || r.purpose === "cartway") && overlap(q, { x: r.x - 1, y: r.y - 1, w: r.w + 2, h: r.h + 2 }))) return false;
       /* nor over the clear floor another piece needs (a trough's front, a bench's seat): place.mjs `problems` refuses it (review 0.5.2 #3) */
       return [...pieces, ...floor.pieces].every(p => useZones(p).every(z => !overlap(q, z, 0.05))); };
     for (const q of landTrees(land, season, fitsTree)) { pieces.push(q); taken.push(q); }

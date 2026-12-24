@@ -1784,7 +1784,7 @@ t("bk-8 Fable review 2's rules: a privy for a tower and a priest's temple, the i
     if (kind === "inn") { const k = main.find(r => r.purpose === "kitchen"); assert.ok(g.openings.some(o => o.kind === "door" && /back door from the kitchen/.test(o.label ?? "")), `${tag}: the kitchen's own door out`); }
     if (kind === "manor") {
       const hall = main.find(r => r.purpose === "entrance");
-      if (hall) assert.ok(g.openings.some(o => o.kind === "door" && /entrance hall and the great hall|great hall and the entrance hall/.test(o.label ?? "")), `${tag}: the entrance hall opens into the great hall`);
+      if (hall) assert.ok(g.openings.some(o => o.kind === "gap" && /way through the carved screen between the great hall and the screens passage/.test(o.label ?? "")), `${tag}: the screens passage opens into the great hall`);
       const up = p.floors.find(f => f.id === "upper"); if (up) assert.ok(up.pieces.some(q => /master-(hearth|flue)$/.test(q.id)), `${tag}: a fire in the master bedchamber`);
     }
     if (kind === "farm") {

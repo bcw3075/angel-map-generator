@@ -314,6 +314,10 @@ function outsideDoors(place) {
   }
   return out;
 }
+/** The two squares a cart needs clear past an inn's cart way, on its yard side (0.20.0). */
+function cartEnds(g) {
+  return g.rooms.filter(r => r.purpose === "cartway").map(r => ({ x: r.x, y: r.y - 2, w: r.w, h: 2 }));
+}
 /** Dirt paths: from every outside door, the shortest way round the buildings (never within a square of a wall it doesn't lead to) to the
     approach along the bottom edge of the map, joining paths already laid where it meets them. Returned as one-square-high or -wide runs. */
 export function sitePaths(place) {
@@ -476,7 +480,7 @@ function wellAndPrivy(place, g, kept, boxes) {
     `crossing`), `grid` the spots round a point, nearest first. */
 function kit(place, g, kept, boxes) {
   const cols = place.cols, rows = place.rows, worn = (a, b) => (kept ? a : b);
-  const doors = outsideDoors(place).map(d => ({ x: d.sq[0] - 0.5, y: d.sq[1] - 0.5, w: 2, h: 2 }));
+  const doors = [...outsideDoors(place).map(d => ({ x: d.sq[0] - 0.5, y: d.sq[1] - 0.5, w: 2, h: 2 })), ...cartEnds(g)];
   const taken = () => [...place.yard.paths, ...doors, ...g.pieces.filter(p => kindOf(p).outside || !g.rooms.some(r => overlap(p, r, -0.05)))];
   const across = r => boxes.some(b => { const F = { x: b.x - SITE_MARGIN, y: b.y - SITE_MARGIN, w: b.w + 2 * SITE_MARGIN, h: b.h + 2 * SITE_MARGIN };
     return overlap(r, F, 0) && !(r.x >= F.x && r.y >= F.y && r.x + r.w <= F.x + F.w && r.y + r.h <= F.y + F.h); });
@@ -512,7 +516,7 @@ function innYard(place, g, kept, boxes) {
   const gate = g.rooms.find(r => r.purpose === "cartway");
   if (gate && st) { const west = st.x < gate.x, x0 = west ? st.x + st.w : gate.x + gate.w, x1 = west ? gate.x : st.x, y = Math.min(gate.y + gate.h, st.y + st.h) - 1;
     for (const [i, [a, b]] of [[x0, x0 + SITE_MARGIN], [x0 + SITE_MARGIN, x1 - SITE_MARGIN], [x1 - SITE_MARGIN, x1]].entries()) if (b - a >= 0.5)
-      g.pieces.push({ id: `yard-fence-${i + 1}`, kind: "fence", label: worn("a stout plank fence closing the inn's yard", "a leaning plank fence, half its boards gone"), x: r3(a + 0.05), y, w: r3(b - a - 0.1), h: 0.2, z: 5, color: "#7a5636" }); }
+      g.pieces.push({ id: `yard-fence-${i + 1}`, kind: "fence", label: worn("a stout plank fence closing the inn's yard", "a broken, leaning plank fence, half its boards gone"), x: r3(a + 0.05), y, w: r3(b - a - 0.1), h: 0.2, z: 5, color: "#7a5636" }); }
   const lamp = g.pieces.find(p => p.id === "yard-lantern");
   if (lamp && kept) g.lights.push({ kind: "lantern", fixture: lamp.id, x: r3(lamp.x + lamp.w / 2), y: r3(lamp.y + lamp.h / 2), bright: 30, dim: 60, color: "#ffc070", bld: place.buildings[0].id });
   return g;
@@ -536,7 +540,11 @@ function manorYard(place, g, kept, boxes) {
     if (put({ id: `yard-hedge-${i}`, kind: "fence", label: hedge, w: 0.4, h: r3(hy1 - hy0), z: 2.5, color: "#3f5a2c" }, [{ x: r3(x + dx), y: hy0 }, { x: r3(x + dx), y: hy0 + 0.3 }])) break;
   /* and a forecourt before the front door: the path widened to a gravel sweep where a coach draws up */
   const fd = outsideDoors(place).find(d => d.o.bld === place.buildings[0].id && d.o.front);
-  if (fd && fd.side === "s") { const fx = Math.max(0, fd.sq[0] - 2), fy = fd.sq[1]; for (let y = fy; y < fy + 2 && y < place.rows; y++) place.yard.paths.push({ x: fx, y, w: 5, h: 1, forecourt: true }); }
+  if (fd && fd.side === "s") { const fx = Math.max(0, fd.sq[0] - 2), fy = fd.sq[1]; for (let y = fy; y < fy + 2 && y < place.rows; y++) {
+    /* (0.20.0: between the wings of a manor only the ground there is) */
+    const free = x => !place.buildings.flatMap(standsOn).some(q => x + 1 > q.x && x < q.x + q.w && y + 1 > q.y && y < q.y + q.h);
+    let x0 = fd.sq[0], x1 = x0 + 1; while (x0 > fx && free(x0 - 1)) x0--; while (x1 < fx + 5 && free(x1)) x1++;
+    place.yard.paths.push({ x: x0, y, w: x1 - x0, h: 1, forecourt: true }); } }
   /* Fable review 7 (no trough or muck heap at a manor with horses): a trough beside the coach house, its muck heap behind it */
   const ch = place.buildings.find(b => b.id === "coachhouse")?.box;
   if (ch) {
@@ -622,7 +630,7 @@ function millYard(place, g, kept, boxes) {
     squares before every door and the pieces already there; a piece that fits nowhere is left out. */
 function farmYard(place, g, kept, boxes) {
   const cols = place.cols, rows = place.rows, worn = (a, b) => (kept ? a : b);
-  const doors = outsideDoors(place).map(d => ({ x: d.sq[0] - 0.5, y: d.sq[1] - 0.5, w: 2, h: 2 }));
+  const doors = [...outsideDoors(place).map(d => ({ x: d.sq[0] - 0.5, y: d.sq[1] - 0.5, w: 2, h: 2 })), ...cartEnds(g)];
   const taken = () => [...place.yard.paths, ...doors, ...g.pieces.filter(p => kindOf(p).outside || !g.rooms.some(r => overlap(p, r, -0.05)))];
   /* review 0.8.0 R-4: wholly in a building's frame (its box and SITE_MARGIN round it) or wholly out of every one, never across the edge where
      the join would cut it */

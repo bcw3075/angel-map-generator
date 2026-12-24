@@ -27,7 +27,7 @@ const ORD = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", 
 /** A plan being drawn: lists, and the calls that fill them. */
 function drawing() {
   const p = { great: true, rooms: [], ranges: [], doors: [], outs: [], fires: [], pillars: [], flights: [], levels: [], stack: null, f: null, f2: null, loft: null, turned: null }, seen = {};
-  const room = (purpose, x, y, w, h, more = {}) => { seen[purpose] = (seen[purpose] ?? 0) + 1; const r = { purpose, nth: seen[purpose], x, y, w, h, ...more }; p.rooms.push(r); return r; };
+  const room = (purpose, x, y, w, h, more = {}) => { seen[purpose] = (seen[purpose] ?? 0) + 1; const r = { purpose, nth: seen[purpose], ...(purpose === "commonroom" || purpose === "greathall" ? { best: true } : {}), x, y, w, h, ...more }; p.rooms.push(r); return r; };
   /* a door between two rooms on the line `o`, `l`, from t; `join`: as two great rooms join */
   const door = (a, b, o, l, t, more = {}) => p.doors.push({ a, b, o, l, t, ...more });
   const join = (a, b, o, l, t, label) => door(a, b, o, l, t, JOIN.kind === "gap" ? { n: JOIN.n, kind: "gap", arch: true, label } : { n: JOIN.n, label });
@@ -77,7 +77,7 @@ function smallInn(brief, rand, some) {
     const S = storey(p, id), last = id === "top" || brief.upper !== 2, hall = S.room("landing", "corridor", null, id === "top" ? "the top hallway" : "the upstairs hallway", 0, 0, L, HALLWAY);
     if (id === "top") p.flights.push({ id: "stair-top", lower: "upper", upper: "top", o: "h", c: 0, t0: k - 4, dir: -1 });
     /* the maids over the kitchen on the topmost floor, then the guest rooms, each the width of its bed and its door */
-    const rest = L - k, n = Math.floor(rest / 4), ws = Array.from({ length: n }, (_, i) => Math.floor(rest / n) + (i >= n - (rest % n) ? 1 : 0)); let x = 0;
+    const rest = L - k, n = Math.floor(rest / 5), ws = Array.from({ length: n }, (_, i) => Math.floor(rest / n) + (i >= n - (rest % n) ? 1 : 0)); let x = 0;
     for (const [i, w] of [k, ...ws].entries()) {
       const r = !i && last ? S.room("maids", "bedroom", "servants", "the maids' room", x, HALLWAY, w, d - HALLWAY) : S.room(`guest-room-${i + 1}`, "bedroom", "guestroom", next(), x, HALLWAY, w, d - HALLWAY);
       S.door(hall, r, "h", HALLWAY, i % 2 ? x + 1 : x + w - 2); x += w; }
@@ -209,7 +209,7 @@ function settle(p) {
 /** The posts along a covered walk's open side: thin, where four squares meet, taking no square. */
 export function walkPosts(plan, X0, Y0) {
   const r3 = v => Math.round(v * 1000) / 1000;
-  return plan.pillars.map((q, i) => ({ id: `walk-post-${i + 1}`, kind: "pillar", bears: true, post: true, label: "a timber post of the covered walk", x: r3(X0 + q.x - POST / 2), y: r3(Y0 + q.y - POST / 2), w: POST, h: POST, z: 10, color: "#6f4a2a", keep: true }));
+  return plan.pillars.map((q, i) => ({ id: `walk-post-${i + 1}`, kind: "pillar", bears: true, post: true, walk: true, label: "a timber post of the covered walk", x: r3(X0 + q.x - POST / 2), y: r3(Y0 + q.y - POST / 2), w: POST, h: POST, z: 10, color: "#6f4a2a", keep: true }));
 }
 
 /** The upper floors of a great house, over its tall ranges only: the hall, the common room and the lean-tos show their roofs beside them. */

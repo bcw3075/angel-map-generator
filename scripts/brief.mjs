@@ -170,7 +170,7 @@ export const BUILDINGS = {
        room or the hallway, never from a kitchen or a store */
     entry: "commonroom", serve: "commonroom", upFrom: ["corridor", "commonroom"],
     words: { humble: "roadside inn", comfortable: "busy coaching inn", grand: "grand town inn" },
-    rooms: { small: "a small inn (common room, kitchen, store, the keeper's room, guest rooms upstairs) and a stable", medium: "an inn with a hallway, a private dining room and guest rooms upstairs, and a stable", large: "a large inn with a hallway, a private dining room, two stores and guest rooms upstairs, and a big stable" },
+    rooms: { small: "a small inn in one long range (common room, kitchen, ale store, the keeper's room, guest rooms off a hallway upstairs) and a stable", medium: "an inn in two ranges round a yard: a great common room, a private dining room, a kitchen and a covered walk under the guest rooms' hallway, often a cart gate, and a stable", large: "a coaching inn in three ranges round a yard and a back court: a great common room, a private dining room, a brewhouse, a cart gate with a chamber over it, many guest rooms and a big stable" },
     sizes: {
       /* Fable review 2: the stores at the kitchen's end (left to right as the front: the kitchen is the front's right end), the keeper's room
          over the common room */
@@ -182,11 +182,11 @@ export const BUILDINGS = {
   manor: {
     label: "Manor (hall, parlour, kitchen wing, stable, garden)", cls: "great", layout: "ranges", site: true, upper: [1, 2], upKit: "bedroom", master: true,
     words: { humble: "modest country manor", comfortable: "country manor", grand: "great manor house" },
-    rooms: { small: "a small manor (great hall, parlour, kitchen, study, store, bedrooms upstairs) and a coach house", medium: "a manor with an entrance hall, a dining room across the hallway from the kitchen, a servants' room, bedrooms and a master chamber upstairs, a coach house and a hedged garden", large: "a great manor with an entrance hall, a dining room across the hallway from the kitchen, a study, a servants' room, bedrooms and a master chamber upstairs, a coach house, a granary and a hedged garden" },
+    rooms: { small: "a small manor: a great hall open to its roof between two wings, a screens passage, a parlour, a kitchen and pantry, chambers upstairs, and a coach house", medium: "a manor: a great hall open to its roof between a family wing and a service wing, a dining room, a study, a great chamber and bedrooms upstairs, a coach house and a hedged garden", large: "a great manor: a great hall with its rows of posts between a family wing and a service wing, a dining room, a study, a great chamber, bedrooms and the servants' rooms upstairs, a coach house, a granary and a hedged garden" },
     /* Fable review 1: one principal entrance (the great hall's door in a small manor, an entrance hall in the middle of the front in a bigger
        one), every front room off the hall, the kitchen behind the dining room across the hallway (or off the great hall), the parlour at
        the back over the garden, the stairs by the entrance */
-    entry: { small: "greathall", medium: "entrance", large: "entrance" }, garden: ["parlour", "study", "greathall"], serve: { small: "greathall", medium: "dining", large: "dining" }, upFrom: ["entrance", "greathall"],
+    entry: "entrance", garden: ["parlour", "study", "greathall"], serve: { small: "greathall", medium: "dining", large: "dining" }, upFrom: ["entrance", "greathall"],
     sizes: {
       small: { front: [{ purpose: "greathall", best: true, span: { grand: 8 } }, "parlour"], back: ["kitchen", "store", "study"] },
       medium: { front: ["dining", "entrance", { purpose: "greathall", best: true, span: { grand: 8 } }], hall: true, back: ["kitchen", "store", { purpose: "bedroom", kit: "servants", label: "the servants' room", area: [32, 44] }, "study", { purpose: "parlour", zone: "private" }] },
@@ -695,7 +695,7 @@ export function shellFromBrief(input) {
     /* 0.18.0: a home as ranges one room deep: see ranges.mjs `homePlan` */
     home = GREAT.has(brief.kind) ? greatPlan(brief, rand) : TRADES.has(brief.kind) ? tradePlan(brief, rand) : homePlan(brief, rand); W = home.W; D = home.D; home.room = new Map();
     for (const r of home.rooms) { const Q = ROOMS[r.purpose];
-      home.room.set(r, mk({ purpose: r.purpose, kit: r.kit, nth: r.nth, zone: r.zone ?? Q.zone, label: r.label ?? Q.label.replace(/^the /, `the ${r.nth > 1 ? ORD[r.nth] : ""}`), facts: { ...(r.partOut ? { partOut: true } : {}), ...(r.span ? { span: r.span } : {}), ...(r.floor ? { floor: r.floor } : {}) }, ...(r.double ? { double: true } : {}) }, X0 + r.x, Y0 + r.y, r.w, r.h)); }
+      home.room.set(r, mk({ purpose: r.purpose, kit: r.kit, nth: r.nth, zone: r.zone ?? Q.zone, label: r.label ?? Q.label.replace(/^the /, `the ${r.nth > 1 ? ORD[r.nth] : ""}`), facts: { ...(r.best ? { best: true } : {}), ...(r.partOut ? { partOut: true } : {}), ...(r.span ? { span: r.span } : {}), ...(r.floor ? { floor: r.floor } : {}) }, ...(r.double ? { double: true } : {}) }, X0 + r.x, Y0 + r.y, r.w, r.h)); }
   } else if (B0.layout === "temple") {
     /* 0.8.0 (Fable review 1): a temple on one axis, not strips: see `templeLayout` */
     temple = templeLayout(R, brief, rand, mk, X0, Y0, !!input.chapel); if (!temple) throw new Error(`No layout fits a ${brief.size} ${B0.words[brief.means]}.`);
@@ -1203,7 +1203,7 @@ function floorProblems(f) {
     if (r.inWall) continue;   /* (0.16.0: a strong room built in the wall's thickness is as narrow as the wall) */
     if ((r.bld === "barracks" || r.purpose === "cell") && Math.max(r.w, r.h) <= 2.5 * Math.min(r.w, r.h)) continue;   /* (0.16.0: a castle's barracks is a range against the wall, one roof deep; a strong room is a slot beside the guards) */
     /* (a great hall up to two and a half times: seven measured halls run 1.2 to 2.5, a wide keep castle's 2.4) */
-    if (!aspectOk(r, r.w, r.h) && !(r.purpose === "greathall" && Math.max(r.w, r.h) <= 2.5 * Math.min(r.w, r.h))) bad.push(`${r.label} is more than twice as long as it is wide.`);
+    if (!aspectOk(r, r.w, r.h) && !(r.purpose === "entrance" && Math.min(r.w, r.h) <= 2) && !(r.purpose === "greathall" && Math.max(r.w, r.h) <= 2.5 * Math.min(r.w, r.h))) bad.push(`${r.label} is more than twice as long as it is wide.`);
     /* (a door into a closet reached only through this room, its box room since Fable review 7, is not a way through) */
     const inside = doors.filter(o => !o.spiral && roomsAt(o).length === 2 && roomsAt(o).includes(r)).filter(o => { const q = roomsAt(o).find(x => x !== r);
       return doors.filter(d => d !== o && roomsAt(d).includes(q)).length > 0; });
@@ -1212,7 +1212,7 @@ function floorProblems(f) {
   /* 0.7.0: a ruin's doorways are empty gaps, so its back doorway is a gap */
   const ways = f.openings.filter(o => o.kind === "door" || (o.kind === "gap" && o.was === "door"));
   /* a guard tower keeps one door on purpose (Fable review 1) */
-  if (ground && !f.noBack && rooms.filter(r => r.purpose !== "corridor").length >= 3 && !ways.some(o => !o.front && roomsAt(o).length === 1)) bad.push("A building of three rooms or more has no back door.");
+  if (ground && !f.noBack && rooms.filter(r => r.purpose !== "corridor").length >= 3 && !ways.some(o => !o.front && (roomsAt(o).length === 1 || roomsAt(o).some(r => r.purpose === "undergallery")))) bad.push("A building of three rooms or more has no back door.");
   const seen = new Map();
   for (const o of doors) for (const s of sqOf(o)) { if (seen.has(s) && seen.get(s) !== (o.pair ?? o)) bad.push(`Two doors open into the square ${s}.`); seen.set(s, o.pair ?? o); }
   return bad;
