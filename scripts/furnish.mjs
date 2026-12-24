@@ -140,13 +140,15 @@ export const PURPOSES = {
         surface: "a set of scales, a ledger, a few coins and a candle", candle: true }
     ],
     groups: [
-      { id: "stool", kind: "stool", label: "the shopkeeper's stool", at: "behind", of: "counter", group: "counter", w: 0.5, h: 0.5, z: 2, color: C.mid },
+      { id: "stool", kind: "stool", label: "the shopkeeper's stool", at: "behind", of: "counter", group: "counter", w: 0.5, h: 0.5, z: 2, color: C.mid, optional: true },   /* (0.19.0: where the way through to the kitchen opens behind the counter, the shopkeeper stands) */
       { id: "display-1", kind: "table", label: "a display table of goods", at: "free", w: 1.6, h: 1.0, z: 2.5, color: "#8a5e38", want: { middle: true, near: ["frontdoor", 4] }, surface: "folded cloth, pots and tin cups" },
       { id: "display-2", kind: "table", label: "a display table of goods", at: "free", w: 1.6, h: 1.0, z: 2.5, color: "#8a5e38", want: { middle: true, far: ["display-1", 2] }, surface: "boots, belts and a few knives" }
     ],
     storage: [
       { id: "shop-shelves-1", kind: "shelves", label: "tall shelves of goods behind the counter", at: "wall", group: "counter", w: 2.4, h: 0.5, z: 6.5, color: "#6a4a2e", want: { behind: "counter", window: "away" }, surface: "jars, bottles, rope and lamp oil" },
       { id: "shop-shelves-2", kind: "shelves", label: "tall shelves of goods", at: "wall", w: 2.4, h: 0.5, z: 6.5, color: "#6a4a2e", want: { window: "away", far: ["counter", 1] }, surface: "baskets, candles and blankets" },
+      { id: "shop-shelves-3", kind: "shelves", label: "tall shelves of crockery and tin ware", at: "wall", w: 2.2, h: 0.5, z: 6.5, color: "#6a4a2e", want: { window: "away", far: ["shop-shelves-2", 1] }, surface: "plates, jugs, mugs and pans", optional: true },
+      { id: "shop-shelves-4", kind: "shelves", label: "tall shelves of bolts of cloth", at: "wall", w: 2, h: 0.5, z: 6.5, color: "#6a4a2e", want: { window: "away", far: ["shop-shelves-3", 1] }, surface: "bolts of wool, linen and sacking", minArea: 70, optional: true },
       { id: "shop-barrels", kind: "barrel", label: "a barrel of apples", at: "corner", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", want: { near: ["frontdoor", 4] } }
     ],
     middle: [
@@ -1575,7 +1577,8 @@ export const PURPOSES = {
   /* Fable review 3: an inn's second store keeps its drink (casks of ale, a rack of wine) */
   alestore: {
     anchor: [
-      { id: "as-casks", kind: "casks", label: "a rack of ale casks lying on their sides, one tapped", at: "wall", w: 3, h: 1.1, z: 3.5, color: "#6b4a2b", want: { door: "away" } }
+      { id: "as-casks", kind: "casks", label: "a rack of ale casks lying on their sides, one tapped", at: "wall", w: 3, h: 1.1, z: 3.5, color: "#6b4a2b", want: { door: "away" }, optional: true },
+      { id: "as-casks-2", kind: "casks", label: "two ale casks lying on their sides on a rack, one tapped", at: "wall", w: 2, h: 1, z: 3.5, color: "#6b4a2b", want: { door: "away" }, unless: "as-casks" }
     ],
     groups: [],
     storage: [
@@ -1953,7 +1956,7 @@ PURPOSES.innerroom = {
 };
 PURPOSES.homecellar = { ...PURPOSES.cellar, anchor: [{ ...PURPOSES.cellar.anchor[0], label: "a rack of ale casks lying on their sides", w: 2.2, h: 1 }],
   storage: [...PURPOSES.cellar.storage, { id: "cellar-wine", kind: "shelves", label: "a small rack of wine bottles", at: "wall", w: 1.4, h: 0.5, z: 5, color: "#5a3c22", optional: true, means: ["grand"] }] };
-PURPOSES.plainchamber = { ...PURPOSES.innerroom, storage: [{ id: "plain-kist", kind: "chest", label: "a plank chest of the household's clothes", at: "wall", w: 1.1, h: 0.6, z: 2, color: "#5e3e22", want: { far: ["bed", 1] } }, { id: "plain-shelf", kind: "shelves", label: "a rough shelf of folded blankets and a few pots", at: "wall", w: 1.3, h: 0.4, z: 5, color: "#6a4a2e", want: { window: "away", far: ["bed", 0.5] }, surface: "folded blankets and a few pots" }, ...PURPOSES.innerroom.storage.filter(s => s.id !== "inner-sacks" && s.id !== "inner-shelf")],
+PURPOSES.plainchamber = { ...PURPOSES.innerroom, groups: PURPOSES.innerroom.groups.map(s => (s.id === "chest" ? { ...s, optional: true } : s)), storage: [{ id: "plain-kist", kind: "chest", label: "a plank chest of the household's clothes", at: "wall", w: 1.1, h: 0.6, z: 2, color: "#5e3e22", want: { far: ["bed", 1] } }, { id: "plain-shelf", kind: "shelves", label: "a rough shelf of folded blankets and a few pots", at: "wall", w: 1.3, h: 0.4, z: 5, color: "#6a4a2e", want: { window: "away", far: ["bed", 0.5] }, surface: "folded blankets and a few pots" }, ...PURPOSES.innerroom.storage.filter(s => s.id !== "inner-sacks" && s.id !== "inner-shelf")],
   middle: [
     { id: "plain-table", kind: "desk", label: "a rough table under the window with a stool", at: "wall", w: 1.3, h: 0.7, z: 2.5, color: "#8a5e38", chairs: 1, want: { window: "under", far: ["bed", 1] }, surface: "mending, a wooden bowl and a candle stub", minArea: 24, optional: true },
     { id: "plain-wheel", kind: "wheel", label: "a spinning wheel with its stool", at: "free", w: 1, h: 0.8, z: 3, color: "#6a4a2c", want: { far: ["bed", 1] }, minArea: 26, optional: true },
@@ -2051,16 +2054,17 @@ PURPOSES.farmhands = Object.fromEntries(Object.entries(PURPOSES.servants).map(([
    size, so every size here is Angel's. */
 const TAP_TABLES = [
   { id: "table-1", kind: "table", label: "a long trestle table with a bench either side", at: "free", w: 2.4, h: 1, z: 2.5, color: "#8a5e38", benches: true, benchKind: "tablebench", surface: "tankards, a jug of ale and a candle", candle: true },
-  { id: "table-2", kind: "table", label: "a round table with three stools", at: "free", w: 1.3, h: 1.3, z: 2.5, color: "#8a5e38", want: { far: ["table-1", 1.2] }, surface: "a game of dice and three mugs" },
-  { id: "table-3", kind: "table", label: "a round table with three stools", at: "free", w: 1.3, h: 1.3, z: 2.5, color: "#8a5e38", want: { far: ["table-2", 1.2] }, surface: "bowls of stew and a candle", candle: true, optional: true },
+  { id: "table-2", kind: "table", label: "a round table with three stools", at: "free", w: 1.3, h: 1.3, z: 2.5, color: "#8a5e38", want: { far: ["table-1", 1.2] }, surface: "a game of dice and three mugs", optional: true, unless: "table-2" },
+  { id: "table-2", kind: "table", label: "a small round table with two stools", at: "free", w: 1, h: 1, z: 2.5, color: "#8a5e38", want: { far: ["table-1", 0.8] }, surface: "a game of dice and two mugs", unless: "table-2" },
+  { id: "table-3", kind: "table", label: "a round table with three stools", at: "free", w: 1.3, h: 1.3, z: 2.5, color: "#8a5e38", want: { far: ["table-2", 1.2] }, surface: "bowls of stew and a candle", candle: true, minArea: 50, optional: true },
   { id: "table-4", kind: "table", label: "a long trestle table with a bench either side", at: "free", w: 2.4, h: 1, z: 2.5, color: "#8a5e38", benches: true, benchKind: "tablebench", want: { far: ["table-1", 1.2] }, surface: "mugs and a platter of bread and cheese", minArea: 60, optional: true }
 ];
 PURPOSES.taproom = {
   anchor: [{ id: "hearth", kind: "hearth", label: "a broad stone fireplace with a log fire burning", at: "wall", w: 2, h: 0.8, z: 4, color: C.stone, want: { outside: true, window: "away", door: "away" }, glow: "#ff8a20",
     chimney: { label: "the tavern's stone chimney", w: 1.4, h: 0.9, z: 18, color: "#6b5a50" }, light: { kind: "hearth", bright: 20, dim: 40, color: "#ff8a20", at: "mouth" } }],
   groups: [
-    { id: "bar", kind: "bar", label: "the bar, a long wooden counter", at: "wall", w: 2.8, h: 0.8, z: 3.5, color: "#6e4a2c", want: { far: ["hearth", 1.2], near: ["servedoor", 2.5] }, surface: "tankards, a jug and a wiped cloth" },
-    { id: "bar-casks", kind: "casks", label: "casks of ale on a rack by the bar", at: "wall", w: 1.8, h: 0.8, z: 3.5, color: "#6b4a2b", want: { near: ["bar", 1.4] } },
+    { id: "bar", kind: "bar", label: "the bar, a long wooden counter", at: "wall", group: "bar", w: 2.8, h: 0.8, z: 3.5, color: "#6e4a2c", inset: 2, want: { far: ["hearth", 0.8], near: ["servedoor", 2.5] }, surface: "tankards, a jug and a wiped cloth" },
+    { id: "bar-casks", kind: "casks", label: "casks of ale on a rack behind the bar, one tapped", at: "wall", group: "bar", w: 2.4, h: 0.7, z: 3.5, color: "#6b4a2b", want: { behind: "bar" } },
     ...TAP_TABLES
   ],
   storage: [

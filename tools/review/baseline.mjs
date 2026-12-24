@@ -34,7 +34,7 @@ export function briefs() {
   const out = [];
   for (const kind of Object.keys(BUILDINGS)) for (const size of Object.keys(SIZES)) for (const means of Object.keys(MEANS)) for (const seed of [1, 2]) {
     const conds = BUILDINGS[kind].crypt ? ["tended", "defiled", "abandoned"] : ["kept", "abandoned", "crumbling"];
-    const floors = ["house", "smithy", "shop"].includes(kind) ? [{ upper: 0 }, { upper: 1, cellar: true }, { upper: 2, cellar: true }] : [{}];
+    const floors = ["house", "smithy", "shop", "tavern"].includes(kind) ? [{ upper: 0 }, { upper: 1, cellar: true }, { upper: 2, cellar: true }] : [{}];
     const extra = BUILDINGS[kind].power ? [{ power: "water" }, { power: "wind" }] : BUILDINGS[kind].crypt ? Object.keys(ENTRANCES).map(entrance => ({ entrance })) : [{}];
     for (const condition of conds) for (const fl of floors) for (const ex of extra) out.push({ kind, size, means, condition, seed, ...fl, ...ex });
   }

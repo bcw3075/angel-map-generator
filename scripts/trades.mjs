@@ -16,7 +16,7 @@ import { DEEP, LONGEST, TOWNS, setDown } from "./ranges.mjs";
 export const WORK_DEEP = 6;
 /** How long a workshop or a shop floor is: [fewest, most] squares, by size. */
 export const WORK_LONG = { smithy: { small: [10, 11], medium: [12, 13], large: [14, 15] }, shop: { small: [9, 10], medium: [11, 12], large: [13, 15] } };
-/** How long a taproom is, for its tables. */
+/** How long a taproom is, for its tables; two more (12 at most) where the cellar steps go down from it. */
 export const TAP_LONG = { small: [9, 9], medium: [10, 10], large: [12, 12] };
 const WHO = { smithy: "smith", shop: "shopkeeper", tavern: "keeper" };
 
@@ -35,7 +35,7 @@ export function tradePlan(brief, rand) {
   const garret = { b: { purpose: "bedroom", kit: "servants", label: "the servants' chamber" } };
 
   if (brief.kind === "tavern") {
-    const d = up > 1 ? 6 : poor ? DEEP.humble[0] : pick(DEEP.other), tapLong = some(TAP_LONG[brief.size]), side = rand(), turned = up && (town || side < 0.3) ? { mirror: rand() < 0.5 } : null, flip = turned ? false : rand() < 0.5;
+    const d = WORK_DEEP, tapLong = Math.min(12, some(TAP_LONG[brief.size]) + (brief.cellar ? 2 : 0)), side = rand(), turned = up && (town || side < 0.3) ? { mirror: rand() < 0.5 } : null, flip = turned ? false : rand() < 0.5;
     const keeper = { label: "the keeper's room", kit: poor ? "plainchamber" : "parlourbed" };
     let first, living, stack, f, f2 = null, box = null, L;
     if (up) {
@@ -53,10 +53,10 @@ export function tradePlan(brief, rand) {
       if (lone && many) chamber(0, 6, { label: "the old folks' chamber", ...plain }, "wing-2"); else if (big) lean("store", 0, 6, { kit: "alestore", label: "the ale store" }, "the ale store");
       if (lone) chamber(6 + tapLong - 6, 6, children);
     }
-    range("main", 0, 0, L, d, "x", grand && !turned ? "hip" : "gable", "the roof of the tavern");
+    ranges.unshift({ id: "main", x: 0, y: 0, w: L, h: d, ridge: "x", form: grand && !turned ? "hip" : "gable", label: "the roof of the tavern" });
     const thru = L - first.w - bay >= 9;
     return setDown({ trade: true, form: "tavern", d, rooms, ranges, stack, doors, bay, turned, road: turned ? "e" : "s", f: f ?? null, f2, loft: box, first, living, end: null, flip,
-      over: { upper: { a: { ...children, purpose: "bedroom" }, b: thru ? (many ? { label: "the married son's chamber", kit: poor ? "plainchamber" : null } : { purpose: "store", kit: "dryloft", label: "the drying loft" }) : best, c: best }, top: garret } });
+      over: { upper: { a: { ...children, purpose: "bedroom" }, b: thru ? (many ? { label: "the married son's chamber", kit: "plainchamber" } : { purpose: "store", kit: "dryloft", label: "the drying loft" }) : best, c: best }, top: garret } });
   }
 
   /* ---- a smithy or a shop ---- */
@@ -89,7 +89,7 @@ export function tradePlan(brief, rand) {
     else if (loft) { f = { o: "v", c: 0, t0: 1, dir: -1 }; box = { x: 0, y: 0, w: kb, h: d }; }
     /* behind: the store under a lean-to, against the kitchen or (a smithy's fuel and iron, where it doesn't stand on the street) the workshop itself */
     if (lone && many) chamber(0, 6, { label: "the young couple's chamber", ...plain }, "wing-2");
-    else if (big && !lone && smith && form === "yard" && rand() < 0.6) { const y = d + long - 6; room("store", -3, y, 3, 5, { kit: "fuelstore", label: "the fuel and iron store" }); ranges.push({ id: "leanto", x: -3, y, w: 3, h: 5, high: "E", form: "leanto", label: "the lean-to roof over the fuel and iron store" }); }
+    else if (big && !lone && smith && form === "yard" && rand() < 0.6 && L + 3 <= LONGEST) { const y = d + long - 6; room("store", -3, y, 3, 5, { kit: "fuelstore", label: "the fuel and iron store" }); ranges.push({ id: "leanto", x: -3, y, w: 3, h: 5, high: "E", form: "leanto", label: "the lean-to roof over the fuel and iron store" }); }
     else if (big) lean("store", 0, kb, smith ? { kit: "fuelstore", label: "the fuel and iron store" } : { kit: "stockroom", label: "the stockroom" }, smith ? "the fuel and iron store" : "the stockroom");
     if (lone) chamber(Math.min(L - 6, kb + 1 + (rand() < 0.5 ? 1 : 0)), 6, children);
   }

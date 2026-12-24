@@ -118,7 +118,7 @@ export function oneSpanDeep(place, P = { max: 6, hallway: 2, shared: 3 }) {
 
 /* ---------- C43: no hallway in a dwelling or a trade ---------- */
 export function noHallway(place, P = { over: 4, stairRoom: 6 }) {
-  const out = [];
+  const out = []; if (["crumbling", "fallen"].includes(place.brief?.condition)) return out;   /* (0.19.0: a ruin's storeroom, its shelves long gone, is no hallway; the same plan is looked at furnished) */
   for (const f of place.floors) for (const r of f.rooms.filter(inside)) { const cls = classOf(place, f, r); if ((cls !== "dwelling" && cls !== "trade") || r.w * r.h <= P.over) continue;
     const n = ways(f, r).length; if (n < 2) continue; const mine = f.pieces.filter(q => holds(r, q));
     if (mine.some(q => ["work", "rest", "store"].includes(kindOf(q).job) && !kindOf(q).hung)) continue;
