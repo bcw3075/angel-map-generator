@@ -695,7 +695,7 @@ export function shellFromBrief(input) {
     /* 0.18.0: a home as ranges one room deep: see ranges.mjs `homePlan` */
     home = GREAT.has(brief.kind) ? greatPlan(brief, rand) : TRADES.has(brief.kind) ? tradePlan(brief, rand) : homePlan(brief, rand); W = home.W; D = home.D; home.room = new Map();
     for (const r of home.rooms) { const Q = ROOMS[r.purpose];
-      home.room.set(r, mk({ purpose: r.purpose, kit: r.kit, nth: r.nth, zone: r.zone ?? Q.zone, label: r.label ?? Q.label.replace(/^the /, `the ${r.nth > 1 ? ORD[r.nth] : ""}`), facts: { ...(r.partOut ? { partOut: true } : {}), ...(r.floor ? { floor: r.floor } : {}) }, ...(r.double ? { double: true } : {}) }, X0 + r.x, Y0 + r.y, r.w, r.h)); }
+      home.room.set(r, mk({ purpose: r.purpose, kit: r.kit, nth: r.nth, zone: r.zone ?? Q.zone, label: r.label ?? Q.label.replace(/^the /, `the ${r.nth > 1 ? ORD[r.nth] : ""}`), facts: { ...(r.partOut ? { partOut: true } : {}), ...(r.span ? { span: r.span } : {}), ...(r.floor ? { floor: r.floor } : {}) }, ...(r.double ? { double: true } : {}) }, X0 + r.x, Y0 + r.y, r.w, r.h)); }
   } else if (B0.layout === "temple") {
     /* 0.8.0 (Fable review 1): a temple on one axis, not strips: see `templeLayout` */
     temple = templeLayout(R, brief, rand, mk, X0, Y0, !!input.chapel); if (!temple) throw new Error(`No layout fits a ${brief.size} ${B0.words[brief.means]}.`);
@@ -949,7 +949,7 @@ export function shellFromBrief(input) {
       const S = home.stack, y = S && Y0 + S.y, fires = S ? [-2, -1, 1, 2].map(k => ({ o: "v", l: X0 + S.x + k, t0: Math.floor(y - 1.3), t1: Math.ceil(y + 1.3) })) : [];
       addFloors(shell, { ...brief, upper: 0 }, { reserved: [...ops.reserved, ...fires], rand: frand }); }
     /* a room whose cellar steps took its window's wall has another beside them */
-    for (const r of rooms.filter(q => q.purpose !== "store")) { const g = shell.floors[0];
+    for (const r of rooms.filter(q => q.purpose !== "store" && !(home.great && !ROOMS[q.purpose].windows))) { const g = shell.floors[0];
       if (g.openings.some(o => o.kind === "window" && sqOf(o).some(k => { const [x, y] = k.split(",").map(Number); return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; }))) continue;
       const steps = new Set(shell.stairs.filter(s => s.lower === "ground" || s.upper === "ground").flatMap(s => { const q = []; for (let x = s.x; x < s.x + s.w; x++) for (let y = s.y; y < s.y + s.h; y++) q.push(`${x},${y}`); return q; }));
       let got = null; for (const s of outer(r)) for (let t = s.t0 + 1; t + 1 < s.t1 && !got; t++) { const u = unit(s.o, s.l, t); if (!ops.free(s.o, s.l, t, 1, "window") || sqOf(u).some(k => steps.has(k))) continue; got = u; }

@@ -97,7 +97,9 @@ export function oneSpanDeep(place, P = { max: 6, hallway: 2, shared: 3 }) {
       for (const r of rooms) {
         /* a great house's hallway on the outer side of its rooms is no second room deep */
         if (cls.has("great") && Math.min(r.w, r.h) <= P.hallway && Math.max(r.w, r.h) > 2 * Math.min(r.w, r.h)) { const v = r.w < r.h, free = d => { let n = 0; for (let t = 0; t < Math.max(r.w, r.h); t++) if (!all.has(v ? `${d < 0 ? r.x - 1 : r.x + r.w},${r.y + t}` : `${r.x + t},${d < 0 ? r.y - 1 : r.y + r.h}`)) n++; return n / Math.max(r.w, r.h); };
-          if (free(-1) > 0.8 || free(1) > 0.8) continue; }
+          if (free(-1) > 0.8 || free(1) > 0.8) continue;
+          /* 0.20.0: a hallway that a second range joins: only the lengths with a room on both sides count */
+          cells.push(...cellsOf(r).filter(k => { const [x, y] = k.split(",").map(Number); return v ? all.has(`${r.x - 1},${y}`) && all.has(`${r.x + r.w},${y}`) : all.has(`${x},${r.y - 1}`) && all.has(`${x},${r.y + r.h}`); })); continue; }
         const rows = aisled(r) ? rowsOf(f, r) : []; if (!rows.length) { cells.push(...cellsOf(r)); continue; }
         /* an aisled room counts by its widest strip */
         const at = [0, ...rows.flatMap(x => [x.lo, x.hi]), Math.min(r.w, r.h)], s = []; for (let i = 0; i < at.length; i += 2) s.push([at[i], at[i + 1]]); const w = s.reduce((a, b) => (b[1] - b[0] > a[1] - a[0] + E ? b : a));

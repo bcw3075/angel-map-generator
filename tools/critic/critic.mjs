@@ -40,7 +40,9 @@ const outerSides = (place, r) => { const b = boxOf(place, r.bld), e = 0.01, s = 
   if (Math.abs(r.x - b.x) < e) s.push("w"); if (Math.abs(r.x + r.w - b.x - b.w) < e) s.push("e"); if (Math.abs(r.y - b.y) < e) s.push("n"); if (Math.abs(r.y + r.h - b.y - b.h) < e) s.push("s"); return s; };
 /* (0.18.0: a home of several ranges has doors into the corner between two of them: outside is where one side has no room) */
 const openSide = (f, o) => { const [x, y] = opMid(o), up = o.a[0] === o.b[0], at = s => f.rooms.some(r => { const px = up ? x + s : x, py = up ? y : y + s; return px > r.x && px < r.x + r.w && py > r.y && py < r.y + r.h; }); return at(-0.5) !== at(0.5); };
-const outsideDoors = (place, f, bld) => f.openings.filter(o => o.kind === "door" && (!bld || o.bld === bld) && (onBox(opMid(o), boxOf(place, o.bld)) || ((place.buildings?.find(b => b.id === o.bld) ?? place).ranges && openSide(f, o))));
+/* (0.20.0: a yard door under an inn's gallery, whose walk is open to the yard, is an outside door) */
+const onWalk = (f, o) => /yard door|back door/.test(o.label ?? "") && f.rooms.some(r => r.cover === "open" && r.bld === o.bld && onEdge(o, r));
+const outsideDoors = (place, f, bld) => f.openings.filter(o => o.kind === "door" && (!bld || o.bld === bld) && (onWalk(f, o) || onBox(opMid(o), boxOf(place, o.bld)) || ((place.buildings?.find(b => b.id === o.bld) ?? place).ranges && openSide(f, o))));
 const yard = (f, kind) => f.pieces.filter(q => q.id?.startsWith("yard-") && q.kind === kind);
 const ground = place => place.floors.find(f => (f.elev ?? 0) === 0) ?? place.floors[0];
 const SLEEP = /\b(bedroom|guest|servant|bunk|dormitor|farmhand|children|priest|maid|groom)/;   /* (at a word's start: "the strongroom" is no groom's room) */
@@ -77,7 +79,7 @@ const CHECKS = {
     return out; },
   /* C09: a household with a fire has a woodpile, near an outside door (warn) */
   C09: (place, P) => { if (!place.lived || P.skip.includes(place.brief?.kind)) return [];
-    if (!place.floors.some(f => f.pieces.some(q => /fireplace|hearth|stove|range/.test(q.label ?? "")))) return [];   /* no fire, no firewood */ const f = ground(place), piles = f.pieces.filter(q => q.id?.startsWith("yard-") && /wood/.test(q.kind));
+    if (!place.floors.some(f => f.pieces.some(q => /fireplace|hearth|stove|range/.test(q.label ?? "")))) return [];   /* no fire, no firewood */ const f = ground(place), piles = f.pieces.filter(q => /wood/.test(q.kind) && (q.id?.startsWith("yard-") || f.rooms.some(r => r.cover === "open" && r.purpose !== "ward" && inRoom(q, r))));   /* (0.20.0: or stacked dry under an inn's gallery) */
     if (!piles.length) return [{ value: 99, said: "no woodpile in the yard" }];
     const doors = outsideDoors(place, f, dwelling(place)); if (!doors.length) return [];
     const d = Math.min(...piles.flatMap(w => doors.map(o => boxGap(w, { x: opMid(o)[0], y: opMid(o)[1], w: 0, h: 0 }))));

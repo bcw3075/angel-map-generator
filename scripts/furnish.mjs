@@ -1816,7 +1816,8 @@ export const PURPOSES = {
       { id: "g-bed-2", kind: "bed", label: "a narrow truckle bed for a servant or companion", at: "wall", w: 1, h: 2, z: 2, color: "#c9b892", head: "wall", want: { far: ["bed", 0.6] }, optional: true, means: ["grand"] },
       { id: "washstand", kind: "washstand", label: "a washstand", at: "wall", w: 0.9, h: 0.6, z: 3, color: "#7a5a3a", want: { window: "under" }, surface: "a basin, a jug and a towel" },
       { id: "luggage", kind: "chest", label: "a luggage rack with a traveller's pack", at: "wall", w: 1, h: 0.6, z: 2, color: "#5e3e22", want: { near: ["door", 2.5] } },
-      { id: "pegs", kind: "pegs", label: "wall pegs for cloaks", at: "hung", w: 1.2, h: 0.2, z: 5, color: "#4f5a3a", want: { near: ["door", 2] } }
+      { id: "pegs", kind: "pegs", label: "wall pegs for cloaks", at: "hung", w: 1.2, h: 0.2, z: 5, color: "#4f5a3a", want: { near: ["door", 2] } },
+      { id: "g-light", kind: "pegs", label: "a tallow candle in a tin sconce on the wall", at: "hung", w: 0.3, h: 0.2, z: 5, color: "#8a8a80", light: { kind: "candle", bright: 0, dim: 10, color: "#ffb95d", at: "mouth" }, ifDark: true }
     ],
     fill: [
       { kind: "chair", label: "a chair", w: 0.6, h: 0.6, z: 2.5, color: C.mid, once: true },
@@ -1856,6 +1857,71 @@ export const PURPOSES = {
       { kind: "pegs", label: "a hanging tapestry", w: 1.6, h: 0.2, z: 6, color: "#6a4a5a", at: "hung" }
     ]
   },
+  /* 0.20.0: where a great household's servants sleep, two to a bed as they did */
+  dormitory: {
+    anchor: [
+      { id: "cot-1", kind: "bed", sleeps: 2, label: "a plain wide bed shared by two servants", at: "wall", w: 1.4, h: 2, z: 1.8, color: "#bfb08a", head: "wall", want: { window: "away", door: "away" } }
+    ],
+    groups: [
+      { id: "cot-2", kind: "bed", sleeps: 2, label: "a plain wide bed shared by two servants", at: "wall", w: 1.4, h: 2, z: 1.8, color: "#bfb08a", head: "wall", want: { far: ["cot-1", 0.6] } },
+      { id: "cot-3", kind: "bed", sleeps: 2, label: "a plain wide bed shared by two servants", at: "wall", w: 1.4, h: 2, z: 1.8, color: "#bfb08a", head: "wall", want: { far: ["cot-2", 0.6] }, optional: true }
+    ],
+    storage: [
+      { id: "sv-light", kind: "pegs", label: "a tallow candle in a tin sconce on the wall", at: "hung", w: 0.3, h: 0.2, z: 5, color: "#8a8a80", light: { kind: "candle", bright: 0, dim: 10, color: "#ffb95d", at: "mouth" } },
+      { id: "sv-chest", kind: "chest", label: "a shared chest of plain clothes", at: "wall", w: 1, h: 0.6, z: 2, color: "#5e3e22" },
+      { id: "sv-pegs", kind: "pegs", label: "pegs with aprons and work clothes", at: "hung", w: 1.4, h: 0.2, z: 5, color: "#4f5a3a" },
+      { id: "sv-wash", kind: "washstand", label: "a plain washstand", at: "wall", w: 0.8, h: 0.6, z: 3, color: "#7a5a3a", want: { window: "under" }, surface: "a chipped basin and a jug" }
+    ],
+    fill: [
+      { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid, once: true },
+      { kind: "bucket", label: "a basket of mending", w: 0.7, h: 0.7, z: 2, color: "#a08a60", once: true },
+      { kind: "bench", label: "a plain bench along the wall", w: 1.4, h: 0.5, z: 1.5, color: C.mid, at: "wall", once: true }
+    ]
+  },
+  /* 0.20.0: the innkeeper's own room: the household's bed, a child's bed or two, the strongbox */
+  innkeeper: {
+    anchor: [
+      { id: "bed", kind: "bed", sleeps: 2, label: "the innkeeper's wide bed", at: "wall", w: 1.5, h: 2, z: 2, color: "#c9b892", head: "wall", group: "sleep", want: { window: "away", door: "away" } }
+    ],
+    groups: [
+      { id: "nightstand", kind: "nightstand", label: "a small bedside table", at: "wall", w: 0.6, h: 0.6, z: 2.3, color: C.mid, group: "sleep", want: { beside: ["bed", "head"] }, candle: true },
+      { id: "kid-bed-1", kind: "bed", label: "a small bed with a patched quilt", at: "wall", w: 1, h: 1.8, z: 2, color: "#a8865a", head: "wall", want: { window: "away", far: ["bed", 0.6] } },
+      { id: "kid-bed-2", kind: "bed", label: "a small bed with a patched quilt", at: "wall", w: 1, h: 1.8, z: 2, color: "#a8865a", head: "wall", want: { window: "away", far: ["kid-bed-1", 0.6] }, optional: true }
+    ],
+    storage: [
+      { id: "strongbox", kind: "chest", label: "the inn's iron-bound strongbox", at: "wall", w: 1, h: 0.6, z: 2, color: "#4a3a2a", want: { near: ["bed", 0.6] } },
+      { id: "wardrobe", kind: "wardrobe", label: "a wardrobe", at: "wall", w: 1.5, h: 0.6, z: 6.5, color: C.dark, want: { window: "away" }, optional: true },
+      { id: "writing-table", kind: "desk", label: "a small table with the inn's account book and a chair", at: "wall", w: 1.2, h: 0.7, z: 2.5, color: "#8a5e38", chairs: 1, want: { window: "under" }, surface: "an account book, an ink pot and a stack of coins", optional: true },
+      { id: "pegs", kind: "pegs", label: "wall pegs with cloaks and a ring of keys", at: "hung", w: 1.4, h: 0.2, z: 5, color: "#4f5a3a", want: { near: ["door", 2] } }
+    ],
+    fill: [
+      { kind: "stool", label: "a stool", w: 0.5, h: 0.5, z: 1.5, color: C.mid, once: true },
+      { kind: "bucket", label: "a basket of mending", w: 0.7, h: 0.7, z: 2, color: "#a08a60", once: true }
+    ]
+  },
+  /* 0.20.0 (greathouses.mjs): the walk under an inn's gallery: firewood kept dry by the kitchen's door, somewhere to sit out of the rain */
+  undergallery: {
+    anchor: [],
+    groups: [
+      { id: "walk-wood", kind: "woodbox", label: "split firewood stacked dry against the wall", at: "wall", w: 1.9, h: 0.7, z: 3, color: "#6e5034", want: { near: ["kitchendoor", 1] }, optional: true },
+      { id: "walk-bench", kind: "bench", label: "a bench against the wall under the gallery", at: "wall", w: 1.8, h: 0.5, z: 2, color: C.wood, want: { near: ["yarddoor", 1.5], far: ["walk-wood", 3] }, optional: true }
+    ],
+    storage: [{ id: "walk-barrel", kind: "barrel", label: "a rain barrel under the gallery's eaves", at: "wall", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", want: { near: ["kitchendoor", 3] }, optional: true }],
+    fill: []
+  },
+  backwalk: { anchor: [], groups: [{ id: "back-bench", kind: "bench", label: "a bench against the wall by the kitchen garden", at: "wall", w: 1.8, h: 0.5, z: 2, color: C.wood, optional: true }], storage: [{ id: "back-barrel", kind: "barrel", label: "a rain barrel under the eaves", at: "wall", w: 0.8, h: 0.8, z: 3, color: "#6b4a2b", optional: true }], fill: [] },
+  cartway: { anchor: [], groups: [], storage: [{ id: "gate-pegs", kind: "pegs", label: "a coil of rope, a horn lantern and a whip on hooks", at: "hung", w: 1.2, h: 0.2, z: 5, color: "#4f5a3a", optional: true }], fill: [] },
+  /* 0.20.0: a large inn's own brewhouse */
+  innbrew: {
+    anchor: [{ id: "brew-copper", kind: "hearth", label: "a great copper for brewing set in a brick furnace, its fire glowing below", at: "wall", w: 1.8, h: 1.2, z: 4, color: "#8a5a30", want: { outside: true, window: "away", door: "away" }, glow: "#ff8a20",
+      chimney: { label: "the brewhouse's brick chimney", w: 1.4, h: 0.9, z: 18, color: "#6b5a50" }, light: { kind: "hearth", bright: 15, dim: 30, color: "#ff8a20", at: "mouth" } }],
+    groups: [
+      { id: "brew-tun", kind: "barrel", label: "a wide wooden mash tun with a stirring oar", at: "wall", w: 1.2, h: 1.2, z: 3.5, color: "#6b4a2b", want: { near: ["brew-copper", 1.2] } },
+      { id: "brew-cooler", kind: "trough", label: "a shallow wooden cooling trough for the wort", at: "wall", w: 1.8, h: 0.8, z: 2.2, color: "#7a5a3a" }
+    ],
+    storage: [{ id: "brew-casks", kind: "casks", label: "a rack of ale casks", at: "wall", w: 2, h: 0.8, z: 3.5, color: "#6b4a2b" }],
+    fill: [{ kind: "sack", label: "a sack of malted barley", w: 0.8, h: 0.7, z: 2, color: "#b49a6a", at: "wall" }, { kind: "bucket", label: "a ladle and a wooden bucket", w: 0.6, h: 0.6, z: 2, color: "#7a6a50", at: "wall", once: true }]
+  },
   /* 0.20.0 (greathouses.mjs): the passage between a manor's outside doors: a way through, with only what hangs on its walls */
   screens: {
     anchor: [],
@@ -1874,8 +1940,8 @@ export const PURPOSES = {
     groups: [
       { id: "high-table", kind: "table", label: "the family's high table, carved oak", at: "free", w: 3, h: 1.1, z: 2.5, color: "#7a5434", want: { high: 1.8 }, surface: "silver candlesticks, a cloth and a bowl of fruit", chairs: 4, candle: true, means: ["comfortable", "grand"] },
       { id: "high-table", kind: "table", label: "the family's high table, plain oak", at: "free", w: 2.4, h: 1, z: 2.5, color: "#7a5434", want: { high: 1.8 }, surface: "pewter candlesticks and a bowl of apples", chairs: 4, candle: true, means: ["humble"] },
-      { id: "long-table", kind: "table", label: "a long oak trestle table with benches", at: "free", w: 4, h: 1.4, z: 2.5, color: "#8a5e38", want: { lane: 0.8, far: ["hearth", 1.4] }, surface: "jugs, trenchers and a candle", candle: true },
-      { id: "long-table-2", kind: "table", label: "a second long oak trestle table with benches", at: "free", w: 4, h: 1.4, z: 2.5, color: "#8a5e38", want: { lane: 2.4, far: ["hearth", 1.4] }, surface: "a loaf, jugs and a candle", candle: true, minArea: 85 },
+      { id: "long-table", kind: "table", label: "a long oak trestle table with benches", at: "free", w: 4, h: 1.4, z: 2.5, color: "#8a5e38", want: { lane: 0.8, far: ["hearth", 1.4] }, surface: "jugs, trenchers and a candle", candle: true, optional: true },
+      { id: "long-table-2", kind: "table", label: "a second long oak trestle table with benches", at: "free", w: 4, h: 1.4, z: 2.5, color: "#8a5e38", want: { lane: 2.4, far: ["hearth", 1.4] }, surface: "a loaf, jugs and a candle", candle: true, minArea: 85, optional: true },
       { id: "armchair", kind: "chair", label: "a high-backed chair by the fire", at: "free", w: 0.8, h: 0.8, z: 3.5, color: "#7a4a3a", want: { near: ["hearth", 1.4] } }
     ],
     storage: [
@@ -2571,7 +2637,7 @@ function score(floor, r, step, c, placed, rand) {
   const row1 = want.byRow ? [...new Set(placed.filter(p => p.kind === "bunk" && p._wall && inside(p, r)).map(p => p._wall))] : [];
   if (row1.length === 1) { const w = FACE[row1[0]], d = w === "n" ? c.y - r.y : w === "s" ? r.y + r.h - (c.y + c.h) : w === "w" ? c.x - r.x : r.x + r.w - (c.x + c.w); s -= d * 4; s += Math.min(3, ...doors.map(x => gap(c, x.sq)), 3); }   /* (and off a door in that wall: code review) */
   else if (want.middle) s -= dist(c, { x: r.x + r.w / 2, y: r.y + r.h / 2, w: 0, h: 0 }) * 1.5;
-  if (want.near) { const [id, d] = want.near, q = id === "door" ? doors.map(d => d.sq).sort((a, b) => gap(c, a) - gap(c, b))[0] : id === "frontdoor" ? doors.find(x => x.o.front)?.sq : id === "backdoor" ? doors.find(x => !x.o.front)?.sq : id === "servedoor" ? doors.find(x => x.o.serve)?.sq ?? doors.find(x => !x.o.front)?.sq : byId(id);
+  if (want.near) { const [id, d] = want.near, q = id === "door" ? doors.map(d => d.sq).sort((a, b) => gap(c, a) - gap(c, b))[0] : id === "frontdoor" ? doors.find(x => x.o.front)?.sq : id === "backdoor" ? doors.find(x => !x.o.front)?.sq : id === "kitchendoor" ? doors.find(x => /kitchen/.test(x.o.label ?? ""))?.sq : id === "yarddoor" ? doors.find(x => /yard door/.test(x.o.label ?? ""))?.sq : id === "servedoor" ? doors.find(x => x.o.serve)?.sq ?? doors.find(x => !x.o.front)?.sq : byId(id);
     if (q) { const g = gap(c, q); s += g <= d ? 5 - g : -(g - d) * 2; } }
   /* 0.8.1: rows of like pieces (a barracks' bunks). `long`: against a long side of the room; `corner`: from a corner of its wall; `axis`:
      on the same wall as that piece or the one facing it, so every piece lies the same way round; `row`: side by side with that piece on
@@ -2805,6 +2871,7 @@ function furnishFloor(place, floor, rand, missed, skipped, seats = 4, dine = 4) 
   const late = st => st.at === "hung" && /\bpegs\b/.test(st.label ?? "");
   const passes = (list, which = st => !late(st)) => { for (const pass of list) for (const r of rooms) for (const step of stepsOf(r, pass).filter(which)) {
     if (step.minArea && r.w * r.h < step.minArea) continue;   /* the open floor of a big room only */
+    if (step.ifDark && placed.some(p => (p.candle || p.light || /^candle-/.test(p.id ?? "")) && inside(p, r))) continue;   /* 0.20.0: only where nothing else gives light */
     /* 0.8.1: a middle row only where the room is wide enough across the rows of `minAcross[0]` (`minAcross[1]` squares) */
     if (step.minAcross) { const q = placed.find(p => p.id === step.minAcross[0]), across = q?._wall === "w" || q?._wall === "e" ? r.w : r.h; if (!q || across < step.minAcross[1]) continue; }
     if (step.maxArea && r.w * r.h > step.maxArea) continue;

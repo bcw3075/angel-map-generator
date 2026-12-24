@@ -306,6 +306,11 @@ function outsideDoors(place) {
     const sides = h ? [[[c[0], c[1] - 1], "n"], [[c[0], c[1]], "s"]] : [[[c[0] - 1, c[1]], "w"], [[c[0], c[1]], "e"]];
     const open = sides.filter(([q]) => !inRoom(q[0] + 0.5, q[1] + 0.5));
     if (open.length === 1) out.push({ o, sq: open[0][0], side: open[0][1] });
+    /* 0.20.0: an inn's yard door and its kitchen's open under the gallery's covered walk, which is open to the yard: the square is the first one past the walk */
+    else if (!open.length && /yard door|back door/.test(o.label ?? "")) for (const [q, side] of sides) {
+      const w = g.rooms.find(r => r.purpose === "undergallery" && q[0] >= r.x && q[0] < r.x + r.w && q[1] >= r.y && q[1] < r.y + r.h); if (!w) continue;
+      const sq = side === "w" ? [w.x - 1, q[1]] : side === "e" ? [w.x + w.w, q[1]] : side === "n" ? [q[0], w.y - 1] : [q[0], w.y + w.h];
+      if (!inRoom(sq[0] + 0.5, sq[1] + 0.5)) out.push({ o, sq, side }); break; }
   }
   return out;
 }
@@ -324,6 +329,9 @@ export function sitePaths(place) {
   const m0 = place.buildings[0].id, rank = d => (d.o.bld === m0 ? 1 : 0) + (d.o.front && d.o.bld === m0 ? 2 : 0);
   const doors = outsideDoors(place).sort((a, b) => rank(b) - rank(a));   /* the farmhouse's front door first, then its others (review 0.8.0 R-8) */
   const seenPair = new Set();
+  /* 0.20.0: the wheel ruts from an inn's cart way in to the yard, as far as the kitchen's door; the yard's own paths join them */
+  const cw = place.site === "inn" && place.floors.find(f => f.id === "ground").rooms.find(r => r.purpose === "cartway"), kd = cw && doors.find(d => d.o.bld === m0 && /back door from the kitchen/.test(d.o.label ?? ""));
+  if (cw) for (let y = cw.y - 1; y >= Math.max(1, kd ? kd.sq[1] : cw.y - 4); y--) for (const x of [cw.x + 1, cw.x + 2]) if (!inBld(x, y)) path.add(k(x, y));
   for (const d of doors) {
     if (d.o.pair) { if (seenPair.has(d.o.pair)) { path.add(k(...d.sq)); continue; } seenPair.add(d.o.pair); }
     /* 0.15.0 (plan S-12): the fewest turns among the shortest (it was breadth first, which ran a path under the chimney beside it) */
@@ -473,7 +481,9 @@ function kit(place, g, kept, boxes) {
   const across = r => boxes.some(b => { const F = { x: b.x - SITE_MARGIN, y: b.y - SITE_MARGIN, w: b.w + 2 * SITE_MARGIN, h: b.h + 2 * SITE_MARGIN };
     return overlap(r, F, 0) && !(r.x >= F.x && r.y >= F.y && r.x + r.w <= F.x + F.w && r.y + r.h <= F.y + F.h); });
   const winSq = g.openings.filter(o => o.kind === "window").flatMap(openingSquares);
-  const fits = r => !across(r) && !(kindOf(r).tall && winSq.some(q => overlap(r, q, 0))) && r.x >= 0.3 && r.y >= 0.3 && r.x + r.w <= cols - 0.3 && r.y + r.h <= rows - 0.3 && !boxes.some(b => overlap(r, b, 0.6)) && !taken().some(t => overlap(r, t, 0.1))
+  /* (0.20.0: an inn or a manor is its ranges: the corners between them are yard) */
+  const solid = place.site === "inn" || place.site === "manor" ? place.buildings.flatMap(b => standsOn(b)) : boxes;
+  const fits = r => !across(r) && !(kindOf(r).tall && winSq.some(q => overlap(r, q, 0))) && r.x >= 0.3 && r.y >= 0.3 && r.x + r.w <= cols - 0.3 && r.y + r.h <= rows - 0.3 && !solid.some(b => overlap(r, b, 0.6)) && !taken().some(t => overlap(r, t, 0.1))
     && g.pieces.every(p => useZones(p).every(z => !overlap(r, z, 0.05))) && useZones(r).every(z => !g.pieces.some(p => overlap(z, p, 0.05)));
   const put = (p, spots) => { for (const s of spots) { const q = { ...p, x: r3(s.x), y: r3(s.y) }; if (fits(q)) { g.pieces.push(q); return q; } } return null; };
   const grid = (w, h, cx, cy, R = 3) => { const out = []; for (let dy = -R; dy <= R; dy += 0.5) for (let dx = -R; dx <= R; dx += 0.5) out.push({ x: cx + dx - w / 2, y: cy + dy - h / 2, d: Math.hypot(dx, dy) }); return out.sort((a, b) => a.d - b.d); };
@@ -495,6 +505,14 @@ function innYard(place, g, kept, boxes) {
   put({ id: "yard-lantern", kind: "lanternpost", label: worn("a lantern on a tall post by the inn's door, lit", "a rusted post with a broken, empty lantern"), w: 0.35, h: 0.35, z: 7, color: "#2e2e30", lit: kept },
     /* Fable review 6 (the lantern "by the inn's door" three to six squares from it): beside the front door itself */
     [...(fdoor ? [...grid(0.35, 0.35, fdoor.sq[0] + 2.2, inn.y + inn.h + 0.6, 1), ...grid(0.35, 0.35, fdoor.sq[0] - 1.2, inn.y + inn.h + 0.6, 1)] : []), ...grid(0.35, 0.35, inn.x + inn.w / 2 + 2, inn.y + inn.h + 0.8, 2)]);
+  /* 0.20.0: a large inn's back court is its kitchen garden */
+  const court = g.rooms.find(r => r.kit === "backwalk");
+  if (court) for (const [i, dx] of [[1, -2.4], [2, 2.4]]) put({ id: `yard-garden-${i}`, kind: "garden", label: worn("a kitchen garden bed of cabbages, leeks and herbs", "an overgrown, weed-choked garden bed"), w: 3, h: 2, z: 0.4, color: "#5e4630" }, grid(3, 2, court.x + court.w / 2 + dx, court.y + court.h + 3.5, 1.5));
+  /* 0.20.0: a plank fence from the gate bay to the stable, so the way in to the yard is the cart gate (in lengths, none across a frame's edge) */
+  const gate = g.rooms.find(r => r.purpose === "cartway");
+  if (gate && st) { const west = st.x < gate.x, x0 = west ? st.x + st.w : gate.x + gate.w, x1 = west ? gate.x : st.x, y = Math.min(gate.y + gate.h, st.y + st.h) - 1;
+    for (const [i, [a, b]] of [[x0, x0 + SITE_MARGIN], [x0 + SITE_MARGIN, x1 - SITE_MARGIN], [x1 - SITE_MARGIN, x1]].entries()) if (b - a >= 0.5)
+      g.pieces.push({ id: `yard-fence-${i + 1}`, kind: "fence", label: worn("a stout plank fence closing the inn's yard", "a leaning plank fence, half its boards gone"), x: r3(a + 0.05), y, w: r3(b - a - 0.1), h: 0.2, z: 5, color: "#7a5636" }); }
   const lamp = g.pieces.find(p => p.id === "yard-lantern");
   if (lamp && kept) g.lights.push({ kind: "lantern", fixture: lamp.id, x: r3(lamp.x + lamp.w / 2), y: r3(lamp.y + lamp.h / 2), bright: 30, dim: 60, color: "#ffc070", bld: place.buildings[0].id });
   return g;
@@ -528,6 +546,11 @@ function manorYard(place, g, kept, boxes) {
     put({ id: "yard-coach-muck", kind: "muck", label: worn("a muck heap behind the coach house", "an old, grassed-over muck heap behind the coach house"), w: 1.6, h: 1.4, z: 1.5, color: "#5a4632" },
       [...grid(1.6, 1.4, ch.x + ch.w / 2, ch.y - 1.4), ...grid(1.6, 1.4, sx, ch.y + 1.5)]);
   }
+  /* 0.20.0: a manor whose kitchen walls are all doors, windows, chimney and paths stacks its firewood out in the kitchen yard, never before the hall */
+  const kd = outsideDoors(place).find(d => d.o.bld === place.buildings[0].id && /back door from the kitchen/.test(d.o.label ?? ""));
+  if (kd && !g.pieces.some(p => p.id === "yard-woodpile")) {
+    const pile = put({ id: "yard-woodpile", kind: "woodpile", label: worn("a long stack of split firewood for the kitchen", "a rotted heap of old firewood"), w: 2, h: 0.9, z: 3, color: "#7a5a3a" }, grid(2, 0.9, kd.sq[0] + 0.5, kd.sq[1] - 2, 7).filter(s => s.y < kd.sq[1] + 3));
+    if (pile) put({ id: "yard-stump", kind: "stump", label: worn("a chopping stump with an axe in it", "an old chopping stump, split and mossy"), w: 0.8, h: 0.8, z: 1.5, color: "#7a5a3a" }, grid(0.8, 0.8, pile.x + 1, pile.y + 1.8, 2)); }
   put({ id: "yard-manor-flowers", kind: "flowers", label: worn("a flower bed along the front", "a bed of weeds along the front"), w: 2.4, h: 0.7, z: 0.5, color: "#5e4630" }, [...grid(2.4, 0.7, m.x + m.w * 0.3, m.y + m.h + 0.9, 1.5), ...grid(2.4, 0.7, m.x + m.w * 0.7, m.y + m.h + 0.9, 1.5), ...grid(2.4, 0.7, m.x + m.w / 2, m.y + m.h + 1.2, m.w / 2)]);
   return g;
 }

@@ -40,7 +40,8 @@
    "version": "0.19.0"
   },
   "RP-7": {
-   "title": "Great houses"
+   "title": "Great houses",
+   "version": "0.20.0"
   },
   "RP-8": {
    "title": "Farms"
@@ -1029,7 +1030,6 @@
     "crypts": true
    },
    "waits": {
-    "great": "RP-7",
     "farmwork": "RP-8",
     "under": "RP-9"
    },
@@ -1059,7 +1059,6 @@
     "crypts": true
    },
    "waits": {
-    "great": "RP-7",
     "farmwork": "RP-8"
    },
    "taught": []
@@ -1231,7 +1230,6 @@
     "crypts": true
    },
    "waits": {
-    "great": "RP-7",
     "holy": "RP-9"
    },
    "taught": []
@@ -1332,7 +1330,6 @@
     "crypts": true
    },
    "waits": {
-    "great": "RP-7",
     "farmwork": "RP-8"
    },
    "taught": []
@@ -1354,10 +1351,6 @@
      "tended"
     ],
     "crypts": true
-   },
-   "waits": {
-    "great": "RP-7",
-    "castle": "RP-7"
    },
    "taught": []
   },
