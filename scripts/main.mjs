@@ -20,7 +20,7 @@ import { lightNow } from "./clock.mjs";
 import { STANDS, surveySheet, pickSpot, landAt, standWords } from "./stand.mjs";
 import { landProblems } from "./yard.mjs";
 import { registerDescribe, describe, describeSystem, readAnswer, pending as describePending, answer as describeAnswer, clearStaleAsk } from "./describe.mjs";
-import { COUNTRIES, countryOfLand, SETTLEMENTS, HOUSEHOLDS } from "./surroundings.mjs";
+import { COUNTRIES, countryOfLand, SETTLEMENTS, HOUSEHOLDS, GROWS } from "./surroundings.mjs";
 import { askBuild, windowSettings } from "./window.mjs";
 
 const OWN_GROUP = "angelMapGenerator";
@@ -89,7 +89,7 @@ const BUILDINGS = {
 /* the dialog (0.3.0, the shell from a brief): what kind of building, how big, the owner's means, its condition and a layout number; the
    0.2.0 fixed buildings stay at the foot of the list for comparison. Each choice keeps its last value on this page, so a second build
    with the next layout number is one change and a press. */
-let lastBrief = { kind: "house", size: "medium", means: "humble", condition: "kept", entrance: "house", seed: 1, household: "small", upper: "", cellar: false, paint: true, stand: "none", power: "water", faith: "", settlement: "", country: "farmland", road: false };
+let lastBrief = { kind: "house", size: "medium", means: "humble", condition: "kept", entrance: "house", seed: 1, household: "small", grows: "mixed", upper: "", cellar: false, paint: true, stand: "none", power: "water", faith: "", settlement: "", country: "farmland", road: false };
 /** The world's faiths for a temple (0.8.0), each { id, name, look }. */
 const faiths = () => (game.settings.get(ID, "faiths") ?? []).filter(f => f && f.id && f.name).map(f => ({ id: String(f.id), name: String(f.name), look: String(f.look ?? "") }));   /* strings, as the form gives back (review 0.8.0 R2-13) */
 async function buildDialog() {
@@ -108,13 +108,13 @@ async function buildDialog() {
   const floorsOf = (v, kind) => (v === "" && HOMES.has(kind) ? "" : Math.max(0, Math.min(2, Math.round(Number(v) || 0)))), upper = floorsOf(data.upper, data.kind), cellar = !!data.cellar;
   /* what the window is opened with next time: every pick made in it, a hidden question's too */
   const L = data.kept ?? data;
-  lastBrief = { kind: L.kind, size: L.size, means: L.means, condition: L.condition, entrance: L.entrance, seed, household: Object.hasOwn(HOUSEHOLDS, L.household) ? L.household : "small", upper: L.upper === "" ? "" : Math.max(0, Math.min(2, Math.round(Number(L.upper) || 0))), cellar: !!L.cellar, paint, onepicture: !!L.onepicture, words: String(L.words ?? ""), stand: ss && STANDS[L.stand] ? L.stand : (lastBrief.stand ?? "none"), power: L.power === "wind" ? "wind" : "water", faith: String(L.faith ?? ""), gate: ["open", "barred"].includes(L.gate) ? L.gate : "shut", country: Object.hasOwn(COUNTRIES, L.country) ? L.country : "farmland", settlement: Object.hasOwn(SETTLEMENTS, L.settlement) ? L.settlement : "", road: !!L.road };
+  lastBrief = { kind: L.kind, size: L.size, means: L.means, condition: L.condition, entrance: L.entrance, seed, household: Object.hasOwn(HOUSEHOLDS, L.household) ? L.household : "small", grows: Object.hasOwn(GROWS, L.grows) ? L.grows : "mixed", upper: L.upper === "" ? "" : Math.max(0, Math.min(2, Math.round(Number(L.upper) || 0))), cellar: !!L.cellar, paint, onepicture: !!L.onepicture, words: String(L.words ?? ""), stand: ss && STANDS[L.stand] ? L.stand : (lastBrief.stand ?? "none"), power: L.power === "wind" ? "wind" : "water", faith: String(L.faith ?? ""), gate: ["open", "barred"].includes(L.gate) ? L.gate : "shut", country: Object.hasOwn(COUNTRIES, L.country) ? L.country : "farmland", settlement: Object.hasOwn(SETTLEMENTS, L.settlement) ? L.settlement : "", road: !!L.road };
   const faith = faiths().find(f => f.id === data.faith);
   let place, what;
   if (String(data.kind).startsWith("fixed:")) { const b = BUILDINGS[data.kind.slice(6)] ?? BUILDINGS.smithy; place = b.make(seed); what = b.label.replace(/ \(.*\)$/, "");
     if (data.stand && data.stand !== "none") ui.notifications.info("The fixed test buildings stand nowhere in particular: the spot is only for a building from a brief."); }   /* review 0.5.2 #6 */
   else {
-    const brief = normalBrief({ kind: data.kind, size: data.size, means: data.means, condition: data.condition, entrance: data.entrance, seed, upper, household: L.household, cellar, power: data.power, frames: !data.onepicture, gate: data.gate, settlement: data.settlement, country: L.country, road: !!data.road,   /* castles part 2 (slice C): the gate open, shut or barred */   /* Fable review 21: a castle is painted building by building unless the tick asks one picture a floor */
+    const brief = normalBrief({ kind: data.kind, size: data.size, means: data.means, condition: data.condition, entrance: data.entrance, seed, upper, household: L.household, grows: L.grows, cellar, power: data.power, frames: !data.onepicture, gate: data.gate, settlement: data.settlement, country: L.country, road: !!data.road,   /* castles part 2 (slice C): the gate open, shut or barred */   /* Fable review 21: a castle is painted building by building unless the tick asks one picture a floor */
      
       ...(faith ? { faith: faith.id, faithName: faith.name, faithLook: faith.look } : {}) });
     /* 0.7.0: say when the brief changed a choice that didn't fit (a crypt's state on a house, a ruin's upper floors) */

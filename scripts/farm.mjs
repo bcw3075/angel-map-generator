@@ -208,8 +208,9 @@ export function farmYard(place, g, { put, grid, worn, cols, rows }, doors) {
     const near = d => scan(2.4, 2, ...mid(m), all(well, dry(d), sweet, q => q.d < 16)); add(sty, near(3)) || add(sty, near(2)); }
   add({ id: "yard-coop", kind: "coop", label: worn("a hen coop on short legs, hens scratching round it", "an empty, rotted hen coop, its roof caved in"), w: 1.2, h: 1, z: 4, color: "#7a5636" }, scan(1.2, 1, bx, by - 1.5, q => far(q, house) < 7));
   /* the kitchen garden by the house, a square and a half clear of the beasts and the muck (Fable review 6), beside the yard before in it */
-  const veg = (w, h, words, old) => ({ id: "yard-veg", kind: "garden", label: worn(words, old), w, h, z: 0.3, color: "#4f6a34" }), clear = all(off("yard-sty", 1.5), off("yard-muck", 1.5), q => far(q, house) < 7), beside = (w, h) => { const s = scan(w, h, bx, by, clear); return [...s.filter(q => !overlap(q, Y, 0)), ...s]; };
+  const veg = (w, h, words, old) => ({ id: "yard-veg", kind: "garden", label: worn(words, old), w, h, z: 0.3, color: "#4f6a34" }), clear = all(off("yard-sty", 1.5), off("yard-muck", 1.5), q => far(q, house) < 7), beside = (w, h) => scan(w, h, bx, by, clear), off0 = (w, h) => beside(w, h).filter(q => !overlap(q, Y, 0));
   const rowsOf = "a kitchen garden, rows of cabbages, beans and onions", gone = "an overgrown kitchen garden, gone to seed and weeds";
-  add(veg(3, 2, rowsOf, gone), beside(3, 2)) || add(veg(2, 3, rowsOf, gone), beside(2, 3)) || add(veg(3, 1.1, "a narrow kitchen garden, a strip of cabbages, beans and onions", "a narrow, overgrown kitchen garden gone to weeds"), beside(3, 1.1)) || add(veg(1.1, 3, "a narrow kitchen garden, a strip of cabbages, beans and onions", "a narrow, overgrown kitchen garden gone to weeds"), beside(1.1, 3));
+  const strip = ["a narrow kitchen garden, a strip of cabbages, beans and onions", "a narrow, overgrown kitchen garden gone to weeds"], tries = [[3, 2, rowsOf, gone], [2, 3, rowsOf, gone], [3, 1.1, ...strip], [1.1, 3, ...strip]];
+  for (const at of [off0, beside]) if (tries.some(([w, h, ...t]) => add(veg(w, h, ...t), at(w, h)))) break;
   return g;
 }

@@ -597,6 +597,8 @@ function tightly(text) {
     .replaceAll("(floor of worn wooden planks)", "(plank floor)").replaceAll("(floor of packed earth)", "(earth floor)").replace(" None stands against any other stretch of outside wall, whichever room it is.", "")
     .replace(" Paint each piece once, over its shape in the render, and nowhere else:", " Paint each once, over its shape in the render, and nowhere else:");
   t = t.split("\n").map(l => { if (!l.startsWith("- ")) return l; const lit = l.match(/; a candle on the [^;.]+/g) ?? []; return lit.length > 1 ? `${lit.reduce((s, c) => s.replace(c, ""), l).replace(/\.$/, "")}; ${count(lit.length)} candles, on its tables.` : l; }).join("\n");
+  /* (0.21.0: what lies about on the floors is drawn, so its words are the first to go) */
+  if (t.length > PROMPT_MAX) t = t.replace(/; lying flat: [^.;]+(?=[.;])/g, "");
   /* (a long fence by where the render shows it, not length by length) */
   if (t.length > PROMPT_MAX) t = t.replace(/ \(in (?:four|five|six|seven|eight|nine|ten|\d+) lengths: [^)]+\)/g, " (all along its line in the render)");
   /* (the great houses' commonest labels in fewer words, one after another, only as many as must) */
@@ -671,7 +673,7 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     doorWords.push(`${(o.label ?? "a door").replace(/\bdoors?\b/gi, "doorway")} ${at}${leaves > 1 ? `, ${count(leaves)} squares wide` : ""}`);
   }
   /* 0.7.0: empty doorways (a ruin's, whose doors rotted away), a crypt's stone archways, a ruin's breaches and its low broken walls */
-  const walkSide = o => /^the open side of the covered walk/.test(o.label ?? "");   /* (0.20.0: said once, below, with its posts) */
+  const walkSide = o => /^the open side of the (?:covered walk|hay barn|cart shed)/.test(o.label ?? "");   /* (0.20.0: said once, below, with its posts; 0.21.0: a hay barn's and a cart shed's too) */
   const walks = floor.openings.some(walkSide) ? floor.pieces.filter(p => p.walk) : [];
   const gaps = floor.openings.filter(o => o.kind === "gap" && !walkSide(o)), seenGap = new Set(), gapWords = [], breachBy = {};
   for (const o of gaps) {
@@ -757,7 +759,7 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
   const outsideLine = rock ? "- Outside the walls: solid, dark rock (this floor is underground): no grass, no paths, no light, nothing else."
     : under ? "- Outside the walls: solid, dark packed earth (this floor is underground): no grass, no paths, no light, nothing else."
     : up ? `- Outside: open air. Far below, ${storeys > 1 ? `${count(storeys)} storeys` : "one storey"} down and a little darker, the yard's ${place.yard?.groundWords ? `ground (${place.yard.groundWords})` : "grass"}${place.keep ? `${place.lived === false ? " grown rank" : " and dirt paths"}, the yard wall and the things in the yard, each where the render shows it` : " and dirt paths"}${raceBelow(place)}${roofs.length ? `; below this floor, ${roofs.join(" and ")}${sameRoofs ?? ""}` : ""}${outside.length ? `; ${outside.join(", ")}` : ""}.`
-    : `- Outside: ${place.yard?.groundWords ?? "grass"}, ${place.keep && place.lived === false ? "grown rank, with no path trodden to any doorway" : `a dirt path to each outside doorway${spursTo(place, floor)}`}${place.yard?.patches?.length ? (place.castle ? `; inside the curtain wall the court is beaten earth, trodden hard, with cobbles before the doors and the gate passage${place.castle?.strip ? ", and a strip of short grass along one side wall" : ""}` : `; the inn's yard, between its buildings, is bare trodden earth, no lawn, ${place.lived === false ? "weeds coming through it" : "rutted by carts"}`) : ""}${outside.length ? `; in the yard, each once where the render shows it: ${outside.join(", ")}` : ""}.${season ? ` The season is ${season}.` : ""}`;
+    : `- Outside: ${place.yard?.groundWords ?? "grass"}, ${place.keep && place.lived === false ? "grown rank, with no path trodden to any doorway" : `a dirt path to each outside doorway${spursTo(place, floor)}`}${place.yard?.patches?.length ? (place.castle ? `; inside the curtain wall the court is beaten earth, trodden hard, with cobbles before the doors and the gate passage${place.castle?.strip ? ", and a strip of short grass along one side wall" : ""}` : `; ${place.site === "farm" ? "the farmyard" : "the inn's yard"}, between its buildings, is bare trodden earth, no lawn, ${place.lived === false ? "weeds coming through it" : "rutted by carts"}`) : ""}${outside.length ? `; in the yard, each once where the render shows it: ${outside.join(", ")}` : ""}.${season ? ` The season is ${season}.` : ""}`;
   /* 0.6.1: the chimneys counted, each with its place, and no others (a cellar's prompt names none) */
   /* 0.15.0: and those on the lower roofs this floor looks down on, each said with its roof */
   const onRoofs = under ? [] : roofStacks(floor).map(p => { const [x, y] = pcOut(p); return `${p.label} (${short ? `${x}%, ${y}%` : `${x}% across, ${y}% down, standing up out of ${String(p.over).split(",")[0]}`})`; });   /* (short: "on the roof below" says it) */
@@ -776,7 +778,7 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
        went past the bridge's 8,000 characters) */
     ...(doorWords.length ? [`Doorways (${count(doorWords.length)}): ${short && doorWords.length > most ? "each exactly where the render shows a pair of timber posts in a wall" : doorWords.join("; ")}.`] : []),
     ...(gapWords.length ? [`${ruin ? "Empty doorways, their doors rotted away" : "Open archways, with no door"} (${count(gapWords.length)}): ${short && gapWords.length > 3 ? "each exactly where the render shows a gap in a wall" : gapWords.join("; ")}. Each is an empty gap exactly as wide as the render shows, from post to post${rock ? " (the stone jambs in the render)" : ""}; the floor runs through it.`] : []),
-    ...(walks.length ? [`A covered walk has no wall on its open side: its floor meets the yard, with only ${count(walks.length)} square timber post${walks.length > 1 ? "s, each" : ","} exactly where the render shows it.`] : []),
+    ...(walks.length ? [`${[...new Set(floor.openings.filter(walkSide).map(o => o.label.replace(/^the open side of the /, "")))].map((w, i) => `${i ? "the" : "The"} ${w}`).join(", ")}: no wall on the open side, where the floor meets the yard, with only ${count(walks.length)} square timber post${walks.length > 1 ? "s, each" : ","} exactly where the render shows it.`] : []),
     ...(breachWords.length ? [`Breaches, where the wall has fallen down to its broken footing (${place.keep && short ? "in the tower and in the yard wall, each where the render shows a gap with its fan of stones" : breachWords.join("; ")}): a gap over a low line of broken stones exactly where the render shows it, with a few fallen stones beside it; the floor and the ground run through.`] : []),
     ...(portWords.length && place.keep ? ["The tower's yett, an iron grille, is folded back out of sight: all that shows of it is the thin dark iron sill across the floor just inside the tower's doorway, where the render shows it."] : []),
     ...(portWords.length && !place.keep ? [`Portcullises (${count(portWords.length)}): ${portWords.join("; ")}.`] : []),
@@ -807,7 +809,7 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     `Bare floor in the render is bare floor, and bare ${under ? "earth is bare earth" : place.yard?.ground === "dry" ? "ground is bare ground" : "grass is bare grass"}, but for wear and stains: no extra furniture, cabinets, crates, barrels or sacks. The only shadows are the small soft ones right under the listed pieces.`,
     ...(bare.length ? [`Last time something was painted on bare floor. These spots are bare floor with nothing on them: ${bare.join("; ")}.`] : []),
     /* 0.7.0: a ruin's floor is overgrown and littered (flat ground cover only); a crypt's state shows on its floor */
-    ...(ruin ? [`Ground cover, flat on the floor only: ${ruin === "fallen" ? "grass and weeds over most of the floor, the old floor showing through in broken patches" : "weeds, grass and moss growing through cracks in the floor, thickest along the walls"}; dead leaves, dirt and a few small stones drift against the walls. Nothing that stands up: no bushes, no trees, no extra rubble heaps.`] : []),
+    ...(ruin ? [`Ground cover, flat on the floor only: ${place.brief?.country === "dry" ? "blown sand and dust drifted over the floor, deepest along the walls" : ruin === "fallen" ? "grass and weeds over most of the floor, the old floor showing through in broken patches" : "weeds, grass and moss growing through cracks in the floor, thickest along the walls"}; dead leaves, dirt and a few small stones drift against the walls. Nothing that stands up: no bushes, no trees, no extra rubble heaps.`] : []),
     ...(place.crypt === "abandoned" && under ? ["The floor and everything on it lie under thick dust, with cobwebs in the corners and across the niches."] : place.crypt === "defiled" && under ? ["The floor is filthy: old stains, scattered grave dirt and torn grave cloths, but nothing standing that is not in the list."] : place.crypt === "tended" && under ? ["The floor is swept clean and the stone well kept."] : []),
     /* 0.9.2: one sentence says what the painter may add of its own, whatever the floor (before: small things only on the listed tops, or
        nothing on any piece): small signs that fit the place, never a piece */
@@ -828,7 +830,7 @@ const ONE_WORD = { hearth: "fireplace", millstones: "pair of millstones", waterw
 export function groundAt(place, floor, x = -1, y = -1) {
   if (floor.outside === "rock") return "solid rock"; if (floor.outside === "earth") return "packed earth"; if (floor.outside === "below") return "yard far below";
   const patch = (place.yard?.patches ?? []).filter(q => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h).at(-1);
-  return patch ? { earth: "beaten earth", cobble: "cobbles", grass: "short grass" }[patch.tex] ?? "ground" : place.yard?.groundWords ?? "grass";
+  return patch ? { earth: "beaten earth", cobble: "cobbles", grass: "short grass", path: "trodden earth" }[patch.tex] ?? "ground" : place.yard?.groundWords ?? "grass";
 }
 /** The repaint's prompt (0.1.1): an edit of the first painting, not a new one. Only the named spots change; the rooms they are in are
     listed again so a piece the painter moved goes back to its place rather than vanishing. `spots` = [{ zone, words }]. */

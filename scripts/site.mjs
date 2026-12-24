@@ -266,7 +266,7 @@ export function siteShell(brief, { buildOne, words, ruin = false }) {
     if (!L.roofs.length) delete L.roofs;
   }
   const order = ["ground", "cellar", "upper", "top", "fourth"].filter(id => levels[id]);
-  const place = { schema: 2, site: brief.kind, id: `brief-${brief.kind}-${brief.size}-${brief.means}-${brief.seed}${brief.power ? `-${brief.power}` : ""}`, name: words.name, kind: words.kind, condition: words.condition,
+  const place = { schema: 2, site: brief.kind, id: `brief-${brief.kind}-${brief.size}-${brief.means}-${brief.seed}${brief.grows && brief.grows !== "mixed" ? `-${brief.grows}` : ""}${brief.power ? `-${brief.power}` : ""}`, name: words.name, kind: words.kind, condition: words.condition,
     cols, rows, brief, buildings, stairs, yard: { ground: "grass", paths: [] }, floors: order.map(id => levels[id]), furnished: { seed: brief.seed, missed, skipped } };
   if (farm) place.farm = { yard: farm.yard };
   if (water) place.race = raceBox(place);
@@ -393,7 +393,8 @@ export function sitePaths(place) {
   if (FY) for (const b of place.buildings) {
     /* the open side of a cart shed (to the lane) and of a hay barn (to the yard): ruts two squares wide from its middle */
     const mid = b.box.x + Math.floor(b.box.w / 2) - 1; if (!/^(cartshed|haybarn)/.test(b.id)) continue;
-    for (let y = b.box.y + b.box.h; y < rows && !(b.id !== "cartshed" && inFY(mid, y)); y++) { if ([mid, mid + 1].some(x => inBld(x, y))) break; for (const x of [mid, mid + 1]) path.add(k(x, y)); } }
+    const clear = (x, y) => [x, x + 1].every(a => a >= 0 && y >= 0 && a < cols && y < rows && !inBld(a, y) && !nearBld(a, y, b.id) && !underStack(a, y)), way = walk({ from: [[mid, b.box.y + b.box.h]], clear, done: (x, y) => (b.id === "cartshed" ? y === rows - 1 : inFY(x, y) && inFY(x + 1, y)) });
+    for (const [x, y] of way ?? []) for (const a of [x, x + 1]) path.add(k(a, y)); }
   if (FY) for (const q of [...path]) if (inFY(...q.split(",").map(Number))) path.delete(q);
   /* 0.20.0 (seventh review: nothing joined a small inn and its stable but the road): the ostler's own way from the stable's doors to the inn's path */
   if (place.site === "inn" && place.brief.size === "small") { const sd = doors.find(d => d.o.bld === "stable"); if (sd) { const clear = (x, y) => x >= 0 && y >= 0 && x < cols && y < rows - 1 && !inBld(x, y) && !underStack(x, y);
@@ -513,7 +514,7 @@ function wellAndPrivy(place, g, kept, boxes) {
   const millSide = sp => home && Math.hypot(sp.x + 0.6 - home.box.x - home.box.w / 2, sp.y + 0.6 - home.box.y - home.box.h / 2) >= Math.hypot(sp.x + 0.6 - place.buildings[0].box.x - place.buildings[0].box.w / 2, sp.y + 0.6 - place.buildings[0].box.y - place.buildings[0].box.h / 2);
   /* Fable review 8 (a farm's privy in the map's far corner, fifteen squares from the house: round 7's square of ground had outranked the
      nearness): anywhere's privy within twelve squares of its back door first, roomy or not (an inn's nearest the guests' yard door, three squares nearer outranking a square of ground) */
-  const FY = place.farm?.yard, key = sp => (FY && overlap({ x: sp.x, y: sp.y, w: pw, h: 1.2 }, FY, 0.3) ? 6 : 0) + (millSide(sp) ? 100 : 0) + (manor ? 2 * band(sp) : (yd ? Math.hypot(sp.x + pw / 2 - yd.sq[0] - 0.5, sp.y + 0.6 - yd.sq[1] - 0.5) / 3 : Math.hypot(sp.x + pw / 2 - bx, sp.y + 0.6 - by) > 12 ? 2 : 0)) + offFence(sp) + (roomy(sp) ? 0 : 1) + (touching(sp) ? 1.5 : 0) + foul(sp);
+  const FY = place.farm?.yard, key = sp => (FY ? (overlap({ x: sp.x, y: sp.y, w: pw, h: 1.2 }, FY, 0.3) ? 8 : 0) + Math.max(0, Math.hypot(sp.x + 0.6 - bx, sp.y + 0.6 - by) - 6) * 0.5 : 0) + (millSide(sp) ? 100 : 0) + (manor ? 2 * band(sp) : (yd ? Math.hypot(sp.x + pw / 2 - yd.sq[0] - 0.5, sp.y + 0.6 - yd.sq[1] - 0.5) / 3 : Math.hypot(sp.x + pw / 2 - bx, sp.y + 0.6 - by) > 12 ? 2 : 0)) + offFence(sp) + (roomy(sp) ? 0 : 1) + (touching(sp) ? 1.5 : 0) + foul(sp);
   /* 0.20.0 (fourth review: the muck heap before the privy's door, and the privy before the larder's window) */
   const heaps = place.site === "inn" || place.site === "manor" ? g.pieces.filter(q => q.kind === "muck") : [], stores = heaps.length ? g.openings.filter(o => o.kind === "window" && g.rooms.some(r => (r.purpose === "store" || r.purpose === "kitchen") && [0, 1].every(i => o.a[i] >= (i ? r.y : r.x) - 0.01 && o.a[i] <= (i ? r.y + r.h : r.x + r.w) + 0.01))).map(o => [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2]) : [];
   /* (fifth review: two squares from the larder's wall): a manor's stands four squares or more off any room food is in */

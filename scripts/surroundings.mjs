@@ -201,6 +201,8 @@ export function stampFacts(place, rooms) {
   stampWindows(place); stampRoofs(place);
   /* dry country's own ground, as its walls and roofs are its own; every other place's ground is a spot's, read from the land, or grass */
   if (place.brief?.country === "dry" && !place.castle && !place.keep && place.yard && !place.yard.groundWords) place.yard = { ...place.yard, ...DRY_GROUND };
+  /* (0.21.0: nor does grass grow through a dry ruin's floor) */
+  if (place.brief?.country === "dry" && place.condition) place.condition = place.condition.replace("weeds and grass growing through the floor", "blown sand and dust drifted over the floor").replace("grass and weeds over most of the floor", "blown sand and dust over most of the floor");
   return place;
 }
 

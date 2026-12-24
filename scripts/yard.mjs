@@ -362,7 +362,8 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
   const fenced = row ? 0.6 + pick(6, 5) * 0.4 : 0;   /* (inside the plot's fence) */
   if (corners) [[0.5, 0.5], [cols - 1.5, 0.5], [0.5, rows - 1.5], [cols - 1.5, rows - 1.5]].map(([x, y]) => [x + (x < 1 ? fenced : -fenced), y + (y < 1 ? fenced : -fenced)]).forEach(([x, y], i) => row && (lot >>> (12 + i * 3)) % (townhome ? 4 : 2) ? null :
     put({ id: `yard-shrub-${i + 1}`, kind: "shrub", label: worn(land ? shrubOfLand(land, ground.main) : "a shrub", land ? `${shrubOfLand(land, ground.main)}, wild and overgrown` : "a wild, overgrown shrub"), x, y, w: 1, h: 1, z: 3, color: "#4e6b34" }, [{ x: x + (x < 1 ? 1 : -1), y }, { x, y: y + (y < 1 ? 1 : -1) }]));
-  if (front && (brief.kind === "shop" || (brief.kind === "tavern" && brief.means !== "humble") || (brief.kind === "house" && pick(2, 3) !== 1))) {   /* review 0.5.1 #3 */
+  /* (0.21.0: none in a dry country's yard, nor one left for years) */
+  if (front && kept && brief.country !== "dry" && (brief.kind === "shop" || (brief.kind === "tavern" && brief.means !== "humble") || (brief.kind === "house" && pick(2, 3) !== 1))) {   /* review 0.5.1 #3 */
     const bed = { id: "yard-flowers", kind: "flowers", label: worn("a flower bed along the front wall", "a bed of weeds along the front wall"), w: 2, h: 0.7, z: 0.5, color: "#5e4630" };
     const along = front.side === "n" || front.side === "s", bw = along ? 2 : 0.7, bh = along ? 0.7 : 2;
     for (const off of [-2.2, 2.2, -3.4, 3.4, -4.6, 4.6].map(o => o * hand)) if (put({ ...bed, w: bw, h: bh, ...beside(front, bw, bh, off) })) break;

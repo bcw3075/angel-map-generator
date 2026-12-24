@@ -20,7 +20,7 @@ const IN = {
   plainbed: "dormitory servantrow upperservants sleepingroom nursery plainchamber apprentices sleeploft maidcloset servants farmhands maid children porter lodge fewchildren thchild thnurse thmaid thporter gtante gtmen", bunks: "bunkroom lordguard barracks barracksl garrison",
   guard: "guardroom gateguard innergate gatenook towerguard watchroom castlewatch cellguard thgate gtguard", arms: "armoury gatearms watchstore towerwalk gatewalkw gatewalke wtstore strongroom thstrong",
   store: "dairy scullery store fortstore keepstore towerstore mealstore sackstore alestore alefood fuelstore stockroom pantry greatlarder poorale buttery cellar homecellar tavcellar winecellar granary binfloor thvault thwell gtstore gtcellar thlarder", loft: "loft dryloft", attic: "stairroom stairgarret garret lumber linenstore plaincloset thpress",
-  coal: "coalcellar", stable: "stable coachhouse barn byre thstable thbyre", brew: "innbrew brewhouse thbrew", kennels: "kennels", shop: "shop", shed: "shed", craft: "craftroom plaincraft", mill: "millroom stonefloor",
+  coal: "coalcellar", stable: "stable coachhouse barn byre cowhouse farmstable haybarn thstable thbyre", brew: "innbrew brewhouse thbrew", kennels: "kennels", shop: "shop", shed: "shed cartshed", craft: "craftroom plaincraft", mill: "millroom stonefloor",
   chapel: "chapel nave sanctuary sidechapel tombhouse gtchapel", vestry: "vestry", tomb: "tomb crypthall passage", cell: "cell", winch: "winchroom winchrooml",
   top: "rooftop keeproof towertop gateplatform gateplatforml", gate: "gate cartway"
 };
