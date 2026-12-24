@@ -221,7 +221,8 @@ function drawGoods(p, g, W, H, n, r, { dark: unlit = false } = {}) {
       rect(x0, y0, w, h, shade(col, 0.55)); rect(x0 + 2, y0 + 2, w - 4, h - 4, col);
       if (open) { rect(x0 + b, y0 + b, w - 2 * b, h - 2 * b, /bottle/.test(lab) ? "#c8a85a" : /apple/.test(lab) ? "#cdb57a" : /onion|turnip/.test(lab) ? "#7a5630" : "#2e2216");   /* (pale onions on a dark bed read as coal) */
         if (state !== "empty" || /bottle/.test(lab)) for (let q = 0; q < (/apple/.test(lab) ? 16 : 26); q++) { const x = x0 + b * 1.4 + r() * (w - b * 2.8), y = y0 + b * 1.4 + r() * (h - b * 2.8);
-          /bottle/.test(lab) ? (disc(x, y, ft * 0.2, "#2f4a32"), disc(x, y, ft * 0.07, "#c8b088")) : /nail|horseshoe/.test(lab) ? (g.strokeStyle = "#8a8e94", g.lineWidth = ft * 0.1, g.beginPath(), g.arc(x, y, ft * 0.22, 0, Math.PI * 1.3), g.stroke()) : disc(x, y, ft * (/apple/.test(lab) ? 0.33 : 0.22), /apple/.test(lab) ? pick(["#a63c34", "#8fa648", "#b9b356"])   /* (0.20.0: small red dots on a dark bed read as glowing coals: big apples, more green than red, on straw) */
+          /bottle/.test(lab) ? (disc(x, y, ft * 0.2, "#2f4a32"), disc(x, y, ft * 0.07, "#c8b088")) : /nail|horseshoe/.test(lab) ? (g.strokeStyle = "#8a8e94", g.lineWidth = ft * 0.1, g.beginPath(), g.arc(x, y, ft * 0.22, 0, Math.PI * 1.3), g.stroke()) : /onion|turnip/.test(lab) ? q < 11 && (line(x, y, x + ft * 0.5 * Math.cos(q), y + ft * 0.5 * Math.sin(q), "#5f7a3a", ft * 0.14), disc(x, y, ft * 0.3, "#5a4030"), disc(x, y, ft * 0.26, pick(["#c79a5a", "#b88746", "#cdb2bd"])))   /* (0.20.0, the free paintings: small pink and yellow lumps came out as embers: big ones with their green tops) */
+            : disc(x, y, ft * (/apple/.test(lab) ? 0.33 : 0.22), /apple/.test(lab) ? pick(["#a63c34", "#8fa648", "#b9b356"])   /* (0.20.0: small red dots on a dark bed read as glowing coals: big apples, more green than red, on straw) */
                : pick(inside ? ["#d09a48", "#e2c48a", "#a85f86"] : ["#5a4a36", "#6e5c44", "#44382a"])); }
         old(); continue; }
       for (let q = 1; q < 4; q++) long ? line(x0, y0 + (h * q) / 4, x0 + w, y0 + (h * q) / 4, shade(col, 0.6), 2) : line(x0 + (w * q) / 4, y0, x0 + (w * q) / 4, y0 + h, shade(col, 0.6), 2);
@@ -700,7 +701,12 @@ export function drawTop(p, g, W, H, n, extra = {}) {
     case "bridge": { /* 0.15.0: boards laid across the way over, a beam along each side (until then it was drawn as a rug) */
       const across = W >= H, L = across ? W : H, A = across ? H : W, bar = (u, v, l, a, c) => (across ? rect(u, v, l, a, c) : rect(v, u, a, l, c)), m = Math.max(3, Math.round(L / (n * 0.28)));
       rect(0, 0, W, H, shade(col, 0.45)); for (let i = 0; i < m; i++) bar((i + 0.08) * L / m, n * 0.03, L / m * 0.84, A - n * 0.06, shade(col, 0.92 + r() * 0.3)); for (const v of [0, A - n * 0.1]) bar(0, v, L, n * 0.1, shade(col, 0.65)); break; }
-    case "rug": { rect(0, 0, W, H, col); const b = n * 0.15; g.strokeStyle = "#d9b26a"; g.lineWidth = n * 0.05; g.strokeRect(b, b, W - 2 * b, H - 2 * b); g.strokeRect(b * 2, b * 2, W - 4 * b, H - 4 * b); break; }
+    case "rug": {
+      /* 0.20.0 (the free paintings: a pale framed rag rug came out as a pool of water): stripes the short way in the colours of old clothes, and a fringe at both ends */
+      if (/\b(rag|wool) rug by|\brag rug\b/.test(p.label ?? "")) { const L = long ? W : H, A = long ? H : W, e = n * 0.07, m = Math.max(5, Math.round(L / (n * 0.17))), bar = (a, l, b0, bl, c) => (long ? rect(a, b0, l, bl, c) : rect(b0, a, bl, l, c));
+        g.clearRect(0, 0, W, H); for (let i = 0; i < m; i++) bar(e + (i * (L - 2 * e)) / m, (L - 2 * e) / m + 0.5, 0, A, ["#7d3f38", col, "#4a5670", "#a58a55", "#5d6a48"][i % 5]);
+        for (let a = n * 0.03; a < A; a += n * 0.09) { bar(0, e, a, n * 0.035, "#cdbd98"); bar(L - e, e, a, n * 0.035, "#cdbd98"); } break; }
+      rect(0, 0, W, H, col); const b = n * 0.15; g.strokeStyle = "#d9b26a"; g.lineWidth = n * 0.05; g.strokeRect(b, b, W - 2 * b, H - 2 * b); g.strokeRect(b * 2, b * 2, W - 4 * b, H - 4 * b); break; }
     case "dais": { rect(0, 0, W, H, shade(col, 1.08)); const e = n * 0.12; rect(0, H - e, W, e, shade(col, 0.75)); rect(W - e, 0, e, H, shade(col, 0.75)); break; }   /* castles part 2 (slice B): a stone step up, its edge shadowed */
     case "pegs": { rect(0, 0, W, H, "#5e4128"); for (let i = 0; i < 3; i++) disc(W / 2, H * (i + 0.5) / 3, n * 0.16, ["#4f5a3a", "#6a3a32", "#3d4a5a"][i]); break; }
     case "candle": { g.clearRect(0, 0, W, H); const hot = burns(p, extra.dark); disc(W / 2, H / 2, W / 2, /black/.test(p.label ?? "") ? "#26232a" : "#efe6cf"); disc(W / 2, H / 2, W * 0.18, hot ? p.flame ?? "#ffcf60" : "#2a2622"); break; }
@@ -1436,7 +1442,7 @@ export function buildScene(place, floor, doc = globalThis.document) {
       /* slice 2 (round 1, B1-1: dark gaps as wide as the treads read as a ladder or a grate): the treads touch, a nosing shadow a tenth of a
          tread between them, not black; the treads brighten evenly from the foot (still plainly wood or stone) to the head, a little lighter
          than the floor it arrives at (to the eye 0.7 to 1.14: shade works in linear light) */
-      const worn = mat(shade(col, 2.1)), nose = mat(shade(col, 0.28)), strM = mat(shade(col, 0.42)), tone = i => Math.pow(0.7 + (0.44 * i) / Math.max(1, steps - 1), 2.2);
+      const worn = mat(shade(col, 2.1)), nose = mat(shade(col, 0.28)), strM = mat(shade(col, 0.42)), tone = i => Math.pow(0.56 + (0.6 * i) / Math.max(1, steps - 1), 2.2);   /* (0.20.0, the free paintings: a tavern's flight, too even, came out as flat boards) */
       for (let i = 0; i < steps; i++) { const u0 = (i * run) / steps, u1 = ((i + 1) * run) / steps, hh = rise * (i + 1);
         part(u0, u1, -A / 2 + sw, A / 2 - sw, 0, hh, mat(shade(col, tone(i))));
         part(Math.max(0, u0 - 0.06), u0, -A / 2 + sw, A / 2 - sw, 0, hh - rise + 0.03, nose, { cast: false });   /* under the nosing, on the tread below */
