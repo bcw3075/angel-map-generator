@@ -142,5 +142,17 @@
     "prompt": "6833ac0a5be3a16e",
     "reason": "0.16.0: the keep stands in two squares of solid stone, its windows and doors cut through it, so its frame grew and its pieces moved with it. A layout change by design, not a change in how words are composed; rerun this case's benchmark when the paid painter is next measured.",
     "date": "2026-12-23"
+  },
+  {
+    "case": "house-upper",
+    "prompt": "626264a30c6150eb",
+    "reason": "0.18.0: houses and farmhouses are laid out again as ranges, with new furniture and yards, so this case shows another plan. A layout change by design, not a change in how words are composed; rerun this case's benchmark when the paid painter is next measured.",
+    "date": "2026-12-24"
+  },
+  {
+    "case": "farm-ground",
+    "prompt": "40a7b10c81aa1c2a",
+    "reason": "0.18.0: houses and farmhouses are laid out again as ranges, with new furniture and yards, so this case shows another plan. A layout change by design, not a change in how words are composed; rerun this case's benchmark when the paid painter is next measured.",
+    "date": "2026-12-24"
   }
 ]

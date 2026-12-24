@@ -41,12 +41,14 @@ Homes as ranges: a house, a farmhouse and a miller's house is one or more long n
 - (hm-2) {unit} A household's floors: a loft over a small country family, an upper floor for a large one or in a town, two in a city for a large one; each lower range shows its roof beside them; the fires' one stack goes up through every floor.
 - (hm-3) {unit} Everyone in the household has a bed; the two fires stand back to back on one stack in the wall between their rooms.
 - (hm-4) {unit} Round the wings: a path at every outside door, firewood on a wall that isn't the front, the privy behind, nothing standing in a range.
-- (hm-5) {unit} What the reviews asked of every home: a kitchen has a window and a way out (its own, or its dairy's or store's), a wing's roof runs into its range, the privy stands clear of the well.
+- (hm-5) {unit} What the reviews asked of every home: a kitchen has a window and a way out (its own, or its dairy's or store's), a wing's roof runs into its range, the privy stands clear of the well and has a way to it, every room but a store has a window (cellar steps that take a room's only one leave it another), a front workroom has a door to the street.
+- (hm-5b) {unit} A small home of any layout takes a cellar: its steps go down from the kitchen, the main room or, last, the inner room.
 - (hm-6) {live} {player} As Test Player with real drags through a home with a wing and a loft: in by the front door, out by the back, up to the loft by Change Level and down.
 
 ## Traps
 - The bounding box of a home with a wing holds open ground: use `standsOn`, never `box`, for "is this inside the house".
 - A farm's farmhouse carries its hands and farm facts on its own brief (`farm`, `hands`), set by site.mjs.
+- A fix to homes is walked on fresh random ones (every size, means, household, settlement), never only on the ones that showed the fault: four faults of 0.18.0 were in the fixes themselves.
 
 ## Open items
 - The lobby by the stack with a winding stair (above).

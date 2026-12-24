@@ -923,8 +923,8 @@ export function shellFromBrief(input) {
       /* the cellar steps keep out of the clear floor before the two fires too */
       const S = home.stack, y = S && Y0 + S.y, fires = S ? [-2, -1, 1, 2].map(k => ({ o: "v", l: X0 + S.x + k, t0: Math.floor(y - 1.3), t1: Math.ceil(y + 1.3) })) : [];
       addFloors(shell, { ...brief, upper: 0 }, { reserved: [...ops.reserved, ...fires], rand: frand }); }
-    /* a kitchen whose cellar steps took its window's wall has another beside them */
-    for (const r of rooms.filter(q => ["kitchen", "living"].includes(q.purpose))) { const g = shell.floors[0];
+    /* a room whose cellar steps took its window's wall has another beside them */
+    for (const r of rooms.filter(q => q.purpose !== "store")) { const g = shell.floors[0];
       if (g.openings.some(o => o.kind === "window" && sqOf(o).some(k => { const [x, y] = k.split(",").map(Number); return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; }))) continue;
       const steps = new Set(shell.stairs.filter(s => s.lower === "ground" || s.upper === "ground").flatMap(s => { const q = []; for (let x = s.x; x < s.x + s.w; x++) for (let y = s.y; y < s.y + s.h; y++) q.push(`${x},${y}`); return q; }));
       let got = null; for (const s of outer(r)) for (let t = s.t0 + 1; t + 1 < s.t1 && !got; t++) { const u = unit(s.o, s.l, t); if (!ops.free(s.o, s.l, t, 1, "window") || sqOf(u).some(k => steps.has(k))) continue; got = u; }
@@ -1158,7 +1158,7 @@ export function spoiled(text) {
     /* 0.11.1 (bug check, 8): the rest of the larder */
     .replace(/\b(?:(?:two|round|cooling|fresh) )*loaves(?: of dough)?\b/g, "crusts gone green").replace(/\ba platter of bread and cheese\b/g, "a platter furred with mould").replace(/\ba pile of bread\b/g, "a few crusts gone green")
     .replace(/\b(a pot|bowls) of stew\b/g, "$1 crusted black").replace(/\ba fruit bowl\b|\ba bowl of fruit\b/g, "a bowl of black, shrivelled fruit").replace(/\b(crocks? of) butter\b/g, "$1 rancid butter").replace(/\b(?:hung with )hams\b/g, "hung with gnawed ham bones")
-    .replace(/\ba cheese\b(?! press)/g, "a mould-black rind").replace(/\b(?:round|ripening) cheeses\b/g, "mould-black cheeses").replace(/\bcrocks and cheeses\b/g, "crocks and mould-black cheeses").replace(/\bcheeses and butter crocks\b/g, "cheeses and crocks of rancid butter")
+    .replace(/\ba cheese\b(?! press)/g, "a mould-black rind").replace(/\b(?:round|ripening) cheeses\b/g, "mould-black cheeses").replace(/\bcrocks( and|,) cheeses\b/g, "crocks$1 mould-black cheeses").replace(/\bcheeses and butter crocks\b/g, "cheeses and crocks of rancid butter")
     .replace(/\ba bread crock\b/g, "an empty bread crock");
 }
 
