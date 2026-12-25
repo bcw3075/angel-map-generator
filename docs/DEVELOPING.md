@@ -62,6 +62,7 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | store | `docs/features/store.md` | scripts/store.mjs | 9 |
 | strong | `docs/features/strong.md` | scripts/strong.mjs | 7 |
 | surroundings | `docs/features/surroundings.md` | scripts/surroundings.mjs, tools/critic/real-places.mjs, tools/critic/waits.mjs, tools/critic/fight-guard.mjs, tools/ledger/fight-baseline.json, tools/test/surroundings.mjs, tools/review/geometry.mjs, tools/review/geometry-0.11.1.json, tools/review/pool.mjs | 30 |
+| things | `docs/features/things.md` | scripts/things.mjs | 6 |
 | window | `docs/features/window.md` | scripts/window.mjs, tools/test/window.mjs, tools/test/windowpage.mjs | 15 |
 | writer | `docs/features/writer.md` | scripts/writer.mjs | 10 |
 | yard | `docs/features/yard.md` | scripts/yard.mjs, scripts/paths.mjs | 7 |

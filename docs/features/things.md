@@ -1,0 +1,35 @@
+---
+feature: things
+files: [scripts/things.mjs]
+functions: []
+dependsOn: [place]
+since: 0.20.1
+---
+The photograph's drawings of small pieces a stranger could not name: things hung on walls, chairs, washstands, statues, beds with posts, and 30 more.
+
+## Decisions
+- **Each piece is drawn by the one feature that names it** (0.20.1; Rhea, 2026-12-25: "I'm not sure what that thing in the lower left is"): two fresh readers were shown 273 pieces cut from the photographs and could not name 80. A piece nobody can name is one the painter guesses at. This file redraws 39 kinds of the great houses' share; farm, yard, kitchen and workshop pieces belong to another release.
+- **Two different things never share a drawing** (Angel's pick): plain brown boards stood for a washstand, a kneeling bench and a spinet alike.
+- **A hung thing is drawn as if it leaned out from its wall a little** (Angel's pick): from straight above, a cloak on a peg is a sliver, half sunk in the wall. So it lies on the floor beside its wall in the picture only, at most a bit over half a square, above whatever stands there. The walls, the rules and a fight see the piece where it always was.
+- **A wreck keeps the drawing of a wreck**: rotted, broken, toppled, torn or bare pieces, and suits of armour, are left to the drawings they had.
+- **Drawing only**: nothing here changes a place, a word sent to the painter, a light or a fight.
+
+## How it works
+- `thingOf(piece)` finds the drawing by the piece's kind and its own words, `thingBox` says where it lies (a hung thing from its wall's face out into the room), `drawThing` draws it on a clear canvas. `render.mjs` lays that canvas flat over the piece (`layThing`) and builds nothing else for it.
+- What burns here (sconces, votive lamps, the cauldron's coals) is drawn unlit in a dark place, by the same `burns` as the lights.
+- To see them all: cut each piece from its photograph with a little of its surroundings and ask somebody who has not seen the list to name it. That reading, not the drawer's eye, is the test.
+
+## Checks
+- (th-1) {unit} Every drawing is used by a real place, draws with sound numbers, and no two are alike.
+- (th-2) {unit} A wreck, a toppled piece and a suit of armour keep the drawings they had.
+- (th-3) {unit} A hung thing lies from its wall's face out into a room, never outside it, whichever wall it hangs on.
+- (th-4) {unit} What is drawn burning gives a light, and nothing burns where the fires are out.
+- (th-5) {unit} No script but the photographer reads the drawings.
+- (th-6) {live} A house, an inn and a temple built by the real button show the new drawings in the scene's picture, and walls, doors and lights are as the model has them.
+
+## Traps
+- The first try drew hung things under a shelf or a hearth's stack: they are laid above everything lower than the ceiling now.
+- A drawing named by its drawer isn't named by a stranger: folded linen tied with ribbon was read as gift boxes, a lattice of slats as folded furniture, three plain boards at angles as broken wood (they were stools).
+
+## Open items
+- none

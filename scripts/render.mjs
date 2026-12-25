@@ -5,6 +5,7 @@
    a pane; each piece is shaped and drawn so it reads as what it is; every light has its fixture; and the picture is
    padded to the image model's ratio. Runs in any browser with WebGL; no Foundry globals, so the render test runs it as is. */
 import * as T from "./vendor/three.mjs";
+import { thingOf, thingBox, drawThing } from "./things.mjs";
 import { agedRoofs, segments, SQ_FT, WALL_T, WALL_H, wallHeight, roomAt, padTo, same } from "./place.mjs";
 import { kindOf, burns } from "./catalog.mjs";
 export { burns };
@@ -1003,6 +1004,19 @@ function canvasMat(doc, draw, extra = {}) {
   const c = doc.createElement("canvas"); c.width = c.height = 128; draw(c.getContext("2d"), 128, rng(5));
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return mat("#ffffff", { map: t, ...extra });
 }
+/** 0.20.1: a piece drawn by things.mjs: its drawing laid flat at its height on a clear sheet, over a plain body where it has one. */
+function layThing(p, it, scene, doc, floor, place, base, hgt, table = null) {
+  const n = 128, F = SQ_FT, ns0 = p.face ? p.face === "n" || p.face === "s" : p.w >= p.h;
+  /* half the thickness of the wall it hangs on: a solid ring's face is the room's own edge */
+  const e = ns0 ? (p.face === "n" ? p.y + p.h : p.y) : p.face === "w" ? p.x + p.w : p.x, mid = ns0 ? p.x + p.w / 2 : p.y + p.h / 2;
+  const on = it.hung ? segments(floor).find(q => q.type !== "door" && (ns0 ? Math.abs(q.a[1] - q.b[1]) < 1e-6 && Math.abs(q.a[1] - e) < 0.12 && mid >= Math.min(q.a[0], q.b[0]) - 0.01 && mid <= Math.max(q.a[0], q.b[0]) + 0.01 : Math.abs(q.a[0] - q.b[0]) < 1e-6 && Math.abs(q.a[0] - e) < 0.12 && mid >= Math.min(q.a[1], q.b[1]) - 0.01 && mid <= Math.max(q.a[1], q.b[1]) + 0.01)) : null;
+  const b = thingBox(p, it, on ? (WALL_T[on.kind] ?? WALL_T.outer) / 2 / F : 0), dx = table ? table[0] - p.x - p.w / 2 : 0, dy = table ? table[1] - p.y - p.h / 2 : 0; if (table) b.face = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "e" : "w") : dy > 0 ? "s" : "n"; else if (!b.face) b.face = b.w >= b.h ? "s" : "e";   /* (a seat faces its table) */
+  const cv = doc.createElement("canvas"); cv.width = Math.max(8, Math.round(b.w * n)); cv.height = Math.max(8, Math.round(b.h * n)); const g = cv.getContext("2d"), [L, A] = orient(b, g, cv.width, cv.height);
+  drawThing(b, it, g, L, A, n, rng(hashOf(p.id ?? p.label)), place.lived === false);
+  const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; const m = new T.Mesh(new T.PlaneGeometry(b.w * F, b.h * F), mat("#ffffff", { map: tx, transparent: true, alphaTest: 0.35 }));
+  m.rotation.x = -Math.PI / 2; m.position.set((b.x + b.w / 2) * F, it.hung ? Math.max(base + hgt * it.lift, 8.6) : base + Math.max(0.15, hgt * it.lift) + 0.03, (b.y + b.h / 2) * F); m.castShadow = !it.hung; m.receiveShadow = !it.hung;   /* (hung: over the shelf or the hearth below it, which hid it) */ scene.add(m);
+  if (["washstand", "dressing", "spinet", "fourposter", "twotier", "linen", "butt"].includes(it.key)) { const c = mat(shade(p.color ?? "#6b4a2c", 0.6)); scene.add(box(p.w * F - 0.1, hgt * it.lift, p.h * F - 0.1, c, (p.x + p.w / 2) * F, base + hgt * it.lift / 2, (p.y + p.h / 2) * F)); }
+}
 function topMaterial(p, doc, extra) {
   const n = 128, W = Math.max(8, Math.round(p.w * n)), H = Math.max(8, Math.round(p.h * n)), c = doc.createElement("canvas"); c.width = W; c.height = H;
   drawTop(p, c.getContext("2d"), W, H, n, extra);
@@ -1495,6 +1509,9 @@ export function buildScene(place, floor, doc = globalThis.document) {
       const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; const m = new T.Mesh(new T.PlaneGeometry(w, d), mat("#ffffff", { map: tx, transparent: true, alphaTest: 0.35 })); m.rotation.x = -Math.PI / 2;
       if (fallen === "leaf" || fallen === "cart") m.rotation.z = (rng(hashOf(p.id ?? p.label))() - 0.5) * (fallen === "leaf" ? 0.12 : 0.08);
       m.position.set(x, base + 0.3, z); m.castShadow = m.receiveShadow = true; scene.add(m); continue; }
+    /* 0.20.1: a thing two strangers could not name from above has a drawing of its own (things.mjs) */
+    const own = gone(p, place.lived === false) ? null : thingOf(p);
+    if (own) { layThing(p, own, scene, doc, floor, place, base, hgt, extra.awayFrom); continue; }
     if (k.shape === "ladder") { /* two rails and their rungs as real timbers, rising from the foot: the gaps show the floor and its shadow */
       const alongX = p.w >= p.h, L = alongX ? w : d, A = alongX ? d : w, wood = mat(p.color ?? "#a9783f"), pale = mat(shade(p.color ?? "#a9783f", 1.25)), G = new T.Group(), tilt = Math.atan2(p.z, L), len = Math.hypot(L, p.z), n = Math.max(4, Math.round(L / 0.95));
       for (const s of [-1, 1]) G.add(box(len, 0.35, 0.38, wood, 0, 0, s * (A / 2 - 0.25)));
