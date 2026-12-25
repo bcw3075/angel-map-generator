@@ -2,24 +2,24 @@
 
 Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow is in README.md.
 
-1321 findings, 62 rules (37 checked by the critic, 13 by a unit test, 12 by eye), 0 exceptions.
+1351 findings, 62 rules (37 checked by the critic, 13 by a unit test, 12 by eye), 0 exceptions.
 
 ## Kinds of mistake
 
 | Kind | Findings | Principle |
 |---|---|---|
-| K1 | 95 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
-| K2 | 114 | Light and warmth: every room people use has a window where it has outside wall, a light at night, and a fire where its rank expects one; windows never touch, sit along a flight, or all share one wall. |
-| K3 | 98 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
+| K1 | 96 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
+| K2 | 117 | Light and warmth: every room people use has a window where it has outside wall, a light at night, and a fire where its rank expects one; windows never touch, sit along a flight, or all share one wall. |
+| K3 | 99 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
 | K4 | 32 | Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts. |
-| K5 | 168 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
-| K6 | 42 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
-| K7 | 127 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
-| K8 | 200 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
-| K9 | 33 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
-| K10 | 226 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
-| K11 | 120 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
-| K12 | 66 | A real place: its spans, ranges, walls, fires, beds, farm buildings, water and paths are what such a building has where it stands, for who lives there; planned from the facts (class, cover, span, settlement, household), never patched after. |
+| K5 | 176 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
+| K6 | 43 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
+| K7 | 129 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
+| K8 | 201 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
+| K9 | 34 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
+| K10 | 229 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
+| K11 | 127 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
+| K12 | 68 | A real place: its spans, ranges, walls, fires, beds, farm buildings, water and paths are what such a building has where it stands, for who lives there; planned from the facts (class, cover, span, settlement, household), never patched after. |
 
 ## Rules
 
@@ -474,7 +474,6 @@ Per case its latest line and the one before it, so a change shows (tools/ledger/
 - R101-25 (K5, accepted): One privy 4 squares from the well (large, poor).
 - R101-26 (K8, deferred): A wrecked sconce hanging in a breach.
 - R101-27 (K8, deferred): Abandoned and wreck words that contradict.
-- R101-29 (K3, deferred): A large manor has no servants' hall and no steward's room.
 - R101-36 (K8, accepted): Wealth barely shows indoors in a manor.
 - R101-37 (K3, accepted): The lady's maid has a room as big as the family's.
 - R101-43 (K2, accepted): Dark cellars in the manors too.
@@ -569,3 +568,17 @@ Per case its latest line and the one before it, so a change shows (tools/ledger/
 - R107-27 (K5, accepted): Lone shrubs in the map's corners.
 - R107-28 (K5, accepted): A third woodpile by the chopping stump.
 - R107-29 (K11, accepted): A settle a square inside the garden door (small grand).
+- R108-6 (K12, deferred): Coach houses and stables eight or nine wide have no posts.
+- R109-7 (K5, accepted): A medium or small manor's firewood stands off any wall.
+- R109-10 (K11, accepted): A cask table by a small inn's yard door.
+- R109-11 (K5, accepted): Hay sheaves two squares from the stable's wall.
+- R109-12 (K5, accepted): A fallen manor's privy stands behind the hall.
+- R110-3 (K11, accepted): A large manor's three vegetable beds are out of line.
+- R110-4 (K5, accepted): A large manor's privy stands on open lawn.
+- R110-5 (K8, deferred): An abandoned inn's pots, washstands, wine rack and rope keep a kept house's words.
+- R110-7 (K5, accepted): The carrier's wagon is unloaded eight squares from the cask door.
+- R110-8 (K7, accepted): The steward's desk is at the far wall from his own door, the strongbox by it.
+- R111-1 (K11, accepted): A fallen coach house's one stall stands against the end wall.
+- R111-2 (K11, accepted): A small inn's second row is one stall in the middle of its wall.
+- R111-3 (K11, accepted): A medium manor's stalls start 0.85 of a square off the end wall.
+- R111-4 (K2, accepted): A stable's windows sit across the partition between two stalls.

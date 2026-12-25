@@ -431,7 +431,7 @@ t("br-1 every brief makes a sound, furnished building (8 layout numbers each)", 
     if (BKINDS[b.kind].site) {   /* 0.8.0: a site is painted a frame per building (si-3), each with its own prompt, the ground first */
       const Rs = framesOf(p, f);
       assert.ok(surroundPrompt(p, yardOnly(f, Rs)).length <= 8000, `${tag}: the ground's prompt fits`);
-      for (const R of Rs) { const v = framed(p, f, R); assert.ok(R.w <= 30 && R.h <= 30, `${tag}: frame ${R.w} x ${R.h}`); assert.ok(paintPrompt(v.place, forPainter(v.floor)).length <= 8000, `${tag}: ${R.bld}'s prompt fits the bridge's 8,000 characters`); }
+      for (const R of Rs) { const v = framed(p, f, R); assert.ok(b.kind === "manor" && b.size === "large" ? R.w <= 36 && R.h <= 36 : R.w <= 30 && R.h <= 30, `${tag}: frame ${R.w} x ${R.h}`); assert.ok(paintPrompt(v.place, forPainter(v.floor)).length <= 8000, `${tag}: ${R.bld}'s prompt fits the bridge's 8,000 characters`); }
     } else if (BKINDS[b.kind].castle) {   /* 0.9.0: a castle is painted a picture a floor (frames: cs-3); a small fort about 36 by 32 (the design), up to 44 */
       /* castles part 2 (slice B): a medium or large castle is always painted building by building (its frames' prompts: cs-16), medium
          within 72 by 60, large within 84 by 84 */
@@ -687,6 +687,30 @@ t("gh-5 the painter's words for the biggest great houses fit the bridge's length
   for (const b of GREAT_BRIEFS(["kept", "abandoned", "crumbling"], 2)) for (const p of [placeFromBrief({ ...b, cellar: true })]) for (const f of p.floors) { const t = paintPrompt(p, f), tag = `${JSON.stringify(b)} ${f.id}`; assert.ok(t.length <= PROMPT_MAX, `${tag}: ${t.length}`);
     if (/written \(across,down\)/.test(t)) { tight++; assert.doesNotMatch(t, /\d%, \d/, tag); for (const r of f.rooms.filter(r => r.purpose !== "corridor")) assert.ok(t.includes(r.label), `${tag}: ${r.label} is named`); assert.match(t, /^Light: /m, tag); assert.match(t, /^Style: /m, tag); } }
   assert.ok(tight > 20, `${tight} shortened`);
+});
+const inside7 = (q, r) => q.x >= r.x - 0.01 && q.y >= r.y - 0.01 && q.x + q.w <= r.x + r.w + 0.01 && q.y + q.h <= r.y + r.h + 0.01;
+t("gh-7 a large manor's servants eat in a hall of their own and its steward has a room with a door to the yard; no upper window looks onto a lean-to's roof", () => {
+  for (const b of [...GREAT_BRIEFS()].filter(b => b.kind === "manor")) { const p = placeFromBrief(b), g = p.floors[0], tag = JSON.stringify(b);
+    if (b.size === "large") for (const [kit, kinds] of [["servantshall", ["hearth", "table"]], ["stewardroom", ["hearth", "bed", "chest"]]]) {
+      const r = g.rooms.find(q => q.kit === kit); assert.ok(r, `${tag}: ${kit}`);
+      for (const k of kinds) assert.ok(g.pieces.some(q => (q.kind === k || (k === "hearth" && /hearth|fireplace/.test(`${q.kind} ${q.label}`))) && inside7(q, r)), `${tag}: ${kit} has its ${k}`);
+      assert.ok(g.openings.some(o => o.kind === "door" && /servants' hall|steward's own/.test(o.label ?? "") && [o.a, o.b].every(([x, y]) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h)), `${tag}: ${kit} has its own way out`); }
+    for (const f of p.floors.slice(1)) for (const q of f.roofs?.filter(q => /lean-to/.test(q.label ?? "")) ?? []) for (const o of f.openings.filter(o => o.kind === "window")) {
+      const v = o.a[0] === o.b[0], x = o.a[0], y = Math.min(o.a[1], o.b[1]), xx = Math.min(o.a[0], o.b[0]), yy = o.a[1];
+      assert.ok(!(v ? (x === q.x || x === q.x + q.w) && y >= q.y && y < q.y + q.h : (yy === q.y || yy === q.y + q.h) && xx >= q.x && xx < q.x + q.w), `${tag}: ${f.id}'s window at ${o.a} is over the lean-to's roof`); } }
+});
+t("gh-8 an inn's stable and a manor's coach house: nine stalls in ten stand along the long walls, and a coach stands square behind its doors", () => {
+  let all = 0, long = 0;
+  for (const b of GREAT_BRIEFS()) { const p = placeFromBrief(b), g = p.floors[0], r = g.rooms.find(q => q.bld === "stable" || q.bld === "coachhouse"), tag = JSON.stringify(b); if (!r) continue;
+    const up = r.h > r.w; for (const q of g.pieces.filter(q => q.kind === "stall" && inside7(q, r))) { all++; if (up ? q.x - r.x < 0.2 || r.x + r.w - q.x - q.w < 0.2 : q.y - r.y < 0.2 || r.y + r.h - q.y - q.h < 0.2) long++; }
+    const c = g.pieces.find(q => q.id === "coachhouse-coach-cart"); if (!c) continue;
+    const d = g.openings.filter(o => o.kind === "door" && o.bld === "coachhouse"), v = d[0].a[0] === d[0].b[0], at = d.flatMap(o => [o.a, o.b]).map(q => q[v ? 1 : 0]), mid = (Math.min(...at) + Math.max(...at)) / 2;
+    assert.ok(Math.abs((v ? c.y + c.h / 2 : c.x + c.w / 2) - mid) < 0.3, `${tag}: the coach ${c.x},${c.y} behind the middle of its doors, ${mid}`); }
+  assert.ok(all > 50 && long / all >= 0.9, `${long} of ${all} stalls along the long walls`);
+});
+t("ms-1b a building photographed by itself keeps its hay and clutter", () => {
+  for (const kind of ["inn", "manor", "farm"]) { const p = placeFromBrief({ kind, size: "medium", means: "comfortable", condition: "kept", seed: 1 }), g = p.floors[0], mess = g.pieces.filter(q => q.mess).map(q => q.id), seen = new Set(framesOf(p, g).flatMap(R => framed(p, g, R).floor.pieces.map(q => q.id)));
+    assert.ok(mess.length > 2, `${kind}: ${mess.length} pieces of mess`); assert.deepEqual(mess.filter(id => !seen.has(id)), [], kind); }
 });
 t("br-2b a name says its size once", () => {
   for (const kind of Object.keys(BKINDS)) for (const size of Object.keys(BSIZES)) for (const means of Object.keys(BMEANS)) {
@@ -1028,7 +1052,7 @@ t("yd-1 every brief's yard: something by the front door, planting, nothing on a 
       if (!["fence", "footbridge"].includes(q.kind)) for (const path of p.yard.paths) assert.ok(!ov(q, path), `${tag}: ${q.id} off the path`);
     }
     /* lit lanterns only by a kept shop, each with its fixture; an abandoned yard says so (Fable review 7: a hallway's own lanterns are not the yard's) */
-    const lan = kind === "inn" ? [] : g.lights.filter(l => l.kind === "lantern" && !/(^|-)(hall|screens|gl)-lantern/.test(l.fixture ?? ""));
+    const lan = kind === "inn" ? [] : g.lights.filter(l => l.kind === "lantern" && !/(^|-)(hall|screens|gl|sh)-lantern/.test(l.fixture ?? ""));
     assert.equal(lan.length, condition !== "kept" ? 0 : ["shop", "tavern"].includes(kind) ? 2 : 0, `${tag}: lanterns`);   /* (0.20.0: an inn's own line below) */
     if (kind === "inn") assert.equal(g.lights.filter(l => /^yard-lantern/.test(l.fixture ?? "")).length, condition !== "kept" ? 0 : 1 + (g.pieces.some(q => q.id === "yard-lantern-2") ? 1 : 0), `${tag}: an inn's yard lanterns lit`);
     if (condition === "abandoned") assert.ok(yard.filter(q => q.kind !== "shrub").every(q => /broken|rotted|empty|overgrown|weed|rusted|split|dry|old|sunken|cracked|lichen|rotting/.test(q.label)), `${tag}: an abandoned yard`);
@@ -1946,7 +1970,9 @@ t("fv-6 Fable review 6's rules: a temple's privy clear of every window, every la
     for (const f of p.floors.filter(f => f.elev > 0)) for (const r of f.rooms.filter(r => r.purpose === "corridor"))
       { /* (0.20.0: or an open archway to a hallway that has one: an inn's landing has the guest range on one side and the common room's roof on the other) */
         const on = (o, q) => (q.bld == null || o.bld === q.bld) && [o.a, o.b].every(([x, y]) => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h), lit = q => f.openings.some(o => o.kind === "window" && on(o, q));
-        assert.ok(lit(r) || f.rooms.some(q => q !== r && q.purpose === "corridor" && lit(q) && f.openings.some(o => o.arch && on(o, r) && on(o, q))), `${tag}: ${f.id} ${r.label} has a window`); }
+        assert.ok(lit(r) || f.rooms.some(q => q !== r && q.purpose === "corridor" && lit(q) && f.openings.some(o => o.arch && on(o, r) && on(o, q)))
+          /* (0.20.0: or, in a large manor, a lantern: its servants' landing has the hall's roof on one side and the lean-to's on the other) */
+          || (kind === "manor" && size === "large" && f.lights.some(l => l.x > r.x && l.x < r.x + r.w && l.y > r.y && l.y < r.y + r.h)), `${tag}: ${f.id} ${r.label} has a window`); }
     if (kind === "manor") {
       const kd = g.openings.find(o => o.kind === "door" && o.bld === p.buildings[0].id && /back door from the kitchen/.test(o.label ?? ""));
       if (kd && pv && well) { const dp = Math.hypot(pv.x + pv.w / 2 - ctr(kd)[0], pv.y + 0.6 - ctr(kd)[1]), dw = Math.hypot(well.x + 0.7 - ctr(kd)[0], well.y + 0.7 - ctr(kd)[1]); assert.ok(dp >= 4 && dw <= 10, `${tag}: the privy four squares or more from the kitchen door, the well within ten`); }
@@ -2808,7 +2834,7 @@ t("rs-4 a resend keeps the mode; the bridge is never handed a stored or practice
    stairs' words as requestStairs composed them, BEFORE the composer (writer.mjs `askWords`, stairs.mjs `stairsWords`) was taken out of them:
    the refactor must leave every byte as it was. From now on pb-gate guards them. (Castles part 3, run 3, ledger L28-2: fort-stable's frame
    grows round its trough, so its words' positions moved: re-pinned, with a waiver in tools/bench/waivers.json. Castles part 3, run 5: the fort keep's frame takes in the ward's garden beds and water butt beside it, so its frame grew and its positions moved: re-pinned, with a waiver. 0.9.2: every case's words name the setting and its signs of use and each roof's form: all nine re-pinned, a waiver each.) */
-const PINNED = { "smithy-ground": ["9f8fd65e59a5bb96", "9994150b1170af46"], "house-upper": ["a2986086fa8f2e39", "1e0184fb11a68092"], "house-stairs": ["ab5e0ca807d224bc", null], "farm-ground": ["c1778953138ae196", null], "fort-keep": ["e982638f6f5af947", "51d8d2d2afe45576"], "fort-stable": ["e967f8e2ffed04c3", "f20e2b02b5f5c023"], "fort-guardroom": ["c191324eb5806a4d", "d8c5f14677cdf6d4"], "crypt": ["61a2af451bad631c", "a8f6c2432fe32836"], "inn-roof": ["c20297bbcaa64aba", null] };
+const PINNED = { "smithy-ground": ["9f8fd65e59a5bb96", "9994150b1170af46"], "house-upper": ["a2986086fa8f2e39", "1e0184fb11a68092"], "house-stairs": ["ab5e0ca807d224bc", null], "farm-ground": ["c1778953138ae196", null], "fort-keep": ["e982638f6f5af947", "51d8d2d2afe45576"], "fort-stable": ["5974ed68a37bc103", "f20e2b02b5f5c023"], "fort-guardroom": ["c191324eb5806a4d", "d8c5f14677cdf6d4"], "crypt": ["61a2af451bad631c", "a8f6c2432fe32836"], "inn-roof": ["c20297bbcaa64aba", null] };
 const benchAsks = (() => { const m = new Map(); return id => { if (!m.has(id)) { const c = CASES.find(x => x.id === id), place = benchPlace(c.brief); m.set(id, { c, place, a: caseAsk(place, c) }); } return m.get(id); }; })();
 await ta("pb-1 all nine cases resolve on today's code and compose an ask: a look exactly for the checked asks, none for the ground, a roof or a flight", async () => {
   assert.equal(CASES.length, 9); assert.equal(new Set(CASE_IDS).size, 9);

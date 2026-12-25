@@ -36,7 +36,7 @@ export function messUp(place) {
     const ways = f.openings.filter(o => o.kind !== "window").flatMap(o => openingSquares(o)), out = [];
     for (const s of here.filter(p => p.kind === "stall" || p.kind === "hay" || p.kind === "bales")) {
       if (s.kind === "stall" && roll() < 0.12) continue;   /* (one stall in eight was swept this morning) */
-      const q = fanOf(s, r, stand, [...ways, ...out], roll); if (q) out.push({ kind: "spill", label: s.kind === "stall" ? "loose hay and straw spilling out of the stall" : "loose hay fallen from the stack", ...q, z: 0.05, color: "#c9ad62" });
+      const q = fanOf(s, r, stand, [...ways, ...out], roll); if (q) out.push({ kind: "spill", label: s.kind === "stall" ? "loose hay and straw spilling out of the stall" : "loose hay fallen from the stack", ...q, z: 0.05, color: "#c9ad62", ...(r.bld != null ? { bld: r.bld } : {}) });
     }
     const had = here.map(p => `${p.label ?? ""} ${p.surface ?? ""}`).join(" "), many = Math.max(1, Math.min(4, Math.round((r.w * r.h) / 28)));
     const left = CLUTTER.filter(c => !c[3].test(had)).map(c => [roll(), c]).sort((a, b) => a[0] - b[0]).map(q => q[1]); let n = 0;
@@ -44,7 +44,7 @@ export function messUp(place) {
       for (let t = 0.15; t + along <= r.w - 0.15; t += 0.25) at.push({ x: r.x + t, y: r.y + 0.12, w: along, h: deep, face: "s" }, { x: r.x + t, y: r.y + r.h - deep - 0.12, w: along, h: deep, face: "n" });
       for (let t = 0.15; t + along <= r.h - 0.15; t += 0.25) at.push({ x: r.x + 0.12, y: r.y + t, w: deep, h: along, face: "e" }, { x: r.x + r.w - deep - 0.12, y: r.y + t, w: deep, h: along, face: "w" });
       const ok = at.filter(q => !ways.some(w => hits(q, w, 0.1)) && !stand.some(p => hits(q, p, 0.08)) && !out.some(p => hits(q, p, p.kind === "clutter" ? 2.5 : 0.05)) && (!/leant/.test(label) || !f.pieces.some(p => kindOf(p).hung && hits(q, p, 0.1))));
-      if (ok.length) { out.push({ kind: "clutter", label, ...ok[Math.floor(roll() * ok.length)], z: 0.12, color: "#7a5a38" }); n++; } }
+      if (ok.length) { out.push({ kind: "clutter", label, ...ok[Math.floor(roll() * ok.length)], z: 0.12, color: "#7a5a38", ...(r.bld != null ? { bld: r.bld } : {}) }); n++; } }
     for (const [i, p] of out.entries()) f.pieces.push({ id: `mess-${r.id}-${i + 1}`, ...p, x: r3(p.x), y: r3(p.y), w: r3(p.w), h: r3(p.h), mess: true });
   }
   return place;

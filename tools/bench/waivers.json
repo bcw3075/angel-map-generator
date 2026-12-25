@@ -160,5 +160,11 @@
     "prompt": "3aba4dfab73d44a7",
     "reason": "0.19.0: the smithy is laid out anew, its workshop and home each a range of its own; a layout change by design, shown free as photographs first; rerun this case's benchmark when the paid painter is next measured.",
     "date": "2026-12-24"
+  },
+  {
+    "case": "fort-stable",
+    "prompt": "2d0e5fe9af9c334e",
+    "reason": "0.20.0: the hay and clutter drawn on a stable's floor are named at the end of its line (mess.mjs), as in every stable and barn; a change of what lies there, not of how words are composed; rerun this case's benchmark when the paid painter is next measured.",
+    "date": "2026-12-25"
   }
 ]

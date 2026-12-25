@@ -24,12 +24,14 @@ The lived-in mess of stables and barns that needs its own spot: hay spilling out
 
 ## Checks
 - (ms-1) {unit} Every lived-in stable and barn has hay before some of its stalls and something along a wall; none of it in a doorway, over a standing piece or out of its room; it changes no square of the fight; places left for years have none.
+- (ms-1b) {unit} A building photographed by itself keeps its hay and clutter.
 - (ms-2) {unit} Two stalls' hay differ; the same brief gives the same mess; without it the rest of the place is the same.
 - (ms-3) {live} In a built inn's stable a token walks over the hay and the clutter at full speed, as the GM and as Test Player.
 
 ## Traps
 - `drawKeepTop` is only asked for a keep's pieces and a few named kinds: a new shape drawn there shows as a plain box until `drawTop` lets it through.
 - `place.site` isn't known while a place is furnished; this runs after.
+- A piece with no `bld` is dropped when a building is photographed by itself (`framed`): the mess lost all its hay there until it carried its room's (0.20.0, found by the farms build).
 
 ## Open items
 - The wider job, fitting mess for every kind of room with words to match, is in the plan for the next build.

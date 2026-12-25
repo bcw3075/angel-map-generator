@@ -48,12 +48,12 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | keep | `docs/features/keep.md` | scripts/keep.mjs, scripts/greattower.mjs | 74 |
 | lived | `docs/features/lived.md` | scripts/lived.mjs | 7 |
 | mask | `docs/features/mask.md` | scripts/mask.mjs | 14 |
-| mess | `docs/features/mess.md` | scripts/mess.mjs | 3 |
+| mess | `docs/features/mess.md` | scripts/mess.mjs | 4 |
 | module | `docs/features/module.md` | scripts/main.mjs, scripts/ids.mjs, module.json, tools/test/unit.mjs, tools/setup/calendar-off.js | 10 |
 | paint | `docs/features/paint.md` | scripts/paint.mjs | 39 |
 | place | `docs/features/place.md` | scripts/place.mjs, scripts/catalog.mjs | 17 |
 | progress | `docs/features/progress.md` | scripts/progress.mjs | 5 |
-| ranges | `docs/features/ranges.md` | scripts/ranges.mjs, scripts/trades.mjs, scripts/greathouses.mjs | 19 |
+| ranges | `docs/features/ranges.md` | scripts/ranges.mjs, scripts/trades.mjs, scripts/greathouses.mjs | 21 |
 | render | `docs/features/render.md` | scripts/render.mjs, scripts/vendor/three.mjs, tools/review/small.mjs, tools/test/render.mjs, tools/build-three.sh, tools/three-entry.mjs | 16 |
 | ruin | `docs/features/ruin.md` | scripts/ruin.mjs | 8 |
 | site | `docs/features/site.md` | scripts/site.mjs | 10 |

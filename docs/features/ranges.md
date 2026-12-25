@@ -43,6 +43,7 @@ Homes and trades as ranges: a house, a farmhouse, a miller's house, and since 0.
 - **0.20.0: a front door and a garden door never open on a table's end**, and the kitchen's garden door never beside a window.
 - **0.20.0: servants share wide beds**, two to a bed, in rooms over the kitchen; a great house's household is its family and its servants (surroundings.mjs `householdOf`).
 - **0.20.0: firewood stands dry under the gallery**, not in the open yard, where there is one; the inn's kitchen garden is in the back court.
+- **0.20.0: a large manor's service wing** (Fable's first look at the finished set): the servants' hall stands behind the kitchen with its own fire and its own back door; a lean-to along the wing (`outshot`) holds the larder, reached from the kitchen, and the steward's room, reached from the service stair hall and by a door of its own that callers use. No upper window looks onto a lean-to's roof; the servants' landing beside it is lit by its lantern.
 - **0.19.0: left for later**: a city plot (a narrow front, the neighbours' walls) is the small-town build's; the striker's bare stump waits for the next drawing pass.
 
 ## How it works
@@ -79,6 +80,8 @@ Homes and trades as ranges: a house, a farmhouse, a miller's house, and since 0.
 - (gh-4) {unit} Everyone of the household has a bed.
 - (gh-5) {unit} The painter's words of the biggest ones fit the bridge's length and still name every room.
 - (gh-6) {live} {player} As Angel with the real button an inn and a manor are built; as Test Player with real drags in by the front door, through the hall or common room, out to the yard under the gallery and between its posts, up each stair by Change Level and down.
+- (gh-7) {unit} A large manor's servants eat in a hall of their own and its steward has a room, each with a way out; no upper window looks onto a lean-to's roof.
+- (gh-8) {unit} In an inn's stable and a manor's coach house nine stalls in ten stand along the long walls, and a coach stands square behind the middle of its doors.
 - (hm-6) {live} {player} As Test Player with real drags through a home with a wing and a loft: in by the front door, out by the back, up to the loft by Change Level and down.
 
 ## Traps
