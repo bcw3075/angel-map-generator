@@ -160,5 +160,41 @@
     "prompt": "3aba4dfab73d44a7",
     "reason": "0.19.0: the smithy is laid out anew, its workshop and home each a range of its own; a layout change by design, shown free as photographs first; rerun this case's benchmark when the paid painter is next measured.",
     "date": "2026-12-24"
+  },
+  {
+    "case": "smithy-ground",
+    "prompt": "01f4e01eda89c217",
+    "reason": "0.21.0: farms are laid out by what they grow or keep, and every kind of room gets its own fitting mess, so this case shows other pieces. A layout change by design, shown free as photographs first; rerun this case's benchmark when the paid painter is next measured.",
+    "date": "2026-12-25"
+  },
+  {
+    "case": "house-upper",
+    "prompt": "10650f6cfcde1813",
+    "reason": "0.21.0: farms are laid out by what they grow or keep, and every kind of room gets its own fitting mess, so this case shows other pieces. A layout change by design, shown free as photographs first; rerun this case's benchmark when the paid painter is next measured.",
+    "date": "2026-12-25"
+  },
+  {
+    "case": "farm-ground",
+    "prompt": "543a41240926ad2a",
+    "reason": "0.21.0: farms are laid out by what they grow or keep, and every kind of room gets its own fitting mess, so this case shows other pieces. A layout change by design, shown free as photographs first; rerun this case's benchmark when the paid painter is next measured.",
+    "date": "2026-12-25"
+  },
+  {
+    "case": "fort-keep",
+    "prompt": "2ad9d3aea5a68f5d",
+    "reason": "0.21.0: farms are laid out by what they grow or keep, and every kind of room gets its own fitting mess, so this case shows other pieces. A layout change by design, shown free as photographs first; rerun this case's benchmark when the paid painter is next measured.",
+    "date": "2026-12-25"
+  },
+  {
+    "case": "fort-stable",
+    "prompt": "9b6b5c4ca741e402",
+    "reason": "0.21.0: farms are laid out by what they grow or keep, and every kind of room gets its own fitting mess, so this case shows other pieces. A layout change by design, shown free as photographs first; rerun this case's benchmark when the paid painter is next measured.",
+    "date": "2026-12-25"
+  },
+  {
+    "case": "fort-guardroom",
+    "prompt": "d3fc79298f5e3135",
+    "reason": "0.21.0: farms are laid out by what they grow or keep, and every kind of room gets its own fitting mess, so this case shows other pieces. A layout change by design, shown free as photographs first; rerun this case's benchmark when the paid painter is next measured.",
+    "date": "2026-12-25"
   }
 ]

@@ -2331,7 +2331,7 @@ t("cs-13 (castles part 2, A) the fifth level touches nothing else: every other k
   /* (0.14.0: what the walls, roofs and windows are of changed every place's words; the places themselves are still 0.11.1's, those facts aside; 0.15.0
      moved the places too: paths, pillars, pews, stacks and a spillway, so both were held to its own; 0.16.0: towers, castles and the yards of
      some keeps moved for their solid walls, the rest as 0.15.0 left it: held to 0.16.0's, the small fort's ward too, painted as one picture) */
-  const was = JSON.parse(readFileSync(new URL("../review/baseline-0.20.0.json", import.meta.url), "utf8")), now = was;   /* (0.18.0: houses, farms and millers' houses are ranges now and hay stands in sheaves; every other kind was compared with 0.17.0 and is the same but for that word) */
+  const was = JSON.parse(readFileSync(new URL("../review/baseline-0.21.0.json", import.meta.url), "utf8")), now = was;   /* (0.18.0: houses, farms and millers' houses are ranges now and hay stands in sheaves; every other kind was compared with 0.17.0 and is the same but for that word) */
   let same = 0, wards = 0;
   /* (castles part 2, slice B: the medium and large castles are built now, so only the small fort's ward is held to the baseline) */
   for (const b of idBriefs().filter(b => (b.kind === "castle" && b.size === "small") || (b.kind !== "castle" && b.kind !== "keep" && b.seed === 1 && ["kept", "tended"].includes(b.condition)))) {
@@ -2696,7 +2696,7 @@ t("cs-28 (castles part 2, C) culling, frames and painting: every tower and the g
 });
 t("cs-29 (castles part 2, C) slice C touches nothing else: every other kind's places and the small forts byte for byte as before it (a sample of the identity sweep's baseline from before slice C; the whole sweep is tools/review/baseline.mjs check)", () => {
   const base = JSON.parse(readFileSync(new URL("../review/baseline-before-castles-c.json", import.meta.url), "utf8"));
-  const now = JSON.parse(readFileSync(new URL("../review/baseline-0.20.0.json", import.meta.url), "utf8"));   /* (0.15.0: see cs-13) */
+  const now = JSON.parse(readFileSync(new URL("../review/baseline-0.21.0.json", import.meta.url), "utf8"));   /* (0.15.0: see cs-13) */
   let same = 0, forts = 0;
   for (const b of idBriefs().filter(b => (b.kind === "castle" && b.size === "small") || (b.kind !== "castle" && b.kind !== "keep" && b.seed === 1 && ["kept", "tended"].includes(b.condition)))) {
     const k = JSON.stringify(b), o = base[k] || (b.kind === "tavern" && now[k]); assert.ok(o, k);   /* taverns are new since that baseline (0.19.0) */
@@ -2836,7 +2836,7 @@ t("rs-4 a resend keeps the mode; the bridge is never handed a stored or practice
    stairs' words as requestStairs composed them, BEFORE the composer (writer.mjs `askWords`, stairs.mjs `stairsWords`) was taken out of them:
    the refactor must leave every byte as it was. From now on pb-gate guards them. (Castles part 3, run 3, ledger L28-2: fort-stable's frame
    grows round its trough, so its words' positions moved: re-pinned, with a waiver in tools/bench/waivers.json. Castles part 3, run 5: the fort keep's frame takes in the ward's garden beds and water butt beside it, so its frame grew and its positions moved: re-pinned, with a waiver. 0.9.2: every case's words name the setting and its signs of use and each roof's form: all nine re-pinned, a waiver each.) */
-const PINNED = { "smithy-ground": ["9f8fd65e59a5bb96", "9994150b1170af46"], "house-upper": ["a2986086fa8f2e39", "1e0184fb11a68092"], "house-stairs": ["ab5e0ca807d224bc", null], "farm-ground": ["c1778953138ae196", null], "fort-keep": ["e982638f6f5af947", "51d8d2d2afe45576"], "fort-stable": ["e967f8e2ffed04c3", "f20e2b02b5f5c023"], "fort-guardroom": ["c191324eb5806a4d", "d8c5f14677cdf6d4"], "crypt": ["61a2af451bad631c", "a8f6c2432fe32836"], "inn-roof": ["c20297bbcaa64aba", null] };
+const PINNED = { "smithy-ground": ["7ea4d39fc0a53fe9", "9994150b1170af46"], "house-upper": ["b0e11e569d2f64e9", "1e0184fb11a68092"], "house-stairs": ["ab5e0ca807d224bc",null], "farm-ground": ["b7412c6dbab06f3e",null], "fort-keep": ["181487b03f4c3bde", "51d8d2d2afe45576"], "fort-stable": ["b2596ffd0eec92b9", "f20e2b02b5f5c023"], "fort-guardroom": ["2d7d23b693e22f73", "d8c5f14677cdf6d4"], "crypt": ["61a2af451bad631c", "a8f6c2432fe32836"], "inn-roof": ["c20297bbcaa64aba",null] };
 const benchAsks = (() => { const m = new Map(); return id => { if (!m.has(id)) { const c = CASES.find(x => x.id === id), place = benchPlace(c.brief); m.set(id, { c, place, a: caseAsk(place, c) }); } return m.get(id); }; })();
 await ta("pb-1 all nine cases resolve on today's code and compose an ask: a look exactly for the checked asks, none for the ground, a roof or a flight", async () => {
   assert.equal(CASES.length, 9); assert.equal(new Set(CASE_IDS).size, 9);
