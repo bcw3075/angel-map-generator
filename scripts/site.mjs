@@ -53,7 +53,7 @@ export const OUTBUILDINGS = {
     words: { humble: "small stable", comfortable: "stable", grand: "long stable" } },
   /* (0.21.0: both one span deep, five or six squares, and longer instead: stalls of a real size down one side leave the coach its room) */
   /* 0.8.0: a seven-wide coach house, so the coach lies end-on to its doors with two stalls past it (6 wide left no room for both) */
-  coachhouse: { cls: "farmwork", label: "the coach house", short: "coach house", purpose: "stable", kit: "coachhouse", floor: "earth", sizes: { small: [6, 9], medium: [6, 11], large: [6, 13] }, ends: "front", windows: 2,
+  coachhouse: { cls: "farmwork", label: "the coach house", short: "coach house", purpose: "stable", kit: "coachhouse", floor: "earth", sizes: { small: [6, 10], medium: [6, 12], large: [6, 13] }, ends: "front", windows: 2,
     words: { humble: "coach house and stable", comfortable: "coach house and stable", grand: "fine coach house and stable" } },
   /* 0.9.0 (castle.mjs): a fort's storehouse against the curtain's inner face, its door to the ward; no windows (stores are kept dark and dry) */
   storehouse: { cls: "farmwork", label: "the storehouse", short: "storehouse", purpose: "store", kit: "fortstore", floor: "stone", sizes: { small: [5, 6], medium: [6, 8], large: [7, 10] }, windows: 0,
@@ -715,9 +715,12 @@ function manorYard(place, g, kept, boxes) {
   /* 0.20.0: a manor whose kitchen walls are all doors, windows, chimney and paths stacks its firewood out in the kitchen yard, never before the hall */
   const kd = outsideDoors(place).find(d => d.o.bld === place.buildings[0].id && /back door from the kitchen/.test(d.o.label ?? ""));
   if (kd && !g.pieces.some(p => p.id === "yard-woodpile")) {
-    const pile = put({ id: "yard-woodpile", kind: "woodpile", label: worn("a long stack of split firewood for the kitchen", "a rotted heap of old firewood"), w: 2, h: 0.9, z: 3, color: "#7a5a3a" }, grid(2, 0.9, kd.sq[0] + 0.5, kd.sq[1] - 2, 7).filter(s => s.y < kd.sq[1] + 3)
+    const stack = { id: "yard-woodpile", kind: "woodpile", label: worn("a long stack of split firewood for the kitchen", "a rotted heap of old firewood"), z: 3, color: "#7a5a3a" };
+    const pile = put({ ...stack, w: 2, h: 0.9 }, grid(2, 0.9, kd.sq[0] + 0.5, kd.sq[1] - 2, 7).filter(s => s.y < kd.sq[1] + 3)
       /* (Fable, second look: it stood out in the open): along a wall of the house, as near the door as may be */
-      .map(s => ({ ...s, d: s.d + 2 * Math.min(3, ...standsOn(place.buildings[0]).map(b => Math.hypot(Math.max(0, b.x - s.x - 2, s.x - b.x - b.w), Math.max(0, b.y - s.y - 0.9, s.y - b.y - b.h)))) })).sort((p, q) => p.d - q.d));
+      .map(s => ({ ...s, d: s.d + 2 * Math.min(3, ...standsOn(place.buildings[0]).map(b => Math.hypot(Math.max(0, b.x - s.x - 2, s.x - b.x - b.w), Math.max(0, b.y - s.y - 0.9, s.y - b.y - b.h)))) })).sort((p, q) => p.d - q.d))
+      /* (0.21.0: a big farmhouse whose kitchen looks to the side had none): stacked the other way about, a little farther off */
+      ?? put({ ...stack, w: 0.9, h: 2 }, grid(0.9, 2, kd.sq[0] + 0.5, kd.sq[1] + 0.5, 9));
     if (pile) put({ id: "yard-stump", kind: "stump", label: worn("a chopping stump with an axe in it", "an old chopping stump, split and mossy"), w: 0.8, h: 0.8, z: 1.5, color: "#7a5a3a" }, grid(0.8, 0.8, pile.x + 1, pile.y + 1.8, 2)); }
   /* (sixth review: one bed and one stack whether three or thirty eat and nine fires burn) */
   const more = { small: 0, medium: 1, large: 2 }[size], stack = g.pieces.find(p => p.id === "yard-woodpile");

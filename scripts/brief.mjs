@@ -1140,6 +1140,8 @@ function years(t, kind) {
   if (kind === "rug") return /rush/.test(t) ? "old rushes gone to grey dust" : /rolled/.test(t) ? "a rolled-up rug, rotted through" : `${t.replace(/^a great woven rug/, "a great rug")}, faded grey and gnawed to holes`;
   if (kind === "woodbox" && /^a box of firewood/.test(t)) return "a broken box, a few grey, rotten logs left in it";
   if (kind === "sideboard" && /pewter|silver/.test(t)) return `${t.replace(/ (?:set|laid) with .*$/, "")}, its doors hanging open, nothing left in it`;
+  if (/^a basket of (?:mending|wool)/.test(t)) return `${t.replace(/^a basket of/, "an old basket of moth-eaten")}, grey with dust`;
+  if (/wash tub/.test(t)) return `${t.replace(/ and a jug$/, "")}, dry and split`;
   if (kind === "plough") return "an old wooden plough, its beam split and its share rusted through";
   if (/heap of (?:clean |loose )?straw/.test(t)) return "a heap of old loose straw, rotted grey and black";
   if (/\b(?:cow|ox|calf) stall/.test(t)) return `an empty ${/\b(cow|ox|calf) stall/.exec(t)[1]} stall, its straw rotted black, the manger split`;

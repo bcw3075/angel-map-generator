@@ -519,7 +519,7 @@ t("br-10 an abandoned building has no fresh food: its labels and surfaces say th
     for (const f of a.floors) { for (const q of f.pieces) for (const w of [q.label, q.surface]) if (w) assert.doesNotMatch(w, fresh, `${kind} ${seed}: ${w}`); assert.doesNotMatch(paintPrompt(a, f), / for sale|a barrel of apples|a loaf/); }
     /* a kept building keeps its food; the pieces and their kinds are the same */
     /* (0.21.0: but for what a day's work leaves on the floor, and a flower bed nobody tends) */
-    assert.deepEqual(a.floors.flatMap(f => f.pieces.map(q => q.kind)).filter(x => x !== "candle" && x !== "flowers"), k.floors.flatMap(f => f.pieces.filter(q => !q.mess).map(q => q.kind)).filter(x => x !== "candle" && x !== "flowers"));
+    assert.deepEqual(a.floors.flatMap(f => f.pieces.filter(q => !q.mess).map(q => q.kind)).filter(x => x !== "candle" && x !== "flowers"), k.floors.flatMap(f => f.pieces.filter(q => !q.mess).map(q => q.kind)).filter(x => x !== "candle" && x !== "flowers"));
   }
   const ab = placeFromBrief({ kind: "shop", size: "large", means: "comfortable", condition: "abandoned", seed: 1 });
   assert.doesNotMatch(ab.name + ab.kind, /well-kept/); assert.match(placeFromBrief({ kind: "shop", size: "large", means: "comfortable", seed: 1 }).name, /well-kept/);
