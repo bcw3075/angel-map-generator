@@ -15,6 +15,7 @@ since: 0.3.0
 - **What the words ask that the form can't do is said, not guessed** (Angel's): a second floor, a cellar, another kind of building or a room the size doesn't give come back as a short note under the button. Choosing rooms one by one is not in 0.3.0.
 - **0.18.0:** the reading takes the household ("three generations under one roof" is a large one), and floors the words don't give are left to the household.
 - **0.19.0:** the reading knows the tavern: an alehouse, a taproom or a pub with no rooms to let is one; rooms or a stable make it an inn.
+- 0.21.0: a description's crops or beasts fill `grows` (corn is grain; cattle, sheep or a dairy is stock; meadows are hay); no hint is mixed; a word it doesn't know is told as unread.
 
 ## How it works
 - `describeSystem()` builds the prompt from brief.mjs's own tables (each kind's rooms by size, the sizes, means and conditions), so a new kind or room shows in the prompt with no second list.

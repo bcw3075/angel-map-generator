@@ -58,6 +58,7 @@ The furnishing engine: fills a building's rooms with pieces by each room's purpo
 - **0.20.0: upper windows move aside for a stack before anything is furnished** (`offStacks`): taken away afterwards, the fire had already found no wall (round 106).
 - **0.20.0: beds stand in rows with their heads to the wall**, a pot and a washstand first, then the trimmings; a great bed has room on both sides; servants share wide beds or have a cot with a clothes box under it.
 - **0.20.0: what tells a rich house from a poor one is in the furniture** (carved sideboard with silver, cushioned chairs, hangings, glass; benches and stools in a poor one), not only in the word "grand".
+- 0.21.0: a farm's kits live in `farmkits.mjs` (farm.md). An inn's stable (`innstable`) and a coach house are furnished round the stalls site.mjs lays; a castle's stable has up to ten stalls of the same size.
 
 ## How it works
 - Castles part 2 (Fable review 24): a step's `benches` lays a bench along each long side of its table (as `chairs` lays chairs). Kit `garrison` is `bunkroom` with 24 bunk steps, so a castle's garrison rows run the length of both long walls (a lone tower's bunk room keeps its eight); kits `watchroom` (rebuilt: the table with benches, the brazier by it, racks, bolts, pegs), `watchstore` and `keeproof`.

@@ -24,6 +24,7 @@ What a place stands in and who lives there: five facts on the brief, the tables 
 - **0.19.0: C41 to C43, C49's beds and C53's hay and thatch fail for trades and the tavern too** (they warned until then). C48's floors "usual by default" cover them as well.
 - **0.19.0: an inn in a hamlet or a village off a through road is offered as a tavern**, the kind that is usual there (module.md).
 - **0.20.0: a poor lord keeps fewer servants**: two in a small manor, six in a medium one, eight in a large one (Angel's pick); the rich and comfortable are as before.
+- 0.21.0: farms are built from `FARM_BUILDINGS` (farm.md), so the critic's C50 judges them; a farm building marked `extra` isn't held against the table, and a path that arrives at a trodden yard has arrived (C52).
 
 ## How it works
 - **The brief's five facts** (`surroundingsOf`, called by `normalBrief`): `country` (farmland, forest, stony, wet, dry), `settlement` (alone, village, smalltown, largetown, city; by kind when not said, `HOME`; a grand house is a town house), `road`, `household` (small, large; large when the place is), and on a farm `grows` (mixed, grain, stock, hay).

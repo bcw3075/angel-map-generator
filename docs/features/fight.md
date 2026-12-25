@@ -38,6 +38,7 @@ Furniture in a fight: tall pieces block movement and sight, low pieces are diffi
 
 - **This module's own readings:** a passage in a wall's thickness is walked through and told on the way it carries; a place nobody can get into from the ground outside (no way at all, as an underground one) is read by each room's own widest way; the squares of a stair, its well and an open trapdoor are not clear, though the guard and the furnishing count them so; a room is asked whether one spot sees all of it from 36 clear squares; a tall piece in a wall or a closet of its own is no cover; an open edge is told from the room's own words, since the model marks it nowhere else.
 - **Wanted facts, not in the model:** a shop's counter front (what passes over it), a well's depth, a current's speed, a hatch's or a roof trapdoor's own state, a footbridge as a way over the race.
+- 0.21.0: a cattle shelter, a stone garden wall and its gateposts block (`ROLES`).
 
 ## How it works
 - `ROLES` gives each catalogue kind "block", "slow" or nothing (a kind it doesn't name blocks when the catalogue calls it tall); `fightOf(piece)` its part: `role`, `moves` (does it stop movement), `sight` ("limited", "normal" or none), `cover` ("standard", "lesser" or none) and `shape` (the footprint, or a tree's trunk at its crown's centre; `round` for barrels, stumps, shrubs, trunks).

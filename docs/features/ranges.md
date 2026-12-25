@@ -44,6 +44,7 @@ Homes and trades as ranges: a house, a farmhouse, a miller's house, and since 0.
 - **0.20.0: servants share wide beds**, two to a bed, in rooms over the kitchen; a great house's household is its family and its servants (surroundings.mjs `householdOf`).
 - **0.20.0: firewood stands dry under the gallery**, not in the open yard, where there is one; the inn's kitchen garden is in the back court.
 - **0.19.0: left for later**: a city plot (a narrow front, the neighbours' walls) is the small-town build's; the striker's bare stump waits for the next drawing pass.
+- 0.21.0: `deepenYard` makes a lone house's yard five squares deep on its back door's side (yard.md); a farmhouse, being part of a site, keeps its own.
 
 ## How it works
 - `homePlan(brief, rand)` gives rooms, ranges, the stack, doors, flights and the loft from the building's own corner; brief.mjs `shellFromBrief` sets it down (a kind with `layout: "ranges"`), then lays doors, windows and walls as for any building. Half the layout numbers are mirrored.

@@ -1,0 +1,38 @@
+---
+feature: farm
+files: [scripts/farm.mjs, scripts/farmkits.mjs]
+functions: []
+dependsOn: [site, surroundings, furnish, floors, strong, yard]
+since: 0.21.0
+---
+A farm built for what it grows or keeps: its barns, beast houses and stores, set round a trodden yard.
+
+## Decisions
+- **No one barn for every farm** (Rhea, 2026-12-22, asked whether one barn fits all; her spelling tidied): "Different barns for different purposes. One barn can't fit all farms." `grows` (`mixed`, `stock`, `hay`, `grain`) picks the buildings from `FARM_BUILDINGS` (surroundings.md); nothing said is a bit of everything.
+- Two buildings no table asks for (`extra`, left out of the critic's C50): a tool shed on medium and large farms without a cart shed, a granary on a large mixed farm. A hay or stock farm has no granary: it threshes nothing. (Angel)
+- **A threshing barn** has its cart doors facing each other in the long sides over a boarded floor, sheaves in the bays beside it and no stalls. Over six wide it has a row of posts each side. No windows: the cart doors light the work. (the study; Angel)
+- **What is measured and what is not**: only the threshing barn (five bays of 2 to 3.5 squares) comes from measured buildings. The cow house rests on a longhouse's byre end, the stall (`STALL`, 1.25 by 1.85) on a handbook of about 1900, the hay barn and the cart shed on nothing measured. (Angel)
+- A small mixed farm keeps its few cows in a lean-to on the barn's gable, one frame with it. A humble farm keeps oxen for its plough beside its horse. (Angel)
+- The house looks to the lane, its back door to the yard. The cart shed stands on the lane and opens to it, not to the yard. Every other building is within ten squares of the yard. (Angel)
+- An inn's stable and a manor's coach house take the same stalls in one row (`stallRow`): four to nine horses at an inn, three to seven at a manor, by size and means. (Angel; the plan, RP-8)
+- The plough is drawn with handles, mouldboard, share, beam and wheel and stands put away in the barn or the cart shed: Rhea, 2026-12-24, on the old one: "that's a really bad picture of a plough".
+
+## How it works
+- `farmParts({ size, grows })` lists the buildings; `farmShell(part, means, opts)` builds one as a shell of its own, `lie` along or up the map, `back` the side its stalls stand on; furnish.mjs then adds the kits of `farmkits.mjs`.
+- `farmPlan` tries every order of the loose buildings in a far row and a near row and keeps the smallest, squarest map. `YARD_DEEP` is the yard between them, `RICKS` the ground behind for the ricks. A tool shed goes behind the stable only where that keeps it within ten squares of the yard.
+- `farmYard` sets out the well, trough, muck heap, ricks, cattle shelter, cart, pigsty, coop and garden, each off the three squares before every farm building's door. The yard is a patch of trodden earth (`worn`), and a path that arrives at it has arrived.
+- An open side is a row of `gap` openings, the middle one the way in (`front`). The prompt says it once with its posts (`walkWords`, place.md).
+
+## Checks
+- (fa-1) {unit} A threshing barn's cart doors face each other across a boarded floor with a clear way through, sheaves in its bays and no stalls; a cow house and a stable have stalls in rows; a hay barn is open to the yard, a cart shed to the lane.
+- (fa-2) {unit} Every framed picture of a farm (4 `grows`, small and large, humble and grand) has a prompt the bridge takes, calls its yard the farmyard, and says an open side once with its posts.
+- (fa-3) {unit} No room of a lived-in farm is empty: a stable's hayloft has its hay.
+- (fa-4) {live} {player} As Test Player on a large mixed farm: in by one pair of the barn's cart doors and out by the other; in at the hay barn's open side; up the stable's stair to the hayloft and down.
+- (fa-5) {live} Built by the button for each of the four choices: the buildings are the ones the window named.
+
+## Traps
+- A stable's `loft` kit is shared with the old barn: removing the barn's kit emptied every stable's loft (found by the desk check, fa-3).
+- An open side with no `front` opening makes a framed view complain that the floor has no front door.
+
+## Open items
+- No size of the cow house, hay barn, cart shed or granary is measured.

@@ -23,6 +23,7 @@ The build window: what it asks for each kind of building, how it says it, what i
 - **0.14.0: headings are 16 px**, one size in all our modules' windows.
 - **0.18.0: "Household"** shows for a house and a farm (for a ruin its line says it is who lived there once, and that it sets the plan): a small family or a large one, with who gets a bed in the line under it. "By the household" is the first choice under Floors and says what that is ("a sleeping loft"); picking a number the household wouldn't build is kept, with one line saying what would be usual.
 - **0.19.0: "Household"** shows for a trade and a tavern as well, and the inn's notice carries a real button, "Make it a tavern instead", which is reached by keyboard and says what it will change.
+- 0.21.0: a farm asks "What it grows or keeps", and the line under it names the buildings that choice brings (`farmWords`). The cost is counted anew for each choice.
 
 ## How it works
 - `askBuild(last, { fixed, faiths, sheet })` opens a DialogV2 on `last` and gives back the form's values with `kept` (every pick, hidden ones too), or null. main.mjs `buildDialog` does the rest.

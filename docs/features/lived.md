@@ -16,6 +16,7 @@ The setting script as words: what a place's kind, means and condition say about 
 - **0.18.0:** the homes' new kits are in the signs-of-use groups (a houseplace as a hall, a stair chamber as a parlour, chambers and lofts as bedrooms, the dairy and scullery as stores).
 - **0.19.0:** the taproom's signs of use are the common room's, the bar's its counter's.
 - **0.20.0: the great houses' rooms join the older rooms' lists** (a `manorhall` lives as a hall, an `innbrew` as a brewhouse, a `nursery` as a plain bedroom); a screens passage and the covered walks are excused: nothing small lies on their floors.
+- 0.21.0: a cow house, a farm's stable, an inn's stable and a hay barn are lived in as a stable is; a cart shed as a shed.
 
 ## How it works
 - `livedWords(room, floor, place)`: the room's group (`groupOf`, by its kit, else its purpose), then the list for the place's tier in `SIGNS`: `lived` (kept, worn, tended), `left` (abandoned, defiled; a defiled tomb or chapel has its own list) or `ruin` (crumbling, fallen). A sign can name the piece kinds it needs and is said only where the room holds one. The room says its first fitting sign and one more picked by a hash of its id, so the same room always says the same and a row of bedrooms doesn't repeat itself. Some signs have a wording for each means. A group with nothing to add in a ruin says nothing.
