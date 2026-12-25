@@ -16,7 +16,7 @@ const form = (w, ctx) => formFor({ ...HELD, ...w }, { price: 0.034, ...ctx }), s
 const EVERY = ["country", "size", "means", "condition", "floors", "settlement", "road", "stand", "seed"];
 
 t("wn-1 only the questions that fit the kind are asked: way in, power, faith, gate and the one picture where they mean something, and nothing but the layout number for a fixed test building", () => {
-  const extra = { crypt: ["entrance"], mill: ["power"], temple: ["faith"], house: ["household"], farm: ["household"], smithy: ["household"], shop: ["household"], tavern: ["household"], castle: ["faith", "gate"] };
+  const extra = { crypt: ["entrance"], mill: ["power"], temple: ["faith"], house: ["household"], farm: ["household", "grows"], smithy: ["household"], shop: ["household"], tavern: ["household"], castle: ["faith", "gate"] };
   for (const k of Object.keys(BUILDINGS)) assert.deepEqual(shown(form({ kind: k, painter: "practice" })), [...EVERY, ...(extra[k] ?? [])].filter(q => q !== "country" || !["castle", "keep"].includes(k)).sort(), k);
   assert.ok(!form({ kind: "crypt", entrance: "none" }).show.country, "a crypt with nothing above ground has no walls to choose");
   assert.ok(form({ kind: "castle", size: "small" }).show.onepicture); assert.ok(!form({ kind: "castle", size: "small", painter: "none" }).show.onepicture); assert.ok(!form({ kind: "castle", onepicture: true }).values.onepicture);
@@ -83,6 +83,7 @@ t("wn-15 a home's floors go by its household until a number is picked, said befo
   const F = w => form({ upper: "", household: "small", ...w }), first = w => F(w).options.upper[0];
   assert.deepEqual(first({}), ["", "By the household (a sleeping loft)", false]); assert.equal(F({}).values.upper, ""); assert.equal(normalBrief(F({}).values).floorsBy, "household"); assert.equal(normalBrief(F({}).values).loft, true);
   assert.match(first({ household: "large" })[1], /an upper floor/); assert.match(first({ household: "large", settlement: "city" })[1], /two upper floors/); assert.match(first({ settlement: "smalltown" })[1], /an upper floor/);
+  assert.equal(F({ kind: "farm", size: "small", grows: "mixed" }).hints.grows, "With a threshing barn, a lean-to for the cows on its end."); assert.equal(F({ kind: "farm", size: "large", grows: "hay" }).values.grows, "hay"); assert.equal(F({ kind: "farm", grows: "gold" }).values.grows, "mixed");
   const own = F({ upper: 2 }); assert.equal(own.values.upper, 2); assert.equal(normalBrief(own.values).floorsBy, "gm"); assert.match(own.hints.floors, /^A small family in the country usually has a sleeping loft\. Built with two upper floors, as you picked\.$/);
   assert.equal(F({ upper: 1, household: "large" }).hints.floors, ""); assert.match(F({ kind: "farm", size: "large" }).hints.household, /and for 4 farm hands/);
   /* (live test 0.18.0: "Beds for 8 to 10" beside "No upper floor", in a house with beds for four) */

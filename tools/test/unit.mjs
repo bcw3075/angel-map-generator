@@ -473,7 +473,7 @@ t("br-3 rooms by purpose: zones, doors by privacy, the back door, windows on out
       /* (slice C: a wall tower's or the gatehouse's room is entered from the ward by a plain door; the gate's leaves are the gatehouse's front) */
       /* (castles part 4, slice G: the great castle's plain inner gate is an arch in the cross wall, no building's room: its leaves and its open end are its way through) */
       /* (0.18.0: a home, a miller's too, is entered by its main room: tested below) */
-      if (r.zone === "public" && !def.entry && !homeOf(p, r) && !(p.castle && !r.bld && r.purpose === "gate")) assert.ok(BWORKS[p.buildings?.find(x => x.id === r.bld)?.type] ? out.length > 0 || r.purpose === "gate" : out.some(o => o.front), `${tag}: ${r.label} has its own way in`);
+      if (r.zone === "public" && !def.entry && !homeOf(p, r) && !(p.castle && !r.bld && r.purpose === "gate")) assert.ok(BWORKS[p.buildings?.find(x => x.id === r.bld)?.type] ? out.length > 0 || r.purpose === "gate" : out.some(o => o.front) || f.openings.some(o => o.way && o.front && roomsOf(o).length === 1 && roomsOf(o)[0] === r) /* (0.21.0: a hay barn is open to the yard, with no door) */, `${tag}: ${r.label} has its own way in`);
       /* 0.8.0 (Fable review 1): a kind with one way in (inn, manor, temple, tower) has its front door on that room only */
       const entry = BKINDS[b.kind].entry, entryId = entry && (typeof entry === "string" ? entry : entry[b.size]);
       if (entryId && (!p.buildings || r.bld === p.buildings[0].id)) assert.equal(out.filter(o => o.front).length > 0, r.purpose === entryId, `${tag}: only the ${entryId} has a front door (${r.label})`);
