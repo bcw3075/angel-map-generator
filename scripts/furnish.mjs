@@ -2013,7 +2013,9 @@ PURPOSES.plaincloset = {
 /* a small family's children: two beds */
 PURPOSES.fewchildren = { ...PURPOSES.children, groups: PURPOSES.children.groups.filter(s => !["kid-bed-3", "kid-bed-4"].includes(s.id)) };
 /* a home's kitchen, whose walls the loft's ladder, the lean-to's door and the stack take: a narrow shelf where the tall ones find no wall */
-PURPOSES.homekitchen = { ...PURPOSES.kitchen, storage: [...PURPOSES.kitchen.storage, { id: "pot-shelf", kind: "shelves", label: "a narrow shelf of pots and crocks", at: "wall", w: 1.2, h: 0.4, z: 5, color: "#6a4a2e", want: { window: "away" }, surface: "pots and crocks", unless: ["shelves", "dresser"], optional: true }] };
+PURPOSES.homekitchen = { ...PURPOSES.kitchen, storage: [...PURPOSES.kitchen.storage, { id: "pot-shelf", kind: "shelves", label: "a narrow shelf of pots and crocks", at: "wall", w: 1.2, h: 0.4, z: 5, color: "#6a4a2e", want: { window: "away" }, surface: "pots and crocks", unless: ["shelves", "dresser"], optional: true },
+  /* (Fable review 114: four kitchens in seventeen with nowhere to keep a plate): with no wall left to stand one at, a board on the wall over the work */
+  { id: "pot-rail", kind: "pegs", label: "a board on the wall hung with pots, pans and ladles", at: "hung", w: 1.4, h: 0.2, z: 5, color: "#6a4a2e", want: { window: "away" }, unless: ["shelves", "dresser", "pot-shelf"], optional: true }] };
 /* a small town household that works at home: the room on the street is where the cloth is cut and the wool spun, by the light of its windows */
 PURPOSES.craftroom = {
   anchor: [{ ...PURPOSES.parlour.anchor[0], label: "a stone fireplace with a log fire burning" }],

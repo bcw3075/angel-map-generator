@@ -23,7 +23,7 @@ const NAMED = [
 const GONE = /rotted|wreck|collapsed|fallen in|splinter/;
 /** The drawing a piece has of its own, { key, lift }, or null: a wreck keeps the drawing of a wreck. */
 export function namedPiece(p) {
-  const L = String(p.label ?? "").toLowerCase(); if (/^(?:hay|bales|haystack)$/.test(p.kind) && /rotted/.test(L)) return { key: "oldhay", lift: 0.15 }; if (/^(?:shelter|coop|privy)$/.test(p.kind) && /rotted|fallen in|broken/.test(L)) return { key: "wreckshed", lift: 0.08 }; if (GONE.test(L)) return null;
+  const L = String(p.label ?? "").toLowerCase(); if (/^(?:hay|bales|haystack)$/.test(p.kind) && /rotted/.test(L)) return { key: "oldhay", lift: 0.15 }; if (/^(?:shelter|coop|privy)$/.test(p.kind) && /rotted|fallen in|broken|door hanging/.test(L)) return { key: "wreckshed", lift: 0.08 }; if (GONE.test(L)) return null;
   const hit = NAMED.find(([k, re]) => k.test(p.kind) && re.test(L)); return hit ? { key: hit[2], lift: hit[3] } : null;
 }
 export const NAMED_KEYS = [...new Set([...NAMED.map(q => q[2]), "oldhay", "wreckshed"])];

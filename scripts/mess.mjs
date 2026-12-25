@@ -60,6 +60,10 @@ const WORKS = new Set(["smithy", "store", "loft", "coal", "stable", "shed", "mil
 const CORN = /grain|flour|meal|oat|barley|wheat|corn|malt|seed|bran|beans|peas/;
 /** How many of a hundred rooms are found tidy, by the owner's means. */
 const TIDY = { humble: 10, comfortable: 25, grand: 55 };
+/** The rooms a rich owner's servants work in are in use like anybody's (Fable review 114: a grand inn with a spotless kitchen, brewhouse and stores): none is tidier than a middling one. */
+const BUSY = new Set(["smithy", "kitchen", "bakehouse", "store", "loft", "coal", "brew", "kennels", "shed", "mill", "craft"]);
+/** The odds a room is found tidy, of a hundred. */
+const tidyOdds = (r, means) => { const t = TIDY[means] ?? 25; return BUSY.has(groupOf(r)) ? Math.min(t, 12) : t; };
 
 function rolls(text) { let h = 2166136261; for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => { h = Math.imul(h ^ (h >>> 15), 2246822507) + 0x6d2b79f5 | 0; const t = Math.imul(h ^ (h >>> 13), 3266489909); return ((t ^ (t >>> 16)) >>> 0) / 4294967296; }; }
 
@@ -80,11 +84,11 @@ const feet = f => f.pieces.filter(p => p.stair && p.face).flatMap(p => [p.face, 
 /** A room of any other kind: one to three things that fit its work, each beside the piece it goes with, else along a wall, all off the doorways and the
     ways before them, clear of every piece and of the ground a piece is used from. */
 function roomMess(f, r, place, roll, seen) {
-  const list = /^(?:dairy|scullery)$/.test(r.kit ?? r.purpose ?? "") ? WASHROOM : ROOM_CLUTTER[groupOf(r)]; if (!list || roll() * 100 < (TIDY[place.brief?.means] ?? 25)) return [];
+  const list = /^(?:dairy|scullery)$/.test(r.kit ?? r.purpose ?? "") ? WASHROOM : ROOM_CLUTTER[groupOf(r)]; if (!list || roll() * 100 < tidyOdds(r, place.brief?.means)) return [];
   const here = f.pieces.filter(p => inRoom(p, r)), stand = f.pieces.filter(p => !p.on && !kindOf(p).hung && hits(p, r)), hung = f.pieces.filter(p => kindOf(p).hung), out = [];
   const ways = f.openings.filter(o => o.kind !== "window").flatMap(o => openingSquares(o)).concat(feet(f)), had = here.map(p => `${p.label ?? ""} ${p.surface ?? ""}`).join(" ");
   const many = Math.max(1, Math.min(3, Math.round((r.w * r.h) / 24))), inside = q => q.x >= r.x + 0.1 && q.y >= r.y + 0.1 && q.x + q.w <= r.x + r.w - 0.1 && q.y + q.h <= r.y + r.h - 0.1;
-  const left = list.filter(c => !c[3].test(had) && !seen.has(once(c[0], r))).map(c => [roll(), c]).sort((a, b) => a[0] - b[0]).map(q => q[1]);
+  const left = list.filter(c => !c[3].test(had) && !seen.has(once(c[0], r))).map(c => [roll() + told(seen, c[0]), c]).sort((a, b) => a[0] - b[0]).map(q => q[1]);
   for (const [label, along, deep, , by] of left) { if (out.length >= many) break; const at = [];
     if (by) for (const p of here.filter(q => by.split(" ").includes(q.kind) && (!/\b(?:grain|meal)\b/.test(label) || /spent/.test(label) || CORN.test(q.label ?? "") || q.kind === "millstones"))) for (const [w, h] of [[along, deep], [deep, along]]) {
       for (let x = p.x - w; x <= p.x + p.w; x += 0.25) at.push({ x, y: p.y + p.h + 0.1, w, h, face: "n" }, { x, y: p.y - h - 0.1, w, h, face: "s" });
@@ -92,21 +96,24 @@ function roomMess(f, r, place, roll, seen) {
     else { for (let t = 0.15; t + along <= r.w - 0.15; t += 0.25) at.push({ x: r.x + t, y: r.y + 0.12, w: along, h: deep, face: "s" }, { x: r.x + t, y: r.y + r.h - deep - 0.12, w: along, h: deep, face: "n" });
       for (let t = 0.15; t + along <= r.h - 0.15; t += 0.25) at.push({ x: r.x + 0.12, y: r.y + t, w: deep, h: along, face: "e" }, { x: r.x + r.w - deep - 0.12, y: r.y + t, w: deep, h: along, face: "w" }); }
     const ok = at.filter(q => inside(q) && !ways.some(w => hits(q, w, 0.1)) && !stand.some(p => hits(q, p, 0.05)) && !out.some(p => hits(q, p, 1.5)) && (!/leant/.test(label) || !hung.some(p => hits(q, p, 0.1))));
-    if (ok.length) { const o = once(label, r); if (o) seen.add(o); out.push({ kind: "clutter", label, ...ok[Math.floor(roll() * ok.length)], z: 0.12, color: "#7a5a38" }); } }
+    if (ok.length) { const o = once(label, r); if (o) seen.add(o); tell(seen, label); out.push({ kind: "clutter", label, ...ok[Math.floor(roll() * ok.length)], z: 0.12, color: "#7a5a38" }); } }
   return out;
 }
 
 /** What a place has one of (its dog's blanket), and a building one of (a broom left out): Fable review 113, two dogs' blankets in one inn, three brooms in a cottage. */
 const once = (label, r) => (/the dog's/.test(label) ? "dog" : /broom/.test(label) ? `broom ${r.bld ?? ""}` : null);
 
+/** How often a place has a thing already: what it has least of comes first (Fable review 114: the same tipped bucket and the same boots in room after room). */
+const told = (seen, label) => seen.told?.get(label) ?? 0, tell = (seen, label) => (seen.told ??= new Map()).set(label, told(seen, label) + 1);
+
 /** The rooms of a place left for years: one to three fallen things each, anywhere nothing stands, off the doorways. In place. */
-function fallenIn(place, lay) {
+function fallenIn(place, lay) { const seen = {};
   for (const f of place.floors) for (const r of f.rooms) { const g = groupOf(r), work = MESSY.test(r.kit ?? "") || MESSY.test(r.purpose ?? "") || WORKS.has(g); if (r.solid || (!g && !work) || BARE.has(g)) continue;
     const roll = rolls(`${place.brief.kind}|${place.brief.size}|${place.brief.seed}|${f.id}|${r.id}|left`), here = f.pieces.filter(p => inRoom(p, r)), stand = f.pieces.filter(p => !p.on && !kindOf(p).hung && p.kind !== "drain" && p.kind !== "boards" && hits(p, r)), ways = f.openings.filter(o => o.kind !== "window").flatMap(o => openingSquares(o)).concat(feet(f)), out = [];
-    const list = FELL[work ? "WORK" : "HOME"].filter(c => !c[3] || here.some(p => c[3].split(" ").includes(p.kind))).map(c => [roll(), c]).sort((a, b) => a[0] - b[0]).map(q => q[1]), many = Math.max(1, Math.min(3, Math.round((r.w * r.h) / 20)));
+    const list = FELL[work ? "WORK" : "HOME"].filter(c => !c[3] || here.some(p => c[3].split(" ").includes(p.kind))).map(c => [roll() + told(seen, c[0]) * 0.5, c]).sort((a, b) => a[0] - b[0]).map(q => q[1]), many = Math.max(1, Math.min(3, Math.round((r.w * r.h) / 20)));
     for (const [label, w, h] of list) { if (out.length >= many) break; const ok = [];
       for (const [a, b] of [[w, h], [h, w]]) for (let y = r.y + 0.15; y + b <= r.y + r.h - 0.15; y += 0.25) for (let x = r.x + 0.15; x + a <= r.x + r.w - 0.15; x += 0.25) { const q = { x, y, w: a, h: b }; if (!ways.some(p => hits(q, p, 0.1)) && !stand.some(p => hits(q, p, 0.05)) && !out.some(p => hits(q, p, 1.5))) ok.push(q); }
-      if (ok.length) out.push({ kind: "clutter", label, ...ok[Math.floor(roll() * ok.length)], face: "s", z: 0.12, color: "#6b5d48" }); }
+      if (ok.length) { tell(seen, label); out.push({ kind: "clutter", label, ...ok[Math.floor(roll() * ok.length)], face: "s", z: 0.12, color: "#6b5d48" }); } }
     lay(f, r, out); }
 }
 
@@ -127,19 +134,21 @@ export function messUp(place) {
     const roll = rolls(`${place.brief?.kind}|${place.brief?.size}|${place.brief?.seed}|${f.id}|${r.id}`), here = f.pieces.filter(p => inRoom(p, r)), stand = f.pieces.filter(p => !p.on && !kindOf(p).hung && p.kind !== "drain" && p.kind !== "boards" && hits(p, r)), cows = /cowhouse|haybarn/.test(`${r.kit} ${r.purpose}`);   /* (hay falls over a drain and a threshing floor) */
     /* the doorway's own squares and the one before it, on both sides */
     const ways = f.openings.filter(o => o.kind !== "window").flatMap(o => openingSquares(o)).concat(feet(f)), out = [];
-    for (const s of here.filter(p => p.kind === "stall" || p.kind === "hay" || p.kind === "bales")) {
-      if (s.kind === "stall" && roll() < 0.5) continue;   /* (about half the stalls are swept: every one spilling alike read as a pattern, Fable review 113) */
-      const q = fanOf(s, r, stand, [...ways, ...out], roll); if (q) out.push({ kind: "spill", label: s.kind === "stall" ? "loose hay and straw spilling out of the stall" : /corn|straw/.test(s.label ?? "") ? "loose straw fallen from the sheaves" : "loose hay fallen from the stack", ...q, z: 0.05, color: "#c9ad62" });
+    /* about half the stalls are swept, never all and never none (Fable reviews 113 and 114: every one spilling alike read as a pattern; left to a toss each, one row of seven had six and another none) */
+    const rowOf = here.filter(p => p.kind === "stall").map(p => [roll(), p]).sort((a, b) => a[0] - b[0]).map(q => q[1]), most = Math.max(1, Math.round(rowOf.length * (0.4 + 0.2 * roll()))); let spilt = 0;
+    for (const s of [...rowOf, ...here.filter(p => p.kind === "hay" || p.kind === "bales")]) {
+      if (s.kind === "stall" && spilt >= most) continue;
+      const q = fanOf(s, r, stand, [...ways, ...out], roll); if (q && s.kind === "stall") spilt++; if (q) out.push({ kind: "spill", label: s.kind === "stall" ? "loose hay and straw spilling out of the stall" : /corn|straw/.test(s.label ?? "") ? "loose straw fallen from the sheaves" : "loose hay fallen from the stack", ...q, z: 0.05, color: "#c9ad62" });
     }
     const had = here.map(p => `${p.label ?? ""} ${p.surface ?? ""}`).join(" "), many = Math.max(1, Math.min(4, Math.round((r.w * r.h) / 28)));
-    const left = CLUTTER.filter(c => !c[3].test(had) && !seen.has(once(c[0], r)) && !(cows && /horse/.test(c[0]))).map(c => [roll(), c]).sort((a, b) => a[0] - b[0]).map(q => q[1]); let n = 0;
+    const left = CLUTTER.filter(c => !c[3].test(had) && !seen.has(once(c[0], r)) && !(cows && /horse/.test(c[0]))).map(c => [roll() + told(seen, c[0]), c]).sort((a, b) => a[0] - b[0]).map(q => q[1]); let n = 0;
     for (const [label, along, deep] of left) { if (n >= many) break; const at = [];
       for (let t = 0.15; t + along <= r.w - 0.15; t += 0.25) at.push({ x: r.x + t, y: r.y + 0.12, w: along, h: deep, face: "s" }, { x: r.x + t, y: r.y + r.h - deep - 0.12, w: along, h: deep, face: "n" });
       for (let t = 0.15; t + along <= r.h - 0.15; t += 0.25) at.push({ x: r.x + 0.12, y: r.y + t, w: deep, h: along, face: "e" }, { x: r.x + r.w - deep - 0.12, y: r.y + t, w: deep, h: along, face: "w" });
       /* (a small hay barn is mostly hay: what isn't leant lies beside a stack) */
       if (!/leant/.test(label)) for (const p of here.filter(q => q.kind === "hay" && /haybarn/.test(r.purpose))) for (const [w, h] of [[along, deep], [deep, along]]) for (let t = 0; t <= 1; t += 0.25) for (const q of [{ x: p.x + t * (p.w - w), y: p.y + p.h + 0.1, face: "n" }, { x: p.x + t * (p.w - w), y: p.y - h - 0.1, face: "s" }, { x: p.x + p.w + 0.1, y: p.y + t * (p.h - h), face: "w" }, { x: p.x - w - 0.1, y: p.y + t * (p.h - h), face: "e" }]) if (q.x >= r.x + 0.1 && q.y >= r.y + 0.1 && q.x + w <= r.x + r.w - 0.1 && q.y + h <= r.y + r.h - 0.1) at.push({ ...q, w, h });
       const ok = at.filter(q => !ways.some(w => hits(q, w, 0.1)) && !stand.some(p => hits(q, p, 0.08)) && !out.some(p => hits(q, p, p.kind === "clutter" ? 2.5 : 0.05)) && (!/leant/.test(label) || !f.pieces.some(p => kindOf(p).hung && hits(q, p, 0.1))));
-      if (ok.length) { out.push({ kind: "clutter", label, ...ok[Math.floor(roll() * ok.length)], z: 0.12, color: "#7a5a38" }); n++; const o = once(label, r); if (o) seen.add(o); } }
+      if (ok.length) { out.push({ kind: "clutter", label, ...ok[Math.floor(roll() * ok.length)], z: 0.12, color: "#7a5a38" }); n++; tell(seen, label); const o = once(label, r); if (o) seen.add(o); } }
     lay(f, r, out);
   }
   /* a castle's towers of one set share their master's painting, so its mess lies in each of them the same way round */

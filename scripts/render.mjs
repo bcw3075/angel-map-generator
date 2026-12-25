@@ -1104,7 +1104,7 @@ function pathSheet(place, paths, tone, doc, past = false) {
   for (const [q, a] of [[0.42, 0.22], [0.36, 0.45], [0.29, 1]]) for (const [x, y] of spots) disc(x + (r() - 0.5) * 0.1, y + (r() - 0.5) * 0.1, q * (0.88 + 0.24 * r()), a, col);
   for (const [x, y] of spots) for (let i = 0; i < 5; i++) disc(x + (r() - 0.5) * 0.6, y + (r() - 0.5) * 0.6, 0.015 + 0.035 * r(), 0.6, shade(col, 0.72 + 0.5 * r()));
   /* (0.21.0: nobody has crossed a left farm's yard for years: grass and weeds come up through it in patches, thinnest where the ways ran) */
-  if (past && place.lived === false) { const q = spots.filter(() => r() < 0.09), hue = ["#6f8a44", "#7f9a50", "#5e7a3a", "#8d9a58"];
+  if (place.lived === false) { const q = spots.filter(() => r() < 0.09), hue = ["#6f8a44", "#7f9a50", "#5e7a3a", "#8d9a58"];
     for (const [x, y] of q) { const k = 0.3 + 0.7 * r(); for (let i = 0; i < 14; i++) { const a = r() * 6.283, d = k * Math.sqrt(r()); disc(x + Math.cos(a) * d, y + Math.sin(a) * d, 0.06 + 0.13 * r(), 0.35, hue[Math.floor(r() * 4)]); } g.globalAlpha = 0.85; g.lineWidth = n * 0.03; for (let i = 0; i < 9; i++) { const a = r() * 6.283, d = k * Math.sqrt(r()), X = x + Math.cos(a) * d, Y = y + Math.sin(a) * d; g.strokeStyle = hue[Math.floor(r() * 4)]; for (let j = 0; j < 4; j++) { const b = r() * 6.283; g.beginPath(); g.moveTo(X * n, Y * n); g.lineTo((X + Math.cos(b) * 0.14) * n, (Y + Math.sin(b) * 0.14) * n); g.stroke(); } } } }
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return mat("#ffffff", { map: t, transparent: true });
 }
@@ -1377,7 +1377,7 @@ export function buildScene(place, floor, doc = globalThis.document) {
   }
   /* (0.21.0: a farm's trodden yard and its ways are one worn ground, its edges ragged) */
   const worn = (place.yard?.patches ?? []).filter(p => p.worn);
-  if ((keep && place.yard?.paths?.length) || (worn.length && out !== "earth" && out !== "rock")) { const m = new T.Mesh(new T.PlaneGeometry(W, H), pathSheet(place, [...worn, ...(place.yard.paths ?? [])].filter(p => keep || !(drop < 0 && p.spur)), drop < 0 ? 0.55 : 1, doc, worn.length > 0)); m.rotation.x = -Math.PI / 2; m.position.set(W / 2, drop + 0.02, H / 2); m.receiveShadow = true; if (!floor.below) scene.add(m); }
+  if (((keep || (!place.castle && place.lived === false)) && place.yard?.paths?.length) || (worn.length && out !== "earth" && out !== "rock")) { const m = new T.Mesh(new T.PlaneGeometry(W, H), pathSheet(place, [...worn, ...(place.yard.paths ?? [])].filter(p => keep || !(drop < 0 && p.spur)), drop < 0 ? 0.55 : 1, doc, worn.length > 0)); m.rotation.x = -Math.PI / 2; m.position.set(W / 2, drop + 0.02, H / 2); m.receiveShadow = true; if (!floor.below) scene.add(m); }
   else if (out !== "earth" && out !== "rock") for (const p of (place.yard?.paths ?? []).filter(p => !p.court && !(drop < 0 && p.spur))) {   /* (0.15.0: no way worn to a well or a privy that a picture from above doesn't show) */
     const m = new T.Mesh(new T.PlaneGeometry(p.w * F, p.h * F), mat(drop < 0 ? shade(COLORS.path, 0.62) : COLORS.path)); m.rotation.x = -Math.PI / 2;
     m.position.set((p.x + p.w / 2) * F, drop + 0.02, (p.y + p.h / 2) * F); m.receiveShadow = true; scene.add(m);
