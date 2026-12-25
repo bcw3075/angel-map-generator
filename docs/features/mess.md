@@ -13,6 +13,7 @@ The lived-in mess of stables and barns that needs its own spot: hay spilling out
 - 2026-12-24: Angel: stables and barns only in 0.20.0; every other kind of room is the next build's.
 - 2026-12-24: Angel: only in places lived in. A place left for years or fallen keeps its own neglect (dust, rot, rubble).
 - 2026-12-24: Angel: one stall in eight is swept, and every fan of hay differs in width, depth and edge, so a row of stalls is no row of copies.
+- 2026-12-24: 36 free drafts, judged blind by Opus: the drawn hay is painted as loose hay in 36 of 36 and shuts no doorway; clutter asked for in words (hay, a feed trough in each stall) turned stalls into beds in 12 of 12 coach houses and inn stables, so the mess is drawn and a draft is sent no words for it. A neat coil of rope came back as a clay pot (9 of 12): it is drawn as loose loops with an end trailing off.
 
 ## How it works
 - `messUp(place)` runs last in `placeFromBrief`, before the facts are stamped, on rolls of its own (kind, size, seed, floor, room): no other piece, light or word moves for it.
