@@ -1,6 +1,6 @@
 ---
 feature: render
-files: [scripts/render.mjs, scripts/vendor/three.mjs, tools/review/small.mjs, tools/test/render.mjs, tools/build-three.sh, tools/three-entry.mjs]
+files: [scripts/render.mjs, scripts/named.mjs, scripts/vendor/three.mjs, tools/review/small.mjs, tools/test/render.mjs, tools/build-three.sh, tools/three-entry.mjs]
 functions: []
 dependsOn: [place]
 since: 0.1.0
@@ -8,6 +8,7 @@ since: 0.1.0
 The photographer: builds a floor in 3D with three.js and photographs it from straight above.
 
 ## Decisions
+- **Two different things never share one drawing** (0.21.0; Rhea, 2026-12-25, on a picture of a built place: "the builder still needs improving aswell. I'm not sure what that thing in the lower left is"). Two readers were shown 273 pieces cut from the photographs and got 80 wrong; most of the 80 borrowed another thing's drawing (a pail of water stood for tongs, a coal shovel, a grain measure, milk pails and a broom; a crate for a cheese press, a sack barrow and peats; a brown disc for a churn and three wheels; an empty box for a pigsty). So `scripts/named.mjs` holds a drawing for each such thing, chosen by the piece's own words, and each shows the one feature that names it from straight above: the tongs' handles, the wheel's spokes, the pigs in the sty, the privy's seat. A privy is cut across like every other building, because its roof alone told nobody what it was. A piece whose words say it is rotted or caved in keeps the drawing of a wreck.
 - **Doorways, not doors** (0.3.1, Rhea, 2026-12-08, 8:37 PM: the small smithy's "weird double doors on the south ... look tacked on" and the house "not having doors"; then her card "Foundry draws the doors"): try 1 drew each leaf as a full-thickness dark slab, and Google still painted doors outside the wall or gaps. A door is now an empty doorway with a stone threshold between its jambs (a pair is one doorway, with no post where its halves meet); Foundry draws the leaf in play (place.md). The walls of the same run stop flush at a doorway (they ran half their thickness into it, leaving a 3.6 ft gap for a 5 ft door, and Google once painted the store-room doorway half again too wide: Rhea, 9:58 PM, "make sure the door fits the width"), and the jambs are timber-coloured, so the gap is exactly the door's square from post to post.
 - **3D skeleton, painted skin** (Rhea, 2026-12-06, 12:12 AM): plain shapes, plain colours and true shadows are enough for the painter (samples F and G were painted from exactly that), so no scanned asset library.
 - **The honest photograph** (0.1.1, the Fable review of 2026-12-06): every piece Google invented in 0.1.0's painting sat on a dark shadow of the photograph, so the photograph must stop showing things that aren't there: light from almost straight above, each piece drawn so it reads as what it is, doors as leaves, windows that read, a body for every light.
@@ -108,6 +109,9 @@ Rock outside a crypt is a bedrock texture with no paths. A ruin's standing walls
 - **Pieces redrawn because the free painter misread them** (each proven by the painter thread, three paintings each): a stack is grey cut stone with a sooty flue in a dressed edge (it was a brown box, painted as a wooden one 11 times in 24; now right 21 of 21); rubble is angular grey stones, big over small; a mill's axle is one round timber with iron hoops; a water trough has a thick pale rim, dark water and ripples. A kneading trough holds flour and dough, never water (looked at, not yet painted).
 
 ## Checks
+- (nm-1) {unit} Every drawing in `named.mjs` draws, holds no stroke that is not a number, puts its canvas back, and no two are the same.
+- (nm-2) {unit} In the sample places no pail, crate, sack, wheel, stump, pen or small house is left with its kind's plain drawing unless its words say it is that very thing. A new label that borrows a drawing fails here.
+- (nm-3) {unit} A pen or coop shows hounds, hens or pigs only when its words name them.
 - (ph-1) {unit} The light has one side, the upper left: the sun a little north-west of overhead, that side as the scene's stamp, and a turned roof's lit slope on its west.
 - (ph-2) {unit} A gable's slopes meet at the ridge whichever way it runs.
 - (ph-3) {live} A place built in Foundry carries the light's side on its flag, and its photograph's shadows fall right and down.

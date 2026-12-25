@@ -8,6 +8,7 @@ import * as T from "./vendor/three.mjs";
 import { agedRoofs, segments, SQ_FT, WALL_T, WALL_H, wallHeight, roomAt, padTo, same } from "./place.mjs";
 import { kindOf, burns } from "./catalog.mjs";
 export { burns };
+import { namedPiece, drawNamed, COOP_ROOF, SHELTER_ROOF, seatsOf } from "./named.mjs";
 import { roofShape, coveringOf, roofStacks } from "./roofsheet.mjs";
 
 const COLORS = { grass: "#7f9d55", path: "#9b8462", cobble: "#8b857b", earth: "#8a7558", deepEarth: "#4a3c2e", roof: "#6d5a4a", planks: "#9a6b3f", stone: "#898782",
@@ -579,6 +580,7 @@ export function drawTop(p, g, W, H, n, extra = {}) {
   const border = (c = dark, wd = Math.max(2, n * 0.05)) => { g.strokeStyle = c; g.lineWidth = wd; g.strokeRect(wd / 2, wd / 2, W - wd, H - wd); };
   const long = W >= H;
   rect(0, 0, W, H, col);
+  if (!gone(p, extra.dark) && drawNamed(p, g, W, H, n, r, extra.dark)) return;   /* 0.21.0: a thing with a drawing of its own */
   if ((extra.keep || p.mess || p.kind === "woodpile" || gone(p, extra.dark)) && drawKeepTop(p, g, W, H, n, r, extra)) return;
   if (drawGoods(p, g, W, H, n, r, extra)) { laidPewter(p, g, W, H, n, r); return; }
   switch (p.kind === "race" && /silted/.test(p.label ?? "") ? "channel" : k.shape) {   /* (0.15.0: a silted race is the same mud and weeds as its side channel) */
@@ -648,13 +650,11 @@ export function drawTop(p, g, W, H, n, extra = {}) {
         blob(0.8, "#7a4d24"); const ox = W * 0.03, oy = -W * 0.02; for (let q = 0.76, i = 0; q > 0.05; q -= 0.062, i++) blob(q, i % 2 ? "#9c682f" : "#dcae6c", ox * (1 - q), oy * (1 - q));
         if (/\baxe\b/.test(p.label ?? "")) { line(W * 0.36, H * 0.4, W * 0.98, H * 0.86, "#2a1a0e", n * 0.085); line(W * 0.36, H * 0.4, W * 0.98, H * 0.86, "#a3713c", n * 0.05); g.fillStyle = "#3a3f45"; g.beginPath(); g.moveTo(W * 0.4, H * 0.3); g.lineTo(W * 0.5, H * 0.44); g.lineTo(W * 0.3, H * 0.62); g.lineTo(W * 0.14, H * 0.38); g.closePath(); g.fill(); line(W * 0.3, H * 0.62, W * 0.14, H * 0.38, "#c9d0d6", n * 0.035); } break; }
       if (k.shape === "stump") for (let i = 1; i < 4; i++) { g.strokeStyle = dark; g.lineWidth = 1.5; g.beginPath(); g.arc(W / 2, H / 2, (W / 2) * i / 4, 0, Math.PI * 2); g.stroke(); }
-      if (k.shape === "bucket" && /basket|churn/.test(p.label ?? "")) { /* (0.20.0: a basket of mending and a butter churn were drawn as pails of blue water) */
-        const R = Math.min(W, H) / 2; if (/churn/.test(p.label)) { disc(W / 2, H / 2, R * 0.8, shade(col, 1.15)); disc(W / 2, H / 2, R * 0.16, "#2e2116"); disc(W / 2, H / 2, R * 0.1, "#c9a86a"); break; }
+      if (k.shape === "bucket" && /basket/.test(p.label ?? "")) { /* (0.20.0: a basket was drawn as a pail of blue water; the named ones are in named.mjs) */
+        const R = Math.min(W, H) / 2;
         for (let i = 0; i < 20; i++) { const t = i / 20 * 6.283; line(W / 2 + Math.cos(t) * R * 0.78, H / 2 + Math.sin(t) * R * 0.78, W / 2 + Math.cos(t + 0.2) * R * 0.98, H / 2 + Math.sin(t + 0.2) * R * 0.98, i % 2 ? "#c2a068" : "#7a5c34", n * 0.04); }
         disc(W / 2, H / 2, R * 0.76, "#4a3622"); const goods = extra.dark ? ["#4a4032", "#5a4e3c"] : /apple/.test(p.label) ? ["#a63c34", "#8fa648", "#b9b356"] : ["#cfc4ac", "#8d9aa6", "#a88a70", "#b9ad92"];
         for (let i = 0; i < 9; i++) { const t = i * 2.4, q = R * 0.17 * Math.sqrt(i); disc(W / 2 + Math.cos(t) * q, H / 2 + Math.sin(t) * q, R * 0.24, goods[i % goods.length]); } break; }
-      if (k.shape === "bucket" && /chamber pot/.test(p.label ?? "")) { /* a glazed pot with a cloth over it, not a pail of water */
-        const R = Math.min(W, H) / 2; disc(W / 2, H / 2, R * 0.86, "#8a8274"); disc(W / 2, H / 2, R * 0.72, "#d8d0bc"); line(W / 2 - R * 0.4, H / 2 - R * 0.2, W / 2 + R * 0.35, H / 2 + R * 0.25, "#b8ae96", n * 0.03); line(W / 2 + R * 0.85, H / 2, W / 2 + R, H / 2, "#8a8274", n * 0.1); break; }
       if (k.shape === "bucket") { disc(W / 2, H / 2, W / 2 - n * 0.1, extra.dark ? "#2e2318" : "#4f6f80"); line(W * 0.1, H * 0.9, W * 0.95, -H * 0.2, "#c9a86a", n * 0.06); }
       break; }
     case "sack": { g.clearRect(0, 0, W, H); const m = Math.max(1, Math.round((long ? W : H) / (n * 0.55)));
@@ -1270,6 +1270,28 @@ function waterWheel(scene, p, w, d, x, z, y0 = 0) {
 
 const SHUTTER = "#a27c50";   /* 0.14.0: plain weathered boards, lighter than the frame so they show on the ground outside */
 /** Builds the 3D scene of one floor. Units are feet: x to the right, z downwards on the map, y up. */
+/** A piece with a drawing of its own (named.mjs), in the scene: the drawing lies at its height with its own outline and shadow; a pen gets its
+    posts and rails, a coop and a shelter their roof over the back part, a privy its walls cut across as every building's are. */
+function namedBody(p, own, top, scene, doc, base, hgt) {
+  const { L, A, part, ns } = partOf(p, scene), F = SQ_FT, col = p.color ?? "#7a5a3a", old = /fallen|broken|empty/.test(p.label ?? "");
+  const m = new T.Mesh(new T.PlaneGeometry(p.w * F, p.h * F), mat("#ffffff", { map: top.map, transparent: true, alphaTest: 0.35 })); m.rotation.x = -Math.PI / 2;
+  m.position.set((p.x + p.w / 2) * F, base + (own.lift ? Math.max(0.12, hgt * own.lift) : 0.08), (p.y + p.h / 2) * F); m.castShadow = own.lift > 0; m.receiveShadow = true; scene.add(m);
+  if (["sink", "milkpans", "wort", "seat"].includes(own.key)) { part(0, L, 0, A, base, base + hgt * 0.96, mat(shade(col, 0.6))); return; }
+  /* a roof of boards or thatch along the piece's back, one slope light and one in shade, its boards showing */
+  const roof = ([a, b, c, d], y, tint, slopes) => { const U0 = L * a, U1 = L * b, V0 = A * c, V1 = A * d, k = Math.max(4, Math.round((U1 - U0) / 0.9)), step = (V1 - V0) / slopes;
+    part(U0, U1, V0, V1, base, base + y - 0.25, mat(shade(tint, 0.4)));
+    for (let s = 0; s < slopes; s++) for (let i = 0; i < k; i++) part(U0 + (U1 - U0) * i / k + 0.03, U0 + (U1 - U0) * (i + 1) / k - 0.03, V0 + step * s, V0 + step * (s + 1), base + y - 0.25, base + y, mat(shade(tint, (s ? 0.75 : 1.35) * (i % 2 ? 0.92 : 1.06))), { cast: false });
+    if (slopes > 1) part(U0, U1, V0 + step - 0.14, V0 + step + 0.14, base + y, base + y + 0.12, mat(shade(tint, 1.9))); };
+  if (["kennel", "sty", "hensrun"].includes(own.key)) { const wood = mat(shade(own.key === "kennel" ? "#8a6238" : "#a07a4c", 1.05)), dim = mat("#4a3119"), t = 0.22, y = base + Math.min(3, p.z);
+    const run = (u0, u1, v0, v1) => { const along = u1 - u0 > v1 - v0, len = along ? u1 - u0 : v1 - v0, k = Math.max(1, Math.round(len / 2.6)); for (let i = 0; i <= k; i++) { const q = (len * i) / k, u = along ? Math.min(u1 - 0.4, u0 + q) : u0, v = along ? v0 : Math.min(v1 - 0.4, v0 + q); part(u, u + 0.42, v, v + 0.42, base, y + 0.25, dim); }
+      if (!old || along) part(along ? u0 : u0 + 0.1, along ? u1 : u0 + 0.1 + t, along ? v0 + 0.1 : v0, along ? v0 + 0.1 + t : v1, y - 0.3, y, wood); };
+    run(0, L, 0, 0.42); run(0, L, A - 0.42, A); run(0, 0.42, 0, A); run(L - 0.42, L, 0, A);
+    return; }
+  if (own.key === "coop") { roof(COOP_ROOF, Math.min(3.5, p.z), col, 2); return; }
+  if (own.key === "shelter") { for (const u of [0, 0.5, 1]) part(Math.min(L - 0.45, L * u), Math.min(L - 0.45, L * u) + 0.45, A - 0.6, A - 0.15, base, base + 4, mat("#5a3d22")); if (!old) roof(SHELTER_ROOF, Math.min(6, p.z), col, 1); return; }
+  if (own.key === "privy") { const w = 0.38, y = base + 6, wall = mat(shade(col, 1.25)), lid = Math.min(1.5, p.z), n = seatsOf(p), gap = Math.min(2.2, L * 0.5), at = n > 2 ? [L * 0.25, L * 0.75] : [L / 2];
+    part(0, L, 0, w, base, y, wall); part(0, w, 0, A, base, y, wall); part(L - w, L, 0, A, base, y, wall); let u = 0; for (const c of at) { part(u, c - gap / 2, A - w, A, base, y, wall); u = c + gap / 2; } part(u, L, A - w, A, base, y, wall); return; }
+}
 export function buildScene(place, floor, doc = globalThis.document) {
   const scene = new T.Scene(), F = SQ_FT, W = place.cols * F, H = place.rows * F, pad = padTo(place);
   scene.background = new T.Color("#000000");
@@ -1502,6 +1524,8 @@ export function buildScene(place, floor, doc = globalThis.document) {
       const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; const m = new T.Mesh(new T.PlaneGeometry(w, d), mat("#ffffff", { map: tx, transparent: true, alphaTest: 0.35 })); m.rotation.x = -Math.PI / 2;
       if (fallen === "leaf" || fallen === "cart") m.rotation.z = (rng(hashOf(p.id ?? p.label))() - 0.5) * (fallen === "leaf" ? 0.12 : 0.08);
       m.position.set(x, base + 0.3, z); m.castShadow = m.receiveShadow = true; scene.add(m); continue; }
+    const own = gone(p, extra.dark) ? null : namedPiece(p);
+    if (own) { namedBody(p, own, top, scene, doc, base, hgt); continue; }
     if (k.shape === "ladder") { /* two rails and their rungs as real timbers, rising from the foot: the gaps show the floor and its shadow */
       const alongX = p.w >= p.h, L = alongX ? w : d, A = alongX ? d : w, wood = mat(p.color ?? "#a9783f"), pale = mat(shade(p.color ?? "#a9783f", 1.25)), G = new T.Group(), tilt = Math.atan2(p.z, L), len = Math.hypot(L, p.z), n = Math.max(4, Math.round(L / 0.95));
       for (const s of [-1, 1]) G.add(box(len, 0.35, 0.38, wood, 0, 0, s * (A / 2 - 0.25)));

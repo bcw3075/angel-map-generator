@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { doorColour, DOOR_FALLBACK } from "../../scripts/doors.mjs";
 import { wallHeight, LOW_WALL_FT, WALL_H, forPainter, standing, testSmithy, segments, problems, foundryWalls, foundryLights, paintPrompt, aspectOf, wallOf, placementProblems, deadSpace, whereIn, padTo, useZones, fixPrompt, roomInventory, DOOR_TEXTURE, roomAt, PROMPT_MAX, openingSquares } from "../../scripts/place.mjs";
+import { namedPiece, drawNamed, NAMED_KEYS } from "../../scripts/named.mjs";
 import { bareSquares, judgePixels, needsRepaint, bareWords, fixSpots, SAMPLE, LIMITS, lookPrompt, judgeLook, lookSpots, LOOK, pieceNamed, changedPieces, CHANGE, countPrompt, countZones, countJson, judgeCount, COUNT } from "../../scripts/check.mjs";
 import { stageOf, doneWords, EXPECT } from "../../scripts/progress.mjs";
 import { KINDS, kindOf } from "../../scripts/catalog.mjs";
@@ -4598,6 +4599,20 @@ t("ms-2 no two stalls spill alike, a brief gives the same mess twice, and nothin
     /* (laid last: every mess piece stands after all the others of its floor) */
     for (const f of p.floors) { const i = f.pieces.findIndex(q => q.mess); if (i >= 0) assert.ok(f.pieces.slice(i).every(q => q.mess), `${JSON.stringify(b)} ${f.id}`); } }
 });
+/* 0.21.0 (named.mjs): two readers could not name 80 of 273 pieces from above, most because different things shared one drawing */
+{ const strokes = p => { const ops = [], n = 64, g = new Proxy({}, { get: (_, k) => (...a) => { ops.push(`${String(k)}(${a.map(v => (typeof v === "number" ? v.toFixed(2) : v)).join()})`); }, set: (_, k, v) => { ops.push(`${String(k)}=${v}`); return true; } }); const done = drawNamed({ face: "s", ...p }, g, p.w * n, p.h * n, n, (() => { let q = 7; return () => (q = (q * 16807) % 2147483647) / 2147483647; })()); return done ? ops : null; };
+  const every = new Map(); const gather = () => { if (every.size) return every; for (const kind of ["house", "smithy", "shop", "tavern", "mill", "tower", "keep", "castle", "inn", "manor", "farm"]) for (const size of ["small", "medium"]) for (const means of ["humble", "comfortable", "grand"]) for (const condition of ["kept", "worn"]) for (const farm of kind === "farm" ? ["mixed", "grain"] : [undefined]) {
+    let pl; try { pl = placeFromBrief({ kind, size, means, condition, seed: 1, ...(farm ? { grows: farm } : {}) }); } catch { continue; } for (const f of pl.floors) for (const p of f.pieces) every.set(`${p.kind}|${p.label}`, p); } return every; };
+  t("nm-1 every drawing of its own draws, stays finite, puts its canvas back, and no two of them are the same", () => {
+    const seen = new Map(), used = new Set(); for (const p of gather().values()) { const it = namedPiece(p); if (!it) continue; used.add(it.key); const ops = strokes({ ...p, w: 1, h: 1 }); assert.ok(ops?.length > 8, `${p.label} draws nothing`); assert.ok(!ops.some(o => /NaN|Infinity|undefined/.test(o)), `${p.label}: a stroke that is no number`);
+      assert.equal(ops.filter(o => o.startsWith("save(")).length, ops.filter(o => o.startsWith("restore(")).length, `${p.label} leaves the canvas turned`); const key = ops.join(";"), was = seen.get(key); assert.ok(!was || was === it.key, `${it.key} and ${was} share one drawing`); seen.set(key, it.key); }
+    assert.ok(used.size >= 30, `only ${used.size} of ${NAMED_KEYS.length} drawings met in the places: ${NAMED_KEYS.filter(k => !used.has(k))}`); });
+  t("nm-2 a pail, a crate, a sack, a wheel, a stump or a small house left with its kind's plain drawing is that very thing by its words", () => {
+    const plain = { bucket: /bucket|pail/, crate: /crate|cradle/, sack: /sack/, wheel: /^$/, gear: /^$/, stump: /block|chopping stump|tree stump/, sty: /empty/, kennel: /empty/, coop: /empty/, privy: /rotted/, shelter: /^$/, garderobe: /^$/ }, bad = [];
+    for (const p of gather().values()) if (plain[p.kind] && !namedPiece(p) && !plain[p.kind].test(p.label)) bad.push(`${p.kind}: ${p.label}`); assert.deepEqual(bad, []); });
+  t("nm-3 a drawing holds only the beasts its words name", () => { const n = q => strokes({ w: 2, h: 2, z: 3, ...q }).length;
+    assert.ok(n({ kind: "sty", label: "the hens' little fenced run, hens scratching in it" }) > n({ kind: "sty", label: "the hens' little fenced run" })); assert.ok(n({ kind: "kennel", label: "a dog pen of wooden rails, a hound asleep on the straw" }) > n({ kind: "kennel", label: "a dog pen of wooden rails, straw on its floor" }));
+    assert.ok(n({ kind: "coop", label: "a small timber hen coop" }) > n({ kind: "coop", label: "a small, empty timber hen coop, its door hanging and its hens long gone" })); assert.equal(namedPiece({ kind: "coop", label: "an empty, rotted hen coop, its roof caved in" }), null, "a wreck keeps a wreck's drawing"); }); }
 t("ms-5 a building painted by itself keeps all of its mess: inn, manor, farm, castle", () => {
   for (const b of [{ kind: "inn", size: "medium" }, { kind: "manor", size: "medium" }, { kind: "farm", size: "large" }, { kind: "castle", size: "small" }]) {
     const p = placeFromBrief({ ...b, means: "comfortable", condition: "kept", seed: 1 }); let n = 0;
