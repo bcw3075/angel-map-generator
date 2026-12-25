@@ -6,6 +6,7 @@
 import { openingSquares, stairEnd } from "./place.mjs";
 import { kindOf } from "./catalog.mjs";
 import { groupOf } from "./lived.mjs";
+import { imageRect, turnFace, turnWords } from "./castle.mjs";
 
 const r3 = v => Math.round(v * 1000) / 1000;
 const hits = (a, b, gap = 0) => a.x < b.x + b.w + gap && a.x + a.w > b.x - gap && a.y < b.y + b.h + gap && a.y + a.h > b.y - gap;
@@ -90,10 +91,12 @@ function roomMess(f, r, place, roll) {
 export function messUp(place) {
   if (!place?.lived) return place;
   /* (a castle's towers have rooms of the same id on a floor: each room's own prefix) */
+  /* (a room of a building hands its building on: a building painted by itself keeps only its own pieces, and lost its mess without it) */
   const lay = (f, r, out) => { const twin = f.rooms.filter(q => q.id === r.id), pre = twin.length > 1 && twin[0] !== r ? `mess-${r.bld ?? twin.indexOf(r)}-${r.id}` : `mess-${r.id}`;
-    for (const [i, p] of out.entries()) f.pieces.push({ id: `${pre}-${i + 1}`, ...p, x: r3(p.x), y: r3(p.y), w: r3(p.w), h: r3(p.h), mess: true }); };
+    for (const [i, p] of out.entries()) f.pieces.push({ id: `${pre}-${i + 1}`, ...p, x: r3(p.x), y: r3(p.y), w: r3(p.w), h: r3(p.h), mess: true, ...(r.bld != null ? { bld: r.bld } : {}) }); };
+  const towers = place.castle?.towers ?? [], copies = towers.filter(t => t.master !== t.id && towers.some(M => M.id === t.master)), copied = r => copies.some(t => t.id === r.bld);
   for (const f of place.floors) for (const r of f.rooms) {
-    if (r.solid || MESSY.test(r.kit ?? "") || MESSY.test(r.purpose ?? "") || f.pieces.some(p => p.kind === "stall" && inRoom(p, r))) continue;
+    if (r.solid || copied(r) || MESSY.test(r.kit ?? "") || MESSY.test(r.purpose ?? "") || f.pieces.some(p => p.kind === "stall" && inRoom(p, r))) continue;
     lay(f, r, roomMess(f, r, place, rolls(`${place.brief?.kind}|${place.brief?.size}|${place.brief?.seed}|${f.id}|${r.id}|room`))); }
   for (const f of place.floors) for (const r of f.rooms.filter(q => MESSY.test(q.kit ?? "") || MESSY.test(q.purpose ?? "") || f.pieces.some(p => p.kind === "stall" && inRoom(p, q)))) {
     const roll = rolls(`${place.brief?.kind}|${place.brief?.size}|${place.brief?.seed}|${f.id}|${r.id}`), here = f.pieces.filter(p => inRoom(p, r)), stand = f.pieces.filter(p => !p.on && !kindOf(p).hung && p.kind !== "drain" && p.kind !== "boards" && hits(p, r)), cows = /cowhouse|haybarn/.test(`${r.kit} ${r.purpose}`);   /* (hay falls over a drain and a threshing floor) */
@@ -112,6 +115,10 @@ export function messUp(place) {
       if (ok.length) { out.push({ kind: "clutter", label, ...ok[Math.floor(roll() * ok.length)], z: 0.12, color: "#7a5a38" }); n++; } }
     lay(f, r, out);
   }
+  /* a castle's towers of one set share their master's painting, so its mess lies in each of them the same way round */
+  for (const t of copies) { const M = towers.find(q => q.id === t.master), [cx, cy] = [t.x + t.w / 2, t.y + t.h / 2], dx = cx - M.x - M.w / 2, dy = cy - M.y - M.h / 2;
+    for (const f of place.floors) for (const p of f.pieces.filter(q => q.mess && q.bld === M.id)) { const at = imageRect({ ...p, x: p.x + dx, y: p.y + dy }, t.m, cx, cy);
+      f.pieces.push({ ...at, id: p.id.replace(M.id, t.id), bld: t.id, label: turnWords(p.label, t.m), ...(p.face ? { face: turnFace(p.face, t.m) } : {}) }); } }
   return place;
 }
 

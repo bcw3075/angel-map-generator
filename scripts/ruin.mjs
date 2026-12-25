@@ -162,6 +162,7 @@ function wreck(f, R, rand) {
     /* Fable review 8 (a ruined manor's trough read "the rotted, broken wreck of a dry"): a stone trough stays a trough, dry and choked */
     if (q.kind === "pillar" && /holding up the roof/.test(q.label ?? "")) q.label = "a broken-off stone pillar, its top fallen";
     else if (q.kind === "trough") q.label = "a dry, cracked stone trough, choked with leaves and rubble";
+    else if (q.kind === "drain") q.label = "a shallow stone drain, choked with dirt and rubble";
     /* Fable review 9 ("the rotted, broken wreck of a tall vase of dried flowers"): a vase or an urn breaks, it doesn't rot */
     else if (q.kind === "urn" && !/stone/.test(q.label ?? "")) q.label = "the shards of a broken vase among the rubble";
     else if (MASONRY.has(q.kind)) q.label = `${(q.label ?? q.kind).replace(/ with .*$/, "").replace(/, cold.*$/, "")}, cold, cracked and weathered`;

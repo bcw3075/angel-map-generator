@@ -22,6 +22,7 @@ The lived-in mess that needs its own spot: hay spilling out of the stalls, a thi
 - A room is messy by its kit or purpose (`MESSY`) or because it has stalls. `fanOf` lays a `spill` against a stall's open side (or a hay heap's), 0.4 to 1.3 squares deep, tried shallower when it doesn't fit, else left out. One to four `clutter` pieces by the room's size, along the walls, never two of a kind the room has already (`CLUTTER`).
 - In any other lived-in room `roomMess` lays one to three things by its size, beside the piece they belong to where they have one (boots by a bed, kindling by the fire). A cow house and a hay barn are messy as a stable is, without the horses' things.
 - Both kinds are flat and walked over: they stop, slow and cover nobody. None lies in a doorway's squares, at the foot or head of a stair, under or over a standing piece, or outside its room. A leaning thing leans where nothing hangs.
+- A piece of mess carries its room's building (`bld`), or a building painted by itself drops it. A castle's towers of one set take their master's mess through the set's transform, for they share its painting.
 - `messWords` ends the room's line in the prompt with them once ("; lying flat: ..."); the room's list of pieces leaves them out (`mess: true`). When the prompt is over the bridge's length these words go first, but for the hay at the stalls: the things are drawn. The free painter gets no words for them yet: its side sends the ones that work.
 - `render.mjs` draws them on clear ground (`drawKeepTop`, shapes `spill` and `clutter`): single stalks, thick at the stall and ragged at the far edge.
 
@@ -29,6 +30,7 @@ The lived-in mess that needs its own spot: hay spilling out of the stalls, a thi
 - (ms-1) {unit} Every lived-in stable and barn has hay before some of its stalls and something along a wall; none of it in a doorway, over a standing piece or out of its room; it changes no square of the fight; places left for years have none.
 - (ms-2) {unit} Two stalls' hay differ; the same brief gives the same mess; without it the rest of the place is the same.
 - (ms-4) {unit} Every kind of lived-in room has mess that fits its work, off the doorways and clear of every piece; a grand room is oftener tidy than a poor one; nothing lies in a place nobody lives in.
+- (ms-5) {unit} A building painted by itself keeps all of its mess: inn, manor, farm, castle.
 - (ms-3) {live} In a built inn's stable a token walks over the hay and the clutter at full speed, as the GM and as Test Player.
 
 ## Traps

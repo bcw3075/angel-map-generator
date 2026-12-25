@@ -4077,7 +4077,7 @@ await ta("dp-u1 draftFacts over the fixed sample places: a smithy, a farm, a cry
   const keepTop = framesOf(fort, fort.floors.find(f => f.id === "fourth")).find(R => R.bld === "keep");
   assert.deepEqual(draftFacts(fort, "fourth", { part: "frame", frame: keepTop }), { setting: "roof" }, "the keep's open roof");
   const barn = framesOf(farm, farm.floors[0]).find(R => R.bld === "barn");
-  assert.deepEqual(draftFacts(farm, farm.floors[0], { part: "frame", frame: barn }), { setting: "indoor", walls: "timber", floor: "dirt-grass" }, "0.20.0: grass round it");
+  assert.deepEqual(draftFacts(farm, farm.floors[0], { part: "frame", frame: barn }), { setting: "indoor", walls: "timber", floor: "dirt" }, "0.21.0: the trodden farmyard before it, so it is not said to stand in grass");
   assert.deepEqual(draftFacts(farm, { id: "x", outside: "yard", rooms: [] }), { setting: "yard" }, "no building floor in it");
   /* review 1 (M3): a flight whose lower floor is underground is under, stone, with stairs (a house's cellar stair) */
   const cel = placeFromBrief({ kind: "house", size: "large", means: "comfortable", condition: "kept", seed: 1, upper: 1, cellar: true }), cf = cel.stairs.find(s => s.lower === "cellar");
@@ -4548,7 +4548,7 @@ t("bd-6 over the sweep no prompt passes the bridge's length, and the setting sen
 });
 t("bd-7 the look and the count are told the same rule (small signs are no pieces, added furniture still is) and never list a room's signs as pieces; the answers' shapes as before", () => {
   const h = placeFromBrief({ kind: "house", size: "medium", means: "comfortable", seed: 1 }), look = lookPrompt(h), count = countPrompt(h);
-  assert.match(paintPrompt(h), /Signs of use: /); for (const x of [look, count]) assert.doesNotMatch(x, /Signs of use|rumpled/);
+  assert.match(paintPrompt(h), /Signs of use: /); for (const x of [look, count]) assert.doesNotMatch(x, /Signs of use|\brumpled/);   /* (0.21.0: "a crumpled cloth" is a piece of the model) */
   assert.match(look, /small signs of use or neglect on a floor or wall: soot, ash/); assert.match(look, /Added furniture, however small, still counts/); assert.match(look, /\{"added": \[\{"what": "a short name", "x": 0, "y": 0, "w": 0, "h": 0, "furniture": true, "beside"/);
   assert.match(count, /small signs of use or neglect on the floor or on a piece/); assert.match(count, /Apart from the seats round a table, a piece of furniture picture 1 does not have is always listed/); assert.match(count, /\{"zones": \[\{"zone": "1", "pieces": \[\{"kind": "bed", "box_2d": \[120, 80, 260, 150\]\}\]\}\]/);
 });
@@ -4597,6 +4597,13 @@ t("ms-2 no two stalls spill alike, a brief gives the same mess twice, and nothin
     const fans = of(p).filter(q => q.kind === "spill").map(q => `${Math.max(q.w, q.h)},${Math.min(q.w, q.h)}`); assert.equal(new Set(fans).size, fans.length, JSON.stringify(b));
     /* (laid last: every mess piece stands after all the others of its floor) */
     for (const f of p.floors) { const i = f.pieces.findIndex(q => q.mess); if (i >= 0) assert.ok(f.pieces.slice(i).every(q => q.mess), `${JSON.stringify(b)} ${f.id}`); } }
+});
+t("ms-5 a building painted by itself keeps all of its mess: inn, manor, farm, castle", () => {
+  for (const b of [{ kind: "inn", size: "medium" }, { kind: "manor", size: "medium" }, { kind: "farm", size: "large" }, { kind: "castle", size: "small" }]) {
+    const p = placeFromBrief({ ...b, means: "comfortable", condition: "kept", seed: 1 }); let n = 0;
+    for (const f of p.floors) { const Rs = framesOf(p, f); if (!Rs.length) continue; const seen = new Set(Rs.flatMap(R => framed(p, f, R).floor.pieces.map(q => q.id)));
+      for (const q of f.pieces.filter(q => q.mess)) { n++; assert.ok(seen.has(q.id), `${b.kind} ${f.id}: ${q.id}`); } }
+    assert.ok(n > 5, `${b.kind}: ${n}`); }
 });
 t("ms-4 0.21.0: every kind of lived-in room has mess that fits its work, off the doorways and clear of every piece; a grand room is oftener tidy than a poor one; nothing is left in a place nobody lives in", () => {
   const over = (a, b) => a.x < b.x + b.w - 0.01 && a.x + a.w > b.x + 0.01 && a.y < b.y + b.h - 0.01 && a.y + a.h > b.y + 0.01, seen = new Set(), share = { humble: [0, 0], grand: [0, 0] }, words = new Set(Object.values(ROOM_CLUTTER).flat().map(q => q[0]));

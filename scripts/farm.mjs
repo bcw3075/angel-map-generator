@@ -86,6 +86,9 @@ export function farmShell(part, means, { lie = "h", yard = "s", back = lie === "
     const bays = BAYS[l], cut = lines(bays), mid = cut[(cut.length - 2) / 2] ?? cut[0];
     pair(yard, mid, "barn-front", "the barn's great cart doors", true); pair(FACING[yard], mid, "barn-back", "the barn's back cart doors, onto the fields", false);
     if (s > 6) for (const [i, t] of cut.entries()) for (const [j, d] of [2, s - 2].entries()) pieces.push(post(`barn-post-${i * 2 + j + 1}`, ...xy(t, d), "a stout oak post on a stone pad, holding up the barn's roof"));
+    /* the corn in the straw stacked high between the posts, a stack each side of the threshing floor: a real barn is packed with it, and no one spot sees the
+       whole room (the fight guard: one square in the middle saw all of it) */
+    if (s > 6) for (const [i, t] of [cut[0], cut.at(-2)].entries()) { const [x, y] = xy(t + 0.45, 2.45), a = cut[1] - cut[0] - 0.9, b = s - 4.9; pieces.push({ id: `barn-mow-${i + 1}`, kind: "hay", label: "sheaves of corn stacked high between the posts", x: r3(x), y: r3(y), ...(lie === "h" ? { w: a, h: b } : { w: b, h: a }), z: 8, color: "#c8a85a", keep: true }); }
     pieces.push({ id: "barn-floor", kind: "boards", label: "a threshing floor of worn boards from door to door, dusted with chaff", ...(lie === "h" ? { x: m + mid + 0.05, y: m + 0.1, w: 1.9, h: s - 0.2 } : { x: m + 0.1, y: m + mid + 0.05, w: s - 0.2, h: 1.9 }), z: 0.04, color: "#a98a5c", keep: true });
     if (part.leanTo) {
       /* a small mixed farm's few cows: a lean-to against the barn's gable, with its own door to the yard and one through to the hay */
