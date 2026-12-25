@@ -660,7 +660,7 @@ export function draftFacts(place, floor, opts = {}) {
   const bld = opts.frame?.bld ?? (typeof opts.flight === "string" ? place?.stairs?.find(s => s.id === opts.flight) : opts.flight)?.bld, B = bld != null ? place?.buildings?.find(b => b.id === bld) : null;
   return { ...pictureFacts(place, floor, opts), kind: kindShort(B ? { ...place, kind: B.kind ?? place.kind } : { ...place, kind: place?.kind ?? "building" }), means: meansOf(place), condition: conditionOf(place) };
 }
-const DRAFT_COVERS = new Set(["thatch", "reed", "tile", "sod", "slabs", "slate", "board", "earth"]), DRAFT_GROUNDS = new Set(["dry", "rough", "litter", "wet", "stony", "rock"]), DRAFT_GRASSED = new Set(["dirt", "wood", "stone"]);
+const DRAFT_COVERS = new Set(["thatch", "reed", "tile", "sod", "slabs", "slate", "board", "earth"]), DRAFT_GROUNDS = new Set(["dry", "rough", "litter", "wet", "stony", "rock"]), DRAFT_GRASSED = new Set(["dirt", "wood", "stone"]), DRAFT_ROUND = new Set(["grass", "dry", "litter", "rock"]);   /* 0.21.0: dry earth, fallen leaves and bare rock too: ground right 42 of 42 against 13 (draft.md) */
 /* what the picture shows, in the trainer's words */
 function pictureFacts(place, floor, { part = null, flight = null, frame = null } = {}) {
   const fl = typeof floor === "string" ? place?.floors?.find(f => f.id === floor) : floor;
@@ -689,7 +689,7 @@ function pictureFacts(place, floor, { part = null, flight = null, frame = null }
   const facts = { setting: "indoor", ...known(fl, rooms, frame) };
   /* 0.19.0: and the water of a mill's race or spillway in the picture (left unsaid it was painted as a road or a ditch); an abandoned mill's is mud */
   if (facts.floor && fl?.pieces?.some(p => (p.kind === "race" || p.kind === "spillway") && !/silted/.test(p.label ?? "") && sees(p))) facts.floor += "-water";
-  /* 0.20.0: and plain grass round a building's ground floor (Rhea's yes, 2026-12-24); not where trodden earth is in the picture, nor with the stairs' own words */
-  else if (DRAFT_GRASSED.has(facts.floor) && !place?.castle && !place?.keep && (fl?.outside ?? "yard") === "yard" && !(fl?.elev > 0) && (place?.yard?.ground ?? "grass") === "grass" && place?.yard && !(place.yard.patches ?? []).some(sees) && !fl?.pieces?.some(p => (p.kind === "race" || p.kind === "spillway") && sees(p))) facts.floor += "-grass";
+  /* 0.20.0: and the ground round a building's ground floor (plain grass: Rhea's yes, 2026-12-24; three more since 0.21.0); not where trodden earth is in the picture, nor with the stairs' own words */
+  else if (DRAFT_GRASSED.has(facts.floor) && !place?.castle && !place?.keep && (fl?.outside ?? "yard") === "yard" && !(fl?.elev > 0) && DRAFT_ROUND.has(place?.yard?.ground ?? "grass") && place?.yard && !(place.yard.patches ?? []).some(sees) && !fl?.pieces?.some(p => (p.kind === "race" || p.kind === "spillway") && sees(p))) facts.floor += `-${place.yard.ground ?? "grass"}`;
   return facts;
 }

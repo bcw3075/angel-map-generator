@@ -4105,17 +4105,21 @@ await ta("dp-u1 draftFacts over the fixed sample places: a smithy, a farm, a cry
   for (const F of court.stairs.filter(s => s.bld != null && s.lower === "top")) assert.equal("walls" in draftFacts(court, "top", { flight: F }), true, `${F.id}: the tower's walk room read`);
   /* every answer is only the fields the bridge passes, each a short word, walls and floor together or neither */
   const allowed = (x, id) => { assert.ok(Object.keys(x).every(k => ["setting", "walls", "floor", "stairs"].includes(k)), id); assert.ok(/^(indoor|yard(-(dry|rough|litter|wet|stony|rock))?|under|roof(-(thatch|reed|tile|sod|slabs|slate|board|earth))?)$/.test(x.setting), id);
-    assert.equal("walls" in x, "floor" in x, `${id}: walls and floor together`); if (x.walls) assert.ok(["stone", "timber"].includes(x.walls) && /^(stone|wood|dirt)(-water|-grass)?$|^stone-crypt$/.test(x.floor), id); if ("stairs" in x) assert.ok(x.stairs === true && !/-(grass|crypt|water)$/.test(x.floor ?? ""), id); };
+    assert.equal("walls" in x, "floor" in x, `${id}: walls and floor together`); if (x.walls) assert.ok(["stone", "timber"].includes(x.walls) && /^(stone|wood|dirt)(-water|-grass|-dry|-litter|-rock)?$|^stone-crypt$/.test(x.floor), id); if ("stairs" in x) assert.ok(x.stairs === true && !/-(grass|dry|litter|rock|crypt|water)$/.test(x.floor ?? ""), id); };
   for (const P of [fort, court, one, cel, farm]) { for (const f of P.floors) { allowed(draftFacts(P, f), `${P.kind} ${f.id}`); allowed(draftFacts(P, f, { part: "surround" }), `${P.kind} ${f.id} surround`);
     for (const R of framesOf(P, f)) allowed(draftFacts(P, f, { part: "frame", frame: R }), `${P.kind} ${f.id} ${R.bld}`); }
     for (const F of P.stairs ?? []) allowed(draftFacts(P, F.lower, { flight: F }), `${P.kind} ${F.id}`); }
   for (const id of CASE_IDS) { const { x } = facts(id);
     assert.ok(Object.keys(x).every(k => ["setting", "walls", "floor", "stairs"].includes(k)), id); assert.ok(/^(indoor|yard(-(dry|rough|litter|wet|stony|rock))?|under|roof(-(thatch|reed|tile|sod|slabs|slate|board|earth))?)$/.test(x.setting), id);
-    assert.equal("walls" in x, "floor" in x, `${id}: walls and floor together`); if (x.walls) assert.ok(["stone", "timber"].includes(x.walls) && /^(stone|wood|dirt)(-water|-grass)?$|^stone-crypt$/.test(x.floor), id); }
+    assert.equal("walls" in x, "floor" in x, `${id}: walls and floor together`); if (x.walls) assert.ok(["stone", "timber"].includes(x.walls) && /^(stone|wood|dirt)(-water|-grass|-dry|-litter|-rock)?$|^stone-crypt$/.test(x.floor), id); }
   /* 0.19.0: the yard by its ground, and a mill's running water beside the floor */
   const dry = placeFromBrief({ kind: "farm", size: "medium", means: "comfortable", condition: "kept", seed: 1, country: "dry" });
   assert.deepEqual(draftFacts(dry, "ground", { part: "surround" }), { setting: "yard-dry" });
   assert.deepEqual(draftFacts({ ...dry, yard: { ...dry.yard, ground: "litter", season: "snow" } }, "ground", { part: "surround" }), { setting: "yard-litter" }, "the ground, never the season");
+  /* 0.21.0: and dry earth, fallen leaves or bare rock round a building's ground floor, in the helper's nine words; no others, never on a flight's sheet or an upper floor */
+  { const h = placeFromBrief({ kind: "house", size: "medium", means: "comfortable", condition: "kept", seed: 1 }), on = (ground, floor = "ground", o = {}) => draftFacts({ ...h, yard: { ...h.yard, ground, patches: [] } }, floor, o).floor, plain = on("wet");
+    assert.match(plain, /^(dirt|wood|stone)$/); for (const g of ["grass", "dry", "litter", "rock"]) assert.equal(on(g), `${plain}-${g}`); for (const g of ["rough", "stony", "wet"]) assert.equal(on(g), plain, "no tested words for it");
+    assert.doesNotMatch(on("dry", "upper") ?? "", /-/); if (h.stairs.length) assert.doesNotMatch(on("dry", "ground", { flight: h.stairs[0].id }) ?? "", /-/); }
   for (const condition of ["kept", "abandoned"]) { const m = placeFromBrief({ kind: "mill", power: "water", size: "medium", means: "comfortable", condition, seed: 1 }), g = m.floors[0], fs = framesOf(m, g);
     const race = g.pieces.filter(p => p.kind === "race" || p.kind === "spillway"), by = R => race.some(p => p.x < R.x + R.w && p.x + p.w > R.x && p.y < R.y + R.h && p.y + p.h > R.y);
     assert.ok(fs.some(by) && fs.some(R => !by(R)), "one building by the race, one away from it");
