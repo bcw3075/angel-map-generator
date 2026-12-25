@@ -50,7 +50,7 @@ The shell from a brief: the GM picks what kind of building, its size, the owner'
 - **0.20.0: an inn's ale store has two inside doors** (casks in off the covered walk, ale out to the kitchen), the one store that may be walked through; a door onto the covered walk counts as a back door.
 - **0.20.0: a great house's fallen stairs lie where its own flights went up**, one in each stair hall, never in the great hall.
 - **0.20.0: an abandoned place's night candle is an empty sconce** (`aged`): "a tallow candle" was painted burning. The one change to the words of any other kind.
-- 0.21.0: a farm's brief carries `grows` (`mixed` when nothing is said); farm.md.
+- 0.21.0: a farm's brief carries `grows` (`mixed` when nothing is said); farm.md. `cows` is set by the site for the farmhouse. `years()` also ages rugs, firewood and a stocked sideboard in a place left for years.
 
 ## How it works
 - `shellFromBrief(brief)` returns a shell (rooms, walls, openings, no pieces) on a map with three squares of yard round the building (two before 0.5.1); `placeFromBrief(brief)` furnishes it (furnish.mjs), when abandoned takes the lights and the fires' glow away, and since 0.5.1 dresses the yard (yard.md). `normalBrief` fills and checks a brief; `briefProblems(place)` checks the brief's own rules (room shapes, dead ends, the back door, two doors into one square), on top of place.mjs `problems`.
