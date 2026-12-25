@@ -29,6 +29,7 @@ The photograph's drawings of small pieces a stranger could not name: things hung
 
 ## Traps
 - The first try drew hung things under a shelf or a hearth's stack: they are laid above everything lower than the ceiling now.
+- Slats and rails without their boards read as a ladder: the bedstead took three tries, until its headboard and footboard faced the room.
 - A drawing named by its drawer isn't named by a stranger: folded linen tied with ribbon was read as gift boxes, a lattice of slats as folded furniture, three plain boards at angles as broken wood (they were stools).
 
 ## Open items
