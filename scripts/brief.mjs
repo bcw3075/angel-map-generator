@@ -1102,7 +1102,7 @@ function leftAlone(place) {
     for (const p of f.pieces) if (p.surface) p.surface = p.surface.replace(/,? (and )?a few coins\b/g, "").replace(/,? (and )?a candle( stub)?\b/g, "").replace(/^a candle( stub)?, /, "");
     /* 0.4.2: no fresh food in a place left for years (the 0.3.0 abandoned shop's prompt still asked for "a barrel of apples" and "open sacks
        of grain and beans for sale"): the words the painter gets say it has rotted */
-    for (const p of f.pieces) { p.label = aged(spoiled(p.label), p.kind); if (p.surface) p.surface = stale(p.surface); if (["lantern", "brazier", "cauldron"].includes(p.kind)) p.lit = false; }   /* (Fable review 24, A1-5: its bracket only) */
+    for (const p of f.pieces) { p.label = aged(spoiled(p.label), p.kind); if (OLD_HAY.has(p.kind)) p.color = "#6a614c"; if (p.surface) p.surface = stale(p.surface); if (["lantern", "brazier", "cauldron"].includes(p.kind)) p.lit = false; }   /* (Fable review 24, A1-5: its bracket only) */
     /* Fable review 7: the front door aged too, not left as new */
     /* (review 11) nobody is left to keep a cell or a strongroom locked */
     for (const o of f.openings ?? []) if (o.kind === "door" && o.locked && /, locked$/.test(o.label ?? "")) { delete o.locked; o.label = o.label.replace(/, locked$/, /strongroom/.test(o.label) ? ", its lock forced long ago" : ", unlocked, its iron rusted"); }
@@ -1112,6 +1112,8 @@ function leftAlone(place) {
 
 /** What years left alone do to a piece beyond its food (0.8.0, Fable review 1: an abandoned tower's bunks, racks and barrels read as
     if left yesterday): bedding mouldered, weapons rusted, water barrels dry, braziers cold. Pure. */
+/** 0.21.0 (the Opus review: an abandoned barn stood full of golden corn): the kinds of hay and straw, grey once the place is left. */
+const OLD_HAY = new Set(["hay", "bales", "haystack"]);
 export function aged(label, kind) { return years(String(label ?? "").replace(/\b(?:polished|scrubbed) (?!by )/g, ""), kind).replace(/,\s*,/g, ","); }
 function years(t, kind) {
   /* (0.20.0: the great houses' own lights and braziers) */
@@ -1133,6 +1135,8 @@ function years(t, kind) {
   if (kind === "chest") t = t.replace(/\blocked /, "").replace(/, (?:pad)?locked\b/, "");
   if (/holy water/.test(t)) return `${t.replace(/ of holy water/, "")}, dry and stained`;
   if (kind === "bench" && /\bstone\b/.test(t)) return `${t.replace(/, polished by .*$/, "")}, furred with moss and dust`;
+  if (OLD_HAY.has(kind)) return `a slumped heap of old ${/corn|straw/.test(t) ? "straw" : "hay"}, rotted grey and black`;
+  if (kind === "plough") return "an old wooden plough, its beam split and its share rusted through";
   if (/heap of (?:clean |loose )?straw/.test(t)) return "a heap of old loose straw, rotted grey and black";
   if (/\b(?:cow|ox|calf) stall/.test(t)) return `an empty ${/\b(cow|ox|calf) stall/.exec(t)[1]} stall, its straw rotted black, the manger split`;
   if (kind === "bin" && /(?:flour|meal|grain) bin$/.test(t)) return `${t}, empty but for mouse droppings`;
@@ -1143,8 +1147,10 @@ function years(t, kind) {
   /* 0.9.0 (Fable review 20, C1-8): an abandoned stable's straw, oats, tack and hay left years ago */
   if (/horse stall/.test(t)) return "an empty horse stall, its straw rotted black, the manger split";
   if (/feed bin/.test(t)) return `${t.replace(/ of oats/, "")}, empty but for mouse droppings, its lid split`;
+  if (kind === "crate" && /harness/.test(t)) return "a crate of mouldered old harness";
   if (/saddles|harness/.test(t)) return "an empty tack rack, a few cracked, mouldered straps still hanging";
-  if (/(stack|heap) of hay|hay for/.test(t)) return "a heap of old hay, rotted grey and black";
+  if (kind === "pegs" && /flails|halters/.test(t)) return "a row of pegs, a broken hay rake and a rusted fork still hanging";
+  if (/(stack|heap) of hay|hay for\b/.test(t)) return "a heap of old hay, rotted grey and black";
   if (/groom's cot/.test(t)) return "a groom's cot, its blanket mouldered away";
   if (/casks/.test(t)) return `${t.replace(/, one tapped/, "")}, dry, their hoops rusted`;
   if (/maps? of the roads pinned/.test(t)) return t.replace(/maps? of the roads pinned over it/, "rotted scraps of old road maps still pinned over it");

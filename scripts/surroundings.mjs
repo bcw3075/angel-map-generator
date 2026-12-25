@@ -99,7 +99,7 @@ export function householdOf(b) {
 const barn = (bays, extra = {}) => ({ is: "threshing barn", bays, ...extra }), cow = { is: "cow house" }, stable = { is: "stable" }, hayBarn = { is: "hay barn" }, granary = { is: "granary" };
 export const FARM_BUILDINGS = {
   mixed: { small: [barn(3, { leanTo: "cow house" })], medium: [barn(5), cow], large: [barn(5), cow, stable, hayBarn] },
-  grain: { small: [barn(3)], medium: [barn(5), granary], large: [barn(5), granary, { is: "cart shed" }] },
+  grain: { small: [barn(3, { leanTo: "ox house" })], medium: [barn(5), granary, stable], large: [barn(5), granary, { is: "cart shed" }, stable] },
   stock: { small: [cow], medium: [cow, stable], large: [cow, stable, hayBarn] },
   hay: { small: [hayBarn, { is: "stable", small: true }], medium: [hayBarn, cow], large: [hayBarn, hayBarn, cow, stable] }
 };

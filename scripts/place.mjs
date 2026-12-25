@@ -419,6 +419,8 @@ export const raceBelow = place => (place.race && "wheel" in place.race ? `, and 
 const FLOOR_WORDS = { earth: "packed earth", planks: "worn wooden planks", stone: "flagstones" };
 const COUNT = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
 const count = n => COUNT[n] ?? String(n);
+/** A place's kind with its article: "an open-fronted cart shed", "a cow house". */
+const aKind = place => `${/^[aeiou]/i.test(place.kind) && !/^(?:one|uni|use)/i.test(place.kind) ? "an" : "a"} ${place.kind}`;
 /* the picture's own words for the map's sides: the image model sees a picture, not a compass */
 const SIDE = { top: "top", bottom: "bottom", left: "left", right: "right" };
 
@@ -747,11 +749,11 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
     : plat ? `the gatehouse's open fighting platform behind its own crenellated parapet${floor.rooms.some(r => r.purpose === "towerwalk") ? ", between its two gate towers' top storeys with their roofs taken off" : ""}`
     : roofTop ? `the ${bw}'s open roof walled by its own crenellated parapet` : `the ${bw}'s top storey with its roof taken off`;
   const which = whole && up ? (roofTop || walkHere ? `the wall walk of ${/^[aeiou]/i.test(place.kind) ? "an" : "a"} ${place.kind}, ${storeys * 10} feet up, seen from above: the walk's stone flags along the top of the curtain wall, a crenellated parapet on its outer edge and an open drop into the ward on its inner edge, and ${ownTop}` : `${/^[aeiou]/i.test(place.kind) ? "an" : "a"} ${place.kind} ${storeys * 10} feet up, seen from above: the ${bw}'s ${(floor.storey ?? floor.name ?? "upper floor").toLowerCase()} with its roof taken off, and the top of the solid curtain wall`)
-    : roofTop ? `the open flat roof of a ${place.kind}, seen from above: stone flags walled all round by a crenellated stone parapet, chest high, its merlons and gaps along every edge`
-    : up && place.keep && floor.rooms.some(r => r.purpose === "thwalk") ? `the roofs and the wall walk of a ${place.kind}, the very top of the tower in the open air, seen from straight above: its roofs whole, a stone-flagged walk round them and a crenellated parapet, pale merlons with the parapet dropping to a low sill of the same stone between them, along the outer edge, and only the little caphouse shown with its own roof off`
-    : up ? `the ${(floor.storey ?? floor.name ?? "upper floor").toLowerCase()} of a ${place.kind}, seen from above with the roof taken off`
-    : rock ? `a ${place.kind}: the crypt itself, underground, cut into solid rock and seen from above with the rock and earth above it taken off`
-    : under ? `the cellar of a ${place.kind}, seen from above with the floor above taken off` : ruin ? `the ruin of a ${place.kind}, seen from above` : `a ${place.kind}`;
+    : roofTop ? `the open flat roof of ${aKind(place)}, seen from above: stone flags walled all round by a crenellated stone parapet, chest high, its merlons and gaps along every edge`
+    : up && place.keep && floor.rooms.some(r => r.purpose === "thwalk") ? `the roofs and the wall walk of ${aKind(place)}, the very top of the tower in the open air, seen from straight above: its roofs whole, a stone-flagged walk round them and a crenellated parapet, pale merlons with the parapet dropping to a low sill of the same stone between them, along the outer edge, and only the little caphouse shown with its own roof off`
+    : up ? `the ${(floor.storey ?? floor.name ?? "upper floor").toLowerCase()} of ${aKind(place)}, seen from above with the roof taken off`
+    : rock ? `${aKind(place)}: the crypt itself, underground, cut into solid rock and seen from above with the rock and earth above it taken off`
+    : under ? `the cellar of ${aKind(place)}, seen from above with the floor above taken off` : ruin ? `the ruin of ${aKind(place)}, seen from above` : `${aKind(place)}`;
   /* 0.14.0: what the roofs are covered with, said once when they are all alike (a keep's labels say it themselves) */
   const coverSaid = c => `${COVER_SHORT[c]}${agedRoofs(place) ? `, ${COVER_OLD[c]}` : ""}`;
   const covers = [...new Set((floor.roofs ?? []).filter(r => !r.flat).map(coveringOf))], mixedRoofs = !place.keep && covers.length > 1, sameRoofs = place.keep && covers[0] !== "shingles" ? "" : covers.length === 1 ? `, ${(floor.roofs ?? []).filter(r => !r.flat).length > 1 ? "each " : ""}${coverSaid(covers[0])}` : place.keep ? "" : null;
@@ -846,7 +848,7 @@ export function fixPrompt(place, floor = place.floors[0], { spots = [], missing 
   const floorOf = s => { const r = floor.rooms.find(x => x.id === s.zone); return r ? (FLOOR_WORDS[r.floor] ?? r.floor) : s.ground ?? groundAt(place, floor); };
   const words = spots;
   return [
-    `This is a painted top-down battle map of a ${place.kind}. Edit it: change only the spots named below and leave everything else exactly as it is, the same picture, style, light and colours.`,
+    `This is a painted top-down battle map of ${aKind(place)}. Edit it: change only the spots named below and leave everything else exactly as it is, the same picture, style, light and colours.`,
     ...(words.length ? ["Something was painted at each of these spots that does not belong there. Remove it and paint the plain floor there, matching the floor around it:",
       ...words.map(s => `- ${s.words} (plain ${floorOf(s)})`)] : []),
     /* 0.2.0: pieces the look found missing from their own places (painted elsewhere, or not at all) */

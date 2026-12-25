@@ -4,8 +4,9 @@ import { ID } from "./ids.mjs";
 import { BUILDINGS as KINDS, SIZES, MEANS, CONDITIONS, HOMES, normalBrief, placeFromBrief } from "./brief.mjs";
 import { ENTRANCES } from "./crypt.mjs";
 import { STANDS } from "./stand.mjs";
-import { COUNTRIES, SETTLEMENTS, HOUSEHOLDS, GROWS, farmBuildingsOf, fitsOf, householdOf, noticesOf, prisonOf } from "./surroundings.mjs";
+import { COUNTRIES, SETTLEMENTS, HOUSEHOLDS, GROWS, fitsOf, householdOf, noticesOf, prisonOf } from "./surroundings.mjs";
 import { floorsWords, unusualFloors } from "./ranges.mjs";
+import { farmParts } from "./farm.mjs";
 import { GATES, TEXT_MAX, describe } from "./describe.mjs";
 import { paintCount } from "./frame.mjs";
 import { estimate, draftWords, draftSeenNow } from "./store.mjs";
@@ -71,7 +72,7 @@ export function formFor(w, { size: paint = "1K", price = 0, draft = {}, sheet = 
     values.household = Object.hasOwn(HOUSEHOLDS, w.household) ? w.household : "small";
     /* 0.21.0: what a farm grows or keeps sets its buildings, and the line under it says which */
     values.grows = Object.hasOwn(GROWS, w.grows) ? w.grows : "mixed";
-    if (kind === "farm") hints.grows = farmWords(farmBuildingsOf(values));
+    if (kind === "farm") hints.grows = farmWords(farmParts(values).filter(p => p.out));
     options.upper = UPPERS.map((l, n) => [String(n), l, false]).filter(([n]) => F.upper.includes(+n));
     if (home) options.upper.unshift(["", `By the household (${floorsWords(normalBrief({ ...values, upper: "" }))})`, false]);
     values.upper = byHouse ? "" : F.upper.includes(up) ? up : up > F.upper.at(-1) ? F.upper.at(-1) : F.upper[0];
@@ -107,9 +108,9 @@ export function formFor(w, { size: paint = "1K", price = 0, draft = {}, sheet = 
   return { show, locked, options, values, hints, offers, plain, labels, blocks, dot: values.painter === "draft" ? { ready, words: `PC painter ${draftWords(draft).replace(/ \(.*\)$/, "")}` } : null, bright: values.painter === "paid" };
 }
 
-/** A farm's table row in words, under the choice of what it grows: "With a threshing barn and a cow house." */
+/** The buildings a farm gets (farm.mjs `farmParts`, the house left out) in words, under the choice of what it grows: "With a threshing barn and a cow house." */
 export function farmWords(row) {
-  const names = [...new Set((row ?? []).map(b => b.is))].map(is => { const n = row.filter(b => b.is === is).length; return n > 1 ? `two ${is}s` : `a ${is}${row.find(b => b.is === is).leanTo ? ", a lean-to for the cows on its end" : ""}`; });
+  const names = [...new Set((row ?? []).map(b => b.is))].map(is => { const n = row.filter(b => b.is === is).length; return n > 1 ? `two ${is}s` : `a ${is}${row.find(b => b.is === is).leanTo ? `, a lean-to for the ${row.find(b => b.is === is).leanTo === "ox house" ? "plough oxen" : "beasts"} on its end` : ""}`; });
   return names.length ? `With ${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]}.` : "";
 }
 

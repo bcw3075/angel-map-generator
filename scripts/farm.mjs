@@ -23,7 +23,7 @@ export function farmParts({ size = "medium", grows = "mixed" } = {}) {
   const out = [{ id: "house", kind: "house", size, ...(size === "large" ? { sizeBy: { humble: "medium", comfortable: "medium" } } : {}) }], n = {};
   const table = (FARM_BUILDINGS[grows] ?? FARM_BUILDINGS.mixed)[size];
   for (const b of table) { const type = BUILDS[b.is], k = (n[type] = (n[type] ?? 0) + 1);
-    out.push({ id: `${IDS[type]}${k > 1 ? k : ""}`, out: type, size: b.small ? "small" : size, is: b.is, ...(b.leanTo ? { leanTo: true } : {}) }); }
+    out.push({ id: `${IDS[type]}${k > 1 ? k : ""}`, out: type, size: b.small ? "small" : size, is: b.is, ...(b.leanTo ? { leanTo: b.leanTo } : {}), ...(grows === "mixed" && b.is === "cow house" && size === "medium" ? { team: true } : {}) }); }
   if (grows === "mixed" && size === "large") out.push({ id: "granary", out: "granary", size, is: "granary", extra: true });
   if (size !== "small" && !n.cartshed) out.push({ id: "shed", out: "shed", size, is: "tool shed", extra: true });
   return out;
@@ -91,13 +91,13 @@ export function farmShell(part, means, { lie = "h", yard = "s", back = lie === "
     if (s > 6) for (const [i, t] of [cut[0], cut.at(-2)].entries()) { const [x, y] = xy(t + 0.45, 2.45), a = cut[1] - cut[0] - 0.9, b = s - 4.9; pieces.push({ id: `barn-mow-${i + 1}`, kind: "hay", label: "sheaves of corn stacked high between the posts", x: r3(x), y: r3(y), ...(lie === "h" ? { w: a, h: b } : { w: b, h: a }), z: 8, color: "#c8a85a", keep: true }); }
     pieces.push({ id: "barn-floor", kind: "boards", label: "a threshing floor of worn boards from door to door, dusted with chaff", ...(lie === "h" ? { x: m + mid + 0.05, y: m + 0.1, w: 1.9, h: s - 0.2 } : { x: m + 0.1, y: m + mid + 0.05, w: s - 0.2, h: 1.9 }), z: 0.04, color: "#a98a5c", keep: true });
     if (part.leanTo) {
-      /* a small mixed farm's few cows: a lean-to against the barn's gable, with its own door to the yard and one through to the hay */
-      const west = back === "w", C = { id: "leanto", purpose: "cowhouse", zone: "public", label: "the lean-to cow house", x: west ? m : m + w, y: m, w: 4, h, floor: "earth" };
+      /* a small mixed farm's pair of plough oxen and few cows, a small grain farm's oxen (the Opus review: ploughs, and nothing to pull them): a lean-to against the barn's gable, with its own door to the yard and one through to the hay */
+      const west = back === "w", C = { id: "leanto", purpose: "cowhouse", zone: "public", label: `the lean-to ${part.leanTo}`, x: west ? m : m + w, y: m, w: 4, h, floor: "earth" };
       if (west) { for (const o of [...openings]) { o.a = [o.a[0] + 4, o.a[1]]; o.b = [o.b[0] + 4, o.b[1]]; } for (const p of pieces) p.x = r3(p.x + 4); r.x += 4; }
       w0 = w + 4; rooms.push(C); walls.splice(0, walls.length, ...around({ x: m, y: m, w: w0, h }), { a: [west ? m + 4 : m + w, m], b: [west ? m + 4 : m + w, m + h], kind: "inner" });
-      const n = 4 - (humble ? 1 : 0), side = west ? "w" : "e", aisle = west ? C.x + 2 : C.x + 1; pieces.push(...stalls(C, side, 0.15, n, "cow", "stall"), drain(C, side, 0.15, n, "cow-drain"));
-      openings.push({ kind: "door", ...unit("h", yard === "s" ? m + h : m, aisle), front: true, label: "the door of the lean-to cow house" }, { kind: "door", ...unit("v", west ? m + 4 : m + w, m + h - 2), label: "the door between the barn and the cow house" });
-      ranges = [{ id: "main", x: r.x, y: m, w, h, ridge: "x", form: "gable", label: "the roof of the threshing barn" }, { id: "leanto", x: C.x, y: m, w: 4, h, high: west ? "e" : "w", form: "leanto", label: "the lean-to roof of the cow house" }];
+      const n = 4 - (humble ? 1 : 0), side = west ? "w" : "e", aisle = west ? C.x + 2 : C.x + 1; pieces.push(...stalls(C, side, 0.15, n, i => (part.leanTo === "ox house" || i < 2 ? "ox" : "cow"), "stall"), drain(C, side, 0.15, n, "cow-drain"));
+      openings.push({ kind: "door", ...unit("h", yard === "s" ? m + h : m, aisle), front: true, label: `the door of the lean-to ${part.leanTo}` }, { kind: "door", ...unit("v", west ? m + 4 : m + w, m + h - 2), label: `the door between the barn and the ${part.leanTo}` });
+      ranges = [{ id: "main", x: r.x, y: m, w, h, ridge: "x", form: "gable", label: "the roof of the threshing barn" }, { id: "leanto", x: C.x, y: m, w: 4, h, high: west ? "e" : "w", form: "leanto", label: `the lean-to roof of the ${part.leanTo}` }];
     }
   } else if (type === "cowhouse") {
     /* one row of stalls along the back, or a row down each long side where it is wide enough, a drain behind them and a way down the middle */
@@ -105,7 +105,7 @@ export function farmShell(part, means, { lie = "h", yard = "s", back = lie === "
     for (const [i, side] of (both ? [back, opp] : [back]).entries()) {
       /* (lying along the yard, its door is in the long side: no stall stands there) */
       const k = both && lie === "h" && side === yard ? n - 2 : n, f0 = lie === "h" && side === yard ? l - 0.15 - k * STALL.along : from;
-      pieces.push(...stalls(r, side, f0, k, "cow", `stall-${"ab"[i]}`), drain(r, side, f0, k, `cow-drain-${i + 1}`)); }
+      pieces.push(...stalls(r, side, f0, k, j => (part.team && !i && j < 2 ? "ox" : "cow"), `stall-${"ab"[i]}`), drain(r, side, f0, k, `cow-drain-${i + 1}`)); }
     if (lie === "h") { door(yard, 1); if (both) door("e", 2, { front: false, label: "the far door of the cow house" }); }
     else { const t = both ? 2 : back === "e" ? 0 : s - 1; door(yard, t); if (both) door(FACING[yard], t + 1, { front: false, label: "the far door of the cow house" }); }
     if (!both) for (let i = 1; i <= (humble ? 1 : 2); i++) window(opp, Math.round(i * l / (humble ? 2 : 3)));
@@ -122,6 +122,9 @@ export function farmShell(part, means, { lie = "h", yard = "s", back = lie === "
     for (const side of ["n", "s", "w", "e"].filter(q => q !== back)) open(side);
     const cut = [0, ...lines(BAYS[l]), l], far = back === "n" || back === "w" ? s : 0;
     for (const [i, t] of cut.entries()) pieces.push(post(`haybarn-post-${i + 1}`, ...xy(t, far), "a timber post of the hay barn's open side", true));
+    /* the hay fills its bays from the boarded side, one nearly to the front, one part used, the middle bay left for the wagon (the Opus review: two thirds of the floor stood bare) */
+    const from = back === "n" || back === "w", mow = (i, t, along, deep) => { const [x, y] = xy(t, from ? 0.12 : s - 0.12 - deep); pieces.push({ id: `haybarn-mow-${i}`, kind: "hay", label: i === 1 ? "sheaves of hay stacked high under the roof" : "sheaves of hay stacked under the roof, half of them used", x: r3(x), y: r3(y), ...(lie === "h" ? { w: along, h: deep } : { w: deep, h: along }), z: i === 1 ? 8 : 5, color: "#c8a85a", keep: true, spill: lie === "h" ? (t < l / 2 ? "e" : "w") : t < l / 2 ? "s" : "n" }); };
+    const used = /2$/.test(part.id ?? ""), a = BAYS[l][0] - 0.3; mow(1, used ? l - 0.15 - a : 0.15, a, r3(s - (used ? 1.7 : 1.3))); mow(2, used ? 0.15 : l - 0.15 - a, a, r3(s * (used ? 0.55 : 0.7)));
   } else if (type === "cartshed") {
     open(yard); const cut = lines(BAYS[l]), d = yard === "s" || yard === "e" ? s : 0, Y = yard === "s" ? m + 0.25 : m + s - 2.85;
     for (const [i, t] of cut.entries()) pieces.push(post(`cartshed-post-${i + 1}`, ...xy(t, d), "a timber post between the cart shed's bays", true));
@@ -164,11 +167,11 @@ export function farmPlan(parts, house, { rand, size, gap, edge, flip }) {
   for (const p of parts.filter(p => p.out)) (p.out === "farmstable" || p.out === "cartshed" ? near.push([p.id]) : p.out === "granary" || p.out === "shed" || p.id === "haybarn2" ? loose.push(p) : far.push([p.id]));
   const D = YARD_DEEP[size], wide = c => Math.max(...c.map(id => box[id].w)), deep = c => c.reduce((a, id) => a + box[id].h, 0) + (c.length - 1) * gap, across = R => R.reduce((a, c) => a + wide(c), 0) + (R.length - 1) * gap, H = R => Math.max(...R.map(deep));
   let best = null;
-  /* (a stacked building stands behind the one nearer the yard; nothing stands behind the barn, the house or the cart shed) */
+  /* (a stacked building stands behind the one nearer the yard; nothing stands before the hay barn's open side, nor behind the barn, the house or the cart shed) */
   const go = (i, F, N) => {
     if (i === loose.length) { const cols = Math.max(across(F), across(N)) + 2 * edge, rows = edge + RICKS + H(F) + D + H(N) + edge, cost = cols * rows + 6 * Math.abs(cols - rows) + Math.max(0, cols - 46) * 40; if (!best || cost < best.cost - 1e-6) best = { cost, F, N }; return; }
     const id = loose[i].id; go(i + 1, [...F, [id]], N); if (loose[i].out !== "haybarn") go(i + 1, F, [...N, [id]]);
-    F.forEach((c, j) => { if (c[0] !== "barn" && c.length < 2) go(i + 1, F.map((q, k) => (k === j ? [id, ...q] : q)), N); });
+    F.forEach((c, j) => { if (c[0] !== "barn" && !/^haybarn/.test(c[0]) && c.length < 2) go(i + 1, F.map((q, k) => (k === j ? [id, ...q] : q)), N); });
     N.forEach((c, j) => { if (/^stable/.test(c[0]) && c.length < 2 && box[c[0]].h + gap <= 10) /* (a tool shed past a long stable stood fifteen squares from its yard) */ go(i + 1, F, N.map((q, k) => (k === j ? [...q, id] : q))); }); };
   go(0, far, near);
   const { F, N } = best, W = Math.max(across(F), across(N)), cols = W + 2 * edge, yt = edge + RICKS + H(F), yb = yt + D, bottom = yb + H(N), at = {};
@@ -218,6 +221,8 @@ export function farmYard(place, g, { put, grid, worn, cols, rows }, doors) {
   /* Fable review 2 ("almost no livestock"): pigs by the muck, three squares or more from the hay (review 6), and hens by the house */
   if (grows !== "hay") { const sty = { id: "yard-sty", kind: "sty", label: worn("a pigsty, two pigs rooting in the mud behind a low rail fence", "an empty pigsty, its rails fallen, weeds in the dried mud"), w: 2.4, h: 2, z: 3, color: "#7a5a3a" }, m = get("yard-muck") ?? beasts, dry = d => q => g.pieces.filter(p => p.kind === "haystack").every(p => far(q, p) >= d), sweet = q => far(q, house) >= 3;
     const near = d => scan(2.4, 2, ...mid(m), all(well, dry(d), sweet, q => q.d < 16)); add(sty, near(3)) || add(sty, near(2)); }
+  /* a farm of cattle and sheep pens its sheep by the beasts' own buildings (the Opus review: no sign of a sheep) */
+  if (grows === "stock") { const [w, h] = size === "small" ? [2.6, 2] : [3.4, 2.6]; add({ id: "yard-fold", kind: "sty", label: worn("a sheepfold of woven hurdles, sheep standing in the straw", "an empty sheepfold, its hurdles fallen, weeds in the straw"), w, h, z: 3, color: "#8a6e48" }, scan(w, h, sx, sy, all(well, off("yard-muck", 1), q => far(q, house) >= 3 && q.d < 18))); }
   add({ id: "yard-coop", kind: "coop", label: worn("a hen coop on short legs, hens scratching round it", "an empty, rotted hen coop, its roof caved in"), w: 1.2, h: 1, z: 4, color: "#7a5636" }, scan(1.2, 1, bx, by - 1.5, q => far(q, house) < 7));
   /* the kitchen garden by the house, a square and a half clear of the beasts and the muck (Fable review 6), beside the yard before in it */
   const veg = (w, h, words, old) => ({ id: "yard-veg", kind: "garden", label: worn(words, old), w, h, z: 0.3, color: "#4f6a34" }), clear = all(off("yard-sty", 1.5), off("yard-muck", 1.5), q => far(q, house) < 7), beside = (w, h) => scan(w, h, bx, by, clear), off0 = (w, h) => beside(w, h).filter(q => !overlap(q, Y, 0));

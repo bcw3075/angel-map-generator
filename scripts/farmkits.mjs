@@ -46,16 +46,11 @@ export const FARM_KITS = {
     storage: [{ id: "stable-hay", kind: "hay", label: "a heap of hay for the horses", at: "corner", w: 1.1, h: 1, z: 4, color: HAY, optional: true }],
     fill: [bucket("a water bucket"), { kind: "chest", label: "a chest of horse blankets", w: 1, h: 0.6, z: 2, color: "#5e3e22", at: "wall", once: true }]
   },
-  haybarn: {
-    anchor: [{ id: "haybarn-1", kind: "hay", label: "sheaves of hay stacked high under the roof", at: "wall", w: 3.4, h: 2.4, z: 8, color: HAY, want: { corner: true } }],
-    groups: [
-      { id: "haybarn-2", kind: "hay", label: "sheaves of hay stacked high under the roof", at: "wall", w: 2.4, h: 1.8, z: 7, color: HAY, want: { far: ["haybarn-1", 1.2], corner: true }, optional: true },
-      { id: "haybarn-3", kind: "bales", label: "loose sheaves of hay thrown down from the stack", at: "free", w: 1.6, h: 1.1, z: 3, color: HAY, want: { near: ["haybarn-2", 0.8] }, optional: true },
-      { id: "haybarn-4", kind: "hay", label: "sheaves of hay stacked in steps", at: "free", w: 2.4, h: 1.8, z: 6, color: HAY, optional: true },
-      { id: "haybarn-5", kind: "hay", label: "sheaves of hay stacked under the roof", at: "wall", w: 2, h: 1.6, z: 7, color: HAY, optional: true }
-    ],
+  haybarn: {   /* (its two mows are set by the shell, farm.mjs) */
+    anchor: [],
+    groups: [{ id: "haybarn-3", kind: "bales", label: "loose sheaves of hay thrown down from the stack", at: "free", w: 1.6, h: 1.1, z: 3, color: HAY, optional: true }],
     storage: [{ id: "haybarn-ladder", kind: "rack", label: "a rack of hay forks, rakes and a hay knife", at: "wall", w: 1.4, h: 0.4, z: 5, color: DARK, optional: true }],
-    fill: [{ kind: "bales", label: "a few hay sheaves", w: 1.2, h: 0.8, z: 3, color: HAY }]
+    fill: [{ kind: "bales", label: "a few hay sheaves", w: 1.2, h: 0.8, z: 3, color: HAY, once: true }]
   },
   /* the hay over a stable (0.8.0) */
   loft: {

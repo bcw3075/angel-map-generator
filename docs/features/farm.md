@@ -12,7 +12,10 @@ A farm built for what it grows or keeps: its barns, beast houses and stores, set
 - Two buildings no table asks for (`extra`, left out of the critic's C50): a tool shed on medium and large farms without a cart shed, a granary on a large mixed farm. A hay or stock farm has no granary: it threshes nothing. (Angel)
 - **A threshing barn** has its cart doors facing each other in the long sides over a boarded floor, sheaves in the bays beside it and no stalls. Over six wide it has a row of posts each side. From seven deep up, corn in the straw stands stacked high between the posts on each side of the floor, so no spot sees the whole barn (the fight guard). No windows: the cart doors light the work. (the study; Angel)
 - **What is measured and what is not**: only the threshing barn (five bays of 2 to 3.5 squares) comes from measured buildings. The cow house rests on a longhouse's byre end, the stall (`STALL`, 1.25 by 1.85) on a handbook of about 1900, the hay barn and the cart shed on nothing measured. (Angel)
-- A small mixed farm keeps its few cows in a lean-to on the barn's gable, one frame with it. A humble farm keeps oxen for its plough beside its horse. (Angel)
+- **Who ploughs has something to pull** (the Opus review of 0.21.0). A small mixed farm keeps a pair of oxen and a cow or two in a lean-to on the barn's gable, one frame with it; a small corn farm its oxen; a medium mixed farm two oxen in the cow house; a bigger corn farm has a stable. A humble farm keeps oxen beside its horse. (Angel, Rhea may overrule)
+- Cattle **and sheep** have a sheepfold of hurdles by the beasts' buildings. (Angel, Rhea may overrule)
+- A hay barn's hay is laid by its shell: one bay nearly full, one part used, the middle bay free for the wagon. Its hay stays in tied sheaves, though real hay was loose: the sheaf is the drawing the free painter paints right. (Angel)
+- A farm left for years: hay and straw are grey heaps, the corn is mould, the plough is split, and grass comes up through the yard.
 - The house looks to the lane, its back door to the yard. The cart shed stands on the lane and opens to it, not to the yard. Every other building is within ten squares of the yard. (Angel)
 - An inn's stable and a manor's coach house take the same stalls in one row (`stallRow`): four to nine horses at an inn, three to seven at a manor, by size and means. (Angel; the plan, RP-8)
 - The plough is drawn with handles, mouldboard, share, beam and wheel and stands put away in the barn or the cart shed: Rhea, 2026-12-24, on the old one: "that's a really bad picture of a plough".
@@ -27,6 +30,7 @@ A farm built for what it grows or keeps: its barns, beast houses and stores, set
 - (fa-1) {unit} A threshing barn's cart doors face each other across a boarded floor with a clear way through, sheaves in its bays and no stalls; a cow house and a stable have stalls in rows; a hay barn is open to the yard, a cart shed to the lane.
 - (fa-2) {unit} Every framed picture of a farm (4 `grows`, small and large, humble and grand) has a prompt the bridge takes, calls its yard the farmyard, and says an open side once with its posts.
 - (fa-3) {unit} No room of a lived-in farm is empty: a stable's hayloft has its hay.
+- (fa-6) {unit} A farm that ploughs has an ox or a horse; cattle and sheep have a sheepfold; a hay barn is a third to two thirds hay, with some on its floor; an abandoned farm's hay is all rotted.
 - (fa-4) {live} {player} As Test Player on a large mixed farm: in by one pair of the barn's cart doors and out by the other; in at the hay barn's open side; up the stable's stair to the hayloft and down.
 - (fa-5) {live} Built by the button for each of the four choices: the buildings are the ones the window named.
 

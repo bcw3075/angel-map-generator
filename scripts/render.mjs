@@ -258,7 +258,7 @@ function drawGoods(p, g, W, H, n, r, { dark: unlit = false } = {}) {
     if (/lidded|lid split/.test(lab)) { rect(b * 0.5, b * 0.5, W - b, H - b, col); for (let i = 1; i < 4; i++) long ? line(0, (H * i) / 4, W, (H * i) / 4, shade(col, 0.6), 2) : line((W * i) / 4, 0, (W * i) / 4, H, shade(col, 0.6), 2);
       if (/split/.test(lab)) line(W * 0.1, H * 0.2, W * 0.9, H * 0.7, "#1a1208", n * 0.03); else rect(W / 2 - n * 0.12, H / 2 - n * 0.04, n * 0.24, n * 0.08, "#3a2a18"); return true; }
     if (/empty/.test(lab)) { rect(b, b, W - 2 * b, H - 2 * b, "#2e2216"); for (let i = 0; i < 12; i++) disc(b + r() * (W - 2 * b), b + r() * (H - 2 * b), n * 0.015, "#0e0a06"); return true; }
-    const grain = /charcoal/.test(lab) ? ["#1e1e1e", "#3a3a3a"] : /meal|flour/.test(lab) ? ["#e6dcc4", "#cfc2a4"] : /wheat|barley/.test(lab) ? ["#d8b85a", "#b8983a"] : ["#cdb57a", "#a8904a"];
+    const grain = /mould/.test(lab) ? ["#625b42", "#878c68"] : /charcoal/.test(lab) ? ["#1e1e1e", "#3a3a3a"] : /meal|flour/.test(lab) ? ["#e6dcc4", "#cfc2a4"] : /wheat|barley/.test(lab) ? ["#d8b85a", "#b8983a"] : ["#cdb57a", "#a8904a"];
     rect(b, b, W - 2 * b, H - 2 * b, grain[0]); for (let i = 0; i < 60; i++) disc(b + r() * (W - 2 * b), b + r() * (H - 2 * b), n * (/charcoal/.test(lab) ? 0.06 : 0.02), grain[1]);
     disc(W * 0.7, H * 0.45, n * 0.1, "#8a6a44"); line(W * 0.7, H * 0.45, W * 0.7 + n * 0.25, H * 0.45 + n * 0.12, "#8a6a44", n * 0.05);   /* the scoop */
     old(); return true;
@@ -1042,6 +1042,9 @@ function pathSheet(place, paths, tone, doc, past = false) {
   const disc = (x, y, q, a, f) => { g.globalAlpha = a; g.fillStyle = f; g.beginPath(); g.arc(x * n, y * n, q * n, 0, 7); g.fill(); };
   for (const [q, a] of [[0.42, 0.22], [0.36, 0.45], [0.29, 1]]) for (const [x, y] of spots) disc(x + (r() - 0.5) * 0.1, y + (r() - 0.5) * 0.1, q * (0.88 + 0.24 * r()), a, col);
   for (const [x, y] of spots) for (let i = 0; i < 5; i++) disc(x + (r() - 0.5) * 0.6, y + (r() - 0.5) * 0.6, 0.015 + 0.035 * r(), 0.6, shade(col, 0.72 + 0.5 * r()));
+  /* (0.21.0: nobody has crossed a left farm's yard for years: grass and weeds come up through it in patches, thinnest where the ways ran) */
+  if (past && place.lived === false) { const q = spots.filter(() => r() < 0.09), hue = ["#6f8a44", "#7f9a50", "#5e7a3a", "#8d9a58"];
+    for (const [x, y] of q) { const k = 0.3 + 0.7 * r(); for (let i = 0; i < 14; i++) { const a = r() * 6.283, d = k * Math.sqrt(r()); disc(x + Math.cos(a) * d, y + Math.sin(a) * d, 0.06 + 0.13 * r(), 0.35, hue[Math.floor(r() * 4)]); } g.globalAlpha = 0.85; g.lineWidth = n * 0.03; for (let i = 0; i < 9; i++) { const a = r() * 6.283, d = k * Math.sqrt(r()), X = x + Math.cos(a) * d, Y = y + Math.sin(a) * d; g.strokeStyle = hue[Math.floor(r() * 4)]; for (let j = 0; j < 4; j++) { const b = r() * 6.283; g.beginPath(); g.moveTo(X * n, Y * n); g.lineTo((X + Math.cos(b) * 0.14) * n, (Y + Math.sin(b) * 0.14) * n); g.stroke(); } } } }
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return mat("#ffffff", { map: t, transparent: true });
 }
 /** Draws a keep's stone: `block` a box of solid masonry (squares), its top the cut stone laid true to the map so neighbours join. */
@@ -1282,7 +1285,7 @@ function namedBody(p, own, top, scene, doc, base, hgt) {
     part(U0, U1, V0, V1, base, base + y - 0.25, mat(shade(tint, 0.4)));
     for (let s = 0; s < slopes; s++) for (let i = 0; i < k; i++) part(U0 + (U1 - U0) * i / k + 0.03, U0 + (U1 - U0) * (i + 1) / k - 0.03, V0 + step * s, V0 + step * (s + 1), base + y - 0.25, base + y, mat(shade(tint, (s ? 0.75 : 1.35) * (i % 2 ? 0.92 : 1.06))), { cast: false });
     if (slopes > 1) part(U0, U1, V0 + step - 0.14, V0 + step + 0.14, base + y, base + y + 0.12, mat(shade(tint, 1.9))); };
-  if (["kennel", "sty", "hensrun"].includes(own.key)) { const wood = mat(shade(own.key === "kennel" ? "#8a6238" : "#a07a4c", 1.05)), dim = mat("#4a3119"), t = 0.22, y = base + Math.min(3, p.z);
+  if (["kennel", "sty", "hensrun", "fold"].includes(own.key)) { const wood = mat(shade(own.key === "kennel" ? "#8a6238" : "#a07a4c", 1.05)), dim = mat("#4a3119"), t = 0.22, y = base + Math.min(3, p.z);
     const run = (u0, u1, v0, v1) => { const along = u1 - u0 > v1 - v0, len = along ? u1 - u0 : v1 - v0, k = Math.max(1, Math.round(len / 2.6)); for (let i = 0; i <= k; i++) { const q = (len * i) / k, u = along ? Math.min(u1 - 0.4, u0 + q) : u0, v = along ? v0 : Math.min(v1 - 0.4, v0 + q); part(u, u + 0.42, v, v + 0.42, base, y + 0.25, dim); }
       if (!old || along) part(along ? u0 : u0 + 0.1, along ? u1 : u0 + 0.1 + t, along ? v0 + 0.1 : v0, along ? v0 + 0.1 + t : v1, y - 0.3, y, wood); };
     run(0, L, 0, 0.42); run(0, L, A - 0.42, A); run(0, 0.42, 0, A); run(L - 0.42, L, 0, A);

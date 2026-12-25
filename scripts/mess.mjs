@@ -49,6 +49,8 @@ export const ROOM_CLUTTER = {
   tomb: [["withered flowers laid on the flags", 0.6, 0.5, /flowers/, "sarcophagus altar"]],
   cell: [STRAW], winch: [["greasy rags on the floor", 0.55, 0.45, /rags/, "winch"]], top: [["a few arrows loose on the floor", 0.9, 0.5, /loose on the floor/]], gate: [STRAW]
 };
+/** What grain or meal is spilt from (a sack of charcoal spills none: the Opus review of 0.21.0). */
+const CORN = /grain|flour|meal|oat|barley|wheat|corn|malt|seed|bran|beans|peas/;
 /** How many of a hundred rooms are found tidy, by the owner's means. */
 const TIDY = { humble: 10, comfortable: 25, grand: 55 };
 
@@ -56,7 +58,7 @@ function rolls(text) { let h = 2166136261; for (const c of text) h = Math.imul(h
 
 /** The fan of hay before the open side of `s` (its `face`), or null where nothing can lie. */
 function fanOf(s, r, stand, ways, roll) {
-  const face = s.face ?? "s", ns = face === "n" || face === "s", L = ns ? s.w : s.h, len = L * (0.45 + 0.5 * roll()), off = (L - len) * roll();
+  const face = s.spill ?? s.face ?? "s", ns = face === "n" || face === "s", L = ns ? s.w : s.h, len = L * (0.45 + 0.5 * roll()), off = (L - len) * roll();
   for (const deep of [0.45 + 0.85 * roll(), 0.4]) {
     const q = ns ? { x: s.x + off, y: face === "s" ? s.y + s.h : s.y - deep, w: len, h: deep } : { x: face === "e" ? s.x + s.w : s.x - deep, y: s.y + off, w: deep, h: len };
     if (q.x < r.x || q.y < r.y || q.x + q.w > r.x + r.w || q.y + q.h > r.y + r.h || ways.some(w => hits(q, w)) || stand.some(p => p !== s && hits(q, p))) continue;
@@ -77,7 +79,7 @@ function roomMess(f, r, place, roll) {
   const many = Math.max(1, Math.min(3, Math.round((r.w * r.h) / 24))), inside = q => q.x >= r.x + 0.1 && q.y >= r.y + 0.1 && q.x + q.w <= r.x + r.w - 0.1 && q.y + q.h <= r.y + r.h - 0.1;
   const left = list.filter(c => !c[3].test(had)).map(c => [roll(), c]).sort((a, b) => a[0] - b[0]).map(q => q[1]);
   for (const [label, along, deep, , by] of left) { if (out.length >= many) break; const at = [];
-    if (by) for (const p of here.filter(q => by.split(" ").includes(q.kind))) for (const [w, h] of [[along, deep], [deep, along]]) {
+    if (by) for (const p of here.filter(q => by.split(" ").includes(q.kind) && (!/\b(?:grain|meal)\b/.test(label) || /spent/.test(label) || CORN.test(q.label ?? "") || q.kind === "millstones"))) for (const [w, h] of [[along, deep], [deep, along]]) {
       for (let x = p.x - w; x <= p.x + p.w; x += 0.25) at.push({ x, y: p.y + p.h + 0.1, w, h, face: "n" }, { x, y: p.y - h - 0.1, w, h, face: "s" });
       for (let y = p.y; y <= p.y + p.h - h * 0.5; y += 0.25) at.push({ x: p.x + p.w + 0.1, y, w, h, face: "w" }, { x: p.x - w - 0.1, y, w, h, face: "e" }); }
     else { for (let t = 0.15; t + along <= r.w - 0.15; t += 0.25) at.push({ x: r.x + t, y: r.y + 0.12, w: along, h: deep, face: "s" }, { x: r.x + t, y: r.y + r.h - deep - 0.12, w: along, h: deep, face: "n" });
@@ -97,7 +99,8 @@ export function messUp(place) {
   const towers = place.castle?.towers ?? [], copies = towers.filter(t => t.master !== t.id && towers.some(M => M.id === t.master)), copied = r => copies.some(t => t.id === r.bld);
   for (const f of place.floors) for (const r of f.rooms) {
     if (r.solid || copied(r) || MESSY.test(r.kit ?? "") || MESSY.test(r.purpose ?? "") || f.pieces.some(p => p.kind === "stall" && inRoom(p, r))) continue;
-    lay(f, r, roomMess(f, r, place, rolls(`${place.brief?.kind}|${place.brief?.size}|${place.brief?.seed}|${f.id}|${r.id}|room`))); }
+    /* (a set's painting is shared by every castle of the same means and condition, so its mess hangs on neither the castle's size nor its layout number) */
+    const M = towers.find(t => t.id === r.bld && t.set); lay(f, r, roomMess(f, r, place, rolls(M ? `${M.set}|${f.id}|${r.purpose}|room` : `${place.brief?.kind}|${place.brief?.size}|${place.brief?.seed}|${f.id}|${r.id}|room`))); }
   for (const f of place.floors) for (const r of f.rooms.filter(q => MESSY.test(q.kit ?? "") || MESSY.test(q.purpose ?? "") || f.pieces.some(p => p.kind === "stall" && inRoom(p, q)))) {
     const roll = rolls(`${place.brief?.kind}|${place.brief?.size}|${place.brief?.seed}|${f.id}|${r.id}`), here = f.pieces.filter(p => inRoom(p, r)), stand = f.pieces.filter(p => !p.on && !kindOf(p).hung && p.kind !== "drain" && p.kind !== "boards" && hits(p, r)), cows = /cowhouse|haybarn/.test(`${r.kit} ${r.purpose}`);   /* (hay falls over a drain and a threshing floor) */
     /* the doorway's own squares and the one before it, on both sides */
@@ -111,6 +114,8 @@ export function messUp(place) {
     for (const [label, along, deep] of left) { if (n >= many) break; const at = [];
       for (let t = 0.15; t + along <= r.w - 0.15; t += 0.25) at.push({ x: r.x + t, y: r.y + 0.12, w: along, h: deep, face: "s" }, { x: r.x + t, y: r.y + r.h - deep - 0.12, w: along, h: deep, face: "n" });
       for (let t = 0.15; t + along <= r.h - 0.15; t += 0.25) at.push({ x: r.x + 0.12, y: r.y + t, w: deep, h: along, face: "e" }, { x: r.x + r.w - deep - 0.12, y: r.y + t, w: deep, h: along, face: "w" });
+      /* (a small hay barn is open on three sides: what isn't leant lies beside a stack) */
+      if (!/leant/.test(label)) for (const p of here.filter(q => q.kind === "hay" && /haybarn/.test(r.purpose))) for (const [w, h] of [[along, deep], [deep, along]]) for (let t = 0; t <= 1; t += 0.25) for (const q of [{ x: p.x + t * (p.w - w), y: p.y + p.h + 0.1, face: "n" }, { x: p.x + t * (p.w - w), y: p.y - h - 0.1, face: "s" }, { x: p.x + p.w + 0.1, y: p.y + t * (p.h - h), face: "w" }, { x: p.x - w - 0.1, y: p.y + t * (p.h - h), face: "e" }]) if (q.x >= r.x + 0.1 && q.y >= r.y + 0.1 && q.x + w <= r.x + r.w - 0.1 && q.y + h <= r.y + r.h - 0.1) at.push({ ...q, w, h });
       const ok = at.filter(q => !ways.some(w => hits(q, w, 0.1)) && !stand.some(p => hits(q, p, 0.08)) && !out.some(p => hits(q, p, p.kind === "clutter" ? 2.5 : 0.05)) && (!/leant/.test(label) || !f.pieces.some(p => kindOf(p).hung && hits(q, p, 0.1))));
       if (ok.length) { out.push({ kind: "clutter", label, ...ok[Math.floor(roll() * ok.length)], z: 0.12, color: "#7a5a38" }); n++; } }
     lay(f, r, out);
