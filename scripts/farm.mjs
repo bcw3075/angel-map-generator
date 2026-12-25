@@ -167,7 +167,7 @@ export function farmPlan(parts, house, { rand, size, gap, edge, flip }) {
   for (const p of parts.filter(p => p.out)) (p.out === "farmstable" || p.out === "cartshed" ? near.push([p.id]) : p.out === "granary" || p.out === "shed" || p.id === "haybarn2" ? loose.push(p) : far.push([p.id]));
   const D = YARD_DEEP[size], wide = c => Math.max(...c.map(id => box[id].w)), deep = c => c.reduce((a, id) => a + box[id].h, 0) + (c.length - 1) * gap, across = R => R.reduce((a, c) => a + wide(c), 0) + (R.length - 1) * gap, H = R => Math.max(...R.map(deep));
   let best = null;
-  /* (a stacked building stands behind the one nearer the yard; nothing stands before the hay barn's open side or the cow house's door (Fable review 109: a granary did, and the muck heap lay far from the beasts), nor behind the barn, the house or the cart shed) */
+  /* (a stacked building stands behind the one nearer the yard; nothing stands before the hay barn's open side or the cow house's door (Fable review 113: a granary did, and the muck heap lay far from the beasts), nor behind the barn, the house or the cart shed) */
   const go = (i, F, N) => {
     if (i === loose.length) { const cols = Math.max(across(F), across(N)) + 2 * edge, rows = edge + RICKS + H(F) + D + H(N) + edge, cost = cols * rows + 6 * Math.abs(cols - rows) + Math.max(0, cols - 46) * 40; if (!best || cost < best.cost - 1e-6) best = { cost, F, N }; return; }
     const id = loose[i].id; go(i + 1, [...F, [id]], N); if (loose[i].out !== "haybarn") go(i + 1, F, [...N, [id]]);
@@ -209,24 +209,24 @@ export function farmYard(place, g, { put, grid, worn, cols, rows }, doors) {
   const spots = (w, h, cx, cy, ok) => scan(w, h, cx, cy, all(inYard, ok));
   add({ id: "yard-well", kind: "well", label: worn("a stone well with a wooden winch and a bucket", "an old stone well, its winch rotted away"), w: 1.4, h: 1.4, z: 3, color: "#8a847a" }, [...spots(1.4, 1.4, bx, Y.y + Y.h * 0.55, q => Math.hypot(q.x + 0.7 - bx, q.y + 0.7 - by) >= 2), ...scan(1.4, 1.4, bx, by)]);
   const well = off("yard-well", 4);
-  /* by the beasts' door; where that is far from the well, by the well: they are led out to drink (Fable review 109: 43 squares to carry each bucket) */
+  /* by the beasts' door; where that is far from the well, by the well: they are led out to drink (Fable review 113: 43 squares to carry each bucket) */
   const W0 = get("yard-well"), [tx, ty] = W0 && Math.hypot(W0.x + 0.7 - sx, W0.y + 0.7 - sy) > 11 ? [W0.x + 0.7 + Math.sign(sx - W0.x) * 2.4, W0.y + 0.7] : [sx, sy];
   add({ id: "yard-trough", kind: "trough", label: worn("a long stone water trough for the beasts", "a dry, cracked stone trough"), w: 1.8, h: 0.8, z: 2, color: "#6f6a62", face: "s" }, [...spots(1.8, 0.8, tx, ty, q => tx !== sx || q.d >= 1.8), ...scan(1.8, 0.8, tx, ty)]);
   const gates = g.openings.filter(o => o.pair && o.bld !== "house").map(o => Math.min(o.a[0], o.b[0]));
   const muck = { id: "yard-muck", kind: "muck", label: worn("a steaming muck heap", "an old, grassed-over muck heap"), w: size === "small" ? 1.8 : 2.4, h: size === "small" ? 1.5 : 1.8, z: 1.5, color: "#5a4632" }, clean = q => Math.hypot(q.x + 0.8 - bx, q.y + 0.7 - by) >= (size === "small" ? 3.5 : 5);
-  /* (nearest the door they are mucked out by, in the yard or round the corner of it: Fable review 109) */
+  /* (nearest the door they are mucked out by, in the yard or round the corner of it: Fable review 113) */
   add(muck, scan(muck.w, muck.h, sx, sy, all(well, clean, q => q.d <= 9)).map(q => ({ ...q, d: q.d + (inYard(q) ? 0 : 1.5) + (gates.some(x => q.x < x + 2.2 && q.x + q.w > x - 0.2) ? 4 : 0) })).sort((a, b) => a.d - b.d)) || add({ ...muck, w: 1.6, h: 1.4 }, [...spots(1.6, 1.4, sx, sy, all(well, clean)), ...scan(1.6, 1.4, sx, sy, all(well, clean)), ...scan(1.6, 1.4, sx, sy, off("yard-well", 3))]);
   /* the ricks behind the barn, where the wagons come in from the fields: corn on a farm that grows it, else hay */
   const corn = grows === "grain", n = size === "small" ? 1 : grows === "stock" && size === "medium" ? 3 : 2, rick = size === "small" ? 2 : 2.4, R = barn ?? B("haybarn") ?? beasts;
   for (let i = 0; i < n; i++) add({ id: i ? `yard-haystack-${i + 1}` : "yard-haystack", kind: "haystack", label: corn || (grows === "mixed" && i) ? worn("a round rick of corn, its top combed to a point", "a rotted, blackened heap of old straw") : worn("a tall stack of hay", "a rotted, blackened heap of old hay"), w: rick, h: rick, z: 7, color: "#c8a85a" },
     scan(rick, rick, R.x + [0.8, 0.2, 0.5][i] * R.w, 1.6, all(off("yard-muck", 4), q => !inYard(q) && far(q, house) >= 4)));
-  /* (Fable review 109: the shelter stood two squares before the hay barn's open side, where the wagon draws up, and the cart in the line of the barn's great doors) */
+  /* (Fable review 113: the shelter stood two squares before the hay barn's open side, where the wagon draws up, and the cart in the line of the barn's great doors) */
   const offHay = q => !hayFront.some(c => overlap(q, { ...c, h: 6 }, 0)), offGate = q => !inYard(q) || !gates.some(x => q.x < x + 2.2 && q.x + q.w > x - 1.2);
   if ((grows === "stock" || grows === "mixed") && size !== "small") add({ id: "yard-shelter", kind: "shelter", label: worn("a low roofed shelter for the cattle, its front open to the yard", "a broken cattle shelter, its roof fallen in"), w: 3, h: 1.6, z: 6, color: "#8a7448" }, [...[...spots(3, 1.6, sx, sy, all(well, offHay))].map(q => ({ ...q, d: q.d + 6 * Math.min(q.y - Y.y, Y.y + Y.h - q.y - q.h, q.x - Y.x, Y.x + Y.w - q.x - q.w) })).sort((a, b) => a.d - b.d), ...scan(3, 1.6, sx, sy, all(well, offHay))]);
   if (!B("cartshed")) { const [cx, cy] = barn ? [barn.x + barn.w / 2 + (sx < barn.x + barn.w / 2 ? 3.5 : -3.5), Y.y + 1.9] : mid(Y); add({ id: "yard-cart", kind: "cart", label: worn("a farm cart, its shafts down", "a broken farm cart, one wheel off"), w: 1.2, h: 2.4, z: 3, color: "#7a5636" }, [...spots(1.2, 2.4, cx, cy, offGate), ...scan(1.2, 2.4, cx, cy, offGate)]); }
   /* Fable review 2 ("almost no livestock"): pigs by the muck, three squares or more from the hay (review 6), and hens by the house */
   if (grows !== "hay") { const sty = { id: "yard-sty", kind: "sty", label: worn("a pigsty, two pigs rooting in the mud behind a low rail fence", "an empty pigsty, its rails fallen, weeds in the dried mud"), w: 2.4, h: 2, z: 3, color: "#7a5a3a" }, m = get("yard-muck") ?? beasts, dry = d => q => g.pieces.filter(p => p.kind === "haystack").every(p => far(q, p) >= d), sweet = q => far(q, house) >= 3;
-    /* against a building or the yard's edge, never out in the middle (Fable review 109) */
+    /* against a building or the yard's edge, never out in the middle (Fable review 113) */
     const boxes = place.buildings.map(b => b.box), edge = q => Math.min(...boxes.map(b => far(q, b)), inYard(q) ? Math.min(q.y - Y.y, Y.y + Y.h - q.y - q.h, q.x - Y.x, Y.x + Y.w - q.x - q.w) : 9);
     const near = d => scan(2.4, 2, ...mid(m), all(well, dry(d), sweet, offGate, q => q.d < 16)).map(q => ({ ...q, d: q.d + 5 * Math.max(0, edge(q) - 0.6) })).sort((a, b) => a.d - b.d); add(sty, near(3)) || add(sty, near(2)); }
   /* a farm of cattle and sheep pens its sheep by the beasts' own buildings (the Opus review: no sign of a sheep) */

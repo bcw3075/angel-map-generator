@@ -1136,7 +1136,7 @@ function years(t, kind) {
   if (/holy water/.test(t)) return `${t.replace(/ of holy water/, "")}, dry and stained`;
   if (kind === "bench" && /\bstone\b/.test(t)) return `${t.replace(/, polished by .*$/, "")}, furred with moss and dust`;
   if (OLD_HAY.has(kind)) return `a slumped heap of old ${/corn|straw/.test(t) ? "straw" : "hay"}, rotted grey and black`;
-  /* (Fable review 109: a left farmhouse still had its bright rugs, its dry logs and its pewter) */
+  /* (Fable review 113: a left farmhouse still had its bright rugs, its dry logs and its pewter) */
   if (kind === "rug") return /rush/.test(t) ? "old rushes gone to grey dust" : /rolled/.test(t) ? "a rolled-up rug, rotted through" : `${t.replace(/^a great woven rug/, "a great rug")}, faded grey and gnawed to holes`;
   if (kind === "woodbox" && /^a box of firewood/.test(t)) return "a broken box, a few grey, rotten logs left in it";
   if (kind === "sideboard" && /pewter|silver/.test(t)) return `${t.replace(/ (?:set|laid) with .*$/, "")}, its doors hanging open, nothing left in it`;

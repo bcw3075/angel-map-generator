@@ -162,6 +162,18 @@
     "date": "2026-12-24"
   },
   {
+    "case": "fort-stable",
+    "prompt": "2d0e5fe9af9c334e",
+    "reason": "0.20.0: the hay and clutter drawn on a stable's floor are named at the end of its line (mess.mjs), as in every stable and barn; a change of what lies there, not of how words are composed; rerun this case's benchmark when the paid painter is next measured.",
+    "date": "2026-12-25"
+  },
+  {
+    "case": "smithy-ground",
+    "prompt": "49bfdc2f2ec371d4",
+    "reason": "0.21.0: farms are laid out by what they grow or keep, and every kind of room gets its own fitting mess, so this case shows other pieces. A layout change by design, shown free as photographs first; rerun this case's benchmark when the paid painter is next measured.",
+    "date": "2026-12-25"
+  },
+  {
     "case": "house-upper",
     "prompt": "10650f6cfcde1813",
     "reason": "0.21.0: farms are laid out by what they grow or keep, and every kind of room gets its own fitting mess, so this case shows other pieces. A layout change by design, shown free as photographs first; rerun this case's benchmark when the paid painter is next measured.",
@@ -169,7 +181,7 @@
   },
   {
     "case": "farm-ground",
-    "prompt": "543a41240926ad2a",
+    "prompt": "ff65b031d7deb4d8",
     "reason": "0.21.0: farms are laid out by what they grow or keep, and every kind of room gets its own fitting mess, so this case shows other pieces. A layout change by design, shown free as photographs first; rerun this case's benchmark when the paid painter is next measured.",
     "date": "2026-12-25"
   },
@@ -181,19 +193,13 @@
   },
   {
     "case": "fort-stable",
-    "prompt": "9b6b5c4ca741e402",
+    "prompt": "5d0ff543aba3c5a7",
     "reason": "0.21.0: farms are laid out by what they grow or keep, and every kind of room gets its own fitting mess, so this case shows other pieces. A layout change by design, shown free as photographs first; rerun this case's benchmark when the paid painter is next measured.",
     "date": "2026-12-25"
   },
   {
     "case": "fort-guardroom",
     "prompt": "d3fc79298f5e3135",
-    "reason": "0.21.0: farms are laid out by what they grow or keep, and every kind of room gets its own fitting mess, so this case shows other pieces. A layout change by design, shown free as photographs first; rerun this case's benchmark when the paid painter is next measured.",
-    "date": "2026-12-25"
-  },
-  {
-    "case": "smithy-ground",
-    "prompt": "49bfdc2f2ec371d4",
     "reason": "0.21.0: farms are laid out by what they grow or keep, and every kind of room gets its own fitting mess, so this case shows other pieces. A layout change by design, shown free as photographs first; rerun this case's benchmark when the paid painter is next measured.",
     "date": "2026-12-25"
   }

@@ -255,7 +255,7 @@ function drawGoods(p, g, W, H, n, r, { dark: unlit = false } = {}) {
       else for (let i = 0; i < 5; i++) line(lw * r(), lh * r(), lw * r(), lh * r(), "#4a3420", n * 0.04);
       return true; }
     rect(0, 0, W, H, shade(col, 0.6));
-    if (/lid split/.test(lab)) { /* (Fable review 109: a crack across a whole lid read as a hatch in the floor): open and dark inside, one broken half of the lid still on it, the other slid off */
+    if (/lid split/.test(lab)) { /* (Fable review 113: a crack across a whole lid read as a hatch in the floor): open and dark inside, one broken half of the lid still on it, the other slid off */
       rect(b, b, W - 2 * b, H - 2 * b, "#1e150c"); for (let i = 0; i < 10; i++) disc(b + r() * (W - 2 * b), b + r() * (H - 2 * b), n * 0.018, "#6a5a40"); g.fillStyle = col; g.beginPath(); (long ? [[0, 0], [W * 0.4, 0], [W * 0.33, H * 0.3], [W * 0.44, H * 0.55], [W * 0.36, H], [0, H]] : [[0, 0], [0, H * 0.4], [W * 0.3, H * 0.33], [W * 0.55, H * 0.44], [W, H * 0.36], [W, 0]]).forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); g.strokeStyle = "#0e0a06"; g.lineWidth = n * 0.03; g.stroke();
       long ? line(W * 0.62, H * 0.12, W * 0.9, H * 0.78, shade(col, 0.85), n * 0.16) : line(W * 0.12, H * 0.62, W * 0.78, H * 0.9, shade(col, 0.85), n * 0.16); return true; }
     if (/lidded/.test(lab)) { rect(b * 0.5, b * 0.5, W - b, H - b, col); for (let i = 1; i < 4; i++) long ? line(0, (H * i) / 4, W, (H * i) / 4, shade(col, 0.6), 2) : line((W * i) / 4, 0, (W * i) / 4, H, shade(col, 0.6), 2);
@@ -305,6 +305,7 @@ function drawGoods(p, g, W, H, n, r, { dark: unlit = false } = {}) {
     return end(true);
   }
   if (k === "table") {
+    if (p.kind === "desk" && state !== "wreck" && /spinet|writing (table|desk)|dressing table|small table|steward's desk/.test(lab) && !/rotted|wreck/.test(lab)) { deskTop(p, rect, W, H, n, lab, col); old(); return true; }
     /* boards along the top with dark joints, a cleat across each end; a desk's ledger, papers or map where its label names them (the painter lays any smaller things) */
     const long = W >= H, Lb = long ? W : H, A = long ? H : W; if (!long) g.setTransform(0, 1, 1, 0, 0, 0);
     const boards = Math.max(2, Math.round(A / (ft * 1.1))); for (let i = 0; i < boards; i++) rect(0, (A * i) / boards, Lb, A / boards, shade(col, 0.92 + 0.16 * r()));
@@ -319,6 +320,43 @@ function drawGoods(p, g, W, H, n, r, { dark: unlit = false } = {}) {
     old(); return end(true);
   }
   return false;
+}
+/** A coach or a wagon long wrecked (0.20.0, Fable's second look: a boarded oblong read as a table): it lies askew, off its wheels. A coach keeps its round-cornered body, the
+    lacquer dulled and the roof stove in; a wagon its rails, half its boards and one wheel fallen flat beside it. */
+function drawWreck(g, lab, X, L, A, n, r, col) {
+  const T0 = g.getTransform(), put = (c, path) => { g.fillStyle = c; g.beginPath(); path(); g.fill(); }, rr = (u, v, l, a, q, c) => put(c, () => g.roundRect(u, v, l, a, q)), bar = (u, v, l, a, c) => { g.fillStyle = c; g.fillRect(u, v, l, a); };
+  if (!X) g.transform(0, 1, 1, 0, 0, 0);
+  const wheel = (u, v, R) => { for (const [q, w, c] of [[R, 0.1, "#2a2622"], [R * 0.97, 0.05, "#8a6a44"]]) { g.strokeStyle = c; g.lineWidth = n * w; g.beginPath(); g.arc(u, v, q, 0.5, 5.9); g.stroke(); } for (let i = 0; i < 8; i++) if (i !== 3) { g.strokeStyle = "#7a5c3a"; g.lineWidth = n * 0.045; g.beginPath(); g.moveTo(u, v); g.lineTo(u + Math.cos(i * 0.785) * R * 0.93, v + Math.sin(i * 0.785) * R * 0.93); g.stroke(); } put("#3a2a1c", () => g.arc(u, v, n * 0.09, 0, 7)); };
+  const end = L * 0.74, body = () => { g.translate(end / 2, A / 2); g.rotate(0.1); g.translate(-end / 2, -A / 2); };
+  g.save(); body();
+  /* the pole snapped short, the bare axles standing out past the body */
+  bar(end * 0.94, A * 0.47, L * 0.14, n * 0.08, "#5a4530"); if (/coach/.test(lab)) for (const u of [0.2, 0.78]) { bar(end * u, A * 0.04, n * 0.09, A * 0.92, "#3a2a1c"); for (const v of [0.03, 0.9]) bar(end * u - n * 0.02, A * v, n * 0.13, A * 0.07, "#2a2622"); }
+  if (/coach/.test(lab)) { const u0 = end * 0.04, ul = end * 0.8, av = A * 0.15, ah = A * 0.7; rr(u0, av, ul, ah, n * 0.26, "#12170f"); rr(u0 + n * 0.05, av + n * 0.05, ul - n * 0.1, ah - n * 0.1, n * 0.22, "#8a7a4e"); rr(u0 + n * 0.09, av + n * 0.09, ul - n * 0.18, ah - n * 0.18, n * 0.2, "#4a5a48");
+    for (let i = 0; i < 22; i++) put(i % 3 ? "rgba(118,112,84,.55)" : "rgba(36,40,28,.5)", () => g.ellipse(u0 + n * 0.2 + r() * (ul - n * 0.4), av + n * 0.2 + r() * (ah - n * 0.4), n * (0.04 + 0.08 * r()), n * (0.03 + 0.05 * r()), r() * 3, 0, 7));
+    /* the hole: two seats and the floor seen through it, a rib across */
+    put("#0f0b08", () => { [[0.3, 0.3], [0.44, 0.24], [0.6, 0.33], [0.74, 0.28], [0.7, 0.5], [0.76, 0.68], [0.56, 0.74], [0.45, 0.66], [0.31, 0.72], [0.35, 0.5]].forEach(([u, v], i) => g[i ? "lineTo" : "moveTo"](u0 + ul * u, av + ah * v)); g.closePath(); }); bar(u0 + ul * 0.38, av + ah * 0.36, n * 0.17, ah * 0.28, "#5a2a26"); bar(u0 + ul * 0.62, av + ah * 0.36, n * 0.15, ah * 0.28, "#4a2420"); bar(u0 + ul * 0.52, av + ah * 0.24, n * 0.05, ah * 0.52, "#6a5a40");
+    rr(end * 0.87, A * 0.26, n * 0.3, A * 0.48, n * 0.08, "#2a1c16"); rr(end * 0.87 + n * 0.05, A * 0.3, n * 0.2, A * 0.4, n * 0.06, "#4e2f2a"); }
+  else { const u0 = end * 0.03, ul = end * 0.93, av = A * 0.2, ah = A * 0.6; for (const u of [0.18, 0.8]) bar(end * u, A * 0.08, n * 0.09, A * 0.84, "#3a2a1c"); for (const [u, v] of [[0.18, 0.05], [0.18, 0.86], [0.8, 0.05]]) bar(end * u - n * 0.4, A * v, n * 0.88, A * 0.09, "#2a2622");
+    bar(u0, av, ul, ah, "#1e1610"); const m = 6; for (let i = 0; i < m; i++) { if (i === 2) continue; const cut = i === 4 ? 0.45 : i === 3 ? 0.7 : 1; bar(u0, av + ah * i / m + n * 0.015, ul * cut, ah / m - n * 0.03, shade(i % 2 ? "#8a8272" : "#777060", 0.9 + 0.2 * r())); }
+    for (const v of [av - n * 0.04, av + ah - n * 0.05]) bar(u0, v, ul, n * 0.09, "#5a4a38"); for (let i = 0; i < 4; i++) bar(u0 + ul * (0.05 + i * 0.29), av - n * 0.07, n * 0.07, n * 0.15, "#3a2e22"); }
+  g.restore(); if (!/coach/.test(lab)) wheel(L - n * 0.42, A * 0.72, Math.min(n * 0.4, A * 0.26));
+  g.setTransform(T0);
+}
+/** A desk whose top says what it is (0.20.0, ninth review: a rich parlour's spinet read as a plank, a writing table as a hatch in the floorboards; Fable, second look:
+    this drawing sat where no table ever came): a spinet's keys, a dressing table's mirror, a writing desk's letter, ledger and ink. u along it, v from its back to the sitter. */
+function deskTop(p, rect, W, H, n, lab, col) {
+  const f = p.face, X = f !== "e" && f !== "w", L = X ? W : H, A = X ? H : W, at = (u, v, l, a, c) => { const q = f === "n" || f === "w" ? A - v - a : v; X ? rect(u, q, l, a, c) : rect(q, u, a, l, c); };
+  if (/spinet/.test(lab)) { at(0, 0, L, A, shade(col, 0.6)); at(n * 0.05, n * 0.05, L - n * 0.1, A * 0.5, shade(col, 1.25)); at(n * 0.05, A * 0.28, L - n * 0.1, n * 0.03, shade(col, 0.7)); at(L * 0.36, A * 0.1, L * 0.28, A * 0.34, "#ece2c8"); at(L * 0.5 - n * 0.01, A * 0.1, n * 0.02, A * 0.34, "#8a7a5e");
+    at(L * 0.08, A * 0.6, L * 0.84, A * 0.36, "#1a120c"); at(L * 0.1, A * 0.63, L * 0.8, A * 0.31, "#f4eddb");
+    for (let i = 1; i < 18; i++) { at(L * 0.1 + L * 0.8 * i / 18, A * 0.63, Math.max(1, n * 0.012), A * 0.31, "#7a6a4e"); if (i % 7 % 4) at(L * 0.1 + L * 0.8 * i / 18 - n * 0.016, A * 0.63, n * 0.032, A * 0.18, "#17110d"); }
+    return; }
+  at(0, 0, L, A, shade(col, 0.45)); at(n * 0.04, n * 0.04, L - n * 0.08, A - n * 0.08, shade(col, 1.3));
+  if (/dressing/.test(lab)) { at(L * 0.1, A * 0.44, L * 0.8, A * 0.44, "#e9e1d0"); at(L * 0.3, A * 0.06, L * 0.4, A * 0.3, "#c9a24a"); at(L * 0.33, A * 0.11, L * 0.34, A * 0.2, "#bcd0da"); at(L * 0.36, A * 0.13, L * 0.12, A * 0.07, "#eef5f8");
+    at(L * 0.18, A * 0.58, n * 0.18, n * 0.07, "#a8864a"); at(L * 0.68, A * 0.52, n * 0.09, n * 0.09, "#6a3f5a"); at(L * 0.78, A * 0.58, n * 0.08, n * 0.08, "#3f6a62"); return; }
+  /* a green leather top, a letter begun on it, an open ledger, the ink and its quill */
+  at(L * 0.08, A * 0.16, L * 0.84, A * 0.7, "#35503c"); at(L * 0.12, A * 0.34, L * 0.2, A * 0.46, "#f1e8d0"); for (let i = 0; i < 4; i++) at(L * 0.145, A * (0.42 + i * 0.08), L * (i === 3 ? 0.08 : 0.15), Math.max(1, n * 0.015), "#6a6050");
+  at(L * 0.38, A * 0.24, L * 0.34, A * 0.54, "#5a3420"); at(L * 0.395, A * 0.28, L * 0.15, A * 0.46, "#f1e8d0"); at(L * 0.555, A * 0.28, L * 0.15, A * 0.46, "#e6dcc0"); for (let i = 0; i < 5; i++) for (const u of [0.41, 0.57]) at(L * u, A * (0.34 + i * 0.075), L * 0.12, Math.max(1, n * 0.012), "#8a8070");
+  at(L * 0.79, A * 0.26, n * 0.11, n * 0.11, "#14141c"); at(L * 0.79 + n * 0.04, A * 0.26 + n * 0.1, n * 0.03, A * 0.36, "#f6f2e6");
 }
 /** What of a keep's lies flat, long broken (reached only when the place is a keep): the cart with a wheel gone, a leaf of the gate, a stall
     fallen to its posts, slack rotted sacks, and any other timber wreck as its boards; null for what still stands. */
@@ -496,7 +534,7 @@ function drawKeepTop(p, g, W, H, n, r, extra) {
         else if (T[3] === "curl" || T[3] === "shoe") { g.strokeStyle = c; g.lineWidth = n * (T[3] === "shoe" ? 0.045 : 0.022); g.beginPath(); g.arc(x, y, s * 0.8, t, t + 4.3); g.stroke(); } else if (T[3] === "patch") { g.save(); g.translate(x, y); g.rotate(t); g.fillStyle = c; g.fillRect(-s / 2, -s / 3, s, s * 0.66); g.restore(); }
         else { g.fillStyle = shade(c, 0.45); g.beginPath(); g.arc(x + n * 0.015, y + n * 0.02, s, 0, 7); g.fill(); g.fillStyle = c; g.beginPath(); g.arc(x, y, s, 0, 7); g.fill(); g.fillStyle = shade(c, 1.35); g.beginPath(); g.arc(x - s * 0.3, y - s * 0.3, s * 0.35, 0, 7); g.fill(); } } }
     else if (/pack\b/.test(L)) { const [x, y] = xy(U * 0.45, V * 0.5), q = m * 0.36; for (const [k, c] of [[1.12, "#24180d"], [1, "#7c5a36"], [0.62, "#8f6b43"]]) { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, q * k * 1.1, q * k * 0.9, 0.3, 0, 7); g.fill(); } line(x - q * 0.7, y - q * 0.5, x + q * 0.7, y + q * 0.5, "#3f2a16", n * 0.04); line(x - q * 0.7, y + q * 0.4, x + q * 0.6, y - q * 0.6, "#3f2a16", n * 0.04); }
-    else if (/blanket/.test(L)) { /* 0.21.0 (Fable review 109, eight places: a flat red box with cream stripes read as a crate): a heap of thrown-down wool, its edge waved, its folds dark and light, one corner turned over; the dog's with a bone on it */
+    else if (/blanket/.test(L)) { /* 0.21.0 (Fable review 113, eight places: a flat red box with cream stripes read as a crate): a heap of thrown-down wool, its edge waved, its folds dark and light, one corner turned over; the dog's with a bone on it */
       const c = /dog/.test(L) ? "#8a7a60" : /horse/.test(L) ? "#7d5a44" : "#6f7466", cx = U * 0.5, cy = V * 0.52, a0 = U * 0.46, b0 = V * 0.44, ph = r() * 6, rim = k => { g.beginPath(); for (let i = 0; i <= 36; i++) { const t = i / 36 * 6.283, d = k * (0.86 + 0.09 * Math.sin(t * 3 + ph) + 0.05 * Math.sin(t * 7 + ph * 2)), s = Math.pow(Math.abs(Math.cos(t)), 0.7) * Math.sign(Math.cos(t)), q = Math.pow(Math.abs(Math.sin(t)), 0.7) * Math.sign(Math.sin(t)); g[i ? "lineTo" : "moveTo"](...xy(cx + s * a0 * d, cy + q * b0 * d)); } g.closePath(); };
       rim(1); g.fillStyle = shade(c, 0.45); g.fill(); rim(0.94); g.fillStyle = c; g.fill(); g.save(); g.clip();
       for (const [u, v, u1, v1, bow] of [[0.1, 0.3, 0.75, 0.2, 0.18], [0.15, 0.62, 0.9, 0.5, -0.16], [0.35, 0.95, 0.6, 0.35, 0.12], [0.55, 0.85, 0.95, 0.7, -0.1]]) for (const [o, col2, w] of [[0.035, shade(c, 0.55), 0.06], [0, shade(c, 1.35), 0.035]]) { g.strokeStyle = col2; g.lineWidth = n * w; g.lineCap = "round"; g.beginPath(); g.moveTo(...xy(U * u, V * v + n * o)); g.quadraticCurveTo(...xy(U * (u + u1) / 2, V * ((v + v1) / 2 + bow) + n * o), ...xy(U * u1, V * v1 + n * o)); g.stroke(); }
@@ -616,13 +654,6 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       if (k.shape === "bench" && /vise|workbench/.test(p.label ?? "")) { /* a vise at one end (0.20.0: a workbench's, not a dining bench's) */ rect(W - n * 0.35, H * 0.15, n * 0.25, H * 0.35, "#3a3b3e"); }
       if (k.shape === "counter") { /* a thick front board on the customers' side */ const b = n * 0.1; p.face === "n" ? rect(0, 0, W, b, shade(col, 0.7)) : p.face === "s" ? rect(0, H - b, W, b, shade(col, 0.7)) : p.face === "w" ? rect(0, 0, b, H, shade(col, 0.7)) : rect(W - b, 0, b, H, shade(col, 0.7)); }
       if (k.shape === "washstand") { disc(W / 2, H / 2, Math.min(W, H) * 0.3, shade(col, 0.75)); }
-      if (p.kind === "desk" && /spinet|writing table|dressing table/.test(p.label ?? "") && !/rotted|wreck/.test(p.label)) { /* (0.20.0, ninth review: a rich parlour's spinet read as a plank, and a writing table as a hatch in the floorboards): u along it, v from its back to the sitter */
-        const f = p.face, X = f !== "e" && f !== "w", L = X ? W : H, A = X ? H : W, at = (u, v, l, a, c) => { const q = f === "n" || f === "w" ? A - v - a : v; X ? rect(u, q, l, a, c) : rect(q, u, a, l, c); };
-        if (/spinet/.test(p.label)) { at(0, 0, L, A, shade(col, 0.6)); at(n * 0.05, n * 0.05, L - n * 0.1, A * 0.55, shade(col, 1.25)); at(n * 0.05, A * 0.3, L - n * 0.1, n * 0.03, shade(col, 0.7)); at(L * 0.12, A * 0.64, L * 0.76, A * 0.3, "#efe6cf");
-          for (let i = 1; i < 18; i++) { at(L * 0.12 + L * 0.76 * i / 18, A * 0.64, Math.max(1, n * 0.014), A * 0.3, "#8a7a5e"); if (i % 7 % 4) at(L * 0.12 + L * 0.76 * i / 18 - n * 0.016, A * 0.64, n * 0.032, A * 0.17, "#1f1712"); } }
-        else { at(0, 0, L, A, shade(col, 0.45)); at(n * 0.04, n * 0.04, L - n * 0.08, A - n * 0.08, shade(col, 1.3));
-          if (/dressing/.test(p.label)) { at(L * 0.34, A * 0.08, L * 0.32, A * 0.2, "#c9a24a"); at(L * 0.37, A * 0.12, L * 0.26, A * 0.12, "#cfdbe0"); at(L * 0.18, A * 0.55, n * 0.16, n * 0.06, "#e8dcc0"); at(L * 0.72, A * 0.5, n * 0.09, n * 0.09, "#6a3f5a"); }
-          else { at(L * 0.4, A * 0.4, L * 0.22, A * 0.46, "#ece2c8"); for (let i = 0; i < 3; i++) at(L * 0.43, A * (0.5 + i * 0.1), L * 0.15, Math.max(1, n * 0.015), "#7a7060"); at(L * 0.7, A * 0.4, n * 0.09, n * 0.09, "#1a1a22"); } } }
       laidPewter(p, g, W, H, n, r);
       break; }
     case "chair": {
@@ -765,7 +796,7 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       { if (p.kind === "sluice") { /* 0.15.0 (Fable picture review 1: read as one more plank bridge): a thin gate on edge between two stout posts */
         const s = Math.min(W, H), L = Math.max(W, H), bar = (u, v, l, a, c) => (long ? rect(u, v, l, a, c) : rect(v, u, a, l, c)); g.clearRect(0, 0, W, H); bar(0, s * 0.34, L, s * 0.32, shade(col, 0.5)); bar(0, s * 0.42, L, s * 0.1, shade(col, 1.2));
         for (const u of [0, L - s * 0.8]) { bar(u, s * 0.1, s * 0.8, s * 0.8, shade(col, 0.6)); bar(u + s * 0.12, s * 0.22, s * 0.56, s * 0.56, shade(col, 1.25)); } break; }
-      if (/broken|leaning/.test(p.label ?? "") && !/one rail/.test(p.label)) { /* (Fable review 109: a broken fence ran as straight and whole as a new one): grey pales, gaps, some fallen flat beside the line */
+      if (/broken|leaning/.test(p.label ?? "") && !/one rail/.test(p.label)) { /* (Fable review 113: a broken fence ran as straight and whole as a new one): grey pales, gaps, some fallen flat beside the line */
         const U = long ? W : H, V = long ? H : W, bar = (u, v, l, d, c) => (long ? rect(u, v, l, d, c) : rect(v, u, d, l, c)); g.clearRect(0, 0, W, H);
         for (let u = 0; u < U;) { const l = n * (0.8 + 1.5 * r()), end = Math.min(U, u + l); if (r() < 0.62) { bar(u, V * 0.3, end - u, V * 0.4, "#6d6250"); for (let x = u; x < end - n * 0.08; x += n * 0.25) if (r() < 0.8) bar(x, V * 0.12 * r(), n * 0.1, V * (0.7 + 0.25 * r()), "#948872"); } else for (let i = 0; i < 2; i++) { const x = u + r() * l * 0.6; bar(x, V * (0.1 + 0.6 * r()), Math.min(n * 0.4, Math.max(0, U - x)), V * 0.24, "#81765f"); } u = end; }
         break; }
@@ -774,7 +805,7 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       const across = W >= H, L = across ? W : H, A = across ? H : W, bar = (u, v, l, a, c) => (across ? rect(u, v, l, a, c) : rect(v, u, a, l, c)), m = Math.max(3, Math.round(L / (n * 0.28)));
       rect(0, 0, W, H, shade(col, 0.45)); for (let i = 0; i < m; i++) bar((i + 0.08) * L / m, n * 0.03, L / m * 0.84, A - n * 0.06, shade(col, 0.92 + r() * 0.3)); for (const v of [0, A - n * 0.1]) bar(0, v, L, n * 0.1, shade(col, 0.65)); break; }
     case "rug": {
-      if (/faded grey/.test(p.label ?? "")) { /* a left house's rug (Fable review 109: as bright as new): no colour to speak of, its edge ragged, holes through to the floor */
+      if (/faded grey/.test(p.label ?? "")) { /* a left house's rug (Fable review 113: as bright as new): no colour to speak of, its edge ragged, holes through to the floor */
         g.clearRect(0, 0, W, H); const e = n * 0.09, pt = []; for (let i = 0; i < 44; i++) { const t = i / 44, q = t * 4, s = q % 1, d = e * r() * 1.4, [x, y] = q < 1 ? [s * W, d] : q < 2 ? [W - d, s * H] : q < 3 ? [(1 - s) * W, H - d] : [d, (1 - s) * H]; pt.push([x, y]); }
         g.fillStyle = "#77695a"; g.beginPath(); pt.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); g.strokeStyle = "#8d7f69"; g.lineWidth = n * 0.04; g.strokeRect(e * 2.6, e * 2.6, W - e * 5.2, H - e * 5.2);
         g.globalCompositeOperation = "destination-out"; for (let i = 0; i < 5; i++) { g.beginPath(); g.ellipse(W * (0.12 + 0.76 * r()), H * (0.12 + 0.76 * r()), n * (0.06 + 0.13 * r()), n * (0.05 + 0.09 * r()), r() * 3, 0, 7); g.fill(); } g.globalCompositeOperation = "source-over";
@@ -910,7 +941,7 @@ export function drawTop(p, g, W, H, n, extra = {}) {
     case "hay": case "bales": {
       /* bales in rows (straw-gold blocks with dark twine), or loose hay heaped */
       if (k.shape === "bales" || /bale|sheaves/.test(p.label ?? "")) { /* (oblong blocks were painted as crates and a bed, a neat row of hourglasses as patterned cloth: tied sheaves thrown down on loose straw, each at its own slant, every other one the other way round, their ears spread wide and ragged) */
-        g.clearRect(0, 0, W, H); const U = long ? W : H, V = long ? H : W, m = Math.max(2, Math.round(U / (n * 0.36))), rows = Math.max(1, Math.round(V / (n * 0.95))), LL = V / rows, xy = (a, b) => (long ? [a, b] : [b, a]), stalk = (a, b, c, d, C, w) => line(...xy(a, b), ...xy(c, d), C, w);
+        g.clearRect(0, 0, W, H); const col = /rotted|old/.test(p.label ?? "") ? "#777059" : p.color ?? "#c8a85a", U = long ? W : H, V = long ? H : W, m = Math.max(2, Math.round(U / (n * 0.36))), rows = Math.max(1, Math.round(V / (n * 0.95))), LL = V / rows, xy = (a, b) => (long ? [a, b] : [b, a]), stalk = (a, b, c, d, C, w) => line(...xy(a, b), ...xy(c, d), C, w);
         for (let i = 0; i < 260 * U * V / (n * n); i++) { const u = U * (0.04 + 0.92 * r()), v = V * (0.06 + 0.88 * r()), t = r() * 6.283, L = n * 0.09; stalk(u - Math.cos(t) * L, v - Math.sin(t) * L, u + Math.cos(t) * L, v + Math.sin(t) * L, shade(col, 0.42 + 0.3 * r()), n * 0.025); }
         for (let j = 0; j < rows; j++) for (const i of [...Array(m).keys()].sort((x, y) => (x * 7) % m - (y * 7) % m)) {
           const cu = (i + 0.5) * U / m, cv = (j + 0.5) * LL, t = (r() - 0.5) * 0.55, up = (i + j) % 2 ? 1 : -1, half = LL * (0.4 + 0.06 * r()), wide = n * 0.25;
@@ -937,15 +968,19 @@ export function drawTop(p, g, W, H, n, extra = {}) {
     case "cart": {
       /* a cart from above (0.20.0, third review: it read as a flat board with notches): the bed of planks inside its rails, the wheels standing out edge-on at its sides on their
          axle, two thin shafts reaching out at one end; a wagon has two axles, a coach a closed roof and a driver's seat */
-      g.clearRect(0, 0, W, H); const lab = p.label ?? "", X = W >= H, L = X ? W : H, A = X ? H : W, bar = (u, v, l, a, c) => (X ? rect(u, v, l, a, c) : rect(v, u, a, l, c)), wood = shade(col, 1.15), iron = "#2a2622";
+      g.clearRect(0, 0, W, H); const lab = p.label ?? "", X = W >= H, L = X ? W : H, A = X ? H : W, wood = shade(col, 1.15), iron = "#2a2622";
+      if (p.face === "n") g.transform(1, 0, 0, -1, 0, H); else if (p.face === "w") g.transform(-1, 0, 0, 1, W, 0);   /* (its pole or shafts lie toward its face; toward the south or the east when it has none) */
+      const bar = (u, v, l, a, c) => (X ? rect(u, v, l, a, c) : rect(v, u, a, l, c));
       const four = /wagon|coach/.test(lab), broke = /wreck|broken/.test(lab), end = L * 0.7, v0 = A * 0.17, va = A * 0.66;
+      if (broke && four) { drawWreck(g, lab, X, L, A, n, r, col); break; }
       for (const u of four ? [end * 0.2, end * 0.8] : [end * 0.5]) { bar(u - n * 0.05, A * 0.04, n * 0.1, A * 0.92, "#4a3420"); for (const v of broke ? [0] : [0, A * 0.89]) { const wl = Math.min(end * (four ? 0.3 : 0.5), n * 0.95); bar(u - wl / 2, v, wl, A * 0.11, iron); bar(u - wl / 2 + n * 0.05, v + A * 0.03, wl - n * 0.1, A * 0.05, "#7a5a3a"); bar(u - n * 0.07, v - A * 0.005, n * 0.14, A * 0.12, "#5a4a3a"); } }
       /* (0.20.0, ninth review: a coach is drawn by a pair or more): one pole and its crossbar; a cart keeps its two shafts */
       if (four) { bar(end * 0.94, A * 0.5 - n * 0.045, L - end * 0.94, Math.max(3, n * 0.09), "#6a4a2c"); bar(end + (L - end) * 0.35, A * 0.12, n * 0.09, A * 0.76, "#6a4a2c"); }
       else { for (const v of [A * 0.3, A * 0.66]) bar(end * 0.94, v, L - end * 0.94, Math.max(2, n * 0.07), "#6a4a2c"); bar(L - n * 0.22, A * 0.27, n * 0.08, A * 0.46, "#6a4a2c"); }
       bar(end * 0.02, v0, end * 0.96, va, shade(col, 0.55)); bar(end * 0.02 + n * 0.07, v0 + n * 0.07, end * 0.96 - n * 0.14, va - n * 0.14, wood);
       const m = Math.max(3, Math.round((va - n * 0.14) / (n * 0.2))); for (let i = 1; i < m; i++) bar(end * 0.02 + n * 0.07, v0 + n * 0.07 + (va - n * 0.14) * i / m, end * 0.96 - n * 0.14, Math.max(1, n * 0.025), shade(col, 0.72));
-      if (/covered cart/.test(lab) && !broke) { const c = "#b9ae93", u0 = end * 0.03, ul = end * 0.76; bar(u0, v0 - A * 0.02, ul, va + A * 0.04, shade(c, 0.6)); bar(u0 + n * 0.06, v0 + n * 0.04, ul - n * 0.12, va - n * 0.08, c); bar(u0 + n * 0.12, v0 + va * 0.4, ul - n * 0.24, va * 0.2, shade(c, 1.3)); bar(end * 0.83, v0 + va * 0.12, n * 0.3, va * 0.76, "#3a2a1e"); }
+      if (/covered cart/.test(lab) && !broke) { const aged = /peeling|cracked/.test(lab), c = aged ? "#7d7862" : "#b9ae93", u0 = end * 0.03, ul = end * 0.76; bar(u0, v0 - A * 0.02, ul, va + A * 0.04, shade(c, 0.6)); bar(u0 + n * 0.06, v0 + n * 0.04, ul - n * 0.12, va - n * 0.08, c); bar(u0 + n * 0.12, v0 + va * 0.4, ul - n * 0.24, va * 0.2, shade(c, 1.3)); bar(end * 0.83, v0 + va * 0.12, n * 0.3, va * 0.76, "#3a2a1e");
+        if (aged) { for (let i = 0; i < 16; i++) disc(...(X ? [u0 + ul * r(), v0 + va * r()] : [v0 + va * r(), u0 + ul * r()]), n * (0.05 + 0.08 * r()), i % 2 ? "rgba(60,66,42,.4)" : "rgba(40,34,26,.35)"); /* (mould, and a rent with a hoop showing) */ bar(u0 + ul * 0.5, v0 + va * 0.1, ul * 0.26, va * 0.36, "#241a12"); bar(u0 + ul * 0.62, v0 + va * 0.1, n * 0.05, va * 0.36, "#8a7a62"); } }
       else if (/coach/.test(lab) && !broke) { /* a closed body from above (36 free drafts, 2026-12-24: a red-brown roof came back as a cart of planks in 12 of 12): no board shows; a round-cornered roof of dark green
           lacquer, domed (lighter to its middle), a gilt line round it, two trunks strapped on behind, the coachman's padded seat and two lamps before it */
         const u0 = end * 0.02, ul = end * 0.8, av = v0 - A * 0.05, ah = va + A * 0.1, box = (u, v, l, a, q, c) => { g.fillStyle = c; g.beginPath(); X ? g.roundRect(u, v, l, a, q) : g.roundRect(v, u, a, l, q); g.fill(); };
@@ -1744,7 +1779,7 @@ export function buildScene(place, floor, doc = globalThis.document) {
     if (k.shape === "hay" && !/bale|sheaves/.test(gd.L)) {
       /* 0.10.0: "a heap" or "a stack of hay" is loose hay, not the bales drawn before: a mound of tufts, the highest in its middle, wisps fallen round its foot */
       const old = /rotted|black/.test(gd.L), q = rng(hashOf(p.id ?? p.label)),  N = 128, cv = doc.createElement("canvas"); cv.width = Math.round(p.w * N); cv.height = Math.round(p.h * N);
-      const g = cv.getContext("2d"), cs = old ? ["#5a5038", "#746848", "#403826", "#66593c"] : ["#c2b07c", "#d6c794", "#a3925f", "#cbbb88", "#b3a26e"]   /* (orange golds, curling over a brown mound, were painted as flames: dull dry straw, nearly straight, the mound under it straw too) */, CW = cv.width, CH = cv.height;
+      const g = cv.getContext("2d"), cs = old ? ["#5a5038", "#746848", "#403826", "#66593c"] : ["#bfa552", "#cfb865", "#8f8a42", "#c4ab58", "#a39a4c", "#d8c47a"]   /* (Fable's second look: pale cream read as fleece: gold with green in it, as hay is) */   /* (orange golds, curling over a brown mound, were painted as flames: dull dry straw, nearly straight, the mound under it straw too) */, CW = cv.width, CH = cv.height;
       /* (Fable, second look: strands fanned out from one middle in yellow-green read as a bush. Straw gold, lumps side by side, the strands lying every way) */
       const lumps = [[0.5, 0.5, 0.3, 1], ...Array.from({ length: 6 }, (_, i) => { const a = i * 1.05 + q() * 0.6, e = 0.17 + 0.1 * q(); return [0.5 + Math.cos(a) * e * 1.15, 0.5 + Math.sin(a) * e, 0.15 + 0.06 * q(), 0.78 + 0.3 * q()]; })];
       const strand = (x0, y0, l, c) => { const t = q() * 3.1416, bend = (q() - 0.5) * l * 0.25; g.strokeStyle = c; g.lineWidth = N * (0.012 + 0.012 * q()); g.beginPath(); g.moveTo(x0 - Math.cos(t) * l, y0 - Math.sin(t) * l); g.quadraticCurveTo(x0 - Math.sin(t) * bend, y0 + Math.cos(t) * bend, x0 + Math.cos(t) * l, y0 + Math.sin(t) * l); g.stroke(); };

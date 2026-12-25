@@ -49,9 +49,9 @@ export const ROOM_CLUTTER = {
   tomb: [["withered flowers laid on the flags", 0.6, 0.5, /flowers/, "sarcophagus altar"]],
   cell: [STRAW], winch: [["greasy rags on the floor", 0.55, 0.45, /rags/, "winch"]], top: [["a few arrows loose on the floor", 0.9, 0.5, /loose on the floor/]], gate: [STRAW]
 };
-/** A dairy's or a scullery's own: a wet stone floor, no sacks and no packing straw on it (Fable review 109). */
+/** A dairy's or a scullery's own: a wet stone floor, no sacks and no packing straw on it (Fable review 113). */
 const WASHROOM = [BUCKET, ["a crumpled cloth on the floor", 0.55, 0.45, /cloth/, "table washstand trough"], BROOM];
-/** What fell in a place left for years and nobody swept (Fable review 109: an abandoned farm with not one fallen thing in it): [label, along, deep]. `HOME` where people lived,
+/** What fell in a place left for years and nobody swept (Fable review 113: an abandoned farm with not one fallen thing in it): [label, along, deep]. `HOME` where people lived,
     `WORK` in a barn, a stable, a shed or a store. A crock breaks where there were crocks, a chair where there were chairs. */
 const LEAVES = ["dead leaves blown in and lying in a drift", 1.1, 0.8], BOARDS = ["splintered boards fallen from above", 1.3, 0.9],
   FELL = { HOME: [LEAVES, ["a patch of fallen plaster and split laths", 1.2, 0.9], ["a broken chair lying on its side", 0.9, 0.8, "chair"], ["a smashed crock, its shards scattered", 0.8, 0.6, "shelves sideboard table"]], WORK: [LEAVES, BOARDS, ["a stove-in bucket, its staves split", 0.6, 0.45]] };
@@ -96,7 +96,7 @@ function roomMess(f, r, place, roll, seen) {
   return out;
 }
 
-/** What a place has one of (its dog's blanket), and a building one of (a broom left out): Fable review 109, two dogs' blankets in one inn, three brooms in a cottage. */
+/** What a place has one of (its dog's blanket), and a building one of (a broom left out): Fable review 113, two dogs' blankets in one inn, three brooms in a cottage. */
 const once = (label, r) => (/the dog's/.test(label) ? "dog" : /broom/.test(label) ? `broom ${r.bld ?? ""}` : null);
 
 /** The rooms of a place left for years: one to three fallen things each, anywhere nothing stands, off the doorways. In place. */
@@ -128,7 +128,7 @@ export function messUp(place) {
     /* the doorway's own squares and the one before it, on both sides */
     const ways = f.openings.filter(o => o.kind !== "window").flatMap(o => openingSquares(o)).concat(feet(f)), out = [];
     for (const s of here.filter(p => p.kind === "stall" || p.kind === "hay" || p.kind === "bales")) {
-      if (s.kind === "stall" && roll() < 0.5) continue;   /* (about half the stalls are swept: every one spilling alike read as a pattern, Fable review 109) */
+      if (s.kind === "stall" && roll() < 0.5) continue;   /* (about half the stalls are swept: every one spilling alike read as a pattern, Fable review 113) */
       const q = fanOf(s, r, stand, [...ways, ...out], roll); if (q) out.push({ kind: "spill", label: s.kind === "stall" ? "loose hay and straw spilling out of the stall" : /corn|straw/.test(s.label ?? "") ? "loose straw fallen from the sheaves" : "loose hay fallen from the stack", ...q, z: 0.05, color: "#c9ad62" });
     }
     const had = here.map(p => `${p.label ?? ""} ${p.surface ?? ""}`).join(" "), many = Math.max(1, Math.min(4, Math.round((r.w * r.h) / 28)));

@@ -103,7 +103,7 @@ export const FARM_BUILDINGS = {
   stock: { small: [cow], medium: [cow, stable], large: [cow, stable, hayBarn] },
   hay: { small: [hayBarn, { is: "stable", small: true }], medium: [hayBarn, cow], large: [hayBarn, hayBarn, cow, stable] }
 };
-/** Whether a farm keeps cows: its house has a dairy then, and only then (Fable review 109). */
+/** Whether a farm keeps cows: its house has a dairy then, and only then (Fable review 113). */
 export const keepsCows = b => (farmBuildingsOf(b) ?? []).some(p => /cow house/.test(`${p.is} ${p.leanTo ?? ""}`));
 export const farmBuildingsOf = b => (b.kind === "farm" ? FARM_BUILDINGS[b.grows]?.[b.size] ?? null : null);
 

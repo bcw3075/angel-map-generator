@@ -108,7 +108,7 @@ export function homePlan(brief, rand) {
   } else if (form === "grown" || hands > 2) {
     const old = form === "grown";
     chamber(old ? "the old folks' chamber" : "the farmhands' chamber", old ? plain : { kit: "farmhands", own: true });
-    /* (Fable review 109: a full dairy on a farm with no cow) */
+    /* (Fable review 113: a full dairy on a farm with no cow) */
     if (brief.farm && !brief.cows) lean("dairy", 0, kb, 4, { label: "the scullery", kit: "scullery" }, "the lean-to roof over the scullery"); else if (big || brief.farm) lean("dairy", 0, kb, 4, {}, "the lean-to roof over the dairy");
     if (old && hands) { room("bedroom", L, 0, 5, d, { label: "the farmhands' chamber", kit: "farmhands", own: true }); range("end", L, 0, 5, d, "x", "gable", "the lower roof of the farmhands' chamber"); }   /* (past the parlour, by a door of their own: the kitchen keeps its outside wall) */
     /* a store under a lean-to at the kitchen's gable, where the household has grown into every other corner */
