@@ -162,12 +162,6 @@
     "date": "2026-12-24"
   },
   {
-    "case": "smithy-ground",
-    "prompt": "01f4e01eda89c217",
-    "reason": "0.21.0: farms are laid out by what they grow or keep, and every kind of room gets its own fitting mess, so this case shows other pieces. A layout change by design, shown free as photographs first; rerun this case's benchmark when the paid painter is next measured.",
-    "date": "2026-12-25"
-  },
-  {
     "case": "house-upper",
     "prompt": "10650f6cfcde1813",
     "reason": "0.21.0: farms are laid out by what they grow or keep, and every kind of room gets its own fitting mess, so this case shows other pieces. A layout change by design, shown free as photographs first; rerun this case's benchmark when the paid painter is next measured.",

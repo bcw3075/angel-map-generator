@@ -114,7 +114,7 @@ export function messUp(place) {
     for (const [label, along, deep] of left) { if (n >= many) break; const at = [];
       for (let t = 0.15; t + along <= r.w - 0.15; t += 0.25) at.push({ x: r.x + t, y: r.y + 0.12, w: along, h: deep, face: "s" }, { x: r.x + t, y: r.y + r.h - deep - 0.12, w: along, h: deep, face: "n" });
       for (let t = 0.15; t + along <= r.h - 0.15; t += 0.25) at.push({ x: r.x + 0.12, y: r.y + t, w: deep, h: along, face: "e" }, { x: r.x + r.w - deep - 0.12, y: r.y + t, w: deep, h: along, face: "w" });
-      /* (a small hay barn is open on three sides: what isn't leant lies beside a stack) */
+      /* (a small hay barn is mostly hay: what isn't leant lies beside a stack) */
       if (!/leant/.test(label)) for (const p of here.filter(q => q.kind === "hay" && /haybarn/.test(r.purpose))) for (const [w, h] of [[along, deep], [deep, along]]) for (let t = 0; t <= 1; t += 0.25) for (const q of [{ x: p.x + t * (p.w - w), y: p.y + p.h + 0.1, face: "n" }, { x: p.x + t * (p.w - w), y: p.y - h - 0.1, face: "s" }, { x: p.x + p.w + 0.1, y: p.y + t * (p.h - h), face: "w" }, { x: p.x - w - 0.1, y: p.y + t * (p.h - h), face: "e" }]) if (q.x >= r.x + 0.1 && q.y >= r.y + 0.1 && q.x + w <= r.x + r.w - 0.1 && q.y + h <= r.y + r.h - 0.1) at.push({ ...q, w, h });
       const ok = at.filter(q => !ways.some(w => hits(q, w, 0.1)) && !stand.some(p => hits(q, p, 0.08)) && !out.some(p => hits(q, p, p.kind === "clutter" ? 2.5 : 0.05)) && (!/leant/.test(label) || !f.pieces.some(p => kindOf(p).hung && hits(q, p, 0.1))));
       if (ok.length) { out.push({ kind: "clutter", label, ...ok[Math.floor(roll() * ok.length)], z: 0.12, color: "#7a5a38" }); n++; } }

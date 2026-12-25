@@ -118,8 +118,8 @@ export function farmShell(part, means, { lie = "h", yard = "s", back = lie === "
     window(opp, end ? l - 3 : 2); if (size === "large" && !humble) window(opp, end ? 2 : l - 3);
     if (loft && size !== "small") stair = { side: opp, t: end ? 3 : l - 6, dir: end ? -1 : 1 };
   } else if (type === "haybarn") {
-    /* a roof on posts, boarded up on the weather side only */
-    for (const side of ["n", "s", "w", "e"].filter(q => q !== back)) open(side);
+    /* boarded on three sides against the rain, open on posts to the yard the whole way along (open at its ends too, the stacks stood in the way in) */
+    open(opp);
     const cut = [0, ...lines(BAYS[l]), l], far = back === "n" || back === "w" ? s : 0;
     for (const [i, t] of cut.entries()) pieces.push(post(`haybarn-post-${i + 1}`, ...xy(t, far), "a timber post of the hay barn's open side", true));
     /* the hay fills its bays from the boarded side, one nearly to the front, one part used, the middle bay left for the wagon (the Opus review: two thirds of the floor stood bare) */
