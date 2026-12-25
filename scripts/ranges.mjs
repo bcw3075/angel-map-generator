@@ -103,12 +103,13 @@ export function homePlan(brief, rand) {
     const R = kb + main, w = Math.min(poor ? 5 : some(5, 6), R - past), x = Math.max(past, R - w), staff = brief.means === "grand";
     if (line) ;   /* (all in one range) */
     else if (poor) { if (big) lean("store", 0, kb, 3, {}, "the lean-to roof over the storeroom"); if (big === 2) wing(x, w, [["bedroom", 5, { label: "the lodger's chamber", ...plain }]], "the lower roof of the wing behind"); }
-    else wing(x, w, [["kitchen", w === 5 ? some(6, 7) : 6, { kit: "homekitchen" }], ...(staff ? [["dairy", 4, { label: "the scullery", kit: "scullery" }]] : big ? [["store", 3 + Math.min(big, 1), {}]] : []), ...(staff && (big || hands) ? [["bedroom", hands > 2 ? 6 : 5, hands ? { label: "the farmhands' chamber", kit: "farmhands", own: true } : { label: "the servants' chamber", kit: "servants" }]] : [])], "the lower roof of the kitchen wing");
+    else wing(x, w, [["kitchen", w === 5 ? some(6, 7) : 6, { kit: "homekitchen" }], ...(staff ? [["dairy", 4, brief.cows ? {} : { label: "the scullery", kit: "scullery" }]] : big ? [["store", 3 + Math.min(big, 1), {}]] : []), ...(staff && (big || hands) ? [["bedroom", hands > 2 ? 6 : 5, hands ? { label: "the farmhands' chamber", kit: "farmhands", own: true } : { label: "the servants' chamber", kit: "servants" }]] : [])], "the lower roof of the kitchen wing");
     if (twoWings) wing(0, Math.min(first.w, 6), [["study", 5, {}]], "the lower roof of the study's wing", fore && d - Math.min(...rooms.map(r => r.y)) + 5 <= LONGEST);
   } else if (form === "grown" || hands > 2) {
     const old = form === "grown";
     chamber(old ? "the old folks' chamber" : "the farmhands' chamber", old ? plain : { kit: "farmhands", own: true });
-    if (big || brief.farm) lean("dairy", 0, kb, 4, {}, "the lean-to roof over the dairy");
+    /* (Fable review 109: a full dairy on a farm with no cow) */
+    if (brief.farm && !brief.cows) lean("dairy", 0, kb, 4, { label: "the scullery", kit: "scullery" }, "the lean-to roof over the scullery"); else if (big || brief.farm) lean("dairy", 0, kb, 4, {}, "the lean-to roof over the dairy");
     if (old && hands) { room("bedroom", L, 0, 5, d, { label: "the farmhands' chamber", kit: "farmhands", own: true }); range("end", L, 0, 5, d, "x", "gable", "the lower roof of the farmhands' chamber"); }   /* (past the parlour, by a door of their own: the kitchen keeps its outside wall) */
     /* a store under a lean-to at the kitchen's gable, where the household has grown into every other corner */
     else if (old && big === 2 && L + 3 <= LONGEST) { room("store", -3, 0, 3, d); range("leanto-2", -3, 0, 3, d, flip ? "w" : "e", "leanto", "the lean-to roof over the storeroom"); }
@@ -116,7 +117,7 @@ export function homePlan(brief, rand) {
     /* the store under the slope of a lean-to: behind the kitchen, or behind the main room; and in a large house a chamber to spare */
     const spare = big === 2 && !poor, ahead = spare && chamber("the guest chamber", { kit: "guestroom" });
     const w = Math.min(6, Math.max(5, kb)), atMain = !up && (loft || side < 0.4) && main >= 7 && (!spare || ahead);
-    lean("store", atMain ? kb + main - w : 0, atMain ? w : kb, 3, {}, "the lean-to roof over the storeroom");
+    if (brief.cows) lean("dairy", atMain ? kb + main - w : 0, atMain ? w : kb, 4, {}, "the lean-to roof over the dairy"); else lean("store", atMain ? kb + main - w : 0, atMain ? w : kb, 3, {}, "the lean-to roof over the storeroom");
   }
 
   /* ---- fires, stairs, fixed doors ---- */

@@ -1645,6 +1645,17 @@ t("fa-6 a farm shows what it does (the Opus review of 0.21.0): who ploughs has a
   for (const grows of ["mixed", "grain", "stock", "hay"]) { const p = farm({ size: "large", grows, condition: "abandoned" }), hay = p.floors.flatMap(f => f.pieces).filter(q => ["hay", "bales", "haystack"].includes(q.kind));
     assert.ok(hay.length && hay.every(q => /rotted/.test(lab(q)) && namedPiece(q)?.key === "oldhay"), `${grows}: fresh hay on a farm nobody works`); }
 });
+t("fa-7 a farm's parts fit each other (Fable review 109): a dairy and a churn only where there are cows; muck by the beasts and water within reach of them; the cart off the line of the great doors; nothing but ground before a hay barn's open side; nothing bright or dry in a farmhouse left for years", () => {
+  const at = p => [p.x + p.w / 2, p.y + p.h / 2], far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  for (const grows of ["mixed", "grain", "stock", "hay"]) for (const size of ["small", "medium", "large"]) for (const means of ["humble", "comfortable", "grand"]) for (const seed of [1, 2]) { const b = { kind: "farm", grows, size, means, seed }, p = placeFromBrief(b), g = p.floors[0], tag = JSON.stringify(b), get = id => g.pieces.find(q => q.id === id), all = p.floors.flatMap(f => f.pieces);
+    const cows = grows === "mixed" || grows === "stock" || (grows === "hay" && size !== "small"), dairy = g.rooms.some(r => r.purpose === "dairy" && r.kit !== "scullery");
+    if (!cows) assert.ok(!dairy && !all.some(q => /churn|milk pan/.test(q.label ?? "")), `${tag}: a dairy and no cow`); else if (size !== "small") assert.ok(dairy, `${tag}: cows and no dairy`);
+    const stalls = g.pieces.filter(q => q.kind === "stall"), near = q => Math.min(...stalls.map(s => far(at(q), at(s)))); assert.ok(near(get("yard-muck")) <= 13, `${tag}: muck ${near(get("yard-muck")).toFixed(1)} from the nearest stall`);
+    assert.ok(far(at(get("yard-well")), at(get("yard-trough"))) <= 13, `${tag}: the trough far from the well`);
+    const cart = get("yard-cart"); if (cart) for (const o of g.openings.filter(o => o.pair && o.bld !== "house")) { const x = Math.min(o.a[0], o.b[0]); assert.ok(Math.abs(at(cart)[0] - x - 0.5) >= 1.1, `${tag}: a cart in the line of ${o.label}`); }
+    for (const r of g.rooms.filter(r => r.purpose === "haybarn")) assert.ok(!g.pieces.some(q => /^yard-/.test(q.id ?? "") && q.x < r.x + r.w && q.x + q.w > r.x && q.y >= r.y + r.h - 0.1 && q.y < r.y + r.h + 2), `${tag}: something before the hay barn`);
+    if (seed === 1) { const old = placeFromBrief({ ...b, condition: "abandoned" }).floors.flatMap(f => f.pieces); for (const q of old) { if (q.kind === "rug") assert.match(q.label, /faded|rotted|dust/, tag); assert.doesNotMatch(q.label ?? "", /set with pewter|^a box of firewood|(?<!mouldy )threshed (?:mouldy )?grain/, tag); if (["shelter", "coop"].includes(q.kind)) assert.equal(namedPiece(q)?.key, "wreckshed", tag); } } }
+});
 t("fa-3 no room of a lived-in farm is left empty: a stable's hayloft has its hay (found by the desk check of 0.21.0)", () => {
   for (const grows of ["mixed", "grain", "stock", "hay"]) for (const size of ["small", "medium", "large"]) for (const f of placeFromBrief({ kind: "farm", grows, size, means: "comfortable", condition: "kept", seed: 2 }).floors)
     for (const r of f.rooms) assert.ok(f.pieces.some(q => !q.stair && q.kind !== "stairwell" && q.x + q.w / 2 > r.x && q.x + q.w / 2 < r.x + r.w && q.y + q.h / 2 > r.y && q.y + q.h / 2 < r.y + r.h), `${grows} ${size} ${f.id}: ${r.label} is empty`);
@@ -4596,7 +4607,9 @@ t("bd-10 (review of 0.9.2) a repaint's long list of bare spots never pushes the 
 });
 /* 0.20.0: the mess of stables and barns (mess.mjs) */
 const MESS_BRIEFS = [["inn", "medium"], ["inn", "large"], ["manor", "medium"], ["manor", "large"], ["farm", "small"], ["farm", "large"], ["castle", "medium"], ["keep", "small"]].flatMap(([kind, size]) => [1, 2].map(seed => ({ kind, size, means: ["humble", "comfortable", "grand"][seed], condition: "kept", seed })));
-t("ms-1 a lived-in stable or barn has hay before its stalls and something along a wall, none of it in a doorway, over a standing piece or out of its room, and it stops and slows nobody; a place left for years has none", () => {
+/* what lies in a place left for years (Fable review 109) */
+const FALLEN = /^(?:dead leaves|splintered boards|a patch of fallen plaster|a broken chair|a smashed crock|a stove-in bucket)/;
+t("ms-1 a lived-in stable or barn has hay before its stalls and something along a wall, none of it in a doorway, over a standing piece or out of its room, and it stops and slows nobody; a place left for years has only what fell in it", () => {
   const over = (a, b) => a.x < b.x + b.w - 0.01 && a.x + a.w > b.x + 0.01 && a.y < b.y + b.h - 0.01 && a.y + a.h > b.y + 0.01; let hay = 0, stalls = 0;
   for (const b of MESS_BRIEFS) { const p = placeFromBrief(b), tag = JSON.stringify(b), all = p.floors.flatMap(f => f.pieces.filter(q => q.mess)); assert.ok(all.some(q => q.kind === "spill") && all.some(q => q.kind === "clutter"), tag);
     for (const f of p.floors) { stalls += f.pieces.filter(q => q.kind === "stall").length;
@@ -4604,9 +4617,9 @@ t("ms-1 a lived-in stable or barn has hay before its stalls and something along 
         for (const o of f.openings) if (o.kind !== "window") for (const q of openingSquares(o)) assert.ok(!over(m, q), `${tag} ${m.id} in the way of ${o.label}`);
         for (const q of f.pieces) if (!q.mess && !q.on && !kindOf(q).hung && !kindOf(q).flat) assert.ok(!over(m, q), `${tag} ${m.id} (${m.label}) under ${q.label}`);
         const x = fightOf(m); assert.ok(!x.moves && x.cover == null && x.role !== "slow", `${tag} ${m.id} in a fight: ${x.role}`); }
-      const with_ = paintPrompt(p, f); if (f.pieces.some(q => q.mess && q.kind === "spill" && /stall/.test(q.label))) assert.match(with_, /loose hay spilling out of the stalls/, tag); if (!["castle", "farm"].includes(b.kind)) assert.ok(with_.length <= PROMPT_MAX, `${tag} ${f.id}: ${with_.length}`);   /* (a castle is sent in frames: bd-6) */ } 
-    assert.ok(!placeFromBrief({ ...b, condition: "abandoned" }).floors.some(f => f.pieces.some(q => q.mess)), `${tag} left for years`); }
-  assert.ok(hay > stalls * 0.5, `hay before ${hay} of ${stalls} stalls`);
+      const with_ = paintPrompt(p, f); if (f.pieces.some(q => q.mess && q.kind === "spill" && /stall/.test(q.label))) assert.match(with_, /loose hay spilling out of some of the stalls/, tag); if (!["castle", "farm"].includes(b.kind)) assert.ok(with_.length <= PROMPT_MAX, `${tag} ${f.id}: ${with_.length}`);   /* (a castle is sent in frames: bd-6) */ } 
+    const left = placeFromBrief({ ...b, condition: "abandoned" }).floors.flatMap(f => f.pieces.filter(q => q.mess)); assert.ok(left.every(q => FALLEN.test(q.label)) && !!left.length === (b.kind !== "castle"), `${tag} left for years`); }
+  assert.ok(hay > stalls * 0.3 && hay < stalls * 0.65, `hay before ${hay} of ${stalls} stalls`);
 });
 t("ms-2 no two stalls spill alike, a brief gives the same mess twice, and nothing else is moved by it", () => {
   for (const b of MESS_BRIEFS.slice(0, 6)) { const p = placeFromBrief(b), of = q => q.floors.flatMap(f => f.pieces.filter(x => x.mess)); assert.deepEqual(of(placeFromBrief(b)), of(p));
@@ -4627,7 +4640,7 @@ t("ms-2 no two stalls spill alike, a brief gives the same mess twice, and nothin
     for (const p of gather().values()) if (plain[p.kind] && !namedPiece(p) && !plain[p.kind].test(p.label)) bad.push(`${p.kind}: ${p.label}`); assert.deepEqual(bad, []); });
   t("nm-3 a drawing holds only the beasts its words name", () => { const n = q => strokes({ w: 2, h: 2, z: 3, ...q }).length;
     assert.ok(n({ kind: "sty", label: "the hens' little fenced run, hens scratching in it" }) > n({ kind: "sty", label: "the hens' little fenced run" })); assert.ok(n({ kind: "kennel", label: "a dog pen of wooden rails, a hound asleep on the straw" }) > n({ kind: "kennel", label: "a dog pen of wooden rails, straw on its floor" }));
-    assert.ok(n({ kind: "coop", label: "a small timber hen coop" }) > n({ kind: "coop", label: "a small, empty timber hen coop, its door hanging and its hens long gone" })); assert.equal(namedPiece({ kind: "coop", label: "an empty, rotted hen coop, its roof caved in" }), null, "a wreck keeps a wreck's drawing"); }); }
+    assert.ok(n({ kind: "coop", label: "a small timber hen coop" }) > n({ kind: "coop", label: "a small, empty timber hen coop, its door hanging and its hens long gone" })); assert.equal(namedPiece({ kind: "coop", label: "an empty, rotted hen coop, its roof caved in" })?.key, "wreckshed", "a rotted coop is a heap of boards"); }); }
 t("ms-5 a building painted by itself keeps all of its mess: inn, manor, farm, castle", () => {
   for (const b of [{ kind: "inn", size: "medium" }, { kind: "manor", size: "medium" }, { kind: "farm", size: "large" }, { kind: "castle", size: "small" }]) {
     const p = placeFromBrief({ ...b, means: "comfortable", condition: "kept", seed: 1 }); let n = 0;
@@ -4635,15 +4648,17 @@ t("ms-5 a building painted by itself keeps all of its mess: inn, manor, farm, ca
       for (const q of f.pieces.filter(q => q.mess)) { n++; assert.ok(seen.has(q.id), `${b.kind} ${f.id}: ${q.id}`); } }
     assert.ok(n > 5, `${b.kind}: ${n}`); }
 });
-t("ms-4 0.21.0: every kind of lived-in room has mess that fits its work, off the doorways and clear of every piece; a grand room is oftener tidy than a poor one; nothing is left in a place nobody lives in", () => {
-  const over = (a, b) => a.x < b.x + b.w - 0.01 && a.x + a.w > b.x + 0.01 && a.y < b.y + b.h - 0.01 && a.y + a.h > b.y + 0.01, seen = new Set(), share = { humble: [0, 0], grand: [0, 0] }, words = new Set(Object.values(ROOM_CLUTTER).flat().map(q => q[0]));
+t("ms-4 0.21.0: every kind of lived-in room has mess that fits its work, off the doorways and clear of every piece; a grand room is oftener tidy than a poor one; in a place nobody lives in lies only what fell, off the doorways; one dog and one broom a building", () => {
+  const over = (a, b) => a.x < b.x + b.w - 0.01 && a.x + a.w > b.x + 0.01 && a.y < b.y + b.h - 0.01 && a.y + a.h > b.y + 0.01, seen = new Set(), share = { humble: [0, 0], grand: [0, 0] }, words = new Set(Object.values(ROOM_CLUTTER).flat().map(q => q[0])), wash = /^(?:dairy|scullery)$/;
   for (const kind of ["house", "smithy", "shop", "tavern", "inn", "manor", "temple", "tower", "farm"]) for (const size of ["small", "large"]) for (const means of ["humble", "grand"]) { const b = { kind, size, means, condition: "kept", seed: 1 }, p = placeFromBrief(b), tag = JSON.stringify(b);
-    for (const f of p.floors) for (const r of f.rooms) { const mine = f.pieces.filter(q => q.mess && q.id.replace(/\d+$/, "") === `mess-${r.id}-`), list = ROOM_CLUTTER[groupOf(r)]; if (!list || f.pieces.some(q => q.kind === "stall" && over(q, r))) continue; share[means][1]++; if (mine.length) share[means][0]++;
+    for (const f of p.floors) for (const r of f.rooms) { const mine = f.pieces.filter(q => q.mess && q.id.replace(/\d+$/, "") === `mess-${r.id}-`), list = wash.test(r.kit ?? r.purpose) ? ROOM_CLUTTER.kitchen : ROOM_CLUTTER[groupOf(r)]; if (!list || f.pieces.some(q => q.kind === "stall" && over(q, r))) continue; share[means][1]++; if (mine.length) share[means][0]++;
       for (const m of mine) { if (!words.has(m.label)) continue; seen.add(groupOf(r)); assert.ok(list.some(q => q[0] === m.label), `${tag}: ${m.label} in ${r.label}`); assert.ok(m.x >= r.x && m.y >= r.y && m.x + m.w <= r.x + r.w && m.y + m.h <= r.y + r.h, `${tag} ${m.id}`);
         for (const o of f.openings) if (o.kind !== "window") for (const q of openingSquares(o)) assert.ok(!over(m, q), `${tag} ${m.label} in the way of ${o.label}`);
         for (const q of f.pieces) if (q !== m && !q.on && !kindOf(q).hung) assert.ok(!over(m, q), `${tag} ${m.label} over ${q.label}`);
         const x = fightOf(m); assert.ok(!x.moves && x.cover == null, tag); } } 
-    assert.ok(!placeFromBrief({ ...b, condition: "abandoned" }).floors.some(f => f.pieces.some(q => q.mess)), tag); }
+    const all = p.floors.flatMap(f => f.pieces.filter(q => q.mess)), many = (re, bld) => all.filter(q => re.test(q.label) && (bld === undefined || (q.bld ?? "") === bld)).length; assert.ok(many(/the dog's/) <= 1, `${tag}: two dogs`); for (const bld of new Set(all.map(q => q.bld ?? ""))) assert.ok(many(/^a broom/, bld) <= 1, `${tag}: brooms`);
+    const old = placeFromBrief({ ...b, condition: "abandoned" }); let fell = 0; for (const f of old.floors) for (const m of f.pieces.filter(q => q.mess)) { fell++; assert.match(m.label, FALLEN, tag); for (const o of f.openings) if (o.kind !== "window") for (const q of openingSquares(o)) assert.ok(!over(m, q), `${tag} ${m.label} in the way of ${o.label}`);
+      for (const q of f.pieces) if (q !== m && !q.on && !kindOf(q).hung && !kindOf(q).flat) assert.ok(!over(m, q), `${tag} ${m.label} over ${q.label}`); } assert.ok(fell > 1, `${tag}: a swept ruin`); }
   assert.ok(seen.size >= 14, [...seen].join(" ")); const of = k => share[k][0] / share[k][1]; assert.ok(of("humble") > of("grand") + 0.15 && of("humble") > 0.6, `${of("humble")} against ${of("grand")}`);
 });
 console.log(`unit: ${n} passed${SK > 1 ? ` of ${seen} (shard ${SI + 1} of ${SK})` : ""}`);

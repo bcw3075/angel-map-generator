@@ -324,7 +324,7 @@ export function normalBrief(b = {}) {
     /* 0.4.0: floors above the ground floor (0 to 2) and a cellar */
     upper: Math.max(0, Math.min(2, Math.round(Number(b.upper) || 0))), cellar: b.cellar === true || b.cellar === "true" || b.cellar === "on",
     /* Fable review 3: a site's farmhouse knows it is one (its second big upstairs room sleeps the farmhands) */
-    ...(b.farm === true ? { farm: true, hands: Math.max(0, Math.min(6, Math.round(Number(b.hands) || 0))) } : {}), ...(b.part === true ? { part: true } : {}) };   /* (`part`, 0.18.0: one building of a site, which lays it out itself) */
+    ...(b.farm === true ? { farm: true, hands: Math.max(0, Math.min(6, Math.round(Number(b.hands) || 0))), ...(b.cows === true ? { cows: true } : {}) } : {}), ...(b.part === true ? { part: true } : {}) };   /* (`part`, 0.18.0: one building of a site, which lays it out itself) */
   /* 0.7.0: a crypt takes a crypt's state (kept or worn is tended, a ruin abandoned), the way in, and no floors of a building; a building
      takes a building's condition (tended is kept, defiled abandoned); a ruin's upper floors fell in */
   if (kindDef(out.kind).crypt) {
@@ -1136,6 +1136,10 @@ function years(t, kind) {
   if (/holy water/.test(t)) return `${t.replace(/ of holy water/, "")}, dry and stained`;
   if (kind === "bench" && /\bstone\b/.test(t)) return `${t.replace(/, polished by .*$/, "")}, furred with moss and dust`;
   if (OLD_HAY.has(kind)) return `a slumped heap of old ${/corn|straw/.test(t) ? "straw" : "hay"}, rotted grey and black`;
+  /* (Fable review 109: a left farmhouse still had its bright rugs, its dry logs and its pewter) */
+  if (kind === "rug") return /rush/.test(t) ? "old rushes gone to grey dust" : /rolled/.test(t) ? "a rolled-up rug, rotted through" : `${t.replace(/^a great woven rug/, "a great rug")}, faded grey and gnawed to holes`;
+  if (kind === "woodbox" && /^a box of firewood/.test(t)) return "a broken box, a few grey, rotten logs left in it";
+  if (kind === "sideboard" && /pewter|silver/.test(t)) return `${t.replace(/ (?:set|laid) with .*$/, "")}, its doors hanging open, nothing left in it`;
   if (kind === "plough") return "an old wooden plough, its beam split and its share rusted through";
   if (/heap of (?:clean |loose )?straw/.test(t)) return "a heap of old loose straw, rotted grey and black";
   if (/\b(?:cow|ox|calf) stall/.test(t)) return `an empty ${/\b(cow|ox|calf) stall/.exec(t)[1]} stall, its straw rotted black, the manger split`;
@@ -1205,7 +1209,7 @@ export function spoiled(text) {
     .replace(/(?<!rotted |(?:apples|onions|turnips|potatoes|roots) and )\b(apples|onions|turnips|potatoes|roots)( and (?:apples|onions|turnips|potatoes|roots))?\b/g, "rotted $1$2")
     /* 0.11.1 (bug check, 13): the grain is mouldy, not the bin ("a wooden mouldy grain bin"), and before how it was put up ("salted mouldy beans") */
     .replace(/\b(grain|flour|meal) bin full of (?!mouldy)/g, "bin of mouldy ").replace(/(?<!mouldy )\b(?:salted|dried) (beans|peas)\b/g, "mouldy $&").replace(/\boatmeal, safe from mice\b/g, "mouldy oatmeal, fouled by mice")
-    .replace(/(?<!mouldy |mouldy salted |mouldy dried |wood |(?:grain|beans|flour) and )\b(grain|beans|flour)( and (?:grain|beans|flour))?\b(?! mill| bin| hopper)/g, "mouldy $1$2")
+    .replace(/(?<!mouldy |mouldy seed |mouldy threshed |mouldy salted |mouldy dried |wood |(?:grain|beans|flour) and )\b(grain|beans|flour)( and (?:grain|beans|flour))?\b(?! mill| bin| hopper| shovel| sacks)/g, "mouldy $1$2").replace(/\b(seed|threshed) mouldy grain\b/g, "mouldy $1 grain")
     .replace(/(?<!spoiled )\b(salt fish|salted meat|salt meat)\b/g, "spoiled $1")
     .replace(/\bhard bread and cheese\b/g, "bread and cheese long gone to mould").replace(/\bwrapped cheeses\b/g, "mould-black cheeses").replace(/\bbread, cheeses\b/g, "mouldy bread, mould-black cheeses")
     .replace(/\bjars of preserves\b/g, "jars of spoiled preserves")

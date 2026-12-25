@@ -14,7 +14,7 @@ import { yardPieces, landFits, landSpot } from "./yard.mjs";
 import { walk, runsOf } from "./paths.mjs";
 import { kindOf } from "./catalog.mjs";
 import { useZones, openingSquares } from "./place.mjs";
-import { householdOf } from "./surroundings.mjs";
+import { householdOf, keepsCows } from "./surroundings.mjs";
 import { standsOn } from "./ranges.mjs";
 import { farmParts, farmShell, farmPlan, farmYard, isFarmShell, stallRow } from "./farm.mjs";
 
@@ -219,7 +219,7 @@ export function siteShell(brief, { buildOne, words, ruin = false }) {
   for (const [i, part] of parts.entries()) {
     if (part.kind) built[part.id] = buildOne({ kind: part.kind, size: part.sizeBy?.[brief.means] ?? part.size, means: brief.means, condition: brief.condition, seed: brief.seed + i * 101, upper: i === 0 ? brief.upper : 0, cellar: i === 0 ? brief.cellar : false, power: brief.power, alone: true, farm: brief.kind === "farm",
       /* 0.18.0: a home is planned for who lives in it and where it stands; the farmhouse takes the farm's own choice of floors, any other house its household's */
-      household: brief.household, settlement: brief.settlement, country: brief.country, ...(brief.kind === "farm" ? { hands: householdOf(brief).hands, floorsBy: brief.floorsBy } : part.kind === "house" ? { floorsBy: "household", part: true } : {}) });
+      household: brief.household, settlement: brief.settlement, country: brief.country, ...(brief.kind === "farm" ? { hands: householdOf(brief).hands, floorsBy: brief.floorsBy, ...(keepsCows(brief) ? { cows: true } : {}) } : part.kind === "house" ? { floorsBy: "household", part: true } : {}) });
     /* a stable's or coach house's great doors face the approach too (Fable review 1: lying across the map, its gable doors faced the map's
        edge); a shed or granary may lie either way, its door facing down the map */
     /* 0.21.0: a farm's stand round its yard, each turned to it, so where they go is settled first, from the finished house (farm.mjs) */
@@ -240,6 +240,8 @@ export function siteShell(brief, { buildOne, words, ruin = false }) {
       if (back) { const r = sh.floors[0].rooms[0]; if (part.out === "stable") r.kit = "innstable"; sh.floors[0].pieces.push(...stallRow(r, part.out, part.size, brief.means, { back, doorEnd: sh.floors[0].openings.some(o => o.kind === "door" && o.a[1] === r.y && o.b[1] === r.y) ? "n" : "s" })); }
       built[part.id] = carryChimneys(furnish({ ...sh, id: `out-${part.out}-${part.size}-${brief.means}`, brief: { kind: part.out, means: brief.means, site: brief.kind } }, { seed: brief.seed + i * 101 })); }
   }
+  /* (Fable review 109: a butter churn on a farm with no cow) */
+  if (brief.kind === "farm" && !keepsCows(brief)) for (const p of built.house.floors.flatMap(f => f.pieces)) if (p.kind === "bucket" && /churn/.test(p.label ?? "")) p.label = "a bucket of kitchen slops";
   const boxes = Object.fromEntries(parts.map(p => [p.id, boxOf2(built[p.id].floors.find(f => f.id === "ground"))]));
   const water = brief.kind === "mill" && brief.power !== "wind";
   const { at, cols, rows } = farm ?? arrange(parts, Object.fromEntries(Object.entries(boxes).map(([k, b]) => [k, { w: b.w, h: b.h }])), rand, { top: brief.kind === "manor" ? EDGE + 6 : brief.kind === "inn" && brief.size === "small" ? EDGE + 5 : EDGE, yardOn: built[parts[0].id].yardOn, backBySide: brief.kind === "manor", backByYard: brief.kind === "inn", side: water ? EDGE + 1 + SPILL_W : brief.kind === "inn" ? EDGE + 2 : EDGE });   /* Fable review 6: an inn's kitchen yard on its outer side (the well was round the corner) */
@@ -654,7 +656,7 @@ function innYard(place, g, kept, boxes) {
     /* (third review: a busy coaching inn with no coach) */
     if (place.brief.means !== "humble" && F.gate) put({ id: "yard-cart", kind: "carriage", label: worn("a travelling coach, its pole down, waiting for fresh horses", "the rotted wreck of a coach, its wheels gone"), w: 1.6, h: 3.2, z: 6, color: "#6a3a2a" }, grid(1.6, 3.2, away, B.y + 3, 4));
     else put({ id: "yard-cart", kind: "cart", label: worn("a guest's two-wheeled cart, its shafts resting on the ground", "a broken cart, one wheel gone"), w: 1.2, h: 2.4, z: 3, color: "#7a5636" }, grid(1.2, 2.4, away, B.y + 2.6, 4));
-    if (sd) { put({ id: "yard-muck", kind: "muck", label: worn("a muck heap by the stable, a fork stuck in it", "an old, grassed-over muck heap by the stable"), w: 1.6, h: 1.4, z: 1.5, color: "#5a4632" }, grid(1.6, 1.4, west ? S.x + 1 : S.x + S.w - 1, S.y - 1.6, 3).filter(s => !sd.o.pair || Math.min(...g.openings.filter(o => o.pair === sd.o.pair).flatMap(o => [o.a[0], o.b[0]])) >= s.x + 1.6 || Math.max(...g.openings.filter(o => o.pair === sd.o.pair).flatMap(o => [o.a[0], o.b[0]])) <= s.x) /* (0.21.0: never before the doors of a stable six squares wide) */);
+    if (sd) { put({ id: "yard-muck", kind: "muck", label: worn("a muck heap by the stable, a fork stuck in it", "an old, grassed-over muck heap by the stable"), w: 1.6, h: 1.4, z: 1.5, color: "#5a4632" }, grid(1.6, 1.4, west ? S.x + 1 : S.x + S.w - 1, S.y - 1.6, 3).filter(s => s.x >= B.x + 0.3 && s.x + 1.6 <= B.x + B.w - 0.3 && s.y >= B.y + 0.3 /* (Fable review 109: it lay outside the fence, where no groom can fork it) */ && !sd.o.pair || Math.min(...g.openings.filter(o => o.pair === sd.o.pair).flatMap(o => [o.a[0], o.b[0]])) >= s.x + 1.6 || Math.max(...g.openings.filter(o => o.pair === sd.o.pair).flatMap(o => [o.a[0], o.b[0]])) <= s.x) /* (0.21.0: never before the doors of a stable six squares wide) */);
       put({ id: "yard-hay", kind: "bales", label: worn("hay sheaves stacked by the stable door", "a few rotted hay sheaves"), w: 1.8, h: 0.9, z: 3, color: "#c8a85a" }, grid(1.8, 0.9, sd.sq[0] + (west ? 3.5 : -2.5), sd.sq[1] + 0.4, 2.5).filter(s => !hitches(g).some(q => overlap({ ...s, w: 1.8, h: 0.9 }, q, 0))));
       const lamp2 = put({ id: "yard-lantern-2", kind: "lanternpost", label: worn("a lantern on a tall post by the stable doors, lit", "a rusted post with a broken, empty lantern"), w: 0.35, h: 0.35, z: 7, color: "#2e2e30", lit: kept }, grid(0.35, 0.35, sd.sq[0] + (west ? -1.6 : 2.6), sd.sq[1], 1.5));
       if (lamp2 && kept) g.lights.push({ kind: "lantern", fixture: lamp2.id, x: r3(lamp2.x + 0.175), y: r3(lamp2.y + 0.175), bright: 30, dim: 60, color: "#ffc070", bld: place.buildings[0].id }); }

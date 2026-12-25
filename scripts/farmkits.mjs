@@ -41,7 +41,7 @@ export const FARM_KITS = {
     anchor: [],
     groups: [
       { id: "stable-bin", kind: "bin", label: "a feed bin of oats", at: "wall", w: 1.2, h: 0.7, z: 3, color: WOOD, optional: true },
-      { id: "stable-tack", kind: "rack", label: "a rack of collars, bridles and plough harness", at: "wall", w: 1.5, h: 0.4, z: 5.5, color: DARK, want: { window: "away" }, optional: true }
+      { id: "stable-tack", kind: "rack", label: "a rack of collars, bridles and harness", at: "wall", w: 1.5, h: 0.4, z: 5.5, color: DARK, want: { window: "away" }, optional: true }
     ],
     storage: [{ id: "stable-hay", kind: "hay", label: "a heap of hay for the horses", at: "corner", w: 1.1, h: 1, z: 4, color: HAY, optional: true }],
     fill: [bucket("a water bucket"), { kind: "chest", label: "a chest of horse blankets", w: 1, h: 0.6, z: 2, color: "#5e3e22", at: "wall", once: true }]
