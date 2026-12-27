@@ -22,6 +22,8 @@ The module itself: its setting, its hooks, the left-bar button and the API other
 - **0.12.1:** the build dialog is its own file and feature now (window.md): what it asks, says and looks like is there. The lines below about the dialog's rows tell when each came; where one stands and when it shows is window.md's.
 - **0.19.0: an inn where a tavern is usual can be made one in a click**: the inn's notice in the build dialog has "Make it a tavern instead". It changes the form only; Build still builds. The floors picked earlier for the other kind come back, as they do when the kind is changed by hand.
 - **0.19.0: a free draft is told more of what the photograph shows**: the roof's form and cover, the yard's ground and a mill's water, in words tested on the free painter first (draft.md).
+- 0.21.0: the build dialog asks a farm what it grows or keeps (`grows`: bits of everything, beasts, hay, corn), kept with the last brief; the choices are surroundings.md's, their buildings farm.md's.
+
 ## How it works
 - `init`: the world setting `paintSize` ("1K" or "2K"; shown), and `paintGrant` (hidden, an Object): the GM's override of the bridge's hourly painting limit, written only by a GM's press (paint.mjs); and `describeAsk` (hidden, an Object), the dialog's plain-words reading (describe.mjs).
 - `setup`: registers the `getSceneControlButtons` handler then, so it runs after every module's top-level handlers and finds Survey Sheet's `lythara` group when it is there (a top-level handler would run first: modules load in id order). Without that group it makes its own on the notes layer, with a plain Select tool active, so opening the group builds nothing.

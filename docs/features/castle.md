@@ -140,6 +140,7 @@ A castle: buildings in a ward inside a curtain wall with a gate, a stair up to t
 - **The garderobes' `drop`** scores each face: never by the front door, over the well or into the hall; the front and a free keep's face toward the hall last. Where all are foul, and in the hall range's chamber, a close stool stands in the room.
 - **A keep castle's hall range** fills the far curtain between its towers, a square or two short of each where a tower's door opens; its ward is deep enough for the muster ground, which may lie over the keep's lane.
 - The paintings a castle takes: small 12 to 24, medium 21 to 42, large 33 to 67 (0.15.0: 14 to 27, 23 to 45, 33 to 67).
+- 0.21.0: a small fort's stable keeps its 7 by 9 squares (`dims`), though an inn's is narrower now; a castle's rooms get fitting mess like every other lived-in room (mess.md), one mess for a set of towers that share a painting.
 
 ## Checks
 - (cs-1) {unit} 72 small forts (3 means, kept, worn, abandoned, layouts 1 to 8): no place, furnish or brief problems; five levels (castles part 2); the walk of five rooms with a parapet on the outer edge and an edge on the inner; the curtain's ground and upper squares solid.

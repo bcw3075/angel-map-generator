@@ -27,6 +27,7 @@ The framed painting: a building standing in a big stretch of open ground is pain
 - **0.18.0: one frame for a home of several ranges**: on an upper floor a site home's frame takes in its lower ranges' roofs, and a home with no floor that high is one frame round all its roofs.
 - **0.19.0:** a trade's ranges are framed as a home's are: one frame round all its roofs.
 - **0.20.0: an inn's or a manor's yard is painted again whole, one owner for each outdoor piece**, by the castles' rule; past 30 squares, all one painting holds sharp, the piece is the ground picture's.
+- 0.21.0: a farm's trodden yard is named to the painter of the surround; the free painter is told of dry earth, fallen leaves or bare rock round a building as well as grass (`DRAFT_ROUND`; draft.md).
 
 ## How it works, 0.7.1
 - `frameOf(place, floor)`: a ground floor (elevation 0) in its yard whose rooms and YARD squares round them cover at most FRAME_SHARE (0.6) of the map gets a frame (whole squares, inside the map); no building from a brief does (fr-1).
