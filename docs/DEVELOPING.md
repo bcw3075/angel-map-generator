@@ -54,7 +54,7 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | place | `docs/features/place.md` | scripts/place.mjs, scripts/catalog.mjs | 17 |
 | progress | `docs/features/progress.md` | scripts/progress.mjs | 5 |
 | ranges | `docs/features/ranges.md` | scripts/ranges.mjs, scripts/trades.mjs, scripts/greathouses.mjs | 21 |
-| render | `docs/features/render.md` | scripts/render.mjs, scripts/vendor/three.mjs, tools/review/small.mjs, tools/test/render.mjs, tools/build-three.sh, tools/three-entry.mjs | 16 |
+| render | `docs/features/render.md` | scripts/render.mjs, scripts/vendor/three.mjs, tools/review/small.mjs, tools/test/render.mjs, tools/build-three.sh, tools/three-entry.mjs | 17 |
 | ruin | `docs/features/ruin.md` | scripts/ruin.mjs | 8 |
 | site | `docs/features/site.md` | scripts/site.mjs | 10 |
 | spot | `docs/features/spot.md` | scripts/stand.mjs | 5 |
@@ -62,7 +62,7 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | store | `docs/features/store.md` | scripts/store.mjs | 9 |
 | strong | `docs/features/strong.md` | scripts/strong.mjs | 7 |
 | surroundings | `docs/features/surroundings.md` | scripts/surroundings.mjs, tools/critic/real-places.mjs, tools/critic/waits.mjs, tools/critic/fight-guard.mjs, tools/ledger/fight-baseline.json, tools/test/surroundings.mjs, tools/review/geometry.mjs, tools/review/geometry-0.11.1.json, tools/review/pool.mjs | 30 |
-| things | `docs/features/things.md` | scripts/things.mjs | 6 |
+| things | `docs/features/things.md` | scripts/things.mjs | 7 |
 | window | `docs/features/window.md` | scripts/window.mjs, tools/test/window.mjs, tools/test/windowpage.mjs | 15 |
 | writer | `docs/features/writer.md` | scripts/writer.mjs | 10 |
 | yard | `docs/features/yard.md` | scripts/yard.mjs, scripts/paths.mjs | 7 |

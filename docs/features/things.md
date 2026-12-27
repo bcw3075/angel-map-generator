@@ -12,6 +12,8 @@ The photograph's drawings of small pieces a stranger could not name: things hung
 - **Two different things never share a drawing** (Angel's pick): plain brown boards stood for a washstand, a kneeling bench and a spinet alike.
 - **A hung thing is drawn as if it leaned out from its wall a little** (Angel's pick): from straight above, a cloak on a peg is a sliver, half sunk in the wall. So it lies on the floor beside its wall in the picture only, at most a bit over half a square, above whatever stands there. The walls, the rules and a fight see the piece where it always was.
 - **A wreck keeps the drawing of a wreck**: rotted, broken, toppled, torn or bare pieces, and suits of armour, are left to the drawings they had.
+- **A chair looks where its sitter would** (Angel's pick): now that backs show, one turned from its table shows too. `chairFace` goes by the table's nearest edge, then the piece's own side, then the fire. The drawing alone: the piece's box stays.
+- **Redrawn after a painter had them** (6 paintings of each, 2026-12-27): a great chair has a tall stuffed or panelled back (a rail and spindles were painted away); stacked stools are two pale oval seats with splayed legs (squares with legs up came back as crates); a cradle is a dark boat on two rockers with a red blanket (blue and white was a mirror or a window); a banner's arms are one large gold shield (a small cream one changed colour); a small statue has a clear head and open arms (joined hands were a folded cloth).
 - **Drawing only**: nothing here changes a place, a word sent to the painter, a light or a fight.
 
 ## How it works
@@ -25,12 +27,15 @@ The photograph's drawings of small pieces a stranger could not name: things hung
 - (th-3) {unit} A hung thing lies from its wall's face out into a room, never outside it, whichever wall it hangs on.
 - (th-4) {unit} What is drawn burning gives a light, and nothing burns where the fires are out.
 - (th-5) {unit} No script but the photographer reads the drawings.
+- (th-7) {unit} A chair looks to the table or desk it stands at, or to its fire.
 - (th-6) {live} A house, an inn and a temple built by the real button show the new drawings in the scene's picture, and walls, doors and lights are as the model has them.
 
 ## Traps
 - The first try drew hung things under a shelf or a hearth's stack: they are laid above everything lower than the ceiling now.
 - Slats and rails without their boards read as a ladder: the bedstead took three tries, until its headboard and footboard faced the room.
 - A drawing named by its drawer isn't named by a stranger: folded linen tied with ribbon was read as gift boxes, a lattice of slats as folded furniture, three plain boards at angles as broken wood (they were stools).
+- A banner on the wall behind a row of chairs covered them: where a seat stands under a hung thing, the hung thing is laid below it.
+- A shape can be named by a reader and still be painted as something else: thin parts go first. What matters needs a broad patch of its own colour with a dark edge.
 
 ## Open items
 - none
