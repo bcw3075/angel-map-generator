@@ -7,7 +7,7 @@ import { wallHeight, LOW_WALL_FT, WALL_H, forPainter, standing, testSmithy, segm
 import { namedPiece, drawNamed, NAMED_KEYS } from "../../scripts/named.mjs";
 import { bareSquares, judgePixels, needsRepaint, bareWords, fixSpots, SAMPLE, LIMITS, lookPrompt, judgeLook, lookSpots, LOOK, pieceNamed, changedPieces, CHANGE, countPrompt, countZones, countJson, judgeCount, COUNT } from "../../scripts/check.mjs";
 import { stageOf, doneWords, EXPECT } from "../../scripts/progress.mjs";
-import { KINDS, kindOf } from "../../scripts/catalog.mjs";
+import { KINDS, burns, kindOf } from "../../scripts/catalog.mjs";
 import { furnish, furnishProblems, reachable, smithyShell, houseShell, shopShell, PURPOSES, kitOf, sleepersOf } from "../../scripts/furnish.mjs";
 import { describeSystem, readAnswer } from "../../scripts/describe.mjs";
 import { COUNTRIES } from "../../scripts/surroundings.mjs";
@@ -63,7 +63,8 @@ import { freeDraft, checkOver } from "../../scripts/store.mjs";
 import { voteFacts, freeFloor, voteOf, voteWords, VOTE_REV, VOTE_MOST } from "../../scripts/vote.mjs";
 import { DRAFT_MODEL, storeKind, draftKey, draftStorable, sendAsk, askFacts, staleAfter, draftSeenSet, draftSeenNow, draftSeenOf, draftChanged, draftWords, storeIdle, tallyOf } from "../../scripts/store.mjs";
 import { fixJobs, recordWantsFix, fixNumbers, fixSummary, fixWords } from "../../scripts/bench.mjs";
-import { goodsOf, flatHeap, SUN, lightSide, slopeDepth } from "../../scripts/render.mjs";
+import { goodsOf, flatHeap, SUN, lightSide, slopeDepth, throughFloor } from "../../scripts/render.mjs";
+import { thingOf, thingBox, drawThing, THING_KEYS, chairFace } from "../../scripts/things.mjs";
 import { roofShape, roofWords } from "../../scripts/roofsheet.mjs";
 import { SIGNS, TIERS, EXCUSED, SETTING_HEAD, livedWords, groupOf, tierOf, kindShort, settingWords, groundSetting } from "../../scripts/lived.mjs";
 import { stairsWords } from "../../scripts/stairs.mjs";
@@ -4689,6 +4690,54 @@ t("ms-4 0.21.0: every kind of lived-in room has mess that fits its work, off the
     const old = placeFromBrief({ ...b, condition: "abandoned" }); let fell = 0; for (const f of old.floors) for (const m of f.pieces.filter(q => q.mess)) { fell++; assert.match(m.label, FALLEN, tag); for (const o of f.openings) if (o.kind !== "window") for (const q of openingSquares(o)) assert.ok(!over(m, q), `${tag} ${m.label} in the way of ${o.label}`);
       for (const q of f.pieces) if (q !== m && !q.on && !kindOf(q).hung && !kindOf(q).flat) assert.ok(!over(m, q), `${tag} ${m.label} over ${q.label}`); } assert.ok(fell > 1, `${tag}: a swept ruin`); }
   assert.ok(seen.size >= 14, [...seen].join(" ")); const of = k => share[k][0] / share[k][1]; assert.ok(of("humble") > of("grand") + 0.15 && of("humble") > 0.6, `${of("humble")} against ${of("grand")}`);
+});
+/* 0.20.1: the pieces two strangers could not name have a drawing each (things.mjs) */
+let THINGS_SEEN = null;
+const thingsSeen = () => (THINGS_SEEN ??= (() => { const by = new Map();
+  for (const kind of ["house", "farm", "inn", "tavern", "shop", "smithy", "manor", "temple", "crypt", "keep", "castle", "tower"]) for (const size of ["small", "medium", "large"]) for (const means of ["humble", "comfortable", "grand"]) for (const seed of [1, 2]) {
+    let pl; try { pl = placeFromBrief({ kind, size, means, condition: "kept", seed }); } catch { continue; }
+    for (const f of pl.floors) for (const q of f.pieces) { const it = thingOf(q); if (it) { const a = by.get(it.key) ?? by.set(it.key, new Map()).get(it.key); if (!a.has(`${q.kind}|${q.label}`)) a.set(`${q.kind}|${q.label}`, { q, it, f, pl }); } } }
+  return by; })());
+const penOf = () => { const calls = []; return [calls, new Proxy({}, { get: (o, k) => (k in o ? o[k] : (...a) => { calls.push([k, ...a]); }), set: (o, k, v) => { o[k] = v; calls.push([`=${String(k)}`, v]); return true; } })]; };
+const drawn = (q, it, dark = false) => { const b = thingBox(q, it, 0.1), [calls, g] = penOf(), n = 128; drawThing(b, it, g, Math.max(b.w, b.h) * n, Math.min(b.w, b.h) * n, n, () => 0.4, dark); return calls; };
+t("th-1 every drawing of things.mjs is one a real place uses, draws something with sound numbers, and no two are the same drawing", () => {
+  const by = thingsSeen(), shapes = new Map(); assert.deepEqual(THING_KEYS.filter(k => !by.has(k)), [], "drawings no built place uses");
+  for (const [k, a] of by) for (const { q, it } of a.values()) { const c = drawn(q, it); assert.ok(c.filter(x => ["fill", "stroke", "fillRect"].includes(x[0])).length >= 5, `${k}: ${q.label}`);
+    assert.ok(c.every(x => x.slice(1).every(v => typeof v !== "number" || Number.isFinite(v))) && !c.some(x => x.length > 1 && /NaN|undefined/.test(String(x[1]))), `${k}: ${q.label} has a number that is none`); }
+  for (const [k, a] of by) { const { it } = [...a.values()][0], key = JSON.stringify(drawn({ kind: "x", label: "", x: 0, y: 0, w: 1, h: 1, z: 3 }, it)); assert.ok(!shapes.has(key), `${k} is drawn like ${shapes.get(key)}`); shapes.set(key, k); }
+});
+t("th-2 a wreck, a toppled piece and a suit of armour keep the drawings they had", () => {
+  for (const q of [{ kind: "chair", label: "a broken chair" }, { kind: "statue", label: "a statue of a saint, its face smashed" }, { kind: "pegs", label: "bare pegs" }, { kind: "statue", label: "a suit of armour on a stand" }, { kind: "chair", label: "a chair", toppled: true }, { kind: "table", label: "a table" }]) assert.equal(thingOf(q), null, q.label);
+  assert.equal(thingOf({ kind: "chair", label: "a chair" }).key, "chair"); assert.equal(thingOf({ kind: "pegs", label: "wall pegs with cloaks and a ring of keys" }).key, "keys");
+});
+t("th-3 a hung thing is drawn from its wall's face out into the room, no farther than half a square and a bit, whichever wall it hangs on", () => {
+  let hung = 0; for (const a of thingsSeen().values()) for (const { q, it, f } of a.values()) if (it.hung && q.face) { hung++; const b = thingBox(q, it, 0.1), up = q.face === "n" || q.face === "s"; assert.ok(Math.abs((up ? b.h : b.w) - it.hung) < 1e-9 && it.hung <= 0.56, q.label);
+    const back = { s: b.y - q.y, n: q.y + q.h - b.y - b.h, e: b.x - q.x, w: q.x + q.w - b.x - b.w }[q.face]; assert.ok(Math.abs(back - 0.1) < 1e-9, `${q.label} stands ${back} off its wall`);
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2; assert.ok(f.rooms.some(r => cx > r.x - 0.01 && cx < r.x + r.w + 0.01 && cy > r.y - 0.01 && cy < r.y + r.h + 0.01), `${f.id} ${q.label} is drawn outside every room`); }
+  assert.ok(hung > 15, `${hung} hung things`);
+});
+t("th-4 what things.mjs draws burning gives a light, and nothing burns where the fires are out", () => {
+  const lit = c => c.some(x => x[0] === "=fillStyle" && x[1] === "#fff2b8");
+  for (const a of thingsSeen().values()) for (const { q, it } of a.values()) { assert.ok(!lit(drawn(q, it, true)), `${q.label} burns in the dark`); if (it.key === "sconce" || it.key === "votive") assert.equal(lit(drawn(q, it)), burns(q), `${q.kind} ${q.label}`); }
+});
+t("th-7 a chair looks to its table or its fire", () => {
+  const table = { kind: "table", x: 4, y: 0, w: 1.2, h: 8 }, at = (x, y, more) => ({ kind: "chair", label: "a chair", x, y, w: 0.6, h: 0.6, ...more });
+  assert.deepEqual([at(3.2, 0.2), at(3.2, 7.2), at(5.4, 0.3), at(4.3, -0.8), at(4.3, 8.2)].map(c => chairFace(c, [table, c])), ["e", "e", "w", "s", "n"], "by the edge, a long table's end chairs too");
+  assert.equal(chairFace(at(0, 0, { face: "n" }), [table]), "n", "far from any table: as placed"); assert.equal(chairFace(at(5.4, 3, { face: "e" }), [table]), "w", "at a table: to it");
+  assert.equal(chairFace(at(8, 11, { part: "t" }), [{ kind: "nightstand", id: "t", x: 7.9, y: 10, w: 0.8, h: 0.8 }, { kind: "hearth", x: 11, y: 11, w: 1, h: 2 }]), "n", "to the small table it was set out with, not the fire");
+  assert.equal(chairFace(at(8, 8), [{ kind: "hearth", x: 7.5, y: 10, w: 2, h: 1 }]), "s", "to its fire");
+});
+t("rn-6 every doorway has a floor to run through it", () => {
+  const room = (id, x, y, w, h, floor, solid) => ({ id, x, y, w, h, floor, solid }), hall = room("hall", 0, 0, 6, 5, "planks"), kit = room("kit", 6, 0, 8, 5, "stone"), dairy = room("dairy", 6, 5, 4, 4, "stone"), rock = room("rock", 0, 5, 6, 4, "stone", true), F0 = { rooms: [hall, kit, dairy, rock] };
+  const via = (a, b) => throughFloor(F0, { a, b })?.id ?? null;
+  assert.equal(via([0, 2], [0, 3]), "hall", "an outer wall: the inside floor"); assert.equal(via([14, 2], [14, 3]), "kit"); assert.equal(via([6, 2], [6, 3]), "hall", "boards before stone, the larger room or not");
+  assert.equal(via([7, 5], [8, 5]), "kit", "stone both: the larger"); assert.equal(via([2, 5], [3, 5]), "hall", "never solid masonry"); assert.equal(via([20, 2], [20, 3]), null);
+  let n = 0; for (const [kind, size, condition] of [["house", "medium", "kept"], ["inn", "medium", "kept"], ["keep", "medium", "kept"], ["castle", "medium", "kept"], ["crypt", "small", "tended"]]) for (const f of placeFromBrief({ kind, size, means: "comfortable", condition, seed: 1, upper: 1 }).floors)
+    for (const s of segments(f)) if (s.type === "door" && s.kind !== "barmkin") { n++; assert.ok(throughFloor(f, s), `${kind} ${f.id}: a doorway at ${s.a} with no floor`); }
+  assert.ok(n > 60, `only ${n} doorways seen`);
+});
+t("th-5 the drawings change the picture only: no script but the photographer reads them", () => {
+  for (const f of readdirSync(dir)) if (f.endsWith(".mjs") && f !== "render.mjs" && f !== "things.mjs") assert.ok(!/things\.mjs/.test(readFileSync(new URL(f, dir), "utf8")), f);
 });
 console.log(`unit: ${n} passed${SK > 1 ? ` of ${seen} (shard ${SI + 1} of ${SK})` : ""}`);
 if (failed.length) { console.log(`unit: ${failed.length} failed: ${failed.join(" ")}`); process.exitCode = 1; }
