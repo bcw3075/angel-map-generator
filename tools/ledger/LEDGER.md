@@ -2,24 +2,24 @@
 
 Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow is in README.md.
 
-1390 findings, 62 rules (37 checked by the critic, 13 by a unit test, 12 by eye), 0 exceptions.
+1415 findings, 62 rules (37 checked by the critic, 13 by a unit test, 12 by eye), 0 exceptions.
 
 ## Kinds of mistake
 
 | Kind | Findings | Principle |
 |---|---|---|
-| K1 | 96 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
-| K2 | 117 | Light and warmth: every room people use has a window where it has outside wall, a light at night, and a fire where its rank expects one; windows never touch, sit along a flight, or all share one wall. |
-| K3 | 99 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
-| K4 | 32 | Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts. |
-| K5 | 185 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
+| K1 | 97 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
+| K2 | 118 | Light and warmth: every room people use has a window where it has outside wall, a light at night, and a fire where its rank expects one; windows never touch, sit along a flight, or all share one wall. |
+| K3 | 100 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
+| K4 | 33 | Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts. |
+| K5 | 192 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
 | K6 | 43 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
-| K7 | 134 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
-| K8 | 208 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
+| K7 | 137 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
+| K8 | 211 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
 | K9 | 34 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
-| K10 | 235 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
-| K11 | 131 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
-| K12 | 76 | A real place: its spans, ranges, walls, fires, beds, farm buildings, water and paths are what such a building has where it stands, for who lives there; planned from the facts (class, cover, span, settlement, household), never patched after. |
+| K10 | 240 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
+| K11 | 133 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
+| K12 | 77 | A real place: its spans, ranges, walls, fires, beds, farm buildings, water and paths are what such a building has where it stands, for who lives there; planned from the facts (class, cover, span, settlement, household), never patched after. |
 
 ## Rules
 
@@ -588,3 +588,16 @@ Per case its latest line and the one before it, so a change shows (tools/ledger/
 - R113-22 (K11, deferred): The yards have no mess of their own.
 - R113-23 (K12, deferred): A small farm has two oxen and no plough.
 - R113-24 (K10, deferred): A temple's bell post is a plain disc.
+- R114-13 (K4, deferred): A hay farm has a cart and no beast to draw it.
+- R114-14 (K11, deferred): Settles are turned away from the fire.
+- R114-15 (K8, deferred): Words against picture: a stool 'by the hearth' four squares off, a chest with an empty lid.
+- R114-16 (K10, deferred): In an abandoned barn the threshing floor is bright gold, the sacks look fresh, the glass is whole and three fallen sheds are alike.
+- R114-17 (K10, deferred): A horse blanket on the floor reads as a rock, or lies where no horse is.
+- R114-18 (K10, deferred): The smithy's tool tub can't be read.
+- R114-19 (K3, deferred): The shelter's cows are smaller than the pigs in the sty.
+- R114-20 (K2, deferred): One stable loft has no window.
+- R114-21 (K5, deferred): A privy stands 0.7 from the house wall.
+- R114-22 (K7, deferred): Inn and manor kitchens hold butter churns.
+- R114-23 (K5, deferred): The grand inn's tool shed stands outside its yard fence.
+- R114-24 (K1, deferred): A stair's foot is pinched in a small inn.
+- R114-25 (K10, deferred): Loft pallets are drawn as framed beds.
