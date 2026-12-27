@@ -295,11 +295,11 @@ function drawGoods(p, g, W, H, n, r, { dark: unlit = false } = {}) {
        posts and curtains; mouldered bedding grey-green */
     const head = p.head ?? (W >= H ? "w" : "n"), along = head === "w" || head === "e", Lb = along ? W : H, A = along ? H : W, mould = /moulder|wreck/.test(lab);
     g.setTransform(...{ w: [1, 0, 0, 1, 0, 0], e: [-1, 0, 0, 1, W, 0], n: [0, 1, 1, 0, 0, 0], s: [0, -1, 1, 0, 0, H] }[head]);
-    const fw = ft * 0.35, sheet = mould ? "#9a9478" : "#d8ceb4", blanket = mould ? "#5e6250" : /horse/.test(lab) ? "#7a4a2a" : /quilt/.test(lab) ? "#7a3a4a" : pick(["#5d6f8a", "#6a3a32", "#4f5a3a", "#5e5446", "#3d4a5a"]);
+    const fw = ft * 0.35, sheet = mould ? "#9a9478" : "#d8ceb4", blanket = mould ? "#5e6250" : /horse/.test(lab) ? "#3d4f66" : /quilt/.test(lab) ? "#7a3a4a" : pick(["#5d6f8a", "#6a3a32", "#4f5a3a", "#5e5446", "#3d4a5a"]);
     rect(0, 0, Lb, A, "#4e3420"); rect(0, 0, ft * 0.5, A, "#3a2614"); rect(Lb - ft * 0.35, 0, ft * 0.35, A, "#3a2614"); rect(ft * 0.5, fw, Lb - ft * 0.85, A - 2 * fw, sheet);
     rect(ft * 0.75, fw + ft * 0.3, ft * 1.6, A - 2 * fw - ft * 0.6, mould ? "#a8a288" : "#fdfcf8"); g.strokeStyle = mould ? "#6a6650" : "#9a9284"; g.lineWidth = ft * 0.1; g.strokeRect(ft * 0.75, fw + ft * 0.3, ft * 1.6, A - 2 * fw - ft * 0.6); line(ft * 1.55, fw + ft * 0.45, ft * 1.55, A - fw - ft * 0.45, mould ? "#8a866e" : "#d8d2c0", ft * 0.1);
     const b0 = ft * 2.9; rect(b0, fw, Lb - ft * 0.35 - b0, A - 2 * fw, blanket); rect(b0, fw, ft * 0.8, A - 2 * fw, mould ? "#8a8a72" : "#efe6d0"); line(b0 + ft * 0.8, fw, b0 + ft * 0.8, A - fw, shade(blanket, 0.45), ft * 0.2);   /* the turned-back fold */
-    if (/horse|quilt/.test(lab)) for (let u = b0 + ft * 1.6; u < Lb - ft; u += ft * 0.9) line(u, fw, u, A - fw, shade(blanket, 1.35), ft * 0.12);
+    /* (0.21.0: no stripes on a blanket or a quilt. With them the free painter made a crate with a pillow of the groom's cot, 0 of 12 a bed; plain dark blue, 11 of 12) */
     if (mould) for (let i = 0; i < 10; i++) disc(b0 + r() * (Lb - b0 - ft), fw + r() * (A - 2 * fw), ft * 0.3, "rgba(50,60,40,.35)");
     if (/wreck/.test(lab)) line(0, 0, Lb, A, "#2a1a0e", ft * 0.4);
     if (/canop|curtain/.test(lab)) { for (const v of [0, A - fw]) rect(ft * 0.5, v, Lb - ft * 0.85, fw, "#6a2a2a"); for (const [u, v] of [[0, 0], [Lb - ft * 0.6, 0], [0, A - ft * 0.6], [Lb - ft * 0.6, A - ft * 0.6]]) rect(u, v, ft * 0.6, ft * 0.6, "#2a1a0e"); }
@@ -594,6 +594,9 @@ function drawKeepTop(p, g, W, H, n, r, extra) {
     const rows = Math.max(1, Math.round(V / (n * 0.45)));
     for (let j = 0; j < rows; j++) for (let u = 0; u < U - w * 0.6; u += w) { const l = (V / rows) * (0.9 + 0.08 * r()), a = (r() - 0.5) * 0.06, c = ["#a07a4e", "#8a6540", "#b58d5c", "#7a5838"][Math.floor(r() * 4)];
         g.save(); g.translate(Math.min(U - w * 0.55, u + w * 0.5), (V * (j + 0.5)) / rows); g.rotate(a); rect(-w * 0.5, -l / 2, w, l, "#231810"); rect(-w * 0.4, -l / 2 + 1, w * 0.8, l - 2, c); line(w * 0.05, -l / 2 + 3, w * 0.12, l / 2 - 4, shade(c, 0.6), 1.5); g.restore(); }
+    /* (0.21.0: all lengths, it was painted as a pile of planks): the stack's front leans into view, its round sawn ends in rows */
+    const q = Math.min(n * 0.13, V * 0.17), top = V * 0.36; rect(0, top, U, V - top, "#1f150c");
+    for (let y = V - q, j = 0; y > top + q * 0.4; y -= q * 1.75, j++) for (let u = q + (j % 2) * q; u < U - q * 0.6; u += q * 2.02) { const a = q * (0.88 + 0.12 * r()), t = r() * 6.283; disc(u, y, a, "#5a3e24"); disc(u, y, a * 0.82, ["#d9b27c", "#cda26a", "#e2c08e"][Math.floor(r() * 3)]); g.strokeStyle = "#a87c4a"; g.lineWidth = n * 0.012; g.beginPath(); g.arc(u, y, a * 0.5, 0, 7); g.stroke(); disc(u, y, a * 0.14, "#8a6238"); line(u, y, u + Math.cos(t) * a * 0.75, y + Math.sin(t) * a * 0.75, "#8a6238", n * 0.014); }
     g.restore(); return true; }
   if (sh === "well" && /rotted away|half choked/.test(L)) { g.clearRect(0, 0, W, H); const R0 = Math.min(W, H) / 2, dry = /choked/.test(L); disc(W / 2, H / 2, R0 * 0.98, shade(col, 0.5));
     for (let i = 0; i < 13; i++) { if (i === 4 || i === 9) continue; const a0 = (i / 13) * Math.PI * 2 + 0.03, a1 = ((i + 1) / 13) * Math.PI * 2 - 0.05, o = R0 * (0.9 + 0.07 * r()); g.fillStyle = shade(col, 0.78 + 0.4 * r()); g.beginPath(); g.arc(W / 2, H / 2, o, a0, a1); g.arc(W / 2, H / 2, R0 * 0.66, a1, a0, true); g.closePath(); g.fill(); }
