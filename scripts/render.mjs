@@ -1404,7 +1404,7 @@ export function buildScene(place, floor, doc = globalThis.document) {
   }
   /* (0.21.0: a farm's trodden yard and its ways are one worn ground, its edges ragged) */
   const worn = (place.yard?.patches ?? []).filter(p => p.worn);
-  if (((keep || (!place.castle && place.lived === false)) && place.yard?.paths?.length) || (worn.length && out !== "earth" && out !== "rock")) { const m = new T.Mesh(new T.PlaneGeometry(W, H), pathSheet(place, [...worn, ...(place.yard.paths ?? [])].filter(p => keep || !(drop < 0 && p.spur)), drop < 0 ? 0.55 : 1, doc, worn.length > 0)); m.rotation.x = -Math.PI / 2; m.position.set(W / 2, drop + 0.02, H / 2); m.receiveShadow = true; if (!floor.below) scene.add(m); }
+  if (((keep || (!place.castle && place.lived === false && out !== "earth" && out !== "rock")) && place.yard?.paths?.length) || (worn.length && out !== "earth" && out !== "rock")) { const m = new T.Mesh(new T.PlaneGeometry(W, H), pathSheet(place, [...worn, ...(place.yard.paths ?? [])].filter(p => keep || !(drop < 0 && p.spur)), drop < 0 ? 0.55 : 1, doc, worn.length > 0)); m.rotation.x = -Math.PI / 2; m.position.set(W / 2, drop + 0.02, H / 2); m.receiveShadow = true; if (!floor.below) scene.add(m); }
   else if (out !== "earth" && out !== "rock") for (const p of (place.yard?.paths ?? []).filter(p => !p.court && !(drop < 0 && p.spur))) {   /* (0.15.0: no way worn to a well or a privy that a picture from above doesn't show) */
     const m = new T.Mesh(new T.PlaneGeometry(p.w * F, p.h * F), mat(drop < 0 ? shade(COLORS.path, 0.62) : COLORS.path)); m.rotation.x = -Math.PI / 2;
     m.position.set((p.x + p.w / 2) * F, drop + 0.02, (p.y + p.h / 2) * F); m.receiveShadow = true; scene.add(m);

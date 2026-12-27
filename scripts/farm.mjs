@@ -220,7 +220,7 @@ export function farmYard(place, g, { put, grid, worn, cols, rows }, doors) {
   }
   /* a few steps out from the kitchen door toward the yard, not in the yard's middle however far (review 114: water carried 20 squares to the kitchen of a big farm) */
   add({ id: "yard-well", kind: "well", label: worn("a stone well with a wooden winch and a bucket", "an old stone well, its winch rotted away"), w: 1.4, h: 1.4, z: 3, color: "#8a847a" },
-    [...scan(1.4, 1.4, bx, by, all(offGate, offHay, q => q.d >= 2.4)).map(q => ({ ...q, d: q.d + 0.25 * Math.hypot(q.x + 0.7 - sx, q.y + 0.7 - sy) })).sort((a, b) => a.d - b.d), ...scan(1.4, 1.4, bx, by)]);
+    [...scan(1.4, 1.4, bx, by, all(offGate, offHay, q => q.d >= 2.4)).map(q => ({ ...q, d: q.d + 0.25 * Math.hypot(q.x + 0.7 - sx, q.y + 0.7 - sy) })).sort((a, b) => a.d - b.d), ...scan(1.4, 1.4, bx, by, offGate), ...scan(1.4, 1.4, bx, by)]);
   /* the kitchen garden as near the kitchen door as it will go, beside the yard sooner than in it; laid before the beasts' things, which keep a square and a half off
      (Fable reviews 6 and 114: one 26 squares from the kitchen, one a square from the cattle) */
   const veg = (w, h, words, old) => ({ id: "yard-veg", kind: "garden", label: worn(words, old), w, h, z: 0.3, color: "#4f6a34" });
@@ -232,7 +232,7 @@ export function farmYard(place, g, { put, grid, worn, cols, rows }, doors) {
   const well = all(off("yard-well", 4), plot);
   /* by the beasts' door; where that is far from the well, by the well: they are led out to drink (Fable review 113: 43 squares to carry each bucket) */
   const W0 = get("yard-well"), [tx, ty] = W0 && Math.hypot(W0.x + 0.7 - sx, W0.y + 0.7 - sy) > 8 ? [W0.x + 0.7 + Math.sign(sx - W0.x) * 2.4, W0.y + 0.7] : [sx, sy];
-  add({ id: "yard-trough", kind: "trough", label: worn("a long stone water trough for the beasts", "a dry, cracked stone trough"), w: 1.8, h: 0.8, z: 2, color: "#6f6a62", face: "s" }, [...(tx !== sx ? scan : spots)(1.8, 0.8, tx, ty, all(plot, offGate, offHay, q => tx !== sx || q.d >= 1.8)).map(q => ({ ...q, d: q.d + (W0 ? 0.6 * far(q, W0) : 0) })).sort((a, b) => a.d - b.d), ...scan(1.8, 0.8, tx, ty)]);
+  add({ id: "yard-trough", kind: "trough", label: worn("a long stone water trough for the beasts", "a dry, cracked stone trough"), w: 1.8, h: 0.8, z: 2, color: "#6f6a62", face: "s" }, [...(tx !== sx ? scan : spots)(1.8, 0.8, tx, ty, all(plot, offGate, offHay, q => tx !== sx || q.d >= 1.8)).map(q => ({ ...q, d: q.d + (W0 ? 0.6 * far(q, W0) : 0) })).sort((a, b) => a.d - b.d), ...scan(1.8, 0.8, tx, ty, all(offGate, offHay)), ...scan(1.8, 0.8, tx, ty)]);
   const muck = { id: "yard-muck", kind: "muck", label: worn("a steaming muck heap", "an old, grassed-over muck heap"), w: size === "small" ? 1.8 : 2.4, h: size === "small" ? 1.5 : 1.8, z: 1.5, color: "#5a4632" }, clean = q => Math.hypot(q.x + 0.8 - bx, q.y + 0.7 - by) >= (size === "small" ? 3.5 : 5);
   /* (nearest the door they are mucked out by, in the yard or round the corner of it: Fable review 113) */
   add(muck, scan(muck.w, muck.h, sx, sy, all(well, clean, q => q.d <= 10)).map(q => ({ ...q, d: q.d + (inYard(q) ? 0 : 1.5) + (offGate(q) ? 0 : 9) + (offHay(q) ? 0 : 9) })).sort((a, b) => a.d - b.d)) || add({ ...muck, w: 1.6, h: 1.4 }, [...spots(1.6, 1.4, sx, sy, all(well, clean)), ...scan(1.6, 1.4, sx, sy, all(well, clean)), ...scan(1.6, 1.4, sx, sy, off("yard-well", 3))]);
@@ -252,7 +252,7 @@ export function farmYard(place, g, { put, grid, worn, cols, rows }, doors) {
     const boxes = place.buildings.map(b => b.box), edge = q => Math.min(...boxes.map(b => far(q, b)), inYard(q) ? Math.min(q.y - Y.y, Y.y + Y.h - q.y - q.h, q.x - Y.x, Y.x + Y.w - q.x - q.w) : 9);
     const near = d => scan(2.4, 2, ...mid(m), all(well, dry(d), sweet, offGate, offHay, q => q.d < 18)).map(q => ({ ...q, d: q.d + 9 * Math.max(0, edge(q) - 0.7) })).sort((a, b) => a.d - b.d); add(sty, near(3)) || add(sty, near(2)); }
   /* a farm of cattle and sheep pens its sheep by the beasts' own buildings (the Opus review: no sign of a sheep) */
-  if (grows === "stock") { const [w, h] = size === "small" ? [2.6, 2] : [3.4, 2.6]; add({ id: "yard-fold", kind: "sty", label: worn("a sheepfold of woven hurdles, sheep standing in the straw", "an empty sheepfold, its hurdles fallen, weeds in the straw"), w, h, z: 3, color: "#8a6e48" }, scan(w, h, sx, sy, all(well, off("yard-muck", 1), q => far(q, house) >= 3 && q.d < 18))); }
+  if (grows === "stock") { const [w, h] = size === "small" ? [2.6, 2] : [3.4, 2.6]; add({ id: "yard-fold", kind: "sty", label: worn("a sheepfold of woven hurdles, sheep standing in the straw", "an empty sheepfold, its hurdles fallen, weeds in the straw"), w, h, z: 3, color: "#8a6e48" }, scan(w, h, sx, sy, all(well, off("yard-muck", 1), offGate, offHay, q => far(q, house) >= 3 && q.d < 22))); }
   add({ id: "yard-coop", kind: "coop", label: worn("a hen coop on short legs, hens scratching round it", "an empty, rotted hen coop, its roof caved in"), w: 1.2, h: 1, z: 4, color: "#7a5636" }, scan(1.2, 1, bx, by - 1.5, all(q => far(q, house) < 7, offGate, offHay, off("yard-well", 2.5))));
   return g;
 }

@@ -75,7 +75,7 @@ export function drawNamed(p, g, W0, H0, n, r, dark = false) {
 
   switch (it.key) {
     case "tongs": { /* (0.21.0: handles all round the tub were painted as a star of spikes): a tub of water, and two pairs of tongs leaning in it side by side, both the same way, each pair two long handles meeting at a rivet */
-      const x = W * 0.5, y = H * 0.62, q = S * 0.31; tub(x, y, q, "#33505c", "#6b4a2a"); ell(x - q * 0.2, y - q * 0.25, q * 0.3, q * 0.12, "#6f909c", -0.4);
+      const x = W * 0.5, y = H * 0.62, q = S * 0.31; tub(x, y, q, dark ? "#2e2318" : "#33505c", "#6b4a2a"); if (!dark) ell(x - q * 0.2, y - q * 0.25, q * 0.3, q * 0.12, "#6f909c", -0.4);   /* dry in a place left for years (bc-6) */
       for (const [u, a] of [[-0.42, -0.12], [0.36, 0.1]]) turned(x + u * q, y, a, () => { for (const s of [-1, 1]) { stick(s * q * 0.03, q * 0.05, s * q * 0.24, -q * 1.75, "#a4abb2", n * 0.045); stick(s * q * 0.03, q * 0.05, -s * q * 0.13, q * 0.42, "#7d848b", n * 0.05); } disc(0, q * 0.03, n * 0.045, "#1f150c"); disc(0, q * 0.03, n * 0.028, "#c8ced4"); }); break; }
     case "scuttle": { /* an iron scuttle heaped with coal, its shovel beside it */
       const x = W * 0.36, y = H * 0.42; poly("#4c5056", [[x - S * 0.3, y - S * 0.22], [x + S * 0.2, y - S * 0.3], [x + S * 0.34, y], [x + S * 0.2, y + S * 0.3], [x - S * 0.3, y + S * 0.22]], "#111214"); ell(x, y, S * 0.23, S * 0.2, "#0d0d0f"); for (let i = 0; i < 16; i++) { const a = r() * 6.3, d = Math.sqrt(r()) * S * 0.18; turned(x + Math.cos(a) * d, y + Math.sin(a) * d, r() * 3, () => { rect(-n * 0.035, -n * 0.03, n * 0.07, n * 0.06, pick(["#222226", "#34353b", "#17171a"])); line(-n * 0.02, -n * 0.02, n * 0.015, -n * 0.02, "#8a8e98", n * 0.012); }); }
