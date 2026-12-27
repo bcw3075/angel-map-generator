@@ -23,6 +23,8 @@ A farm built for what it grows or keeps: its barns, beast houses and stores, set
 - An inn's stable and a manor's coach house take the same stalls in one row (`stallRow`): four to nine horses at an inn, three to seven at a manor, by size and means. (Angel; the plan, RP-8)
 - The plough is drawn with handles, mouldboard, share, beam and wheel and stands put away in the barn or the cart shed: Rhea, 2026-12-24, on the old one: "that's a really bad picture of a plough".
 
+- **The kitchen's things stand by the kitchen's own back door** (Fable, round 114): well, garden, coop and firewood went by whichever back door came first, up to 29 squares away in a big farmhouse. Every farm has a woodpile and chopping block, against the house wall. Nothing stands before a great door or a hay barn's open side; the cattle shelter turns its back to the yard's edge; the trough goes by the well where the stable is over 8 squares off. Measured on 108 farms: well and garden at most about 13 squares from that door (an L-shaped house), six troughs 8.7 to 11.2 from the well.
+
 ## How it works
 - `farmParts({ size, grows })` lists the buildings; `farmShell(part, means, opts)` builds one as a shell of its own, `lie` along or up the map, `back` the side its stalls stand on; furnish.mjs then adds the kits of `farmkits.mjs`.
 - `farmPlan` tries every order of the loose buildings in a far row and a near row and keeps the smallest, squarest map. `YARD_DEEP` is the yard between them, `RICKS` the ground behind for the ricks. A tool shed goes behind the stable only where that keeps it within ten squares of the yard.
@@ -34,7 +36,7 @@ A farm built for what it grows or keeps: its barns, beast houses and stores, set
 - (fa-2) {unit} Every framed picture of a farm (4 `grows`, small and large, humble and grand) has a prompt the bridge takes, calls its yard the farmyard, and says an open side once with its posts.
 - (fa-3) {unit} No room of a lived-in farm is empty: a stable's hayloft has its hay.
 - (fa-6) {unit} A farm that ploughs has an ox or a horse; cattle and sheep have a sheepfold; a hay barn is a third to two thirds hay, with some on its floor; an abandoned farm's hay is all rotted.
-- (fa-7) {unit} A dairy and a churn only where there are cows, muck by the beasts, water within reach, one dog's blanket and one broom, and nothing fresh on a farm left for years.
+- (fa-7) {unit} A dairy and a churn only where there are cows, muck by the beasts, water within reach, one dog's blanket and one broom, and nothing fresh on a farm left for years; well and garden within 14 squares of the kitchen's back door, firewood on every farm, a front to every cattle shelter, nothing before a great door.
 - (fa-4) {live} {player} As Test Player on a large mixed farm: in by one pair of the barn's cart doors and out by the other; in at the hay barn's open side; up the stable's stair to the hayloft and down.
 - (fa-5) {live} Built by the button for each of the four choices: the buildings are the ones the window named.
 

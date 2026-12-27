@@ -16,6 +16,8 @@ The photograph's drawings of small pieces a stranger could not name: things hung
 - **Redrawn after a painter had them** (6 paintings of each, 2026-12-27): a great chair has a tall stuffed or panelled back (a rail and spindles were painted away); stacked stools are two pale oval seats with splayed legs (squares with legs up came back as crates); a cradle is a dark boat on two rockers with a red blanket (blue and white was a mirror or a window); a banner's arms are one large gold shield (a small cream one changed colour); a small statue has a clear head and open arms (joined hands were a folded cloth).
 - **Drawing only**: nothing here changes a place, a word sent to the painter, a light or a fight.
 
+- **A kitchen's hung board of pots and pans** (0.21.0, `pans`): copper and iron by turns, hung by their handles, where a kitchen has no shelf or dresser.
+
 ## How it works
 - `thingOf(piece)` finds the drawing by the piece's kind and its own words, `thingBox` says where it lies (a hung thing from its wall's face out into the room), `drawThing` draws it on a clear canvas. `render.mjs` lays that canvas flat over the piece (`layThing`) and builds nothing else for it but a plain body under seven tall ones.
 - What burns here (sconces, votive lamps, the cauldron's coals) is drawn unlit in a dark place, by the same `burns` as the lights.

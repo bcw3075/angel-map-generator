@@ -17,6 +17,8 @@ The lived-in mess that needs its own spot: hay spilling out of the stalls, a thi
 - 2026-12-24: Angel: about half the stalls are swept (one in eight before Fable's look: every stall spilling read as a pattern), and every fan of hay differs in width, depth and edge, so a row of stalls is no row of copies.
 - 2026-12-24: 36 free drafts, judged blind by Opus: the drawn hay is painted as loose hay in 36 of 36 and shuts no doorway; clutter asked for in words (hay, a feed trough in each stall) turned stalls into beds in 12 of 12 coach houses and inn stables, so the mess is drawn and a draft is sent no words for it. A neat coil of rope came back as a clay pot (9 of 12): it is drawn as loose loops with an end trailing off.
 
+- 2026-12-25: Angel, from Fable's second look (round 114): a room people work in (`BUSY`: barn, stable, kitchen, workshop) is tidy at most 12 times in 100, whatever the owner's means; 40 to 60 in 100 stalls spill, never none; the mess a place has least of is taken first (`tell`, `told`), so rooms don't repeat each other. This wins over the lines above on stalls and tidiness.
+
 ## How it works
 - `messUp(place)` runs last in `placeFromBrief`, before the facts are stamped, on rolls of its own (kind, size, seed, floor, room): no other piece, light or word moves for it.
 - A room is messy by its kit or purpose (`MESSY`) or because it has stalls. `fanOf` lays a `spill` against a stall's open side (or a hay heap's), 0.4 to 1.3 squares deep, tried shallower when it doesn't fit, else left out. One to four `clutter` pieces by the room's size, along the walls, never two of a kind the room has already (`CLUTTER`).
