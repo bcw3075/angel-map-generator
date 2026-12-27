@@ -82,6 +82,7 @@ What a place stands in and who lives there: five facts on the brief, the tables 
 ## Traps
 - A chimney breast stands on the wall's outer face, beside its hearth: the stack over a fire is looked for over the breast too, not only over the hearth's own squares.
 - The paving before a front door ends in grass on both sides: that is no path's end (C52 looks for a run's end, with path behind it and none before).
+- **A release that worsens a number on purpose writes the new baseline after it is out** (`--baseline`, run on the released tree, never on the next build's): 0.20.0 didn't, so 0.20.1's gate failed on 15 numbers 0.20.0's record had already answered for.
 - A number is tried by hand on one plain room before its baseline is written: "sees all" first fell with every wall shelf, because a square under one could never be seen.
 - A test for a fix is run once on the code before the fix: two of this release's passed there and proved nothing.
 

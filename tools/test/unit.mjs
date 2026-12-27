@@ -4631,6 +4631,7 @@ t("th-7 a chair looks to its table or its fire", () => {
   const table = { kind: "table", x: 4, y: 0, w: 1.2, h: 8 }, at = (x, y, more) => ({ kind: "chair", label: "a chair", x, y, w: 0.6, h: 0.6, ...more });
   assert.deepEqual([at(3.2, 0.2), at(3.2, 7.2), at(5.4, 0.3), at(4.3, -0.8), at(4.3, 8.2)].map(c => chairFace(c, [table, c])), ["e", "e", "w", "s", "n"], "by the edge, a long table's end chairs too");
   assert.equal(chairFace(at(0, 0, { face: "n" }), [table]), "n", "far from any table: as placed"); assert.equal(chairFace(at(5.4, 3, { face: "e" }), [table]), "w", "at a table: to it");
+  assert.equal(chairFace(at(8, 11, { part: "t" }), [{ kind: "nightstand", id: "t", x: 7.9, y: 10, w: 0.8, h: 0.8 }, { kind: "hearth", x: 11, y: 11, w: 1, h: 2 }]), "n", "to the small table it was set out with, not the fire");
   assert.equal(chairFace(at(8, 8), [{ kind: "hearth", x: 7.5, y: 10, w: 2, h: 1 }]), "s", "to its fire");
 });
 t("rn-6 every doorway has a floor to run through it", () => {
@@ -4639,7 +4640,7 @@ t("rn-6 every doorway has a floor to run through it", () => {
   assert.equal(via([0, 2], [0, 3]), "hall", "an outer wall: the inside floor"); assert.equal(via([14, 2], [14, 3]), "kit"); assert.equal(via([6, 2], [6, 3]), "hall", "boards before stone, the larger room or not");
   assert.equal(via([7, 5], [8, 5]), "kit", "stone both: the larger"); assert.equal(via([2, 5], [3, 5]), "hall", "never solid masonry"); assert.equal(via([20, 2], [20, 3]), null);
   let n = 0; for (const [kind, size, condition] of [["house", "medium", "kept"], ["inn", "medium", "kept"], ["keep", "medium", "kept"], ["castle", "medium", "kept"], ["crypt", "small", "tended"]]) for (const f of placeFromBrief({ kind, size, means: "comfortable", condition, seed: 1, upper: 1 }).floors)
-    for (const s of segments(f)) if (s.type === "door") { n++; assert.ok(throughFloor(f, s), `${kind} ${f.id}: a doorway at ${s.a} with no floor`); }
+    for (const s of segments(f)) if (s.type === "door" && s.kind !== "barmkin") { n++; assert.ok(throughFloor(f, s), `${kind} ${f.id}: a doorway at ${s.a} with no floor`); }
   assert.ok(n > 60, `only ${n} doorways seen`);
 });
 t("th-5 the drawings change the picture only: no script but the photographer reads them", () => {

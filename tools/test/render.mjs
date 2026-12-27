@@ -39,6 +39,18 @@ try {
     }
     return got;
   });
+  /* 0.20.1 (rn-7): no sill in an outside doorway, the inside floor runs out through it to the wall's outer face */
+  const bare = await page.evaluate(async () => {
+    const B = await import("/scripts/brief.mjs"), { photograph, throughFloor } = await import("/scripts/render.mjs"), { segments, forPainter } = await import("/scripts/place.mjs"), out = [];
+    const place = B.placeFromBrief({ kind: "house", size: "small", means: "comfortable", condition: "kept", seed: 1, upper: 1 }), floor = forPainter(place.floors[0]), { map } = await photograph(place, floor, { ppsq: 64 });
+    const bm = await createImageBitmap(map), c = new OffscreenCanvas(bm.width, bm.height).getContext("2d"); c.drawImage(bm, 0, 0);
+    const mean = (x, y) => { const d = c.getImageData(Math.round(x * 64) - 8, Math.round(y * 64) - 2, 16, 4).data, m = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) m[k] += d[i + k] / (d.length / 4); return m; }, far = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+    for (const s of segments(floor)) if (s.type === "door" && s.kind === "outer") { const r = throughFloor(floor, s), hz = s.a[1] === s.b[1], x = (s.a[0] + s.b[0]) / 2, y = (s.a[1] + s.b[1]) / 2, i = hz ? (r.y < y - 0.1 ? -1 : 1) : r.x < x - 0.1 ? -1 : 1, at = d => mean(hz ? x : x + d * i, hz ? y + d * i : y);
+      out.push({ at: [x, y], floor: Math.round(far(at(-0.07), at(0.2))), ground: Math.round(far(at(-0.07), at(-0.45))) }); }
+    return out;
+  });
+  console.log("rn-7 doorways (distance to the floor's colour, to the ground's):", JSON.stringify(bare));
+  if (bare.length < 2 || bare.some(d => d.floor > 30 || d.floor >= d.ground)) errors.push(`rn-7: an outside doorway is not the inside floor: ${JSON.stringify(bare)}`);
   /* 0.5.2: buildings on spots, from reads of the land Survey Sheet made from its test data (tools/test/data/lands.json, git-ignored: the
      data names campaign places; made by readLand from the Survey Sheet repo's test data). Skipped when the file isn't there. */
   const landsFile = path.join(root, "tools/test/data/lands.json");
