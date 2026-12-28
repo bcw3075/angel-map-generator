@@ -21,8 +21,8 @@ import { STANDS, surveySheet, pickSpot, landAt, standWords } from "./stand.mjs";
 import { landProblems } from "./yard.mjs";
 import { registerDescribe, describe, describeSystem, readAnswer, pending as describePending, answer as describeAnswer, clearStaleAsk } from "./describe.mjs";
 import { COUNTRIES, countryOfLand, SETTLEMENTS, HOUSEHOLDS, GROWS } from "./surroundings.mjs";
-import { askBuild, windowSettings } from "./window.mjs";
-import { faithsOf, faithFields } from "./faiths.mjs";
+import { askBuild, briefOf, windowSettings } from "./window.mjs";
+import { faithsOf } from "./faiths.mjs";
 
 const OWN_GROUP = "angelMapGenerator";
 /** The world's way of holding a fix to its area (`paintFix`), read at a chain's start (mask.mjs `worldWay`). */
@@ -90,7 +90,7 @@ const BUILDINGS = {
 /* the dialog (0.3.0, the shell from a brief): what kind of building, how big, the owner's means, its condition and a layout number; the
    0.2.0 fixed buildings stay at the foot of the list for comparison. Each choice keeps its last value on this page, so a second build
    with the next layout number is one change and a press. */
-let lastBrief = { kind: "house", size: "medium", means: "humble", condition: "kept", entrance: "house", seed: 1, household: "small", grows: "mixed", upper: "", cellar: false, paint: true, stand: "none", power: "water", faith: "", settlement: "", country: "farmland", road: false };
+let lastBrief = { kind: "house", size: "medium", means: "humble", condition: "kept", entrance: "house", seed: 1, household: "small", grows: "mixed", upper: "", cellar: false, paint: true, stand: "none", power: "water", faith: "", form: "", beside: "none", serves: "households", beneath: "", cryptState: "", settlement: "", country: "farmland", road: false };
 /** The world's faiths (0.8.0). */
 const faiths = () => faithsOf(game.settings.get(ID, "faiths"));   /* cut and checked (faiths.mjs) */
 async function buildDialog() {
@@ -109,7 +109,7 @@ async function buildDialog() {
   const floorsOf = (v, kind) => (v === "" && HOMES.has(kind) ? "" : Math.max(0, Math.min(2, Math.round(Number(v) || 0)))), upper = floorsOf(data.upper, data.kind), cellar = !!data.cellar;
   /* what the window is opened with next time: every pick made in it, a hidden question's too */
   const L = data.kept ?? data;
-  lastBrief = { kind: L.kind, size: L.size, means: L.means, condition: L.condition, entrance: L.entrance, seed, household: Object.hasOwn(HOUSEHOLDS, L.household) ? L.household : "small", grows: Object.hasOwn(GROWS, L.grows) ? L.grows : "mixed", upper: L.upper === "" ? "" : Math.max(0, Math.min(2, Math.round(Number(L.upper) || 0))), cellar: !!L.cellar, paint, onepicture: !!L.onepicture, words: String(L.words ?? ""), stand: ss && STANDS[L.stand] ? L.stand : (lastBrief.stand ?? "none"), power: L.power === "wind" ? "wind" : "water", faith: String(L.faith ?? ""), gate: ["open", "barred"].includes(L.gate) ? L.gate : "shut", country: Object.hasOwn(COUNTRIES, L.country) ? L.country : "farmland", settlement: Object.hasOwn(SETTLEMENTS, L.settlement) ? L.settlement : "", road: !!L.road };
+  lastBrief = { kind: L.kind, size: L.size, means: L.means, condition: L.condition, entrance: L.entrance, seed, household: Object.hasOwn(HOUSEHOLDS, L.household) ? L.household : "small", grows: Object.hasOwn(GROWS, L.grows) ? L.grows : "mixed", upper: L.upper === "" ? "" : Math.max(0, Math.min(2, Math.round(Number(L.upper) || 0))), cellar: !!L.cellar, paint, onepicture: !!L.onepicture, words: String(L.words ?? ""), stand: ss && STANDS[L.stand] ? L.stand : (lastBrief.stand ?? "none"), power: L.power === "wind" ? "wind" : "water", faith: String(L.faith ?? ""), form: String(L.form ?? ""), beside: String(L.beside ?? "none"), serves: String(L.serves ?? "households"), beneath: L.beneath === "crypt" ? "crypt" : "", cryptState: String(L.cryptState ?? ""), gate: ["open", "barred"].includes(L.gate) ? L.gate : "shut", country: Object.hasOwn(COUNTRIES, L.country) ? L.country : "farmland", settlement: Object.hasOwn(SETTLEMENTS, L.settlement) ? L.settlement : "", road: !!L.road };
   const faith = faiths().find(f => f.id === data.faith);
   let place, what;
   if (String(data.kind).startsWith("fixed:")) { const b = BUILDINGS[data.kind.slice(6)] ?? BUILDINGS.smithy; place = b.make(seed); what = b.label.replace(/ \(.*\)$/, "");
@@ -117,7 +117,7 @@ async function buildDialog() {
   else {
     const brief = normalBrief({ kind: data.kind, size: data.size, means: data.means, condition: data.condition, entrance: data.entrance, seed, upper, household: L.household, grows: L.grows, cellar, power: data.power, frames: !data.onepicture, gate: data.gate, settlement: data.settlement, country: L.country, road: !!data.road,   /* castles part 2 (slice C): the gate open, shut or barred */   /* Fable review 21: a castle is painted building by building unless the tick asks one picture a floor */
      
-      ...faithFields(faith, data.kind) });
+      ...briefOf({ kind: data.kind, faith: data.faith, form: data.form, beside: data.beside }, faiths()), serves: data.serves, beneath: data.beneath, cryptState: data.cryptState });   /* 0.22.0: what a holy place is asked */
     /* 0.7.0: say when the brief changed a choice that didn't fit (a crypt's state on a house, a ruin's upper floors) */
     if (brief.condition !== data.condition) ui.notifications.info(`"${CONDITIONS[data.condition]?.label}" doesn't fit a ${KINDS[brief.kind].label.toLowerCase()}: built as "${CONDITIONS[brief.condition].label}".`);
     /* 0.11.1 (bug check 4, places 12): a castle's and a keep's levels are their own (four or five): counted as upper floors they were told wrong.

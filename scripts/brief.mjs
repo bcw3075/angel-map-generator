@@ -341,7 +341,7 @@ const hashOf = str => [...String(str)].reduce((h, c) => (h * 31 + c.charCodeAt(0
 const ORD = ["", "", "second ", "third ", "fourth ", "fifth "];
 
 /** The faith a brief is of, copied onto it whole and cut: its id, name and look, a shrine's form and what it stands beside, how a burial ground marks its
-    graves. A shrine of stone or wall can't fall into a ruin: it is an abandoned one. In place. */
+    graves. In place. */
 function faithOn(out, b) {
   if (b.faith) { out.faith = String(b.faith).slice(0, 80); out.faithName = String(b.faithName ?? "").slice(0, 80); out.faithLook = String(b.faithLook ?? "").slice(0, 600); }
   if (out.kind === "shrine") { const f = formOf(b.shrine); if (f) out.shrine = f; if (BESIDES.includes(b.beside) && b.beside !== "none") out.beside = b.beside; }

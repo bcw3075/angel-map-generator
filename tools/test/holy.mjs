@@ -12,6 +12,8 @@ import { FLIGHT } from "../../scripts/floors.mjs";
 import { ENTRANCES } from "../../scripts/crypt.mjs";
 import { pierSquares, VAULT_SPAN } from "../../scripts/posts.mjs";
 import { SETTLEMENTS } from "../../scripts/surroundings.mjs";
+import { formFor, briefOf, filledWords, faithSays, costKey } from "../../scripts/window.mjs";
+import { describeSystem, readAnswer, faithNamed } from "../../scripts/describe.mjs";
 import * as R from "../critic/real-places.mjs";
 import * as C from "../critic/holy-places.mjs";
 
@@ -120,5 +122,39 @@ t("hg-8 where a holy place or the dead's stands is in the GM's name and in no pa
     const p = build({ kind, size, means: MN[i], settlement, condition: ["kept", "abandoned", "kept"][i] }); assert.match(p.name, new RegExp(`\\b${word[settlement]}\\b`), p.name);
     assert.doesNotMatch(painted(p), /\b(village|town|city|lonely|catacomb)\b|wayside chapel/i, p.name); }
   assert.match(build({ kind: "temple", size: "large", means: "grand", settlement: "city" }).name, /^Large richly built city temple \(/); assert.match(build({ kind: "crypt", size: "small", means: "humble", condition: "abandoned" }).name, /^Abandoned small lonely family tomb /);
+});
+const LIST = faithsOf([{ id: "a", name: "Faith A", look: "green glass lamps", keeps: { temple: false }, shrines: [{ id: "w", label: "A well stone", body: "marker", beside: "well" }, { id: "r", label: "A lamp room", body: "room", beside: "path" }] },
+  { id: "b", name: "Faith B", notes: { temple: "Its temples are round." }, shrines: [{ id: "n", label: "A niche", body: "recess" }], burial: { marker: "a river stone" } }]);
+t("hg-10 the window asks each holy place its own questions, says what a faith doesn't build, and offers what is usual instead", () => {
+  const F = (w, faiths = LIST) => formFor({ size: "medium", means: "humble", condition: "kept", seed: 1, painter: "none", ...w }, { faiths }), rows = f => Object.keys(f.show).filter(k => f.show[k]).filter(k => ["faith", "form", "beside", "serves", "beneath", "cryptState", "entrance", "household"].includes(k)).sort().join(" "), greyed = (f, k) => f.options[k].filter(o => o[2]).map(o => o[0]);
+  assert.deepEqual(["shrine", "chapel", "burial", "temple", "crypt", "house"].map(kind => rows(F({ kind }))), ["beside faith", "faith serves", "faith", "beneath faith", "entrance", "household"]);
+  assert.equal(rows(F({ kind: "shrine", faith: "a" })), "faith form"); assert.equal(rows(F({ kind: "shrine", faith: "a" }, [])), "beside faith");
+  assert.equal(F({ kind: "shrine", faith: "b" }).plain.form, "A niche"); assert.equal(F({ kind: "shrine", faith: "a" }).plain.form, null); assert.equal(F({ kind: "shrine", faith: "a", form: "gone" }).values.form, "w");
+  assert.deepEqual([F({ kind: "shrine", size: "small" }), F({ kind: "shrine", faith: "a", form: "r", size: "small" }), F({ kind: "burial" })].map(f => f.plain.upper), ["Open ground, no building", "One small room", "Open ground, no building"]);
+  assert.deepEqual(F({ kind: "burial" }).options.condition.map(o => o[0]), ["tended", "abandoned", "defiled"]); assert.equal(F({ kind: "burial" }).labels.faith, "Whose rites");
+  /* the crypt under a temple */
+  for (const size of ["small", "medium"]) { const f = F({ kind: "temple", size, beneath: "crypt" }); assert.deepEqual(greyed(f, "beneath"), ["crypt"]); assert.equal(f.values.beneath, ""); assert.ok(!f.show.cryptState); }
+  const big = F({ kind: "temple", size: "large", beneath: "crypt" }); assert.deepEqual([greyed(big, "beneath"), big.values.beneath, big.show.cryptState, big.values.cryptState], [[], "crypt", true, "tended"]);
+  const left = F({ kind: "temple", size: "large", beneath: "crypt", condition: "abandoned", cryptState: "tended" }); assert.deepEqual([greyed(left, "cryptState"), left.values.cryptState], [["tended"], "abandoned"]);
+  /* offers */
+  const offer = w => F(w).offers; assert.equal(offer({ kind: "temple", settlement: "village" }).instead.words, "Make it a shrine instead"); assert.equal(offer({ kind: "chapel", settlement: "village" }).instead.kind, "shrine"); assert.equal(offer({ kind: "chapel", settlement: "village", serves: "garrison" }).instead, null);
+  assert.deepEqual(offer({ kind: "crypt", settlement: "smalltown" }).instead, { kind: "burial", words: "Make it a burial ground instead" });
+  assert.equal(offer({ kind: "temple", faith: "a" }).faith.kind, "shrine"); assert.equal(offer({ kind: "temple", faith: "a", settlement: "village" }).faith, null); assert.equal(offer({ kind: "temple", faith: "b" }).faith, null);
+  assert.match(F({ kind: "temple", faith: "a" }).hints.faith, /^This faith keeps no temples\. Built as a worship hall/); assert.match(F({ kind: "temple", faith: "b" }).hints.faith, /^Its temples are round\. Built as/); assert.equal(faithSays(LIST[0], "burial"), null);
+  /* what it shows is what is built, and what is priced */
+  for (const w of [{ kind: "shrine", faith: "a", form: "r" }, { kind: "shrine", beside: "well" }, { kind: "chapel", serves: "burial", faith: "a" }, { kind: "burial", faith: "b" }, { kind: "temple", size: "large", beneath: "crypt", cryptState: "defiled" }]) {
+    const v = F(w).values, b = normalBrief(briefOf(v, LIST)); sound(placeFromBrief(b), JSON.stringify(w)); assert.equal(b.condition, v.condition);
+    if (w.form) assert.equal(b.shrine.id, "r"); if (w.beside) assert.equal(b.beside, "well"); if (w.serves) assert.equal(b.serves, "burial"); if (w.kind === "burial") assert.equal(b.faithBurial.marker, "a river stone"); if (w.beneath) assert.deepEqual([b.beneath, b.cryptState], ["crypt", "defiled"]); }
+  assert.notEqual(costKey(F({ kind: "temple", size: "large" }).values), costKey(big.values));
+});
+t("hg-11 'Describe it' knows the holy places, reads each one's own answers, finds a named faith only in the world's list and sends none of it", () => {
+  const s = describeSystem(); for (const w of ['"chapel"', '"shrine"', '"burial"', "holy well", "churchyard", "garrison", "graves broken open", "a crypt needs the large one"]) assert.ok(s.includes(w), w); assert.doesNotMatch(s, /Faith A|Faith B/);
+  const base = { size: "medium", means: "humble", condition: "kept", upper: 0, cellar: false }, read = a => readAnswer({ ...base, ...a }, LIST);
+  const a = read({ kind: "shrine", beside: "path", faith: "the god Faith A" }); assert.deepEqual([a.values.beside, a.values.faith, a.values.form, a.unread, a.notes], ["path", "a", "r", [], ""]);
+  assert.match(filledWords(a, formFor({ ...a.values, painter: "none" }, { faiths: LIST }).values, LIST), /faith: Faith A, A lamp room/);
+  assert.match(read({ kind: "temple", faith: "Faith Z" }).notes, /No faith called "Faith Z"/); assert.equal(faithNamed("faith", LIST), null); assert.equal(faithNamed("", LIST), null);
+  assert.equal(read({ kind: "chapel", serves: "garrison" }).values.serves, "garrison"); assert.deepEqual(read({ kind: "chapel", serves: "the moon" }).unread, ["serves"]);
+  assert.deepEqual([read({ kind: "temple", size: "large", beneath: "crypt", cryptState: "defiled" })].map(r => [r.values.beneath, r.values.cryptState]), [["crypt", "defiled"]]);
+  for (const k of ["beside", "serves", "beneath", "faith"]) assert.ok(!(k in read({ kind: "house", household: "small", [k]: "path" }).values), k);
 });
 console.log(`holy places tests: ${n} passed, ${fails.length} failed in ${Math.round((Date.now() - t0) / 1000)} s`); if (fails.length) { console.log(fails.join("\n")); process.exitCode = 1; }
