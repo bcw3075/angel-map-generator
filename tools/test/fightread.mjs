@@ -128,7 +128,7 @@ t("fi-17 the strong places (reviews 78 and 79): every slit in a room, a shut doo
   const flight = keep.r.ground.rooms.find(x => /^the stair inside/.test(x.name)); assert.equal(flight.clear, 0, "a flight's squares are nobody's to stand on");
 });
 t("fi-16 the words and the notice's line: whole sentences with nothing missing, for every kind of place and for a floor with almost nothing on it", () => {
-  for (const p of PLACES) { const w = fightWords(p); assert.deepEqual(w.map(x => x.id).sort(), p.floors.map(f => f.id).sort()); for (const { id, lines } of w) for (const s of lines) { assert.doesNotMatch(s, /undefined|null|NaN|\[object|  |\(\)|: \./, `${p.id} ${id}: ${s}`); assert.match(s, /\.$/); } assert.match(fightLine(fightRead(p)), /^In a fight: most room in .+ clear squares?\)/); }
+  for (const p of PLACES) { const w = fightWords(p); assert.deepEqual(w.map(x => x.id).sort(), p.floors.map(f => f.id).sort()); for (const { id, lines } of w) for (const s of lines) { assert.doesNotMatch(s, /undefined|null|NaN|\[object|  |\(\)|: \./, `${p.id} ${id}: ${s}`); assert.match(s, /\.$/); } assert.match(fightLine(fightRead(p)), p.floors[0].rooms.length ? /^In a fight: most room in .+ clear squares?\)/ : /^In a fight: open ground, \d+ clear squares of \d+, no walls to hold\.$/); }
   assert.deepEqual(fightRead({ cols: 5, rows: 5, floors: [{ id: "ground" }] }).ground.rooms, []); assert.equal(fightLine(fightRead({ cols: 5, rows: 5, floors: [{ id: "ground" }] })), ""); assert.deepEqual(fightRead({}), {});
 });
 console.log(`fight read tests: ${n} passed, ${fails.length} failed in ${Math.round((Date.now() - t0) / 1000)} s`); if (fails.length) { console.log(fails.join("\n")); process.exitCode = 1; }

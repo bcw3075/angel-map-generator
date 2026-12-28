@@ -34,7 +34,7 @@ export const seatsOf = p => (/four/.test(p.label ?? "") ? 4 : /two-seat/.test(p.
 
 export function drawNamed(p, g, W0, H0, n, r, dark = false) {
   const it = namedPiece(p); if (!it) return false;
-  const L = String(p.label ?? "").toLowerCase(), old = /moth-eaten|dry and split/.test(L), face = p.face ?? (W0 >= H0 ? "s" : "e"), ns = face === "s" || face === "n", W = ns ? W0 : H0, H = ns ? H0 : W0, S = Math.min(W, H), col = p.color ?? "#7a5a3a", pick = a => a[Math.floor(r() * a.length)];
+  const L = String(p.label ?? "").toLowerCase(), old = /moth-eaten|dry and split|toppled on its side/.test(L), face = p.face ?? (W0 >= H0 ? "s" : "e"), ns = face === "s" || face === "n", W = ns ? W0 : H0, H = ns ? H0 : W0, S = Math.min(W, H), col = p.color ?? "#7a5a3a", pick = a => a[Math.floor(r() * a.length)];
   g.clearRect(0, 0, W0, H0); g.save(); g.lineCap = "round"; g.lineJoin = "round";
   g.transform(...{ s: [1, 0, 0, 1, 0, 0], n: [1, 0, 0, -1, 0, H0], e: [0, 1, 1, 0, 0, 0], w: [0, 1, -1, 0, W0, 0] }[face]);
   /* ---- the strokes */

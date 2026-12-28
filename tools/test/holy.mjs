@@ -10,6 +10,7 @@ import { furnishProblems } from "../../scripts/furnish.mjs";
 import { framesOf, surroundPrompt, yardOnly } from "../../scripts/frame.mjs";
 import { FLIGHT } from "../../scripts/floors.mjs";
 import { ENTRANCES } from "../../scripts/crypt.mjs";
+import { countPrompt, lookPrompt } from "../../scripts/check.mjs";
 import { pierSquares, VAULT_SPAN } from "../../scripts/posts.mjs";
 import { SETTLEMENTS } from "../../scripts/surroundings.mjs";
 import { formFor, briefOf, filledWords, faithSays, costKey } from "../../scripts/window.mjs";
@@ -63,14 +64,14 @@ t("hg-4 a burial ground: as many marked graves as its size says, one way round, 
   assert.equal(normalBrief({ kind: "burial", condition: "kept" }).condition, "tended"); assert.equal(normalBrief({ kind: "burial", condition: "fallen" }).condition, "abandoned");
   assert.match(painted(build({ kind: "burial", faithBurial: { marker: "a smooth river stone" } })), /a grave mound, a smooth river stone standing at its head/);
 });
-t("hg-6 a crypt's stairs are two squares wide at every means and way in, on the same squares on both levels; a wide vault has its piers, a narrow one none", () => { let vaults = 0;
+t("hg-6 a crypt's stairs are two squares wide at every means and way in, on the same squares on both levels; a wide vault has its piers, a narrower hall two pillars at most", () => { let vaults = 0;
   for (const size of SZ) for (const means of MN) for (const entrance of Object.keys(ENTRANCES)) for (const seed of [1, 2, 3]) {
     const p = build({ kind: "crypt", size, means, entrance, seed, condition: "tended" }), tag = `${size} ${means} ${entrance} ${seed}`, c = p.floors.find(f => f.outside === "rock"), hall = c.rooms.find(r => r.purpose === "crypthall");
     assert.deepEqual(R.waysDown(p), [], tag); assert.deepEqual(R.spans(p), [], tag);
     const foot = c.openings.filter(o => o.pair === "stair-foot"); assert.equal(foot.length, 2, `${tag}: the archway at the foot`);
     if (entrance === "house" && means === "humble") { const h = p.floors[0].rooms[0]; assert.deepEqual([h.w, h.h], [6, 5], tag); }
     for (const r of c.rooms) { const piers = c.pieces.filter(q => q.kind === "pillar" && q.x >= r.x && q.x < r.x + r.w && q.y >= r.y && q.y < r.y + r.h);
-      if (Math.min(r.w, r.h) <= VAULT_SPAN) { assert.equal(piers.length, 0, `${tag}: ${r.label}`); continue; }
+      if (Math.min(r.w, r.h) <= VAULT_SPAN) { assert.ok(piers.length <= (r === hall ? 2 : 0), `${tag}: ${r.label}`); assert.ok(r !== hall || r.w * r.h < 70 || piers.length, `${tag}: a big hall with nothing to break the sight`); continue; }
       vaults++; assert.ok(piers.length >= 8 && piers.every(q => q.bears && q.w === 1), tag);
       for (const o of c.openings.filter(o => o.pair === "hall-arch")) assert.ok(!piers.some(q => q.y === Math.min(o.a[1], o.b[1])), `${tag}: a pier in the archway's row`); }
     assert.ok(c.pieces.some(q => q.kind === "sarcophagus" && q.x > hall.x), `${tag}: the hall's tomb`);
@@ -156,5 +157,12 @@ t("hg-11 'Describe it' knows the holy places, reads each one's own answers, find
   assert.equal(read({ kind: "chapel", serves: "garrison" }).values.serves, "garrison"); assert.deepEqual(read({ kind: "chapel", serves: "the moon" }).unread, ["serves"]);
   assert.deepEqual([read({ kind: "temple", size: "large", beneath: "crypt", cryptState: "defiled" })].map(r => [r.values.beneath, r.values.cryptState]), [["crypt", "defiled"]]);
   for (const k of ["beside", "serves", "beneath", "faith"]) assert.ok(!(k in read({ kind: "house", household: "small", [k]: "path" }).values), k);
+});
+t("hg-12 a castle keeps a chapel, never a temple; the count and the look call the hall below a crypt, and an open ground has no building round it", () => {
+  for (const size of ["medium", "large"]) for (const [means, words] of [["humble", "plain stone chapel"], ["comfortable", "stone chapel"], ["grand", "richly built chapel"]]) {
+    const kinds = placeFromBrief({ kind: "castle", size, means, seed: 1 }).buildings.map(b => b.kind); assert.ok(kinds.includes(words) && !kinds.some(k => /temple/.test(k)), `${size} ${means}: ${kinds.join(", ")}`); }
+  const p = placeFromBrief({ kind: "temple", size: "large", means: "comfortable", seed: 1, beneath: "crypt" }), under = p.floors.find(f => f.outside === "rock");
+  for (const words of [countPrompt(p, under), lookPrompt(p, under)]) assert.match(words.split("\n")[0], /battle map of a crypt under/);
+  const g = placeFromBrief({ kind: "burial", size: "small", means: "humble", seed: 1 }); assert.match(countPrompt(g, g.floors[0]), /Zone 0, the open ground, the whole picture:/);
 });
 console.log(`holy places tests: ${n} passed, ${fails.length} failed in ${Math.round((Date.now() - t0) / 1000)} s`); if (fails.length) { console.log(fails.join("\n")); process.exitCode = 1; }

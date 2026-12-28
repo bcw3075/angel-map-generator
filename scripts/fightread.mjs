@@ -2,7 +2,7 @@
    Foundry globals. It reads the model and moves nothing. docs/features/fight.md, "The fight read", says what each part means, which of it is
    Pathfinder's rule and which the GM's ruling, and what is only this module's reading.
    A creature's size is by whole squares: 1 Medium, 2 Large, 3 Huge, 4 Gargantuan. Its height is not looked at (the level's `height` is told). */
-import { fightSummary, fightOf } from "./fight.mjs";
+import { fightSummary, fightOf, slowRects } from "./fight.mjs";
 import { kindOf, burns, opensDown } from "./catalog.mjs";
 import { lightNow } from "./clock.mjs";
 import { useZones, SQ_FT } from "./place.mjs";
@@ -243,7 +243,8 @@ function readLevel(place, f, floors) {
   for (const i of places) for (const w of from(i)) if (!w.floor && (w.to >= 0 || f.outside === "yard") && (w.open || w.sees)) root.set(find(i), find(w.to));
   const sets = new Map(); for (const i of [-1, ...places]) { const r = find(i); if (!sets.has(r)) sets.set(r, []); sets.get(r).push(i); }
   const joins = [...sets.values()].filter(v => v.length > 1).map(g => [g.filter(i => i >= 0), g.includes(-1)]).map(([v, out]) => ({ rooms: v.map(i => idOf(L.spaces[i])), names: v.map(name), clear: v.reduce((m, i) => m + L.spaces[i].clear.length, 0), ...(out ? { outside: true } : {}) }));
-  const out = things(-1), outside = f.outside === "yard" ? { ways: from(-1).map(told), ...out, light: light([...L.of.keys()].filter(k => L.of[k] < 0 && !L.solid[k])) } : null;
+  const out = things(-1), ground = [...L.of.keys()].filter(k => L.of[k] < 0 && !L.solid[k]), outside = f.outside === "yard" ? { ways: from(-1).map(told), ...out, light: light(ground) } : null;
+  if (outside && !L.spaces.length) { const slow = new Set(slowRects(f).flatMap(r => Array.from({ length: r.w * r.h }, (_, i) => (r.y + Math.floor(i / r.w)) * L.cols + r.x + (i % r.w)))); Object.assign(outside, { open: true, clear: ground.filter(k => !slow.has(k)).length, squares: L.of.length }); }   /* 0.22.0: a ground place, nothing roofed on it */
   return { ...fightSummary(f, { cols: place.cols, rows: place.rows }), ...(f.height ? { height: f.height } : {}), under: under(f), ...(f.ruin ? { roofless: true, ...(f.pieces.some(p => /\bstump\b.*\bstair/.test(p.label ?? "")) ? { stump: true } : {}), emptyWindows: f.openings.filter(o => o.kind === "window" && !o.slit && !o.inner).length } : {}), rooms, joins, ...(outside ? { outside } : {}) };
 }
 /* two ways walked through one after the other: the one that is shut, or stops the most, names them both, and an open grille or portcullis beside it is told */
@@ -295,7 +296,7 @@ export function fightWords(place, read = fightRead(place)) {
     if (most.length) lines.push(`Where a room says nothing else, ${list(most)}.`);
     if (r.roofless) lines.push(`The roof is gone: open to the sky${r.rooms.some(x => !x.open) ? ", but for the vaulted rooms" : ""}. A low broken wall is slow ground to cross and gives cover; rubble is slow ground with lesser cover.${r.stump ? " The stairs up end in the air: the floors above are gone." : ""}`);
     if (r.emptyWindows) lines.push(`${cap(count(r.emptyWindows, "empty window hole"))}: attacks pass, nothing stands in ${r.emptyWindows > 1 ? "them" : "it"}.`);
-    if (r.outside) lines.push(`Outside: ${r.outside.ways.length ? waysWords(r.outside.ways, "into") : "no way in"}.${extras({ ...r.outside, handy: r.outside.handy.filter(h => h.ids.length) })} Light: ${lightWords(r.outside.light)}.`);   /* (its gate's leaves are told in the room behind them) */
+    if (r.outside) lines.push(`${r.outside.open ? `Open ground, no walls to hold: ${count(r.outside.clear, "clear square")} of ${r.outside.squares}` : `Outside: ${r.outside.ways.length ? waysWords(r.outside.ways, "into") : "no way in"}`}.${extras({ ...r.outside, handy: r.outside.handy.filter(h => h.ids.length) })} Light: ${lightWords(r.outside.light)}.`);   /* (its gate's leaves are told in the room behind them) */
     for (const g of r.gates ?? []) lines.push(`${cap(named(g.label ?? g.kind))}: ${g.kind === "portcullis" && g.state === "open" && !/yett/.test(g.label ?? "") ? "raised" : g.state}${g.hardness ? `; Hardness ${g.hardness}, ${g.hp} HP` : ""}${g.liftDC ? `; Athletics DC ${g.liftDC} to lift it, DC ${g.climbDC} to climb it; attacks pass it when it is down` : ""}.`);
     if (r.slits) lines.push(`${cap(count(r.slits.length, "arrow slit"))}: greater cover for whoever shoots through one; attacks pass, people don't.`);
     if (r.grates) lines.push(`${cap(count(r.grates.length, "murder hole"))} in the floor: whoever stands over one strikes at those below; attacks pass, people don't.`);
@@ -312,7 +313,8 @@ export function fightWords(place, read = fightRead(place)) {
 }
 /** The Build notice's line: where there is most room, the biggest creature that gets in anywhere, how many rooms have one way in, and what burns. */
 export function fightLine(read) {
-  const rooms = Object.values(read).flatMap(l => l.rooms); if (!rooms.length) return "";
+  const rooms = Object.values(read).flatMap(l => l.rooms), open = Object.values(read).find(l => l.outside?.open)?.outside;
+  if (!rooms.length) return open ? `In a fight: open ground, ${count(open.clear, "clear square")} of ${open.squares}, no walls to hold.` : "";
   const most = rooms.reduce((a, b) => (b.clear > a.clear ? b : a)), one = rooms.filter(r => !r.secondWay).length, big = rooms.reduce((m, r) => Math.max(m, SIZES.indexOf(r.comesIn)), 0), fires = Object.values(read).flatMap(l => [...l.rooms, ...(l.outside ? [l.outside] : [])]).flatMap(r => r.hazards).filter(h => h.kind === "fire" && !h.cold).length;
   return `In a fight: most room in ${most.name} (${count(most.clear, "clear square")}); the biggest creature that gets in and has room is ${SIZES[big]}; ${one ? `${one} of ${count(rooms.length, "room")} ${one === 1 ? "has" : "have"} no second way in` : "every room has a second way in"}${fires ? `; ${count(fires, "fire")} by day` : ""}.`;
 }

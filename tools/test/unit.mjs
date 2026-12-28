@@ -1041,7 +1041,7 @@ t("cl-4 a Foundry light finds its model light", () => {
 });
 
 /* 0.5.1, the yard (yard.mjs); 0.8.0: an inn's hitching rail, a manor's flowers, a mill's sacks, a temple's stone bench; Fable review 1: or its bell post, a tower's water barrel */
-const BY_DOOR = { house: ["seat", "barrel"], shop: "lanternpost", smithy: "trough", tavern: ["seat", "barrel"], inn: "rail", manor: "flowers", watermill: "sack", windmill: "sack", temple: ["seat", "bellpost"], tower: "barrel" };
+const BY_DOOR = { house: ["seat", "barrel"], shop: "lanternpost", smithy: "trough", tavern: ["seat", "barrel"], inn: "rail", manor: "flowers", watermill: "sack", windmill: "sack", temple: ["seat", "bellpost"], chapel: ["seat", "bellpost"], tower: "barrel" };
 t("yd-1 every brief's yard: something by the front door, planting, nothing on a path, before a door, in the building or off the map", () => {
   const ov = (a, b) => a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01;
   for (const kind of BUILD_KINDS.filter(k => !BKINDS[k].castle)) for (const size of Object.keys(BSIZES)) for (const means of Object.keys(BMEANS)) for (const condition of ["kept", "abandoned"]) for (let seed = 1; seed <= 4; seed++) {   /* (a castle's ward: cs-2) */
@@ -2389,7 +2389,7 @@ t("cs-13 (castles part 2, A) the fifth level touches nothing else: every other k
   /* (0.14.0: what the walls, roofs and windows are of changed every place's words; the places themselves are still 0.11.1's, those facts aside; 0.15.0
      moved the places too: paths, pillars, pews, stacks and a spillway, so both were held to its own; 0.16.0: towers, castles and the yards of
      some keeps moved for their solid walls, the rest as 0.15.0 left it: held to 0.16.0's, the small fort's ward too, painted as one picture) */
-  const was = JSON.parse(readFileSync(new URL("../review/baseline-0.21.0.json", import.meta.url), "utf8")), now = was;   /* (0.18.0: houses, farms and millers' houses are ranges now and hay stands in sheaves; every other kind was compared with 0.17.0 and is the same but for that word) */
+  const was = JSON.parse(readFileSync(new URL("../review/baseline-0.22.0.json", import.meta.url), "utf8")), now = was;   /* (0.18.0: houses, farms and millers' houses are ranges now and hay stands in sheaves; every other kind was compared with 0.17.0 and is the same but for that word) */
   let same = 0, wards = 0;
   /* (castles part 2, slice B: the medium and large castles are built now, so only the small fort's ward is held to the baseline) */
   for (const b of idBriefs().filter(b => (b.kind === "castle" && b.size === "small") || (b.kind !== "castle" && b.kind !== "keep" && b.seed === 1 && ["kept", "tended"].includes(b.condition)))) {
@@ -2754,7 +2754,7 @@ t("cs-28 (castles part 2, C) culling, frames and painting: every tower and the g
 });
 t("cs-29 (castles part 2, C) slice C touches nothing else: every other kind's places and the small forts byte for byte as before it (a sample of the identity sweep's baseline from before slice C; the whole sweep is tools/review/baseline.mjs check)", () => {
   const base = JSON.parse(readFileSync(new URL("../review/baseline-before-castles-c.json", import.meta.url), "utf8"));
-  const now = JSON.parse(readFileSync(new URL("../review/baseline-0.21.0.json", import.meta.url), "utf8"));   /* (0.15.0: see cs-13) */
+  const now = JSON.parse(readFileSync(new URL("../review/baseline-0.22.0.json", import.meta.url), "utf8"));   /* (0.15.0: see cs-13) */
   let same = 0, forts = 0;
   for (const b of idBriefs().filter(b => (b.kind === "castle" && b.size === "small") || (b.kind !== "castle" && b.kind !== "keep" && b.seed === 1 && ["kept", "tended"].includes(b.condition)))) {
     const k = JSON.stringify(b), o = base[k] || (b.kind === "tavern" && now[k]); assert.ok(o, k);   /* taverns are new since that baseline (0.19.0) */

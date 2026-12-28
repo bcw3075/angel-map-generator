@@ -17,7 +17,7 @@ export function boundOf(brief, kept = true) {
   const hedge = brief.means === "humble" && !TOWNS.includes(brief.settlement);
   if (hedge) return { kind: "hedge", label: kept ? "a low, thick thorn hedge" : "a straggling, overgrown thorn hedge", d: 0.9, z: 4, color: kept ? "#4c6330" : "#5a6538" };
   const fine = brief.means === "grand";
-  return { kind: "lowwall", label: kept ? (fine ? "a low mortared stone wall with a flat coping" : "a low dry-stone wall") : "a low, crumbling old stone wall, furred with moss", d: fine ? 0.6 : 0.7, z: 3, color: kept ? (fine ? "#b3ada0" : "#8f897c") : "#7f8170" };
+  return { kind: "lowwall", label: kept ? (fine ? "a low mortared stone wall with a flat coping" : "a low dry-stone wall") : "a crumbling low stone wall, furred with moss", d: fine ? 0.6 : 0.7, z: 3, color: kept ? (fine ? "#b3ada0" : "#8f897c") : "#7f8170" };
 }
 /** A bound laid along whole squares: `runs` = [{ x, y, n, dir }] ("h" or "v"), each cut into lengths of four squares at most. */
 export function boundPieces(B, runs, id) {

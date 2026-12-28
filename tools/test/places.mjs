@@ -14,6 +14,7 @@ import { pillarSquares } from "../../scripts/posts.mjs";
 import { walk as wayOf, runsOf } from "../../scripts/paths.mjs";
 import { roofStacks } from "../../scripts/roofsheet.mjs";
 import { pathsLead } from "../critic/real-places.mjs";
+import { holyDrawn } from "../../scripts/holydraw.mjs";
 import { drawTop, burns } from "../../scripts/render.mjs";
 import { framesOf, framed } from "../../scripts/frame.mjs";
 import { stairRegions } from "../../scripts/writer.mjs";
@@ -133,7 +134,7 @@ t("bc-8 (bug check 14; MG-26) every piece laid is a kind the catalogue holds, wi
   /* (small things stepped round on purpose, and three that are plain boxes from above, their lid or slab) */
   const SMALL = new Set(["nightstand", "chair", "stool", "bucket", "barstock", "lanternpost", "lectern"]), PLAIN = new Set(["privy", "coop", "grave", "garderobe"]);
   const src = readFileSync(new URL("../../scripts/render.mjs", import.meta.url), "utf8"), bad = [];
-  for (const [kind, k] of Object.entries(KINDS)) if (k.shape && k.shape !== "box" && !PLAIN.has(kind) && !src.includes(`"${k.shape}"`)) bad.push(`${kind}: no drawing for ${k.shape}`);
+  for (const [kind, k] of Object.entries(KINDS)) if (k.shape && k.shape !== "box" && !PLAIN.has(kind) && !holyDrawn({ kind }) && !src.includes(`"${k.shape}"`)) bad.push(`${kind}: no drawing for ${k.shape}`);
   each((p, b) => { for (const f of p.floors) for (const q of f.pieces) { if (!Object.hasOwn(KINDS, q.kind)) bad.push(`${b.kind}: ${q.kind}, ${q.label}`); else { const k = kindOf(q); if (!k.flat && !k.hung && !k.on && !k.walk && !q.on && q.kind !== "tree" && !SMALL.has(q.kind) && !ROLES[q.kind] && !fightOf(q).role) bad.push(`no fight role: ${q.kind}`); } } });
   none(bad, "kinds");
 });

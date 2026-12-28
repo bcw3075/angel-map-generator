@@ -7,6 +7,7 @@
 import { fightOf } from "./fight.mjs";
 import { FARM_KITS } from "./farmkits.mjs";
 import { kindOf, clearShare } from "./catalog.mjs";
+import { VAULT_SPAN } from "./posts.mjs";
 import { problems, placementProblems, roomAt } from "./place.mjs";
 /** 0.8.1: the gap between two bunks side by side in a barracks row (a bunk's long side is its way in: 1.4 leaves a whole square on the half-square grid a token stands on between two bunks 1.1 wide) */
 const BUNK_GAP = 1.4;
@@ -349,6 +350,11 @@ export const PURPOSES = {
       { id: "hall-niches", kind: "niches", label: "rows of burial niches cut into the wall", at: "hung", w: 3, h: 0.3, z: 5, color: "#5d5850", want: { far: ["altar", 1] } },
       { id: "statue-1", kind: "statue", label: "a stone statue of a robed mourner", at: "corner", w: 0.9, h: 0.9, z: 7, color: "#8a857c", want: { near: ["altar", 3] }, optional: true },
       { id: "statue-2", kind: "statue", label: "a stone statue of a robed mourner", at: "corner", w: 0.9, h: 0.9, z: 7, color: "#8a857c", want: { near: ["altar", 3], far: ["statue-1", 2] }, optional: true }
+    ],
+    /* (0.22.0: a hall wide enough for piers has those, crypt.mjs; a narrower one keeps its two pillars, or one square sees all of it) */
+    middle: [
+      { id: "pillar-1", kind: "pillar", bears: true, label: "a thick stone pillar", at: "free", w: 1, h: 1, z: 10, color: "#7d786f", want: { far: ["altar", 2] }, minArea: 70, upTo: VAULT_SPAN },
+      { id: "pillar-2", kind: "pillar", bears: true, label: "a thick stone pillar", at: "free", w: 1, h: 1, z: 10, color: "#7d786f", want: { far: ["pillar-1", 3], mirror: ["pillar-1", "altar"] }, minArea: 70, upTo: VAULT_SPAN }
     ],
     fill: []
   },
@@ -3106,6 +3112,7 @@ function furnishFloor(place, floor, rand, missed, skipped, seats = 4, dine = 4) 
   const late = st => st.at === "hung" && /\bpegs\b/.test(st.label ?? "");
   const passes = (list, which = st => !late(st)) => { for (const pass of list) for (const r of rooms) for (const step of stepsOf(r, pass).filter(which)) {
     if (step.minArea && r.w * r.h < step.minArea) continue;   /* the open floor of a big room only */
+    if (step.upTo && Math.min(r.w, r.h) > step.upTo) continue;   /* 0.22.0: only a room no wider than this */
     if (step.ifDark && placed.some(p => (p.candle || p.light || /^candle-/.test(p.id ?? "")) && inside(p, r))) continue;   /* 0.20.0: only where nothing else gives light */
     /* 0.8.1: a middle row only where the room is wide enough across the rows of `minAcross[0]` (`minAcross[1]` squares) */
     if (step.minAcross) { const q = placed.find(p => p.id === step.minAcross[0]), across = q?._wall === "w" || q?._wall === "e" ? r.w : r.h; if (!q || across < step.minAcross[1]) continue; }

@@ -4,6 +4,7 @@
    The geometry is never read from the painting: this only judges it against the model. The pixel part is pure (it takes RGBA pixels), so
    the tests run it on real paintings; `loadCropped` is its browser part. */
 import { raceBelow, roomAt, segments, whereIn, roomInventory, padTo, standing, stairClear, groundAt } from "./place.mjs";
+import { asLevel } from "./lived.mjs";
 import { kindOf } from "./catalog.mjs";
 import { roofStacks } from "./roofsheet.mjs";
 
@@ -226,7 +227,7 @@ export function chimneyLookLine(floor) {
 /** The words the bridge sends to the vision model with the photograph (picture 1) and the painting (picture 2). */
 export function lookPrompt(place, floor = place.floors[0], pad = padTo(place)) {
   return [
-    `You are checking a painted top-down battle map of a ${place.kind} against the plain 3D render it was painted from. Picture 1 is the render: it shows exactly what should stand where. Picture 2 is the painting.`,
+    `You are checking a painted top-down battle map of a ${asLevel(place, floor).kind} against the plain 3D render it was painted from. Picture 1 is the render: it shows exactly what should stand where. Picture 2 is the painting.`,
     "The render holds these rooms and pieces, each with the centre of where picture 1 shows it, in percent of the picture from the left edge and from the top edge:",
     ...lookInventory(place, floor, pad),
     /* 0.8.2 (Fable review 10, finding 2): a second chimney stack painted against the farmhouse's wall passed the look, which never counted
@@ -361,7 +362,7 @@ export function countZones(place, floor, pad = padTo(place)) {
   const zones = floor.rooms.map((r, i) => ({ n: String(i + 1), id: r.id, label: r.label, room: r, box: { x0: pctOf(r.x, pad.cols, pad.ox), y0: pctOf(r.y, pad.rows, pad.oy), x1: pctOf(r.x + r.w, pad.cols, pad.ox), y1: pctOf(r.y + r.h, pad.rows, pad.oy) },
     pieces: pieces.filter(p => roomAt(floor, p.x + p.w / 2, p.y + p.h / 2) === r) }));
   const out = pieces.filter(p => !roomAt(floor, p.x + p.w / 2, p.y + p.h / 2) && (floor.outside === "yard" || p.kind === "chimney")).concat(roofStacks(floor));
-  if (floor.outside !== "rock" && floor.outside !== "earth") zones.push({ n: "0", id: "outside", label: floor.outside === "yard" ? "outside on the ground round the building" : "outside the walls", box: null, pieces: out, upper: floor.outside !== "yard" });
+  if (floor.outside !== "rock" && floor.outside !== "earth") zones.push({ n: "0", id: "outside", label: floor.outside === "yard" ? (floor.rooms.length ? "outside on the ground round the building" : "the open ground") : "outside the walls", box: null, pieces: out, upper: floor.outside !== "yard" });
   return zones;
 }
 const short = l => String(l ?? "").replace(/^(a|an|the) /i, "").replace(/(,| with | against | beside | by the | on the | in the ).*$/, "").slice(0, 40);
@@ -370,10 +371,10 @@ export function countPrompt(place, floor = place.floors[0], pad = padTo(place)) 
   const zones = countZones(place, floor, pad);
   const zl = zones.map(z => { const kinds = new Map(); for (const p of z.pieces) { const e = kinds.get(p.kind) ?? new Set(); e.add(short(p.label)); kinds.set(p.kind, e); }
     const vocab = [...kinds].map(([k, ls]) => `${k} (${[...ls].slice(0, 3).join("; ")})`).join(", ");
-    const k = v => Math.round(v * 10), where = z.box ? `inside the outline box_2d [${k(z.box.y0)}, ${k(z.box.x0)}, ${k(z.box.y1)}, ${k(z.box.x1)}]` : z.upper ? "outside the building's walls (the yard far below is not part of this floor: list only chimney stacks there)" : "outside the building's walls";
+    const k = v => Math.round(v * 10), where = z.box ? `inside the outline box_2d [${k(z.box.y0)}, ${k(z.box.x0)}, ${k(z.box.y1)}, ${k(z.box.x1)}]` : !floor.rooms.length ? "the whole picture" : z.upper ? "outside the building's walls (the yard far below is not part of this floor: list only chimney stacks there)" : "outside the building's walls";
     return `Zone ${z.n}, ${z.label}, ${where}: kinds here ${vocab || "none (it should be empty)"}.`; });
   return [
-    `You are counting the furniture in a painted top-down battle map of a ${place.kind}. Picture 1 is a plain 3D render, for reference only; picture 2 is the painting. Count only what picture 2 shows.`,
+    `You are counting the furniture in a painted top-down battle map of a ${asLevel(place, floor).kind}. Picture 1 is a plain 3D render, for reference only; picture 2 is the painting. Count only what picture 2 shows.`,
     "The map is cut into zones; each room's outline is a box_2d [ymin, xmin, ymax, xmax] on a 0 to 1000 scale of picture 2:",
     ...zl,
     "For each zone, list every piece of furniture or fitting standing on the floor or the ground inside it in picture 2, one entry a piece: give it the kind word from that zone's kinds that names it, or \"other: \" and a few words when none fits; and its box_2d. List two of a kind as two entries, even side by side. A piece standing on the line between two zones goes in the zone that holds its middle.",

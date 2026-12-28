@@ -122,10 +122,10 @@ export const KINDS = {
   sty:       { hazard: "none", handy: "none", tall: false, job: "rest", shape: "pen",      outside: true, plural: "pigsties" },
   grave:     { hazard: "none", handy: "none", tall: false, job: "store", shape: "grave",    outside: true, plural: "graves" },
   /* 0.22.0, holy ground (holy.mjs): what marks a plot off, a hole dug for the next and its spoil, a grave whose marker is gone, the earth out of a burst one, a bier,
-     an old mound of the dead; a shrine's standing stone, plinth, figure and offerings, its pool and the stream from it */
+     an old mound of the dead (an open grave is five feet deep: too shallow a fall to hurt); a shrine's standing stone, plinth, figure and offerings, its pool and the stream from it */
   hedge:     { hazard: "none", handy: "none", tall: false, job: "none", shape: "hedge", outside: true, plural: "lengths of hedge" },
   lowwall:   { hazard: "none", handy: "none", tall: false, job: "none", shape: "yardwall", outside: true, plural: "lengths of low wall" },
-  opengrave: { hazard: "fall", handy: "none", tall: false, job: "store", shape: "pit", outside: true, plural: "empty graves" },
+  opengrave: { hazard: "none", handy: "none", tall: false, job: "store", shape: "pit", outside: true, plural: "empty graves" },
   spoil:     { hazard: "none", handy: "none", tall: false, job: "store", shape: "spoil", outside: true, plural: "heaps of dug earth" },
   oldgrave:  { hazard: "none", handy: "none", tall: false, job: "store", flat: true, walk: true, shape: "oldgrave", outside: true, plural: "sunken old graves" },
   thrown:    { hazard: "none", handy: "none", tall: false, job: "none", flat: true, walk: true, shape: "thrown", outside: true, plural: "spreads of thrown earth" },

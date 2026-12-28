@@ -340,7 +340,7 @@ export function castleShell(brief, { buildOne, words }) {
       const L = levels[f.id] ??= { id: f.id, name: LEVEL_NAMES[f.id] ?? FLOOR_NAMES[f.id] ?? f.name, ...(STOREY[f.id] ? { storey: STOREY[f.id] } : {}), elev: f.elev ?? ELEV[f.id], height: 10, outside: f.outside, rooms: [], walls: [], openings: [], pieces: [], lights: [], roofs: [] };
       L.rooms.push(...f.rooms); L.walls.push(...f.walls); L.openings.push(...f.openings); L.pieces.push(...f.pieces); L.lights.push(...f.lights); L.roofs.push(...(f.roofs ?? []));
     }
-    const kindWords = part.kind ? `${b.kind.replace(/guard tower|watchtower/, "keep").replace(/^(plain stone |village |richly built )?temple/, (m, a) => `${a ?? ""}chapel`)}` : OUTBUILDINGS[part.out].words[brief.means];
+    const kindWords = part.kind ? `${b.kind.replace(/guard tower|watchtower/, "keep").replace(/^(plain stone |stone |richly built )?temple/, (m, a) => `${a ?? ""}chapel`)}` : OUTBUILDINGS[part.out].words[brief.means];
     buildings.push({ id: part.id, type: part.kind ?? part.out, kind: kindWords, box: { ...at[part.id], w: bx.w, h: bx.h }, floors: b.floors.map(f => f.id), cls: b.cls ?? OUTBUILDINGS[part.out].cls, main: part === keepP, ...(part === keepP ? { wall: WALLS.keep[brief.size] } : {}) });
   }
   for (const id of ["upper", "top", "fourth"]) levels[id] ??= { id, name: LEVEL_NAMES[id], ...(STOREY[id] ? { storey: STOREY[id] } : {}), elev: ELEV[id], height: 10, outside: "below", rooms: [], walls: [], openings: [], pieces: [], lights: [], roofs: [] };
