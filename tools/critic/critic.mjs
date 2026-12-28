@@ -12,6 +12,7 @@ import { placeFromBrief, normalBrief, BUILDINGS, ROOMS } from "../../scripts/bri
 import { yardOwners } from "../../scripts/frame.mjs";
 import { castleOnCurtain, hallOrder, castleCourt, innerGateTower } from "./castle-rules.mjs";
 import * as real from "./real-places.mjs";
+import * as holy from "./holy-places.mjs";
 import { releasedHere, waitOf } from "./waits.mjs";
 
 const ROOT = new URL("../../", import.meta.url).pathname;
@@ -173,6 +174,7 @@ const CHECKS = {
   C45: (place, P) => real.solidWalls(place, P), C46: place => real.glazed(place), C47: place => real.roofed(place), C48: place => real.prisonFits(place), C49: place => real.bedsForAll(place), C50: place => real.farmSet(place),
   C51: place => real.spillway(place), C52: (place, P) => real.pathsLead(place, P), C53: (place, P) => real.fireFromHay(place, P), C53K: place => real.kitchenApart(place, ROOMS), C54: place => real.factsKnown(place),
   /* C55 to C59: holy places and the dead (0.22.0) */
+  C55: (place, P) => holy.gravesInOrder(place, P), C56: (place, P) => holy.deadFenced(place, P), C57: place => holy.rightHolyPlace(place), C58: (place, P) => holy.shrineFocus(place, P),
   C59: (place, P) => real.waysDown(place, P)
   /* (C48 also asks the whole table once: real.fitsTable) */
 };

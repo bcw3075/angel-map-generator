@@ -1283,7 +1283,11 @@
      "stairs",
      "spiral",
      "seat",
-     "garden"
+     "garden",
+     "grave",
+     "opengrave",
+     "marker",
+     "plinth"
     ]
    },
    "level": "fail",
@@ -1348,6 +1352,76 @@
    "check": {
     "by": "critic",
     "id": "C54"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "applies": {
+    "crypts": true
+   },
+   "taught": []
+  },
+  {
+   "id": "R-graves-in-order",
+   "kind": "K11",
+   "says": "Every grave of one place lies the same way round, with a clear square along one long side, off the paths, clear of a tree's trunk and of the ground before a gate.",
+   "check": {
+    "by": "critic",
+    "id": "C55"
+   },
+   "params": {
+    "before": 1.5
+   },
+   "level": "fail",
+   "stage": "automated",
+   "applies": {
+    "crypts": true
+   },
+   "taught": []
+  },
+  {
+   "id": "R-dead-fenced",
+   "kind": "K12",
+   "says": "A burial ground's bound closes round every grave but for one to four gaps, and a path runs through each gap that was made.",
+   "check": {
+    "by": "critic",
+    "id": "C56"
+   },
+   "params": {
+    "from": 6,
+    "gaps": 4
+   },
+   "level": "fail",
+   "stage": "automated",
+   "applies": {
+    "crypts": true
+   },
+   "taught": []
+  },
+  {
+   "id": "R-right-holy-place",
+   "kind": "K4",
+   "says": "Where nobody sleeps at a holy place it has no hearth, well or privy of its own; where its one keeper sleeps it has all three. Only a temple beds more.",
+   "check": {
+    "by": "critic",
+    "id": "C57"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "applies": {
+    "crypts": true
+   },
+   "taught": []
+  },
+  {
+   "id": "R-shrine-focus",
+   "kind": "K6",
+   "says": "A shrine has one holy thing with one figure or sign on it, a path that comes to the clear trodden ground before it, and near it what it is said to stand beside.",
+   "check": {
+    "by": "critic",
+    "id": "C58"
+   },
+   "params": {
+    "near": 3
    },
    "level": "fail",
    "stage": "automated",

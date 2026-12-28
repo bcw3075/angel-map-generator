@@ -22,6 +22,8 @@ import { homePlan, homeFloors, turnHome, homePaths, stackPieces, floorsFor, deep
 import { tradePlan, millLayout } from "./trades.mjs";
 import { greatPlan, greatFloors, walkPosts } from "./greathouses.mjs";
 import { messUp } from "./mess.mjs";
+import { groundFromBrief, groundKind, shrineForm, BURIAL_STATES } from "./holy.mjs";
+import { formOf, burialOf, BESIDES } from "./faiths.mjs";
 /* a crypt's words by means, and its ways in (0.7.0; crypt.mjs re-exports them) */
 export const CRYPT_WORDS = { humble: "family tomb", comfortable: "burial vault", grand: "noble family's crypt" };
 export const ENTRANCES = { house: "A tomb house above it (a chapel when grand)", none: "Just the crypt: steps up to the surface" };
@@ -60,6 +62,7 @@ export const ROOMS = {
   tomb:     { zone: "private",  floor: "stone", windows: 0, long: 2.5, label: "a burial chamber", cover: "vaulted", span: 6 },
   crypthall:{ zone: "public",   floor: "stone", windows: 0, long: 3, label: "the hall of the dead", cover: "vaulted", span: 6 },
   tombhouse:{ zone: "public",   floor: "stone", windows: 0, label: "the tomb house", cover: "roofed", span: 6 },
+  shrine:   { zone: "public",   floor: "stone", windows: 2, label: "the shrine", cover: "roofed", span: 6 },   /* 0.22.0: a shelter's floor or a one-room shrine's (holy.mjs lays it out) */
   chapel:   { zone: "public",   floor: "stone", windows: 4, label: "the chapel", cover: "roofed", span: 6 },
   /* 0.9.0: a castle's wall (castle.mjs lays it out; these give the brief's checks their shapes): the curtain's solid stone, the gate
      passage, the stair's landing and the wall walk */
@@ -209,6 +212,17 @@ export const BUILDINGS = {
       large: { front: ["sidechapel", { purpose: "nave", area: [128, 160] }, "sidechapel"], back: ["vestry", "sanctuary", "priestroom"] }   /* Fable review 7: the longest nave, not the shortest */
     }
   },
+  /* 0.22.0 (holy.mjs): open ground laid out whole, with no building or one small room; `ground` marks them, `states` whose conditions they take */
+  shrine: {
+    label: "Shrine (a small holy place, often with no priest)", cls: "holy", ground: true, faith: true, form: true, upper: [0, 0], cellar: false,
+    words: { humble: "plain wayside shrine", comfortable: "well-kept shrine", grand: "fine carved shrine" },
+    rooms: { small: "a standing stone or post with a niche, and offerings", medium: "a small roofed shelter open at the front, a bench", large: "a one-room shrine with an offering table and benches, in its own small walled plot" }
+  },
+  burial: {
+    label: "Burial ground (marked graves, no building)", cls: "holy", ground: true, faith: true, states: "crypt", upper: [0, 0], cellar: false,
+    words: { humble: "plain burial ground", comfortable: "well-kept burial ground", grand: "walled burial ground" },
+    rooms: { small: "about ten marked graves in a fenced plot", medium: "about twenty graves, a standing stone, a bench and a gate", large: "thirty or more graves in rows, a standing stone, a bench, a gate and a stile" }
+  },
   tower: {
     label: "Guard tower", cls: "strong", solidWall: true, upper: [2, 2], cellar: false, open: { upper: "bunkroom", top: "rooftop", from: ["guardroom"] },
     /* Fable review 1: one door only, no windows, arrow slits in every face of every floor; the large tower's captain sleeps upstairs */
@@ -315,6 +329,13 @@ function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1
 const hashOf = str => [...String(str)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 const ORD = ["", "", "second ", "third ", "fourth ", "fifth "];
 
+/** The faith a brief is of, copied onto it whole and cut: its id, name and look, a shrine's form and what it stands beside, how a burial ground marks its
+    graves. A shrine of stone or wall can't fall into a ruin: it is an abandoned one. In place. */
+function faithOn(out, b) {
+  if (b.faith) { out.faith = String(b.faith).slice(0, 80); out.faithName = String(b.faithName ?? "").slice(0, 80); out.faithLook = String(b.faithLook ?? "").slice(0, 600); }
+  if (out.kind === "shrine") { const f = formOf(b.shrine); if (f) out.shrine = f; if (BESIDES.includes(b.beside) && b.beside !== "none") out.beside = b.beside; }
+  if (out.kind === "burial") { const f = burialOf(b.faithBurial); if (f) out.faithBurial = f; }
+}
 /** A brief with every field filled and checked: `{ kind, size, means, condition, seed }`. An unknown value falls back to the first choice
     (a medium size). */
 export function normalBrief(b = {}) {
@@ -327,7 +348,10 @@ export function normalBrief(b = {}) {
     ...(b.farm === true ? { farm: true, hands: Math.max(0, Math.min(6, Math.round(Number(b.hands) || 0))), ...(b.cows === true ? { cows: true } : {}) } : {}), ...(b.part === true ? { part: true } : {}) };   /* (`part`, 0.18.0: one building of a site, which lays it out itself) */
   /* 0.7.0: a crypt takes a crypt's state (kept or worn is tended, a ruin abandoned), the way in, and no floors of a building; a building
      takes a building's condition (tended is kept, defiled abandoned); a ruin's upper floors fell in */
-  if (kindDef(out.kind).crypt) {
+  if (kindDef(out.kind).states === "crypt") {
+    if (CONDITIONS[out.condition].for === "building") out.condition = CONDITIONS[out.condition].lived ? "tended" : "abandoned";
+    out.upper = 0; out.cellar = false; faithOn(out, b);
+  } else if (kindDef(out.kind).crypt) {
     if (CONDITIONS[out.condition].for === "building") out.condition = CONDITIONS[out.condition].lived ? "tended" : "abandoned";
     out.entrance = Object.hasOwn(ENTRANCES, b.entrance) ? b.entrance : "house"; out.upper = 0; out.cellar = false;
   } else {
@@ -344,7 +368,7 @@ export function normalBrief(b = {}) {
     if (K.castle) { out.upper = 2; if (CONDITIONS[out.condition].ruin) out.condition = "abandoned"; out.frames = out.size !== "small" || !(b.frames === false || b.frames === "false" || b.frames === "off" || b.onepicture === true || b.onepicture === "on"); }   /* Fable review 21: building by building unless one picture a floor is asked; castles part 2 (slice B): a medium or large castle always (its whole ground's words run to 11,000 to 13,500 characters, past the bridge's 8,000) */
     if (K.power) out.power = b.power === "wind" ? "wind" : "water";
     /* the temple's faith: an id and its look, read in the dialog from the world's Faith list (never stored in this repo) */
-    if (K.faith && b.faith) { out.faith = String(b.faith).slice(0, 80); out.faithName = String(b.faithName ?? "").slice(0, 80); out.faithLook = String(b.faithLook ?? "").slice(0, 600); }
+    if (K.faith) faithOn(out, b);
   }
   /* 0.12.0: what it stands in and who lives there (surroundings.mjs), each filled when not said; nothing builds from them yet */
   Object.assign(out, surroundingsOf(b, out));
@@ -371,11 +395,11 @@ const GREAT = new Set(["inn", "manor"]);
 export const kindWordsOf = brief => { const w0 = (CASTLE_WORDS[brief.size] && kindDef(brief.kind).castle ? CASTLE_WORDS[brief.size] : kindDef(brief.kind).keep && brief.size === "medium" ? GREAT_WORDS : kindDef(brief.kind).words)[brief.means]; const w = !brief.settlement ? w0 : brief.kind === "house" ? houseWords(w0, brief) : TRADES.has(brief.kind) || brief.kind === "mill" ? tradeWords(w0, brief) : w0; return brief.power ? w.replace(/mill$/, brief.power === "wind" ? "windmill" : "watermill") : w; };
 
 /* 0.22.0: where a holy place or the dead's stands is said in the name the GM reads, and only there: no painter is told a settlement (it paints one) */
-const STANDS_IN = { alone: "lonely", village: "village", smalltown: "town", largetown: "town", city: "city" }, PLACED = new Set(["temple", "crypt"]);
+const STANDS_IN = { alone: "lonely", village: "village", smalltown: "town", largetown: "town", city: "city" }, PLACED = new Set(["temple", "crypt", "shrine", "burial"]);
 /** A name's words with where it stands: "large richly built town temple", "small lonely family tomb". */
 export function placed(brief, words) {
   const at = PLACED.has(brief.kind) && !brief.part && STANDS_IN[brief.settlement]; if (!at) return words;
-  const kind = kindWordsOf(brief), said = at === "lonely" || brief.kind === "crypt" ? `${at} ${kind}` : kind.replace(/(\S+)$/, `${at} $1`);
+  const kind = kindWordsOf(brief), said = at === "lonely" || brief.kind === "crypt" ? `${at} ${kind}` : kind.replace(/(burial ground|\S+)$/, `${at} $1`);
   return words.replace(kind, said);
 }
 
@@ -1044,10 +1068,18 @@ function cryptNames(brief) {
     kind: `${what}${above}`, condition: brief.condition === "abandoned" ? CRYPT_ABANDONED : CONDITIONS[brief.condition].words, brief };
 }
 
+/** What a place of open ground is called: where it stands in the GM's name only. */
+function groundNames(brief) {
+  const C = CONDITIONS[brief.condition], state = { abandoned: brief.kind === "burial" ? "overgrown " : "abandoned ", defiled: "disturbed " }[brief.condition] ?? "", said = placed(brief, kindWordsOf(brief)), w = C.lived && !state ? said : said.replace(/^(lonely )?well-kept /, "$1");
+  const name = `${state}${SIZES[brief.size].toLowerCase()} ${C.ruin ? `${C.ruin} ` : ""}${w}${brief.faithName ? (brief.kind === "burial" ? `, by the rites of ${brief.faithName}` : ` of ${brief.faithName}`) : ""}`, F = brief.kind === "shrine" ? shrineForm(brief) : null;
+  const words = brief.kind === "burial" ? BURIAL_STATES[brief.condition] : { kept: "kept, with fresh offerings", worn: "worn but still visited", abandoned: "forgotten for years: moss, dead leaves and brambles, nothing left before it", crumbling: "a crumbling ruin, long forgotten", fallen: "fallen and long forgotten" }[brief.condition];
+  return { id: `brief-${brief.kind}-${brief.size}-${brief.means}-${brief.seed}${F ? `-${F.body}-${F.beside}` : ""}`, name: `${name[0].toUpperCase()}${name.slice(1)} (layout ${brief.seed})`, kind: groundKind(brief), condition: words };
+}
+
 /** The place's size and rooms before its yard, for reading the land it will stand on: a keep is turned to its layout number's way round only
     once its yard is laid, so its own is the finished place. */
 export const footprintOf = brief => {
-  const K = kindDef(brief.kind); if (K.keep) return placeFromBrief(brief); const sh = shellFromBrief(brief);
+  const K = kindDef(brief.kind); if (K.keep || K.ground) return placeFromBrief(brief); const sh = shellFromBrief(brief);
   return K.solidWall && !K.site && !K.castle ? { ...sh, cols: sh.cols + 2 * WALLS.tower, rows: sh.rows + 2 * WALLS.tower } : sh;   /* (0.16.0: a guard tower's map grows by its ring) */
 };
 
@@ -1066,6 +1098,12 @@ export function placeFromBrief(input, { land = null } = {}) {
     const place = cryptFromBrief(brief, cryptNames(brief));
     place.cls = kindDef(brief.kind).cls;
     return stampFacts(place.yard ? wearSpurs(dressYard(place, land)) : place, ROOMS);
+  }
+  /* 0.22.0: open ground, laid out whole (holy.mjs); a ruin breaks only a shrine that has walls */
+  if (kindDef(brief.kind).ground) {
+    const place = groundFromBrief(brief, groundNames(brief), land), ruin = CONDITIONS[brief.condition].ruin, walled = place.floors[0].rooms.length > 0;
+    if (walled) place.cls = kindDef(brief.kind).cls;
+    stampFacts(place, ROOMS); return ruin && walled ? ruinPlace(place, ruin, brief.seed) : place;
   }
   /* keeps: furnished in keep.mjs; dark and cold when not lived in, as any; its own yard; a ruin's breaches kept out of solid stone */
   if (kindDef(brief.kind).keep) {

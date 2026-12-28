@@ -4,7 +4,7 @@
    `missing` is a fact a later release adds, counted apart so a check that can't look yet never reads as a pass. */
 import { kindOf } from "../../scripts/catalog.mjs";
 import { floorsFor } from "../../scripts/ranges.mjs";
-import { classOf, householdOf, farmBuildingsOf, fitsOf, prisonOf, FITS, SETTLEMENTS, materialsOf, glazingOf, litRoom } from "../../scripts/surroundings.mjs";
+import { classOf, householdOf, farmBuildingsOf, fitsOf, prisonOf, FITS, SETTLEMENTS, materialsOf, glazingOf, litRoom, hutOf } from "../../scripts/surroundings.mjs";
 import { sleepersOf } from "../../scripts/furnish.mjs";
 
 const E = 0.01, mid = q => [q.x + q.w / 2, q.y + q.h / 2];
@@ -160,7 +160,7 @@ export function solidWalls(place, P = {}) {
 
 /* ---------- C46, C47: windows and roofs carry their records ---------- */
 /* what the table gives a part, asked by class and means and never read off the place's own `materials` */
-const tableOf = (place, p) => materialsOf(place.brief ?? {}, { cls: p.cls, hotWork: p.floors.some(({ rooms }) => rooms.some(r => r.hotWork)) });
+const tableOf = (place, p) => materialsOf(place.brief ?? {}, { cls: hutOf(place, p.floors) ? null : p.cls, hotWork: p.floors.some(({ rooms }) => rooms.some(r => r.hotWork)) });
 /** Every window says what is in it, and says what the table gives it (a labelled window seat of a keep too); one said shut for
     good, as over a mill's wheel, has shutters whatever the table gives. */
 export function glazed(place) {

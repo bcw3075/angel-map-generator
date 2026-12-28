@@ -6,6 +6,7 @@
    padded to the image model's ratio. Runs in any browser with WebGL; no Foundry globals, so the render test runs it as is. */
 import * as T from "./vendor/three.mjs";
 import { chairFace, thingOf, thingBox, drawThing } from "./things.mjs";
+import { holyDrawn, drawHoly, drawFlags, drawWet } from "./holydraw.mjs";
 import { agedRoofs, segments, SQ_FT, WALL_T, WALL_H, wallHeight, roomAt, padTo, same } from "./place.mjs";
 import { kindOf, burns } from "./catalog.mjs";
 export { burns };
@@ -1096,6 +1097,17 @@ function layThing(p, it, scene, doc, floor, place, base, hgt, table = null) {
   m.rotation.x = -Math.PI / 2; m.position.set((b.x + b.w / 2) * F, it.hung ? (seated ? 1.3 : Math.max(base + hgt * it.lift, 8.6)) : base + Math.max(0.15, hgt * it.lift) + 0.03, (b.y + b.h / 2) * F); m.castShadow = !it.hung; m.receiveShadow = !it.hung;   /* (hung: over the shelf or the hearth below it, which hid it) */ scene.add(m);
   if (["washstand", "dressing", "spinet", "fourposter", "twotier", "linen", "butt"].includes(it.key)) { const c = mat(shade(p.color ?? "#6b4a2c", 0.6)); scene.add(box(p.w * F - 0.1, hgt * it.lift, p.h * F - 0.1, c, (p.x + p.w / 2) * F, base + hgt * it.lift / 2, (p.y + p.h / 2) * F)); }
 }
+/** 0.22.0: a piece of holy ground (holydraw.mjs): its drawing on a clear sheet at its height, over a plain body where it stands up. */
+function layHoly(p, it, scene, doc, base, hgt) {
+  const n = 128, F = SQ_FT, tx = clearSheet(p.w, p.h, n, doc, (g, W, H) => drawHoly(p, g, W, H, n, rng(hashOf(p.id ?? p.label)))), m = new T.Mesh(new T.PlaneGeometry(p.w * F, p.h * F), mat("#ffffff", { map: tx, transparent: true, alphaTest: 0.35 }));
+  m.rotation.x = -Math.PI / 2; m.position.set((p.x + p.w / 2) * F, base + Math.max(0.09, hgt * it.lift) + 0.03, (p.y + p.h / 2) * F); m.castShadow = it.lift > 0; m.receiveShadow = true; scene.add(m);
+  if (it.body) scene.add(box(p.w * F * 0.7, hgt, p.h * F * 0.7, mat(shade(p.color ?? "#8f897c", 0.6)), (p.x + p.w / 2) * F, base + hgt / 2, (p.y + p.h / 2) * F));
+}
+/** A clear texture of `w` by `h` squares drawn by `draw(g, W, H)`. */
+function clearSheet(w, h, n, doc, draw) {
+  const c = doc.createElement("canvas"); c.width = Math.max(8, Math.round(w * n)); c.height = Math.max(8, Math.round(h * n)); draw(c.getContext("2d"), c.width, c.height);
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
+}
 function topMaterial(p, doc, extra) {
   const n = 128, W = Math.max(8, Math.round(p.w * n)), H = Math.max(8, Math.round(p.h * n)), c = doc.createElement("canvas"); c.width = W; c.height = H;
   drawTop(p, c.getContext("2d"), W, H, n, extra);
@@ -1398,14 +1410,18 @@ export function buildScene(place, floor, doc = globalThis.document) {
   ground.rotation.x = -Math.PI / 2; ground.position.set(W / 2, drop, H / 2); ground.receiveShadow = true; if (!floor.below) scene.add(ground);
   ground.material.map.repeat.set(GW / F / 3, GH / F / 3);
   /* castles part 4, slice C: a court castle's ground inside the curtain (beaten earth, cobbles before the doors), under the paths */
-  if (out !== "earth" && out !== "rock") for (const p of (place.yard?.patches ?? []).filter(p => !p.worn)) {
+  if (out !== "earth" && out !== "rock") for (const p of (place.yard?.patches ?? []).filter(p => !p.worn && p.tex !== "flags" && p.tex !== "wet")) {
     const m = new T.Mesh(new T.PlaneGeometry(p.w * F, p.h * F), mat(shade(COLORS[p.tex] ?? COLORS.earth, drop < 0 ? 0.62 : 1))); m.rotation.x = -Math.PI / 2;
     m.position.set((p.x + p.w / 2) * F, drop + (p.tex === "earth" ? 0.01 : p.tex === "grass" ? 0.0125 : 0.015), (p.y + p.h / 2) * F); m.receiveShadow = true; scene.add(m);
   }
+  /* 0.22.0: a shrine's flagstones, laid under no worn edge, and the wet ground about a spring */
+  const paved = out === "yard" ? [...(place.yard?.patches ?? []), ...(place.yard?.paths ?? [])].filter(p => p.tex === "flags" || p.tex === "wet") : [];
+  for (const [i, p] of paved.entries()) { const tx = clearSheet(p.w, p.h, 64, doc, g => (p.tex === "wet" ? drawWet : drawFlags)(g, p.w, p.h, 64, rng(hashOf(`laid|${i}|${p.w}|${p.h}`)))), m = new T.Mesh(new T.PlaneGeometry(p.w * F, p.h * F), mat("#ffffff", { map: tx, transparent: true }));
+    m.rotation.x = -Math.PI / 2; m.position.set((p.x + p.w / 2) * F, drop + (p.tex === "wet" ? 0.012 : 0.03), (p.y + p.h / 2) * F); m.receiveShadow = true; scene.add(m); }
   /* (0.21.0: a farm's trodden yard and its ways are one worn ground, its edges ragged) */
-  const worn = (place.yard?.patches ?? []).filter(p => p.worn);
-  if (((keep || (!place.castle && place.lived === false && out !== "earth" && out !== "rock")) && place.yard?.paths?.length) || (worn.length && out !== "earth" && out !== "rock")) { const m = new T.Mesh(new T.PlaneGeometry(W, H), pathSheet(place, [...worn, ...(place.yard.paths ?? [])].filter(p => keep || !(drop < 0 && p.spur)), drop < 0 ? 0.55 : 1, doc, worn.length > 0)); m.rotation.x = -Math.PI / 2; m.position.set(W / 2, drop + 0.02, H / 2); m.receiveShadow = true; if (!floor.below) scene.add(m); }
-  else if (out !== "earth" && out !== "rock") for (const p of (place.yard?.paths ?? []).filter(p => !p.court && !(drop < 0 && p.spur))) {   /* (0.15.0: no way worn to a well or a privy that a picture from above doesn't show) */
+  const worn = (place.yard?.patches ?? []).filter(p => p.worn && !(paved.length && paved.some(q => q.tex === "flags" && q.x === p.x && q.y === p.y && q.w === p.w)));
+  if (((keep || (!place.castle && place.lived === false && out !== "earth" && out !== "rock")) && place.yard?.paths?.length) || (worn.length && out !== "earth" && out !== "rock")) { const m = new T.Mesh(new T.PlaneGeometry(W, H), pathSheet(place, [...worn, ...(place.yard.paths ?? [])].filter(p => p.tex !== "flags" && (keep || !(drop < 0 && p.spur))), drop < 0 ? 0.55 : 1, doc, worn.length > 0)); m.rotation.x = -Math.PI / 2; m.position.set(W / 2, drop + 0.02, H / 2); m.receiveShadow = true; if (!floor.below) scene.add(m); }
+  else if (out !== "earth" && out !== "rock") for (const p of (place.yard?.paths ?? []).filter(p => p.tex !== "flags" && !p.court && !(drop < 0 && p.spur))) {   /* (0.15.0: no way worn to a well or a privy that a picture from above doesn't show) */
     const m = new T.Mesh(new T.PlaneGeometry(p.w * F, p.h * F), mat(drop < 0 ? shade(COLORS.path, 0.62) : COLORS.path)); m.rotation.x = -Math.PI / 2;
     m.position.set((p.x + p.w / 2) * F, drop + 0.02, (p.y + p.h / 2) * F); m.receiveShadow = true; scene.add(m);
   }
@@ -1625,6 +1641,8 @@ export function buildScene(place, floor, doc = globalThis.document) {
       const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; const m = new T.Mesh(new T.PlaneGeometry(w, d), mat("#ffffff", { map: tx, transparent: true, alphaTest: 0.35 })); m.rotation.x = -Math.PI / 2;
       if (fallen === "leaf" || fallen === "cart") m.rotation.z = (rng(hashOf(p.id ?? p.label))() - 0.5) * (fallen === "leaf" ? 0.12 : 0.08);
       m.position.set(x, base + 0.3, z); m.castShadow = m.receiveShadow = true; scene.add(m); continue; }
+    const holy = holyDrawn(p);
+    if (holy) { layHoly(p, holy, scene, doc, base, hgt); continue; }
     const mine = gone(p, extra.dark) ? null : namedPiece(p);
     if (mine) { namedBody(p, mine, top, scene, doc, base, hgt); continue; }
     /* 0.20.1: a thing two strangers could not name from above has a drawing of its own (things.mjs) */

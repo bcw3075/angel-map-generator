@@ -148,7 +148,7 @@ function wreck(f, R, rand) {
     /* 0.8.0 (Fable review 1): a fallen staircase's stump stays as it is (brief.mjs), and the yard's beds stay too, overgrown (dressYard
        and dressSite already made every yard piece broken and overgrown), not vanished */
     if (p.stair || p.kind === "stairs" || p.kind === "stairwell" || MASONRY.has(p.kind) || p.fallen) { keep.add(p); continue; }
-    if (kindOf(p).outside) { keep.add(p); continue; }
+    if (kindOf(p).outside || p.focus || p.kind === "token") { keep.add(p); continue; }   /* (0.22.0: a shrine's holy thing outlasts its walls) */
     /* Fable review 9 (a ruined manor's yard lost its stone trough): a yard's trough outlasts the walls */
     if (p.kind === "trough" && /^yard-/.test(p.id ?? "")) { keep.add(p); continue; }
     if (ROTTED.has(p.kind) || p.on || p.part) continue;

@@ -37,12 +37,15 @@ export const ROLES = {
   dovecote: "block",
   /* 0.11.1 (MG-26 and the bug check's finding 14): a brazier, a candle stand, an urn and a basket of coal are stepped round or knocked over;
      a broken flight's stump is climbed */
-  brazier: "slow", urn: "slow", basket: "slow", stepstump: "slow"
+  brazier: "slow", urn: "slow", basket: "slow", stepstump: "slow",
+  /* 0.22.0: holy ground. A low bound is crossed at a scramble, a dug grave and a pool are waded or climbed out of; a standing stone, a plinth and an
+     old mound are gone round */
+  hedge: "slow", lowwall: "slow", opengrave: "slow", spoil: "slow", bier: "slow", spring: "slow", marker: "block", plinth: "block", tumulus: "block"
 };
 /* low pieces whose cover is lesser whatever their size: a loose heap of rubble (design doc, "Any kind of place", Angel's rules calls) */
-const LESSER = new Set(["rubble"]);
+const LESSER = new Set(["rubble", "spoil"]);
 /* low pieces that slow but give no cover: a shrub hides, it doesn't shield (Survey Sheet's undergrowth is difficult terrain only) */
-const NO_COVER = new Set(["shrub", "muck", "race", "spillway"]);
+const NO_COVER = new Set(["shrub", "muck", "race", "spillway", "opengrave", "spring"]);
 /** The thinnest a tall piece may be and still stop movement: deeper than half a square (design doc, "Whole squares for a battle map"). */
 export const THIN = 0.5;
 /** How deep a thin tall piece's ring is drawn at most, from its wall: short of the square's centre. */

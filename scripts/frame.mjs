@@ -54,6 +54,7 @@ export function upperFrameOf(place, floor) {
     squares round them (half the gap between buildings, so two frames never overlap), each carrying `bld`; on a lone building the one frame
     `frameOf` gives, or none. Painted in this order, each laid on the last. */
 export function framesOf(place, floor) {
+  if (place.ground) return [];   /* 0.22.0: open ground is one picture, whatever small room stands on it */
   if (!place.site) { const R = frameOf(place, floor) ?? upperFrameOf(place, floor); return R ? [R] : []; }
   const out = floor.outside ?? "yard", m = out === "rock" || out === "earth" ? ROCK_MARGIN : SITE_MARGIN;
   /* 0.9.0 (Rhea, 2026-12-17, 11:46 AM, "Woun't the castle be done by floor?"): a castle's ground floor is one picture unless the brief asks

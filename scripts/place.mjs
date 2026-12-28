@@ -7,6 +7,7 @@ import { livedWords, settingWords, tierOf } from "./lived.mjs";
 import { roofStacks, roofWords, coveringOf, COVER_SHORT, COVER_OLD } from "./roofsheet.mjs";
 import { WALLS, WALLS_ABOVE } from "./surroundings.mjs";
 import { messWords } from "./mess.mjs";
+import { groundPrompt } from "./holy.mjs";
 
 export const SCHEMA = 2;   /* 2 (0.1.1): pieces carry kind, id and face; doors are leaves; lights name their fixture */
 export const SQ_FT = 5;
@@ -182,7 +183,7 @@ export function problems(place, floor = place.floors[0], { quality = true } = {}
   /* 0.4.0: the ground floor is entered from outside by a front door; a cellar or an upper floor by its stairs. 0.7.0: a ruin's front
      doorway may stand empty (a gap); a crypt with nothing above it (`entry: "stairs"`) is entered by its steps from the surface */
   const ground = (floor.elev ?? 0) === 0 && floor.entry !== "stairs", fronts = floor.openings.filter(o => WAY.has(o.kind) && o.front);
-  if (ground && !fronts.length) bad.push("The floor has no front door.");
+  if (ground && !fronts.length && floor.rooms.length) bad.push("The floor has no front door.");
   const roomAt = (x, y) => floor.rooms.find(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
   const seen = new Set(), queue = [];
   /* start outside: every square of the map not in a room is outside, and outside is one open space */
@@ -651,6 +652,10 @@ function signsWithin(place, floor, room) {
   return out;
 }
 function promptText(place, floor, { bare = [], pad = padTo(place), short = false, signs = 0, tops = true, few = false } = {}) {
+  /* 0.22.0: open ground has words of its own (holy.mjs): no walls, rooms or doors to speak of but a shrine's one small room */
+  if (place.ground) { const season = place.yard?.season, wins = floor.openings.filter(o => o.kind === "window"), at = p => [Math.round(100 * (pad.ox + p.x + p.w / 2) / pad.cols), Math.round(100 * (pad.oy + p.y + p.h / 2) / pad.rows)];
+    return groundPrompt(place, floor, { at, count, bare, season: season ? (place.yard.ground !== "grass" ? SEASON_WORDS[season].replace(/\bgrass\b/g, "growth") : SEASON_WORDS[season]) : null, walls: wallsSaid(place),
+      openings: `One doorway in its front wall, an empty gap a square wide with no door leaf painted${wins.length ? `; ${count(wins.length)} windows, ${PANES[wins[0].glazing] ?? PANES.glass}, each exactly where the render shows it` : ""}.` }); }
   const whole0 = floor; floor = ringSaid(floor);   /* 0.16.0 */
   const byId = new Map(floor.pieces.filter(p => p.id).map(p => [p.id, p]));
   const label = p => p.on ? `${p.label} on ${(byId.get(p.on)?.label ?? "a table").replace(/^an? /, "the ").replace(/ with .*/, "")}` : p.label;
