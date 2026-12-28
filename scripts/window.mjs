@@ -159,7 +159,7 @@ const money = d => (d < 0.995 ? `${Math.max(1, Math.round(d * 100))} cent${Math.
 export const costWords = e => `about ${money(e.dollars)}${e.mostDollars > e.dollars ? `, at most ${money(e.mostDollars)}` : ""}`;
 /** What a place's paintings depend on: everything of its brief but the layout number (seen the same on every layout tried, 0.12.1), a castle's settlement by the prison it
     gives (cells are a level more to paint, 0.16.0). A home's, a trade's and a tavern's turn on their layout too. */
-export const costKey = v => (isFixed(v.kind) ? `${v.kind} ${v.seed}` : JSON.stringify([v.kind, v.size, v.means, v.condition, v.upper, ...(HOMES.has(v.kind) ? [v.household, v.settlement, v.seed] : []), ...(v.kind === "farm" ? [v.grows] : []), ...(KINDS[v.kind]?.cls === "holy" ? [v.faith, v.form, v.beside, v.serves, v.beneath, v.cryptState, v.seed] : []), v.cellar, v.entrance, v.power, v.onepicture, ...(v.kind === "castle" ? [prisonOf(v)] : [])]));
+export const costKey = v => (isFixed(v.kind) ? `${v.kind} ${v.seed}` : JSON.stringify([v.kind, v.size, v.means, v.condition, v.upper, ...(HOMES.has(v.kind) ? [v.household, v.settlement, v.seed] : []), ...(v.kind === "farm" ? [v.grows] : []), ...(KINDS[v.kind]?.cls === "holy" ? [v.faith, v.form, v.beside, v.serves, v.beneath, v.cryptState] : []), v.cellar, v.entrance, v.power, v.onepicture, ...(v.kind === "castle" ? [prisonOf(v)] : [])]));
 
 /* ---------- where it opens (pure) ---------- */
 /** A place on the screen no open window's corner already takes: from `spot`, one title bar down and right at a time. */

@@ -16,7 +16,7 @@ const form = (w, ctx) => formFor({ ...HELD, ...w }, { price: 0.034, ...ctx }), s
 const EVERY = ["country", "size", "means", "condition", "floors", "settlement", "road", "stand", "seed"];
 
 t("wn-1 only the questions that fit the kind are asked: way in, power, faith, gate and the one picture where they mean something, and nothing but the layout number for a fixed test building", () => {
-  const extra = { crypt: ["entrance"], mill: ["power"], temple: ["faith"], house: ["household"], farm: ["household", "grows"], smithy: ["household"], shop: ["household"], tavern: ["household"], castle: ["faith", "gate"] };
+  const extra = { crypt: ["entrance"], mill: ["power"], temple: ["faith", "beneath"], chapel: ["faith", "serves"], shrine: ["faith", "beside"], burial: ["faith"], house: ["household"], farm: ["household", "grows"], smithy: ["household"], shop: ["household"], tavern: ["household"], castle: ["faith", "gate"] };
   for (const k of Object.keys(BUILDINGS)) assert.deepEqual(shown(form({ kind: k, painter: "practice" })), [...EVERY, ...(extra[k] ?? [])].filter(q => q !== "country" || !["castle", "keep"].includes(k)).sort(), k);
   assert.ok(!form({ kind: "crypt", entrance: "none" }).show.country, "a crypt with nothing above ground has no walls to choose");
   assert.ok(form({ kind: "castle", size: "small" }).show.onepicture); assert.ok(!form({ kind: "castle", size: "small", painter: "none" }).show.onepicture); assert.ok(!form({ kind: "castle", onepicture: true }).values.onepicture);
@@ -94,7 +94,7 @@ t("wn-15 a home's floors go by its household until a number is picked, said befo
 t("wn-16 an inn where none belongs is offered as a tavern by a button, and nothing is offered where the pick is usual, where a tavern isn't either, or before a settlement is picked", () => {
   const offer = w => form(w).offers.instead;
   assert.deepEqual(offer({ kind: "inn", settlement: "village" }), { kind: "tavern", words: "Make it a tavern instead" });
-  for (const w of [{ kind: "inn", settlement: "village", road: true }, { kind: "inn", settlement: "city" }, { kind: "inn", settlement: "" }, { kind: "inn", settlement: "alone" }, { kind: "tavern", settlement: "village" }, { kind: "house", settlement: "village" }, { kind: "temple", settlement: "village" }]) assert.equal(offer(w) ?? null, null, JSON.stringify(w));
+  for (const w of [{ kind: "inn", settlement: "village", road: true }, { kind: "inn", settlement: "city" }, { kind: "inn", settlement: "" }, { kind: "inn", settlement: "alone" }, { kind: "tavern", settlement: "village" }, { kind: "house", settlement: "village" }, { kind: "temple", settlement: "smalltown" }]) assert.equal(offer(w) ?? null, null, JSON.stringify(w));
   const made = form({ kind: offer({ kind: "inn", settlement: "village" }).kind, settlement: "village" }); assert.equal(made.values.kind, "tavern"); assert.equal(made.offers.instead ?? null, null);
 });
 
