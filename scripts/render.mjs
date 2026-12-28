@@ -879,12 +879,17 @@ export function drawTop(p, g, W, H, n, extra = {}) {
         for (const [o, k0, f] of [[a * 0.16 + 1, 1, "#36322c"], [0, 1, c], [-a * 0.1, 0.55, shade(c, 1.25)]]) { g.fillStyle = f; g.beginPath(); for (const [u, v] of pts) g.lineTo(x + u * k0 + o, y + v * k0 + o); g.closePath(); g.fill(); } } break; }
     case "sarcophagus": { /* (a brown-grey board in two thin frames was painted as a wooden box; a pale lid in a dark groove, its ridge white, as a glass case: one mass of the altars' stone, a stepped edge, the lid's four slopes only a little apart, no groove, no bright line) */
       const S = "#a5a6a2", o = n * 0.1, a = n * 0.17, U = long ? W : H, V = long ? H : W, Q = (pts, c) => { g.fillStyle = c; g.beginPath(); for (const [u, v] of pts) long ? g.lineTo(u, v) : g.lineTo(v, u); g.closePath(); g.fill(); };
+      if (/lid shoved aside/.test(p.label ?? "")) { /* (Fable review 116: its words said open and it was drawn shut) the stone chest, dark and empty inside, its lid slid off askew over one end */
+        rect(0, 0, W, H, "#5a5b59"); rect(n * 0.02, n * 0.02, W - n * 0.04, H - n * 0.04, shade(S, 0.86)); rect(o * 1.3, o * 1.3, W - o * 2.6, H - o * 2.6, shade(S, 0.5)); rect(o * 1.7, o * 1.7, W - o * 3.4, H - o * 3.4, "#14110e");
+        const cu = U * 0.7, cv = V * 0.5, t = 0.3, lu = U * 0.25, lv = V * 0.4, c = Math.cos(t), d = Math.sin(t), P = (a, b) => [cu + a * c - b * d, cv + a * d + b * c];
+        Q([P(-lu - o * 0.4, -lv - o * 0.4), P(lu + o * 0.4, -lv - o * 0.4), P(lu + o * 0.4, lv + o * 0.4), P(-lu - o * 0.4, lv + o * 0.4)], "#2c2a27"); Q([P(-lu, -lv), P(lu, -lv), P(lu, 0), P(-lu, 0)], shade(S, 1.14)); Q([P(-lu, 0), P(lu, 0), P(lu, lv), P(-lu, lv)], shade(S, 0.84)); break; }
       rect(0, 0, W, H, "#5a5b59"); rect(n * 0.02, n * 0.02, W - n * 0.04, H - n * 0.04, shade(S, 0.78)); rect(o, o, W - 2 * o, H - 2 * o, shade(S, 0.62));
       const e = V * 0.5, x1 = U - a, y1 = V - a, h0 = a + e * 0.7, h1 = U - h0; Q([[a, a], [x1, a], [h1, e], [h0, e]], shade(S, 1.12)); Q([[a, y1], [x1, y1], [h1, e], [h0, e]], shade(S, 0.8)); Q([[a, a], [h0, e], [a, y1]], shade(S, 0.98)); Q([[x1, a], [h1, e], [x1, y1]], shade(S, 0.88));
       for (let i = 0; i < W * H / (n * n) * 90; i++) disc(o + r() * (W - 2 * o), o + r() * (H - 2 * o), n * (0.006 + 0.012 * r()), shade(S, r() > 0.45 ? 0.82 : 1.1)); break; }
     case "niches": { rect(0, 0, W, H, "#4a4640"); const m = Math.max(1, Math.round((long ? W : H) / (n * 0.7))); for (let i = 0; i < m; i++) { const a = (i + 0.15) * (long ? W : H) / m, L = 0.7 * (long ? W : H) / m; const [x, y, w, h] = long ? [a, H * 0.15, L, H * 0.7] : [W * 0.15, a, W * 0.7, L];
         /* (0.10.0: black strips came back as wooden rails. Each niche edged in pale stone, a shrouded body lying in it) */
         rect(x - n * 0.03, y - n * 0.03, w + n * 0.06, h + n * 0.06, "#a8a294"); rect(x, y, w, h, "#191714");
+        if (/torn open/.test(p.label ?? "") && i % 3 !== 1) { for (let j = 0; j < 7; j++) disc(x + w * r(), y + h * (0.55 + 0.45 * r()), n * (0.03 + 0.04 * r()), j % 3 ? "#8b8579" : "#d8cfb8"); continue; }   /* (its slab broken away, nobody in it) */
         g.fillStyle = "#b9b09a"; g.beginPath(); g.ellipse(x + w / 2, y + h / 2, w * (long ? 0.38 : 0.26), h * (long ? 0.26 : 0.38), 0, 0, Math.PI * 2); g.fill(); } break; }
     case "altar": { /* (a brown-grey board was painted as a table with a cloth: a thick pale stone table top, its moulded edge, two blocks meeting) */
       const S = "#a9aaa6", o = n * 0.09; rect(0, 0, W, H, "#5a5b5a"); rect(n * 0.02, n * 0.02, W - n * 0.04, H - n * 0.04, shade(S, 0.8)); rect(o, o, W - 2 * o, H - 2 * o, shade(S, 1.22)); for (let i = 0; i < W * H / (n * n) * 60; i++) disc(o + r() * (W - 2 * o), o + r() * (H - 2 * o), n * (0.008 + 0.014 * r()), shade(S, r() > 0.5 ? 0.9 : 1.38)); long ? line(W * 0.36, 0, W * 0.36, H, shade(S, 0.55), n * 0.025) : line(0, H * 0.36, W, H * 0.36, shade(S, 0.55), n * 0.025); break; }
@@ -927,8 +932,8 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       for (let i = 0; i < 26; i++) { const a = r() * 6.283, q = Math.sqrt(r()) * W * 0.32; disc(cx + Math.cos(a) * q, cy + Math.sin(a) * q, W * (0.03 + 0.05 * r()), ["#4b4844", "#625e58", "#35322f", "#77726a"][Math.floor(r() * 4)]); } break; }
     /* 0.11.1 (bug check, 4): rows of benches, one about each square back from the face, each its seat and its back board away from the face, and
        the floor between them (one crooked line across a plank floor read as a timber platform) */
-    case "pew": { g.clearRect(0, 0, W, H); const [L, A] = orient(p, g, W, H), rows = pewRows(A / n), d = A / rows;
-      for (let i = 0; i < rows; i++) { const y = i * d; rect(0, y + d * 0.14, L, d * 0.48, shade(col, 1.1)); rect(0, y, L, d * 0.16, shade(col, 0.5)); for (const x of [0, L - n * 0.09]) rect(x, y, n * 0.09, d * 0.64, shade(col, 0.6)); }
+    case "pew": { g.clearRect(0, 0, W, H); const [L, A] = orient(p, g, W, H), rows = pewRows(A / n), d = A / rows, split = /split/.test(p.label ?? ""), own = /cushions/.test(p.label ?? "");
+      for (let i = 0; i < rows; i++) { const y = i * d; if (split && i % 2 === hashOf(p.id) % 2) { g.save(); g.translate(L * 0.3, y + d * 0.4); g.rotate(0.22); rect(-L * 0.28, -d * 0.2, L * 0.56, d * 0.36, shade(col, 0.8)); g.restore(); continue; } rect(0, y + d * 0.14, L, d * 0.48, shade(col, 1.1)); rect(0, y, L, d * 0.16, shade(col, 0.5)); for (const x of [0, L - n * 0.09]) rect(x, y, n * 0.09, d * 0.64, shade(col, 0.6)); if (own && i === 0) for (let u = n * 0.14; u + n * 0.4 < L; u += n * 0.5) rect(u, y + d * 0.2, n * 0.4, d * 0.34, "#9c3230"); }
       g.setTransform(1, 0, 0, 1, 0, 0); break; }
     /* 0.11.1 (bug check, 4): an upright water wheel from above: its two rims, the paddles between them closer together toward its ends, its axle */
     case "waterwheel": { g.clearRect(0, 0, W, H); const L = long ? W : H, A = long ? H : W, at = (u, v, l, a, c) => (long ? rect(u, v, l, a, c) : rect(v, u, a, l, c));
@@ -939,7 +944,11 @@ export function drawTop(p, g, W, H, n, extra = {}) {
       disc(cx, cy, R * 0.76, "#0c0c0d"); if (/coal/.test(p.label ?? "")) for (let i = 0; i < 30; i++) { const a = r() * 6.283, q = Math.sqrt(r()) * R * 0.66, s = W * (0.05 + r() * 0.05), x = cx + Math.cos(a) * q, y = cy + Math.sin(a) * q; disc(x, y, s, "#050505"); disc(x - s * 0.12, y - s * 0.12, s * 0.8, r() > 0.5 ? "#2c2d31" : "#1b1c1f"); disc(x - s * 0.35, y - s * 0.35, s * 0.24, "#8d929c"); } break; }
     case "ossuary": { rect(0, 0, W, H, "#5b4129"); for (let i = 0; i < 12; i++) disc(W * (0.08 + r() * 0.84), H * (0.2 + r() * 0.6), Math.min(W, H) * 0.25, r() > .7 ? "#e8e0cc" : "#d6ccb2"); break; }
     case "circle": { g.clearRect(0, 0, W, H); g.strokeStyle = col; g.lineWidth = n * 0.06; g.beginPath(); g.arc(W / 2, H / 2, Math.min(W, H) * 0.45, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(W / 2, H / 2, Math.min(W, H) * 0.36, 0, Math.PI * 2); g.stroke();
-      g.beginPath(); for (let i = 0; i <= 5; i++) { const a = -Math.PI / 2 + i * 4 * Math.PI / 5, R = Math.min(W, H) * 0.36; i ? g.lineTo(W / 2 + Math.cos(a) * R, H / 2 + Math.sin(a) * R) : g.moveTo(W / 2 + Math.cos(a) * R, H / 2 + Math.sin(a) * R); } g.stroke(); break; }
+      /* (0.22.0: a five-pointed star is a sign of our own world: three hooked arms turning about an open eye, and strokes between the rings) */
+      const R = Math.min(W, H), at = (a, q) => [W / 2 + Math.cos(a) * R * q, H / 2 + Math.sin(a) * R * q];
+      for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + i * 2.0944; g.beginPath(); g.moveTo(...at(a, 0.1)); g.quadraticCurveTo(...at(a + 0.1, 0.3), ...at(a + 0.95, 0.31)); g.lineTo(...at(a + 0.8, 0.2)); g.stroke(); }
+      g.beginPath(); g.ellipse(W / 2, H / 2, R * 0.1, R * 0.06, 0, 0, Math.PI * 2); g.stroke();
+      for (let i = 0; i < 13; i++) { const a = i * 0.4833 + 0.1; g.beginPath(); g.moveTo(...at(a, 0.38)); g.lineTo(...at(a + (i % 3) * 0.05, 0.43)); g.stroke(); } break; }
     /* 0.8.0: a farm (site.mjs) */
     case "stall": {
       /* straw on the floor only: the plank sides, posts, manger and bucket are modelled (buildScene, builder detail slice 1) */
@@ -1463,7 +1472,7 @@ export function buildScene(place, floor, doc = globalThis.document) {
     const m = new T.Mesh(new T.PlaneGeometry(r.w * F, r.h * F), mat(wayThrough ? "#c9c2b8" : r.floor === "walltop" && mas && !keep ? stoneTint(place) : "#ffffff", { map: tex }));   /* (a way through the wall: its floor the room's own running on, a little darker) */ m.rotation.x = -Math.PI / 2;
     m.position.set((r.x + r.w / 2) * F, 0.05, (r.y + r.h / 2) * F); m.receiveShadow = true; m.castShadow = drop < 0; scene.add(m); laid.set(r, m.material);
     /* (0.16.0, Fable review 74: a curtain left for years is as mossed as its towers) */
-    if ((r.floor === "walltop" || ["walk", "gateplatform"].includes(r.purpose)) && mas && !keep && place.lived === false) { const o = new T.Mesh(new T.PlaneGeometry(r.w * F, r.h * F), mat("#ffffff", { map: mossOver(r.w, r.h, `${place.id}|${r.id}`, doc), transparent: true })); o.rotation.x = -Math.PI / 2; o.position.set((r.x + r.w / 2) * F, 0.08, (r.y + r.h / 2) * F); scene.add(o); }
+    if (place.ground && floor.ruin || (r.floor === "walltop" || ["walk", "gateplatform"].includes(r.purpose)) && mas && !keep && place.lived === false) { const o = new T.Mesh(new T.PlaneGeometry(r.w * F, r.h * F), mat("#ffffff", { map: mossOver(r.w, r.h, `${place.id}|${r.id}`, doc), transparent: true })); o.rotation.x = -Math.PI / 2; o.position.set((r.x + r.w / 2) * F, 0.08, (r.y + r.h / 2) * F); scene.add(o); }
   });
   /* (a keep's spiral stands in its own turret, outside every room where a floor has partitions: flags under it, not the ground far below) */
   if (keep) for (const p of floor.pieces.filter(p => p.spiral)) { const m = new T.Mesh(new T.PlaneGeometry((p.w + 0.08) * F, (p.h + 0.08) * F), mat(shade(p.color ?? "#8a847a", 0.6))); m.rotation.x = -Math.PI / 2; m.position.set((p.x + p.w / 2) * F, 0.04, (p.y + p.h / 2) * F); m.receiveShadow = true; scene.add(m); }
@@ -1579,6 +1588,10 @@ export function buildScene(place, floor, doc = globalThis.document) {
           scene.add(box(horiz ? 0.4 : t + 0.3, WALL_H.inner, horiz ? t + 0.3 : 0.4, wallM, cx + sgn * jx, WALL_H.inner / 2, cz + sgn * jz)); } }
     } else if (s.type === "stub") {
       /* 0.7.0: a wall fallen to a low stub, knee to waist high, its top ragged: short blocks of different heights along it */
+      if (place.ground) { /* 0.22.0 (Fable review 116: a little shrine's fallen walls read as standing): loose stones of the last two courses, gaps between them */
+        const m = Math.max(2, Math.round(len / 0.9)); for (let i = 0; i < m; i++) for (const e of [-0.27, 0.27]) { if (rs() < 0.24) continue; const hh = 0.5 + rs() * 1.5, L = (len / m) * (0.6 + 0.35 * rs()), D = t * (0.36 + 0.16 * rs()), c = -len / 2 + (len / m) * (i + 0.5) + (rs() - 0.5) * 0.3, q = e * t * (1 + 0.7 * rs());
+          const b = box(horiz ? L : D, hh, horiz ? D : L, mat(shade("#8f897c", 0.62 + 0.5 * rs())), cx + (horiz ? c : q), hh / 2, cz + (horiz ? q : c)); b.rotation.y = (rs() - 0.5) * 0.5; scene.add(b); }
+        continue; }
       const m = Math.max(1, Math.round(len / 1.6));
       for (let i = 0; i < m; i++) { const hh = 1.2 + rs() * 2.2, L = len / m, c = -len / 2 + L * (i + 0.5);
         scene.add(box(horiz ? L : t, hh, horiz ? t : L, wm, cx + (horiz ? c : 0), hh / 2, cz + (horiz ? 0 : c))); }
@@ -1739,7 +1752,11 @@ export function buildScene(place, floor, doc = globalThis.document) {
     if (k.shape === "pew") {
       /* 0.11.1: each row a seat at sitting height, its back board behind it and an end board at each end; the floor shows between the rows */
       const { L, A, part } = partOf(p, scene), rows = pewRows(A / F), dp = A / rows, c = p.color ?? "#7b5634", seat = mat(shade(c, 1.1)), dk = mat(shade(c, 0.55)), end = mat(shade(c, 0.75));
-      for (let i = 0; i < rows; i++) { const v = i * dp, deep = Math.min(2.2, dp * 0.6); part(0.2, L - 0.2, v + 0.35, v + deep, 1.3, 1.55, seat); part(0.2, L - 0.2, v + 0.95, v + 1.02, 1.55, 1.57, dk, { cast: false }); part(0, L, v + 0.1, v + 0.4, 0, p.z, dk);
+      const split = /split/.test(p.label ?? ""), own = /cushions/.test(p.label ?? "");
+      for (let i = 0; i < rows; i++) { const v = i * dp, deep = Math.min(2.2, dp * 0.6);
+        if (split && i % 2 === hashOf(p.id) % 2) { part(0.2, L * 0.55, v + 0.8, v + 0.8 + deep * 0.7, 0, 0.4, dk); part(L * 0.62, L * 0.86, v + 0.3, v + 0.75, 0, 0.3, end); continue; }   /* (one row down and broken) */
+        if (own && i === 0) for (let u = 0.6; u + 2 < L; u += 2.5) part(u, u + 2, v + 0.65, v + deep - 0.1, 1.55, 1.75, mat("#9c3230"));
+        part(0.2, L - 0.2, v + 0.35, v + deep, 1.3, 1.55, seat); part(0.2, L - 0.2, v + 0.95, v + 1.02, 1.55, 1.57, dk, { cast: false }); part(0, L, v + 0.1, v + 0.4, 0, p.z, dk);
         for (const u of [0, L - 0.35]) part(u, u + 0.35, v + 0.1, v + deep, 0, 2.1, end); }
       continue;
     }

@@ -553,7 +553,7 @@ function templeLayout(R, brief, rand, mk, X0, Y0, chapel = false) {
     by the shell (`keep`), standing for the furnishing's pews. 0.15.0: a nave is fought in, so nobody is shut in by its seats. In a narrow nave
     each side is blocks of up to three rows with a clear row between; in one with `pillars` a pew stands before and behind each pair of pillars, in
     their line, and the row midway between two pairs is left clear from aisle to aisle. */
-function templePews(n, chapel = false, pillars = [], short = chapel) {
+function templePews(n, chapel = false, pillars = [], short = chapel, family = false) {
   /* (a castle's chapel, Fable review 25, B1-1: a square and a half clear before the chancel and two by the door, so its short nave keeps
      three or four rows a side) */
   const cx = n.x + n.w / 2, side = n.w >= 8 ? 1 : 0.3, y0 = n.y + (short ? 1.5 : 2), y1 = n.y + n.h - (short ? 2 : 3), out = [];
@@ -569,7 +569,7 @@ function templePews(n, chapel = false, pillars = [], short = chapel) {
   }
   const bw = cx - 1 - (n.x + side), long = y1 - y0, blocks = chapel ? 1 : Math.ceil((long + 1) / 4); let left = long - (blocks - 1), y = y0;
   if (bw < 1 || long < 2) return [];
-  for (let i = blocks; i > 0; i--) { const h = i > 1 ? Math.ceil(left / i) : left; for (const x of [n.x + side, cx + 1]) pew(x, y, bw, h, "rows of wooden pews facing the sanctuary"); left -= h; y += h + 1; }
+  for (let i = blocks; i > 0; i--) { const h = i > 1 ? Math.ceil(left / i) : left; for (const x of [n.x + side, cx + 1]) pew(x, y, bw, h, family && i === blocks ? "rows of wooden pews facing the sanctuary, the front one the family's own, with red cushions" : "rows of wooden pews facing the sanctuary"); left -= h; y += h + 1; }
   return out;
 }
 const r3b = v => Math.round(v * 1000) / 1000;
@@ -980,7 +980,7 @@ export function shellFromBrief(input) {
     const t = spot(ops, s.o, s.l, s.t0, s.t1, 1, 0.5, "window", rand); if (t != null) ops.add(s.o, s.l, t, 1, { kind: "window", slit: true, label: "an arrow slit" }); } }
   /* a temple's pews either side of its middle aisle (`templeLayout`) */
   const pieces0 = hall ? hallPieces(hall, brief) : home ? [...stackPieces(home, new Map([...home.room].map(([r, q]) => [r, q.id])), X0, Y0), ...(home.great ? walkPosts(home, X0, Y0) : [])] : [], pillars = addPosts({ rooms, pieces: pieces0 });
-  if (temple) pieces0.push(...templePews(temple.nave, temple.chapel, pillars, temple.short));
+  if (temple) pieces0.push(...templePews(temple.nave, temple.chapel, pillars, temple.short, brief.serves === "estate"));
   if (brief.kind === "chapel") { const n = temple.nave, v = rooms.find(q => q.purpose === "vestry"), west = v ? v.x < n.x : brief.seed % 4 < 2;   /* its one tall thing, beside the chancel arch */
     pieces0.push({ id: "nave-statue", kind: "statue", label: "a tall carved figure on a plinth", x: r3b(west ? n.x + 0.1 : n.x + n.w - 0.9), y: r3b(n.y + 0.1), w: 0.8, h: 0.8, z: 7, color: "#8a857c", face: "s", keep: true, group: "nave-side" }); for (const q of pieces0) if (q.kind === "pew" && q.x < n.x + 3 === west) q.group = "nave-side"; }
   for (const r of rooms) { delete r.reached; delete r.double; }
@@ -1182,6 +1182,7 @@ const stale = s => { const t = spoiled(s); return LAID.test(t) ? "dust, a cracke
 
 /** A place left for years (not lived in): its lights out, its fires cold, its food rotted, its front door weathered. In place. */
 function leftAlone(place) {
+  if (holyHouse(place.brief?.kind)) for (const f of place.floors) f.pieces = f.pieces.filter(p => !/iron candlestick|row of votive lamps/.test(p.label ?? ""));   /* carried off long ago (Fable review 116: a chapel left for years still had all its holy things) */
   for (const f of place.floors) {
     f.lights = [];
     for (const p of f.pieces) if (p.glow) { delete p.glow; p.label = `${p.label.replace(/ with .*$/, "").replace(FIRE, "")}, cold`; }
@@ -1190,12 +1191,28 @@ function leftAlone(place) {
     for (const p of f.pieces) if (p.surface) p.surface = p.surface.replace(/,? (and )?a few coins\b/g, "").replace(/,? (and )?a candle( stub)?\b/g, "").replace(/^a candle( stub)?, /, "");
     /* 0.4.2: no fresh food in a place left for years (the 0.3.0 abandoned shop's prompt still asked for "a barrel of apples" and "open sacks
        of grain and beans for sale"): the words the painter gets say it has rotted */
-    for (const p of f.pieces) { p.label = aged(spoiled(p.label), p.kind); if (OLD_HAY.has(p.kind)) p.color = "#6a614c"; if (p.surface) p.surface = stale(p.surface); if (["lantern", "brazier", "cauldron"].includes(p.kind)) p.lit = false; }   /* (Fable review 24, A1-5: its bracket only) */
+    for (const p of f.pieces) { p.label = aged(spoiled(p.label), p.kind); if (OLD_HAY.has(p.kind)) p.color = "#6a614c"; if (p.surface) p.surface = stale(p.surface); if (["lantern", "brazier", "cauldron"].includes(p.kind)) p.lit = false; if (holyHouse(place.brief?.kind)) Object.assign(p, strippedHoly(p)); }   /* (Fable review 24, A1-5: its bracket only) */
     /* Fable review 7: the front door aged too, not left as new */
     /* (review 11) nobody is left to keep a cell or a strongroom locked */
     for (const o of f.openings ?? []) if (o.kind === "door" && o.locked && /, locked$/.test(o.label ?? "")) { delete o.locked; o.label = o.label.replace(/, locked$/, /strongroom/.test(o.label) ? ", its lock forced long ago" : ", unlocked, its iron rusted"); }
     for (const o of f.openings ?? []) if (o.kind === "door" && o.front && o.label && !/weathered/.test(o.label)) o.label = `${o.label}, weathered grey, ${/doors\b|leaves\b|gateway/.test(o.label) ? "their" : "its"} iron rusted`;
   }
+}
+
+/** What is left of a holy house's own things once nobody comes: whatever could be carried is gone. A label's words, or null for any other piece. */
+function strippedHoly(p) {
+  const t = p.label ?? "";
+  if (p.kind === "lectern") return { label: "an empty old lectern, grey with dust", surface: "dust" };
+  if (p.kind === "altar") return { surface: "dust and dead leaves" };
+  if (p.kind === "pew") return { label: `${t.replace(/, the front one .*$/, "").replace(/^a block of (.*) one behind the other, facing the sanctuary$/, "$1")}, dusty, some toppled and split` };
+  if (/of incense$/.test(t) && p.kind === "urn") return { label: "a cracked, empty urn" };
+  if (/robes? on/.test(t)) return { label: "bare wooden pegs" };
+  if (/holy symbol|\bbanner\b/.test(t)) return { label: "a faded hanging, torn and hung with cobwebs" };
+  if (/alms box/.test(t)) return { label: "an old alms box, its lid broken off and nothing left inside" };
+  if (/births, marriages/.test(t)) return { label: "an iron-bound chest, its lid hanging open, a few mouldered pages inside" };
+  if (/candles and incense/.test(t)) return { label: "a bare, dusty shelf" };
+  if (/record book|holy book/.test(p.surface ?? "")) return { surface: "dust and a few mouldered pages" };
+  return null;
 }
 
 /** What years left alone do to a piece beyond its food (0.8.0, Fable review 1: an abandoned tower's bunks, racks and barrels read as

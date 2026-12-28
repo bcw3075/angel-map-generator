@@ -7,7 +7,6 @@
 import { fightOf } from "./fight.mjs";
 import { FARM_KITS } from "./farmkits.mjs";
 import { kindOf, clearShare } from "./catalog.mjs";
-import { VAULT_SPAN } from "./posts.mjs";
 import { problems, placementProblems, roomAt } from "./place.mjs";
 /** 0.8.1: the gap between two bunks side by side in a barracks row (a bunk's long side is its way in: 1.4 leaves a whole square on the half-square grid a token stands on between two bunks 1.1 wide) */
 const BUNK_GAP = 1.4;
@@ -343,19 +342,15 @@ export const PURPOSES = {
     ],
     groups: [
       { id: "brazier-1", kind: "brazier", label: "an iron brazier", at: "free", w: 0.7, h: 0.7, z: 3.5, color: "#2e3033", want: { near: ["altar", 1] }, light: { kind: "brazier", bright: 20, dim: 40, color: "#ff9a40", at: "mouth" } },
-      { id: "brazier-2", kind: "brazier", label: "an iron brazier", at: "free", w: 0.7, h: 0.7, z: 3.5, color: "#2e3033", want: { near: ["altar", 1], far: ["brazier-1", 1.5] }, light: { kind: "brazier", bright: 20, dim: 40, color: "#ff9a40", at: "mouth" } },
+      { id: "brazier-2", means: ["comfortable", "grand"], kind: "brazier", label: "an iron brazier", at: "free", w: 0.7, h: 0.7, z: 3.5, color: "#2e3033", want: { near: ["altar", 1], far: ["brazier-1", 1.5] }, light: { kind: "brazier", bright: 20, dim: 40, color: "#ff9a40", at: "mouth" } },
       { id: "hall-sarcophagus", kind: "sarcophagus", label: "the great carved sarcophagus of the founder", at: "free", w: 1.3, h: 2.4, z: 3.5, color: "#958f84", want: { middle: true, far: ["altar", 1.5] } }
     ],
     storage: [
       { id: "hall-niches", kind: "niches", label: "rows of burial niches cut into the wall", at: "hung", w: 3, h: 0.3, z: 5, color: "#5d5850", want: { far: ["altar", 1] } },
-      { id: "statue-1", kind: "statue", label: "a stone statue of a robed mourner", at: "corner", w: 0.9, h: 0.9, z: 7, color: "#8a857c", want: { near: ["altar", 3] }, optional: true },
-      { id: "statue-2", kind: "statue", label: "a stone statue of a robed mourner", at: "corner", w: 0.9, h: 0.9, z: 7, color: "#8a857c", want: { near: ["altar", 3], far: ["statue-1", 2] }, optional: true }
+      { id: "statue-1", means: ["comfortable", "grand"], kind: "statue", label: "a stone statue of a robed mourner", at: "corner", w: 0.9, h: 0.9, z: 7, color: "#8a857c", want: { near: ["altar", 3] }, optional: true },
+      { id: "statue-2", means: ["comfortable", "grand"], kind: "statue", label: "a stone statue of a robed mourner", at: "corner", w: 0.9, h: 0.9, z: 7, color: "#8a857c", want: { near: ["altar", 3], far: ["statue-1", 2] }, optional: true }
     ],
-    /* (0.22.0: a hall wide enough for piers has those, crypt.mjs; a narrower one keeps its two pillars, or one square sees all of it) */
-    middle: [
-      { id: "pillar-1", kind: "pillar", bears: true, label: "a thick stone pillar", at: "free", w: 1, h: 1, z: 10, color: "#7d786f", want: { far: ["altar", 2] }, minArea: 70, upTo: VAULT_SPAN },
-      { id: "pillar-2", kind: "pillar", bears: true, label: "a thick stone pillar", at: "free", w: 1, h: 1, z: 10, color: "#7d786f", want: { far: ["pillar-1", 3], mirror: ["pillar-1", "altar"] }, minArea: 70, upTo: VAULT_SPAN }
-    ],
+    /* (its pillars are the shell's own, crypt.mjs) */
     fill: []
   },
   /* 0.22.0: the crypt under a great temple: its tombs, piers and braziers are the shell's own (crypt.mjs `templeCrypt`) */
@@ -683,6 +678,11 @@ export const PURPOSES = {
     anchor: [{ id: "pews-1", kind: "pew", label: "rows of wooden pews facing the sanctuary", at: "free", w: 2.4, h: 2.4, z: 2.5, color: C.wood, want: { middle: true } }],
     groups: [{ id: "pews-2", kind: "pew", label: "rows of wooden pews facing the sanctuary", at: "free", w: 2.4, h: 2.4, z: 2.5, color: C.wood, want: { near: ["pews-1", 1.5], far: ["pews-1", 1] } }],
     storage: [
+      { id: "nave-lamp", kind: "lantern", label: "a lantern hung on an iron bracket on the wall", at: "hung", w: 0.4, h: 0.2, z: 6.5, color: "#2e2e30", optional: true, light: { kind: "lantern", bright: 15, dim: 30, color: "#ffc070", at: "mouth" } },
+      /* whom it serves shows in it (Fable review 116); an estate's family has its own seats, brief.mjs `templePews` */
+      { id: "nave-arms", serves: "garrison", kind: "rack", label: "a rack of spears left at the door for the length of the prayers", at: "wall", w: 1.6, h: 0.5, z: 6, color: "#5b4129", want: { window: "away", near: ["frontdoor", 3] }, optional: true },
+      { id: "nave-banner", serves: "garrison", kind: "pegs", label: "the garrison's banner on its rod", at: "hung", w: 1.4, h: 0.2, z: 7, color: "#7a2224", optional: true },
+      { id: "nave-arms-of", serves: "estate", kind: "pegs", label: "a banner with the family's arms on its rod", at: "hung", w: 1.4, h: 0.2, z: 7, color: "#24406a", optional: true },
       { id: "nave-statue", kind: "statue", label: "a tall carved figure on a plinth", at: "corner", w: 0.8, h: 0.8, z: 7, color: "#8a857c", want: { door: "away" } },
       { id: "font", kind: "font", label: "a stone basin of holy water", at: "wall", w: 0.7, h: 0.7, z: 3, color: "#8a857c", want: { near: ["frontdoor", 3] }, optional: true }
     ],
@@ -707,7 +707,8 @@ export const PURPOSES = {
     groups: [],
     storage: [
       { id: "record-desk", kind: "desk", label: "a small writing desk with a stool", at: "wall", w: 1.2, h: 0.7, z: 2.5, color: "#8a5e38", chairs: 1, want: { window: "under" }, surface: "an open record book, an inkwell and a quill" },
-      { id: "vestry-robes", kind: "pegs", label: "the keeper's robe on its pegs", at: "hung", w: 1, h: 0.2, z: 5, color: "#6a4a5a", optional: true }
+      { id: "vestry-robes", kind: "pegs", label: "the keeper's robe on its pegs", at: "hung", w: 1, h: 0.2, z: 5, color: "#6a4a5a", optional: true },
+      { id: "vestry-lamp", kind: "lantern", label: "a lantern hung on an iron bracket on the wall", at: "hung", w: 0.4, h: 0.2, z: 6.5, color: "#2e2e30", optional: true, light: { kind: "lantern", bright: 15, dim: 30, color: "#ffc070", at: "mouth" } }
     ],
     fill: [
       { kind: "shelves", label: "a shelf of candles and incense", w: 1.2, h: 0.4, z: 5, color: C.dark, at: "wall", once: true },
@@ -720,7 +721,8 @@ export const PURPOSES = {
         chimney: { label: "the keeper's room's chimney", w: 1.2, h: 0.8, z: 16, color: "#6b5a50" }, light: { kind: "hearth", bright: 10, dim: 20, color: "#ff8a20", at: "mouth" } },
       { id: "bed", kind: "bed", label: "a plain narrow bed", at: "wall", w: 1.1, h: 2, z: 2, color: "#bfb08a", head: "wall", group: "sleep", want: { window: "away", door: "away" } }
     ],
-    groups: [{ id: "chest", kind: "chest", label: "a plain chest at the foot of the bed", at: "foot", of: "bed", w: 1.0, h: 0.65, z: 2, color: "#5e3e22", group: "sleep", optional: true }],
+    groups: [{ id: "chest", kind: "chest", label: "a plain chest at the foot of the bed", at: "foot", of: "bed", w: 1.0, h: 0.65, z: 2, color: "#5e3e22", group: "sleep", optional: true },
+      { id: "keeper-chest", unless: "chest", kind: "chest", label: "a plain chest", at: "wall", w: 1.0, h: 0.6, z: 2, color: "#5e3e22" }],
     storage: [{ id: "keeper-table", kind: "table", label: "a small table with a stool", at: "wall", w: 1.2, h: 0.7, z: 2.5, color: "#8a5e38", chairs: 1, want: { window: "under", far: ["bed", 1] }, surface: "a jug, a bowl and a candle", candle: true }],
     fill: [
       { kind: "shelves", label: "a shelf of crocks and a loaf", w: 1.2, h: 0.4, z: 5, color: C.dark, at: "wall", once: true },
@@ -3105,14 +3107,13 @@ function furnishFloor(place, floor, rand, missed, skipped, seats = 4, dine = 4) 
     placed.push(...got); return got[0]; };
   /* 0.8.0 (Fable review 1): a room's own kit (`kit`: an armoury, a meal store, a servants' room) before its purpose's, and a step may be
      for some means only (`means`: a humble dining room has no china cabinet) */
-  const means = place.brief?.means, rooms = floor.rooms.filter(r => kitOf(r)), stepsOf0 = renamer(rooms), forMeans = s => (!s.means || !means || s.means.includes(means)) && (!s.sites || s.sites.includes(place.brief?.site ?? "farm")) && (!s.kinds || s.kinds.includes(place.brief?.kind)) && (!s.seats || (seats >= s.seats[0] && seats <= s.seats[1])) && (!s.dine || (dine >= s.dine[0] && dine <= s.dine[1]));   /* Fable review 7: a shed by its site */
+  const means = place.brief?.means, rooms = floor.rooms.filter(r => kitOf(r)), stepsOf0 = renamer(rooms), forMeans = s => (!s.means || !means || s.means.includes(means)) && (!s.sites || s.sites.includes(place.brief?.site ?? "farm")) && (!s.kinds || s.kinds.includes(place.brief?.kind)) && (!s.serves || s.serves === place.brief?.serves) && (!s.seats || (seats >= s.seats[0] && seats <= s.seats[1])) && (!s.dine || (dine >= s.dine[0] && dine <= s.dine[1]));   /* Fable review 7: a shed by its site */
   const stepsOf = (r, pass) => stepsOf0(r, pass).filter(forMeans);
   /* 1. the anchors, 2. the use groups, 3. storage along the walls left: room by room within each pass, so every room's anchor goes first */
   /* 0.8.3 (Fable review 17): clothes pegs are hung after the room's own pieces stand (`late`), on a stretch they left bare */
   const late = st => st.at === "hung" && /\bpegs\b/.test(st.label ?? "");
   const passes = (list, which = st => !late(st)) => { for (const pass of list) for (const r of rooms) for (const step of stepsOf(r, pass).filter(which)) {
     if (step.minArea && r.w * r.h < step.minArea) continue;   /* the open floor of a big room only */
-    if (step.upTo && Math.min(r.w, r.h) > step.upTo) continue;   /* 0.22.0: only a room no wider than this */
     if (step.ifDark && placed.some(p => (p.candle || p.light || /^candle-/.test(p.id ?? "")) && inside(p, r))) continue;   /* 0.20.0: only where nothing else gives light */
     /* 0.8.1: a middle row only where the room is wide enough across the rows of `minAcross[0]` (`minAcross[1]` squares) */
     if (step.minAcross) { const q = placed.find(p => p.id === step.minAcross[0]), across = q?._wall === "w" || q?._wall === "e" ? r.w : r.h; if (!q || across < step.minAcross[1]) continue; }

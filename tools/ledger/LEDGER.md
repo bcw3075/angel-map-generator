@@ -2,7 +2,7 @@
 
 Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow is in README.md.
 
-1423 findings, 62 rules (37 checked by the critic, 13 by a unit test, 12 by eye), 0 exceptions.
+1443 findings, 67 rules (42 checked by the critic, 13 by a unit test, 12 by eye), 0 exceptions.
 
 ## Kinds of mistake
 
@@ -10,16 +10,16 @@ Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow
 |---|---|---|
 | K1 | 97 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
 | K2 | 118 | Light and warmth: every room people use has a window where it has outside wall, a light at night, and a fire where its rank expects one; windows never touch, sit along a flight, or all share one wall. |
-| K3 | 100 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
+| K3 | 101 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
 | K4 | 33 | Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts. |
-| K5 | 195 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
+| K5 | 199 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
 | K6 | 43 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
-| K7 | 138 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
-| K8 | 211 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
+| K7 | 140 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
+| K8 | 213 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
 | K9 | 35 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
-| K10 | 241 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
-| K11 | 135 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
-| K12 | 77 | A real place: its spans, ranges, walls, fires, beds, farm buildings, water and paths are what such a building has where it stands, for who lives there; planned from the facts (class, cover, span, settlement, household), never patched after. |
+| K10 | 244 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
+| K11 | 142 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
+| K12 | 78 | A real place: its spans, ranges, walls, fires, beds, farm buildings, water and paths are what such a building has where it stands, for who lives there; planned from the facts (class, cover, span, settlement, household), never patched after. |
 
 ## Rules
 
@@ -87,6 +87,11 @@ Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow
 | R-fire-from-hay | K12 | critic C53 | fail | No hay, hayloft or straw lies within 4 squares of a room that does hot work, through walls too. |
 | R-kitchen-apart | K12 | critic C53K | fail | In a great house and a castle the kitchen opens onto service rooms, the hall's low end or the yard, never onto a parlour or a chamber. |
 | R-room-facts | K12 | critic C54 | fail | Every room of a built place knows its class, its cover and its span. |
+| R-graves-in-order | K11 | critic C55 | fail | Every grave of one place lies the same way round, with a clear square along one long side, off the paths, clear of a tree's trunk and of the ground before a gate. |
+| R-dead-fenced | K12 | critic C56 | fail | A burial ground's bound closes round every grave but for one to four gaps, and a path runs through each gap that was made. |
+| R-right-holy-place | K4 | critic C57 | fail | Where nobody sleeps at a holy place it has no hearth, well or privy of its own; where its one keeper sleeps it has all three. Only a temple beds more. |
+| R-shrine-focus | K6 | critic C58 | fail | A shrine has one holy thing with one figure or sign on it, a path that comes to the clear trodden ground before it, and near it what it is said to stand beside. |
+| R-ways-down | K1 | critic C59 | fail | Every stair down to a crypt is two squares wide or more. A temple's crypt has two, on the same squares on both levels, and a walk between their feet inside it; any other crypt has one. |
 
 ## The painter benchmark
 
@@ -604,3 +609,8 @@ Per case its latest line and the one before it, so a change shows (tools/ledger/
 - R115-6 (K7, deferred): Six farms in 347 have a woodpile and no chopping stump.
 - R115-7 (K11, deferred): A cattle shelter's back stands up to two squares from the yard's edge.
 - R115-8 (K11, declined): Stalls that spill fall outside 40 to 60 in 100 in some rows.
+- R116-11 (K11, deferred): The chapel over a rich crypt has its pews in one file on one side.
+- R116-13 (K11, deferred): A tomb house's window opens over its flight of steps.
+- R116-14 (K11, deferred): Niches stand back to back in a thin partition.
+- R116-17 (K11, declined): Four shrubs stand at the map's corners.
+- R116-18 (K11, deferred): A nave's windows are staggered and a hall's braziers uneven.

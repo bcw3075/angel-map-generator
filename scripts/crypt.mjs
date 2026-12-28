@@ -16,6 +16,7 @@ export { CRYPT_WORDS, ENTRANCES };
 import { furnish } from "./furnish.mjs";
 import { FLIGHT } from "./floors.mjs";
 import { kindOf } from "./catalog.mjs";
+import { openingSquares } from "./place.mjs";
 import { addPiers } from "./posts.mjs";
 
 /* chambers in each row, and rows of chambers, by size (a large crypt has three rows off two passages, not a longer passage: the longest
@@ -82,7 +83,7 @@ export function wayDown(brief, rand, { maxFx = 99 } = {}) {
     with its floors, rooms, walls and openings, its steps' pieces, and no furniture yet. */
 export function cryptShell(brief) {
   const rand = rng(hashOf(`crypt|${brief.size}|${brief.means}|${brief.seed}`)), house = brief.entrance === "house";
-  const n = PER_SIDE[brief.size], C = CHAMBER[brief.means], d = C.d, hw = HALL_W[brief.means] + (brief.size === "large" ? 1 : 0);
+  const n = PER_SIDE[brief.size], C = CHAMBER[brief.means], d = C.d, poor = brief.means === "humble", hw = HALL_W[brief.means] + (brief.size === "large" && !poor ? 1 : 0);
   /* chamber widths: the means' width, one wider or narrower by the layout number (never under 4) */
   const ws = () => Array.from({ length: n }, () => Math.max(4, C.w + (rand() < 0.3 ? 1 : rand() < 0.2 ? -1 : 0)));
   const tiers = Array.from({ length: TIERS[brief.size] }, ws);
@@ -115,7 +116,7 @@ export function cryptShell(brief) {
      straight into the passage's west end (ENTRY is the flight and its landing) */
   rooms.push({ id: "stairway", purpose: "stairway", zone: "corridor", label: "the stairway", x: X0, y: Ys, w: ENTRY, h: wide, floor: "stone" });
   const hallLabel = { humble: "the family's burial hall", comfortable: "the hall of the dead", grand: "the great hall of the crypt" }[brief.means];
-  rooms.push({ id: "hall", purpose: "crypthall", zone: "public", label: hallLabel, x: xEnd, y: Y0, w: hallW, h: hallH, floor: "stone" });
+  rooms.push({ id: "hall", purpose: "crypthall", zone: "public", label: hallLabel, x: xEnd, ...(!poor ? { y: Y0, h: hallH } : tiers.length > 2 ? { y: Ys, h: hallH - d } : { y: Ys - 2, h: 6 }), w: hallW, floor: "stone" });   /* (Fable review 116: a poor family's was as great as a rich one's: a small one about the passage's end, down to the lower passage where there is one) */
   /* the ways through: an archway into each chamber (the sealed ones a door), the hall's archway two squares wide */
   const chambers = rooms.filter(r => r.purpose === "tomb"), sealed = new Set();
   const order = [...chambers].map(r => ({ r, s: rand() })).sort((a, b) => a.s - b.s);
@@ -137,7 +138,11 @@ export function cryptShell(brief) {
   const box = { x: X0 + 0.04, y: Ys + 0.04, w: FLIGHT - 0.08, h: wide - 0.08 };
   const crypt = { id: "crypt", name: "Crypt", elev: house ? -10 : 0, height: 10, outside: "rock", rooms, walls: wallsOf(rooms), openings, pieces: [], lights: [], sparse: true,
     ...(house ? {} : { entry: "stairs" }) };
-  addPiers(crypt, rooms.find(r => r.id === "hall"));
+  /* a hall too narrow for the vault's piers has four pillars, two each side of its middle, clear of the way in (or one square sees all of it);
+     a poor one, small enough to be seen across anyway, has none */
+  const hall = rooms.find(r => r.id === "hall");
+  if (!addPiers(crypt, hall).length && !poor) for (const [i, [px, py]] of [[1, 3], [hallW - 2, 3], [1, hallH - 4], [hallW - 2, hallH - 4]].entries())
+    crypt.pieces.push({ id: `pillar-${i + 1}`, kind: "pillar", bears: true, label: "a thick stone pillar", x: hall.x + px, y: hall.y + py, w: 1, h: 1, z: 10, color: "#7d786f", keep: true });
   const place = { schema: 2, cols: 0, rows: 0, crypt: brief.condition, floors: [crypt] };
   const stoneUp = house ? `worn stone steps going up to the ${brief.means === "grand" ? "chapel" : "tomb house"}` : "worn stone steps going up to the surface";
   crypt.pieces.push({ id: house ? "stair-crypt-up" : "steps-up", kind: "stairs", label: stoneUp, ...box, z: 9, color: "#8a847a", face: "e", keep: true, ...(house ? { stair: "stair-crypt" } : { entry: true }) });
@@ -251,11 +256,28 @@ function flat(f, r, piece, rand, middle) {
   return !!tries[0];
 }
 
+/** Two tombs of one chamber side by side, their heads level, a square between them, about the middle of the room (Fable review 116: they lay staggered,
+    nearly touching). What stands on one goes with it; where they don't fit so, they stay. In place. */
+export function tombsInLine(f) {
+  const stands = p => { const k = kindOf(p); return !k.flat && !k.hung && !p.on; }, meets = (a, b) => a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01;
+  const ways = f.openings.filter(o => o.kind !== "window").flatMap(openingSquares), r3 = v => Math.round(v * 1000) / 1000;
+  for (const r of f.rooms.filter(r => r.purpose === "tomb")) {
+    const two = f.pieces.filter(p => p.kind === "sarcophagus" && p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h).sort((a, b) => a.x - b.x); if (two.length !== 2) continue;
+    const w = Math.min(two[0].w, two[0].h), h = Math.max(two[0].w, two[0].h), rest = f.pieces.filter(p => !two.includes(p) && stands(p)), mid = r.x + r.w / 2, y0 = r.y + (r.h - h) / 2;
+    for (const dy of [0, 0.3, -0.3, 0.6, -0.6]) {
+      const at = [mid - 0.5 - w, mid + 0.5].map(x => ({ x: r3(x), y: r3(y0 + dy), w, h })); if (at.some(q => q.y < r.y + 0.1 || q.y + h > r.y + r.h - 0.1 || q.x < r.x + 0.1 || [...rest, ...ways].some(b => meets(q, b)))) continue;
+      two.forEach((p, i) => { const dx = at[i].x + w / 2 - p.x - p.w / 2, dyy = at[i].y + h / 2 - p.y - p.h / 2; for (const q of [...f.pieces.filter(q => q.on === p.id), ...f.lights.filter(l => f.pieces.some(q => q.on === p.id && q.id === l.fixture) || l.fixture === p.id)]) { q.x = r3(q.x + dx); q.y = r3(q.y + dyy); } Object.assign(p, at[i]); });
+      break;
+    }
+  }
+}
+
 /** A whole crypt from a normal brief: the shell, furnished, its state laid on, its name and words. */
 export function cryptFromBrief(brief, words) {
   const shell = cryptShell(brief);
   Object.assign(shell, words);
   const place = furnish(shell, { seed: brief.seed });
+  tombsInLine(place.floors.at(-1));
   dress(place, brief.condition, brief.seed);
   place.lived = brief.condition !== "abandoned";
   return place;

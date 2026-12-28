@@ -49,10 +49,10 @@ export function ruinPlace(place, level, seed = 1) {
   for (const f of place.floors) {
     /* every door is gone: its doorway stands empty (a pair of leaves, two empty squares side by side) */
     /* Fable review 4: named as the empty doorway it is ("the front door" read as a door still standing) */
-    for (const o of f.openings) if (o.kind === "window" && !o.label) o.label = `an empty window hole, its frame and ${place.trade && place.brief?.means === "humble" ? "shutters" : "glass"} long gone`;   /* Fable review 5 */
+    for (const o of f.openings) if (o.kind === "window" && !o.label) o.label = `an empty window hole, its frame and ${(place.trade || ["shrine", "chapel"].includes(place.brief?.kind)) && place.brief?.means === "humble" ? "shutters" : "glass"} long gone`;   /* Fable review 5 */
     for (const o of f.openings) if (o.kind === "door") { o.kind = "gap"; o.was = "door"; if (o.label) o.label = /cart gate, a pair/.test(o.label) ? "the inn's cart gateway, its leaves long gone" : `${o.label.replace(/, weathered grey, (?:its|their) iron rusted$/, "").replace(/\b(double )?doors\b/, "doorway").replace(/\bdoor\b/, "doorway")}, its door long gone`; }
     wreck(f, R, rand);
-    if ((f.elev ?? 0) === 0) breakWalls(f, R, level, rand);
+    if ((f.elev ?? 0) === 0) breakWalls(f, R, level, rand, place);
     if ((f.elev ?? 0) === 0) rubble(f, R, level, rand, place);
     /* a cellar stays a cellar (its walls whole, no sky, no weeds): only the ground floor is the ruin (review 0.7.0) */
     f.sparse = true; f.lights = []; if ((f.elev ?? 0) === 0) f.ruin = level;
@@ -62,7 +62,7 @@ export function ruinPlace(place, level, seed = 1) {
 }
 
 /** Breaches and stubs in the ground floor's walls. */
-function breakWalls(f, R, level, rand) {
+function breakWalls(f, R, level, rand, place) {
   const tall = f.pieces.filter(p => MASONRY.has(p.kind));
   /* a breach needs both its squares walkable: no standing piece in either (a token must pass) */
   /* (a yard's piece outside, or a flight of stairs, counts too: nothing may stand in a doorway's squares, place.mjs placementProblems) */
@@ -95,9 +95,10 @@ function breakWalls(f, R, level, rand) {
       put("gap", breaches); put("stub", stubs);
     } else {
       /* fallen: everything is a stub but the corners (most of the time) and a few standing stretches; some stubs are down to the footing */
-      const standShare = w.kind === "outer" || w.kind === "barmkin" ? R.stand : R.innerStand;
+      const tiny = place.ground && L < 7;   /* (Fable review 116: a wayside shrine five squares across kept two corners and a stretch of every wall, and so stood whole) */
+      const standShare = tiny ? 0 : w.kind === "outer" || w.kind === "barmkin" ? R.stand : R.innerStand;
       for (let i = 0; i < L; i++) if (free(i)) fate[i] = "stub";
-      for (const end of [0, L - 1]) if (rand() < 0.7) { const n = 1 + Math.floor(rand() * 2); for (let j = 0; j < n; j++) { const i = end === 0 ? j : L - 1 - j; if (i >= 0 && i < L && fate[i]) fate[i] = null; } }
+      for (const end of [0, L - 1]) if (rand() < 0.7) { const n = tiny ? 1 : 1 + Math.floor(rand() * 2); for (let j = 0; j < n; j++) { const i = end === 0 ? j : L - 1 - j; if (i >= 0 && i < L && fate[i]) fate[i] = null; } }
       let want = Math.round(L * standShare * (0.6 + rand() * 0.8));
       for (let guard = 0; want > 0 && guard < 20; guard++) {
         const n = 2 + Math.floor(rand() * 2), i = Math.floor(rand() * Math.max(1, L - n));
