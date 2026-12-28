@@ -34,7 +34,7 @@ export function deadFenced(place, P = { from: 6, gaps: 4 }) {
 /** C57: the right holy place: where nobody sleeps, no hearth, well or privy of its own; where the one keeper or priest does, all three. */
 export function rightHolyPlace(place) {
   if (!["shrine", "chapel", "burial"].includes(place.brief?.kind) || !place.lived) return [];
-  const all = place.floors.flatMap(f => f.pieces), beds = all.filter(q => /\bbed\b|\bcot\b/.test(`${q.kind} ${q.label ?? ""}`) && !/bedside|foot of/.test(q.label ?? "")).length, has = { hearth: all.some(q => ["hearth", "stove"].includes(q.kind)), well: all.some(q => q.kind === "well"), privy: all.some(q => q.kind === "privy") };
+  const all = place.floors.flatMap(f => f.pieces), beds = all.filter(q => ["bed", "cot", "bunk"].includes(q.kind)).length, has = { hearth: all.some(q => ["hearth", "stove"].includes(q.kind)), well: all.some(q => q.kind === "well"), privy: all.some(q => q.kind === "privy") };
   const out = []; if (beds > 1) out.push(hit(beds, `${beds} beds in a ${place.brief.kind}`));
   for (const [k, v] of Object.entries(has)) if (v !== beds > 0 && !(k === "well" && place.form?.beside === "well")) out.push(hit(beds, beds ? `a keeper sleeps here with no ${k}` : `nobody sleeps here, yet there is a ${k}`));
   return out;

@@ -667,6 +667,55 @@ export const PURPOSES = {
       { kind: "stool", label: "a kneeling stool", w: 0.5, h: 0.5, z: 1.2, color: C.mid }
     ]
   },
+  /* ---------- 0.22.0: a chapel's rooms, plainer than a temple's ---------- */
+  chapelnave: {
+    anchor: [{ id: "pews-1", kind: "pew", label: "rows of wooden pews facing the sanctuary", at: "free", w: 2.4, h: 2.4, z: 2.5, color: C.wood, want: { middle: true } }],
+    groups: [{ id: "pews-2", kind: "pew", label: "rows of wooden pews facing the sanctuary", at: "free", w: 2.4, h: 2.4, z: 2.5, color: C.wood, want: { near: ["pews-1", 1.5], far: ["pews-1", 1] } }],
+    storage: [
+      { id: "nave-statue", kind: "statue", label: "a tall carved figure on a plinth", at: "corner", w: 0.8, h: 0.8, z: 7, color: "#8a857c", want: { door: "away" } },
+      { id: "font", kind: "font", label: "a stone basin of holy water", at: "wall", w: 0.7, h: 0.7, z: 3, color: "#8a857c", want: { near: ["frontdoor", 3] }, optional: true }
+    ],
+    fill: [
+      { kind: "chest", label: "an iron-bound alms box", w: 0.5, h: 0.4, z: 2, color: "#5e3e22", at: "corner", once: true },
+      { kind: "pegs", label: "a painted hanging of the faith's holy symbol", w: 1.4, h: 0.2, z: 7, color: "#6a4a5a", at: "hung" },
+      { kind: "pegs", label: "a row of votive lamps on an iron wall bracket", w: 1.2, h: 0.2, z: 5, color: "#2e3033", at: "hung" }
+    ]
+  },
+  chapelsanctuary: {
+    anchor: [{ id: "altar", kind: "altar", label: "the chapel's stone altar", at: "wall", w: 1.8, h: 0.9, z: 3.2, color: "#8f8a80", want: { door: "away", centred: true }, surface: "candles and an offering bowl", candle: true }],
+    groups: [{ id: "lectern", kind: "lectern", label: "a lectern with the holy book", at: "free", w: 0.7, h: 0.7, z: 3.5, color: "#6e4a2c", want: { near: ["altar", 2.2] }, surface: "a great holy book" }],
+    storage: [],
+    fill: [
+      { kind: "brazier", label: "a tall iron candlestick", w: 0.6, h: 0.6, z: 5, color: "#2e3033" },
+      { kind: "urn", label: "a tall urn of incense", w: 0.6, h: 0.6, z: 3, color: "#7a6e60", once: true },
+      { kind: "bench", label: "a kneeling bench along the wall", w: 1.2, h: 0.45, z: 1.5, color: C.wood, at: "wall", once: true }
+    ]
+  },
+  recordroom: {
+    anchor: [{ id: "record-chest", kind: "chest", label: "an iron-bound chest of births, marriages and burials written down", at: "wall", w: 1.2, h: 0.65, z: 2.2, color: "#5e3e22", want: { window: "away" } }],
+    groups: [],
+    storage: [
+      { id: "record-desk", kind: "desk", label: "a small writing desk with a stool", at: "wall", w: 1.2, h: 0.7, z: 2.5, color: "#8a5e38", chairs: 1, want: { window: "under" }, surface: "an open record book, an inkwell and a quill" },
+      { id: "vestry-robes", kind: "pegs", label: "the keeper's robe on its pegs", at: "hung", w: 1, h: 0.2, z: 5, color: "#6a4a5a", optional: true }
+    ],
+    fill: [
+      { kind: "shelves", label: "a shelf of candles and incense", w: 1.2, h: 0.4, z: 5, color: C.dark, at: "wall", once: true },
+      { kind: "urn", label: "a jar of lamp oil", w: 0.5, h: 0.5, z: 2.5, color: "#7a6e60", once: true }
+    ]
+  },
+  keeperroom: {
+    anchor: [
+      { id: "hearth", kind: "hearth", label: "a small stone fireplace", at: "wall", w: 1.6, h: 0.7, z: 4, color: C.stone, want: { outside: true, window: "away", door: "away", centred: true }, glow: "#ff8a20",
+        chimney: { label: "the keeper's room's chimney", w: 1.2, h: 0.8, z: 16, color: "#6b5a50" }, light: { kind: "hearth", bright: 10, dim: 20, color: "#ff8a20", at: "mouth" } },
+      { id: "bed", kind: "bed", label: "a plain narrow bed", at: "wall", w: 1.1, h: 2, z: 2, color: "#bfb08a", head: "wall", group: "sleep", want: { window: "away", door: "away" } }
+    ],
+    groups: [{ id: "chest", kind: "chest", label: "a plain chest at the foot of the bed", at: "foot", of: "bed", w: 1.0, h: 0.65, z: 2, color: "#5e3e22", group: "sleep", optional: true }],
+    storage: [{ id: "keeper-table", kind: "table", label: "a small table with a stool", at: "wall", w: 1.2, h: 0.7, z: 2.5, color: "#8a5e38", chairs: 1, want: { window: "under", far: ["bed", 1] }, surface: "a jug, a bowl and a candle", candle: true }],
+    fill: [
+      { kind: "shelves", label: "a shelf of crocks and a loaf", w: 1.2, h: 0.4, z: 5, color: C.dark, at: "wall", once: true },
+      { kind: "stool", label: "a kneeling stool", w: 0.5, h: 0.5, z: 1.2, color: C.mid }
+    ]
+  },
   guardroom: {
     anchor: [
       { id: "hearth", kind: "hearth", label: "a stone fireplace with a kettle and a pot of stew on its hook", at: "wall", w: 2, h: 0.75, z: 4, color: C.stone, want: { outside: true, window: "away", door: "away", centred: true }, glow: "#ff8a20",

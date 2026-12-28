@@ -1,6 +1,7 @@
 /* Tests of the holy places and the dead's (0.22.0): the Faith list, the crypt's stairs and piers, burial grounds, shrines, chapels and the crypt under
    a great temple: node tools/test/holy.mjs    No packages. ONLY='<regex>' runs the tests whose names match. The faiths here are invented. */
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { placeFromBrief, normalBrief, briefProblems, BUILDINGS, SIZES, MEANS } from "../../scripts/brief.mjs";
 import { faithOf, faithsOf, faithFields, pickForm, BODIES, BESIDES } from "../../scripts/faiths.mjs";
@@ -76,9 +77,28 @@ t("hg-6 a crypt's stairs are two squares wide at every means and way in, on the 
   for (const n of [12, 14, 16, 18]) { const s = pierSquares(n); assert.deepEqual(s, s.map(v => n - 1 - v).reverse()); assert.ok(!s.includes(n / 2) && !s.includes(n / 2 - 1)); assert.ok(s.every((v, i) => !i || v - s[i - 1] <= 4), `${n}: ${s}`); }
   assert.equal(FLIGHT, 3);
 });
+t("hg-5 a chapel is six wide and as long as its size says, a keeper's bed only when large, a vestry with its own door at medium and large; one that serves a burial ground has graves in a bound", () => {
+  for (const size of SZ) for (const means of MN) for (const condition of CARE) for (const serves of ["households", "garrison", "estate", "burial"]) for (const seed of [1, 2, 3]) {
+    const p = build({ kind: "chapel", size, means, condition, serves, seed }), tag = `${size} ${means} ${condition} ${serves} ${seed}`, g = p.floors[0], nave = g.rooms.find(r => r.purpose === "nave"), has = x => g.rooms.find(r => r.purpose === x);
+    sound(p, tag); assert.equal(p.floors.length, 1, tag); assert.deepEqual([nave.w, nave.h], [6, { small: 8, medium: 10, large: 12 }[size]], tag);
+    assert.equal(!!has("vestry"), size !== "small", `${tag}: the vestry`); assert.equal(!!has("priestroom"), size === "large", `${tag}: the keeper's room`);
+    if (condition === "kept") assert.equal(g.pieces.filter(q => ["bed", "cot"].includes(q.kind)).length, size === "large" ? 1 : 0, `${tag}: beds`);
+    assert.equal(g.openings.some(o => /vestry's own door/.test(o.label ?? "")), size !== "small", `${tag}: the vestry's door`);
+    const graves = g.pieces.filter(q => /^(old)?grave$/.test(q.kind)), bound = g.pieces.some(q => ["hedge", "lowwall"].includes(q.kind));
+    if (serves === "burial") assert.ok(graves.length >= 1 && graves.length <= 12 && bound, `${tag}: ${graves.length} graves`); else assert.ok(!graves.length && !bound, tag);
+    assert.deepEqual([...C.gravesInOrder(p), ...C.rightHolyPlace(p)], [], tag);
+  }
+});
+t("hg-9 every temple with nothing beneath it and every castle's chapel is laid out as 0.21.0 laid it out", () => {
+  const WAS = JSON.parse(readFileSync(new URL("./holy-layouts-0.21.0.json", import.meta.url)));
+  const geometry = f => JSON.stringify([f.rooms.map(r => [r.purpose, r.x, r.y, r.w, r.h]), f.openings.map(o => [o.kind, o.a, o.b]), f.pieces.filter(p => p.kind === "pew" || p.bears).map(p => [p.x, p.y, p.w, p.h])]);
+  for (const [tag, was] of Object.entries(WAS)) { const [kind, size] = tag.split(" "), h = createHash("sha256");
+    for (const means of MN) for (let seed = 1; seed <= (kind === "castle" ? 2 : 12); seed++) for (const f of placeFromBrief({ kind, size, means, seed }).floors) h.update(geometry(f));
+    assert.equal(h.digest("hex").slice(0, 16), was, tag); }
+});
 t("hg-8 where a holy place or the dead's stands is in the GM's name and in no painter's words", () => {
   const word = { alone: "lonely", village: "village", smalltown: "town", largetown: "town", city: "city" };
-  for (const kind of ["temple", "crypt", "shrine", "burial"]) for (const settlement of Object.keys(SETTLEMENTS)) for (const [i, size] of SZ.entries()) {
+  for (const kind of ["temple", "chapel", "crypt", "shrine", "burial"]) for (const settlement of Object.keys(SETTLEMENTS)) for (const [i, size] of SZ.entries()) {
     const p = build({ kind, size, means: MN[i], settlement, condition: ["kept", "abandoned", "kept"][i] }); assert.match(p.name, new RegExp(`\\b${word[settlement]}\\b`), p.name);
     assert.doesNotMatch(painted(p), /\b(village|town|city|lonely|catacomb)\b|wayside chapel/i, p.name); }
   assert.match(build({ kind: "temple", size: "large", means: "grand", settlement: "city" }).name, /^Large richly built city temple \(/); assert.match(build({ kind: "crypt", size: "small", means: "humble", condition: "abandoned" }).name, /^Abandoned small lonely family tomb /);

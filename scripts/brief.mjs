@@ -22,7 +22,7 @@ import { homePlan, homeFloors, turnHome, homePaths, stackPieces, floorsFor, deep
 import { tradePlan, millLayout } from "./trades.mjs";
 import { greatPlan, greatFloors, walkPosts } from "./greathouses.mjs";
 import { messUp } from "./mess.mjs";
-import { groundFromBrief, groundKind, shrineForm, BURIAL_STATES } from "./holy.mjs";
+import { groundFromBrief, groundKind, shrineForm, boundOf, boundPieces, gravePlots, graveIn, GRAVE, BURIAL_STATES } from "./holy.mjs";
 import { formOf, burialOf, BESIDES } from "./faiths.mjs";
 /* a crypt's words by means, and its ways in (0.7.0; crypt.mjs re-exports them) */
 export const CRYPT_WORDS = { humble: "family tomb", comfortable: "burial vault", grand: "noble family's crypt" };
@@ -212,6 +212,17 @@ export const BUILDINGS = {
       large: { front: ["sidechapel", { purpose: "nave", area: [128, 160] }, "sidechapel"], back: ["vestry", "sanctuary", "priestroom"] }   /* Fable review 7: the longest nave, not the shortest */
     }
   },
+  /* 0.22.0: the temple's plan at a small size, six wide at every size (one roof's span); `deep`: how long its nave is; the keeper sleeps only in a large one */
+  chapel: {
+    label: "Chapel (a small formal holy place with a keeper)", cls: "holy", upper: [0, 0], cellar: false, faith: true, serves: true, layout: "temple", double: ["nave"], entry: "nave", backDoor: false,
+    words: { humble: "plain stone chapel", comfortable: "stone chapel", grand: "finely built chapel" },
+    rooms: { small: "a nave and a sanctuary; its keeper lives nearby", medium: "a nave, a sanctuary and a vestry for the records", large: "a nave, a sanctuary, a vestry and the keeper's room" },
+    sizes: {
+      small: { deep: 8, double: [], front: [{ purpose: "nave", kit: "chapelnave", area: [48, 48] }], back: [{ purpose: "sanctuary", kit: "chapelsanctuary", area: [24, 24] }] },
+      medium: { deep: 10, front: [{ purpose: "nave", kit: "chapelnave", area: [60, 60] }], back: [{ purpose: "vestry", kit: "recordroom", area: [16, 16] }, { purpose: "sanctuary", kit: "chapelsanctuary", area: [24, 24] }] },
+      large: { deep: 12, front: [{ purpose: "nave", kit: "chapelnave", area: [72, 72] }], back: [{ purpose: "vestry", kit: "recordroom", area: [20, 20] }, { purpose: "sanctuary", kit: "chapelsanctuary", area: [30, 30] }, { purpose: "priestroom", kit: "keeperroom", label: "the keeper's room", area: [25, 25] }] }
+    }
+  },
   /* 0.22.0 (holy.mjs): open ground laid out whole, with no building or one small room; `ground` marks them, `states` whose conditions they take */
   shrine: {
     label: "Shrine (a small holy place, often with no priest)", cls: "holy", ground: true, faith: true, form: true, upper: [0, 0], cellar: false,
@@ -369,6 +380,7 @@ export function normalBrief(b = {}) {
     if (K.power) out.power = b.power === "wind" ? "wind" : "water";
     /* the temple's faith: an id and its look, read in the dialog from the world's Faith list (never stored in this repo) */
     if (K.faith) faithOn(out, b);
+    if (K.serves) out.serves = Object.hasOwn(SERVES, b.serves) ? b.serves : "households";
   }
   /* 0.12.0: what it stands in and who lives there (surroundings.mjs), each filled when not said; nothing builds from them yet */
   Object.assign(out, surroundingsOf(b, out));
@@ -395,7 +407,7 @@ const GREAT = new Set(["inn", "manor"]);
 export const kindWordsOf = brief => { const w0 = (CASTLE_WORDS[brief.size] && kindDef(brief.kind).castle ? CASTLE_WORDS[brief.size] : kindDef(brief.kind).keep && brief.size === "medium" ? GREAT_WORDS : kindDef(brief.kind).words)[brief.means]; const w = !brief.settlement ? w0 : brief.kind === "house" ? houseWords(w0, brief) : TRADES.has(brief.kind) || brief.kind === "mill" ? tradeWords(w0, brief) : w0; return brief.power ? w.replace(/mill$/, brief.power === "wind" ? "windmill" : "watermill") : w; };
 
 /* 0.22.0: where a holy place or the dead's stands is said in the name the GM reads, and only there: no painter is told a settlement (it paints one) */
-const STANDS_IN = { alone: "lonely", village: "village", smalltown: "town", largetown: "town", city: "city" }, PLACED = new Set(["temple", "crypt", "shrine", "burial"]);
+const STANDS_IN = { alone: "lonely", village: "village", smalltown: "town", largetown: "town", city: "city" }, PLACED = new Set(["temple", "chapel", "crypt", "shrine", "burial"]);
 /** A name's words with where it stands: "large richly built town temple", "small lonely family tomb". */
 export function placed(brief, words) {
   const at = PLACED.has(brief.kind) && !brief.part && STANDS_IN[brief.settlement]; if (!at) return words;
@@ -411,7 +423,7 @@ function roomList(brief, rand, keep) {
     const d = typeof e === "string" ? { purpose: e } : e, R = ROOMS[d.purpose], t = lo + (hi - lo) * rand();
     seen[d.purpose] = (seen[d.purpose] ?? 0) + 1;
     return { purpose: d.purpose, kit: d.kit, zone: d.zone ?? R.zone, label: d.label ?? R.label, nth: seen[d.purpose], area: (d.area ?? R.area)[0] + ((d.area ?? R.area)[1] - (d.area ?? R.area)[0]) * t, min: R.min, range: d.area ?? R.area, strip, facts: entryFacts(d, brief.means),
-      double: (kind.double ?? []).includes(d.purpose) && strip === "front" };
+      double: (plan.double ?? kind.double ?? []).includes(d.purpose) && strip === "front" };
   };
   /* grouped: the back strip is given per front room ([[behind the first], [behind the second]]), so the rooms behind the workshop are the
      workshop's (its store) and the rooms behind the home are the home's (its bedrooms), and every back room shares a wall with its own front room */
@@ -475,6 +487,20 @@ function footprint(rooms, rand) {
   return best && !best.bad ? best : null;
 }
 
+/** Whom a chapel serves (0.22.0): said in its name and to `fitsOf`; one for a burial ground has the graves beside it. */
+export const SERVES = { households: "the households nearby", garrison: "a garrison", estate: "an estate", burial: "a burial ground" };
+/** A chapel's burial plot against its nave's side wall: seven squares inside (a clear lane by the wall, three graves abreast), its bound, a gap a square
+    wide and the path from it to the chapel's own. `east`: which side; `front`: the squares before the front door. */
+const PLOT = 8;
+function chapelPlot(n, east, brief, rows) {
+  const kept = !!CONDITIONS[brief.condition].lived, B = boundOf(brief, kept), x0 = n.x + n.w, y0 = n.y, y1 = n.y + n.h, px = x0 + 1, gate = px + 1, down = Math.floor((n.h - 2) / GRAVE.down);
+  const runs = [{ x: x0 + PLOT - 1, y: y0, n: n.h, dir: "v" }, { x: x0, y: y0, n: PLOT - 1, dir: "h" }, { x: x0, y: y1 - 1, n: gate - x0, dir: "h" }, { x: gate + 1, y: y1 - 1, n: x0 + PLOT - 2 - gate, dir: "h" }];
+  const cells = gravePlots([px, px + 2, px + 4], y0 + 1, down), used = cells.slice(0, cells.length - brief.seed % 3), old = brief.seed % 3;
+  const graves = used.map((c, i) => graveIn(c, brief, `plot-grave-${i + 1}`, { state: i === old ? "old" : kept ? "kept" : "left", fresh: kept && i === used.length - 1, i }));
+  const lane = Math.min(rows - 1, y1 + 1), middle = n.x + n.w / 2, gaps = [{ x: gate, y: y1 - 1, w: 1, h: 1, gate: true }], paths = [{ x: gate, y: y1 - 1, w: 1, h: lane - y1 + 2 }, { x: middle + 1, y: lane, w: gate - middle - 1, h: 1 }];
+  const pieces = [...boundPieces(B, runs, "plot-bound"), ...graves]; if (!east) for (const q of [...pieces, ...gaps, ...paths]) q.x = r3b(2 * middle - q.x - q.w);
+  return { pieces, gaps, paths };
+}
 /** A temple laid out on one axis (0.8.0, Fable review 1: "the sanctuary should open to the nave by an arch; the nave long along the
     door-to-altar axis, on one centreline"): the nave runs from the front door at the bottom to the sanctuary at the top, longer than it is
     wide and an even number of squares wide so its two-square middle aisle is on the centreline; the sanctuary, as wide as the nave, opens
@@ -493,15 +519,16 @@ function templeLayout(R, brief, rand, mk, X0, Y0, chapel = false) {
   /* Fable review 25 (B1-1, a castle's chapel 6 by 20, longer than the keep is wide): a castle's garrison chapel (`chapel`, castle.mjs) is a
      small room: the nave six by seven (three or four rows of pews each side of the aisle), the sanctuary four or five deep */
   if (chapel) { Wn = 6; Dn = 7; }
+  const deep = kindDef(brief.kind).sizes?.[brief.size]?.deep; if (deep) { Wn = 6; Dn = deep; }   /* 0.22.0: a chapel */
   /* the sanctuary: as wide as the nave, 4 to 6 deep (5 when a room with a fire stands beside it, so the fire's wall fits) */
-  const Ds = chapel ? Math.max(4, Math.min(5, Math.round(sanct.area / Wn))) : Math.max(priest ? 5 : 4, Math.min(6, Math.round(sanct.area / Wn)));
-  const vw = vestry ? Math.max(ROOMS.vestry.min, Math.min(5, Math.round(vestry.area / Ds))) : 0;
+  const Ds = chapel ? Math.max(4, Math.min(5, Math.round(sanct.area / Wn))) : Math.max(priest ? 5 : 4, Math.min(deep ? 5 : 6, Math.round(sanct.area / Wn)));
+  const vw = vestry && deep ? 4 : vestry ? Math.max(ROOMS.vestry.min, Math.min(5, Math.round(vestry.area / Ds))) : 0;
   const pw = priest ? Math.max(5, Math.min(6, Math.round(priest.area / Ds))) : 0;   /* five wide: the bed, its chest and the fire (Fable review 1) */
   /* Fable review 2: the chapels leave six squares of the nave's side walls below them for its windows */
   const cw = chapels.length ? 4 : 0, cd = chapels.length ? Math.max(5, Math.min(Dn - 6, Math.round(chapels[0].area / cw))) : 0;
   /* left and right of the axis, mirrored by the layout number */
-  const flip = rand() < 0.5, [L, Rr] = flip ? [priest, vestry] : [vestry, priest], [lw, rw] = flip ? [pw, vw] : [vw, pw];
-  const left = Math.max(lw, cw), right = Math.max(rw, cw), xn = X0 + left, yn = Y0 + Ds;
+  const plot = brief.serves === "burial" ? PLOT : 0, east = brief.seed % 2 === 1, roll = rand() < 0.5, flip = plot ? east : roll, [L, Rr] = flip ? [priest, vestry] : [vestry, priest], [lw, rw] = flip ? [pw, vw] : [vw, pw];
+  const left = Math.max(lw, cw, east ? 0 : plot), right = Math.max(rw, cw, east ? plot : 0), xn = X0 + left, yn = Y0 + Ds;
   const naveR = mk(nave, xn, yn, Wn, Dn), sR = mk(sanct, xn, Y0, Wn, Ds);
   if (L) mk(L, xn - lw, Y0, lw, Ds); if (Rr) mk(Rr, xn + Wn, Y0, rw, Ds);
   const arches = [];
@@ -517,16 +544,16 @@ function templeLayout(R, brief, rand, mk, X0, Y0, chapel = false) {
   });
   if (wide) naveR.posts = { aisle: 2 };
   naveR.axis = "altar";   /* 0.12.0: the line from the door to the altar (surroundings.mjs) */
-  return { W: left + Wn + right, D: Ds + Dn, nave: naveR, arches, chapel };
+  return { W: left + Wn + right, D: Ds + Dn, nave: naveR, arches, chapel, short: chapel || !!deep, ...(plot ? { plot: { east } } : {}) };
 }
 /** A nave's pews (0.8.0): either side of the two-square middle aisle, clear of the two rows before the chancel and the three by the door; placed
     by the shell (`keep`), standing for the furnishing's pews. 0.15.0: a nave is fought in, so nobody is shut in by its seats. In a narrow nave
     each side is blocks of up to three rows with a clear row between; in one with `pillars` a pew stands before and behind each pair of pillars, in
     their line, and the row midway between two pairs is left clear from aisle to aisle. */
-function templePews(n, chapel = false, pillars = []) {
+function templePews(n, chapel = false, pillars = [], short = chapel) {
   /* (a castle's chapel, Fable review 25, B1-1: a square and a half clear before the chancel and two by the door, so its short nave keeps
      three or four rows a side) */
-  const cx = n.x + n.w / 2, side = n.w >= 8 ? 1 : 0.3, y0 = n.y + (chapel ? 1.5 : 2), y1 = n.y + n.h - (chapel ? 2 : 3), out = [];
+  const cx = n.x + n.w / 2, side = n.w >= 8 ? 1 : 0.3, y0 = n.y + (short ? 1.5 : 2), y1 = n.y + n.h - (short ? 2 : 3), out = [];
   const pew = (x, y, w, h, label, group) => out.push({ id: `pews-${out.length + 1}`, kind: "pew", label, x: r3b(x), y: r3b(y), w: r3b(w), h: r3b(h), z: 2.5, color: "#7b5634", face: "n", keep: true, ...(group ? { group } : {}) });
   if (pillars.length) {
     const xs = [...new Set(pillars.map(p => p.x))].sort((a, b) => a - b), ys = new Set(pillars.map(p => p.y));
@@ -716,6 +743,7 @@ export function shellFromBrief(input) {
   /* 0.8.0: a site: each building laid out and furnished on its own (as a lone building is), then set down in one yard (site.mjs) */
   /* 0.9.0: a castle: its buildings built as a site's, set down inside the curtain wall (castle.mjs) */
   /* keeps: the tower house and its yard (keep.mjs), furnished there */
+  if (kindDef(brief.kind).ground) return groundFromBrief(brief, groundNames(brief));
   if (kindDef(brief.kind).keep) return keepShell(brief, { words: keepNames(brief) });
   if (kindDef(brief.kind).castle) return castleShell(brief, { words: castleNames(brief),
     buildOne: b => carryChimneys(furnish(shellFromBrief({ ...b, inSite: true }), { seed: b.seed })) });
@@ -809,7 +837,7 @@ export function shellFromBrief(input) {
     for (const s of cand) {
       const t = spot(ops, s.o, s.l, s.t0, s.t1, n, r.double ? (endOn || (r.purpose === "shop" && s.t1 - s.t0 <= 6) || (aside(r) && s.t1 - s.t0 > 6) ? 0.2 : 0.5) : 0.3 + rand() * 0.4, "door", rand); if (t == null) continue;   /* (a gable end six wide: the leaves to one side, a window beside them; a smithy's too, so the forge at the middle of the back wall stands clear of the door's line) */
       const home = r.purpose === "living" && rooms.some(q => q.purpose !== "living" && q.zone === "public");
-      const label = r.double ? `the ${r.purpose === "shop" ? "shop" : r.purpose === "nave" ? "temple" : r.purpose === "millroom" ? "mill" : "smithy"}'s double front door` : home ? "the home's front door" : "the front door";
+      const label = r.double ? `the ${r.purpose === "shop" ? "shop" : r.purpose === "nave" ? (brief.kind === "chapel" ? "chapel" : "temple") : r.purpose === "millroom" ? "mill" : "smithy"}'s double front door` : home ? "the home's front door" : "the front door";
       ops.add(s.o, s.l, t, n, { kind: "door", front: true, label, ...(n > 1 ? { pair: `${r.id}-front` } : {}) });
       r.reached = true; break;
     }
@@ -868,7 +896,8 @@ export function shellFromBrief(input) {
   /* Fable review 7 (a small inn has no hallway: its guests went out through the kitchen or round the back): a yard door in the common
      room's side wall */
   else if (!home && B0.site && brief.kind === "inn") { const cr = rooms.find(q => q.purpose === "commonroom"); if (cr) outDoor(cr, "the yard door from the common room", true, 0.25); }
-  const priest = rooms.find(q => q.purpose === "priestroom"); if (priest) outDoor(priest, "the priest's own door out", false, 0.15);
+  const priest = rooms.find(q => q.purpose === "priestroom"); if (priest) outDoor(priest, `the ${brief.kind === "chapel" ? "keeper" : "priest"}'s own door out`, false, 0.15);
+  if (brief.kind === "chapel") { const v = rooms.find(q => q.purpose === "vestry"); if (v) outDoor(v, "the vestry's own door out", false, 0.2); }
   for (const o of ops.list.filter(o => o.kind === "door" && (o.label ?? "").includes(LOCKUP))) Object.assign(o, { locked: true, label: LOCKUP_DOOR });
   /* a second way in for three rooms or more (design rule 5): the back door from a store or kitchen to the yard, on the back or a side wall */
   /* 0.8.0 (Fable review 1): from the kitchen first (the cook's door to the woodpile and the well), and none from a guard tower (one door) */
@@ -948,7 +977,9 @@ export function shellFromBrief(input) {
     const t = spot(ops, s.o, s.l, s.t0, s.t1, 1, 0.5, "window", rand); if (t != null) ops.add(s.o, s.l, t, 1, { kind: "window", slit: true, label: "an arrow slit" }); } }
   /* a temple's pews either side of its middle aisle (`templeLayout`) */
   const pieces0 = hall ? hallPieces(hall, brief) : home ? [...stackPieces(home, new Map([...home.room].map(([r, q]) => [r, q.id])), X0, Y0), ...(home.great ? walkPosts(home, X0, Y0) : [])] : [], pillars = addPosts({ rooms, pieces: pieces0 });
-  if (temple) pieces0.push(...templePews(temple.nave, temple.chapel, pillars));
+  if (temple) pieces0.push(...templePews(temple.nave, temple.chapel, pillars, temple.short));
+  if (brief.kind === "chapel") { const n = temple.nave, v = rooms.find(q => q.purpose === "vestry"), west = v ? v.x < n.x : brief.seed % 4 < 2;   /* its one tall thing, beside the chancel arch */
+    pieces0.push({ id: "nave-statue", kind: "statue", label: "a tall carved figure on a plinth", x: r3b(west ? n.x + 0.1 : n.x + n.w - 0.9), y: r3b(n.y + 0.1), w: 0.8, h: 0.8, z: 7, color: "#8a857c", face: "s", keep: true, group: "nave-side" }); for (const q of pieces0) if (q.kind === "pew" && q.x < n.x + 3 === west) q.group = "nave-side"; }
   for (const r of rooms) { delete r.reached; delete r.double; }
   const B = kindDef(brief.kind), cols = W + 2 * YARD, rows = D + 2 * YARD;
   /* the yard: a dirt path from each outside door straight to the map's edge */
@@ -961,6 +992,8 @@ export function shellFromBrief(input) {
     if (end === 0 || end === cols - 1) return [west ? { x: 0, y, w: x + 1, h: 1 } : { x, y, w: cols - x, h: 1 }];
     return [{ x, y: 0, w: 1, h: y + 1 }];   /* a door in the court between two wings: out along the wall, to the back */
   });
+  /* 0.22.0: a chapel's burial plot, and its way to the front path */
+  const plot = temple?.plot ? chapelPlot(temple.nave, temple.plot.east, brief, rows) : null; if (plot) { pieces0.push(...plot.pieces); paths.push(...plot.paths); }
   /* the name says abandoned, so a kept and an abandoned building from one brief are told apart in the scene list (the id stays the brief's,
      so both are furnished alike) */
   /* the size word only once: a grand shop's words already start "large town..." (test build 2 named one "large large town") */
@@ -972,12 +1005,12 @@ export function shellFromBrief(input) {
   /* 0.4.0: the floors are said in the name ("with a cellar and two upper floors") */
   const fl = [brief.cellar ? "a cellar" : "", brief.upper === 1 ? "an upper floor" : brief.upper === 2 ? "two upper floors" : brief.loft ? "a sleeping loft" : ""].filter(Boolean).join(" and ");
   /* 0.8.0: a temple says whose it is, and the painter gets that faith's look (from her own pages, through the world's Faith list) */
-  const of = brief.faithName ? ` of ${brief.faithName}` : "", look = brief.faithLook ? `, dressed for its faith: ${brief.faithLook}` : "";
+  const of = `${brief.faithName ? ` of ${brief.faithName}` : ""}`, forWhom = brief.serves && brief.serves !== "households" ? ` serving ${SERVES[brief.serves]}` : "", look = brief.faithLook ? `, dressed for its faith: ${brief.faithLook}` : "";
   /* a kind whose floors are its own (an inn's guest rooms, a tower's three storeys) doesn't say them in its name */
   const flSay = B.upper && B.upper[0] === B.upper[1] ? "" : fl;
-  const shell = { schema: 2, id: `brief-${brief.kind}-${brief.size}-${brief.means}-${brief.seed}${brief.power ? `-${brief.power}` : ""}`, name: `${words[0].toUpperCase()}${words.slice(1)}${of}${flSay ? ` with ${flSay}` : ""} (layout ${brief.seed})`,
+  const shell = { schema: 2, id: `brief-${brief.kind}-${brief.size}-${brief.means}-${brief.seed}${brief.power ? `-${brief.power}` : ""}${forWhom ? `-${brief.serves}` : ""}`, name: `${words[0].toUpperCase()}${words.slice(1)}${of}${forWhom}${flSay ? ` with ${flSay}` : ""} (layout ${brief.seed})`,
     kind: `${kindWords}${of}${look}`, condition: CONDITIONS[brief.condition].words, cols, rows, brief,
-    yard: { ground: "grass", paths }, floors: [{ id: "ground", name: FLOOR_NAMES.ground, elev: 0, height: 10, outside: "yard", rooms, walls, openings: ops.list, pieces: pieces0, lights: [] }] };
+    ...(plot ? { gaps: plot.gaps } : {}), yard: { ground: "grass", paths }, floors: [{ id: "ground", name: FLOOR_NAMES.ground, elev: 0, height: 10, outside: "yard", rooms, walls, openings: ops.list, pieces: pieces0, lights: [] }] };
   /* the floors' own stream of numbers, so a building's ground floor is laid out the same with or without them */
   const frand = rng(hashOf(`${brief.kind}|${brief.size}|${brief.means}|${brief.seed}|floors`));
   if (home) { shell.ranges = home.ranges.map(r => ({ ...r, x: X0 + r.x, y: Y0 + r.y })); (home.great ? greatFloors : homeFloors)(shell, brief, home, { reserved: ops.reserved.filter(z => z.room), rand: frand, X0, Y0 });

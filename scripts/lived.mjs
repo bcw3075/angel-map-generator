@@ -16,12 +16,12 @@ export const meansOf = place => (["humble", "comfortable", "grand"].includes(pla
 /** The room's group, by its kit (furnish.mjs PURPOSES), else its purpose. */
 const IN = {
   smithy: "smithy", kitchen: "greatkitchen kitchen living cottageroom homekitchen castlekitchen thkitchen", bakehouse: "bakehouse thbake", hall: "manorhall innroom houseplace plainplace commonroom taproom greathall castlehall hallchamber inndining manordining servantshall dining thhall", parlour: "manorparlour settleparlour parlour solar thwithdraw thlady gtsolar",
-  entrance: "entrance", study: "manorstudy stewardroom study", bed: "innkeeper familychamber bedroom chamber innerroom parlourbed bestchamber sonchamber tavchamber masterbed manormaster lordchamber captain castlecaptain priestroom thlord gtbower", guest: "guestroom thguest gtguest gtbarracks",
+  entrance: "entrance", study: "manorstudy stewardroom study", bed: "innkeeper familychamber bedroom chamber innerroom parlourbed bestchamber sonchamber tavchamber masterbed manormaster lordchamber captain castlecaptain priestroom keeperroom thlord gtbower", guest: "guestroom thguest gtguest gtbarracks",
   plainbed: "dormitory servantrow upperservants sleepingroom nursery plainchamber apprentices sleeploft maidcloset servants farmhands maid children porter lodge fewchildren thchild thnurse thmaid thporter gtante gtmen", bunks: "bunkroom lordguard barracks barracksl garrison",
   guard: "guardroom gateguard innergate gatenook towerguard watchroom castlewatch cellguard thgate gtguard", arms: "armoury gatearms watchstore towerwalk gatewalkw gatewalke wtstore strongroom thstrong",
   store: "dairy scullery store fortstore keepstore towerstore mealstore sackstore alestore alefood stockroom pantry greatlarder poorale buttery cellar homecellar tavcellar winecellar granary binfloor thvault thwell gtstore gtcellar thlarder", loft: "loft dryloft", attic: "stairroom stairgarret garret lumber linenstore plaincloset thpress",
   coal: "coalcellar fuelstore", stable: "stable innstable coachhouse barn byre cowhouse farmstable haybarn thstable thbyre", brew: "innbrew brewhouse thbrew", kennels: "kennels", shop: "shop", shed: "shed cartshed", craft: "craftroom plaincraft", mill: "millroom stonefloor",
-  chapel: "chapel nave sanctuary sidechapel tombhouse gtchapel", vestry: "vestry", tomb: "tomb crypthall passage", cell: "cell", winch: "winchroom winchrooml",
+  chapel: "chapel nave sanctuary chapelnave chapelsanctuary sidechapel tombhouse gtchapel", vestry: "vestry recordroom", tomb: "tomb crypthall passage", cell: "cell", winch: "winchroom winchrooml",
   top: "rooftop keeproof towertop gateplatform gateplatforml", gate: "gate cartway"
 };
 const GROUP = new Map(Object.entries(IN).flatMap(([g, ks]) => ks.split(" ").map(k => [k, g])));

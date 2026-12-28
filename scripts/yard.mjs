@@ -120,6 +120,7 @@ function doorOfRanges(o, floor, ranges) {
   return { side: h ? (b ? "n" : "s") : b ? "w" : "e", sq, wall: ranges.find(r => inside(r, own.x + 0.5, own.y + 0.5)) };
 }
 
+const holyHouse = kind => kind === "temple" || kind === "chapel";   /* 0.22.0 */
 /** Lays out the yard of a place from a brief (ground floor only): returns { pieces, lights } to add. `brief` gives kind, means and
     condition. Each piece is checked against the paths, the squares in front of every door, the building, the chimneys and the map's edge;
     a piece that fits nowhere is left out. */
@@ -165,8 +166,8 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
       put({ ...barrel, x: corners[0][0], y: corners[0][1] }, corners.slice(1).map(([x, y]) => ({ x, y })));
     }
     /* 0.8.0: a temple has a stone bench by its door for those who wait; a tower a water barrel for the watch */
-    if (brief.kind === "temple") {
-      const bench = { id: "yard-bench", kind: "seat", label: worn("a worn stone bench beside the temple door", "a cracked stone bench beside the temple door, overgrown with weeds"), ...lie(front.side, 1.6, 0.5), z: 1.5, color: "#8a8478", face: front.side };
+    if (holyHouse(brief.kind)) {
+      const bench = { id: "yard-bench", kind: "seat", label: worn(`a worn stone bench beside the ${brief.kind} door`, `a cracked stone bench beside the ${brief.kind} door, overgrown with weeds`), ...lie(front.side, 1.6, 0.5), z: 1.5, color: "#8a8478", face: front.side };
       for (const off of [1.8, -1.8, 2.6, -2.6]) { const at = beside(front, bench.w, bench.h, off); if (put({ ...bench, ...at })) break; }
       /* Fable review 1 ("the yard is sparse"): a bell on its post by the door, and the graves of the faithful in rows beside the temple */
       const bell = { id: "yard-bell", kind: "bellpost", label: worn("a bronze bell hung from a timber post", "a cracked bell on a leaning, rotted post"), w: 0.6, h: 0.6, z: 9, color: "#5b4129" };
@@ -175,7 +176,7 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
       let n = 0;
       /* Fable review 8: the graves on the side away from the priest's room first, leaving his side for his privy */
       const prr = floor.rooms.find(r => r.purpose === "priestroom"), sides = prr && prr.x + prr.w / 2 < (b.x0 + b.x1) / 2 ? [b.x1 + 0.6, b.x0 - 1.4] : [b.x0 - 1.4, b.x1 + 0.6];
-      for (const side of sides) for (let y = b.y0 + 0.5; y + 1.6 < b.y1 && n < 8; y += 2.2) for (const dx of [0, side < b.x0 ? -1.2 : 1.2]) {
+      if (brief.kind === "temple") for (const side of sides) for (let y = b.y0 + 0.5; y + 1.6 < b.y1 && n < 8; y += 2.2) for (const dx of [0, side < b.x0 ? -1.8 : 1.8]) {   /* 0.22.0: a clear square between two graves, for the diggers and the mourners */
         if (n >= 8) break;
         if (put({ id: `yard-grave-${n + 1}`, kind: "grave", label: worn("a grave with a weathered headstone", "a sunken grave, its headstone tilted and lichened"), x: side + dx, y, w: 0.8, h: 1.6, z: 2.5, color: "#8a857c" })) n++;
       }
@@ -214,7 +215,7 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
   }
   /* Fable review 2: a tower's watch and a temple's priest need a privy, out behind, and a temple with a priest its well; a tower draws
      its water from the cistern in its store (furnish.mjs `towerstore`), safe in a siege */
-  const lives = brief.kind === "tower" || (brief.kind === "temple" && floor.rooms.some(r => r.purpose === "priestroom"));
+  const lives = brief.kind === "tower" || (holyHouse(brief.kind) && floor.rooms.some(r => r.purpose === "priestroom"));
   if (front && lives) {
     const away = { n: "s", s: "n", e: "w", w: "e" }[front.side], mid = away === "n" || away === "s" ? (b.x0 + b.x1) / 2 : (b.y0 + b.y1) / 2;
     const behind = (w, h, gap) => [0, 1.5, -1.5, 3, -3, 4.5, -4.5, 6, -6].map(off => away === "n" || away === "s"
@@ -227,13 +228,13 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
       : [b.y0 - gap - h, b.y1 + gap].flatMap(y => [0, 1.5, 3].map(k => ({ y, x: away === "w" ? b.x0 + k : b.x1 - w - k }))));
     let ps = [...behind(1.2, 1.2, 2), ...behind(1.2, 1.2, 1.2), ...side(1.2, 1.2, 1.2)], pv = null;
     /* Fable review 3: a temple's privy never behind the altar window on the nave's axis: off to the priest's end, by his own door */
-    const pr = brief.kind === "temple" && floor.rooms.find(r => r.purpose === "priestroom");
+    const pr = holyHouse(brief.kind) && floor.rooms.find(r => r.purpose === "priestroom");
     /* Fable review 4: the axis is the sanctuary's (its altar window), not the building's middle, and three squares either side of it */
     const sc = floor.rooms.find(r => r.purpose === "sanctuary"), ax = sc ? (away === "n" || away === "s" ? sc.x + sc.w / 2 : sc.y + sc.h / 2) : mid;
     if (pr) {
       /* Fable review 6 (the privy at the priest's only window; at a large temple by the vestry window, the far end from him): the whole back
          strip and the sides' back halves too, nearest his own door out first, clear of every window */
-      const pd = floor.openings.find(o => o.kind === "door" && /priest's own door/.test(o.label ?? "")), pdx = pd ? (pd.a[0] + pd.b[0]) / 2 : pr.x + pr.w / 2, pdy = pd ? (pd.a[1] + pd.b[1]) / 2 : pr.y + pr.h / 2;
+      const pd = floor.openings.find(o => o.kind === "door" && /(?:priest|keeper)'s own door/.test(o.label ?? "")), pdx = pd ? (pd.a[0] + pd.b[0]) / 2 : pr.x + pr.w / 2, pdy = pd ? (pd.a[1] + pd.b[1]) / 2 : pr.y + pr.h / 2;
       const strip = [];
       for (const gap of [1.2, 1.6, 2, 0.8]) {
         if (away === "n" || away === "s") for (let x = 0.4; x + 1.2 <= cols - 0.4; x += 0.5) strip.push({ x, y: away === "n" ? b.y0 - gap - 1.2 : b.y1 + gap });
@@ -248,16 +249,16 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
     const graves = pieces.filter(q => q.kind === "grave"), byGraves = at => graves.every(g => !overlap({ x: at.x, y: at.y, w: 1.2, h: 1.2 }, g, 3));
     ps = [...ps.filter(byGraves), ...ps.filter(at => !byGraves(at))];
     for (const at of ps) if ((pv = put({ ...privy, ...at }))) break;
-    if (brief.kind === "temple") {
+    if (holyHouse(brief.kind)) {
       const well = { id: "yard-well", kind: "well", label: worn("a stone well with a wooden winch and a bucket", "an old stone well, its winch rotted away"), w: 1.4, h: 1.4, z: 3, color: "#8a847a" };
       /* Fable review 10 (a temple's well behind the sanctuary, ten squares round from the priest's door): nearest his door first */
-      const pdw = floor.openings.find(o => o.kind === "door" && /priest's own door/.test(o.label ?? "")), toPd = at => (pdw ? Math.hypot(at.x + 0.7 - (pdw.a[0] + pdw.b[0]) / 2, at.y + 0.7 - (pdw.a[1] + pdw.b[1]) / 2) : 0);
+      const pdw = floor.openings.find(o => o.kind === "door" && /(?:priest|keeper)'s own door/.test(o.label ?? "")), toPd = at => (pdw ? Math.hypot(at.x + 0.7 - (pdw.a[0] + pdw.b[0]) / 2, at.y + 0.7 - (pdw.a[1] + pdw.b[1]) / 2) : 0);
       for (const at of [...behind(1.4, 1.4, 1.2), ...side(1.4, 1.4, 1.2)].sort((p, q) => toPd(p) - toPd(q))) if ((!pv || Math.hypot(at.x + 0.7 - pv.x - 0.6, at.y + 0.7 - pv.y - 0.6) >= 6) && put({ ...well, ...at })) break;
     }
   }
   /* by a back door of a house, a smithy or a tavern: the woodpile and the chopping stump (the fire's fuel, near the kitchen) */
   const dry = floor.rooms.some(r => r.purpose === "undergallery");   /* 0.20.0: an inn's firewood is stacked dry under its gallery (furnish.mjs) */
-  if (!dry && (backs.length || main) && (row || (brief.kind !== "shop" && brief.kind !== "mill"))) {   /* Fable review 4: a mill keeps no fire (flour dust); its firewood is the miller's house's */
+  if (!dry && (backs.length || main) && (row || (brief.kind !== "shop" && brief.kind !== "mill" && (brief.kind !== "chapel" || floor.rooms.some(r => r.hearth || r.purpose === "priestroom"))))) {   /* Fable review 4: a mill keeps no fire (flour dust); its firewood is the miller's house's */
     /* Fable review 6 (an inn's firewood at its guests' yard door, the far end from the kitchen): by the kitchen's door when there is one */
     const pile = { id: "yard-woodpile", kind: "woodpile", label: worn("a stack of split firewood", "a rotted heap of old firewood"), w: 2, h: 0.9, z: 3, color: "#7a5a3a" };
     /* never stacked up under a window (Fable review 1) */
@@ -276,7 +277,7 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
       /* (a kitchen wall all windows, or a path along it: stacked a step out in the yard beside the door, clear of the panes and beyond the
          path, a square deep, inside its frame on a site: SITE_MARGIN; Fable review 6, no manor had firewood) */
       const qw = along ? 2 : 0.8, qh = along ? 0.8 : 2;
-      if (!got && !main && /kitchen|priest/.test(d.o.label ?? "")) for (const gap of [1.0, 1.15]) { for (const off of [2, -2, 3, -3]) { got = putClear({ ...pile, w: qw, h: qh, ...beside(d, qw, qh, off, gap) }); if (got) { got.off = off; break; } } if (got) break; }
+      if (!got && !main && /kitchen|priest|keeper/.test(d.o.label ?? "")) for (const gap of [1.0, 1.15]) { for (const off of [2, -2, 3, -3]) { got = putClear({ ...pile, w: qw, h: qh, ...beside(d, qw, qh, off, gap) }); if (got) { got.off = off; break; } } if (got) break; }
       /* Fable review 8 (a humble miller's house with no firewood: its short back wall a window and a path): against a side wall without a
          window, nearest the back */
       if (!got && !main && d === backs[backs.length - 1] && !pieces.some(q => q.id === "yard-woodpile")) {

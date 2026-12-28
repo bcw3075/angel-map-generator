@@ -20,7 +20,7 @@ export function boundOf(brief, kept = true) {
   return { kind: "lowwall", label: kept ? (fine ? "a low mortared stone wall with a flat coping" : "a low dry-stone wall") : "a low, crumbling old stone wall, furred with moss", d: fine ? 0.6 : 0.7, z: 3, color: kept ? (fine ? "#b3ada0" : "#8f897c") : "#7f8170" };
 }
 /** A bound laid along whole squares: `runs` = [{ x, y, n, dir }] ("h" or "v"), each cut into lengths of four squares at most. */
-function boundPieces(B, runs, id) {
+export function boundPieces(B, runs, id) {
   const out = [], off = (1 - B.d) / 2;
   for (const { x, y, n, dir } of runs) for (let i = 0; i < n; i += 4) { const l = Math.min(4, n - i);
     out.push({ id: `${id}-${out.length + 1}`, kind: B.kind, label: B.label, x: r3(dir === "h" ? x + i : x + off), y: r3(dir === "h" ? y + off : y + i), w: dir === "h" ? l : B.d, h: dir === "h" ? B.d : l, z: B.z, color: B.color, keep: true }); }

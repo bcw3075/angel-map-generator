@@ -57,7 +57,7 @@ const USUAL = { inn: "tavern", temple: "shrine", chapel: "shrine", crypt: "buria
 export const prisonOf = b => (["largetown", "city"].includes(b.settlement) ? "cells" : b.size === "large" ? "strong room and pit" : "strong room");
 /** Whether a brief's kind is usual where it stands: { usual, cell, why, instead, prison? }. `instead`: the kind that would be usual. */
 export function fitsOf(b) {
-  const r = b.kind, cell = FITS[r]?.[b.settlement], usual = cell === "yes" || (cell === "road" && !!b.road);
+  const r = b.kind, cell = FITS[r]?.[b.settlement], usual = cell === "yes" || (cell === "served" && !!b.serves && b.serves !== "households") || (cell === "road" && !!b.road);
   return { usual, cell: cell ?? null, why: usual ? "" : WHY[r]?.[b.settlement] ?? "", instead: usual ? null : USUAL[r] ?? null, ...(b.kind === "castle" ? { prison: prisonOf(b) } : {}) };
 }
 /** The dialog's lines about a brief: one for an unusual cell, one for the prison a castle's settlement gives it. Nothing the
@@ -88,6 +88,7 @@ export function householdOf(b) {
     /* (0.20.0: a poor lord keeps fewer servants: eight in a large house, two in a small one: Angel's pick) */
     case "manor": return who([4, 6], { servants: b.means !== "humble" ? BY_SIZE.manorStaff[b.size] : { small: 2, medium: 6, large: 8 }[b.size] });
     case "temple": return who([0, 0], { priest: b.size === "small" ? 0 : 1 });   /* (a small temple's priest lives in the town) */
+    case "chapel": return who([0, 0], { priest: b.size === "large" ? 1 : 0 });   /* (its keeper lives nearby but at a large one) */
     default: return null;
   }
 }
