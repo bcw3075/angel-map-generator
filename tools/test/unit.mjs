@@ -1338,8 +1338,8 @@ t("cr-7 the steps down: chosen by the building and the crypt, lined up on both f
     const p = placeFromBrief({ kind: "crypt", size, means, condition, entrance: "house", seed }), tag = `${size} ${means} ${condition} ${seed}`;
     const g = p.floors.find(f => f.id === "ground"), c = p.floors.find(f => f.outside === "rock"), st = p.stairs[0], room = g.rooms[0];
     ways.set(`${means}|${condition}|${p.way}`, true);
-    /* a chapel's stair is two squares wide, a tomb house's one */
-    assert.equal(st.h, means === "grand" ? 2 : 1, tag); assert.equal(st.w, FLIGHT, tag); assert.equal(st.footFace, "e", tag);
+    /* every flight is two squares wide (0.22.0; a tomb house's was one) */
+    assert.equal(st.h, 2, tag); assert.equal(st.w, FLIGHT, tag); assert.equal(st.footFace, "e", tag);
     /* the stairwell above and the steps below on the very same squares */
     const up = c.pieces.find(q => q.stair === st.id && q.kind === "stairs"), down = g.pieces.find(q => q.stair === st.id && q.kind === "stairwell");
     for (const q of [up, down]) assert.deepEqual([Math.floor(q.x), Math.floor(q.y), Math.round(q.w), Math.round(q.h)], [st.x, st.y, st.w, st.h], `${tag} ${q.id}`);
@@ -1781,7 +1781,7 @@ t("bk-2 normalBrief holds each kind to its own floors and reads a mill's power a
   assert.deepEqual([f.faith.length, f.faithName.length, f.faithLook.length], [80, 80, 600]);
   assert.equal(normalBrief({ kind: "house", faith: "f1" }).faith, undefined);
   const t = placeFromBrief({ kind: "temple", size: "medium", means: "comfortable", seed: 1, upper: 1, faith: "f1", faithName: "the Lantern", faithLook: "green glass lamps on every pillar" });
-  assert.match(t.name, /^Medium village temple of the Lantern \(layout 1\)$/);
+  assert.match(t.name, /^Medium stone town temple of the Lantern \(layout 1\)$/);
   assert.match(paintPrompt(t, t.floors[0]), /green glass lamps on every pillar/);
   /* a large grand temple with the longest look still fits the bridge (review 0.8.0 R2-9) */
   const big = placeFromBrief({ kind: "temple", size: "large", means: "grand", seed: 1, faith: "f1", faithName: "n".repeat(80), faithLook: "word ".repeat(120) });

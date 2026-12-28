@@ -22,7 +22,7 @@ const roomsOf = s => [...s.front, ...s.back.flat()].map(roomName).join(", ") + (
 /** The system prompt: the form's choices, each with what it makes, and the answer's shape. Built from the module's own tables. */
 export function describeSystem() {
   /* 0.7.0: a crypt says its rooms in words (it has no strips); 0.8.0: a site its buildings */
-  const kinds = Object.entries(BUILDINGS).map(([k, b]) => `- "${k}": ${b.label}${b.crypt ? " (underground; a family tomb when humble, a village catacomb when comfortable, a noble family's crypt when grand)" : ""}${b.site ? " (several buildings on one map, each one the party can walk into; upper floors and a cellar are the main house's)" : ""}. ${b.site ? "Buildings" : "Rooms"} by size: ${b.rooms ? Object.entries(b.rooms).map(([s, v]) => `${s}: ${v}`).join("; ") : Object.entries(b.sizes).map(([s, v]) => `${s}: ${roomsOf(v)}`).join("; ")}.`).join("\n");
+  const kinds = Object.entries(BUILDINGS).map(([k, b]) => `- "${k}": ${b.label}${b.crypt ? " (underground; a family tomb when humble, a burial vault when comfortable, a noble family's crypt when grand)" : ""}${b.site ? " (several buildings on one map, each one the party can walk into; upper floors and a cellar are the main house's)" : ""}. ${b.site ? "Buildings" : "Rooms"} by size: ${b.rooms ? Object.entries(b.rooms).map(([s, v]) => `${s}: ${v}`).join("; ") : Object.entries(b.sizes).map(([s, v]) => `${s}: ${roomsOf(v)}`).join("; ")}.`).join("\n");
   return `You fill in a form that builds one building for a fantasy tabletop game map. A game master describes the building in plain words (speech to text, so words may be misheard). Pick the form's values that best match. You cannot add rooms or anything the form has no choice for.
 
 The form's choices:

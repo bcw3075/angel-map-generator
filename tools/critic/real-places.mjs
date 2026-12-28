@@ -271,3 +271,15 @@ export function factsKnown(place) {
   for (const f of place.floors) for (const r of f.rooms) { const miss = [!classOf(place, f, r) && "class", !r.cover && "cover", !(r.span > 0) && "span"].filter(Boolean); if (miss.length) out.push({ value: 0, keys: [], said: `${r.label} (${f.id}) has no ${miss.join(" or ")}` }); }
   return out;
 }
+
+/* ---------- C59: the ways down to the dead (0.22.0) ---------- */
+export function waysDown(place, P = { wide: 2 }) {
+  const out = [], no = (value, said) => out.push({ value, keys: ["under"], said });
+  for (const f of place.floors.filter(f => f.rooms.some(r => r.purpose === "crypthall"))) {
+    const steps = f.pieces.filter(q => q.kind === "stairs" && !q.fallen), want = place.crypt ? 1 : 2;
+    if (steps.length !== want) no(steps.length, `${f.id} has ${steps.length} ways down (${want})`);
+    for (const q of steps) { const across = q.face === "e" || q.face === "w" ? q.h : q.w; if (across < P.wide - 0.2) no(+across.toFixed(1), `${q.id} (${f.id}) is ${across.toFixed(1)} wide (at least ${P.wide})`);
+      if (q.stair && !place.floors.some(g => g !== f && g.pieces.some(s => s.stair === q.stair && s.kind === "stairwell" && Math.abs(s.x - q.x) < 0.1 && Math.abs(s.y - q.y) < 0.1))) no(0, `${q.id} (${f.id}) has no stairwell over it on the same squares`); }
+  }
+  return out;
+}

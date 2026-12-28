@@ -350,10 +350,6 @@ export const PURPOSES = {
       { id: "statue-1", kind: "statue", label: "a stone statue of a robed mourner", at: "corner", w: 0.9, h: 0.9, z: 7, color: "#8a857c", want: { near: ["altar", 3] }, optional: true },
       { id: "statue-2", kind: "statue", label: "a stone statue of a robed mourner", at: "corner", w: 0.9, h: 0.9, z: 7, color: "#8a857c", want: { near: ["altar", 3], far: ["statue-1", 2] }, optional: true }
     ],
-    middle: [
-      { id: "pillar-1", kind: "pillar", bears: true, label: "a thick stone pillar", at: "free", w: 1, h: 1, z: 10, color: "#7d786f", want: { far: ["altar", 2] }, minArea: 70 },
-      { id: "pillar-2", kind: "pillar", bears: true, label: "a thick stone pillar", at: "free", w: 1, h: 1, z: 10, color: "#7d786f", want: { far: ["pillar-1", 3], mirror: ["pillar-1", "altar"] }, minArea: 70 }
-    ],
     fill: []
   },
   /* the building over a crypt (crypt.mjs, Rhea 2026-12-12: "Pick it in the dialog"): a small stone tomb house, or a chapel for a grand crypt */

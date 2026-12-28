@@ -168,10 +168,12 @@ const CHECKS = {
         : flat && (!r.bld || (place.buildings ?? []).some(b => b.id === r.bld)) ? "is a building's and flat" : null;
       if (bad) out.push({ value: 0, said: `${r.label} (${f.id}) ${bad}` }); }
     return out; },
-  /* C41 to C54: real places (0.12.0; real-places.mjs). C48 asks the table once, after the sweep */
+  /* C41 to C59: real places (0.12.0; real-places.mjs). C48 asks the table once, after the sweep */
   C41: place => real.spans(place), C42: (place, P) => real.oneSpanDeep(place, P), C43: (place, P) => real.noHallway(place, P), C44: place => real.fireShows(place),
   C45: (place, P) => real.solidWalls(place, P), C46: place => real.glazed(place), C47: place => real.roofed(place), C48: place => real.prisonFits(place), C49: place => real.bedsForAll(place), C50: place => real.farmSet(place),
-  C51: place => real.spillway(place), C52: (place, P) => real.pathsLead(place, P), C53: (place, P) => real.fireFromHay(place, P), C53K: place => real.kitchenApart(place, ROOMS), C54: place => real.factsKnown(place)
+  C51: place => real.spillway(place), C52: (place, P) => real.pathsLead(place, P), C53: (place, P) => real.fireFromHay(place, P), C53K: place => real.kitchenApart(place, ROOMS), C54: place => real.factsKnown(place),
+  /* C55 to C59: holy places and the dead (0.22.0) */
+  C59: (place, P) => real.waysDown(place, P)
   /* (C48 also asks the whole table once: real.fitsTable) */
 };
 const overlapArea = (p, q) => Math.max(0, Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x)) * Math.max(0, Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y));

@@ -22,6 +22,7 @@ import { landProblems } from "./yard.mjs";
 import { registerDescribe, describe, describeSystem, readAnswer, pending as describePending, answer as describeAnswer, clearStaleAsk } from "./describe.mjs";
 import { COUNTRIES, countryOfLand, SETTLEMENTS, HOUSEHOLDS, GROWS } from "./surroundings.mjs";
 import { askBuild, windowSettings } from "./window.mjs";
+import { faithsOf, faithFields } from "./faiths.mjs";
 
 const OWN_GROUP = "angelMapGenerator";
 /** The world's way of holding a fix to its area (`paintFix`), read at a chain's start (mask.mjs `worldWay`). */
@@ -90,8 +91,8 @@ const BUILDINGS = {
    0.2.0 fixed buildings stay at the foot of the list for comparison. Each choice keeps its last value on this page, so a second build
    with the next layout number is one change and a press. */
 let lastBrief = { kind: "house", size: "medium", means: "humble", condition: "kept", entrance: "house", seed: 1, household: "small", grows: "mixed", upper: "", cellar: false, paint: true, stand: "none", power: "water", faith: "", settlement: "", country: "farmland", road: false };
-/** The world's faiths for a temple (0.8.0), each { id, name, look }. */
-const faiths = () => (game.settings.get(ID, "faiths") ?? []).filter(f => f && f.id && f.name).map(f => ({ id: String(f.id), name: String(f.name), look: String(f.look ?? "") }));   /* strings, as the form gives back (review 0.8.0 R2-13) */
+/** The world's faiths (0.8.0). */
+const faiths = () => faithsOf(game.settings.get(ID, "faiths"));   /* cut and checked (faiths.mjs) */
 async function buildDialog() {
   const ss = surveySheet(), modeNow = () => { const m = game.settings.get(ID, "paintMode"); return ["practice", "draft"].includes(m) ? m : "paid"; };
   /* 0.12.1: the window itself is window.mjs: it asks only what fits, so the notices below about a corrected choice are a safety net */
@@ -116,7 +117,7 @@ async function buildDialog() {
   else {
     const brief = normalBrief({ kind: data.kind, size: data.size, means: data.means, condition: data.condition, entrance: data.entrance, seed, upper, household: L.household, grows: L.grows, cellar, power: data.power, frames: !data.onepicture, gate: data.gate, settlement: data.settlement, country: L.country, road: !!data.road,   /* castles part 2 (slice C): the gate open, shut or barred */   /* Fable review 21: a castle is painted building by building unless the tick asks one picture a floor */
      
-      ...(faith ? { faith: faith.id, faithName: faith.name, faithLook: faith.look } : {}) });
+      ...faithFields(faith, data.kind) });
     /* 0.7.0: say when the brief changed a choice that didn't fit (a crypt's state on a house, a ruin's upper floors) */
     if (brief.condition !== data.condition) ui.notifications.info(`"${CONDITIONS[data.condition]?.label}" doesn't fit a ${KINDS[brief.kind].label.toLowerCase()}: built as "${CONDITIONS[brief.condition].label}".`);
     /* 0.11.1 (bug check 4, places 12): a castle's and a keep's levels are their own (four or five): counted as upper floors they were told wrong.

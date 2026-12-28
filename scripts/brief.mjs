@@ -23,7 +23,7 @@ import { tradePlan, millLayout } from "./trades.mjs";
 import { greatPlan, greatFloors, walkPosts } from "./greathouses.mjs";
 import { messUp } from "./mess.mjs";
 /* a crypt's words by means, and its ways in (0.7.0; crypt.mjs re-exports them) */
-export const CRYPT_WORDS = { humble: "family tomb", comfortable: "village catacomb", grand: "noble family's crypt" };
+export const CRYPT_WORDS = { humble: "family tomb", comfortable: "burial vault", grand: "noble family's crypt" };
 export const ENTRANCES = { house: "A tomb house above it (a chapel when grand)", none: "Just the crypt: steps up to the surface" };
 
 
@@ -200,12 +200,12 @@ export const BUILDINGS = {
     }
   },
   temple: {
-    label: "Temple or chapel", cls: "holy", upper: [0, 0], cellar: false, faith: true, layout: "temple", double: ["nave"], entry: "nave",
-    words: { humble: "plain stone temple", comfortable: "village temple", grand: "richly built temple" },
-    rooms: { small: "a wayside chapel: a nave and a sanctuary", medium: "a temple: a nave, a sanctuary, a vestry and the priest's room", large: "a great temple: a nave with two side chapels, a sanctuary, a vestry and the priest's room" },
+    label: "Temple", cls: "holy", upper: [0, 0], cellar: false, faith: true, layout: "temple", double: ["nave"], entry: "nave",
+    words: { humble: "plain stone temple", comfortable: "stone temple", grand: "richly built temple" },
+    rooms: { small: "a small temple: a nave and a sanctuary", medium: "a temple: a nave, a sanctuary, a vestry and the priest's room", large: "a great temple: a nave with two side chapels, a sanctuary, a vestry and the priest's room" },
     sizes: {
       small: { front: ["nave"], back: ["sanctuary"] },
-      medium: { front: [{ purpose: "nave", area: [90, 130] }], back: ["vestry", "sanctuary", "priestroom"] },   /* Fable review 6: never a smaller nave than a wayside chapel's */
+      medium: { front: [{ purpose: "nave", area: [90, 130] }], back: ["vestry", "sanctuary", "priestroom"] },   /* Fable review 6: never a smaller nave than a small one's */
       large: { front: ["sidechapel", { purpose: "nave", area: [128, 160] }, "sidechapel"], back: ["vestry", "sanctuary", "priestroom"] }   /* Fable review 7: the longest nave, not the shortest */
     }
   },
@@ -369,6 +369,15 @@ const TRADES = new Set(["smithy", "shop", "tavern"]);
 const GREAT = new Set(["inn", "manor"]);
 /** A kind's words for a brief: a mill says water or wind. */
 export const kindWordsOf = brief => { const w0 = (CASTLE_WORDS[brief.size] && kindDef(brief.kind).castle ? CASTLE_WORDS[brief.size] : kindDef(brief.kind).keep && brief.size === "medium" ? GREAT_WORDS : kindDef(brief.kind).words)[brief.means]; const w = !brief.settlement ? w0 : brief.kind === "house" ? houseWords(w0, brief) : TRADES.has(brief.kind) || brief.kind === "mill" ? tradeWords(w0, brief) : w0; return brief.power ? w.replace(/mill$/, brief.power === "wind" ? "windmill" : "watermill") : w; };
+
+/* 0.22.0: where a holy place or the dead's stands is said in the name the GM reads, and only there: no painter is told a settlement (it paints one) */
+const STANDS_IN = { alone: "lonely", village: "village", smalltown: "town", largetown: "town", city: "city" }, PLACED = new Set(["temple", "crypt"]);
+/** A name's words with where it stands: "large richly built town temple", "small lonely family tomb". */
+export function placed(brief, words) {
+  const at = PLACED.has(brief.kind) && !brief.part && STANDS_IN[brief.settlement]; if (!at) return words;
+  const kind = kindWordsOf(brief), said = at === "lonely" || brief.kind === "crypt" ? `${at} ${kind}` : kind.replace(/(\S+)$/, `${at} $1`);
+  return words.replace(kind, said);
+}
 
 /* ---------- 1. the rooms' sizes and the strips ---------- */
 /** The room list of a brief, each with its purpose, zone, label, wanted area and strip. */
@@ -935,7 +944,7 @@ export function shellFromBrief(input) {
   /* 0.7.0: a ruin is named so ("crumbling ruin of a small village house") */
   const C = CONDITIONS[brief.condition], size = SIZES[brief.size].toLowerCase(), kindWords = !C.lived ? kindWordsOf(brief).replace(/^well-kept /, "") : kindWordsOf(brief);
   const core = `${kindWords.startsWith(`${size} `) ? "" : `${size} `}${kindWords}`;
-  const words = C.ruin ? `${C.ruin} ruin of a ${core}` : `${brief.condition === "abandoned" ? "abandoned " : ""}${core}`;
+  const words = placed(brief, C.ruin ? `${C.ruin} ruin of a ${core}` : `${brief.condition === "abandoned" ? "abandoned " : ""}${core}`);
   /* 0.4.0: the floors are said in the name ("with a cellar and two upper floors") */
   const fl = [brief.cellar ? "a cellar" : "", brief.upper === 1 ? "an upper floor" : brief.upper === 2 ? "two upper floors" : brief.loft ? "a sleeping loft" : ""].filter(Boolean).join(" and ");
   /* 0.8.0: a temple says whose it is, and the painter gets that faith's look (from her own pages, through the world's Faith list) */
@@ -1031,7 +1040,7 @@ function keepNames(brief) {
 function cryptNames(brief) {
   const what = `${SIZES[brief.size].toLowerCase()} ${CRYPT_WORDS[brief.means]}`, state = brief.condition === "abandoned" ? "abandoned" : brief.condition;
   const above = brief.entrance === "house" ? (brief.means === "grand" ? " under its chapel" : " under its tomb house") : "";
-  return { id: `brief-crypt-${brief.size}-${brief.means}-${brief.seed}-${brief.entrance}`, name: `${state[0].toUpperCase()}${state.slice(1)} ${what}${above} (layout ${brief.seed})`,
+  return { id: `brief-crypt-${brief.size}-${brief.means}-${brief.seed}-${brief.entrance}`, name: `${state[0].toUpperCase()}${state.slice(1)} ${placed(brief, what)}${above} (layout ${brief.seed})`,
     kind: `${what}${above}`, condition: brief.condition === "abandoned" ? CRYPT_ABANDONED : CONDITIONS[brief.condition].words, brief };
 }
 

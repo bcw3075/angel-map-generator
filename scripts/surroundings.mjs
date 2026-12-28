@@ -52,20 +52,18 @@ const WHY = {
 /* the usual thing there instead: the dialog offers it once it is a kind that can be built (a tavern since 0.19.0) */
 const USUAL = { inn: "tavern", temple: "shrine", chapel: "shrine", crypt: "burial" };
 
-/** The row a brief reads: a small temple is the wayside chapel its own words call it. */
-const fitsRow = b => (b.kind === "temple" && b.size === "small" ? "chapel" : b.kind);
 /** Which prison a castle's settlement gives it: a dungeon of cells where many arrests pass through, else one strong room beside the guard (a
     great castle's with a pit under a trapdoor in it). */
 export const prisonOf = b => (["largetown", "city"].includes(b.settlement) ? "cells" : b.size === "large" ? "strong room and pit" : "strong room");
 /** Whether a brief's kind is usual where it stands: { usual, cell, why, instead, prison? }. `instead`: the kind that would be usual. */
 export function fitsOf(b) {
-  const r = fitsRow(b), cell = FITS[r]?.[b.settlement], usual = cell === "yes" || (cell === "road" && !!b.road);
+  const r = b.kind, cell = FITS[r]?.[b.settlement], usual = cell === "yes" || (cell === "road" && !!b.road);
   return { usual, cell: cell ?? null, why: usual ? "" : WHY[r]?.[b.settlement] ?? "", instead: usual ? null : USUAL[r] ?? null, ...(b.kind === "castle" ? { prison: prisonOf(b) } : {}) };
 }
 /** The dialog's lines about a brief: one for an unusual cell, one for the prison a castle's settlement gives it. Nothing the
     GM picked is changed. */
 export function noticesOf(b) {
-  const out = [], f = fitsOf(b), r = fitsRow(b), name = `${/^[aeiou]/.test(r) ? "An" : "A"} ${r}`, where = { alone: "alone in the wilds", village: "in a hamlet or village", smalltown: "in a small town", largetown: "in a large town", city: "in a city" }[b.settlement];
+  const out = [], f = fitsOf(b), r = b.kind, name = `${/^[aeiou]/.test(r) ? "An" : "A"} ${r}`, where = { alone: "alone in the wilds", village: "in a hamlet or village", smalltown: "in a small town", largetown: "in a large town", city: "in a city" }[b.settlement];
   if (!f.usual && f.cell) out.push(`${name} is unusual ${where}. ${f.why} Built as you ask.`);
   if (b.kind === "castle") out.push(f.prison === "cells" ? "Built with a row of cells under its keep, for a big town's arrests." : `Built with just a strong room by the guard${b.size === "large" ? " and a pit under it" : ""}, as it rarely holds anyone. For a row of cells under its keep, pick a large town or a city.`);
   return out;
@@ -89,7 +87,7 @@ export function householdOf(b) {
     case "inn": return who([3, 4], { servants: BY_SIZE.innStaff[b.size] });
     /* (0.20.0: a poor lord keeps fewer servants: eight in a large house, two in a small one: Angel's pick) */
     case "manor": return who([4, 6], { servants: b.means !== "humble" ? BY_SIZE.manorStaff[b.size] : { small: 2, medium: 6, large: 8 }[b.size] });
-    case "temple": return who([0, 0], { priest: b.size === "small" ? 0 : 1 });   /* a wayside chapel's keeper lives elsewhere */
+    case "temple": return who([0, 0], { priest: b.size === "small" ? 0 : 1 });   /* (a small temple's priest lives in the town) */
     default: return null;
   }
 }

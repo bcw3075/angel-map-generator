@@ -151,9 +151,10 @@ t("bc-9 (bug check 7, 8, 13) no word of a place left for years or ruined contrad
   none(bad, "words"); assert.ok(k > 2000, `${k} words`);
   for (const w of ["two loaves, a pot of stew, bowls and mugs", "a wooden grain bin full of barley", "a barrel of salted beans", "a lidded bin of oatmeal, safe from mice"]) assert.equal(spoiled(spoiled(w)), spoiled(w), `twice is once: ${w}`);
 });
-t("bc-10 (MG-21) a tended crypt's lights are kept by whose dead lie there: no servants in a village's catacomb", () => {
-  const why = means => { const b = { kind: "crypt", size: "small", means, condition: "tended", seed: 1 }; return new Set(build(b).floors.flatMap(f => f.lights.map(l => l.why))); };
+t("bc-10 (MG-21) a tended crypt's lights are kept by whose dead lie there: no servants in a villagers' vault; a vault's by where it stands", () => {
+  const why = (means, settlement = "village") => { const b = { kind: "crypt", size: "small", means, condition: "tended", seed: 1, settlement }; return new Set(build(b).floors.flatMap(f => f.lights.map(l => l.why))); };
   assert.match([...why("humble")].join(), /^kept lit by the family$/); assert.match([...why("comfortable")].join(), /^kept lit by the villagers$/); assert.match([...why("grand")].join(), /servants/);
+  for (const s of ["smalltown", "largetown", "city"]) assert.match([...why("comfortable", s)].join(), /^kept lit by the families whose dead lie here$/); assert.match([...why("comfortable", "alone")].join(), /^kept lit by whoever still comes$/);
 });
 
 /* ---- 5. a way into every room, and onto every square ---- */

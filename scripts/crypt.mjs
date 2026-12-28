@@ -3,7 +3,7 @@
    rock beyond the walls, no windows. The way in is a flight of stone steps at the passage's near end: up to the surface (the crypt alone),
    or up into a small stone tomb house (a chapel for a grand crypt) built as the ground floor above it.
    - Size: small two chambers, medium four (half on each side of the passage), large seven (three rows off two passages, the last under the hall). Means: humble (a family tomb), comfortable (a
-     village catacomb), grand (a noble family's crypt; the hall gets pillars, the building above is a chapel).
+     burial vault), grand (a noble family's crypt; a hall wider than a vault spans has piers, the building above is a chapel).
    - Archways (empty, a square wide) into most chambers; one or two sealed chambers have an iron-bound door; the hall opens off the passage
      by an archway two squares wide. Crypts have few doors (the community maps: 0 to 1.1 per 100 squares).
    - States: tended (swept, candles and braziers lit, warm), abandoned (dark, dust and cobwebs), defiled (cultists or the risen dead: a cold
@@ -16,6 +16,7 @@ export { CRYPT_WORDS, ENTRANCES };
 import { furnish } from "./furnish.mjs";
 import { FLIGHT } from "./floors.mjs";
 import { kindOf } from "./catalog.mjs";
+import { addPiers } from "./posts.mjs";
 
 /* chambers in each row, and rows of chambers, by size (a large crypt has three rows off two passages, not a longer passage: the longest
    would have been 38 squares, past the 30 a painting holds sharp, brief.mjs YARD); a chamber's width and depth, the hall's width, by means */
@@ -27,7 +28,7 @@ const HALL_W = { humble: 6, comfortable: 7, grand: 9 };
 const SEALED = { small: 1, medium: 1, large: 2 };
 /* the tomb house: humble and comfortable a small stone tomb house, grand a chapel; its inside size */
 /* 0.7.1: the chapel's nave runs east and west, from its door to its altar (was 8 by 10, its door in a long wall) */
-const HOUSE = { humble: { w: 5, h: 5 }, comfortable: { w: 6, h: 6 }, grand: { w: 12, h: 6 } };   /* 0.15.0: six wide, what one roof spans, and longer (was 10 by 8) */
+const HOUSE = { humble: { w: 6, h: 5 }, comfortable: { w: 6, h: 6 }, grand: { w: 12, h: 6 } };   /* 0.15.0: six wide, what one roof spans, and longer (was 10 by 8); 0.22.0: a humble one a square longer, for a flight two wide */
 const ROCK = 2;   /* squares of solid rock round a crypt alone */
 const ENTRY = 4;  /* 0.7.1: the stairway: the flight (FLIGHT, 3) and the landing at its foot */
 export const COLD_LIGHT = "#5fe0c8";   /* a defiled crypt's light: cold green-blue */
@@ -41,22 +42,23 @@ const unitH = (x, y) => ({ a: [x, y], b: [x + 1, y] }), unitV = (x, y) => ({ a: 
     fixed thing but should depend on the layout of the first floor, and the general kind of crypt it is"): where the steps go down, chosen
     from the building above and the crypt. Every building over a crypt has its door in its west wall and its altar or offering table at the
     east end; the steps always go down eastward, so the crypt below starts at their foot and runs on east, under the floor and the yard.
-    - a humble tomb house: one narrow flight straight on from the door, down the middle;
+    The flight is two squares wide everywhere (0.22.0: a queue on a narrow stair was the whole fight, and a coffin has bearers either side).
+    - a humble tomb house: straight on from the door, down the middle;
     - a comfortable tomb house: straight on from the door, or along its north or south wall (by the layout number);
-    - a chapel: two squares wide (a grand crypt's stair). Tended: down the side aisle, along the north or south wall, past the pews, so
+    - a chapel. Tended: down the side aisle, along the north or south wall, past the pews, so
       mourners can come and go; defiled: at the back, behind the altar, hidden from the nave; abandoned: either.
-    - the crypt alone: one narrow flight, two squares wide for a grand one.
+    - the crypt alone: straight down from the surface.
     Returns the room's size, the flight's place in it (`fx`, `fy`: its west end and top row, in squares from the room's top-left), its
     width, the way chosen, the door rows, and the pieces the way needs placed by hand (the chapel's pews, the altar in front of back steps). */
 export function wayDown(brief, rand, { maxFx = 99 } = {}) {
-  const house = brief.entrance === "house", chapel = house && brief.means === "grand", wide = brief.means === "grand" ? 2 : 1;
+  const house = brief.entrance === "house", chapel = house && brief.means === "grand", wide = 2;
   if (!house) return { wide, way: "edge" };
   const H = HOUSE[brief.means], W = H.w, D = H.h, mid = Math.floor((D - wide) / 2);
   if (!chapel) {
     const side = brief.means === "comfortable" && rand() < 0.5, north = rand() < 0.5;
     /* straight on: the door, one clear square, then the head of the steps; along a wall: the steps run by the north or south wall from
        the room's second square, the door in the middle of the west wall */
-    return side ? { W, D, wide, way: north ? "side-north" : "side-south", fx: 2, fy: north ? 0 : D - 1, door: [Math.floor(D / 2)] }
+    return side ? { W, D, wide, way: north ? "side-north" : "side-south", fx: 2, fy: north ? 0 : D - wide, door: [Math.floor(D / 2)] }
       : { W, D, wide, way: "straight", fx: 1, fy: mid, door: [mid] };
   }
   /* back steps put the crypt's start at the chapel's east end: where the crypt is too long for that (past the 30 squares a painting holds),
@@ -126,7 +128,7 @@ export function cryptShell(brief) {
     if (sealed.has(r.id)) r.label = r.label.replace(/^the /, "the sealed ");
   }
   for (const yy of [Ys, Ys + 1]) openings.push({ kind: "gap", ...unitV(xEnd, yy), arch: true, pair: "hall-arch", label: `the archway into ${hallLabel}` });
-  for (let yy = Ys; yy < Ys + wide; yy++) openings.push({ kind: "gap", ...unitV(X0 + ENTRY, yy), arch: true, ...(wide > 1 ? { pair: "stair-foot" } : {}), label: "the archway at the foot of the steps" });
+  for (let yy = Ys; yy < Ys + wide; yy++) openings.push({ kind: "gap", ...unitV(X0 + ENTRY, yy), arch: true, pair: "stair-foot", label: "the archway at the foot of the steps" });
   /* a large crypt's hall opens down onto the lower passage too, by a second archway two squares wide in the middle of its bottom wall */
   if (passY.length > 1) { const ax = xEnd + Math.floor(hallW / 2) - 1;
     for (const xx of [ax, ax + 1]) openings.push({ kind: "gap", ...unitH(xx, Y0 + hallH), arch: true, pair: "hall-arch-2", label: `the lower archway into ${hallLabel}` }); }
@@ -135,6 +137,7 @@ export function cryptShell(brief) {
   const box = { x: X0 + 0.04, y: Ys + 0.04, w: FLIGHT - 0.08, h: wide - 0.08 };
   const crypt = { id: "crypt", name: "Crypt", elev: house ? -10 : 0, height: 10, outside: "rock", rooms, walls: wallsOf(rooms), openings, pieces: [], lights: [], sparse: true,
     ...(house ? {} : { entry: "stairs" }) };
+  addPiers(crypt, rooms.find(r => r.id === "hall"));
   const place = { schema: 2, cols: 0, rows: 0, crypt: brief.condition, floors: [crypt] };
   const stoneUp = house ? `worn stone steps going up to the ${brief.means === "grand" ? "chapel" : "tomb house"}` : "worn stone steps going up to the surface";
   crypt.pieces.push({ id: house ? "stair-crypt-up" : "steps-up", kind: "stairs", label: stoneUp, ...box, z: 9, color: "#8a847a", face: "e", keep: true, ...(house ? { stair: "stair-crypt" } : { entry: true }) });
@@ -164,8 +167,11 @@ export function cryptShell(brief) {
   return place;
 }
 
-/* who keeps a tended crypt's lights burning, by whose dead lie in it (0.11.1, MG-21: a village catacomb had servants) */
-const TENDERS = { humble: "kept lit by the family", comfortable: "kept lit by the villagers", grand: "kept lit by the family's servants" };
+/* who keeps a tended crypt's lights burning, by whose dead lie in it (0.11.1, MG-21: a villagers' vault had servants; 0.22.0: a
+   vault's by where it stands) */
+const TENDERS = { humble: "kept lit by the family", grand: "kept lit by the family's servants", temple: "kept lit by the temple's priests" };
+const VAULT_TENDERS = { village: "kept lit by the villagers", alone: "kept lit by whoever still comes" };
+const tendersOf = b => (b?.kind === "temple" ? TENDERS.temple : TENDERS[b?.means] ?? VAULT_TENDERS[b?.settlement] ?? "kept lit by the families whose dead lie here");
 
 /** A crypt's state laid over its furniture: tended (lit, warm), abandoned (dark, cold, dust), defiled (cold green-blue, opened tombs,
     bones, a ritual circle). Changes and returns the place. */
@@ -181,7 +187,7 @@ export function dress(place, state, seed = 1) {
       }
       continue;
     }
-    for (const l of f.lights) { l.always = true; l.why = state === "defiled" ? "a cold flame that never goes out" : TENDERS[place.brief?.means] ?? TENDERS.comfortable; }
+    for (const l of f.lights) { l.always = true; l.why = state === "defiled" ? "a cold flame that never goes out" : tendersOf(place.brief); }
     if (state === "defiled") {
       for (const l of f.lights) l.color = COLD_LIGHT;
       for (const p of f.pieces) {

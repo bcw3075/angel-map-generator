@@ -48,7 +48,8 @@
    "version": "0.21.0"
   },
   "RP-9": {
-   "title": "Holy places and burial"
+   "title": "Holy places and burial",
+   "version": "0.22.0"
   }
  },
  "rules": [
@@ -1030,9 +1031,6 @@
     ],
     "crypts": true
    },
-   "waits": {
-    "under": "RP-9"
-   },
    "taught": []
   },
   {
@@ -1226,9 +1224,6 @@
     ],
     "crypts": true
    },
-   "waits": {
-    "holy": "RP-9"
-   },
    "taught": []
   },
   {
@@ -1353,6 +1348,24 @@
    "check": {
     "by": "critic",
     "id": "C54"
+   },
+   "level": "fail",
+   "stage": "automated",
+   "applies": {
+    "crypts": true
+   },
+   "taught": []
+  },
+  {
+   "id": "R-ways-down",
+   "kind": "K1",
+   "says": "Every stair down to a crypt is two squares wide or more. A temple's crypt has two, on the same squares on both levels, and a walk between their feet inside it; any other crypt has one.",
+   "check": {
+    "by": "critic",
+    "id": "C59"
+   },
+   "params": {
+    "wide": 2
    },
    "level": "fail",
    "stage": "automated",
