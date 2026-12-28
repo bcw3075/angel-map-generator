@@ -173,6 +173,31 @@ const TENDERS = { humble: "kept lit by the family", grand: "kept lit by the fami
 const VAULT_TENDERS = { village: "kept lit by the villagers", alone: "kept lit by whoever still comes" };
 const tendersOf = b => (b?.kind === "temple" ? TENDERS.temple : TENDERS[b?.means] ?? VAULT_TENDERS[b?.settlement] ?? "kept lit by the families whose dead lie here");
 
+/** The crypt under a great temple (0.22.0): a hall under the sanctuary and the head of the nave, as wide as the nave, two rows of piers down it in line with
+    the nave's pillars, and a flight of steps at each end of its open side, coming down from the two side aisles, so people go down one and up the other.
+    Adds the level, the stairs and their pieces to the temple's shell. */
+export function templeCrypt(shell, nave, sanctuary) {
+  const x = nave.x, y0 = sanctuary.y, foot = nave.y + 3, right = x + nave.w, cx = x + nave.w / 2, h = foot - y0, r3 = v => Math.round(v * 1000) / 1000;
+  const hall = { id: "crypthall", purpose: "crypthall", kit: "undercroft", zone: "public", label: "the crypt under the sanctuary", x, y: y0, w: nave.w, h, floor: "stone" };
+  const flights = [["west", x], ["east", right - 2]].map(([side, sx]) => ({ side, x: sx, y: foot + 1, w: 2, h: FLIGHT, id: `stair-crypt-${side}` }));
+  const rooms = [hall, ...flights.map(f => ({ id: `stairway-${f.side}`, purpose: "stairway", zone: "corridor", label: `the ${f.side} stairway`, x: f.x, y: foot, w: f.w, h: ENTRY, floor: "stone" }))];   /* (a landing at the foot, as every crypt's) */
+  const piece = (id, kind, label, px, py, w, ph, z, color, more = {}) => ({ id, kind, label, x: r3(px), y: r3(py), w, h: ph, z, color, keep: true, ...more }), pieces = [], ground = shell.floors[0];
+  /* piers under the nave's own pillars, under the ends of the chancel arch, and on at the same three squares */
+  for (const px of [x + 2, right - 3]) for (let py = foot - 1; py > y0; py -= 3) pieces.push(piece(`crypt-pier-${pieces.length + 1}`, "pillar", "a thick stone pier holding up the vault", px, py, 1, 1, 10, "#7d786f", { bears: true }));
+  pieces.push(piece("founder", "sarcophagus", "the great carved sarcophagus of the temple's founder", cx - 0.65, y0 + 2.6, 1.3, 2.4, 3.5, "#958f84"));
+  /* the dead of the temple along the outer walls, clear of the steps' feet */
+  for (const [i, sx] of [x + 0.05, right - 1].entries()) for (const [j, sy] of [y0 + 0.4, y0 + 3.9].entries()) pieces.push(piece(`crypt-tomb-${2 * i + j + 1}`, "sarcophagus", "a plain stone sarcophagus against the wall", sx, sy, 0.95, 2.1, 3, "#878278"));
+  for (const [i, nx] of [x + 0.4, right - 3.4].entries()) pieces.push(piece(`crypt-niches-${i + 1}`, "niches", "rows of burial niches cut into the wall", nx, y0, 3, 0.3, 5, "#5d5850", { face: "s" }));
+  for (const [i, bx] of [x + 3.15, right - 3.85].entries()) pieces.push(piece(`crypt-brazier-${i + 1}`, "brazier", "an iron brazier", bx, foot - 0.85, 0.7, 0.7, 3.5, "#2e3033"));
+  const openings = flights.flatMap(f => [f.x, f.x + 1].map(ox => ({ kind: "gap", ...unitH(ox, foot), arch: true, pair: `stair-foot-${f.side}`, label: `the archway at the foot of the ${f.side} steps` })));
+  shell.stairs = [...(shell.stairs ?? [])];
+  for (const f of flights) { const box = { x: f.x + 0.04, y: f.y + 0.04, w: f.w - 0.08, h: f.h - 0.08 };
+    pieces.push({ id: `${f.id}-up`, kind: "stairs", label: `worn stone steps going up to the temple's ${f.side} aisle`, ...box, z: 9, color: "#8a847a", face: "n", stair: f.id, floor: "crypt", keep: true });
+    ground.pieces.push({ id: `${f.id}-down`, kind: "stairwell", label: "the open stairwell of the stone steps down to the crypt, with an iron railing", ...box, z: 3, color: "#5d5850", face: "s", stair: f.id, floor: ground.id, keep: true });
+    shell.stairs.push({ id: f.id, lower: "crypt", upper: ground.id, x: f.x, y: f.y, w: f.w, h: f.h, footFace: "n", headFace: "s" }); }
+  shell.floors.push({ id: "crypt", name: "Crypt", elev: -10, height: 10, outside: "rock", rooms, walls: wallsOf(rooms), openings, pieces, lights: [], sparse: true });
+}
+
 /** A crypt's state laid over its furniture: tended (lit, warm), abandoned (dark, cold, dust), defiled (cold green-blue, opened tombs,
     bones, a ritual circle). Changes and returns the place. */
 export function dress(place, state, seed = 1) {

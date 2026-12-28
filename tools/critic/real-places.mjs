@@ -237,7 +237,7 @@ export function pathEnds(paths) {
 }
 export function pathsLead(place, P = { ends: ["well", "wellhead", "privy", "footbridge", "stairs", "spiral", "seat", "garden"] }) {
   const f = place.floors.find(f => f.outside === "yard"), paths = place.yard?.paths ?? []; if (!f || !paths.length) return []; const out = [];
-  const doors = f.openings.filter(o => ["door", "gap", "portcullis"].includes(o.kind)).map(o => ({ at: opMid(o), flat: Math.abs(o.a[1] - o.b[1]) < E })), goals = f.pieces.filter(q => P.ends.includes(q.kind));
+  const doors = f.openings.filter(o => ["door", "gap", "portcullis"].includes(o.kind)).map(o => ({ at: opMid(o), flat: Math.abs(o.a[1] - o.b[1]) < E })), goals = [...f.pieces.filter(q => P.ends.includes(q.kind)), ...(place.gaps ?? []).filter(g => g.gate)];   /* (0.22.0: a gate in a bound is where a way was going) */
   for (const e of pathEnds(paths)) { const box = { x: e.cells[0][0], y: e.cells[0][1], w: e.cells.at(-1)[0] - e.cells[0][0] + 1, h: e.cells.at(-1)[1] - e.cells[0][1] + 1 };
     if (box.x < 1 || box.y < 1 || box.x + box.w > place.cols - 1 || box.y + box.h > place.rows - 1) continue;
     /* (the side edge of the paving before a door, along its wall, is no run's end) */

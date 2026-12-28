@@ -3,7 +3,7 @@
    lights) and everything the picture shows comes from this model; the painting is only ever judged against it (check.mjs), never read for geometry. */
 import { SEASON_WORDS } from "./yard.mjs";
 import { kindOf, clearShare } from "./catalog.mjs";
-import { livedWords, settingWords, tierOf } from "./lived.mjs";
+import { asLevel, livedWords, settingWords, tierOf } from "./lived.mjs";
 import { roofStacks, roofWords, coveringOf, COVER_SHORT, COVER_OLD } from "./roofsheet.mjs";
 import { WALLS, WALLS_ABOVE } from "./surroundings.mjs";
 import { messWords } from "./mess.mjs";
@@ -629,6 +629,7 @@ function tightly(text) {
   return t;
 }
 export function paintPrompt(place, floor = place.floors[0], opts = {}) {
+  place = asLevel(place, floor);
   let o = opts, t = promptText(place, floor, o);
   if (t.length > SIGN_ROOM) { o = { ...opts, short: true }; t = promptText(place, floor, o); }
   if (t.length > PROMPT_MAX) {
@@ -850,6 +851,7 @@ export function groundAt(place, floor, x = -1, y = -1) {
 /** The repaint's prompt (0.1.1): an edit of the first painting, not a new one. Only the named spots change; the rooms they are in are
     listed again so a piece the painter moved goes back to its place rather than vanishing. `spots` = [{ zone, words }]. */
 export function fixPrompt(place, floor = place.floors[0], { spots = [], missing = [], pad = padTo(place) } = {}) {
+  place = asLevel(place, floor);
   const inv = roomInventory(floor, pad), rooms = [...new Set([...spots.map(s => s.zone), ...missing.map(m => m.zone)].filter(Boolean))];
   /* review MG-23: below ground what lies outside the rooms is rock or earth, never grass */
   const floorOf = s => { const r = floor.rooms.find(x => x.id === s.zone); return r ? (FLOOR_WORDS[r.floor] ?? r.floor) : s.ground ?? groundAt(place, floor); };

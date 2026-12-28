@@ -352,6 +352,11 @@ export const PURPOSES = {
     ],
     fill: []
   },
+  /* 0.22.0: the crypt under a great temple: its tombs, piers and braziers are the shell's own (crypt.mjs `templeCrypt`) */
+  undercroft: {
+    anchor: [{ id: "crypt-altar", kind: "altar", label: "a small stone altar", at: "wall", w: 1.8, h: 0.9, z: 3.2, color: "#8f8a80", want: { door: "away", centred: true }, surface: "candles, a bowl of offerings and dried flowers", candle: true }],
+    groups: [], storage: [], fill: []
+  },
   /* the building over a crypt (crypt.mjs, Rhea 2026-12-12: "Pick it in the dialog"): a small stone tomb house, or a chapel for a grand crypt */
   tombhouse: {
     anchor: [

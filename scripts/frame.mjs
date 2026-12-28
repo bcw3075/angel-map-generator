@@ -14,7 +14,7 @@ import { agedRoofs, raceBelow } from "./place.mjs";
 import { SITE_MARGIN } from "./site.mjs";
 import { STONY_WALLS } from "./surroundings.mjs";
 import { sheetOfPlace, roofStacks, roofShape, roofWords, coveringOf, COVERING, COVER_OLD } from "./roofsheet.mjs";
-import { groundSetting, kindShort, conditionOf, meansOf } from "./lived.mjs";
+import { asLevel, groundSetting, kindShort, conditionOf, meansOf } from "./lived.mjs";
 
 /** The share of the map a building's frame may cover and still be painted whole in one ask. */
 export const FRAME_SHARE = 0.6;
@@ -658,6 +658,7 @@ export const OPEN_TOPS = new Set(["rooftop", "gateplatform"]);
     place's setting script (lived.mjs) as `kind` (the frame's own building's, else the place's), `means` and `condition`: a bridge that knows
     them can tell the painter, one that doesn't drops them. Pure. */
 export function draftFacts(place, floor, opts = {}) {
+  place = asLevel(place, floor);
   const bld = opts.frame?.bld ?? (typeof opts.flight === "string" ? place?.stairs?.find(s => s.id === opts.flight) : opts.flight)?.bld, B = bld != null ? place?.buildings?.find(b => b.id === bld) : null;
   return { ...pictureFacts(place, floor, opts), kind: kindShort(B ? { ...place, kind: B.kind ?? place.kind } : { ...place, kind: place?.kind ?? "building" }), means: meansOf(place), condition: conditionOf(place) };
 }

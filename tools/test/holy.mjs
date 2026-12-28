@@ -96,6 +96,24 @@ t("hg-9 every temple with nothing beneath it and every castle's chapel is laid o
     for (const means of MN) for (let seed = 1; seed <= (kind === "castle" ? 2 : 12); seed++) for (const f of placeFromBrief({ kind, size, means, seed }).floors) h.update(geometry(f));
     assert.equal(h.digest("hex").slice(0, 16), was, tag); }
 });
+t("hg-7 a crypt under a temple: a large one's only; two flights in the aisles on the same squares on both levels; a pier under every nave pillar over the hall; no pew on a flight or its head; a round of 20 squares or fewer between the feet", () => {
+  for (const size of ["small", "medium"]) assert.equal(JSON.stringify(build({ kind: "temple", size, beneath: "crypt", cryptState: "defiled" })), JSON.stringify(build({ kind: "temple", size })), size);
+  assert.equal(normalBrief({ kind: "chapel", size: "large", beneath: "crypt" }).beneath, undefined);
+  assert.equal(normalBrief({ kind: "temple", size: "large", condition: "abandoned", beneath: "crypt", cryptState: "tended" }).cryptState, "abandoned");
+  for (const means of MN) for (const condition of CARE) for (const cryptState of ["tended", "abandoned", "defiled"]) for (const seed of [1, 2, 3, 4]) {
+    const p = build({ kind: "temple", size: "large", means, condition, cryptState, beneath: "crypt", seed }), tag = `${means} ${condition} ${cryptState} ${seed}`, g = p.floors[0], c = p.floors.find(f => f.outside === "rock"), hall = c.rooms.find(r => r.purpose === "crypthall"), nave = g.rooms.find(r => r.purpose === "nave");
+    sound(p, tag); assert.deepEqual([...R.waysDown(p), ...R.spans(p)], [], tag); assert.match(p.name, /with a crypt beneath it/);
+    assert.equal(p.stairs.length, 2, tag);
+    for (const s of p.stairs) { const ends = p.floors.flatMap(f => f.pieces.filter(q => q.stair === s.id)); assert.deepEqual(ends.map(q => [q.kind, Math.floor(q.x), Math.floor(q.y)]).sort(), [["stairs", s.x, s.y], ["stairwell", s.x, s.y]], tag);
+      assert.ok([s.w, s.h].join() === "2,3" && (s.x === nave.x || s.x + 2 === nave.x + nave.w), `${tag}: in a side aisle`);
+      const way = { x: s.x, y: s.y, w: 2, h: 4 }; assert.ok(!g.pieces.some(q => q.kind === "pew" && q.x < way.x + way.w && way.x < q.x + q.w && q.y < way.y + way.h && way.y < q.y + q.h), `${tag}: a pew on the steps`); }
+    const piers = c.pieces.filter(q => q.kind === "pillar"); assert.ok(piers.length >= 4 && piers.every(q => q.bears), tag);
+    if (!CARE.slice(3).includes(condition)) for (const q of g.pieces.filter(q => q.bears && q.y + 1 <= hall.y + hall.h)) assert.ok(piers.some(k => k.x === q.x && k.y === q.y), `${tag}: nothing under the pillar at ${q.x}, ${q.y}`);
+    const flights = p.stairs.map(s => s.x), walk = Math.abs(flights[0] - flights[1]) * 2; assert.ok(walk <= 20, `${tag}: ${walk} round`);
+    const now = p.brief.cryptState; assert.equal(c.lights.length > 0, now !== "abandoned", `${tag}: its lights`);
+    const words = paintPrompt(p, forPainter(c)); assert.match(words, { tended: /swept clean/, abandoned: /thick dust/, defiled: /filthy/ }[now], tag); assert.match(words, /crypt under a/, tag); assert.doesNotMatch(words, /kept and lived in|temple, kept/, tag);
+  }
+});
 t("hg-8 where a holy place or the dead's stands is in the GM's name and in no painter's words", () => {
   const word = { alone: "lonely", village: "village", smalltown: "town", largetown: "town", city: "city" };
   for (const kind of ["temple", "chapel", "crypt", "shrine", "burial"]) for (const settlement of Object.keys(SETTLEMENTS)) for (const [i, size] of SZ.entries()) {

@@ -10,7 +10,7 @@ import { addFloors, openFloors, carryChimneys, boxOf, flight, FLOOR_NAMES } from
 import { dressYard } from "./yard.mjs";
 import { wearSpurs } from "./paths.mjs";
 import { ruinPlace, RUIN } from "./ruin.mjs";
-import { cryptFromBrief, cryptShell } from "./crypt.mjs";
+import { cryptFromBrief, cryptShell, dress, templeCrypt } from "./crypt.mjs";
 import { siteShell, dressSite, sitePartsOf, OUTBUILDINGS, partName } from "./site.mjs";
 import { castleShell, dressCastle, CASTLES, castlePartName, castleFamily, FAMILY_WORDS, LOCKUP, LOCKUP_DOOR } from "./castle.mjs";
 import { keepShell, dressKeep, ruinKeep } from "./keep.mjs";
@@ -203,7 +203,7 @@ export const BUILDINGS = {
     }
   },
   temple: {
-    label: "Temple", cls: "holy", upper: [0, 0], cellar: false, faith: true, layout: "temple", double: ["nave"], entry: "nave",
+    label: "Temple", cls: "holy", upper: [0, 0], cellar: false, faith: true, beneath: ["large"], layout: "temple", double: ["nave"], entry: "nave",
     words: { humble: "plain stone temple", comfortable: "stone temple", grand: "richly built temple" },
     rooms: { small: "a small temple: a nave and a sanctuary", medium: "a temple: a nave, a sanctuary, a vestry and the priest's room", large: "a great temple: a nave with two side chapels, a sanctuary, a vestry and the priest's room" },
     sizes: {
@@ -380,6 +380,9 @@ export function normalBrief(b = {}) {
     if (K.power) out.power = b.power === "wind" ? "wind" : "water";
     /* the temple's faith: an id and its look, read in the dialog from the world's Faith list (never stored in this repo) */
     if (K.faith) faithOn(out, b);
+    /* 0.22.0: a crypt under a great temple, and its state: where nobody keeps the temple, nobody tends the dead */
+    if (K.beneath?.includes(out.size) && b.beneath === "crypt") { const own = ["tended", "abandoned", "defiled"].includes(b.cryptState) ? b.cryptState : "tended", lived = CONDITIONS[out.condition].lived;
+      out.beneath = "crypt"; out.cryptState = own === "tended" && !lived ? "abandoned" : own; }
     if (K.serves) out.serves = Object.hasOwn(SERVES, b.serves) ? b.serves : "households";
   }
   /* 0.12.0: what it stands in and who lives there (surroundings.mjs), each filled when not said; nothing builds from them yet */
@@ -535,16 +538,16 @@ function templeLayout(R, brief, rand, mk, X0, Y0, chapel = false) {
   /* the chancel arch: the whole shared wall but a square at each end; between two rows of pillars, one as wide as the middle, and a narrow one
      at the head of each aisle, so each row ends against a pier of the wall */
   arches.push({ o: "h", l: yn, t: xn + (wide ? 3 : 1), n: wide ? 4 : Wn - 2, room: sR, pair: "chancel-arch", label: "the chancel arch, open from the nave into the sanctuary" });
-  if (wide) for (const [t, k] of [[xn + 1, "w"], [xn + Wn - 2, "e"]]) arches.push({ o: "h", l: yn, t, n: 1, room: sR, pair: `aisle-arch-${k}`, label: "a narrow arch from the side aisle into the sanctuary" });
+  if (wide && !brief.beneath) for (const [t, k] of [[xn + 1, "w"], [xn + Wn - 2, "e"]]) arches.push({ o: "h", l: yn, t, n: 1, room: sR, pair: `aisle-arch-${k}`, label: "a narrow arch from the side aisle into the sanctuary" });
   chapels.forEach((c, i) => {
     const west = i === 0, x = west ? xn - cw : xn + Wn, cr = mk(c, x, yn, cw, cd);
     /* the arch in the middle of the chapel's side, or as near it as falls between two pillars */
-    const pil = wide ? pillarSquares(Dn) : [], free = Array.from({ length: cd - 3 }, (_, t) => t + 1).filter(t => !pil.includes(t) && !pil.includes(t + 1)), mid = Math.floor((cd - 2) / 2);
+    const pil = wide ? pillarSquares(Dn) : [], free = brief.beneath ? [1] : Array.from({ length: cd - 3 }, (_, t) => t + 1).filter(t => !pil.includes(t) && !pil.includes(t + 1)), mid = Math.floor((cd - 2) / 2);   /* (0.22.0: before the stairs down in the aisles) */
     arches.push({ o: "v", l: west ? xn : xn + Wn, t: yn + free.reduce((a, b) => (Math.abs(b - mid) < Math.abs(a - mid) ? b : a), free[0] ?? mid), n: 2, room: cr, pair: `${cr.id}-arch`, label: `the archway into ${c.label}` });
   });
   if (wide) naveR.posts = { aisle: 2 };
   naveR.axis = "altar";   /* 0.12.0: the line from the door to the altar (surroundings.mjs) */
-  return { W: left + Wn + right, D: Ds + Dn, nave: naveR, arches, chapel, short: chapel || !!deep, ...(plot ? { plot: { east } } : {}) };
+  return { W: left + Wn + right, D: Ds + Dn, nave: naveR, sanctuary: sR, arches, chapel, short: chapel || !!deep, ...(plot ? { plot: { east } } : {}) };
 }
 /** A nave's pews (0.8.0): either side of the two-square middle aisle, clear of the two rows before the chancel and the three by the door; placed
     by the shell (`keep`), standing for the furnishing's pews. 0.15.0: a nave is fought in, so nobody is shut in by its seats. In a narrow nave
@@ -1007,10 +1010,11 @@ export function shellFromBrief(input) {
   /* 0.8.0: a temple says whose it is, and the painter gets that faith's look (from her own pages, through the world's Faith list) */
   const of = `${brief.faithName ? ` of ${brief.faithName}` : ""}`, forWhom = brief.serves && brief.serves !== "households" ? ` serving ${SERVES[brief.serves]}` : "", look = brief.faithLook ? `, dressed for its faith: ${brief.faithLook}` : "";
   /* a kind whose floors are its own (an inn's guest rooms, a tower's three storeys) doesn't say them in its name */
-  const flSay = B.upper && B.upper[0] === B.upper[1] ? "" : fl;
-  const shell = { schema: 2, id: `brief-${brief.kind}-${brief.size}-${brief.means}-${brief.seed}${brief.power ? `-${brief.power}` : ""}${forWhom ? `-${brief.serves}` : ""}`, name: `${words[0].toUpperCase()}${words.slice(1)}${of}${forWhom}${flSay ? ` with ${flSay}` : ""} (layout ${brief.seed})`,
+  const flSay = brief.beneath ? "a crypt beneath it" : B.upper && B.upper[0] === B.upper[1] ? "" : fl;
+  const shell = { schema: 2, id: `brief-${brief.kind}-${brief.size}-${brief.means}-${brief.seed}${brief.power ? `-${brief.power}` : ""}${forWhom ? `-${brief.serves}` : ""}${brief.beneath ? `-over-${brief.cryptState}` : ""}`, name: `${words[0].toUpperCase()}${words.slice(1)}${of}${forWhom}${flSay ? ` with ${flSay}` : ""} (layout ${brief.seed})`,
     kind: `${kindWords}${of}${look}`, condition: CONDITIONS[brief.condition].words, cols, rows, brief,
     ...(plot ? { gaps: plot.gaps } : {}), yard: { ground: "grass", paths }, floors: [{ id: "ground", name: FLOOR_NAMES.ground, elev: 0, height: 10, outside: "yard", rooms, walls, openings: ops.list, pieces: pieces0, lights: [] }] };
+  if (brief.beneath) templeCrypt(shell, temple.nave, temple.sanctuary);
   /* the floors' own stream of numbers, so a building's ground floor is laid out the same with or without them */
   const frand = rng(hashOf(`${brief.kind}|${brief.size}|${brief.means}|${brief.seed}|floors`));
   if (home) { shell.ranges = home.ranges.map(r => ({ ...r, x: X0 + r.x, y: Y0 + r.y })); (home.great ? greatFloors : homeFloors)(shell, brief, home, { reserved: ops.reserved.filter(z => z.room), rand: frand, X0, Y0 });
@@ -1153,6 +1157,10 @@ export function placeFromBrief(input, { land = null } = {}) {
   /* 0.16.0: a guard tower's walls are solid stone round the same rooms */
   const place = site ? shellFromBrief(brief) : kindDef(brief.kind).solidWall ? ringTower(one) : one;
   place.lived = CONDITIONS[brief.condition].lived;
+  /* 0.22.0: the crypt under a temple has its own state, whatever has become of the temple: it goes back under it when that is done */
+  const below = brief.beneath ? place.floors.splice(place.floors.findIndex(f => f.id === "crypt"), 1) : [];
+  const whole = () => { if (below.length) {
+    place.beneath = { state: brief.cryptState, kind: `crypt under a ${kindDef("temple").words[brief.means]}${brief.faithName ? ` of ${brief.faithName}` : ""}${brief.faithLook ? `, dressed for its faith: ${brief.faithLook}` : ""}`, condition: CONDITIONS[brief.cryptState].words }; stampFacts(dress({ brief, floors: below, lived: brief.cryptState !== "abandoned" }, brief.cryptState, brief.seed), ROOMS); place.floors.push(...below); } return place; };
   if (!CONDITIONS[brief.condition].lived) leftAlone(place);
   /* 0.20.0 (first review: tallow candles and a traveller's pack in an inn left for years) */
   if (!place.lived && GREAT.has(place.site)) for (const f of place.floors) for (const p of f.pieces) { deadHouse(p); if (p.kind === "pegs" && /^a tallow candle/.test(p.label)) p.label = "a rusted tin sconce on the wall, empty"; else if (/^a luggage rack with/.test(p.label)) p.label = "an empty luggage rack, thick with dust"; else if (/^a close stool/.test(p.label)) p.label = "an old close stool, its lid cracked"; }
@@ -1161,8 +1169,8 @@ export function placeFromBrief(input, { land = null } = {}) {
   if (place.castle) dressCastle(place, land); else wearSpurs(site ? dressSite(place, land) : dressYard(place, land));
   place.cls ??= kindDef(brief.kind).cls;
   stampFacts(messUp(place), ROOMS);   /* 0.12.0: before a ruin breaks it */
-  const ruin = CONDITIONS[brief.condition].ruin; if (!ruin) return place;
-  ruinPlace(place, ruin, brief.seed);
+  const ruin = CONDITIONS[brief.condition].ruin; if (!ruin) return whole();
+  ruinPlace(place, ruin, brief.seed); whole();
   return place.wall ? ruinRing(place, ruin, rng(hashOf(`${place.id}|ring|${brief.seed}`))) : place;
 }
 

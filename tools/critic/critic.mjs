@@ -204,7 +204,10 @@ if (args.includes("--castles")) { briefs.length = 0; for (const size of ["small"
 /* 0.12.0: crypts, for the rules that say `crypts` (the older ones were written for buildings over ground) */
 else for (const kind of Object.keys(BUILDINGS).filter(k => BUILDINGS[k].crypt)) for (const size of ["small", "medium", "large"]) for (const means of ["humble", "comfortable", "grand"])
   for (const seed of FULL ? [1, 2, 3, 4] : [1, 2]) briefs.push({ kind, size, means, condition: "tended", seed, crypt: true });
-const keyOf = b => `${b.kind}/${b.size}/${b.means}/${b.condition}/${b.seed}`;
+/* 0.22.0: what a holy place is asked beside its size: the crypt under a temple, whom a chapel serves, what a shrine stands beside */
+if (!args.includes("--castles")) for (const [i, means] of ["humble", "comfortable", "grand"].entries()) for (const b of [{ kind: "temple", size: "large", beneath: "crypt", cryptState: ["tended", "abandoned", "defiled"][i], tag: "over a crypt" },
+  ...["small", "medium", "large"].map(size => ({ kind: "chapel", size, serves: "burial", tag: "burial" })), ...["path", "gate", "graves", "spring", "well"].map(beside => ({ kind: "shrine", size: "medium", beside, tag: beside }))]) if (KINDS.includes(b.kind)) briefs.push({ means, condition: "kept", seed: i + 1, ...b });
+const keyOf = b => `${b.kind}/${b.size}/${b.means}/${b.condition}/${b.seed}${b.tag ? `/${b.tag}` : ""}`;
 const ruleOf = id => RULES.find(r => r.check.id === id);
 const applies = (r, b) => { const a = r.applies ?? {}; return (!b.crypt || a.crypts) && (!a.kinds || a.kinds.includes(b.kind)) && (!a.sizes || a.sizes.includes(b.size)) && (!a.means || a.means.includes(b.means)) && (!a.conditions || a.conditions.includes(b.condition)); };
 
@@ -214,7 +217,7 @@ function asCounted(r, h) {
   return { rule: waits ? `${r.id}/${w.key}` : r.id, of: r.id, check: r.check.id, level: waits ? "warn" : r.level, ...(waits ? { waits: w.for } : {}), ...rest, taught: r.taught?.[0] };
 }
 const t0 = Date.now(), hits = [], byKey = new Map();
-for (const b of briefs) { const { crypt, ...said } = b; let place; try { place = placeFromBrief(said); } catch (e) { hits.push({ rule: "build", level: "fail", key: keyOf(b), value: 0, said: `no layout: ${e.message}` }); continue; }
+for (const b of briefs) { const { crypt, tag, ...said } = b; let place; try { place = placeFromBrief(said); } catch (e) { hits.push({ rule: "build", level: "fail", key: keyOf(b), value: 0, said: `no layout: ${e.message}` }); continue; }
   if (!crypt) byKey.set(keyOf(b), { key: keyOf(b), n: counted(place) });
   for (const r of RULES) { const fn = CHECKS[r.check.id]; if (!fn || !applies(r, b)) continue;
     for (const h of fn(place, r.params ?? {})) hits.push({ ...asCounted(r, h), key: keyOf(b) }); } }

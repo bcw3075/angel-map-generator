@@ -9,6 +9,10 @@
 /** The condition's tier: `lived` (someone lives or works there), `left` (abandoned, or a defiled crypt), `ruin` (roofless). */
 export const TIERS = { kept: "lived", worn: "lived", tended: "lived", abandoned: "left", defiled: "left", crumbling: "ruin", fallen: "ruin" };
 /** The condition a place is in, from its brief, else (the built-in sample, a hand-made place) from its flags. */
+/** A place as one of its levels is: the crypt under a temple (0.22.0) is a crypt in a crypt's own state, whatever the temple above it is; any other
+    level is the place's. Every painter's words about a level start here. */
+export const asLevel = (place, floor) => { const b = floor?.outside === "rock" && place?.beneath; if (!b) return place; const { beneath, ruin, ...rest } = place;
+  return { ...rest, kind: b.kind, condition: b.condition, crypt: b.state, lived: b.state !== "abandoned", brief: { ...place.brief, condition: b.state } }; };
 export const conditionOf = place => (Object.hasOwn(TIERS, place?.brief?.condition ?? "") ? place.brief.condition : place?.ruin ?? place?.crypt ?? (place?.lived === false ? "abandoned" : "kept"));
 export const tierOf = place => TIERS[conditionOf(place)] ?? "lived";
 export const meansOf = place => (["humble", "comfortable", "grand"].includes(place?.brief?.means) ? place.brief.means : "comfortable");
