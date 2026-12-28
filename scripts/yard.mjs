@@ -120,7 +120,7 @@ function doorOfRanges(o, floor, ranges) {
   return { side: h ? (b ? "n" : "s") : b ? "w" : "e", sq, wall: ranges.find(r => inside(r, own.x + 0.5, own.y + 0.5)) };
 }
 
-const holyHouse = kind => kind === "temple" || kind === "chapel";   /* 0.22.0 */
+export const holyHouse = kind => kind === "temple" || kind === "chapel";   /* 0.22.0 */
 /** Lays out the yard of a place from a brief (ground floor only): returns { pieces, lights } to add. `brief` gives kind, means and
     condition. Each piece is checked against the paths, the squares in front of every door, the building, the chimneys and the map's edge;
     a piece that fits nowhere is left out. */

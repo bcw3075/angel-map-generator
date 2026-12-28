@@ -7,7 +7,7 @@
    Rhea's rule above all (2026-12-06, 11:43 AM): realism. A room is there because that kind of building, for those people, has it. */
 import { furnish } from "./furnish.mjs";
 import { addFloors, openFloors, carryChimneys, boxOf, flight, FLOOR_NAMES } from "./floors.mjs";
-import { dressYard } from "./yard.mjs";
+import { dressYard, holyHouse } from "./yard.mjs";
 import { wearSpurs } from "./paths.mjs";
 import { ruinPlace, RUIN } from "./ruin.mjs";
 import { cryptFromBrief, cryptShell, dress, templeCrypt } from "./crypt.mjs";
