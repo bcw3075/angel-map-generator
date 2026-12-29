@@ -22,6 +22,7 @@ import { homePlan, homeFloors, turnHome, homePaths, stackPieces, floorsFor, deep
 import { tradePlan, millLayout } from "./trades.mjs";
 import { greatPlan, greatFloors, walkPosts } from "./greathouses.mjs";
 import { messUp } from "./mess.mjs";
+import { OPEN, campBrief, campPlace, campProblems } from "./camp.mjs";
 /* a crypt's words by means, and its ways in (0.7.0; crypt.mjs re-exports them) */
 export const CRYPT_WORDS = { humble: "family tomb", comfortable: "village catacomb", grand: "noble family's crypt" };
 export const ENTRANCES = { house: "A tomb house above it (a chapel when grand)", none: "Just the crypt: steps up to the surface" };
@@ -285,7 +286,7 @@ export const HIDDEN = {
    tower and the gatehouse, each with one way in from the ward, so no back door */
 export const WORKS = { walltower: { label: "Wall tower", cls: "strong", hidden: true, backDoor: false }, gatehouse: { label: "Gatehouse", cls: "strong", hidden: true, backDoor: false } };
 /** A kind's table entry, a hidden one's too. */
-export const kindDef = k => BUILDINGS[k] ?? HIDDEN[k] ?? WORKS[k];
+export const kindDef = k => BUILDINGS[k] ?? HIDDEN[k] ?? WORKS[k] ?? OPEN[k];
 /** A castle's name words by size (castles part 2, slice B): the small one is the fort. */
 export const CASTLE_WORDS = { small: null, medium: { humble: "rough stone castle", comfortable: "stone castle", grand: "strong castle of dressed stone" }, large: { humble: "great rough stone castle", comfortable: "great stone castle", grand: "great castle of dressed stone" } };
 /* the keep of a bigger castle (castles part 2, slice B; design doc "Castles, part 2", the keep): about 10 by 10 at medium, 12 by 12 at
@@ -319,7 +320,7 @@ const ORD = ["", "", "second ", "third ", "fourth ", "fifth "];
     (a medium size). */
 export function normalBrief(b = {}) {
   const pick = (v, table, dflt = Object.keys(table)[0]) => (Object.hasOwn(table, v) ? v : dflt);
-  const out = { kind: pick(b.kind, { ...BUILDINGS, ...HIDDEN }, Object.keys(BUILDINGS)[0]), size: pick(b.size, SIZES, "medium"), means: pick(b.means, MEANS), condition: pick(b.condition, CONDITIONS),
+  const out = { kind: pick(b.kind, { ...BUILDINGS, ...HIDDEN, ...OPEN }, Object.keys(BUILDINGS)[0]), size: pick(b.size, SIZES, "medium"), means: pick(b.means, MEANS), condition: pick(b.condition, CONDITIONS),
     seed: Math.max(1, Math.round(Number(b.seed) || 1)),
     /* 0.4.0: floors above the ground floor (0 to 2) and a cellar */
     upper: Math.max(0, Math.min(2, Math.round(Number(b.upper) || 0))), cellar: b.cellar === true || b.cellar === "true" || b.cellar === "on",
@@ -327,6 +328,7 @@ export function normalBrief(b = {}) {
     ...(b.farm === true ? { farm: true, hands: Math.max(0, Math.min(6, Math.round(Number(b.hands) || 0))), ...(b.cows === true ? { cows: true } : {}) } : {}), ...(b.part === true ? { part: true } : {}) };   /* (`part`, 0.18.0: one building of a site, which lays it out itself) */
   /* 0.7.0: a crypt takes a crypt's state (kept or worn is tended, a ruin abandoned), the way in, and no floors of a building; a building
      takes a building's condition (tended is kept, defiled abandoned); a ruin's upper floors fell in */
+  if (OPEN[out.kind]) return campBrief(b, out);   /* 0.21.1: no floors, household or settlement of its own (camp.mjs) */
   if (kindDef(out.kind).crypt) {
     if (CONDITIONS[out.condition].for === "building") out.condition = CONDITIONS[out.condition].lived ? "tended" : "abandoned";
     out.entrance = Object.hasOwn(ENTRANCES, b.entrance) ? b.entrance : "house"; out.upper = 0; out.cellar = false;
@@ -679,6 +681,7 @@ const PARENTS = { corridor: ["public", "corridor"], public: ["corridor", "public
     openings, no pieces yet] }. Throws in plain words when no layout fits (never expected: the unit tests try every brief). */
 export function shellFromBrief(input) {
   const brief = normalBrief(input);
+  if (OPEN[brief.kind]) return campPlace(brief);
   if (kindDef(brief.kind).crypt) return Object.assign(cryptShell(brief), cryptNames(brief));
   /* 0.8.0: a site: each building laid out and furnished on its own (as a lone building is), then set down in one yard (site.mjs) */
   /* 0.9.0: a castle: its buildings built as a site's, set down inside the curtain wall (castle.mjs) */
@@ -1038,6 +1041,7 @@ function cryptNames(brief) {
 /** The place's size and rooms before its yard, for reading the land it will stand on: a keep is turned to its layout number's way round only
     once its yard is laid, so its own is the finished place. */
 export const footprintOf = brief => {
+  if (OPEN[brief.kind]) return campPlace(normalBrief(brief));
   const K = kindDef(brief.kind); if (K.keep) return placeFromBrief(brief); const sh = shellFromBrief(brief);
   return K.solidWall && !K.site && !K.castle ? { ...sh, cols: sh.cols + 2 * WALLS.tower, rows: sh.rows + 2 * WALLS.tower } : sh;   /* (0.16.0: a guard tower's map grows by its ring) */
 };
@@ -1051,8 +1055,9 @@ function deadHouse(p) {
 }
 /** A whole place from a brief: the shell, furnished, and dark and cold when abandoned (no lights, no glowing fires). 0.7.0: a ruin's walls
     broken and its furniture wrecked (ruin.mjs); a crypt by its own engine (crypt.mjs), its tomb house's yard dressed as any. */
-export function placeFromBrief(input, { land = null } = {}) {
+export function placeFromBrief(input, { land = null, season = null } = {}) {
   const brief = normalBrief(input);
+  if (OPEN[brief.kind]) return campPlace(brief, land, season);
   if (kindDef(brief.kind).crypt) {
     const place = cryptFromBrief(brief, cryptNames(brief));
     place.cls = kindDef(brief.kind).cls;
@@ -1226,6 +1231,7 @@ export function spoiled(text) {
 
 /** What a shell from a brief breaks beyond place.mjs `problems`, in plain words: the brief's own rules (design, "The shell from a brief"). */
 export function briefProblems(place) {
+  if (place.open) return campProblems(place);
   /* 0.8.0: a site's buildings each keep their own rules (a back door for three rooms or more is the farmhouse's, not the farm's) */
   const split = f => (place.site ? (place.buildings ?? []).map(b => ({ ...f, noBack: kindDef(b.type ?? b.kind)?.backDoor === false, rooms: f.rooms.filter(r => r.bld === b.id), openings: f.openings.filter(o => o.bld === b.id), _b: b.id })).filter(x => x.rooms.length) : [{ ...f, noBack: kindDef(place.brief?.kind)?.backDoor === false }]);
   return place.floors.flatMap(f => split(f).flatMap(x => floorProblems(x).map(b => `${place.floors.length > 1 ? `${f.name}: ` : ""}${x._b ? `${x._b}: ` : ""}${b}`)));

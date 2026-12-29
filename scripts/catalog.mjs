@@ -158,7 +158,23 @@ export const KINDS = {
   stepstump: { hazard: "none", handy: "none", tall: false, job: "none", shape: "stepstump", outside: true, plural: "stumps of stone steps" },
   scree:     { hazard: "none", handy: "none", tall: false, job: "none", flat: true, walk: true, shape: "rubble", plural: "spreads of fallen stone" },
   winch:     { hazard: "none", handy: "to drop the portcullis, or wind it up", tall: false, job: "work", shape: "winch", plural: "winches" },
-  cauldron:  { hazard: "fire", handy: "to tip through the murder holes", tall: false, job: "work", shape: "cauldron", round: true, plural: "cauldrons" }
+  cauldron:  { hazard: "fire", handy: "to tip through the murder holes", tall: false, job: "work", shape: "cauldron", round: true, plural: "cauldrons" },
+  /* 0.21.1, a camp in the open (camp.mjs; drawn by campdraw.mjs, whatever the shape here says) */
+  campfire:  { hazard: "fire", handy: "none", tall: false, job: "work", shape: "brazier", round: true, outside: true, plural: "campfires" },
+  cookpot:   { hazard: "none", handy: "none", tall: false, job: "work", on: true, shape: "bucket", round: true, outside: true, plural: "cooking pots" },
+  leanto:    { hazard: "none", handy: "none", tall: false, job: "rest", shape: "box", outside: true, plural: "lean-tos" },
+  tent:      { hazard: "none", handy: "to bring down on whoever is in it", tall: true, job: "rest", shape: "box", outside: true, plural: "tents" },
+  lootheap:  { hazard: "none", handy: "none", tall: false, job: "store", shape: "box", outside: true, plural: "heaps of goods" },
+  packs:     { hazard: "none", handy: "none", tall: false, job: "store", shape: "box", outside: true, plural: "packs" },
+  thornline: { hazard: "none", handy: "none", tall: false, job: "none", shape: "fence", outside: true, plural: "thorn barriers" },
+  thicket:   { hazard: "none", handy: "none", tall: false, job: "none", shape: "shrub", round: true, outside: true, plural: "thickets" },
+  log:       { hazard: "none", handy: "none", tall: false, job: "none", shape: "box", outside: true, plural: "fallen trunks" },
+  boulder:   { hazard: "none", handy: "none", tall: false, job: "none", shape: "box", round: true, outside: true, plural: "boulders" },
+  brushpile: { hazard: "none", handy: "none", tall: false, job: "store", shape: "box", outside: true, plural: "piles of branches" },
+  skins:     { hazard: "none", handy: "none", tall: false, job: "store", shape: "box", outside: true, plural: "water skins" },
+  stakes:    { hazard: "none", handy: "none", tall: false, job: "store", flat: true, walk: true, shape: "box", outside: true, plural: "bundles of stakes" },
+  torches:   { hazard: "none", handy: "none", tall: false, job: "store", flat: true, walk: true, shape: "box", outside: true, plural: "torches" },
+  barkslab:  { hazard: "none", handy: "none", tall: false, job: "none", flat: true, walk: true, shape: "box", outside: true, plural: "slabs of bark" }
 };
 
 /** Whether a piece that can hold a fire is drawn burning: never in a place left empty (`dark`), nor one put out (`lit` false) or only laid ready.

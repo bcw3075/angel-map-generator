@@ -41,6 +41,7 @@ The five kinds are offered with their rooms by size (`b.rooms`) and a rule each:
 
 ## How it works, 0.16.0
 - A castle's prison follows its settlement: the reader is told to keep the settlement the words name and, where they ask for cells or a dungeon in a lone castle, to say in its notes that a large town or a city gives it cells.
+- **0.21.1**: the prompt offers a camp with its four questions, and `readAnswer` reads a camp's own fields and none of a building's; a description of open ground with nobody camped there still gets a "none" (cp-12, camp.md).
 
 ## Checks
 - (dc-1) {unit} The prompt names every kind, size, means and condition; an answer fills only values the form has (case ignored), names the rest, and refuses no building, an unknown kind, a fixed test building and a non-object.

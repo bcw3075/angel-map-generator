@@ -21,7 +21,7 @@ const read = (floor, over) => { const p = made(over, floor), r = fightRead(p); r
 t("fi-8 every catalogue kind says its hazard and what it is handy for, and what each leans on is held once", () => {
   for (const [k, e] of Object.entries(KINDS)) { assert.ok(["none", "fire", "fall", "current"].includes(e.hazard), `${k} has no hazard fact`); assert.ok(e.handy === "none" || /^to [a-z]/.test(e.handy), `${k} has no handy fact`); }
   const of = h => Object.keys(KINDS).filter(k => KINDS[k].hazard === h).sort();
-  assert.deepEqual([of("fire"), of("fall"), of("current")], [["brazier", "cauldron", "forge", "hearth", "oven"], ["trapdoor", "well", "wellhead"], ["race", "spillway"]]);
+  assert.deepEqual([of("fire"), of("fall"), of("current")], [["brazier", "campfire", "cauldron", "forge", "hearth", "oven"], ["trapdoor", "well", "wellhead"], ["race", "spillway"]]);
   assert.ok(Object.values(KINDS).filter(e => e.handy !== "none").length <= 8, "the handy things are kept few");
   for (const [k, b] of Object.entries(BASIS)) { assert.ok(["rule", "ruling"].includes(b.basis) && b.said, k); if (b.basis === "rule") assert.match(b.page, /^Rules \d+/, k); }
   for (const h of ["fire", "fall", "current", "handy", "size"]) assert.ok(BASIS[h], h);

@@ -7,6 +7,7 @@ import { livedWords, settingWords, tierOf } from "./lived.mjs";
 import { roofStacks, roofWords, coveringOf, COVER_SHORT, COVER_OLD } from "./roofsheet.mjs";
 import { WALLS, WALLS_ABOVE } from "./surroundings.mjs";
 import { messWords } from "./mess.mjs";
+import { campProblems, campPrompt } from "./camp.mjs";
 
 export const SCHEMA = 2;   /* 2 (0.1.1): pieces carry kind, id and face; doors are leaves; lights name their fixture */
 export const SQ_FT = 5;
@@ -168,6 +169,7 @@ export function segments(floor) {
 /* `quality`: with the dead space too, bare corners and walls a filler should have taken: a matter of looks the tests and the bench read.
    The writer leaves it out (0.11.1, the bug check's finding 1: nearly half the three-storey mills were refused for four bare squares of wall) */
 export function problems(place, floor = place.floors[0], { quality = true } = {}) {
+  if (place.open) return campProblems(place);
   const bad = [];
   for (const o of floor.openings) if (wallOf(floor, o) < 0) bad.push(`An opening at ${o.a}-${o.b} isn't on any wall.`);
   for (const o of floor.openings) if (o.kind === "window" && floor.walls[wallOf(floor, o)]?.kind !== "outer") bad.push(`A window at ${o.a}-${o.b} is on an inside wall.`);
@@ -651,6 +653,7 @@ function signsWithin(place, floor, room) {
   return out;
 }
 function promptText(place, floor, { bare = [], pad = padTo(place), short = false, signs = 0, tops = true, few = false } = {}) {
+  if (place.open) return campPrompt(place, floor, { pad });   /* 0.21.1: open ground has words of its own */
   const whole0 = floor; floor = ringSaid(floor);   /* 0.16.0 */
   const byId = new Map(floor.pieces.filter(p => p.id).map(p => [p.id, p]));
   const label = p => p.on ? `${p.label} on ${(byId.get(p.on)?.label ?? "a table").replace(/^an? /, "the ").replace(/ with .*/, "")}` : p.label;

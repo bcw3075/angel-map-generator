@@ -37,12 +37,15 @@ export const ROLES = {
   dovecote: "block",
   /* 0.11.1 (MG-26 and the bug check's finding 14): a brazier, a candle stand, an urn and a basket of coal are stepped round or knocked over;
      a broken flight's stump is climbed */
-  brazier: "slow", urn: "slow", basket: "slow", stepstump: "slow"
+  brazier: "slow", urn: "slow", basket: "slow", stepstump: "slow",
+  /* 0.21.1: a camp in the open (camp.mjs). A brush lean-to and a tent are crept into: a tent hides whoever is in it and stops no shaft; brambles are
+     heavy undergrowth; a fallen trunk and a boulder are clambered over */
+  campfire: "slow", leanto: "slow", tent: "block", lootheap: "slow", thornline: "slow", thicket: "slow", log: "slow", boulder: "slow", brushpile: "slow", packs: "slow", skins: "slow"
 };
 /* low pieces whose cover is lesser whatever their size: a loose heap of rubble (design doc, "Any kind of place", Angel's rules calls) */
-const LESSER = new Set(["rubble"]);
+const LESSER = new Set(["rubble", "leanto", "thornline", "lootheap", "packs"]);
 /* low pieces that slow but give no cover: a shrub hides, it doesn't shield (Survey Sheet's undergrowth is difficult terrain only) */
-const NO_COVER = new Set(["shrub", "muck", "race", "spillway"]);
+const NO_COVER = new Set(["shrub", "muck", "race", "spillway", "campfire", "brushpile", "skins"]);
 /** The thinnest a tall piece may be and still stop movement: deeper than half a square (design doc, "Whole squares for a battle map"). */
 export const THIN = 0.5;
 /** How deep a thin tall piece's ring is drawn at most, from its wall: short of the square's centre. */
@@ -73,6 +76,7 @@ export function fightOf(p) {
   const shape = { round: !!k.round, x: p.x, y: p.y, w: p.w, h: p.h }, across = Math.max(p.w, p.h) * SQ_FT;
   /* a thin tall piece with its back to a wall (it has a use side, `face`, and the wall is behind it) stops no movement, so a token stands at it.
      Its ring is drawn no deeper than THIN_RING from the wall, so its front never runs through the square's centre (review 0.6.0 #4) */
+  if (p.kind === "tent") return { role, moves: false, sight: "limited", cover: "lesser", shape };   /* canvas: hides, and shields next to nothing */
   if (role === "block") {
     const thin = Math.min(p.w, p.h) <= THIN && "nesw".includes(p.face ?? "x") && (/[ns]/.test(p.face) ? p.h <= p.w : p.w <= p.h);
     if (thin) { const d = THIN_RING;
@@ -127,6 +131,7 @@ export function slowRects(floor, bounds = {}) {
   const set = new Set();
   for (const p of floor.pieces ?? []) for (const [x, y] of slowSquares(p, bounds)) set.add(`${x},${y}`);
   for (const [x, y] of stubSquares(floor, bounds)) set.add(`${x},${y}`);
+  for (const [x, y] of floor.steep ?? []) set.delete(`${x},${y}`);   /* 0.21.1: a steep square has its own, dearer region: never both */
   const sq = [...set].map(k => k.split(",").map(Number)).sort((a, b) => a[1] - b[1] || a[0] - b[0]), runs = [];
   for (const [x, y] of sq) { const last = runs[runs.length - 1]; if (last && last.y === y && last.x + last.w === x) last.w++; else runs.push({ x, y, w: 1, h: 1 }); }
   /* a run with the same span as the run straight above it joins it */
@@ -172,11 +177,20 @@ export function slowRegion(floor, { px, ox, oy, scope, gen, cols, rows, levels =
     flags: { [scope]: { gen, part: "furniture" } } };
 }
 
+/** 0.21.1: a camp's bank of loose earth (`floor.steep`, whole squares) as greater difficult terrain, or null: up it or down it, each square costs three. */
+export function steepRegion(floor, { px, ox, oy, scope, gen }) {
+  const sq = [...(floor.steep ?? [])].sort((a, b) => a[1] - b[1] || a[0] - b[0]), rects = []; if (!sq.length) return null;
+  for (const [x, y] of sq) { const last = rects[rects.length - 1]; if (last && last.y === y && last.x + last.w === x) last.w++; else rects.push({ x, y, w: 1, h: 1 }); }
+  return { name: "Steep loose slope (greater difficult terrain)", color: "#7a4a20", visibility: 0,
+    shapes: rects.map(r => ({ type: "rectangle", x: Math.round(ox + r.x * px), y: Math.round(oy + r.y * px), width: r.w * px, height: r.h * px, rotation: 0, hole: false })),
+    behaviors: [{ name: "Greater difficult terrain", type: "modifyMovementCost", system: { difficulties: { walk: 3, travel: 3, fly: 1, swim: 1, burrow: 1, deploy: 1 } } }], flags: { [scope]: { gen, part: "steep" } } };
+}
+
 /** What a floor's furniture does in a fight, for the GM's line and for other modules: counts and each piece's part. */
 export function fightSummary(floor, bounds = {}) {
   const pieces = (floor.pieces ?? []).map(p => ({ id: p.id, kind: p.kind, label: p.label, ...fightOf(p) })).filter(p => p.role);
   return { blocks: pieces.filter(p => p.role === "block").length, slows: pieces.filter(p => p.role === "slow").length,
-    squares: slowRects(floor, bounds).reduce((m, r) => m + r.w * r.h, 0), pieces: pieces.map(({ shape, ...q }) => q), ...wallsInAFight(floor) };
+    squares: slowRects(floor, bounds).reduce((m, r) => m + r.w * r.h, 0), ...(floor.steep?.length ? { steep: floor.steep.length } : {}), pieces: pieces.map(({ shape, ...q }) => q), ...wallsInAFight(floor) };
 }
 /** What a window is in a fight, by what is in it (surroundings.mjs `glazing`). */
 export const WINDOWS = {

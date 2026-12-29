@@ -84,6 +84,7 @@ Seen in the sweep (216 castles): every trough the stable's, every privy, well, m
 - A frame that shows a mill's race says the race and its wheel (`raceIn`); the ground's words say them from the upper floors.
 - A tower's shared view leaves `roofRecords` out: they hold the tower's place on the map, and the same tower twice had been two pictures.
 - 0.15.0: the mill's frame holds its spillway; a frame showing roofs from above carries the stacks on them (`stacks` on a roof's record, from surroundings.mjs `stampRoofs`).
+- **0.21.1**: a camp has no frames (`framesOf` answers none), and `paintCount` says one plain picture (camp.md).
 
 ## Checks
 - (fr-9) {unit} Over five castles (the first painted keep castle among them) no building's painting is laid over more than a quarter square of another building, no frame's photograph holds another building's stack, and a wall tower's own stone is laid at all four corners. Fails on 0.16.0's frame.mjs.

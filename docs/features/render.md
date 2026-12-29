@@ -114,6 +114,7 @@ Rock outside a crypt is a bedrock texture with no paths. A ruin's standing walls
 - The ring (rooms with `ring`, strong.md) is laid in the castle's own masonry in any place; a way through it is the room's floor a little darker; a flue in it is a dark shaft; a pit is dark, darkest under its walls. A square post is an oak end grain on a pale pad, turned a little, so it is no stool. A dovecote's roof is a slated cone with the doves' louvre.
 - `mossOver`: a place nobody lives in has moss on its curtain, walks and gate platform as on its towers (keeps not). A broken ring's slits are drawn as dark cuts, and a breach has no sill.
 - **Pieces redrawn because the free painter misread them** (each proven by the painter thread, three paintings each): a stack is grey cut stone with a sooty flue in a dressed edge (it was a brown box, painted as a wooden one 11 times in 24; now right 21 of 21); rubble is angular grey stones, big over small; a mill's axle is one round timber with iron hoops; a water trough has a thick pale rim, dark water and ripples. A kneading trough holds flour and dough, never water (looked at, not yet painted).
+- **0.21.1**: a camp's ground is one drawn sheet (`layCampGround`) and each of its things another (`layCampThing`), from campdraw.mjs, with no light of the scene's on them; what a camp doesn't draw itself is modelled as ever (camp.md).
 
 ## Checks
 - (nm-1) {unit} Every drawing in `named.mjs` draws, holds no stroke that is not a number, puts its canvas back, and no two are the same.

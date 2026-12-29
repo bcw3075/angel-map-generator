@@ -20,6 +20,7 @@ Where it stands: a building tied to a spot on a Survey Sheet, its yard matched t
 - The build window's "Place" (window.md; "Where it stands" before 0.12.1; kept between builds), then main.mjs `buildDialog`: `pickSpot`, `footprintOf` (brief.mjs) for the size, `landAt`, yard.mjs `landProblems` (stop or warn), and `placeFromBrief(brief, { land })`.
 - What the read does to the place is yard.mjs (yard.md): `place.spot` = { x, y, from, latitude, elev, ground, slope, water } (world miles and feet), `place.yard.ground`, `groundWords` and `season`. The clock reads the spot's `y` (clock.md `momentFor`); the writer keeps a season already set.
 - 0.14.0: while a spot is waited for, a card says "Click where the building stands on this sheet. A right click cancels." and stays until it is done (progress.md `waitFor`); it had been a notice that faded.
+- **0.21.1**: the click-the-spot line says "where it stands": it may be a camp.
 
 ## Checks
 - (sp-1) {unit} The read's use: yd-5 and yd-6 in yard.md (trees where the land has them, the ground, edge planting and season from the land, water refused or warned, an unknown schema refused, no spot unchanged).

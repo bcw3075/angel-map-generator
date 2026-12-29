@@ -54,6 +54,7 @@ export function upperFrameOf(place, floor) {
     squares round them (half the gap between buildings, so two frames never overlap), each carrying `bld`; on a lone building the one frame
     `frameOf` gives, or none. Painted in this order, each laid on the last. */
 export function framesOf(place, floor) {
+  if (place.open) return [];   /* 0.21.1: a camp is painted whole */
   if (!place.site) { const R = frameOf(place, floor) ?? upperFrameOf(place, floor); return R ? [R] : []; }
   const out = floor.outside ?? "yard", m = out === "rock" || out === "earth" ? ROCK_MARGIN : SITE_MARGIN;
   /* 0.9.0 (Rhea, 2026-12-17, 11:46 AM, "Woun't the castle be done by floor?"): a castle's ground floor is one picture unless the brief asks
@@ -613,6 +614,7 @@ export function paintCount(place) {
     const n = Rs.length || (all.length ? 0 : 1), roofs = Rs.filter(R => R.roof).length; least += n + ground; most += 2 * n + ground;
     checked += n - roofs; plain += roofs + ground;
   }
+  if (place.open) return { checked: 0, plain: 1, flights: 0, least: 1, most: 1 };   /* (never looked at piece by piece, so never painted twice) */
   const st = (place.stairs ?? []).filter(s => !s.spiral).length; least += st; most += 3 * st;   /* (castles part 2: a spiral stair is painted in its floor, no sheet) */
   /* castles part 3, run 2: a castle's roofs count nothing; its roof sheet one plain ask (it may well come from the store: the estimate counts it) */
   const sheets = place.floors.some(f => sheetRoofs(place, f).length) ? 1 : 0; least += sheets; most += sheets; plain += sheets;

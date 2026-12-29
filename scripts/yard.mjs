@@ -424,13 +424,13 @@ export function landProblems(land, place) {
   /* 0.8.2 (u-18): a building's own squares are its rooms', not the box round them: on a site (a farm) the open ground between the
      buildings is yard */
   let wet = 0, yard = 0, under = 0, inside = 0;
-  const inRoom = (i, j) => g.rooms.some(r => i >= r.x && i < r.x + r.w && j >= r.y && j < r.y + r.h);
+  const C = place.open ? place.camp : null, inRoom = (i, j) => (C ? Math.hypot((i + 0.5 - C.x) / (C.rx + 2), (j + 0.5 - C.y) / (C.ry + 2)) < 1 : false) || g.rooms.some(r => i >= r.x && i < r.x + r.w && j >= r.y && j < r.y + r.h);
   for (let j = 0; j < land.rows; j++) for (let i = 0; i < land.cols; i++) {
     const w = (land.grids.water[j * land.cols + i] ?? 0) >= 0.5, inHouse = inRoom(i, j);
     if (inHouse) { inside++; if (w) under++; } else { yard++; if (w) wet++; }
   }
-  const stop = under > inside * 0.25 ? "The building would stand in water there: pick dry ground a little away."
-    : wet > yard * 0.5 ? "Most of the yard there is water: pick drier ground a little away." : null;   /* review 0.5.2 #13 */
-  const warn = wet ? [`Water runs through ${wet} square${wet > 1 ? "s" : ""} of the yard there; the yard doesn't draw water yet, so it is drawn as dry ground.`] : [];
+  const stop = under > inside * 0.25 ? `The ${C ? "camp" : "building"} would stand in water there: pick dry ground a little away.`
+    : wet > yard * 0.5 ? `Most of the ${C ? "ground round it" : "yard"} there is water: pick drier ground a little away.` : null;   /* review 0.5.2 #13 */
+  const warn = wet ? [`Water runs through ${wet} square${wet > 1 ? "s" : ""} of the ${C ? "map" : "yard"} there; the ${C ? "camp" : "yard"} doesn't draw water yet, so it is drawn as dry ground.`] : [];
   return { stop, warn };
 }

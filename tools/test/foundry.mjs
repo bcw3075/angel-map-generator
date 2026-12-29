@@ -38,6 +38,14 @@ await t("wr-4 a build refused at any step says so and leaves no scene; a refused
   assert.equal(flag(v.scene, "building"), undefined); assert.ok(v.scene.levels.contents.every(l => l.background.src));
 });
 
+await t("cp-13 a camp built from the window's own button: its scene, its slope, its traps for the GM's pages alone, no walls but round trunks and low cover, and honest words when it is painted", async () => {
+  const r = await press({ kind: "camp", size: "medium", means: "humble", fire: "cold", back: "bank", watch: "watched", woods: true, stand: "none", seed: 2 }); assert.equal(r.made, 1, r.said); assert.match(r.said, /Built "Rough brush camp 2"/); assert.match(r.said, /In a fight: \d+ clear squares in the middle of the camp, open on every side, \d+ traps marked for you alone/); assert.ok(!/ERROR|undefined|NaN/.test(r.said), r.said);
+  const m = r.scene.getFlag(ID, "model")?.model ?? r.scene.getFlag(ID, "build")?.model, traps = part(r.scene, "trap"), steep = part(r.scene, "steep"), slow = part(r.scene, "furniture"); assert.ok(traps.length >= 6); assert.ok(traps.every(x => x.visibility === 1 && x.behaviors.length === 0 && /^Trap: /.test(x.name))); assert.equal(steep.length, 1); assert.equal(slow.length, 1);
+  const cells = rs => rs.flatMap(x => x.shapes.flatMap(q => Array.from({ length: q.width / 100 * (q.height / 100) }, (_, i) => `${q.x / 100 + i % (q.width / 100)},${q.y / 100 + Math.floor(i / (q.width / 100))}`))), S = new Set(cells(steep)); assert.ok(!cells(slow).some(k => S.has(k)), "no square costs twice");
+  assert.ok(r.scene.walls.size > 20 && r.scene.lights.size === 0, "cold: nothing lit"); assert.equal(r.scene.navigation, false); assert.ok(!m || m.open === "camp");
+  const lit = await press({ kind: "camp", size: "small", means: "comfortable", fire: "lit", back: "none", watch: "none", woods: false, stand: "none", seed: 1 }); assert.equal(lit.scene.lights.size, 1); assert.equal(part(lit.scene, "trap").length, 0); assert.ok(!/ERROR/.test(lit.said), lit.said);
+});
+
 await t("wr-5 a floor under earth or rock is dark at any hour (a cellar, a castle's cells, a crypt), a vault above ground is not; its lights burn by day while people are up", async () => {
   for (const [b, want] of [[{ kind: "house", size: "medium", cellar: true, upper: 1 }, ["Cellar"]], [{ kind: "castle", settlement: "city" }, ["Cells"]], [{ kind: "castle" }, []], [{ kind: "crypt", condition: "tended" }, ["Crypt"]], [{ kind: "keep" }, []], [{ kind: "house" }, []]]) {
     const s = await built(b), dark = part(s, "underground");
@@ -120,8 +128,8 @@ await t("cl-13 when the time moves again while an update is still going round, t
 });
 
 await t("md-9 the button opens the build window, one at a time, and what is picked is kept for the next: a hidden question's pick, and the painter apart from \"Don't paint\"", async () => {
-  const c = { notes: { order: 5 }, lythara: { tools: {} } }; Hooks.call("getSceneControlButtons", c); const b = c.lythara.tools.mapgenBuild; assert.deepEqual([b.title, b.order, c.angelMapGenerator], ["Build a building", 7, undefined]);
-  answers.input = null; dialogs.length = 0; b.onChange(); b.onChange(); await wait(20); assert.equal(dialogs.length, 1, "one window"); assert.deepEqual(dialogs[0].classes, ["amg-build"]); assert.match(dialogs[0].window.title, /new building/);
+  const c = { notes: { order: 5 }, lythara: { tools: {} } }; Hooks.call("getSceneControlButtons", c); const b = c.lythara.tools.mapgenBuild; assert.deepEqual([b.title, b.order, c.angelMapGenerator], ["Build a place", 7, undefined]);
+  answers.input = null; dialogs.length = 0; b.onChange(); b.onChange(); await wait(20); assert.equal(dialogs.length, 1, "one window"); assert.deepEqual(dialogs[0].classes, ["amg-build"]); assert.match(dialogs[0].window.title, /new place/);
   await game.settings.set(ID, "paintMode", "draft"); await press({ painter: "none", kind: "shop" }); assert.equal(game.settings.get(ID, "paintMode"), "draft", "no painting leaves the world's painter"); 
   await press({ painter: "practice", kind: "shop", seed: 3 }); assert.equal(game.settings.get(ID, "paintMode"), "practice");
   await press({}); assert.match(dialogs.at(-1).content, /<option value="shop" selected>/); assert.match(dialogs.at(-1).content, /name="seed"[^>]*value="3"/);

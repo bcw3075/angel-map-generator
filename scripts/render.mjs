@@ -5,6 +5,7 @@
    a pane; each piece is shaped and drawn so it reads as what it is; every light has its fixture; and the picture is
    padded to the image model's ratio. Runs in any browser with WebGL; no Foundry globals, so the render test runs it as is. */
 import * as T from "./vendor/three.mjs";
+import { campDrawn, drawCampThing, drawGround } from "./campdraw.mjs";
 import { chairFace, thingOf, thingBox, drawThing } from "./things.mjs";
 import { agedRoofs, segments, SQ_FT, WALL_T, WALL_H, wallHeight, roomAt, padTo, same } from "./place.mjs";
 import { kindOf, burns } from "./catalog.mjs";
@@ -1096,6 +1097,18 @@ function layThing(p, it, scene, doc, floor, place, base, hgt, table = null) {
   m.rotation.x = -Math.PI / 2; m.position.set((b.x + b.w / 2) * F, it.hung ? (seated ? 1.3 : Math.max(base + hgt * it.lift, 8.6)) : base + Math.max(0.15, hgt * it.lift) + 0.03, (b.y + b.h / 2) * F); m.castShadow = !it.hung; m.receiveShadow = !it.hung;   /* (hung: over the shelf or the hearth below it, which hid it) */ scene.add(m);
   if (["washstand", "dressing", "spinet", "fourposter", "twotier", "linen", "butt"].includes(it.key)) { const c = mat(shade(p.color ?? "#6b4a2c", 0.6)); scene.add(box(p.w * F - 0.1, hgt * it.lift, p.h * F - 0.1, c, (p.x + p.w / 2) * F, base + hgt * it.lift / 2, (p.y + p.h / 2) * F)); }
 }
+/** 0.21.1: a camp's whole ground as one sheet, past the map's edges as far as the picture's padding. Its colours are laid as they are, with no light of
+    ours on them: they carry their own. */
+function layCampGround(place, pad, scene, doc) {
+  const F = SQ_FT, more = { x: Math.ceil((pad.cols - place.cols) / 2 + 0.5), y: Math.ceil((pad.rows - place.rows) / 2 + 0.5) }, cols = place.cols + 2 * more.x, rows = place.rows + 2 * more.y, n = 64, cv = doc.createElement("canvas"); cv.width = cols * n; cv.height = rows * n; drawGround(cv, place, more, n);
+  const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 4; const m = new T.Mesh(new T.PlaneGeometry(cols * F, rows * F), new T.MeshBasicMaterial({ map: tx, toneMapped: false })); m.rotation.x = -Math.PI / 2; m.position.set((place.cols / 2) * F, 0, (place.rows / 2) * F); scene.add(m);
+}
+/** One of a camp's things: its drawing on a clear sheet at its height, its own soft shadow drawn with it. */
+function layCampThing(p, D, scene, doc, base, hgt) {
+  const F = SQ_FT, cv = doc.createElement("canvas"), { w, h } = drawCampThing(cv, p, 96), tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 4;
+  const m = new T.Mesh(new T.PlaneGeometry(w * F, h * F), new T.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, toneMapped: false })); m.rotation.x = -Math.PI / 2;
+  const y = base + (D.lift ?? hgt); m.position.set((p.x + p.w / 2) * F, y + 0.05 + (p.x + p.w / 2 + p.y) * 0.0004, (p.y + p.h / 2) * F); m.renderOrder = 10 + y + (p.y + p.h) * 0.001; scene.add(m);
+}
 function topMaterial(p, doc, extra) {
   const n = 128, W = Math.max(8, Math.round(p.w * n)), H = Math.max(8, Math.round(p.h * n)), c = doc.createElement("canvas"); c.width = W; c.height = H;
   drawTop(p, c.getContext("2d"), W, H, n, extra);
@@ -1395,7 +1408,8 @@ export function buildScene(place, floor, doc = globalThis.document) {
   /* 0.16.0: a strong part's solid ring (strong.mjs) is laid in the same masonry, whatever place it stands in */
   const mas = keep ?? (floor.rooms.some(r => r.ring && r.solid) ? { block: keepStone(place, scene, doc, floor.at), solid: (x, y) => floor.rooms.some(r => r.ring && r.solid && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) } : null);
   const ground = new T.Mesh(new T.PlaneGeometry(GW, GH), mat(drop < 0 ? (place.kind === "roof sheet" ? "#b8b8b8" : "#a0a0a0") : "#ffffff", { map: floorTexture(out === "earth" ? "deepEarth" : out === "rock" ? "bedrock" : COLORS[place.yard?.ground] ? place.yard.ground : "grass", 7, doc) }));
-  ground.rotation.x = -Math.PI / 2; ground.position.set(W / 2, drop, H / 2); ground.receiveShadow = true; if (!floor.below) scene.add(ground);
+  ground.rotation.x = -Math.PI / 2; ground.position.set(W / 2, drop, H / 2); ground.receiveShadow = true; if (!floor.below && !place.camp) scene.add(ground);
+  if (place.camp) layCampGround(place, pad, scene, doc);
   ground.material.map.repeat.set(GW / F / 3, GH / F / 3);
   /* castles part 4, slice C: a court castle's ground inside the curtain (beaten earth, cobbles before the doors), under the paths */
   if (out !== "earth" && out !== "rock") for (const p of (place.yard?.patches ?? []).filter(p => !p.worn)) {
@@ -1625,6 +1639,8 @@ export function buildScene(place, floor, doc = globalThis.document) {
       const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; const m = new T.Mesh(new T.PlaneGeometry(w, d), mat("#ffffff", { map: tx, transparent: true, alphaTest: 0.35 })); m.rotation.x = -Math.PI / 2;
       if (fallen === "leaf" || fallen === "cart") m.rotation.z = (rng(hashOf(p.id ?? p.label))() - 0.5) * (fallen === "leaf" ? 0.12 : 0.08);
       m.position.set(x, base + 0.3, z); m.castShadow = m.receiveShadow = true; scene.add(m); continue; }
+    const campy = campDrawn(p);
+    if (campy) { layCampThing(p, campy, scene, doc, base, hgt); continue; }
     const mine = gone(p, extra.dark) ? null : namedPiece(p);
     if (mine) { namedBody(p, mine, top, scene, doc, base, hgt); continue; }
     /* 0.20.1: a thing two strangers could not name from above has a drawing of its own (things.mjs) */

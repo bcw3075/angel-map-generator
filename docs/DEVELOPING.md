@@ -34,6 +34,7 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 |---|---|---|---|
 | bench | `docs/features/bench.md` | scripts/bench.mjs, tools/bench/cases.json, tools/bench/waivers.json | 10 |
 | brief | `docs/features/brief.md` | scripts/brief.mjs, scripts/posts.mjs | 20 |
+| camp | `docs/features/camp.md` | scripts/camp.mjs, scripts/campdraw.mjs, tools/test/camp.mjs | 16 |
 | castle | `docs/features/castle.md` | scripts/castle.mjs, tools/review/baseline-0.10.0.json, tools/review/baseline-0.11.1.json, tools/review/baseline-0.16.0.json, tools/review/baseline-before-castles-h.json, tools/review/baseline.mjs, tools/review/baseline-before-castles-a.json, tools/review/baseline-before-castles-b.json, tools/review/baseline-before-castles-c.json, tools/review/baseline-before-castles-e.json, tools/review/shots.mjs, tools/review/baseline-before-castles-f.json, tools/review/sheetshots.mjs, tools/review/baseline-before-castles-g.json | 49 |
 | check | `docs/features/check.md` | scripts/check.mjs | 17 |
 | clock | `docs/features/clock.md` | scripts/clock.mjs, scripts/lighting.mjs | 13 |
@@ -64,7 +65,7 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | strong | `docs/features/strong.md` | scripts/strong.mjs | 7 |
 | surroundings | `docs/features/surroundings.md` | scripts/surroundings.mjs, tools/critic/real-places.mjs, tools/critic/waits.mjs, tools/critic/fight-guard.mjs, tools/ledger/fight-baseline.json, tools/test/surroundings.mjs, tools/review/geometry.mjs, tools/review/geometry-0.11.1.json, tools/review/pool.mjs | 30 |
 | things | `docs/features/things.md` | scripts/things.mjs | 7 |
-| window | `docs/features/window.md` | scripts/window.mjs, tools/test/window.mjs, tools/test/windowpage.mjs | 15 |
+| window | `docs/features/window.md` | scripts/window.mjs, tools/test/window.mjs, tools/test/windowpage.mjs | 16 |
 | writer | `docs/features/writer.md` | scripts/writer.mjs | 10 |
 | yard | `docs/features/yard.md` | scripts/yard.mjs, scripts/paths.mjs | 9 |
 <!-- feature-index:end -->

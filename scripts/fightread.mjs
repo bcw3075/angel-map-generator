@@ -3,6 +3,7 @@
    Pathfinder's rule and which the GM's ruling, and what is only this module's reading.
    A creature's size is by whole squares: 1 Medium, 2 Large, 3 Huge, 4 Gargantuan. Its height is not looked at (the level's `height` is told). */
 import { fightSummary, fightOf } from "./fight.mjs";
+import { campRead, campFightWords } from "./camp.mjs";
 import { kindOf, burns, opensDown } from "./catalog.mjs";
 import { lightNow } from "./clock.mjs";
 import { useZones, SQ_FT } from "./place.mjs";
@@ -265,6 +266,7 @@ function comingIn(read) {
 
 /** The whole place's fight read: { [floor id]: level }. */
 export function fightRead(place) {
+  if (place.open) return campRead(place);   /* 0.21.1 */
   const floors = (place.floors ?? []).map(whole), read = Object.fromEntries(floors.map(f => [f.id, readLevel(place, f, floors)])); comingIn(read); return read;
 }
 
@@ -289,6 +291,7 @@ function extras(x) {
 /** The read as plain sentences for a GM: [{ id, name, lines }], the ground floor first, then up, then down. A level's own lines come first, with what
     holds for most of its rooms said once; then a line a room, which tells the light and the size only where they differ. */
 export function fightWords(place, read = fightRead(place)) {
+  if (place.open) return campFightWords(place);
   const out = [], order = [...(place.floors ?? [])].sort((a, b) => ((a.elev ?? 0) < 0) - ((b.elev ?? 0) < 0) || Math.abs(a.elev ?? 0) - Math.abs(b.elev ?? 0));
   for (const f of order) { const r = read[f.id], lines = []; if (!r) continue; const size = usual(r.rooms.map(x => x.comesIn)), light = usual(r.rooms.map(x => lightWords(x.light)));
     const most = [...(size && size !== "none" ? [`the biggest creature that gets in is ${size}`] : []), ...(light ? [`the light is ${light}`] : []), ...(r.height && r.rooms.some(x => !x.open) ? [`indoors the ceiling is ${r.height} ft up`] : [])];

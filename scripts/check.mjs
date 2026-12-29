@@ -15,6 +15,7 @@ const hit = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.02
 /** The squares the model says are bare: in a room, nothing standing on them, no rug; and bare grass away from the building and the paths.
     `[{ x, y, zone }]`, zone = the room's id or "outside". */
 export function bareSquares(place, floor = place.floors[0]) {
+  if (place.open) return [];   /* 0.21.1: a wood's floor is bare nowhere: leaves, moss and twigs would each count as something added */
   const keep = [...floor.pieces.filter(p => !p.on), ...roofStacks(floor)], out = [];   /* pegs and other hung things show from above too */
   /* 0.8.2: the square at either end of a flight is judged even though it touches the flight (a counter painted on the smithy's stair
      foot went unseen); its sides are not (a railing's shadow) */

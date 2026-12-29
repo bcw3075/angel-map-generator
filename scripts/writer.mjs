@@ -8,7 +8,7 @@ import { photograph, lightSide } from "./render.mjs";
 import { syncClock, calendarNow } from "./lighting.mjs";
 import { seasonOf } from "./yard.mjs";
 import { warmthOf } from "./clock.mjs";
-import { furnitureWalls, slowRegion } from "./fight.mjs";
+import { furnitureWalls, slowRegion, steepRegion } from "./fight.mjs";
 import { framesOf, framed, yardOnly, surroundPrompt, frameAt, askOf, sheetRoofs } from "./frame.mjs";
 import { sheetOfPlace, swatchPlace, sheetPrompt } from "./roofsheet.mjs";
 import { cullingFloors, levelsSeen } from "./castle.mjs";
@@ -48,6 +48,9 @@ export const levelGone = (scene, floorId) => { const id = scene?.getFlag(ID, FLA
 /** The floors from the lowest up, as Foundry's levels are made (floors.mjs `floorsUp`). */
 const lowestFirst = place => [...place.floors].sort((a, b) => (a.elev ?? 0) - (b.elev ?? 0));
 
+/** The season by the game clock (0.21.1: a camp is laid out by it, its trees bare or in leaf, so it is asked before the layout), or null. */
+export function seasonNow(y = 0) { try { const c = calendarNow(); return seasonOf({ yearFrac: c.yearFrac, warmth: warmthOf(c.yearFrac), y }); } catch (e) { console.warn(`${ID} | season`, e); return null; } }
+
 /** Builds a place as a new scene: one Foundry level for each floor (0.4.0: a cellar, the ground floor, upper floors), its walls and lights on
     that level only, and a Change Level region on every flight of stairs. `paint`: ask the bridge to paint the floors afterwards, one after
     another, the ground floor first. Returns what was made. */
@@ -56,7 +59,7 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
   if (way != null) checkWay(way);   /* 0.9.0 (slice C, review C11): before anything is built */
   for (const f of place.floors) { const bad = problems(place, f, { quality: false }); if (bad.length) throw new Error(`The place has problems${place.floors.length > 1 ? ` on the ${f.name ?? f.id}` : ""}: ${bad.join(" ")}`); }
   /* 0.5.1: the yard's season, read from the game clock once, at the build (a change of season is a rebuild; design "The yard") */
-  if (place.yard && !place.yard.season) { try { const c = calendarNow(); place.yard.season = seasonOf({ yearFrac: c.yearFrac, warmth: warmthOf(c.yearFrac), y: place.spot?.y ?? 0 }); } catch (e) { console.warn(`${ID} | season`, e); } }
+  if (place.yard && !place.yard.season) place.yard.season = seasonNow(place.spot?.y ?? 0) ?? undefined;
   const rev = Date.now().toString(36), many = place.floors.length > 1, floors = lowestFirst(place);
   /* the photographs first: if the browser can't draw one, nothing is made */
   const t0 = performance.now(), shots = {};
@@ -113,6 +116,7 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
       const walls = [...foundryWalls(f, { ...at, S: CONST }), ...furnitureWalls(f, { ...at, S: CONST })].map(w => ({ ...w, ...on }));
       const slow = slowRegion(f, { ...at, cols: place.cols, rows: place.rows, ...(many ? { levels: [lv.id], elevation: { bottom: f.elev ?? 0, top: (f.elev ?? 0) + (f.height ?? 10), topInclusive: false } } : {}) });
       if (slow) slowRegions.push(slow);
+      const steep = steepRegion(f, { ...at, cols: place.cols, rows: place.rows }); if (steep) slowRegions.push(steep);
       const lights = foundryLights(f, at).map(l => ({ ...l, ...on, ...(many ? { elevation: f.elev ?? 0 } : {}) }));
       await scene.createEmbeddedDocuments("Wall", walls);
       if (lights.length) await scene.createEmbeddedDocuments("AmbientLight", lights);
@@ -135,7 +139,8 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
       shapes: [{ type: "rectangle", x: d.sceneX + c.x * PX, y: d.sceneY + c.y * PX, width: c.w * PX, height: c.h * PX, rotation: 0, hole: false }],
       behaviors: [{ name: "Hides what is beneath", type: "defineSurface", system: { placement: "bottom", culling: true, sight: false, light: false, sound: false, move: true, occlusion: true, exposure: false } }],
       flags: { [ID]: { gen: c.bld, part: "cull" } } })) : [];
-    const allRegions = [...(many ? regions : []), ...slowRegions, ...dark, ...culls];
+    /* 0.21.1: a watched camp's traps, for the GM's eyes alone */
+    const allRegions = [...(many ? regions : []), ...slowRegions, ...dark, ...culls, ...trapRegions(place, { x: d.sceneX, y: d.sceneY, px: PX })];
     if (allRegions.length) await scene.createEmbeddedDocuments("Region", allRegions);
     totals.regions = many ? regions.length : 0; totals.furniture = { walls: furnWalls, slowSquares: slowRegions.reduce((m, r) => m + r.shapes.reduce((k, q) => k + q.width * q.height / (PX * PX), 0), 0) };
     const forPaint = {};
@@ -203,6 +208,12 @@ export async function askUnfinished() {
   }
 }
 
+/** 0.21.1: a camp's traps as regions only a GM's page draws (Foundry's region visibility 1, "gamemaster"): each its squares, its name and what it does.
+    (Like every hidden thing in Foundry, a page's own console could still read them.)
+    They do nothing by themselves: what a trap rolls is the GM's, or a hazard placed on it. Pure. */
+export const trapRegions = (place, at) => (place.traps ?? []).map(t => ({ name: `Trap: ${t.label} (${t.does})`, color: "#b3261e", visibility: 1,
+  shapes: [{ type: "rectangle", x: at.x + t.x * at.px, y: at.y + t.y * at.px, width: t.w * at.px, height: t.h * at.px, rotation: 0, hole: false }], behaviors: [], flags: { [ID]: { gen: place.floors[0].id, part: "trap", trap: t.id, kind: t.kind } } }));
+
 /** The Change Level regions of a place's stairs (0.4.0; pure, so the unit tests read what the writer makes): a region over each straight
     flight on the two levels it joins. Castles part 3 (ledger L27-1, live test build 11: a spiral on a middle level stood in two regions
     at once, the storey below's and the storey above's, and stepping on it opened two questions stacked on each other): a spiral stair is
@@ -251,7 +262,7 @@ export function askWords(model, floorId, { R = null, Rs = null, part = null, pad
   return { prompt: fix ? fixPrompt(place, shown, { spots: fix.spots, missing: fix.missing ?? [], pad: pd }) : R?.roof ? surroundPrompt(place, shown) : paintPrompt(place, shown, { bare, pad: pd }),
     /* 0.2.0: a bridge from 0.8.0 on also has a vision model compare the painting with the photograph; an older one ignores it. 0.8.3: the
        look is the count (check.mjs `countPrompt`), every piece in every room with its box, judged against the model by `judgeLook` */
-    look: R?.roof ? null : countPrompt(place, shown, pd) };   /* a roof's frame holds no rooms or pieces to look for */
+    look: R?.roof || model.open ? null : countPrompt(place, shown, pd) };   /* (0.21.1: nor is a camp counted: the count goes room by room) */   /* a roof's frame holds no rooms or pieces to look for */
 }
 
 /** Castles part 3, run 2 (api.roof.sheet): the scene a roof sheet is asked on by hand ("Roof sheets", flagged `roofsheets`, in the module's
