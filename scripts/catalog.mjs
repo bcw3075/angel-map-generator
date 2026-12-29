@@ -172,7 +172,7 @@ export const KINDS = {
   boulder:   { hazard: "none", handy: "none", tall: false, job: "none", shape: "box", round: true, outside: true, plural: "boulders" },
   brushpile: { hazard: "none", handy: "none", tall: false, job: "store", shape: "box", outside: true, plural: "piles of branches" },
   skins:     { hazard: "none", handy: "none", tall: false, job: "store", shape: "box", outside: true, plural: "water skins" },
-  stakes:    { hazard: "none", handy: "none", tall: false, job: "store", flat: true, walk: true, shape: "box", outside: true, plural: "bundles of stakes" },
+  stakes:    { hazard: "none", handy: "none", tall: false, job: "store", flat: true, walk: true, shape: "box", outside: true, plural: "bundles of cut poles" },
   torches:   { hazard: "none", handy: "none", tall: false, job: "store", flat: true, walk: true, shape: "box", outside: true, plural: "torches" },
   barkslab:  { hazard: "none", handy: "none", tall: false, job: "none", flat: true, walk: true, shape: "box", outside: true, plural: "slabs of bark" }
 };
