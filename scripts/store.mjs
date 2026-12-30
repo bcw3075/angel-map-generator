@@ -306,7 +306,7 @@ export const draftWords = s => (DRAFT_STATES.includes(s?.state) ? `${s.state}${s
 export async function selfAnswer(scene, ask, hit = null) {
   const what = hit ? "stored" : "practice";
   const result = hit ? { path: hit.path, model: hit.model, cost: 0, seconds: 0, ...(hit.look ? { look: { ...hit.look, cost: 0 } } : {}), reused: { cost: hit.cost ?? 0, at: hit.at }, ...(hit.draft ? { costFrom: "draft", draft: { round: hit.round ?? null, ...(hit.votes ? { votes: hit.votes } : {}), ...(hit.unvoted ? { unvoted: hit.unvoted } : {}) } } : {}) }
-    : { path: String(ask.src).split("?")[0], model: "practice (the photograph itself)", cost: 0, seconds: 0 };
+    : { path: String(ask.sharp ?? ask.src).split("?")[0], model: "practice (the photograph itself)", cost: 0, seconds: 0 };
   let paint;
   try { paint = await import("./paint.mjs"); return await paint.answer(scene.id, ask.seq, result); }
   catch (e) {

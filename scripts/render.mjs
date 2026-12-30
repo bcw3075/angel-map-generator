@@ -1919,7 +1919,9 @@ export function buildScene(place, floor, doc = globalThis.document) {
 
 /** Photographs one floor, padded to the image model's ratio; resolves to `{ blob, pad }`: a JPEG of pad.cols x pad.rows squares at `ppsq`
     pixels a square, and where the map sits inside it (`padTo`). */
-export async function photograph(place, floor, { ppsq = 64, quality = 0.92, doc = globalThis.document } = {}) {
+/** `soft` (0.21.1): also the padded picture out of focus by that share of a square, for a painter that would only copy a picture as finished as a
+    camp's drawings (camp.md). */
+export async function photograph(place, floor, { ppsq = 64, quality = 0.92, soft = 0, doc = globalThis.document } = {}) {
   const { scene, pad } = buildScene(place, floor, doc), F = SQ_FT;
   const width = Math.round(pad.cols * ppsq), height = Math.round(pad.rows * ppsq), canvas = doc.createElement("canvas");
   canvas.width = width; canvas.height = height;
@@ -1943,7 +1945,10 @@ export async function photograph(place, floor, { ppsq = 64, quality = 0.92, doc 
       crop.getContext("2d").drawImage(canvas, Math.round(pad.ox * ppsq), Math.round(pad.oy * ppsq), mw, mh, 0, 0, mw, mh);
       map = await toBlob(crop);
     }
-    return { blob, pad, map };
+    if (!soft) return { blob, pad, map };
+    const s = doc.createElement("canvas"), g = s.getContext("2d"), px = soft * ppsq; s.width = width; s.height = height;
+    g.drawImage(canvas, 0, 0); g.filter = `blur(${px}px)`; g.drawImage(canvas, 0, 0);   /* the sharp one under it, or its edges fade to nothing */
+    return { blob, pad, map, soft: await toBlob(s) };
   } finally {
     renderer.dispose(); renderer.forceContextLoss?.();
     scene.traverse(o => { o.geometry?.dispose?.(); for (const m of [o.material].flat()) if (m) { m.map?.dispose?.(); m.dispose?.(); } });

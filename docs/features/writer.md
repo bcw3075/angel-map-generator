@@ -62,6 +62,7 @@ On a site's upper floor `requestPaint` takes the ground floor's finished paintin
 - 0.11.1: **a half-made scene is found**: the scene carries the flag `building: { by }` from its creation until its last picture is on. When a page loads, `askUnfinished` asks that GM about each scene their page left half made: delete it, or keep it (which takes the mark off). Nothing is deleted without the yes; closed unanswered, the question comes back at the next load. The pictures already uploaded stay.
 - 0.11.1: **a painting that can't be asked** no longer hides the scene: `buildPlace` shows it and answers `paint: "failed"` with the reason in `paintError`; the dialog tells the GM both.
 - **0.21.1**: `trapRegions` writes one region for each of a camp's traps, seen by GMs only, and the steep region beside the slow one. `seasonNow` (the world's date as a season) is exported for a place with no spot.
+- 0.21.1: open ground's floor keeps `paintPhoto`, the photograph out of focus (`SOFT`, 5 pixels of 64), made with or without Paint ticked; `requestPaint` sends it with the sharp one beside it as `ask.sharp`. A building's picture is never softened.
 
 ## Checks
 - (bc-1) {unit} The writer's own refusal over every kind, size and means, lived in and left, seeds walked: none is refused.

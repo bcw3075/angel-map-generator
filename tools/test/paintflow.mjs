@@ -285,5 +285,16 @@ await t("pf-28 a practice build's words are true: no \"the the\", no price for a
   const d = await world(HOUSE, { dirty: true }); await d.build({ practice: true }); assert.ok(d.said(/fix those spots \(practice, no cost\)/).length, d.notes.join(" / ")); assert.deepEqual(d.said(/fix those spots \(about/), []);
 });
 
+await t("pf-90 a camp's painter is sent the picture out of focus, the map and a free practice show the sharp one, and its end claims no count", async () => {
+  const { doneWords } = await mod("progress.mjs", 1), CAMP = { kind: "camp", size: "small", means: "humble", condition: "kept", fire: "cold", back: "bank", watch: "watched", woods: true, seed: 1 };
+  for (const practice of [false, true]) {
+    const w = await world(CAMP), soft = w.put(`${W}/S-ground-model-soft.jpg`, "soft"), sharp = w.st().floors.ground.photo; await w.scene.update({ [`${K}place.floors.ground.paintPhoto`]: soft });
+    await w.build({ practice }); assert.equal(w.asks.length, 1, w.words()); assert.equal(w.asks[0].src.split("?")[0], soft); assert.equal(w.asks[0].sharp, sharp);
+    const p = w.F("paint"); assert.equal(p.state, "done"); assert.equal(p.check?.open, true, JSON.stringify(p.check)); assert.match(doneWords({ ...p.check, practice: undefined }), practice ? /./ : /give it a look yourself/); assert.ok(!/matches the model/.test(doneWords(p.check))); assert.match(doneWords({ ...p.check, draft: { round: 3 } }), /give it a look yourself/); assert.ok(!/doubtful/.test(doneWords({ ...p.check, draft: { round: 3 } })));
+    assert.equal(w.handed.length, practice ? 0 : 1); if (practice) assert.equal(p.path.split("?")[0], sharp, "practice lays the sharp picture");
+  }
+  const h = await (await world(HOUSE)).build(); assert.ok(h.asks.every(a => a.sharp === undefined));
+});
+
 log(fails.length ? `paint flow tests: ${n} passed, ${fails.length} failed` : `paint flow tests: all ${n} passed`);
 process.exit(fails.length ? 1 : 0);

@@ -43,6 +43,7 @@ await t("cp-13 a camp built from the window's own button: its scene, its slope, 
   const m = r.scene.getFlag(ID, "model")?.model ?? r.scene.getFlag(ID, "build")?.model, traps = part(r.scene, "trap"), steep = part(r.scene, "steep"), slow = part(r.scene, "furniture"); assert.ok(traps.length >= 6); assert.ok(traps.every(x => x.visibility === 1 && x.behaviors.length === 0 && /^Trap: /.test(x.name))); assert.equal(steep.length, 1); assert.equal(slow.length, 1);
   const cells = rs => rs.flatMap(x => x.shapes.flatMap(q => Array.from({ length: q.width / 100 * (q.height / 100) }, (_, i) => `${q.x / 100 + i % (q.width / 100)},${q.y / 100 + Math.floor(i / (q.width / 100))}`))), S = new Set(cells(steep)); assert.ok(!cells(slow).some(k => S.has(k)), "no square costs twice");
   assert.ok(r.scene.walls.size > 20 && r.scene.lights.size === 0, "cold: nothing lit"); assert.equal(r.scene.navigation, false); assert.ok(!m || m.open === "camp");
+  const e = Object.values(flag(r.scene, "place").floors)[0]; assert.match(e.paintPhoto, /model-soft/); assert.notEqual(e.paintPhoto, e.photo); const house = await press({}); assert.ok(Object.values(flag(house.scene, "place").floors).every(q => !/soft/.test(q.paintPhoto ?? "")), "a building's picture stays sharp");
   const lit = await press({ kind: "camp", size: "small", means: "comfortable", fire: "lit", back: "none", watch: "none", woods: false, stand: "none", seed: 1 }); assert.equal(lit.scene.lights.size, 1); assert.equal(part(lit.scene, "trap").length, 0); assert.ok(!/ERROR/.test(lit.said), lit.said);
 });
 

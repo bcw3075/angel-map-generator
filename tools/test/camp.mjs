@@ -3,12 +3,12 @@
 import assert from "node:assert/strict";
 import { placeFromBrief, briefProblems, normalBrief, footprintOf, BUILDINGS } from "../../scripts/brief.mjs";
 import { paintPrompt, problems } from "../../scripts/place.mjs";
-import { OPEN, CAMPS, campRead } from "../../scripts/camp.mjs";
+import { OPEN, CAMPS, campRead, freeLine, closedSquares } from "../../scripts/camp.mjs";
 import { CAMP_DRAWN, campDrawn, bankAt } from "../../scripts/campdraw.mjs";
 import { landProblems } from "../../scripts/yard.mjs";
 import { KINDS } from "../../scripts/catalog.mjs";
 import { paintCount, framesOf } from "../../scripts/frame.mjs";
-import { fightOf, furnitureWalls, slowRegion, steepRegion } from "../../scripts/fight.mjs";
+import { fightOf, slowSquares, furnitureWalls, slowRegion, steepRegion } from "../../scripts/fight.mjs";
 import { fightRead, fightWords } from "../../scripts/fightread.mjs";
 import { bareSquares } from "../../scripts/check.mjs";
 import { describeSystem, readAnswer } from "../../scripts/describe.mjs";
@@ -41,7 +41,17 @@ test("cp-4: a watched camp in a wood: a lookout before it on each side, the barr
   for (const p of ALL) { if (p.brief.watch !== "watched") { assert.equal(p.traps, undefined); continue; }
     if (!p.brief.woods) { assert.equal(of(p, "thornline").length, 0); continue; } const posts = of(p, "tree").filter(q => q.lookout), T = of(p, "thornline"); assert.ok(posts.length >= 2, `${p.id}: ${posts.length} lookouts`); assert.ok(T.length >= 4, p.id);
     for (const l of p.camp.lanes.slice(0, 4)) assert.ok(l.length === 7, "each lane is walked in bends"); const S = [...of(p, "leanto"), ...of(p, "tent")];
-    for (const q of of(p, "thicket")) for (const t of p.traps.filter(t => t.kind === "snag")) assert.ok(!hit({ x: t.x + 0.3, y: t.y + 0.3, w: t.w - 0.6, h: 0.4 }, q), `${p.id}: brambles over the lane's snag`); assert.ok(S.length >= 2); }
+    const shut = closedSquares(p.floors[0], p); for (const t of p.traps.filter(t => t.kind === "snag")) for (let y = t.y; y < t.y + t.h; y++) assert.ok(!shut.has(`${t.x},${y}`), `${p.id}: brambles over the lane's snag`); assert.ok(S.length >= 2); }
+});
+/* Rhea, 2026-12-29, of the first painted camp: "There are two clear ways in to either side", "the two side passates should be heavly traped aswell" */
+test("cp-17: a watched camp with a bank and brambles has no line of squares past its traps: the gap and both lanes are shut from thorns to thorns, a lane by a rattle, a snag and something worse", () => {
+  let n = 0; for (const p of ALL) { if (!p.traps || !p.brief.woods) continue; const L = s => p.traps.filter(t => t.label.includes(`${s}ern lane`)); for (const [s, worst] of [["west", "stakes"], ["east", "deadfall"]]) { assert.deepEqual(L(s).map(t => t.kind), ["rattle", "snag", worst], `${p.id} ${s}`); const [a, b, c] = L(s).map(t => t.x), d = s === "west" ? 1 : -1; assert.ok(b === a + d && c === b + d, `${p.id} ${s}: ${a} ${b} ${c}`); }
+    const shut = closedSquares(p.floors[0], p); assert.ok(p.traps.filter(t => /lane$/.test(t.label)).every(t => { for (let y = t.y; y < t.y + t.h; y++) if (!shut.has(`${t.x},${y}`)) return true; return false; }), `${p.id}: a lane's trap in the thorns`);
+    if (p.brief.back !== "bank") continue; n++; assert.equal(freeLine(p), null, p.id); assert.ok(freeLine({ ...p, traps: p.traps.filter(t => !/lane/.test(t.label)) }), `${p.id}: its lanes are open to walk`); assert.ok(freeLine({ ...p, traps: p.traps.filter(t => /lane|bank|lip/.test(t.label)) }), `${p.id}: and its gap`); }
+  assert.ok(n >= 20, `${n} camps`);
+});
+test("cp-18: a barrier of cut thorns is slow going on every square it crosses, slanted or not", () => {
+  for (const p of ALL) for (const q of of(p, "thornline")) { const sq = slowSquares(q, p); for (let i = 1; i < sq.length; i++) assert.ok(Math.abs(sq[i][0] - sq[i - 1][0]) + Math.abs(sq[i][1] - sq[i - 1][1]) <= 2, `${p.id} ${q.id}`); assert.ok(sq.length >= 2 || q.x < 0 || q.x + q.w > p.cols, `${p.id} ${q.id}: ${sq.length}`); }
 });
 test("cp-5: the traps are the GM's: on the map, near the ways in, and never told to the painter or drawn", () => {
   for (const p of ALL) if (p.traps) { assert.ok(p.traps.length >= 3, p.id); for (const t of p.traps) { assert.ok(t.x >= 0 && t.y >= 0 && t.x + t.w <= p.cols && t.y + t.h <= p.rows, `${p.id} ${t.id}`); assert.ok(t.label && t.does); } const words = paintPrompt(p); assert.ok(!/\btrap|trip-line|deadfall|snare|rattle|\bpit\b/i.test(words), words.match(/.{30}(trap|trip-line|deadfall|snare|rattle|\bpit\b).{30}/i)?.[0]); assert.ok(!/\btrap|trip-line|deadfall/i.test(JSON.stringify(p.floors)), "nor in the pieces"); }
@@ -52,7 +62,7 @@ test("cp-6: every thing of a camp has its drawing, its kind and what it does in 
   assert.deepEqual([...seen].sort(), Object.keys(CAMP_DRAWN).sort(), "and no drawing is left unused");
 });
 test("cp-7: the painter's words fit the bridge, name every heap and shelter with its place, and speak of a slope only when there is one", () => {
-  for (const p of ALL) { const w = paintPrompt(p); assert.ok(w.length < 7500, `${p.id}: ${w.length}`); assert.ok(!/undefined|NaN|\[object/.test(w), w); assert.equal(/steep bank of loose/.test(w), p.brief.back === "bank"); assert.equal(/No fire burns/.test(w), p.brief.fire === "cold"); assert.ok(!/\b(two|three|four|five|six|seven|eight|nine|ten|\d+) an? /.test(w), w.match(/\b(two|three|four|five|six|seven|eight|nine|ten|\d+) an? .{20}/)?.[0]); }
+  for (const p of ALL) { const w = paintPrompt(p); assert.ok(w.length < 7500, `${p.id}: ${w.length}`); assert.ok(!/undefined|NaN|\[object/.test(w), w); assert.equal(/steep bank of loose/.test(w), p.brief.back === "bank"); assert.match(w, /^The picture is a soft, blurred plan of a /); assert.match(w, /The plan decides where things are/); assert.ok(!/the render/.test(w)); { const T = p.floors[0].pieces.filter(q => q.kind === "tree"); assert.equal(/The broadleaved ones are bare/.test(w), T.some(q => q.bare && !q.dead)); assert.equal(/ dead: grey/.test(w), T.some(q => q.dead)); assert.equal(/Crowns are deep/.test(w), T.some(q => !q.bare && !q.dead)); if (!p.brief.woods) assert.ok(!/the wood's floor/i.test(w)); } assert.equal(/real heavy canvas/.test(w), !/real branches, bark/.test(w)); if (p.brief.back !== "bank") assert.ok(!/ The bank is/.test(w)); assert.equal(/No fire burns/.test(w), p.brief.fire === "cold"); assert.ok(!/\b(two|three|four|five|six|seven|eight|nine|ten|\d+) an? /.test(w), w.match(/\b(two|three|four|five|six|seven|eight|nine|ten|\d+) an? .{20}/)?.[0]); }
 });
 test("cp-8: painted whole, once: no frames, no second painting asked for by a wood's leaves", () => { for (const p of ALL.slice(0, 30)) { assert.deepEqual(framesOf(p, p.floors[0]), []); assert.deepEqual(paintCount(p), { checked: 0, plain: 1, flights: 0, least: 1, most: 1 }); assert.deepEqual(bareSquares(p), []); } });
 test("cp-9: the bank costs three a square, up it or down it, and only the bank", () => {

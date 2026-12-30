@@ -51,6 +51,9 @@ const lowestFirst = place => [...place.floors].sort((a, b) => (a.elev ?? 0) - (b
 /** The season by the game clock (0.21.1: a camp is laid out by it, its trees bare or in leaf, so it is asked before the layout), or null. */
 export function seasonNow(y = 0) { try { const c = calendarNow(); return seasonOf({ yearFrac: c.yearFrac, warmth: warmthOf(c.yearFrac), y }); } catch (e) { console.warn(`${ID} | season`, e); return null; } }
 
+/** 0.21.1: how far out of focus the painter gets open ground, as a share of a square: 5 pixels of 64, tried on a real camp (camp.md). */
+const SOFT = 5 / 64;
+
 /** Builds a place as a new scene: one Foundry level for each floor (0.4.0: a cellar, the ground floor, upper floors), its walls and lights on
     that level only, and a Change Level region on every flight of stairs. `paint`: ask the bridge to paint the floors afterwards, one after
     another, the ground floor first. Returns what was made. */
@@ -63,7 +66,7 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
   const rev = Date.now().toString(36), many = place.floors.length > 1, floors = lowestFirst(place);
   /* the photographs first: if the browser can't draw one, nothing is made */
   const t0 = performance.now(), shots = {};
-  for (const f of floors) shots[f.id] = await photograph(place, f, { ppsq: 64 });
+  for (const f of floors) shots[f.id] = await photograph(place, f, { ppsq: 64, soft: place.open ? SOFT : 0 });
   /* 0.4.1: with painting on, a floor with stairs is also photographed without them for the painter (place.mjs `forPainter`); the map shows the
      photograph with its stairs until the painting comes */
   const bare = {};
@@ -145,6 +148,8 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
     totals.regions = many ? regions.length : 0; totals.furniture = { walls: furnWalls, slowSquares: slowRegions.reduce((m, r) => m + r.shapes.reduce((k, q) => k + q.width * q.height / (PX * PX), 0), 0) };
     const forPaint = {};
     for (const f of floors) if (bare[f.id]) forPaint[`flags.${ID}.${FLAG}.floors.${f.id}.paintPhoto`] = await upload(bare[f.id].blob, `${scene.id}-${f.id}-model-nostairs-${rev}.jpg`);
+    /* 0.21.1: open ground's painter is sent the picture out of focus; made with or without Paint ticked, so a camp painted later has it too */
+    for (const f of floors) if (shots[f.id].soft) forPaint[`flags.${ID}.${FLAG}.floors.${f.id}.paintPhoto`] = await upload(shots[f.id].soft, `${scene.id}-${f.id}-model-soft-${rev}.jpg`);
     /* the first frame's R, photo and pad stay where 0.7.1 kept them; `list` holds every frame (one on a lone building) */
     const sent = new Map();   /* (a roof's one photograph, uploaded once: the same bytes whichever level sends it) */
     for (const [id, fr] of Object.entries(frames)) {
@@ -346,7 +351,7 @@ export async function requestPaint(scene, floorId, { size = "1K", round = 1, fir
   const pad = fr ? fr.pad : st.floors[floorId].pad ?? padTo(model);
   /* fix = { src, spots }: the repaint edits the first painting at those spots instead of painting the photograph again */
   const words = askWords(model, floorId, { R: fr?.R ?? null, pad, stairsFree: !!st?.floors?.[floorId]?.paintPhoto, fix, bare });
-  const ask = { floor: floorId, seq, state: "waiting", src: fix?.src ?? photo, prompt: words.prompt, aspect: pad.aspect, size, at,
+  const ask = { floor: floorId, seq, state: "waiting", src: fix?.src ?? photo, ...(model.open && !fix && st?.floors?.[floorId]?.photo ? { sharp: st.floors[floorId].photo } : {}), prompt: words.prompt, aspect: pad.aspect, size, at,
     launch: game.world.lastPlayed ?? null, by: game.user.id, round, ...(fr ? { part: "frame", fi } : {}), ...(queue ? { queue } : {}), ...(first ? { first } : {}), ...(bare.length ? { bare } : {}), ...(fix ? { fix: fix.spots.map(s => s.words), fixAsk: fix } : {}),   /* 0.9.0 (MG-4): the whole edit, so a retry after the hourly limit asks the same */
     ...(words.look ? { look: words.look, lookSrc: photo } : {}) };   /* the look compares with the photograph, also when a repaint edits the first painting (bridge 0.8.1) */
   /* 0.9.0 (slice C): the rectangles in the sent picture's own pixels (the first painting as it came back, padded like the photograph), from

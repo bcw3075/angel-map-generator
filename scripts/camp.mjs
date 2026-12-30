@@ -5,7 +5,7 @@
    drawn nor said to a painter. Pure: no Foundry globals, no import of the builder. */
 import { landFits, landSpot, groundOfLand, seasonOfLand } from "./yard.mjs";
 import { bankAt, rng, hashOf } from "./campdraw.mjs";
-import { fightSummary, fightOf } from "./fight.mjs";
+import { fightSummary, fightOf, slowRects } from "./fight.mjs";
 
 const r3 = v => Math.round(v * 1000) / 1000, meets = (a, b, by = 0) => a.x < b.x + b.w + by && b.x < a.x + a.w + by && a.y < b.y + b.h + by && b.y < a.y + a.h + by;
 
@@ -103,9 +103,9 @@ export function campPlace(brief, land = null, season0 = null) {
   if (!left) {
     if (rough) near((x, y) => at("loot", "lootheap", "lootheap", "a careless heap of carried-off goods: coils of rope, a spade, an axe, a hammer, straps and clay oil jars", x, y, big ? 2.5 : 2.1, big ? 1.9 : 1.6, 1.6, { color: "#7a6242" }), hx, hy, 6);
     near((x, y) => at("sacks", "sack", "sacks", "three part-full grain sacks", x, y, 1.4, 1.3, 1.8, { count: 3, color: "#b49b6c" }), hx + side * 1.9, hy + 0.4, 6.5);
-    near((x, y) => at("skins", "skins", "skins", "four full leather water skins lying in a huddle", x, y, 1.5, 0.9, 1, { color: "#6d4a30" }), cx - side * rx * 0.55, cy + ry * 0.55, 6.5);
+    near((x, y) => at("skins", "skins", "skins", "four full leather water skins with stoppers and straps, lying in a huddle", x, y, 1.5, 0.9, 1, { color: "#6d4a30" }), cx - side * rx * 0.55, cy + ry * 0.55, 6.5);
     near((x, y) => at("firewood", "brushpile", "brushpile", "a pile of gathered dead branches", x, y, 1.5, 1.1, 1.6), cx + flip * 2.9, cy + ry * 0.62, 6.5);
-    if (big) near((x, y) => at("torches", "torches", "torches", "three unlit torches lying together", x, y, 1.3, 0.75, 0.4), hx - side * 1.9, hy - 0.4, 6);
+    if (big) near((x, y) => at("torches", "torches", "torches", "three unlit torches with charred rag heads, lying together", x, y, 1.3, 0.75, 0.4), hx - side * 1.9, hy - 0.4, 6);
     if (rough && brief.watch === "watched") { near((x, y) => at("stakes", "stakes", "stakes", "a tied bundle of fresh-cut poles", x, y, 1.6, 0.75, 0.8), cx - side * 2.6, cy + ry * 0.8, 6.5); near((x, y) => at("bark", "barkslab", "barkslab", "a slab of dark bark with a rough map scratched pale into it", x, y, 0.75, 0.55, 0.3), hx - side * 0.4, hy + 1.4, 6.5); }
     if (!rough) near((x, y) => at("stores", "packs", "packs", "a stack of bundled travelling stores", x, y, 2, 1, 1.8), hx, hy, 6);
     if (!rough) near((x, y) => at("packs", "packs", "packs", "travellers' packs set down together", x, y, 1.6, 0.8, 1.6), cx - side * rx * 0.5, cy - ry * 0.4, 6.5);
@@ -114,7 +114,7 @@ export function campPlace(brief, land = null, season0 = null) {
   /* the flanks: brambles in a thick band on both sides, one narrow lane through each */
   const season = place.yard.season ?? null, leaf = { winter: 0.14, snow: 0.05, spring: 0.1, summer: 1, autumn: 0.5 }[season] ?? 0.7, lanes = [];
   if (guarded) taken.splice(taken.indexOf(band), 1); if (brief.woods) for (const s of [-1, 1]) { const edge = cx + s * (rx + (big ? 4.4 : 3)), lane = laneAt(s), y0 = bank ? bank.foot[Math.max(0, Math.min(cols, Math.round(edge)))] + 0.4 : cy - ry - 0.5, y1 = front + (big ? 1.6 : 0.6); let k = 0;
-    lanes.push({ x: s < 0 ? 0 : Math.floor(edge - 1.5), y: Math.floor(lane), w: Math.ceil(cols / 2 - rx - 1.5), h: 1, side: s < 0 ? "west" : "east" }); taken.push({ x: Math.min(edge - 2.4, edge + 2.4) - 4, y: lane - 0.8, w: 12, h: 1.6, lane: true });
+    lanes.push({ x: s < 0 ? 0 : Math.floor(edge - 1.5), y: Math.floor(lane), w: Math.ceil(cols / 2 - rx - 1.5), h: 1, edge: r3(edge), side: s < 0 ? "west" : "east" }); taken.push({ x: Math.min(edge - 2.4, edge + 2.4) - 4, y: lane - 0.8, w: 12, h: 1.6, lane: true });
     /* built out from the lane, up to the bank and down past the barrier, so the lane is the only way through */
     for (const dir of [-1, 1]) for (let y = lane + 0.1 + dir * 0.55; dir < 0 ? y > y0 : y < y1;) { const h = between(1.8, 2.4); y += dir * h / 2; const wander = Math.sin(y * 0.55 + brief.seed + s) * 0.75; for (const out of [0, 2.1, 4.2]) { if (out > 3 && R() < 0.5) continue; const w = between(2.1, 3.5), x = edge + s * (out + wander + between(-0.45, 0.45)), v = between(-0.35, 0.35), b = { x: x - w / 2, y: y - h / 2, w, h }; if (P.some(q => (q.kind === "leanto" || q.kind === "tent") && meets(q, b, 0.7))) continue; lay({ id: `bramble-${s < 0 ? "w" : "e"}${++k}`, kind: "thicket", draw: "thicket", label: "a dense mound of thorny brambles", plural: "dense mounds of thorny brambles", x: x - w / 2, y: y - h / 2 + (Math.abs(y - lane) > 2 ? v : 0), w, h, z: 4, leaf, color: "#5f5a36" }, -0.3); } y += dir * h * 0.3; } }
   for (const t of taken) if (t.lane) { t.y += 0.3; t.h = 1; }
@@ -149,7 +149,14 @@ export function campPlace(brief, land = null, season0 = null) {
 
   /* the loose slope: slow going, twice over */
   if (bank) { const steep = []; for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { const d = bankAt(bank, x + 0.5, y + 0.5); if (d > 0 && d < 1) steep.push([x, y]); } g.steep = steep; }
-  if (brief.watch === "watched") place.traps = trapsOf({ brief, cx, cy, rx, ry, front, rows, cols, wayAt, lanes, bank, flip, taken: P });
+  if (brief.watch === "watched") { const lay2 = pick => (place.traps = trapsOf({ brief, cx, cy, rx, ry, front, rows, cols, wayAt, lanes, bank, flip, floor: g }, pick));
+    /* the barrier's two ends may not lie on one row: the narrowest line that does shut the gap */
+    const shutGap = () => { for (let k = 0; k < 6; k++) { lay2(k); const line = freeLine(place); if (!line?.some(q => { const [x, y] = q.split(",").map(Number); return Math.abs(y - front) < 1.5 && Math.abs(x + 0.5 - wayAt(y + 0.5)) < 4.5; })) { /* and no longer than it must be */ const t = place.traps[0]; for (const left of [true, false]) while (!line && t.w > 2) { const was = { ...t }; if (left) t.x++; t.w--; if (freeLine(place)) { Object.assign(t, was); break; } } return; } } lay2(0); }; if (bank && brief.woods) shutGap(); else lay2(0);
+    /* a bank behind and brambles on both flanks: nobody walks in past every trap. A hole left between two mounds, or between the last one and the bank or the barrier, gets a mound of its own */
+    if (bank && brief.woods) for (let k = 1; k <= 8; k++) { const line = freeLine(place); if (!line) break; const shut = closedSquares(g, place), open = (x, y) => x >= 0 && y >= 0 && x < cols && y < rows && !shut.has(`${x},${y}`) && !g.steep.some(q => q[0] === x && q[1] === y), run = (x, y, dx, dy) => { let n = 1; for (const d of [-1, 1]) for (let i = 1; open(x + d * i * dx, y + d * i * dy); i++) n++; return n; };
+      const spots = line.map(q => q.split(",").map(Number)).filter(([x, y]) => (y > front - 2.2 || Math.hypot((x + 0.5 - cx) / (rx + 0.8), (y + 0.5 - cy) / (ry + 0.8)) > 1) && !lanes.some(l => Math.abs(y - l.y) <= 1 && (l.side === "west") === (x < cx)) && Math.abs(x + 0.5 - wayAt(y + 0.5)) > 1.6 && !P.some(q => ["leanto", "tent"].includes(q.kind) && meets(q, { x: x - 0.3, y: y - 0.3, w: 1.6, h: 1.6 }, 0.2)))
+        .map(([x, y]) => ({ x, y, n: Math.min(run(x, y, 1, 0), run(x, y, 0, 1)) })).sort((a, b) => a.n - b.n), at = spots[0]; if (!at) break;
+      put({ id: `bramble-f${k}`, kind: "thicket", draw: "thicket", label: "a dense mound of thorny brambles", plural: "dense mounds of thorny brambles", x: Math.max(0, Math.min(cols - 2.2, at.x - 0.6)), y: Math.max(0, Math.min(rows - 2.2, at.y - 0.6)), w: 2.2, h: 2.2, z: 4, leaf, color: "#5f5a36" }); shutGap(); } }
   zonesOf(place, { cx, cy, rx, ry, front, bank, lanes });
   return place;
 }
@@ -160,15 +167,40 @@ function woodOf(land) {
   const n = {}; for (const t of land?.trees ?? []) if (!t.dead && LEAF[t.species]) n[t.species] = (n[t.species] ?? 0) + 1; const own = Object.entries(n).sort((a, b) => b[1] - a[1]); return own.length ? own : MIX;
 }
 
-/** The traps of a watched camp, as squares and words for the GM alone. The way in has the most; the narrow lanes a snag each; a camp with a bank, the newest on top of it. */
-function trapsOf({ brief, cx, cy, rx, front, rows, cols, wayAt, lanes, bank, flip }) {
+/** The squares of a camp that brambles or the barrier close, as "x,y": what is left between them is a way in. */
+export const closedSquares = (floor, { cols, rows }) => new Set(slowRects({ ...floor, pieces: floor.pieces.filter(p => p.kind === "thicket" || p.kind === "thornline") }, { cols, rows }).flatMap(r => Array.from({ length: r.w * r.h }, (_, i) => `${r.x + i % r.w},${r.y + Math.floor(i / r.w)}`)));
+/** A line of squares from the edge of the map to the camp's middle that meets no brambles, no barrier, no slope and no trap, corner to corner allowed, or null: the way a
+    party would find past every trap. */
+export function freeLine(place) {
+  const f = place.floors[0], C = place.camp, { cols, rows } = place, no = closedSquares(f, place), from = new Map(), Q = []; for (const q of f.steep ?? []) no.add(q.join());
+  for (const t of place.traps ?? []) for (let y = t.y; y < t.y + t.h; y++) for (let x = t.x; x < t.x + t.w; x++) no.add(`${x},${y}`);
+  const go = (x, y, by) => { const k = `${x},${y}`; if (x < 0 || y < 0 || x >= cols || y >= rows || no.has(k) || from.has(k)) return; from.set(k, by); Q.push([x, y]); };
+  for (let y = 0; y < rows; y++) { go(0, y, null); go(cols - 1, y, null); } for (let x = 0; x < cols; x++) go(x, rows - 1, null);
+  for (let i = 0; i < Q.length; i++) { const [x, y] = Q[i]; if (Math.hypot(x + 0.5 - C.x, y + 0.5 - C.y) < 2) { const line = []; for (let k = `${x},${y}`; k; k = from.get(k)) line.push(k); return line.reverse(); } for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) go(x + a, y + b, `${x},${y}`); }
+  return null;
+}
+/** The traps of a watched camp, as squares and words for the GM alone. Every way in is closed from thorns to thorns: the gap in the barrier by a trip-line with
+    a pit behind it, each side lane by a rattle, a snag and one worse thing. The lanes are left open on purpose, as bait. A camp with a bank has the newest on top of it. */
+function trapsOf({ brief, cx, cy, rx, front, rows, cols, wayAt, lanes, bank, flip, floor }, pick = 0) {
   const out = [], sq = (x, y, w, h) => ({ x: Math.max(0, Math.floor(x)), y: Math.max(0, Math.min(rows - 1, Math.floor(y))), w, h }), big = brief.size !== "small", trip = Math.min(rows - 3, front + (rows - front) * 0.36);
   const add = (kind, label, does, box) => out.push({ id: `trap-${out.length + 1}`, kind, label, does, ...box });
-  add("tripline", "a trip-line across the way in", "falls prone, and whoever trips it is heard", sq(wayAt(trip) - 2, trip, 4, 1));
-  add("rattle", "a string of bones and scrap", "rattles: the whole camp is warned", sq(cx - flip * (rx * 0.72) - 2, front + 1.7, 4, 1));
-  if (big) add("rattle", "a warning string low in the brush", "shakes a rattle by the shelters: the camp is warned", sq(cx + flip * (rx * 0.98) - 1, front + 1.2, 4, 1));
-  add("stakes", "a covered pit of sharpened stakes", "a fall onto the points", sq(wayAt(front + 0.9) - 0.5 + flip, front + 0.9, 1, 1));
-  for (const l of lanes) add("snag", `a thorn snag across the ${l.side}ern lane`, "catches and holds, and cuts whoever pulls free", { x: l.side === "west" ? Math.max(0, Math.floor(l.x + l.w * 0.62)) : Math.floor(l.x + 1), y: l.y, w: 1, h: 1 });
+  const shut = closedSquares(floor, { cols, rows }), steep = new Set((floor.steep ?? []).map(q => q.join())), open = (x, y) => x >= 0 && y >= 0 && x < cols && y < rows && !shut.has(`${x},${y}`) && !steep.has(`${x},${y}`);
+  /* the open squares in one line through (x, y), from what closes it on one side to what closes it on the other */
+  const span = (x, y, dx, dy) => { if (!open(x, y)) return null; let a = 0, b = 0; while (open(x - (a + 1) * dx, y - (a + 1) * dy)) a++; while (open(x + (b + 1) * dx, y + (b + 1) * dy)) b++; return { x: x - a * dx, y: y - a * dy, w: dx ? a + b + 1 : 1, h: dy ? a + b + 1 : 1 }; };
+  /* the gap: its narrowest line, shut from one end of the barrier to the other, and the pit a step behind it */
+  const gaps = []; if (brief.woods) for (let y = Math.floor(front) + 3; y >= Math.floor(front) - 2; y--) { const g = span(Math.floor(wayAt(y + 0.5)), y, 1, 0); if (g && g.w <= 9) gaps.push(g); } gaps.sort((a, b) => a.w - b.w); const gap = gaps[pick] ?? null;
+  const clear = b => (gap && meets(gap, b) ? { ...b, y: Math.min(rows - 1, gap.y + 2) } : b);   /* a string of its own, not one laid on the trip-line */
+  add("tripline", "a trip-line across the way in", "falls prone, and whoever trips it is heard", gap ?? sq(wayAt(trip) - 2, trip, 4, 1));
+  add("rattle", "a string of bones and scrap", "rattles: the whole camp is warned", clear(sq(cx - flip * (rx * 0.72) - 2, front + 1.7, 4, 1)));
+  if (big) add("rattle", "a warning string low in the brush", "shakes a rattle by the shelters: the camp is warned", clear(sq(cx + flip * (rx * 0.98) - 1, front + 1.2, 4, 1)));
+  add("stakes", "a covered pit of sharpened stakes", "a fall onto the points", gap ? { x: Math.floor(wayAt(gap.y - 0.5)), y: gap.y - 1, w: 1, h: 1 } : sq(wayAt(front + 0.9) - 0.5 + flip, front + 0.9, 1, 1));
+  for (const l of lanes) { const s = l.side === "west" ? -1 : 1, edge = l.edge, at = x => { for (const y of [l.y, l.y - 1, l.y + 1]) { const q = span(x, y, 0, 1); if (q && q.h <= 5) return q; } return null; };
+    /* the snag where the lane is narrowest, so that a string can hang a step before it and the last thing wait a step behind */
+    let best = null; for (let k = -1; k <= 4; k++) { const x = Math.floor(edge + s * k), q = at(x), before = at(x + s), after = at(x - s); if (q && (!best || q.h + (before?.h ?? 6) < best.q.h + (best.before?.h ?? 6))) best = { q, before, after, x }; }
+    const q = best?.q ?? { x: Math.max(0, Math.min(cols - 1, Math.floor(edge))), y: l.y, w: 1, h: 1 }, side = `${l.side}ern lane`, a = best?.after, y0 = a ? Math.max(a.y, q.y) : q.y, y1 = a ? Math.min(a.y + a.h, q.y + q.h) : q.y + q.h, worst = { x: q.x - s, y: y1 > y0 ? y0 : q.y, w: 1, h: y1 > y0 ? y1 - y0 : q.h };
+    add("rattle", `a rattle string across the ${side}`, "rattles: the whole camp is warned", best?.before ?? { ...q, x: q.x + s });
+    add("snag", `a thorn snag across the ${side}`, "catches and holds, and cuts whoever pulls free", q);
+    if (s < 0) add("stakes", `a covered stake pit just past the snag in the ${side}`, "a fall onto the points", worst); else add("deadfall", `a log hung over the snag in the ${side}`, "swings down at whoever stops to pull free", worst); }
   if (bank) { const lip = x => bank.lip[Math.max(0, Math.min(cols, Math.round(x)))]; add("deadfall", "a new-set deadfall log above the bank", "a log swings down out of the branches", sq(cx - flip * 4.6, lip(cx - flip * 4.6) - 1.9, 2, 1)); add("loose", "a stretch of the lip dug loose", "the edge gives way: a slide to the bottom, and the noise of it", sq(cx + flip * 3.2, lip(cx + flip * 3.2) - 0.7, 3, 1)); }
   return out;
 }
@@ -200,16 +232,17 @@ export function campPrompt(place, floor, { pad }) {
   const g = floor, at = p => `${Math.round(100 * (pad.ox + p.x + p.w / 2) / pad.cols)}% across, ${Math.round(100 * (pad.oy + p.y + p.h / 2) / pad.rows)}% down`, by = new Map(), left = place.lived === false, rough = place.brief.means === "humble", C = place.camp, woods = place.brief.woods, season = SEASONS[place.yard.season] ?? null;
   for (const p of g.pieces) { if (["tree", "thicket", "shrub"].includes(p.kind)) continue; const k = p.plural ?? p.label; if (!by.has(k)) by.set(k, []); by.get(k).push(p); }
   const things = [...by].map(([k, l]) => (l.length === 1 ? `${l[0].label} (${at(l[0])})` : `${count(l.length)} ${k} (${l.map(at).join("; ")})`)).map(s => s.replace(" on the cold ash", " on the cold ash in that ring"));
-  const posts = g.pieces.filter(p => p.lookout), trees = g.pieces.filter(p => p.kind === "tree"), bare = trees.filter(p => p.bare).length, ever = trees.filter(p => p.evergreen && !p.dead).length;
+  const posts = g.pieces.filter(p => p.lookout), trees = g.pieces.filter(p => p.kind === "tree"), bare = trees.filter(p => p.bare && !p.dead).length, dead = trees.filter(p => p.dead).length, ever = trees.filter(p => p.evergreen && !p.dead).length, leafy = trees.length - bare - dead - ever, some = (n, one, many) => ` ${count(n)[0].toUpperCase()}${count(n).slice(1)} ${n > 1 ? many : one}`;
   return [
-    `Repaint this top-down render of a ${place.kind}${woods ? " hidden in a wild wood" : " in open country"} as a finished, realistic painted fantasy battle map, seen straight from above with no perspective and no tilt.`,
-    "Keep the exact layout: every tree trunk, shelter, bed, stone, log and thicket, and the edges of every kind of ground, stay exactly where the render shows them, at the same size and shape.",
+    `The picture is a soft, blurred plan of a ${place.kind}${woods ? " hidden in a wild wood" : " in open country"}. Paint the real place it stands for: a finished, richly painted, realistic fantasy battle map by a master painter, seen straight from above with no perspective and no tilt.`,
+    /* 0.21.1: sent sharp, and told to repaint a render, Google handed a camp's drawing back almost as it was; out of focus, it paints (camp.md) */
+    `The plan decides where things are, never how they look. Every tree trunk, shelter, bed, stone, log and thicket, and the edges of every kind of ground, stay exactly where the plan shows them, at the same size. The plan is out of focus on purpose: paint every surface sharp, fresh and full of fine natural detail. The ground is real and uneven, layer on layer, light and dark in soft broad patches.${C.bank ? " The bank is real crumbling earth with depth, gullies and shadow." : ""}${bare || dead ? " Bare trees are real wood with rough bark, thick limbs tapering into fine twigs, and soft shadows on the ground." : ""}${leafy || ever ? " Crowns are deep, layered foliage, dark at the rim and lit in the middle." : ""}${g.pieces.some(p => p.kind === "thicket") ? " Brambles are a deep, dark, tangled mass." : ""} ${rough ? "The lean-tos' roofs are real branches, bark and dead bracken, heavy, with deep shadow under them." : "The tents are real heavy canvas, creased and sagging, with shadow under them."}`,
     `The place: ${rough ? "a mean, hurried hiding place, thrown together in a few days" : "a travellers' camp"}${left ? ", empty for weeks and falling in" : ""}. In its middle the ground is trodden to bare, scuffed brown earth, its edges ragged and fading into ${woods ? "the leaf litter" : "the grass"}${C.way ? `; a faint trodden way leads out of it to the bottom edge` : ""}.`,
-    ...(C.bank ? [`Across the whole top of the picture runs a steep bank of loose bare earth, exactly where the render shows it: the wood's floor goes on along its top, ends at a ragged, crumbling lip with torn roots hanging out of it, and below the lip the loose brown dirt slides steeply down toward the camp, streaked with rills, with clods and stones rolled to its foot. It must read at a glance as a slope that drops toward the bottom of the picture: dark just under the lip, paler where the dirt has spread out at the foot.${C.climb ? ` One scrambled way goes up it, toe-holes kicked in the dirt and a knotted rope hanging down the slope, ${Math.round(100 * (pad.ox + C.climb.x) / pad.cols)}% across.` : ""}`] : []),
+    ...(C.bank ? [`Across the whole top of the picture runs a steep bank of loose bare earth, exactly where the plan shows it: ${woods ? "the wood's floor" : "the grass"} goes on along its top, ends at a ragged, crumbling lip with torn roots hanging out of it, and below the lip the loose brown dirt slides steeply down toward the camp, streaked with rills, with clods and stones rolled to its foot. It must read at a glance as a slope that drops toward the bottom of the picture: dark just under the lip, paler where the dirt has spread out at the foot.${C.climb ? ` One scrambled way goes up it, toe-holes kicked in the dirt and a knotted rope hanging down the slope, ${Math.round(100 * (pad.ox + C.climb.x) / pad.cols)}% across.` : ""}`] : []),
     `The ground everywhere else: ${place.yard.groundWords ?? (woods ? "a woodland floor: deep leaf litter and moss, with twigs and a little thin grass" : "rough meadow grass")}.${season ? ` ${season}` : ""}`,
-    ...(trees.length ? [`Trees, seen from straight above: ${count(trees.length)}, each trunk where the render shows it.${bare ? ` The broadleaved ones are bare: from above each is a round trunk with grey-brown branches spreading out from it like spokes, forking finer and finer, with the ground plainly visible between the branches and their thin shadows on it.` : ""}${ever ? ` ${count(ever)[0].toUpperCase()}${count(ever).slice(1)} ${ever > 1 ? "are" : "is"} evergreen: a dense dark green crown of needled boughs.` : ""}${posts.length ? ` ${count(posts.length)[0].toUpperCase()}${count(posts.length).slice(1)} ${posts.length > 1 ? "are lookouts' trees" : "is a lookout's tree"} (${posts.map(at).join("; ")}): a small rough platform of lashed poles built round the trunk${posts[0].bare ? "" : " in a gap cut through its crown"}, a knotted rope hanging from it to the ground.` : ""}`] : []),
+    ...(trees.length ? [`Trees, seen from straight above: ${count(trees.length)}, each trunk where the plan shows it.${bare ? ` The broadleaved ones are bare: from above each is a round trunk with grey-brown branches spreading out from it like spokes, forking finer and finer, with the ground plainly visible between the branches and their thin shadows on it.` : ""}${leafy ? " The broadleaved ones in leaf are round, full crowns that hide their trunks." : ""}${dead ? `${some(dead, "is", "are")} dead: grey, with a few bare broken limbs.` : ""}${ever ? `${some(ever, "is", "are")} evergreen: a dense dark green crown of needled boughs.` : ""}${posts.length ? ` ${count(posts.length)[0].toUpperCase()}${count(posts.length).slice(1)} ${posts.length > 1 ? "are lookouts' trees" : "is a lookout's tree"} (${posts.map(at).join("; ")}): a small rough platform of lashed poles built round the trunk${posts[0].bare ? ", with the living tree's thick limbs rising past it and spreading wide over and around it" : " in a gap cut through its crown"}, a knotted rope hanging from it to the ground.` : ""}`] : []),
     ...(g.pieces.some(p => p.kind === "thicket") ? [`At the left and right sides stand thick masses of living, thorny brambles, tangled arching canes, dense and hard to push through${["spring", "winter", "snow"].includes(place.yard.season) ? ", grey-brown and nearly leafless" : ""}, with one narrow trodden gap through each. Low twiggy bushes stand here and there.`] : []),
-    `The things of the camp, each once, where the render shows it: ${things.join("; ")}.`,
+    `The things of the camp, each once, where the plan shows it: ${things.join("; ")}.`,
     ...(rough ? [`Each lean-to is a low, crooked, sloping roof of dead brown boughs, sticks and slabs of bark thrown over a few poles, open and dark on the side toward the fire ring; no green leaves on it, no cloth, no neat thatch, no planks${g.pieces.some(p => p.kind === "leanto" && p.hide) ? "; an old brown hide is thrown over one or two" : ""}. Each bed is only a heap of dry brown leaves pressed into a hollow, half under the roof's edge.`] : ["Each tent is a plain canvas ridge tent: two sloping sides meeting at a ridge line, one side lighter than the other, guy ropes and pegs."]),
     ...(place.brief.fire === "cold" || left ? ["No fire burns and there is no smoke, no flame and no glow anywhere: the fire ring is cold grey ash."] : ["The one fire is small, with no wide pool of light painted round it."]),
     `There are no people, creatures or animals, no buildings, no walls, ${g.pieces.some(p => p.kind === "thornline") ? "no fence but the thorn barrier" : "no fences"}, no roads, no water. Bare ground stays bare: add nothing large. Small signs of use are welcome on the trodden ground: scuffs, a gnawed bone, scraps of rind, trampled leaves.`,
@@ -235,7 +268,7 @@ export function campRead(place) {
 export function campFightWords(place) {
   const L = campRead(place).ground, mid = L.rooms.find(r => r.id === "middle"), out = [`The middle of the camp has ${mid.clear} clear squares; every side of it is open ground.`];
   if (place.camp.bank) out.push(`Behind it a bank of loose earth rises about ${place.camp.bank.feet} feet: every square of the slope costs three.`);
-  if (place.floors[0].pieces.some(p => p.kind === "thicket")) out.push("The brambles on both sides are slow going and give cover; one lane a square wide runs through each.");
+  if (place.floors[0].pieces.some(p => p.kind === "thicket")) out.push(`The brambles on both sides are slow going and give cover; one narrow lane runs through each${place.traps ? ", left open on purpose: it is trapped from thorns to thorns" : ""}.`);
   if (place.traps) out.push(`${count(place.traps.length)[0].toUpperCase()}${count(place.traps.length).slice(1)} traps, marked on the scene for the GM alone: ${place.traps.map(t => t.label).join("; ")}.`);
   return out;
 }

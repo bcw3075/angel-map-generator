@@ -78,6 +78,7 @@ The five kinds' pieces: a bar, bunks, the millstones and hopper, a race, a font,
 - `fightWords(place)` is the same as sentences, a list of `{ id, name, lines }`, ground first, then up, then down; what holds for most rooms is said once at the top. `fightLine(read)` is the Build notice's one line.
 - API: `api.fight` has `read` and `words` (each takes a scene id) and `basis`; null for a scene this module didn't build. Labels are plain text: a module that shows them as HTML escapes them.
 - **0.21.1**: a camp's things have parts too (`ROLES`): a lean-to, brambles, the thorn barrier, a fallen trunk and a heap are slow ground, a tent hides and doesn't stop a shaft. `steepRegion` writes `floor.steep` at three a square; a steep square is never in the slow region as well. The read of a camp is `campRead` (camp.md).
+- 0.21.1: `slowSquares` follows a thorn barrier's slant (`turn`), square by square along its middle line; by its box alone it had holes on the grid (cp-18).
 
 ## Checks
 - (bc-8) {unit} Every piece laid is a kind the catalogue holds, with a drawing of its own, and every standing one has its part in a fight.

@@ -84,6 +84,7 @@ On a site's upper floor `joinFrame` keeps only the building (or roof) and half a
 - 0.11.1 (reviews): **nothing more is paid for while what was painted can't be kept**: an ask that would cost money first sees to it that every painting this page paid for is in the store (`storeKept`, two more tries); if not, it ends with `noStore`, the GM is told once (`notKept`) and the build stops as after a failed painting. The words about where a painting can be had again (`storeWords`) say what is true.
 - 0.11.1 (reviews): **this GM's second page**: opened, it takes the build over; closed again, the first page takes it back within a minute (`watch`, asking the other page through the browser's own channel, `pageOpen`). `leave` reads the flag as it stands, so a repaint that ended leaves its first painting on the map. A scene painted before 0.11.1 (no `page` on its ask) is not counted a second time, and one that had stopped at the hourly limit, or was left for a day, asks for nothing.
 - **0.21.1**: a camp's painting is laid with words of its own, that nothing has counted its leaves and it wants a look, not that it matches the model (camp.md).
+- 0.21.1: a stand-in for a camp lays the sharp picture (`ask.sharp`), and its check carries `open`, so nothing says it was counted.
 
 ## Checks
 - (pf-1) {unit} (tools/test/paintflow.mjs) The page closed after any one write of a build (house, three-floor house, farm, small fort): the next page takes it to the end and no picture is paid for twice.

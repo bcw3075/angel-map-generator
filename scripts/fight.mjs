@@ -98,6 +98,8 @@ export function ring(s) {
 /** The squares a slowing piece makes difficult terrain: [x, y] in whole squares. */
 export function slowSquares(p, { cols = Infinity, rows = Infinity } = {}) {
   const f = fightOf(p); if (f.role !== "slow") return [];
+  /* 0.21.1: a barrier of cut thorns runs slantwise, so it closes every square its middle line crosses: by its box alone it had holes on the grid that the picture hasn't */
+  if (p.kind === "thornline") { const L = p.size?.[0] ?? p.w, t = p.turn ?? 0, set = new Map(); for (let k = 0; k <= L * 20; k++) { const q = k / 20 - L / 2, x = Math.floor(p.x + p.w / 2 + Math.cos(t) * q), y = Math.floor(p.y + p.h / 2 + Math.sin(t) * q); if (x >= 0 && y >= 0 && x < cols && y < rows) set.set(`${x},${y}`, [x, y]); } return [...set.values()]; }
   const s = f.shape, out = [], cover = [];
   for (let x = Math.floor(s.x); x < Math.ceil(s.x + s.w); x++) for (let y = Math.floor(s.y); y < Math.ceil(s.y + s.h); y++) {
     if (x < 0 || y < 0 || x >= cols || y >= rows) continue;
