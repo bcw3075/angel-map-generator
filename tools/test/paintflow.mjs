@@ -86,7 +86,7 @@ async function world(brief, { dirty = false, policy = ok, uploadFails = () => fa
   w.page = await w.open();
   /* as writer.mjs `buildPlace` starts the painting */
   w.start = (o = {}) => w.page.run(async () => { const order = ["ground", ...up.map(f => f.id).filter(i => i !== "ground")], m = { practice: false, way: "contain", ...o };
-    if (order.length > 1) await w.scene.update({ [`${K}queue`]: { floors: order.slice(1), stairs: (p.stairs ?? []).filter(s => !s.spiral).map(s => s.id), size: "1K", by: "gm", rev, ...w.page.store.modeFields(m) } });
+    if (order.length > 1) await w.scene.update({ [`${K}queue`]: { floors: order.slice(1), stairs: (p.stairs ?? []).filter(s => !s.spiral && !s.fallen).map(s => s.id), size: "1K", by: "gm", rev, ...w.page.store.modeFields(m) } });
     await w.page.writer.requestPaint(w.scene, "ground", { size: "1K", queue: order.length > 1 ? rev : null, ...m }); });
   /* until nothing has moved for a while (longer than the pause before a second try) */
   w.idle = async (ms = 170, max = 60e3) => { const t0 = Date.now(); w.last = Date.now(); while (Date.now() - w.last < ms && Date.now() - t0 < max) await sleep(20); };
@@ -102,8 +102,8 @@ function whole(w, tag = "") {
   assert.notEqual(p?.state, "waiting", what); assert.equal(w.F("queue"), undefined, what);
   for (const f of w.up) { const e = st.floors[f.id]; assert.ok(e.painted && e.check, `${f.id} painted and checked; ${what}`); assert.notEqual(w.bg(f.id), e.mapPhoto, `${f.id} shows its painting; ${what}`);
     const N = framesOf(w.place, f).length; if (N) assert.equal(new Set(w.asks.filter(a => a.floor === f.id && a.part === "frame").map(a => a.fi)).size, N, `${f.id}: every building; ${what}`); }
-  for (const s of (w.place.stairs ?? []).filter(q => !q.spiral)) assert.ok(w.asks.some(a => a.stairs === s.id), `${s.id} asked; ${what}`);
-  if ((w.place.stairs ?? []).some(q => !q.spiral)) assert.ok(p.placed?.length, `the last flight laid; ${what}`);
+  for (const s of (w.place.stairs ?? []).filter(q => !q.spiral && !q.fallen)) assert.ok(w.asks.some(a => a.stairs === s.id), `${s.id} asked; ${what}`);
+  if ((w.place.stairs ?? []).some(q => !q.spiral && !q.fallen)) assert.ok(p.placed?.length, `the last flight laid; ${what}`);
 }
 const paidTwice = w => w.handed.map(h => h.src + "|" + h.prompt.length).filter((x, i, a) => a.indexOf(x) !== i);
 const walls = p => { const S = { EDGE_SENSE_TYPES: { NONE: 0, NORMAL: 20, LIMITED: 10 }, WALL_MOVEMENT_TYPES: { NONE: 0, NORMAL: 20 }, WALL_DOOR_TYPES: { DOOR: 1 }, WALL_DOOR_STATES: { CLOSED: 0, OPEN: 1, LOCKED: 2 } };

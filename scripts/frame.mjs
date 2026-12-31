@@ -10,7 +10,7 @@
 import { YARD } from "./brief.mjs";
 import { kindOf } from "./catalog.mjs";
 import { SEASON_WORDS } from "./yard.mjs";
-import { agedRoofs, raceBelow } from "./place.mjs";
+import { agedRoofs, raceBelow, hasCloseUp } from "./place.mjs";
 import { SITE_MARGIN } from "./site.mjs";
 import { STONY_WALLS } from "./surroundings.mjs";
 import { sheetOfPlace, roofStacks, roofShape, roofWords, coveringOf, COVERING, COVER_OLD } from "./roofsheet.mjs";
@@ -615,7 +615,7 @@ export function paintCount(place) {
     checked += n - roofs; plain += roofs + ground;
   }
   if (place.open) return { checked: 0, plain: 1, flights: 0, least: 1, most: 1 };   /* (never looked at piece by piece, so never painted twice) */
-  const st = (place.stairs ?? []).filter(s => !s.spiral).length; least += st; most += 3 * st;   /* (castles part 2: a spiral stair is painted in its floor, no sheet) */
+  const st = (place.stairs ?? []).filter(hasCloseUp).length; least += st; most += 3 * st;   /* (castles part 2: a spiral stair is painted in its floor, no sheet) */
   /* castles part 3, run 2: a castle's roofs count nothing; its roof sheet one plain ask (it may well come from the store: the estimate counts it) */
   const sheets = place.floors.some(f => sheetRoofs(place, f).length) ? 1 : 0; least += sheets; most += sheets; plain += sheets;
   return { checked, plain, flights: st, least, most, ...(sheets ? { sheets } : {}) };

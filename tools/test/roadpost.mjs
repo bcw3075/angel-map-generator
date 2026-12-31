@@ -2,8 +2,9 @@
    Run from the repo's root: node tools/test/roadpost.mjs. No packages. */
 import assert from "node:assert/strict";
 import { placeFromBrief, briefProblems, normalBrief, footprintOf, BUILDINGS } from "../../scripts/brief.mjs";
-import { paintPrompt, problems, foundryWalls } from "../../scripts/place.mjs";
+import { paintPrompt, problems, foundryWalls, forPainter, hasCloseUp } from "../../scripts/place.mjs";
 import { POSTS, POST_STATES, POST, EVENTS, historyProblems, waysIn, roundTrip, postNotes } from "../../scripts/roadpost.mjs";
+import { countPrompt } from "../../scripts/check.mjs";
 import { campDrawn } from "../../scripts/campdraw.mjs";
 import { KINDS } from "../../scripts/catalog.mjs";
 import { ROLES, fightOf } from "../../scripts/fight.mjs";
@@ -55,8 +56,11 @@ test("rp-8: the painter's words fit the bridge, say each floor as it is, and say
   for (const p of ALL) for (const f of p.floors) { const w = paintPrompt(p, f); assert.ok(w.length < 7500, `${p.name} ${f.id}: ${w.length}`); assert.ok(!/undefined|NaN|\[object/.test(w), w.match(/.{40}(undefined|NaN|\[object).{20}/)?.[0]); assert.ok(!/goblin|treasure|strongbox was|carters|the road's court/i.test(w), p.name); }
   assert.match(paintPrompt(RUINED[0], RUINED[0].floors[0]), /rubble|slates/); assert.ok(!/rubble|broken/.test(paintPrompt(ALL[0], ALL[0].floors[1])), "a kept cellar has no ruin in it");
 });
-test("rp-9: painted whole, one picture a floor and its flights, no frames", () => {
-  for (const p of ALL.slice(0, 3).concat(RUINED.slice(0, 3))) { for (const f of p.floors) assert.deepEqual(framesOf(p, f), []); const c = paintCount(p); assert.deepEqual([c.checked, c.plain, c.flights], [2, 0, p.ruin ? 2 : 1]); }
+test("rp-9: painted whole, one picture a floor and its stairs, no frames; a rubble slope is painted in its floor and never asked for as a staircase", () => {
+  for (const p of ALL.slice(0, 3).concat(RUINED.slice(0, 3))) { for (const f of p.floors) assert.deepEqual(framesOf(p, f), []); const c = paintCount(p); assert.deepEqual([c.checked, c.plain, c.flights], [2, 0, 1]); }
+  /* (live, 2026-12-31: the rubble slope was sent for a stairs' close-up and came back as wooden stairs) */
+  for (const p of RUINED) { assert.deepEqual(p.stairs.filter(hasCloseUp).map(s => s.id), ["cellar-stair"], p.name);
+    for (const [i, id] of [[0, "kitchen-hole"], [1, "kitchen-slope"]]) { const f = p.floors.find(f => f.pieces.some(q => q.id === id)), v = forPainter(f); assert.ok(v.pieces.some(q => q.id === id), `${p.name}: ${id} is painted in its floor`); assert.equal(v.later.length, 1, `${p.name} ${f.id}`); assert.match(paintPrompt(p, v), i ? /slope of chimney rubble/ : /hole broken through/); if (i) assert.match(countPrompt(p, f), /screeslope \(/, "the check on a painting knows the slope"); } }
 });
 test("rp-10: its fight read has room for a fight in the hall, names the rubble slope for what it is, and is whole sentences", () => {
   for (const p of [...ALL.filter(p => p.brief.seed <= 2)]) { const r = fightRead(p), hall = r.ground.rooms.find(q => q.id === "hall"); assert.ok(hall.clear >= 28, `${p.name}: ${hall.clear}`); const said = fightWords(p).flatMap(f => f.lines).join("\n"); assert.ok(!/undefined|NaN/.test(said + fightLine(r)), p.name); if (p.ruin) { assert.match(said, /rubble slope/); const kit = fightWords(p).flatMap(f => f.lines).find(l => /kitchen/i.test(l) && /hold/i.test(l)); if (kit) assert.ok(!/head of the stair/.test(kit), kit); } }

@@ -536,10 +536,16 @@ const mainFloor = floor => { const n = {}; for (const r of floor.rooms) if (!r.s
 /* 0.8.2 (Fable review 10, findings 3, 4 and 6): with its flights taken out the painter saw bare floor there and filled it (a barrel on the
    smithy's stair foot, a pan stand on the house's); `later` keeps where each flight goes, so the prompt keeps it and its ends clear */
 /* castles part 2 (slice A): a spiral stair has no close-up; it stays in its floor's own painting as a named piece */
+/* 0.21.2: so does a way down that is no staircase, a floor broken through and its rubble slope (a ruin's `fallen` flight): live, its close-up
+   sheet asked for "a wooden staircase" and laid one over the rubble */
+export const hasCloseUp = flight => !flight.spiral && !flight.fallen;
+/** A piece of such a fall: the broken floor above, the slope below. */
+export const isFall = p => p.kind === "cavein" || p.kind === "screeslope";
+const paintedLater = p => p.stair && !p.spiral && !isFall(p);
 const pitHatch = p => p.kind === "trapdoor" && p.entry && !p.fallen;
 export const forPainter = floor => floor.pieces.some(pitHatch) ? forPainter({ ...floor, pieces: floor.pieces.filter(p => !pitHatch(p)) })   /* 0.10.0: the pit's hatch is high overhead in its vault: nothing of it is on this floor to paint */
-  : floor.pieces.some(p => p.stair && !p.spiral) ? { ...floor, pieces: floor.pieces.filter(p => !p.stair || p.spiral),
-  later: floor.pieces.filter(p => p.stair && !p.spiral).map(({ x, y, w, h, face }) => ({ x, y, w, h, face })) } : floor;
+  : floor.pieces.some(paintedLater) ? { ...floor, pieces: floor.pieces.filter(p => !paintedLater(p)),
+  later: floor.pieces.filter(paintedLater).map(({ x, y, w, h, face }) => ({ x, y, w, h, face })) } : floor;
 /** What the floor's painting keeps bare round a flight: its own squares, and the one square at the end a token steps on or off on this
     floor (the stairs' foot below, the stairwell's head above: the piece's `face`), only where that square is in the flight's own room
     and the model has nothing on it. 0.8.4 (V82-1): a square at both ends whatever was there ordered one spot bare and furnished at

@@ -8,7 +8,7 @@ import { voteOf } from "./vote.mjs";
 import { ID, FLAG } from "./ids.mjs";
 import { placeFromBrief } from "./brief.mjs";
 import { framesOf, framed, frameAt } from "./frame.mjs";
-import { padTo, forPainter, segments } from "./place.mjs";
+import { padTo, forPainter, hasCloseUp, segments } from "./place.mjs";
 import { askWords, buildPlace, requestPaint, upload } from "./writer.mjs";
 import { lightSide } from "./render.mjs";
 import { stairsWords, requestStairs, sheetOf, sheetSpill, placeholder, SPILL } from "./stairs.mjs";
@@ -251,7 +251,7 @@ function paintingOver(s) {
 /** Whether a painted case's scene has every floor painted and every flight laid. */
 function paintedWhole(s) {
   const st = s.getFlag(ID, FLAG);
-  return !!st?.model && Object.values(st.floors ?? {}).every(f => f.painted) && (st.model.stairs ?? []).filter(f => !f.spiral).every(f => st.floors?.[f.lower]?.stairs && st.floors?.[f.upper]?.stairs);
+  return !!st?.model && Object.values(st.floors ?? {}).every(f => f.painted) && (st.model.stairs ?? []).filter(hasCloseUp).every(f => st.floors?.[f.lower]?.stairs && st.floors?.[f.upper]?.stairs);
 }
 /** The current scene of a brief (its model the brief's place now, and for a painted one painted whole), or null. */
 function currentOf(brief, painted) {

@@ -3,7 +3,7 @@
    Runs on a GM's page that can upload files (not the bridge's own page). */
 import { countPrompt } from "./check.mjs";
 import { ID, FOLDER_NAME, PX, FLAG } from "./ids.mjs";
-import { problems, foundryWalls, foundryLights, paintPrompt, fixPrompt, padTo, forPainter } from "./place.mjs";
+import { problems, foundryWalls, foundryLights, paintPrompt, fixPrompt, padTo, forPainter, hasCloseUp } from "./place.mjs";
 import { photograph, lightSide } from "./render.mjs";
 import { syncClock, calendarNow } from "./lighting.mjs";
 import { seasonOf } from "./yard.mjs";
@@ -189,7 +189,7 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
     /* 0.11.1: the queue is written in one with the first ask, so a page closed here leaves no queue without an ask to move it. (Bug check 8) An ask
        that can't be made is told in the answer (`paint` "failed", `paintError`), not thrown: thrown, the GM heard of no scene, wasn't taken to
        it, and built a second one */
-    const also = order.length > 1 ? { [`flags.${ID}.queue`]: { floors: order.slice(1), stairs: (place.stairs ?? []).filter(s => !s.spiral).map(s => s.id), size,   /* (castles part 2: a spiral stair has no close-up) */ by: game.user.id, rev, ...modeFields(mode) } } : null;
+    const also = order.length > 1 ? { [`flags.${ID}.queue`]: { floors: order.slice(1), stairs: (place.stairs ?? []).filter(hasCloseUp).map(s => s.id), size,   /* (castles part 2: a spiral stair has no close-up) */ by: game.user.id, rev, ...modeFields(mode) } } : null;
     try { await requestPaint(scene, ground.id, { size, queue: order.length > 1 ? rev : null, ...mode, link: { also } }); }
     catch (e) {
       console.warn(`${ID} | the painting couldn't be asked`, e); made.paintError = e.message;

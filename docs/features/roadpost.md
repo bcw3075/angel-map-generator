@@ -24,7 +24,7 @@ An old road post: a walled changing station on a road, with several buildings ro
 - The map is 32 by 30 squares and the walled yard 24 by 20 of them. `POST` holds the sizes.
 - `ruinPost(place, level)`: `STAYS` is what outlasts the years, with its new words; `fell` turns wall into a gap or a low stub. The carted state goes on from the ruin and robs what a cart could reach.
 - `waysIn` lists the runs of open squares in the yard's wall; `roundTrip` walks from the road to both ways down and between them below.
-- A piece may name its drawing (`draw`), and those live in campdraw.mjs beside a camp's. The rubble slope keeps the stair's own box; its longer foot (`spill`) is only drawn.
+- A piece may name its drawing (`draw`), and those live in campdraw.mjs beside a camp's. The rubble slope keeps the stair's own box; its longer foot (`spill`) is only drawn. Its flight says `fallen`, so it gets no stairs' close-up (place.mjs `hasCloseUp`, `isFall`).
 - `postNotes` is the GM's page: the events, ways in, ways down, what is underfoot and what there is to find.
 
 ## Checks
@@ -36,7 +36,7 @@ An old road post: a walled changing station on a road, with several buildings ro
 - (rp-6) {unit} Every thing has its kind, its part in a fight and its drawing.
 - (rp-7) {unit} Even numbers turn the plan round, sides and stairs with it.
 - (rp-8) {unit} The painter's words fit the bridge and tell nothing of the history.
-- (rp-9) {unit} Painted whole: a picture a floor and its flights, no frames.
+- (rp-9) {unit} Painted whole: a picture a floor and its stairs, no frames; the rubble slope is painted in its floor, known to the check on a painting, and never asked for as a staircase.
 - (rp-10) {unit} The fight read has room in the hall and names the rubble slope.
 - (rp-11) {unit} The GM's notes tell every event in order, and what they promise is on the map.
 - (rp-12) {unit} "Describe it" knows it and leaves out a state it can't read.
@@ -52,6 +52,7 @@ An old road post: a walled changing station on a road, with several buildings ro
 - Without leaves and soil under it, a tree in a flagged hall throws a grey ring that reads as a well.
 - A flight counts for a "way round" only if its foot can be walked to: rubble laid by eye shut the store's door twice.
 - The plan was turned round and its history was not: "east of the keeper's room" was wrong on every even number until a reviewer read both.
+- Every flight that isn't a spiral was sent for a stairs' close-up: live, wooden steps lay over the rubble slope on both floors. The local pictures never showed it, since only a build that paints (or practises) makes close-ups.
 
 ## Open items
 - The history and what caused each break sit in the scene's flags with the rest of the model, so a player who digs in the browser's console could read them; the notes themselves are closed.
