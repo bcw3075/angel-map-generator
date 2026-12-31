@@ -92,6 +92,7 @@ The **five kinds of 0.8.0**: `BUILDINGS` gives each its rooms by size (`front`/`
 - `hallLayout` for a keep castle: the range runs the ward's whole width, the kitchen takes at most five of the spare squares and the great hall the rest; a pantry over nine wide parts into a pantry and a buttery, the buttery by the hall.
 - A small fort's keep holds its strong room (`lockup`) two squares wide between its two stores.
 - **0.21.1**: `kindDef`, `normalBrief`, `placeFromBrief`, `footprintOf` and `briefProblems` hand a camp to camp.mjs before any rule for rooms is met; `BUILDINGS` holds no camp, so what walks every building is as it was. `placeFromBrief` takes a `season` for a place with no spot (camp.md).
+- **0.21.2**: `kindDef`, `normalBrief`, `placeFromBrief`, `footprintOf` and `briefProblems` hand an old road post to roadpost.mjs, as they do a camp to camp.mjs; `BUILDINGS` doesn't hold it.
 
 ## Checks
 - (bc-17) {unit} Nothing alive, polished, scrubbed, locked or left lying of worth in a place left for years; in a kept one the hounds and the locks stay.

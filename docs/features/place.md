@@ -102,6 +102,7 @@ A **parapet** (a tower's roof, floors.md) is 3.5 ft in `WALL_H`, so `foundryWall
 - Strong parts (strong.md): `ringSaid(floor)` is the floor as its words speak of it, without the ring's bare squares, each opening through the ring said once where it meets its room; `ringWords` says the wall's thickness in feet, that it is solid stone right through, and where its flues show. The `short` inventory's `solid` option is gone: a wall top is no floor and says only its label.
 - `problems`: a `post` takes no square of the room to fight or of a piece's clear floor; a chimney may stand in a ring; a `splay` gap counts as a window (a low piece may stand before it); a lock-up's walls may be bare.
 - **0.21.1**: `placeProblems` and `paintPrompt` hand a place in the open to camp.mjs.
+- **0.21.2**: in a ruin a thing of the outdoors may lie in a room when it grew there or an event put it there (`grown`, `cause`). `paintPrompt` hands an old road post to `postPrompt`.
 
 ## Checks
 - (bc-13) {unit} Every floor's words fit what the bridge takes, and none leaves a list empty.

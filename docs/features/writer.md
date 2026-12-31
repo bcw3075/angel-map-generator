@@ -63,6 +63,7 @@ On a site's upper floor `requestPaint` takes the ground floor's finished paintin
 - 0.11.1: **a painting that can't be asked** no longer hides the scene: `buildPlace` shows it and answers `paint: "failed"` with the reason in `paintError`; the dialog tells the GM both.
 - **0.21.1**: `trapRegions` writes one region for each of a camp's traps, seen by GMs only, and the steep region beside the slow one. `seasonNow` (the world's date as a season) is exported for a place with no spot.
 - 0.21.1: open ground's floor keeps `paintPhoto`, the photograph out of focus (`SOFT`, 5 pixels of 64), made with or without Paint ticked; `requestPaint` sends it with the sharp one beside it as `ask.sharp`. A building's picture is never softened.
+- **0.21.2**: `notesFor` writes an old road post's history and its fight read to a journal entry linked as the scene's notes, ownership none for players. It goes with a scene that fails; if it can't be made, the scene stands without it.
 
 ## Checks
 - (bc-1) {unit} The writer's own refusal over every kind, size and means, lived in and left, seeds walked: none is refused.

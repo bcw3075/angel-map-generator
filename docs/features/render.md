@@ -116,6 +116,7 @@ Rock outside a crypt is a bedrock texture with no paths. A ruin's standing walls
 - **Pieces redrawn because the free painter misread them** (each proven by the painter thread, three paintings each): a stack is grey cut stone with a sooty flue in a dressed edge (it was a brown box, painted as a wooden one 11 times in 24; now right 21 of 21); rubble is angular grey stones, big over small; a mill's axle is one round timber with iron hoops; a water trough has a thick pale rim, dark water and ripples. A kneading trough holds flour and dough, never water (looked at, not yet painted).
 - **0.21.1**: a camp's ground is one drawn sheet (`layCampGround`) and each of its things another (`layCampThing`), from campdraw.mjs, with no light of the scene's on them; what a camp doesn't draw itself is modelled as ever (camp.md).
 - 0.21.1: `photograph`'s `soft` (a share of a square) also returns the padded picture out of focus, for a camp's painter (camp.md).
+- **0.21.2**: an old road post's stone is a keep's (`keepStone`). A ruin's stairwell whose words say "no rail left" is drawn without its timber railing.
 
 ## Checks
 - (nm-1) {unit} Every drawing in `named.mjs` draws, holds no stroke that is not a number, puts its canvas back, and no two are the same.
