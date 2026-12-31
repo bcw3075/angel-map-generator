@@ -47,6 +47,17 @@ await t("cp-13 a camp built from the window's own button: its scene, its slope, 
   const lit = await press({ kind: "camp", size: "small", means: "comfortable", fire: "lit", back: "none", watch: "none", woods: false, stand: "none", seed: 1 }); assert.equal(lit.scene.lights.size, 1); assert.equal(part(lit.scene, "trap").length, 0); assert.ok(!/ERROR/.test(lit.said), lit.said);
 });
 
+await t("rp-13 an old road post built from the window's own button: two levels, both ways down, its notes a journal no player can open, no notes for any other place and none left when the build fails", async () => {
+  const POST = { kind: "roadpost", condition: "crumbling", stand: "none", seed: 1 }, r = await press(POST), s = r.scene; assert.equal(r.made, 1, r.said); assert.match(r.said, /Built "Crumbling old road post/); assert.ok(!/ERROR|undefined|NaN/.test(r.said), r.said);
+  assert.equal(s.levels.size, 2); assert.equal(s.lights.size, 0, "nobody keeps a fire in it"); assert.ok(s.walls.size > 100); assert.equal(s.navigation, false); assert.ok(s.regions.contents.filter(x => x.behaviors?.some(b => b.type === "changeLevel")).length >= 2);
+  const j = game.journal.get(s.journal); assert.ok(j, "linked as the scene's notes"); assert.deepEqual(j.ownership, { default: 0 }); assert.ok(j.pages.length >= 3); assert.equal(j.pages[0].name, "What happened here"); assert.ok(j.pages.every(p => p.text.content.length > 40 && !/undefined|NaN/.test(p.text.content)));
+  const n = game.journal.size; await press({}); assert.equal(game.journal.size, n, "a house has no notes");
+  /* the scene's updates: the flags and pictures, then its notes, then the mark taken off: whichever is refused, no scene and no notes are left */
+  for (const nth of [0, 1, 2]) { const bad = await press(POST, ["Scene.update", nth]); assert.equal(bad.made, 0, `refused at update ${nth}`); assert.equal(game.journal.size, n, `notes left at ${nth}`); }
+  const mute = await press(POST, ["JournalEntry.create"]); assert.equal(mute.made, 1, "notes that can't be made don't cost the scene"); assert.equal(mute.scene.journal ?? null, null);
+  const kept = await press({ ...POST, condition: "kept" }); assert.ok(kept.scene.lights.size >= 4); assert.equal(game.journal.get(kept.scene.journal).pages[0].name, "The place");
+});
+
 await t("wr-5 a floor under earth or rock is dark at any hour (a cellar, a castle's cells, a crypt), a vault above ground is not; its lights burn by day while people are up", async () => {
   for (const [b, want] of [[{ kind: "house", size: "medium", cellar: true, upper: 1 }, ["Cellar"]], [{ kind: "castle", settlement: "city" }, ["Cells"]], [{ kind: "castle" }, []], [{ kind: "crypt", condition: "tended" }, ["Crypt"]], [{ kind: "keep" }, []], [{ kind: "house" }, []]]) {
     const s = await built(b), dark = part(s, "underground");

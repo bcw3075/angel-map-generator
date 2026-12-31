@@ -5,6 +5,7 @@ import { placeFromBrief, briefProblems, normalBrief, footprintOf, BUILDINGS } fr
 import { paintPrompt, problems } from "../../scripts/place.mjs";
 import { OPEN, CAMPS, campRead, freeLine, closedSquares } from "../../scripts/camp.mjs";
 import { CAMP_DRAWN, campDrawn, bankAt } from "../../scripts/campdraw.mjs";
+import { POST_STATES } from "../../scripts/roadpost.mjs";
 import { landProblems } from "../../scripts/yard.mjs";
 import { KINDS } from "../../scripts/catalog.mjs";
 import { paintCount, framesOf } from "../../scripts/frame.mjs";
@@ -59,6 +60,8 @@ test("cp-5: the traps are the GM's: on the map, near the ways in, and never told
 });
 test("cp-6: every thing of a camp has its drawing, its kind and what it does in a fight", () => {
   const seen = new Set(); for (const p of ALL) for (const q of p.floors[0].pieces) { seen.add(q.draw); assert.ok(campDrawn(q), `${q.id} has no drawing`); assert.ok(KINDS[q.kind], q.kind); assert.ok([null, "slow", "block"].includes(fightOf(q).role), q.kind); assert.ok(q.label && q.z > 0); }
+  /* 0.21.2: an old road post's drawings live beside the camp's */
+  for (const condition of Object.keys(POST_STATES)) for (const f of placeFromBrief({ kind: "roadpost", condition, seed: 1 }).floors) for (const q of f.pieces) if (q.draw) seen.add(q.draw);
   assert.deepEqual([...seen].sort(), Object.keys(CAMP_DRAWN).sort(), "and no drawing is left unused");
 });
 test("cp-7: the painter's words fit the bridge, name every heap and shelter with its place, and speak of a slope only when there is one", () => {
