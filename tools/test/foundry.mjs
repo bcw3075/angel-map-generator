@@ -54,7 +54,7 @@ await t("rp-13 an old road post built from the window's own button: two levels, 
   const n = game.journal.size; await press({}); assert.equal(game.journal.size, n, "a house has no notes");
   /* the scene's updates: the flags and pictures, then its notes, then the mark taken off: whichever is refused, no scene and no notes are left */
   for (const nth of [0, 1, 2]) { const bad = await press(POST, ["Scene.update", nth]); assert.equal(bad.made, 0, `refused at update ${nth}`); assert.equal(game.journal.size, n, `notes left at ${nth}`); }
-  const mute = await press(POST, ["JournalEntry.create"]); assert.equal(mute.made, 1, "notes that can't be made don't cost the scene"); assert.equal(mute.scene.journal ?? null, null);
+  const mute = await press(POST, ["JournalEntry.create"]); assert.equal(mute.made, 1, "notes that can't be made don't cost the scene"); assert.equal(mute.scene.journal ?? null, null); assert.match(mute.said, /GM notes couldn't be written/); assert.ok(!/notes couldn't/.test(r.said));
   const kept = await press({ ...POST, condition: "kept" }); assert.ok(kept.scene.lights.size >= 4); assert.equal(game.journal.get(kept.scene.journal).pages[0].name, "The place");
 });
 

@@ -170,7 +170,7 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
     totals.clock = clock ? { at: clock.at, dark: clock.dark, lit: clock.lit.length } : null;
     /* 0.21.2: an old road post's own history and its fight read, as the scene's notes: a journal entry no player can open */
     const told = place.post ? await notesFor(place).catch(e => { console.warn(`${ID} | the scene's notes`, e); return null; }) : null;
-    if (told) { notes = told; await scene.update({ journal: told.id }); }
+    if (told) { notes = told; await scene.update({ journal: told.id }); } else if (place.post) totals.notesFailed = true;
     await scene.update({ [`flags.${ID}.building`]: foundry.data.operators.ForcedDeletion.create() });
     made = { ok: true, scene: scene.id, name: scene.name, floors: floors.map(f => f.id), ...totals, photo: photos[ground.id], photos, renderMs: ms };
   } catch (e) { await scene.delete().catch(() => {}); await notes?.delete().catch(() => {}); throw e; }

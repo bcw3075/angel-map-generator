@@ -41,6 +41,8 @@ An old road post: a walled changing station on a road, with several buildings ro
 - (rp-11) {unit} The GM's notes tell every event in order, and what they promise is on the map.
 - (rp-12) {unit} "Describe it" knows it and leaves out a state it can't read.
 - (rp-13) {unit} The real button builds it: two levels, both ways down, notes no player can open, none left when a build fails.
+- (rp-16) {unit} The notes' east and west hold on a plan turned round, and no carved stone hangs on a fallen wall.
+- (rp-17) {unit} On the land's own spot its trees, its own ones too, and the painter's words follow the season; few trees are no wood.
 - (rp-14) {live} {player} Built by the button in PF2 Test as a ruin: as Test Player a token walks in by the gate and by the cleft, is stopped by the tall wall, sees over the low ones, goes down by the slope and up by the steps, and finds no notes in the journal list.
 - (rp-15) {live} The kept and the carted state built there: the kept one's lights and doors work; walls lie on the pictured walls in both.
 
@@ -49,8 +51,10 @@ An old road post: a walled changing station on a road, with several buildings ro
 - Stretching the slope over more squares broke the stair's own rules: its box and its drawing are two things.
 - Without leaves and soil under it, a tree in a flagged hall throws a grey ring that reads as a well.
 - A flight counts for a "way round" only if its foot can be walked to: rubble laid by eye shut the store's door twice.
+- The plan was turned round and its history was not: "east of the keeper's room" was wrong on every even number until a reviewer read both.
 
 ## Open items
+- The history and what caused each break sit in the scene's flags with the rest of the model, so a player who digs in the browser's console could read them; the notes themselves are closed.
 - Nothing painted yet: how a painter reads the rubble slope, the slates and the roots is not known.
 - The drain under the front wall is a way in for a Small creature by the GM's hand only: the wall above it stands.
 - Deleting the scene leaves its notes in the journal list.

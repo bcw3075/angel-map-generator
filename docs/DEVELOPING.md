@@ -57,7 +57,7 @@ The build protocol of `bcw3075/foundry-mod-tools`: `guide start`, guide --diff, 
 | progress | `docs/features/progress.md` | scripts/progress.mjs | 5 |
 | ranges | `docs/features/ranges.md` | scripts/ranges.mjs, scripts/trades.mjs, scripts/greathouses.mjs | 21 |
 | render | `docs/features/render.md` | scripts/render.mjs, scripts/named.mjs, scripts/vendor/three.mjs, tools/review/small.mjs, tools/test/render.mjs, tools/build-three.sh, tools/three-entry.mjs | 21 |
-| roadpost | `docs/features/roadpost.md` | scripts/roadpost.mjs, tools/test/roadpost.mjs | 15 |
+| roadpost | `docs/features/roadpost.md` | scripts/roadpost.mjs, tools/test/roadpost.mjs | 17 |
 | ruin | `docs/features/ruin.md` | scripts/ruin.mjs | 8 |
 | site | `docs/features/site.md` | scripts/site.mjs | 10 |
 | spot | `docs/features/spot.md` | scripts/stand.mjs | 5 |
