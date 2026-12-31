@@ -174,7 +174,15 @@ export const KINDS = {
   skins:     { hazard: "none", handy: "none", tall: false, job: "store", shape: "box", outside: true, plural: "water skins" },
   stakes:    { hazard: "none", handy: "none", tall: false, job: "store", flat: true, walk: true, shape: "box", outside: true, plural: "bundles of cut poles" },
   torches:   { hazard: "none", handy: "none", tall: false, job: "store", flat: true, walk: true, shape: "box", outside: true, plural: "torches" },
-  barkslab:  { hazard: "none", handy: "none", tall: false, job: "none", flat: true, walk: true, shape: "box", outside: true, plural: "slabs of bark" }
+  barkslab:  { hazard: "none", handy: "none", tall: false, job: "none", flat: true, walk: true, shape: "box", outside: true, plural: "slabs of bark" },
+  /* 0.21.2, an old road post and its ruin (roadpost.mjs; the ruin's are drawn by campdraw.mjs) */
+  roadlist:  { hazard: "none", handy: "none", tall: false, job: "none", hung: true, shape: "box", plural: "carved stone slabs" },
+  cavein:    { hazard: "fall", handy: "none", tall: false, job: "none", use: "front", clear: 1, flat: true, walk: true, shape: "box", plural: "holes in the floor" },
+  screeslope:{ hazard: "none", handy: "none", tall: false, job: "none", use: "front", clear: 1, walk: true, shape: "box", plural: "slopes of rubble" },
+  digpit:    { hazard: "fall", handy: "none", tall: false, job: "none", flat: true, walk: true, shape: "box", outside: true, plural: "old dug pits" },
+  spoil:     { hazard: "none", handy: "none", tall: false, job: "none", shape: "box", outside: true, plural: "heaps of dug earth" },
+  hollow:    { hazard: "none", handy: "none", tall: false, job: "none", flat: true, walk: true, shape: "box", outside: true, plural: "boggy hollows" },
+  rootplate: { hazard: "none", handy: "none", tall: true, job: "none", shape: "box", outside: true, plural: "torn-up root plates" }
 };
 
 /** Whether a piece that can hold a fire is drawn burning: never in a place left empty (`dark`), nor one put out (`lit` false) or only laid ready.

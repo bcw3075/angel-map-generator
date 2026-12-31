@@ -40,12 +40,14 @@ export const ROLES = {
   brazier: "slow", urn: "slow", basket: "slow", stepstump: "slow",
   /* 0.21.1: a camp in the open (camp.mjs). A brush lean-to and a tent are crept into: a tent hides whoever is in it and stops no shaft; brambles are
      heavy undergrowth; a fallen trunk and a boulder are clambered over */
-  campfire: "slow", leanto: "slow", tent: "block", lootheap: "slow", thornline: "slow", thicket: "slow", log: "slow", boulder: "slow", brushpile: "slow", packs: "slow", skins: "slow"
+  campfire: "slow", leanto: "slow", tent: "block", lootheap: "slow", thornline: "slow", thicket: "slow", log: "slow", boulder: "slow", brushpile: "slow", packs: "slow", skins: "slow",
+  /* 0.21.2: an old road post's ruin: a heap of dug earth is clambered over, a wet hollow waded, a torn-up root plate gone round */
+  spoil: "slow", hollow: "slow", rootplate: "block"
 };
 /* low pieces whose cover is lesser whatever their size: a loose heap of rubble (design doc, "Any kind of place", Angel's rules calls) */
 const LESSER = new Set(["rubble", "leanto", "thornline", "lootheap", "packs"]);
 /* low pieces that slow but give no cover: a shrub hides, it doesn't shield (Survey Sheet's undergrowth is difficult terrain only) */
-const NO_COVER = new Set(["shrub", "muck", "race", "spillway", "campfire", "brushpile", "skins"]);
+const NO_COVER = new Set(["shrub", "muck", "race", "spillway", "campfire", "brushpile", "skins", "hollow"]);
 /** The thinnest a tall piece may be and still stop movement: deeper than half a square (design doc, "Whole squares for a battle map"). */
 export const THIN = 0.5;
 /** How deep a thin tall piece's ring is drawn at most, from its wall: short of the square's centre. */

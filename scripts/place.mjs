@@ -252,7 +252,7 @@ export function placementProblems(place, floor = place.floors[0], { quality = tr
     const inside = floor.rooms.filter(r => hits(p, r));
     /* an outside piece may touch the wall's thickness (a chimney), no more (0.16.0: a strong part's flue runs in its solid ring, its stack
        stands on that wall's top) */
-    if (k.outside) { if (!p.niche) for (const r of inside) if (!(p.kind === "gateleaf" && r.purpose === "gate") && !(p.kind === "chimney" && (r.ring || p.onWall)) && Math.min(Math.min(p.x + p.w, r.x + r.w) - Math.max(p.x, r.x), Math.min(p.y + p.h, r.y + r.h) - Math.max(p.y, r.y)) > 0.25) bad.push(`${name(p)} reaches into ${r.label}.`); }
+    if (k.outside) { if (!p.niche && !(p.grown && floor.ruin)) for (const r of inside) if (!(p.kind === "gateleaf" && r.purpose === "gate") && !(p.kind === "chimney" && (r.ring || p.onWall)) && Math.min(Math.min(p.x + p.w, r.x + r.w) - Math.max(p.x, r.x), Math.min(p.y + p.h, r.y + r.h) - Math.max(p.y, r.y)) > 0.25) bad.push(`${name(p)} reaches into ${r.label}.`); }
     else if (inside.length > 1 || (inside.length === 1 && (p.x < inside[0].x - EPS || p.y < inside[0].y - EPS || p.x + p.w > inside[0].x + inside[0].w + EPS || p.y + p.h > inside[0].y + inside[0].h + EPS)))
       bad.push(`${name(p)} crosses a wall.`);
   }

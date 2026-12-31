@@ -1404,7 +1404,7 @@ export function buildScene(place, floor, doc = globalThis.document) {
      down); or solid dark earth with no paths (a cellar, "earth") */
   const GW = (pad.cols + 4) * F, GH = (pad.rows + 4) * F, out = floor.outside ?? "yard", drop = out === "below" ? -Math.max(10, floor.elev ?? 10) : 0;
   /* the yard far below is shaded a little darker, and the rooms' floors cast the building's shadow on it, so it reads as further away */
-  const keep = place.keep ? { block: keepStone(place, scene, doc, floor.at), solid: (x, y) => floor.rooms.some(r => r.solid && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) } : null;   /* (keeps alone: solid masonry, the thin yard wall, the yard seen from above) */
+  const keep = place.keep || place.post ? { block: keepStone(place, scene, doc, floor.at), solid: (x, y) => floor.rooms.some(r => r.solid && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) } : null;   /* (keeps alone: solid masonry, the thin yard wall, the yard seen from above) */
   /* 0.16.0: a strong part's solid ring (strong.mjs) is laid in the same masonry, whatever place it stands in */
   const mas = keep ?? (floor.rooms.some(r => r.ring && r.solid) ? { block: keepStone(place, scene, doc, floor.at), solid: (x, y) => floor.rooms.some(r => r.ring && r.solid && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) } : null);
   const ground = new T.Mesh(new T.PlaneGeometry(GW, GH), mat(drop < 0 ? (place.kind === "roof sheet" ? "#b8b8b8" : "#a0a0a0") : "#ffffff", { map: floorTexture(out === "earth" ? "deepEarth" : out === "rock" ? "bedrock" : COLORS[place.yard?.ground] ? place.yard.ground : "grass", 7, doc) }));
