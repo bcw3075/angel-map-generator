@@ -97,7 +97,7 @@ function cellarFloor() {
   f.openings.push(op("gap", 13, 2, 13, 3, "a stone archway", { bld: "under", arch: true }), op("door", 10, 5, 11, 5, "the cool room's door", { bld: "under" }), op("door", 12, 6, 12, 7, "a small iron-bound door", { bld: "under", locked: true }), op("gap", 4, 2, 4, 3, "a low stone opening", { bld: "under", way: true }), op("gap", 5, 2, 5, 3, "a low stone opening", { bld: "under", way: true }));
   P.push(thing("stores-stillage", "casks", "ale casks lying on their sides along a low stone bench", 5.2, 4.02, 4.2, 0.9, 3.5, "#6b4a2b", { face: "n" }), thing("stores-shelf", "shelves", "deep stone shelves of crocks and jars", 6.4, 1.1, 3.4, 0.6, 5, "#7d7a72", { face: "s" }), thing("stores-crates", "crate", "crates of lamp oil and candles", 11.3, 1.15, 1.5, 0.8, 2.5, OAK), thing("stores-sacks", "sack", "sacks of oats for the horses", 11.5, 4, 1.3, 0.85, 2, "#a48a5e"),
     thing("foot-crates", "crate", "crates and lashed bundles left for the next cart", 16.3, 2.9, 1.5, 0.9, 2.5, OAK), thing("foot-barrel", "barrel", "a water barrel", 13.2, 3.1, 0.75, 0.75, 3, "#6b4a2b", { round: true }), thing("foot-rack", "rack", "a rack of spades and picks for mending the road", 17.45, 1.1, 0.45, 1.5, 5, "#5b4129", { face: "w" }),
-    thing("cool-shelf", "shelves", "a stone shelf of cheeses and butter crocks", 9.1, 6.3, 0.55, 2.3, 4, "#7d7a72", { face: "e" }), thing("cool-meat", "pegs", "hams and a side of bacon on hooks", 10.1, 8.75, 1.6, 0.2, 6, "#7a4a3a"), thing("niche-chest", "chest", "an iron strongbox holding the road's takings", 13.25, 6.2, 0.55, 0.6, 2, "#4b4a48"),
+    thing("cool-shelf", "shelves", "a stone shelf of cheeses and butter crocks", 9.1, 6.3, 0.55, 2.3, 4, "#7d7a72", { face: "e" }), thing("cool-meat", "pegs", "hams and a side of bacon on hooks", 10.1, 8.75, 1.6, 0.2, 6, "#7a4a3a", { face: "n" }), thing("niche-chest", "chest", "an iron strongbox holding the road's takings", 13.25, 6.2, 0.55, 0.6, 2, "#4b4a48"),
     thing("kstore-ladder", "ladder", "a stout ladder up to the kitchen hatch", 2.17, 2.05, 0.66, 0.9, 7, "#a9783f", { entry: true, face: "s" }), thing("kstore-bins", "bin", "flour and meal bins", 0.15, 1.15, 1.6, 0.75, 3, "#8a6a44", { face: "s" }), thing("kstore-sacks", "sack", "sacks of beans and onions", 0.15, 4.05, 1.6, 0.8, 2, "#a48a5e"), thing("kstore-barrel", "barrel", "a barrel of salted beef", 3.1, 4.1, 0.75, 0.75, 3, "#6b4a2b", { round: true }));
   return f;
 }
@@ -138,7 +138,7 @@ export function ruinPost(place, level) {
   const [g, c] = place.floors, brief = place.brief, rand = rng(hashOf(`roadpost|${brief.seed}|${level}`)), P = g.pieces, slate = "a heap of fallen slates and grey roof stones", SL = "#6f7276";
   g.sparse = c.sparse = true; g.ruin = level; place.ruin = level; place.lived = false; g.lights = []; c.lights = [];
   /* left: carried off in good order. The leaves of every door that was worth the carting are gone too, or have rotted since */
-  for (const f of place.floors) { f.pieces = f.pieces.filter(p => STAYS[p.id]).map(p => { const q = { ...p, label: STAYS[p.id], ...(/shelf|stillage/.test(p.id) ? { draw: "ledge" } : {}), cause: p.id === "niche-chest" ? "diggers" : p.id === "kitchen-hearth" ? "stack" : /^yard-drain/.test(p.id) ? "water" : p.id === "farrier-forge" ? "roofs" : "left" }; delete q.glow; delete q.surface; return q; });
+  for (const f of place.floors) { f.pieces = f.pieces.filter(p => STAYS[p.id]).map(p => { const q = { ...p, label: STAYS[p.id], ...(/shelf|stillage/.test(p.id) ? { draw: "ledge" } : p.id === "hall-stack" ? { draw: "brokenstack", z: 9 } : {}), cause: p.id === "niche-chest" ? "diggers" : p.id === "kitchen-hearth" ? "stack" : /^yard-drain/.test(p.id) ? "water" : p.id === "farrier-forge" ? "roofs" : "left" }; delete q.glow; delete q.surface; return q; });
     for (const o of f.openings) { if (o.kind === "door") { o.kind = "gap"; o.was = "door"; o.cause = "left"; o.label = o.pair === "yard-gate" ? "the empty gateway, its leaves long gone" : o.locked ? "the recess's broken doorway, its lock hacked out of the stone" : `${o.label.replace(/\bdouble door\b/, "wide doorway").replace(/\bdoor\b/, "doorway")}, its door long gone`; if (o.locked) { o.cause = "diggers"; delete o.locked; } }
       else if (o.kind === "window") { o.label = "an empty window hole, its shutters long gone"; o.cause = "roofs"; } } }
   const G = g.pieces, C = c.pieces;
@@ -165,7 +165,7 @@ export function ruinPost(place, level) {
   G.push(heap("cleft-stones", "water", "frost-split stones from the back wall", 22.3, 0.5, 1.4, 1.1, 1.8), thing("yard-hollow", "hollow", "a sunken, boggy hollow full of rushes over the choked drain", 16.6, 10.2, 2.9, 2.6, 0.1, "#4d5a38", { draw: "hollow", cause: "water" }));
   /* diggers: a pit by the gate and one over the cool room, and the recess below */
   G.push(thing("pit-gate", "digpit", "an old square pit beside the gate, five feet deep, its sides slumped", 9.05, 17.9, 1.9, 1.9, 0.1, "#4a3826", { draw: "digpit", cause: "diggers" }), thing("pit-gate-spoil", "spoil", "a grassed-over heap of dug earth", 7.2, 18, 1.6, 1.6, 2.2, "#6d5a3c", { draw: "spoil", cause: "diggers" }), thing("pit-vault", "digpit", "an old square pit in the yard, five feet deep, dressed stones showing at the bottom", 10.05, 7.05, 1.9, 1.9, 0.1, "#4a3826", { draw: "digpit", cause: "diggers" }), thing("pit-vault-spoil", "spoil", "a grassed-over heap of dug earth", 8.1, 7.1, 1.7, 1.7, 2.2, "#6d5a3c", { draw: "spoil", cause: "diggers" }), heap("gate-pier", "diggers", "the toppled gate pier's great squared stones", 9.7, 20.35, 1.3, 1.1, 2.4), heap("gate-chips", "diggers", "squared stones tumbled down into the grass", 8.6, 20.5, 0.9, 0.8, 1.6));
-  C.push(heap("niche-chips", "diggers", "chips of stone hacked from the wall", 11.05, 7.2, 0.85, 0.75, 1), heap("vault-fall", "water", "stones fallen from the vault, wet with seepage", 16.4, 2.75, 1.5, 1.1, 2), thing("cool-pool", "hollow", "a shallow pool of seeped water on the stone floor", 9.7, 7.3, 1.9, 1.5, 0.1, "#3c4a42", { draw: "pool", cause: "water" }));
+  C.push(heap("niche-chips", "diggers", "chips of stone hacked from the wall", 11.1, 5.1, 0.8, 0.75, 1), heap("vault-fall", "water", "stones fallen from the vault, wet with seepage", 16.4, 2.75, 1.5, 1.1, 2), thing("cool-pool", "hollow", "a shallow pool of seeped water on the stone floor", 9.7, 7.3, 1.9, 1.5, 0.1, "#3c4a42", { draw: "pool", cause: "water" }));
   fell(g, "stub", [9, 20, 11, 20], "diggers", "the fallen gate pier's footing, knee high");
   /* carted: the fallen one, down to the corners */
   if (level === "fallen") for (const w of g.walls) { const h = w.a[1] === w.b[1], L = Math.abs(h ? w.b[0] - w.a[0] : w.b[1] - w.a[1]), x0 = Math.min(w.a[0], w.b[0]), y0 = Math.min(w.a[1], w.b[1]);
@@ -183,7 +183,11 @@ export function ruinPost(place, level) {
   /* and turf and moss creeping over every floor open to the sky, thickest by the walls */
   const mat = []; for (const q of g.rooms) for (let n = 0, i = 0; i < 60 && n < q.w * q.h / 5; i++) { const w = Math.min(q.w - 0.3, 1.1 + rand() * 1.7), h = Math.min(q.h - 0.3, 0.9 + rand() * 1.1), side = Math.floor(rand() * 4), t = { x: r3(side === 0 ? q.x + 0.15 : side === 1 ? q.x + q.w - w - 0.15 : q.x + 0.15 + rand() * (q.w - w - 0.3)), y: r3(side === 2 ? q.y + 0.15 : side === 3 ? q.y + q.h - h - 0.15 : q.y + 0.15 + rand() * (q.h - h - 0.3)), w: r3(w), h: r3(h) };
     if ([...G.filter(p => ["stairwell", "cavein", "hearth", "oven"].includes(p.kind)), ...mat].some(p => meets(t, p, -0.15))) continue; mat.push(t); n++; }
-  G.unshift(...mat.map((t, i) => ({ id: `turf-${i + 1}`, kind: "weeds", label: "grass and moss over the old floor", ...t, z: 0.2, color: "#5d7038", draw: "turf", grown: true, cause: "roofs" })));
+  /* the old yard's packed dirt shows through where the grass is thin, and drifts of leaves lie in the lee of the walls */
+  const drift = (kind, label, n, minW, more, minH, moreH, spot) => { const out = []; for (let i = 0; i < 200 && out.length < n; i++) { const w = minW + rand() * more, h = minH + rand() * moreH, [x, y] = spot(w, h), q = { x: r3(x), y: r3(y), w: r3(w), h: r3(h) }; if (g.rooms.some(r => meets(q, r, 0.1)) || out.some(o => meets(q, o, -0.4)) || G.some(p => ["well", "trough", "digpit", "hollow"].includes(p.kind) && meets(q, p, -0.2))) continue; out.push(q); } return out.map((q, i) => ({ id: `${kind}-${i + 1}`, kind: "weeds", label, ...q, z: 0.1, color: "#6e6a40", draw: kind, grown: true, cause: "left" })); };
+  const inYard = (w, h) => [4.2 + rand() * (15.6 - w), 5.2 + rand() * (14.4 - h)], byWall = (w, h) => { const s = Math.floor(rand() * 3); return s === 0 ? [rand() * (W - w), H + 0.2] : s === 1 ? [4.2 + rand() * (15.6 - w), rand() < 0.5 ? 5.15 : H - h - 0.15] : [rand() < 0.5 ? 4.1 : 19.9 - w, 5.2 + rand() * (14 - h)]; };
+  const worn = [...drift("oldyard", "the old yard's packed earth showing through the grass", 9, 2, 2.6, 1.6, 2, inYard), ...drift("litter", "a drift of dead leaves and rough grass", 9, 1.8, 2.4, 0.9, 0.9, byWall)];
+  G.unshift(...worn, ...mat.map((t, i) => ({ id: `turf-${i + 1}`, kind: "weeds", label: "grass and moss over the old floor", ...t, z: 0.2, color: "#5d7038", draw: "turf", grown: true, cause: "roofs" })));
   return place;
 }
 const squares = p => { const out = []; for (let x = Math.floor(p.x); x < p.x + p.w - 0.02; x++) for (let y = Math.floor(p.y); y < p.y + p.h - 0.02; y++) out.push([x, y]); return out; };
@@ -204,6 +208,8 @@ function plant(place, land) {
   if (land) for (const t of landTrees(land, seasonOfLand(land.season, groundOfLand(land, g).main), clear)) plants.push(t);
   else { for (let i = 0, n = 0; i < 500 && n < 16; i++) { const s = 2.2 + R() * 1.3, q = { x: r3(R() * (cols - s)), y: r3(R() * (rows - s)), w: r3(s), h: r3(s) }; if (!clear(q)) continue; plants.push({ id: `wood-${++n}`, kind: "tree", label: ["an oak", "an ash", "a birch"][n % 3], ...q, z: 24, color: ["#4e6b34", "#5c7a3a", "#6b8440"][n % 3], trunk: r3(0.7 + R() * 1.1) }); }
     for (let i = 0, n = 0; i < 200 && n < 8; i++) { const q = { x: r3(R() * (cols - 1)), y: r3(R() * (rows - 1)), w: 1, h: 1 }; if (clear(q)) plants.push({ id: `bush-${++n}`, kind: "shrub", label: "a wild bramble bush", ...q, z: 3, color: "#4e6b34" }); } }
+  /* years of leaves under each tree of a place nobody sweeps */
+  if (place.ruin) g.pieces.unshift(...plants.filter(p => p.kind === "tree").map((p, i) => ({ id: `leaves-${i + 1}`, kind: "weeds", label: "dead leaves and rough grass under a tree", x: r3(Math.max(0, p.x - 0.5)), y: r3(Math.max(0, p.y - 0.4)), w: r3(Math.min(p.w + 1.1, cols - Math.max(0, p.x - 0.5))), h: r3(Math.min(p.h + 1.1, rows - Math.max(0, p.y - 0.4))), z: 0.1, color: "#6e6a40", draw: "litter", outside: true, grown: true, cause: "left" })));
   g.pieces.push(...plants);
 }
 const KIND_WORDS = "old road post (a walled changing station: a hall with its kitchen and the keeper's room, a row of three travellers' rooms, a porter's lodge at the gate and a stable, round a yard, over shared cellars)";
@@ -258,6 +264,38 @@ export function roundTrip(place) {
   const D = place.stairs.filter(s => s.lower === "cellar"), [g, c] = place.floors, up = walk(place, g, 0, place.rows - 1), at = s => `${Math.floor(s.x)},${Math.floor(s.y)}`, low = walk(place, c, Math.floor(D[0].x), Math.floor(D[0].y));
   return D.length > 1 && D.every(s => up.has(at(s)) && low.has(at(s)));
 }
+/* ---------- the painter's words ---------- */
+const NUM = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"], say = n => NUM[n] ?? String(n);
+/** What the painter is told of one floor: the whole map in one picture, each thing once with its place in percent. Growth and trees are said as
+    kinds, never one by one, so the whole stays well inside the bridge's 8,000 characters. */
+export function postPrompt(place, floor, { pad }) {
+  const under = (floor.elev ?? 0) < 0, ruin = !!place.ruin, at = p => `${Math.round(100 * (pad.ox + p.x + p.w / 2) / pad.cols)}%, ${Math.round(100 * (pad.oy + p.y + p.h / 2) / pad.rows)}%`, mid = o => at({ x: (o.a[0] + o.b[0]) / 2, y: (o.a[1] + o.b[1]) / 2, w: 0, h: 0 });
+  const inside = (r, p) => p.x + p.w / 2 >= r.x && p.x + p.w / 2 < r.x + r.w && p.y + p.h / 2 >= r.y && p.y + p.h / 2 < r.y + r.h, listed = floor.pieces.filter(p => !p.on && !["weeds", "tree", "shrub"].includes(p.kind));
+  const group = list => { const by = new Map(); for (const p of list) { const k = `${p.label}${p.surface ? ` with ${p.surface} on it` : ""}`; by.set(k, [...(by.get(k) ?? []), p]); } return [...by].map(([k, l]) => (l.length > 1 ? `${say(l.length)} times ${k} (${l.map(at).join("; ")})` : `${k} (${at(l[0])})`)).join("; "); };
+  const rooms = floor.rooms.map(r => { const g = group(listed.filter(p => inside(r, p))); return `- ${r.label}, floor of ${{ stone: "flagstones", planks: "boards", earth: "packed earth" }[r.floor]}: ${g || "bare floor"}.`; }), out = group(listed.filter(p => !floor.rooms.some(r => inside(r, p))));
+  const gaps = floor.openings.filter(o => o.kind === "gap" && o.broken), trees = floor.pieces.filter(p => p.kind === "tree"), grown = trees.filter(p => p.grown);
+  const what = under ? `the stone-vaulted cellars under a ${place.kind.replace(/ \(.*$/, "")}, seen with the vaults taken off` : `a ${place.kind.replace(/ \(.*$/, "")}${ruin ? ", roofless for generations, standing in a wood" : ", seen with the roofs taken off"}: a walled yard with stone buildings along the inside of its wall, beside an old road`;
+  return [
+    `Repaint this top-down render of ${what}. Make it a finished, realistic, richly painted fantasy battle map by a master painter, seen straight from above with no perspective and no tilt.`,
+    `Keep the exact layout: every wall, gap, doorway and thing stays exactly where the render shows it, at the same size and shape. Every wall keeps the render's own thickness.`,
+    `Places below are percent of the picture, from the left and from the top.`,
+    under ? `All walls are cut grey stone${ruin ? ", damp, stained, with moss at their feet" : ""}. Outside the walls is solid dark earth, nothing else.`
+      : `All walls are old grey fieldstone and cut stone.${ruin ? ` The standing ones are broken off ragged at the top, mossy, with ivy. Where the render shows a thin, ragged, broken line of stones the wall has fallen to a low stub, knee to waist high: paint it that low, with stones and grass at its foot. ${gaps.length > 1 ? `In ${say(gaps.length)} places` : "In one place"} the wall is down to the ground (${gaps.map(mid).join("; ")}): grass and a few stones run through the gap.` : ""}`,
+    ruin ? "Every doorway is an empty opening with the floor running straight through it." : "Every doorway is an open gap with the floor running straight through it; the game draws the doors.",
+    `The rooms, and each thing in them once, over its shape in the render:`, ...rooms,
+    ...(out ? [`${under ? "Elsewhere" : "In the yard and outside the wall"}, each once: ${out}.`] : []),
+    ...(under ? [] : [`The ground: ${place.yard.groundWords ?? (ruin ? "rough wild grass of many greens, with moss, dead leaves and worn earth showing through" : "short grass")}. ${ruin ? "The yard is grown over; tufts of rank weeds stand where the render shows them. The old road along the bottom is a sunken strip of packed earth, half lost under grass." : "The yard is trodden earth, and the road along the bottom is packed earth with wheel ruts."}`,
+      `Trees: ${say(trees.length)} round leafy crowns, each where the render shows it${grown.length ? `, ${say(grown.length)} of them young trees grown up inside the ruin` : ""}, painted as deep layered foliage, dark at the rim and lit in the middle.`]),
+    ...(!under && ruin ? ["Turf, moss and dead leaves creep over the old floors, thickest along the walls."] : []),
+    ...(floor.pieces.some(p => p.kind === "digpit") ? ["The two square pits are real holes with depth: slumped earth sides stepping down into shade."] : []),
+    ...(floor.pieces.some(p => p.kind === "cavein") ? [`The hole in the kitchen floor is black and deep on its ${floor.pieces.find(p => p.kind === "cavein").face === "e" ? "left" : "right"} side; on its other side a slope of loose rubble comes up into the light.`] : []),
+    ...(floor.pieces.some(p => p.kind === "screeslope") ? [`The rubble slope is loose stone, low and dim at its ${floor.pieces.find(p => p.kind === "screeslope").face === "w" ? "left" : "right"} side, rising to its other side where pale daylight falls on it.`] : []),
+    ruin ? "Everything of wood, cloth and paper rotted away long ago: what is left is stone, rubble, rusted iron and what has grown since. Bare floor stays bare, with wear, cracks and stains." : place.lived ? "It is in daily use: small signs of it lie on tables and floors, scuffs, soot by the fires, a little straw. Bare floor stays bare." : "It stands empty: dust, dead leaves and cobwebs. Bare floor stays bare.",
+    under ? "Light: soft and even from above, a little dim." : "Light: soft, even daylight from above, with short soft shadows.",
+    "Style: rich painted textures; edges are made by colour and shadow, as in a gouache or oil painting, with no drawn lines and no black ink outlines. No grid lines, no text, no labels, no border, no frame."
+  ].join("\n");
+}
+
 /** The post's history for the GM, in order, and what the ground is: what happened, what each left, and how to get in and down. */
 export function postNotes(place) {
   if (!place.post) return [];

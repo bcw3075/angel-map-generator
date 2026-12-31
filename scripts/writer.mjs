@@ -9,6 +9,8 @@ import { syncClock, calendarNow } from "./lighting.mjs";
 import { seasonOf } from "./yard.mjs";
 import { warmthOf } from "./clock.mjs";
 import { furnitureWalls, slowRegion, steepRegion } from "./fight.mjs";
+import { postNotes } from "./roadpost.mjs";
+import { fightWords } from "./fightread.mjs";
 import { framesOf, framed, yardOnly, surroundPrompt, frameAt, askOf, sheetRoofs } from "./frame.mjs";
 import { sheetOfPlace, swatchPlace, sheetPrompt } from "./roofsheet.mjs";
 import { cullingFloors, levelsSeen } from "./castle.mjs";
@@ -104,7 +106,7 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
     ...(many ? { levels, initialLevel: ids[ground.id] } : {}),
     /* 0.11.1 (bug check 6): `building` until the last picture is on: a page that reloads halfway leaves it, and `askUnfinished` finds it */
     flags: { pf2e: { syncDarkness: "disabled" }, [ID]: { building: { by: game.user.id }, [FLAG]: { schema: place.schema, model: place, rev, light: lightSide(), floors: Object.fromEntries(floors.map(f => [f.id, { photo: null, painted: null, pad: shots[f.id].pad, ...(many ? { level: ids[f.id] } : {}) }])) } } } });
-  let made;
+  let made, notes = null;
   try {
     /* each floor's level must be the one asked for, or every floor would land on one level unseen (review 5) */
     if (many) for (const f of floors) if (!scene.levels.get(ids[f.id])) throw new Error(`Foundry didn't make the ${f.name ?? f.id}'s level.`);
@@ -166,9 +168,12 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
     /* 0.5.0: the darkness and the lights for the hour, before anyone sees the scene; a fault here leaves the lights as made */
     const clock = await syncClock(scene).catch(e => { console.warn(`${ID} | clock`, e); return null; });
     totals.clock = clock ? { at: clock.at, dark: clock.dark, lit: clock.lit.length } : null;
+    /* 0.21.2: an old road post's own history and its fight read, as the scene's notes: a journal entry no player can open */
+    const told = place.post ? await notesFor(place).catch(e => { console.warn(`${ID} | the scene's notes`, e); return null; }) : null;
+    if (told) { notes = told; await scene.update({ journal: told.id }); }
     await scene.update({ [`flags.${ID}.building`]: foundry.data.operators.ForcedDeletion.create() });
     made = { ok: true, scene: scene.id, name: scene.name, floors: floors.map(f => f.id), ...totals, photo: photos[ground.id], photos, renderMs: ms };
-  } catch (e) { await scene.delete().catch(() => {}); throw e; }
+  } catch (e) { await scene.delete().catch(() => {}); await notes?.delete().catch(() => {}); throw e; }
   /* the scene is whole now: a failure past here leaves it standing. The ground floor is painted first, then the rest in turn (paint.mjs
      `paintNext`, after each floor's check) */
   if (paint) {
@@ -194,6 +199,13 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
   made.paint = made.paintError ? "failed" : paint ? "asked" : "no";
   if (view) await scene.view().catch(e => { console.warn(`${ID} | couldn't view the new scene`, e); });
   return made;
+}
+
+/** The GM's notes of a place with a history (0.21.2), linked as its scene's notes: what happened to it, then how it fights. Nobody but a GM may open it. */
+async function notesFor(place) {
+  const esc = foundry.utils.escapeHTML, block = (name, lines) => ({ name, type: "text", text: { format: 1, content: lines.map(l => `<p>${esc(l)}</p>`).join("") } });
+  return JournalEntry.create({ name: `${place.name} (GM notes)`, ownership: { default: 0 }, flags: { [ID]: { notes: true } },
+    pages: [block(place.ruin ? "What happened here" : "The place", postNotes(place)), ...fightWords(place).map(f => block(`In a fight: ${f.name}`, f.lines))] });
 }
 
 /** 0.11.1 (bug check 6): the scenes this user's page was still making when it went away (`building`): each is asked about, deleted only on the

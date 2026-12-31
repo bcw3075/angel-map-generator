@@ -8,6 +8,7 @@ import { roofStacks, roofWords, coveringOf, COVER_SHORT, COVER_OLD } from "./roo
 import { WALLS, WALLS_ABOVE } from "./surroundings.mjs";
 import { messWords } from "./mess.mjs";
 import { campProblems, campPrompt } from "./camp.mjs";
+import { postPrompt } from "./roadpost.mjs";
 
 export const SCHEMA = 2;   /* 2 (0.1.1): pieces carry kind, id and face; doors are leaves; lights name their fixture */
 export const SQ_FT = 5;
@@ -252,7 +253,7 @@ export function placementProblems(place, floor = place.floors[0], { quality = tr
     const inside = floor.rooms.filter(r => hits(p, r));
     /* an outside piece may touch the wall's thickness (a chimney), no more (0.16.0: a strong part's flue runs in its solid ring, its stack
        stands on that wall's top) */
-    if (k.outside) { if (!p.niche && !(p.grown && floor.ruin)) for (const r of inside) if (!(p.kind === "gateleaf" && r.purpose === "gate") && !(p.kind === "chimney" && (r.ring || p.onWall)) && Math.min(Math.min(p.x + p.w, r.x + r.w) - Math.max(p.x, r.x), Math.min(p.y + p.h, r.y + r.h) - Math.max(p.y, r.y)) > 0.25) bad.push(`${name(p)} reaches into ${r.label}.`); }
+    if (k.outside) { if (!p.niche && !((p.grown || p.cause) && place.ruin)) for (const r of inside) if (!(p.kind === "gateleaf" && r.purpose === "gate") && !(p.kind === "chimney" && (r.ring || p.onWall)) && Math.min(Math.min(p.x + p.w, r.x + r.w) - Math.max(p.x, r.x), Math.min(p.y + p.h, r.y + r.h) - Math.max(p.y, r.y)) > 0.25) bad.push(`${name(p)} reaches into ${r.label}.`); }
     else if (inside.length > 1 || (inside.length === 1 && (p.x < inside[0].x - EPS || p.y < inside[0].y - EPS || p.x + p.w > inside[0].x + inside[0].w + EPS || p.y + p.h > inside[0].y + inside[0].h + EPS)))
       bad.push(`${name(p)} crosses a wall.`);
   }
@@ -654,6 +655,7 @@ function signsWithin(place, floor, room) {
 }
 function promptText(place, floor, { bare = [], pad = padTo(place), short = false, signs = 0, tops = true, few = false } = {}) {
   if (place.open) return campPrompt(place, floor, { pad });   /* 0.21.1: open ground has words of its own */
+  if (place.post) return postPrompt(place, floor, { pad });   /* 0.21.2 */
   const whole0 = floor; floor = ringSaid(floor);   /* 0.16.0 */
   const byId = new Map(floor.pieces.filter(p => p.id).map(p => [p.id, p]));
   const label = p => p.on ? `${p.label} on ${(byId.get(p.on)?.label ?? "a table").replace(/^an? /, "the ").replace(/ with .*/, "")}` : p.label;

@@ -20,8 +20,9 @@ import { lightNow } from "./clock.mjs";
 import { STANDS, surveySheet, pickSpot, landAt, standWords } from "./stand.mjs";
 import { landProblems } from "./yard.mjs";
 import { OPEN, FIRES, BACKS, WATCHES, campFightLine } from "./camp.mjs";
+import { POSTS } from "./roadpost.mjs";
 /* every kind a brief may name: the buildings, and the places with none (0.21.1) */
-const KINDS = { ...WALLED, ...OPEN };
+const KINDS = { ...WALLED, ...OPEN, ...POSTS };
 import { registerDescribe, describe, describeSystem, readAnswer, pending as describePending, answer as describeAnswer, clearStaleAsk } from "./describe.mjs";
 import { COUNTRIES, countryOfLand, SETTLEMENTS, HOUSEHOLDS, GROWS } from "./surroundings.mjs";
 import { askBuild, windowSettings } from "./window.mjs";
@@ -125,9 +126,9 @@ async function buildDialog() {
     if (brief.condition !== data.condition) ui.notifications.info(`"${CONDITIONS[data.condition]?.label}" doesn't fit a ${KINDS[brief.kind].label.toLowerCase()}: built as "${CONDITIONS[brief.condition].label}".`);
     /* 0.11.1 (bug check 4, places 12): a castle's and a keep's levels are their own (four or five): counted as upper floors they were told wrong.
        (5): and a large keep is the small one for now */
-    const K = KINDS[brief.kind], ownFloors = !CONDITIONS[brief.condition].ruin && (K.castle || K.keep);
+    const K = KINDS[brief.kind], ownFloors = !CONDITIONS[brief.condition].ruin && (K.castle || K.keep) || !!K.post;
     if (K.keep && brief.size === "large") ui.notifications.info("There is no large keep yet: it is built as the small tower house for now. Medium is the bigger one, the great tower.");
-    if (ownFloors) { if (upper || cellar) ui.notifications.info(`A ${K.castle ? "castle" : "keep"} has its own floors: the Upper floors and Cellar choices don't change it.`); }
+    if (ownFloors) { if (upper || cellar) ui.notifications.info(`${K.post ? "An old road post" : K.castle ? "A castle" : "A keep"} has its own floors: the Upper floors and Cellar choices don't change it.`); }
     else if ((upper !== "" && brief.upper !== upper) || brief.cellar !== cellar) ui.notifications.info(KINDS[brief.kind].crypt ? "A crypt has no upper floors or cellar: built without them."
       : CONDITIONS[brief.condition].ruin ? `A ruin's upper floors fell in: built without them${cellar && !brief.cellar ? ", and with no cellar" : ""}.`
       : `${/^[aeiou]/i.test(KINDS[brief.kind].label) ? "An" : "A"} ${KINDS[brief.kind].label.replace(/ \(.*\)$/, "").toLowerCase()} is built with ${["no upper floor", "one upper floor", "two upper floors"][brief.upper]}${brief.cellar ? " and a cellar" : cellar ? " and no cellar" : ""}.`);

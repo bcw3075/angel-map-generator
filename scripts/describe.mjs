@@ -7,6 +7,7 @@ import { ID } from "./ids.mjs";
 import { BUILDINGS, SIZES, MEANS, CONDITIONS, ROOMS, HOMES } from "./brief.mjs";
 import { ENTRANCES } from "./crypt.mjs";
 import { OPEN, CAMPS, SHELTERS, FIRES, BACKS, WATCHES, STATES } from "./camp.mjs";
+import { POSTS } from "./roadpost.mjs";
 import { COUNTRIES, SETTLEMENTS, HOUSEHOLDS, GROWS } from "./surroundings.mjs";
 
 export const SETTING = "describeAsk";
@@ -25,12 +26,14 @@ export function describeSystem() {
   /* 0.7.0: a crypt says its rooms in words (it has no strips); 0.8.0: a site its buildings */
   const kinds = Object.entries(BUILDINGS).map(([k, b]) => `- "${k}": ${b.label}${b.crypt ? " (underground; a family tomb when humble, a village catacomb when comfortable, a noble family's crypt when grand)" : ""}${b.site ? " (several buildings on one map, each one the party can walk into; upper floors and a cellar are the main house's)" : ""}. ${b.site ? "Buildings" : "Rooms"} by size: ${b.rooms ? Object.entries(b.rooms).map(([s, v]) => `${s}: ${v}`).join("; ") : Object.entries(b.sizes).map(([s, v]) => `${s}: ${roomsOf(v)}`).join("; ")}.`).join("\n");
   const camp = `- "camp": ${OPEN.camp.label}, no building at all: shelters round a fire on trodden ground. Sleeps by size: ${Object.entries(CAMPS).map(([k, v]) => `${k}: ${v.words}`).join("; ")}.`;
+  const post = `- "roadpost": ${POSTS.roadpost.label}, one fixed plan: ${POSTS.roadpost.words}.`;
   return `You fill in a form that builds one building, or one camp in the open, for a fantasy tabletop game map. A game master describes it in plain words (speech to text, so words may be misheard). Pick the form's values that best match. You cannot add rooms or anything the form has no choice for.
 
 The form's choices:
 kind (what building, or a camp):
 ${kinds}
 ${camp}
+${post}
 size: ${Object.keys(SIZES).map(k => `"${k}"`).join(", ")} (the room lists above).
 means (the owner's wealth, which sets room sizes, windows and the painting's look): ${Object.entries(MEANS).map(([k, v]) => `"${k}"`).join(", ")}.
 condition: for a building ${Object.entries(CONDITIONS).filter(([, v]) => v.for !== "crypt").map(([k, v]) => `"${k}" (${v.words})`).join(", ")}; for a crypt ${Object.entries(CONDITIONS).filter(([, v]) => v.for !== "building").map(([k, v]) => `"${k}" (${k === "abandoned" ? "abandoned for years, dark and dusty" : v.words})`).join(", ")}.
@@ -51,6 +54,7 @@ country (the land round it, which sets what its walls and roof are made of): ${O
 
 Rules:
 - Pick the kind whose purpose fits best (a forge or blacksmith is "smithy"; a store, trader or general goods is "shop"; a home, cottage or a farmhouse on its own is "house"; a farm, farmstead, homestead or a farmhouse with its barn is "farm"; a tavern, alehouse, taproom or pub with no beds to let is "tavern"; an inn, hostel, coaching inn or roadhouse, or a tavern with guest rooms or stables, is "inn"; a manor, manor house, hall, mansion or a lord's country house is "manor"; a temple, chapel, church, shrine building or priory is "temple"; a guard tower, watchtower, lookout tower or keep's tower is "tower"; a mill, watermill, windmill or grist mill is "mill"; a castle, fort, fortress, stronghold or citadel is "castle"; a keep, tower house, peel tower, donjon or great tower standing without a castle round it is "keep").
+- A road post, way-station, post house, toll post or old garrison post beside a road, with a walled yard and several buildings, is "roadpost". Its condition is "kept", "abandoned", "crumbling" or "fallen"; with no hint "crumbling". It has its own rooms, floors and cellars: upper 0, cellar false, and no note about them.
 - A camp, encampment, campsite, bivouac, hideout, outpost or lair in the open is "camp". Its means are its shelters: ${Object.entries(SHELTERS).map(([k, v]) => `"${k}" ${v.toLowerCase()}`).join(", ")}; goblins, bandits on the run and anyone rough or hurried is "humble". Its condition is only ${Object.entries(STATES).map(([k, v]) => `"${k}" (${v.toLowerCase()})`).join(" or ")}. Its fire: with no hint "lit"; out, cold or hidden is "cold". Its back: a slope, bank, bluff or cutting behind it is "bank"; with no hint "none". Its watch: sentries, lookouts, guards or traps is "watched"; with no hint "none". Woods: with no hint true. Leave fire, back, watch and woods out for any other kind.
 - A castle's size: a fort or small castle is "small", a castle "medium", a great or royal castle "large". A keep's: a tower house is "small", a great tower or donjon "medium"; never "large", which is built as "small" for now.
 - A castle's gate: open, raised or welcoming is "open"; barred, locked, sealed or under siege is "barred"; with no hint, "shut". Leave gate out for any other kind.
@@ -75,7 +79,7 @@ Answer with one JSON object and nothing else:
 export function readAnswer(a) {
   if (!a || typeof a !== "object" || Array.isArray(a)) return { error: "Claude's answer wasn't a reading of the form." };
   if (typeof a.none === "string") return { error: `Claude couldn't read a building in that: ${a.none.slice(0, 300)}` };
-  const tables = { kind: { ...BUILDINGS, ...OPEN }, size: SIZES, means: MEANS, condition: CONDITIONS }, values = {}, unread = [];
+  const tables = { kind: { ...BUILDINGS, ...OPEN, ...POSTS }, size: SIZES, means: MEANS, condition: CONDITIONS }, values = {}, unread = [];
   for (const [f, table] of Object.entries(tables)) { const v = String(a[f] ?? "").trim().toLowerCase(); if (Object.hasOwn(table, v)) values[f] = v; else unread.push(f); }
   /* 0.4.0: the floors, only as the form has them (0 to 2 upper floors, a cellar or none) */
   const up = typeof a.upper === "number" || /^\s*\d\s*$/.test(String(a.upper ?? "")) ? Number(a.upper) : NaN;   /* null, "" or false is no reading (review 7) */
@@ -92,6 +96,8 @@ export function readAnswer(a) {
   if (OPEN[values.kind]) { const v = { kind: values.kind, size: values.size, means: values.means, condition: ["abandoned", "crumbling", "fallen", "defiled"].includes(values.condition) ? "abandoned" : "kept" }, un = unread.filter(f => f === "size" || f === "means"); for (const k of un) delete v[k];
     for (const [f, table] of [["fire", FIRES], ["back", BACKS], ["watch", WATCHES]]) { const x = String(a[f] ?? "").trim().toLowerCase(); if (Object.hasOwn(table, x)) v[f] = x; else un.push(f); } if (typeof a.woods === "boolean") v.woods = a.woods; else un.push("woods");
     return { values: v, notes: typeof a.notes === "string" ? a.notes.trim().slice(0, 500) : "", unread: un }; }
+  /* 0.21.2: an old road post is one plan: only its condition is read */
+  if (POSTS[values.kind]) return { values: { kind: values.kind, ...(values.condition ? { condition: { worn: "kept", tended: "kept", defiled: "abandoned" }[values.condition] ?? values.condition } : {}) }, notes: typeof a.notes === "string" ? a.notes.trim().slice(0, 500) : "", unread: unread.filter(f => f === "condition") };
   /* 0.7.0: a crypt's way in (only read for a crypt; a building's answer may leave it out) */
   if (BUILDINGS[values.kind].crypt) { const e = String(a.entrance ?? "").trim().toLowerCase(); if (Object.hasOwn(ENTRANCES, e)) values.entrance = e; else unread.push("entrance"); }
   /* 0.8.0: a mill's power (only read for a mill) */
