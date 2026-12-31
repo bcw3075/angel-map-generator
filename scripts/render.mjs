@@ -1747,6 +1747,7 @@ export function buildScene(place, floor, doc = globalThis.document) {
     if (k.shape === "stairwell") {
       /* the hole: its drawing laid flat, and a timber railing round its three sides that are not the head (where you step off) */
       const hole = new T.Mesh(new T.PlaneGeometry(w, d), top); hole.rotation.x = -Math.PI / 2; hole.position.set(x, 0.07, z); scene.add(hole);
+      if (/no rail left/.test(p.label ?? "")) continue;   /* 0.21.2: a ruin's, its timber rotted away */
       const railM = mat("#5a3a20"), rh = 3, rt = 0.45;   /* (builder detail, slice 1: darker than the floor's planks, so it reads) */
       for (const side of ["n", "s", "e", "w"]) if (side !== p.face) {
         const hor = side === "n" || side === "s", len2 = hor ? w : d, rx = side === "e" ? x + w / 2 : side === "w" ? x - w / 2 : x, rz = side === "s" ? z + d / 2 : side === "n" ? z - d / 2 : z;

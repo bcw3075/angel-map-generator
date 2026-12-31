@@ -177,6 +177,7 @@ export const KINDS = {
   barkslab:  { hazard: "none", handy: "none", tall: false, job: "none", flat: true, walk: true, shape: "box", outside: true, plural: "slabs of bark" },
   /* 0.21.2, an old road post and its ruin (roadpost.mjs; the ruin's are drawn by campdraw.mjs) */
   roadlist:  { hazard: "none", handy: "none", tall: false, job: "none", hung: true, shape: "box", plural: "carved stone slabs" },
+  gamestone: { hazard: "none", handy: "none", tall: false, job: "none", flat: true, walk: true, shape: "box", plural: "carved flagstones" },
   cavein:    { hazard: "fall", handy: "none", tall: false, job: "none", use: "front", clear: 1, flat: true, walk: true, shape: "box", plural: "holes in the floor" },
   screeslope:{ hazard: "none", handy: "none", tall: false, job: "none", use: "front", clear: 1, walk: true, shape: "box", plural: "slopes of rubble" },
   digpit:    { hazard: "fall", handy: "none", tall: false, job: "none", flat: true, walk: true, shape: "box", outside: true, plural: "old dug pits" },
