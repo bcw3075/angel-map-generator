@@ -224,7 +224,7 @@ export function postPlace(brief, { land = null, rooms = {} } = {}) {
   place.lived = !left && !ruin; place.cls = "strong"; stampFacts(place, rooms);
   if (ruin) ruinPost(place, ruin); else if (left) shutPost(place);
   Object.assign(place, { name: `${{ kept: "Old road post", abandoned: "Shut-up old road post", crumbling: "Crumbling old road post", fallen: "Fallen old road post" }[brief.condition]} (layout ${brief.seed})`, kind: what,
-    condition: ruin ? "roofless for generations, weeds and grass growing through the floors" : left ? "shut up and empty for some years, dusty, its yard bare" : "in daily use, worn and tidy" });
+    condition: ruin ? "roofless for generations, weeds and grass growing through the floors" : left ? "shut up and empty for some years, dusty, grass in the yard" : "in daily use, worn and tidy" });
   const turned = brief.seed % 2 === 0; settle(place, OX, OY, turned);
   /* the history is written of the plan as it is drawn: turned round, its east is west */
   if (turned) for (const e of place.history ?? []) e.did = e.did.replace(/\b(east|west)\b/g, w => (w === "east" ? "west" : "east"));
@@ -294,7 +294,7 @@ export function postPrompt(place, floor, { pad }) {
     ruin ? "Every doorway is an empty opening with the floor running straight through it." : "Every doorway is an open gap with the floor running straight through it; the game draws the doors.",
     `The rooms, and each thing in them once, over its shape in the render:`, ...rooms,
     ...(out ? [`${under ? "Elsewhere" : "In the yard and outside the wall"}, each once: ${out}.`] : []),
-    ...(under ? [] : [`The ground: ${place.yard.groundWords ?? (ruin ? "rough wild grass of many greens, with moss, dead leaves and worn earth showing through" : "short grass")}. ${ruin ? "The yard is grown over; tufts of rank weeds stand where the render shows them. The old road along the bottom is a sunken strip of packed earth, half lost under grass." : "The yard is trodden earth, and the road along the bottom is packed earth with wheel ruts."}`,
+    ...(under ? [] : [`The ground: ${place.yard.groundWords ?? (ruin ? "rough wild grass of many greens, with moss, dead leaves and worn earth showing through" : "short grass")}. ${ruin ? "The yard is grown over; tufts of rank weeds stand where the render shows them. The old road along the bottom is a sunken strip of packed earth, half lost under grass." : place.lived ? "The yard is trodden earth, and the road along the bottom is packed earth with wheel ruts." : "The yard is trodden earth with grass creeping back over it, and so is the old road along the bottom."}`,
       ...(SEASONS[season] ? [`The season: ${SEASONS[season]}.`] : []),
       ...(trees.length ? [`Trees, each where the render shows it${grown.length ? `, ${say(grown.length)} of them young trees grown up inside the ruin` : ""}: ${[leafy ? `${some(leafy, "round leafy crown", "round leafy crowns")}, painted as deep layered foliage, dark at the rim and lit in the middle` : "", bare ? `${some(bare, "bare tree", "bare trees")} without a leaf, a round trunk with grey-brown branches spreading from it and the ground showing between them` : ""].filter(Boolean).join("; ")}.`] : [])]),
     ...(!under && ruin ? ["Turf, moss and dead leaves creep over the old floors, thickest along the walls."] : []),
