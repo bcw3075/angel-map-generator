@@ -108,6 +108,11 @@ The five kinds' purposes: **stable** (stalls, hay and a carriage or cart down th
 - `HOT_WORK` (rooms with an open fire for work: a smithy, a bakehouse, a brewhouse): a castle's and a keep's hay, inside and in the yard, keeps 4 squares off them and off its own room's fire wall. sg-5 holds the set to the rooms marked `hotWork` in brief.mjs.
 - A piece with `post` (strong.mjs `setPosts`) stands on a crossing of the grid and shuts no square; no coals within a square of one.
 
+## How it works, 0.22.0
+- New kits: `chapelnave`, `chapelsanctuary`, `recordroom`, `keeperroom`, `undercroft`. A step may carry `serves`.
+- The keeper's room is six by five; its table comes before its chest and has two smaller stand-ins, since a table with its chair is the hardest piece to seat.
+- Nothing hung in a chapel's nave stands over its pews.
+
 ## Checks
 - (bc-5) {unit} Every light lies in its fixture's own room, never in the wall's stone.
 - (fu-1) {unit} Each of the three shells furnished with layout numbers 1 to 12: no problems, nothing missed or left out, every room crossable to every door and piece, every room's whole list there, every light on its fixture, unique ids, every kind in the catalogue; the same number gives the same layout.

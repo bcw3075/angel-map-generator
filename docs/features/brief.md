@@ -94,6 +94,12 @@ The **five kinds of 0.8.0**: `BUILDINGS` gives each its rooms by size (`front`/`
 - **0.21.1**: `kindDef`, `normalBrief`, `placeFromBrief`, `footprintOf` and `briefProblems` hand a camp to camp.mjs before any rule for rooms is met; `BUILDINGS` holds no camp, so what walks every building is as it was. `placeFromBrief` takes a `season` for a place with no spot (camp.md).
 - **0.21.2**: `kindDef`, `normalBrief`, `placeFromBrief`, `footprintOf` and `briefProblems` hand an old road post to roadpost.mjs, as they do a camp to camp.mjs; `BUILDINGS` doesn't hold it.
 
+## How it works, 0.22.0
+- Three new kinds: `chapel` (temple's plan, six wide at every size, its nave 8, 10 or 12 long; a vestry at medium and large, the keeper's room at large), `shrine` and `burial` (holy.md: `ground`). `serves` says whom a chapel serves: a garrison's has spears by the door, an estate's the family's front pew and arms, a burial ground's its plot (`chapelPlot`).
+- A large temple may have a crypt (`beneath: "crypt"`), with a state of its own (`cryptState`) whatever the temple's: the level is taken out while the temple is aged or ruined, then put back.
+- A temple's and crypt's words go by the settlement. Where a place stands is in the GM's name only.
+- `strippedHoly` is what years alone do to a holy place: toppled candlesticks, a bare desk and shelf, empty brackets. Nothing is simply taken away, or the corners stand bare.
+
 ## Checks
 - (bc-17) {unit} Nothing alive, polished, scrubbed, locked or left lying of worth in a place left for years; in a kept one the hounds and the locks stay.
 - (bc-9) {unit} No word of a place left for years or ruined contradicts its state: no fire, no fresh food, no laid table, no rotted stone, nothing garbled.

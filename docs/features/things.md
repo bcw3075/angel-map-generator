@@ -23,6 +23,9 @@ The photograph's drawings of small pieces a stranger could not name: things hung
 - What burns here (sconces, votive lamps, the cauldron's coals) is drawn unlit in a dark place, by the same `burns` as the lights.
 - To see them all: cut each piece from its photograph with a little of its surroundings and ask somebody who has not seen the list to name it. That reading, not the drawer's eye, is the test.
 
+## How it works, 0.22.0
+- Burial niches torn open keep their drawing at full depth, most of them empty but for a rag and a bone.
+
 ## Checks
 - (th-1) {unit} Every drawing is used by a real place, draws with sound numbers, and no two are alike.
 - (th-2) {unit} A wreck, a toppled piece and a suit of armour keep the drawings they had.

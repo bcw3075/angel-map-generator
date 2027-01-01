@@ -142,6 +142,9 @@ A castle: buildings in a ward inside a curtain wall with a gate, a stair up to t
 - The paintings a castle takes: small 12 to 24, medium 21 to 42, large 33 to 67 (0.15.0: 14 to 27, 23 to 45, 33 to 67).
 - 0.21.0: a small fort's stable keeps its 7 by 9 squares (`dims`), though an inn's is narrower now; a castle's rooms get fitting mess like every other lived-in room (mess.md), one mess for a set of towers that share a painting.
 
+## How it works, 0.22.0
+- A castle's holy room is called a chapel, never a temple.
+
 ## Checks
 - (cs-1) {unit} 72 small forts (3 means, kept, worn, abandoned, layouts 1 to 8): no place, furnish or brief problems; five levels (castles part 2); the walk of five rooms with a parapet on the outer edge and an edge on the inner; the curtain's ground and upper squares solid.
 - (cs-2) {unit} The gate's two leaves on the outer face, the open inner arch, the road through it; no building door opens into the curtain; the stair's foot three squares or more from the gate; no window or slit on a face against the curtain; the well in the open ward.

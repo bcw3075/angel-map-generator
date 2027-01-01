@@ -38,6 +38,9 @@ The build window: what it asks for each kind of building, how it says it, what i
 - **0.21.1**: a camp stands in the list under "In the open". Its rows are its size, shelters, state, fire, back, watch and wood; floors, settlement, country and road are not asked (camp.md).
 - **0.21.2**: an old road post stands in the list by itself. It is asked its state, its layout number and where it stands; its floors are said to be its own.
 
+## How it works, 0.22.0
+- A holy place is asked only what fits it: a shrine its form and what it stands by, a chapel whom it serves, a large temple whether a crypt lies under it and in what state. A faith that doesn't build the kind says so, with what it does keep as a button.
+
 ## Checks
 - (wn-1) {unit} Only the questions that fit the kind are asked; a fixed test building asks for nothing but the layout number.
 - (wn-2) {unit} For every kind, size, means, condition, floors and cellar, the window's values are what the brief builds, each a choice shown and not greyed.

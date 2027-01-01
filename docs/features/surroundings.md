@@ -48,6 +48,11 @@ What a place stands in and who lives there: five facts on the brief, the tables 
 - A castle's ward roofs carry their stacks on the pictures from above (`roofs[].stacks`), as other places' have since 0.15.0; a keep's still show only its flues.
 - `prisonOf(brief)`: cells in a large town or a city; a strong room by the guard elsewhere, with a pit under it at a great castle. The builder follows it at every size. `noticesOf` says which prison a castle gets and that a large town or a city gives cells; the default castle has none.
 
+## How it works, 0.22.0
+- `FITS` has rows for shrine, chapel and burial ground. A chapel in a village fits only when it serves something (`served`). `USUAL` names what to offer instead.
+- A humble chapel has plain shutters everywhere; a humble temple keeps small panes in its nave, as released.
+- `hutOf`: a poor shrine under a roof on posts is built of the country's own stuff, not as a stone holy house.
+
 ## Checks
 - (sr-1) {unit} A brief that says nothing gets each fact's default by kind; one it says is kept; an unknown value falls back; only a farm grows anything.
 - (sr-2) {unit} A place is the same whatever its five facts say, but for the brief it carries (a home is not: it is planned from them, ranges.md).

@@ -52,6 +52,9 @@ The look check only judges doors and windows; a ruin's gaps and stubs and a cryp
 - `judgePixels` leaves arrow slits out of "looks like solid wall": a slit is a hand's breadth of dark in a stone face and measures like the wall on a perfect picture too. A guard tower's Practice build warned of three (live, 2026-12-23). It is words in the notice only; no repaint ever hung on it.
 - **0.21.1**: a place in the open has no bare squares to compare (`bareSquares` answers none): camp.md says why.
 
+## How it works, 0.22.0
+- A level is checked as what it is (`asLevel`): the crypt under a temple as a crypt. Open ground is one zone, the whole picture.
+
 ## Checks
 - (bc-14) {unit} The pixel check calls what lies outside the walls what it is.
 - (bc-15) {unit} The look's plurals name their piece.

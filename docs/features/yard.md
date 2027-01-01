@@ -62,6 +62,9 @@ By the front door, 0.8.0: a temple a stone bench, a tower a water barrel; an inn
 - A privy's or a well's way round a tower in its solid ring may be `SPUR_RING` squares longer for each square of the wall's thickness; without it a large tower's privy had no way at all.
 - **0.21.1**: `landProblems` measures water against a camp's own middle, not a building's rooms: it has none (cp-15).
 
+## How it works, 0.22.0
+- A temple's yard graves lie side by side, their heads to the west, 3, 5 or 7 by size, half a square clear of the map's edge. A chapel's own plot is brief.mjs `chapelPlot`; a chapel where nobody sleeps has no firewood.
+
 ## Checks
 - (yd-1) {unit} Every brief (kind, size, means, kept and abandoned, layouts 1 to 4): something by the front door (a house's bench, a shop's lanterns, a smithy's trough; an inn's hitching rail, a manor's flowers, a mill's sacks, a temple's stone bench, a tower's water barrel), a shrub, nothing off the map, in the building or on a path (a fence crosses its path by its gap); two lit lanterns only by a kept shop and one by a kept inn, each with its fixture; an abandoned yard's pieces say so; the prompt lists the yard.
 - (yd-20) {unit} A lone country house has five squares of yard behind it where the map has room; a rich one stands behind a stone wall with gateposts, and one in a village or a town doesn't.

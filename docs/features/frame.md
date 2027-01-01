@@ -87,6 +87,9 @@ Seen in the sweep (216 castles): every trough the stable's, every privy, well, m
 - **0.21.1**: a camp has no frames (`framesOf` answers none), and `paintCount` says one plain picture (camp.md).
 - **0.21.2**: an old road post is painted whole, like a camp: `framesOf` gives it no frames. Its two floors and its flights are counted (rp-9).
 
+## How it works, 0.22.0
+- Open ground is one picture, never frames.
+
 ## Checks
 - (fr-9) {unit} Over five castles (the first painted keep castle among them) no building's painting is laid over more than a quarter square of another building, no frame's photograph holds another building's stack, and a wall tower's own stone is laid at all four corners. Fails on 0.16.0's frame.mjs.
 - (fr-5) {unit} In all 216 castles every outdoor piece of every framed level has exactly one painting that draws it and is laid whole by it (`yardOwners` over the real `framesOf`, `framed`, `yardOnly` and the join's lay); every trough whole in exactly one painting, the one that draws it (castles part 4, slice F, L36-2: the medium castle's trough by a stable door off the cobbles is the ground's in 48 of 72, whole and clear of every frame's lay; the small fort's and the great castle's still the stable frame's, in its solid zone), every privy the ground's; some frame's lay cut round a ground piece.

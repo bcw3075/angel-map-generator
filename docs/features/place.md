@@ -105,6 +105,9 @@ A **parapet** (a tower's roof, floors.md) is 3.5 ft in `WALL_H`, so `foundryWall
 - **0.21.1**: `placeProblems` and `paintPrompt` hand a place in the open to camp.mjs.
 - **0.21.2**: in a ruin a thing of the outdoors may lie in a room when it grew there or an event put it there (`grown`, `cause`). `paintPrompt` hands an old road post to `postPrompt`.
 
+## How it works, 0.22.0
+- `place.ground`: a level with no rooms and no front door is no fault. Its painter's words are holy.mjs `groundPrompt`.
+
 ## Checks
 - (bc-13) {unit} Every floor's words fit what the bridge takes, and none leaves a list empty.
 - (bc-16) {unit} A hand-made floor with no list of lights passes the checks and is written.

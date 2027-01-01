@@ -118,6 +118,9 @@ Rock outside a crypt is a bedrock texture with no paths. A ruin's standing walls
 - 0.21.1: `photograph`'s `soft` (a share of a square) also returns the padded picture out of focus, for a camp's painter (camp.md).
 - **0.21.2**: an old road post's stone is a keep's (`keepStone`). A ruin's stairwell whose words say "no rail left" is drawn without its timber railing.
 
+## How it works, 0.22.0
+- Holy ground's things are drawn by holydraw.mjs, each on a clear sheet at the piece's height. A toppled candlestick has its round foot at one end and three cups at the other (a fan of feet read as a pick). A bare, dusty shelf is drawn empty.
+
 ## Checks
 - (nm-1) {unit} Every drawing in `named.mjs` draws, holds no stroke that is not a number, puts its canvas back, and no two are the same.
 - (nm-2) {unit} In the sample places no pail, crate, sack, wheel, stump, pen or small house is left with its kind's plain drawing unless its words say it is that very thing. A new label that borrows a drawing fails here.

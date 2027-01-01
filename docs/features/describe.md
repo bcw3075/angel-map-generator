@@ -44,6 +44,9 @@ The five kinds are offered with their rooms by size (`b.rooms`) and a rule each:
 - **0.21.1**: the prompt offers a camp with its four questions, and `readAnswer` reads a camp's own fields and none of a building's; a description of open ground with nobody camped there still gets a "none" (cp-12, camp.md).
 - **0.21.2**: the prompt offers an old road post and its four states, and `readAnswer` reads those alone (rp-12, roadpost.md).
 
+## How it works, 0.22.0
+- It knows shrines, chapels, burial grounds and a temple's crypt. A god the words name is looked for in the world's list on the GM's own page (`faithNamed`): the list is never sent. An unknown name is said in the notes.
+
 ## Checks
 - (dc-1) {unit} The prompt names every kind, size, means and condition; an answer fills only values the form has (case ignored), names the rest, and refuses no building, an unknown kind, a fixed test building and a non-object.
 - (dc-2) {live} As Angel in PF2 Test, plain words typed in the dialog fill the four choices sensibly within seconds, with a short note when they ask for something the form can't do; Build then builds from the filled form.

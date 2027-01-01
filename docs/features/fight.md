@@ -81,6 +81,10 @@ The five kinds' pieces: a bar, bunks, the millstones and hopper, a race, a font,
 - 0.21.1: `slowSquares` follows a thorn barrier's slant (`turn`), square by square along its middle line; by its box alone it had holes on the grid (cp-18).
 - **0.21.2**: a heap of dug earth and a boggy hollow are slow ground, the hollow without cover; a torn-up root plate blocks. The fight read calls a way down over fallen rubble a "rubble slope", and its top is the spot to hold (rp-10, roadpost.md).
 
+## How it works, 0.22.0
+- Holy ground: a hedge, a low wall, an open grave, a grave's earth, a bier and a pool are slow; a standing stone, a plinth and an old mound are gone round.
+- The fight read says "Open ground, no walls to hold" and counts clear squares where a place has no rooms.
+
 ## Checks
 - (bc-8) {unit} Every piece laid is a kind the catalogue holds, with a drawing of its own, and every standing one has its part in a fight.
 - (bc-11) {unit} A token can walk from outside into every room of every place, and no open square is shut in by the furniture.

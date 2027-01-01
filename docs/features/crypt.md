@@ -30,6 +30,13 @@ Crypts: a burial vault cut into rock, reached from a tomb house or chapel above 
 - 0.11.1: a tended crypt's lights are kept by whose dead lie there: the family at a humble one, the village at a catacomb, the family's servants only at a noble one (MG-21). An abandoned crypt's braziers are drawn cold, a defiled one's burn green-blue in the picture as in the words (MG-25).
 - A large crypt has seven chambers.
 
+## How it works, 0.22.0
+- Every crypt's stairs are two squares wide, at every means and way in; a tomb house's own door is one (a small house's door).
+- A hall wider than a vault spans (`VAULT_SPAN`, 8) has two rows of piers (posts.mjs `addPiers`); a narrower one four pillars; a family's own small one none.
+- A family tomb has a plain sarcophagus, not a founder's carved one.
+- `flankAltar` levels a pair (the hall's braziers, a chapel's candlesticks) either side of the altar; `tombsInLine` sets a chamber's two tombs side by side.
+- `templeCrypt` lays the crypt under a large temple: two flights down from the nave's aisles, piers under the nave's own pillars, four sarcophagi along the walls and the founder's in the middle. It is the only crypt with a second stair. An ordinary crypt keeps one way in and out, as a burial vault had.
+
 ## Checks
 - (bc-10) {unit} A tended crypt's lights are kept by whose dead lie there: no servants in a village's catacomb.
 - (cr-1) {unit} Every size, means, state and way in, layouts 1 and 2: the crypt floor under rock, a tomb house with a stair down at -10 ft or the crypt alone with its steps, no problems from place, furnish or brief, at most 30 squares a side, a sarcophagus, and a ritual circle when defiled.
@@ -39,7 +46,7 @@ Crypts: a burial vault cut into rock, reached from a tomb house or chapel above 
 - (cr-5) {live} A crypt under a tomb house and a crypt alone built as Angel by the button: two levels (the tomb house and the crypt) joined by a Change Level region on the steps, or one level whose steps are at its edge; the crypt dark at noon with only its own lights; walls and the sealed doors where the model has them; one painted (a defiled crypt).
 - (cr-6) {live} {player} As Test Player: the token goes down the tomb house's steps to the crypt level, sees only by the crypt's lights there, and is stopped by the walls and the sealed door.
 
-- (cr-7) {unit} Over every size, means and state with layouts 1 to 4 under a building: a chapel's flight two squares wide, a tomb house's one; the stairwell above and the steps below on the very same squares; the flight inside the building with its head square clear; the door in the west wall; below, the stairway on the flight's squares and the passage from its landing through an archway as wide as the flight; a chapel's pews facing east with its altar; a humble tomb house always straight on, a comfortable one both ways, a tended chapel never back steps, a defiled one back steps where they fit.
+- (cr-7) {unit} Over every size, means and state with layouts 1 to 4 under a building: every flight two squares wide (0.22.0; a tomb house's was one); the stairwell above and the steps below on the very same squares; the flight inside the building with its head square clear; the door in the west wall; below, the stairway on the flight's squares and the passage from its landing through an archway as wide as the flight; a chapel's pews facing east with its altar; a humble tomb house always straight on, a comfortable one both ways, a tended chapel never back steps, a defiled one back steps where they fit.
 - (cr-8) {live} A crypt under a chapel and one under a tomb house built and painted as Angel: on both levels the stairs are painted on exactly their squares (walls drawn over at full size), the stairwell over the stairway; as Test Player the token walks in at the door, down the steps and into the passage.
 - (cr-9) {live} Rhea's look at the new stairs on the chapel and the tomb house.
 
