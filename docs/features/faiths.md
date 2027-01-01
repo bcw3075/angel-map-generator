@@ -14,7 +14,7 @@ The world's own list of faiths: what each one's shrines look like, how its grave
 
 ## How it works
 - `faithOf` cuts and checks one raw entry; `faithsOf` the whole list, leaving out a broken entry or a repeated id. An entry of the older shape `{ id, name, look }` still works.
-- An entry: `{ id, name, look, chapelLook, keeps, notes, shrines, burial }`. At most four shrine forms, three extras each. Strings are cut to length, colours and sizes to sane ranges.
+- An entry: `{ id, name, look, chapelLook, keeps, notes, shrines, burial }`. At most four shrine forms, three extras each, of the kinds in `EXTRA_KINDS`; an extra takes the first free spot on its side and is left out when there is none (holy.mjs `leave`). `light: false` also keeps the plain lanterns away. Strings are cut to length, colours and sizes to sane ranges.
 - A light is `false` (never a flame) or `{ color, bright, dim, always, words }` in feet.
 - `faithFields(faith, kind, { form, beside })` gives the fields the brief keeps; `pickForm` finds the form.
 
@@ -23,6 +23,8 @@ The world's own list of faiths: what each one's shrines look like, how its grave
 - (hg-13) {live} A made-up faith in the setting: its form, colours and light show in a built shrine; a faith that keeps no temple says so in the window.
 
 ## Traps
+- The list is a world setting, so a player's page can read it from the console: put no GM secrets in `notes`.
+- A faith's name belongs in a place's `name`, never in its `kind`: the painter's words are made from `kind`.
 - A faith's name must never reach the painter: it would paint what it thinks the name means. Its look does; its name stays in the GM's words (hg-8).
 
 ## Open items
