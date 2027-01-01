@@ -232,7 +232,7 @@ export function draftResult(p, result = {}) {
   const { look, ...r } = result ?? {}, d = r.draft && typeof r.draft === "object" ? r.draft : null;
   if ((r.failed || !r.path) && d?.away) {
     const state = DRAFT_STATES.includes(d.state) ? d.state : "away";
-    return { path: String(p.src).split("?")[0], model: "stand-in (the photograph itself)", cost: 0, seconds: +r.seconds || 0, standIn: { why: String(r.failed ?? "the PC's painter didn't answer").slice(0, 300), state } };
+    return { path: String(p.sharp ?? p.src).split("?")[0], model: "stand-in (the photograph itself)", cost: 0, seconds: +r.seconds || 0, standIn: { why: String(r.failed ?? "the PC's painter didn't answer").slice(0, 300), state } };
   }
   if (r.failed || !r.path) return r;
   /* independent review (M1): a painting is free only when the draft painter made it (its model, no cost) or the store gave it; one a paid
@@ -626,7 +626,7 @@ export async function afterPaint(scene, { last = false } = {}) {
     const keepFirst = round >= 2 && p.first?.path && keepsFirst(p.first, { runs: j.runs, score, looked, counted: !!lk?.counted, lost: lost.length }), keep = keepFirst ? p.first.path : path;
     /* castles part 3, run 2: the level's roofs laid from the roof sheet, once its last frame is joined (`roofLay`) */
     const roofs = fr?.last ? roofLay(st, model, whole) : null;
-    const check = { ...(p.draftMode && !p.practice ? { draft: { round: p.draft?.round ?? null, ...(p.standIn || p.draftPaid || p.draft?.round?.again ? {} : voteOf(p.draft, !!p.draftVote)) }, ...(p.standIn ? { standIn: p.standIn } : {}), ...(p.draftPaid ? { draftPaid: true, cost: +p.cost || 0, model: p.model ?? "" } : {}) } : {}), ...(fr?.R?.copies?.length ? { copies: fr.R.copies.length } : {}), ...(roofs?.list.length ? { sheetRoofs: roofs.list.length } : {}), round, flagged: j.flagged.length, runs: j.runs, allowed: LIMITS.allowed, likeWall: j.likeWall, squares: j.squares, path, kept: keepFirst ? "first" : "this", at: Date.now(),
+    const check = { ...(model.open ? { open: true } : {}), ...(p.draftMode && !p.practice ? { draft: { round: p.draft?.round ?? null, ...(p.standIn || p.draftPaid || p.draft?.round?.again ? {} : voteOf(p.draft, !!p.draftVote)) }, ...(p.standIn ? { standIn: p.standIn } : {}), ...(p.draftPaid ? { draftPaid: true, cost: +p.cost || 0, model: p.model ?? "" } : {}) } : {}), ...(fr?.R?.copies?.length ? { copies: fr.R.copies.length } : {}), ...(roofs?.list.length ? { sheetRoofs: roofs.list.length } : {}), round, flagged: j.flagged.length, runs: j.runs, allowed: LIMITS.allowed, likeWall: j.likeWall, squares: j.squares, path, kept: keepFirst ? "first" : "this", at: Date.now(),
       spots: j.flagged.slice(0, 40).map(q => [q.x, q.y]), score,
       look: looked ? { major, added: lk.added.map(x => ({ what: x.what, zone: x.zone, area: x.area, furniture: x.furniture, major: x.major, same: x.same, pct: x.pct, ...(x.drift ? { drift: x.drift } : {}), ...(x.piece ? { piece: x.piece, moved: !!x.moved } : {}) })), missing: lk.missing, cost: p.look.cost ?? 0, ...(lk.held ? { held: lk.held } : {}) }
         : { none },
@@ -680,7 +680,8 @@ export async function afterPaint(scene, { last = false } = {}) {
     const lostWords = lost.length ? ` It changed ${lost.map(x => x.label).join(", ")} without being asked, each counted as ${CHANGE.lost / 4} pieces lost.` : compared?.error ? ` (The repaint couldn't be compared with the first painting: ${compared.error}.)` : "";
     /* 0.14.0: a plain ending is on the card; one with something to look at is still said */
     const tell = doors || needsRepaint(j) ? (_, words) => ui.notifications.warn(words) : !looked && !p.practice && !p.draftMode ? (_, words) => ui.notifications.info(words) : stepNote;
-    if (p.draftMode && !p.practice) tell(scene, `${scene.name}: the ${p.standIn ? "stand-in" : p.draftPaid ? "painting (a draft ask the paid painter painted)" : "draft"} is kept (${j.runs} doubtful squares${needsRepaint(j) ? `, over the ${LIMITS.allowed} allowed` : ""}); a draft is never repainted.${doors}`);
+    if (model.open) stepNote(scene, `${scene.name}: the ${p.practice ? "practice picture" : p.draftMode ? "draft" : "painting"} is on the map. Open ground is painted whole and nothing counts its leaves, so give it a look yourself.`);   /* 0.21.1 */
+    else if (p.draftMode && !p.practice) tell(scene, `${scene.name}: the ${p.standIn ? "stand-in" : p.draftPaid ? "painting (a draft ask the paid painter painted)" : "draft"} is kept (${j.runs} doubtful squares${needsRepaint(j) ? `, over the ${LIMITS.allowed} allowed` : ""}); a draft is never repainted.${doors}`);
     else if (round >= 2) ui.notifications[lost.length || keepFirst ? "warn" : "info"](`${scene.name}: the repaint has ${j.runs} doubtful squares and ${major} piece(s) added, moved or missing, against ${p.first?.runs ?? "?"} squares before.${lostWords} Kept the ${keepFirst ? "first" : "second"} painting.${doors}`);
     else if (needsRepaint(j) || major) ui.notifications.warn(`${scene.name}: ${j.runs} doubtful squares.${lookWords} This painting came back over an hour ago, or before the world was last started, so it is kept without a repaint (paint it again from the API if you want).${doors}`);
     else tell(scene, `${scene.name}: the painting matches the model (${j.runs} doubtful squares, up to ${LIMITS.allowed} allowed).${lookWords}${doors}`);

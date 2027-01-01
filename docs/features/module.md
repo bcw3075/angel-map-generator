@@ -60,10 +60,12 @@ The dialog offers the five new kinds, a row **A mill's power** (water or wind, s
 - 0.11.1: when a scene of this module is drawn (`canvasReady`), every user's page reads each region's `polygonTree` once. Foundry's own move of a token by a script (a teleport) fails with "testPoint" on a region nobody has looked at on that page.
 - `ready` also asks about half-made scenes (writer.md) and closes an old "Describe it" ask (describe.md).
 - The build dialog starts as a small family's house with its floors "by the household" (0.18.0): `upper` is `""` for that, a number when the GM picks one. For a kind that has no household, `""` counts as none, so no notice says floors were taken away. The last picks, the household too, are held on the page until it reloads.
+- **0.21.1**: the button is "Build a place", since a camp is no building; the dialog's kinds are the buildings and `OPEN` together, and a camp's last answers are kept like the others. the API's fight words answer only a GM: a camp's words tell its traps.
+- **0.21.2**: the dialog's kinds take in the old road post, and the notice about floors says that it has its own.
 
 ## Checks
 - (md-1) {live} The module loads in PF2 Test with no console error on the bridge's page, Angel's and Test Player's; `api` is there; the setting shows in Configure Settings.
-- (md-2) {live} The house button shows as "Build a building" in Survey Sheet's Maps group, seventh in it (after Map key), with Survey Sheet on, and only for GMs (Test Player sees no button).
+- (md-2) {live} The house button shows as "Build a place" in Survey Sheet's Maps group, seventh in it (after Map key), with Survey Sheet on, and only for GMs (Test Player sees no button).
 - (md-3) {unit} Hook handlers have block bodies; every script parses.
 - (md-4) {live} With the bridge's hourly limit reached, Angel's page offers "Allow 30 more this hour"; pressing it writes the grant, the ask goes again and is painted; "Not now" leaves the failure as it is.
 - (md-5) {unit} The build's notices: a keep's and a castle's own floors, the large keep, the guard tower's two upper floors, a ruined keep, the small smithy.

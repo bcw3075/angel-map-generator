@@ -32,6 +32,9 @@ The progress panel: a card at the top of each GM page for every map being built,
 
 - 0.11.1: a refusal for the hourly limit shows as waiting, not failed; a repaint that failed shows the first painting as kept, with the reason; a painting that couldn't be put on the map says so.
 
+## How it works, 0.21.1
+- A camp's end says that nothing counts open ground and asks for a look (`doneWords`, from the check's `open`); it said that the painting matched the model, which nothing had checked. A camp's ask (it carries `sharp`) promises no check on the way either, and a camp's draft claims no count.
+
 ## Checks
 - (pg-1) {unit} The stages follow the paint flag: waiting round 1 and 2, done without a check (inside and past 10 minutes), before 0.1.1, failed, and the done words.
 - (pg-2) {live} A build with Paint ticked from the real button: the panel shows the build, then the painting with its bar and time, then the check (and the repaint and its check when the check asks for one), then the finished words for about 20 seconds, then goes. Looked at on the GM's page, the panel not covering the notices or the scene controls.

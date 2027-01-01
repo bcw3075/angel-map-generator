@@ -91,6 +91,8 @@ The **five kinds of 0.8.0**: `BUILDINGS` gives each its rooms by size (`front`/`
 - A guard tower goes through `ringTower` (strong.md) after its floors are furnished, and its map grows by the ring; its posts and a castle keep's are set before the furnishing.
 - `hallLayout` for a keep castle: the range runs the ward's whole width, the kitchen takes at most five of the spare squares and the great hall the rest; a pantry over nine wide parts into a pantry and a buttery, the buttery by the hall.
 - A small fort's keep holds its strong room (`lockup`) two squares wide between its two stores.
+- **0.21.1**: `kindDef`, `normalBrief`, `placeFromBrief`, `footprintOf` and `briefProblems` hand a camp to camp.mjs before any rule for rooms is met; `BUILDINGS` holds no camp, so what walks every building is as it was. `placeFromBrief` takes a `season` for a place with no spot (camp.md).
+- **0.21.2**: `kindDef`, `normalBrief`, `placeFromBrief`, `footprintOf` and `briefProblems` hand an old road post to roadpost.mjs, as they do a camp to camp.mjs; `BUILDINGS` doesn't hold it.
 
 ## Checks
 - (bc-17) {unit} Nothing alive, polished, scrubbed, locked or left lying of worth in a place left for years; in a kept one the hounds and the locks stay.
@@ -122,4 +124,4 @@ The **five kinds of 0.8.0**: `BUILDINGS` gives each its rooms by size (`front`/`
 ## Open items
 - How Rhea wants to ask in words (a box Claude reads into the brief through the bridge, or the form only): asked 2026-12-08 on a decision card; the notes box is built once she answers.
 - The design's L-shaped footprint with a lean-to for humble places, and the tailor and apothecary kinds, are not built yet (the chapel is the temple kind, the farmstead the farm, 0.8.0).
-- A building wider than 22 squares paints softer at 1K: the dialog says so; whether 2K is enough for the widest (28 squares) is unverified.
+- A building wider than 22 squares paints softer at 1K: the dialog says so. A 40 by 14 frame painted by Google was sharp (u-49).

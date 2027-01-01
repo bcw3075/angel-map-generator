@@ -36,6 +36,7 @@ The check after painting: judges a painting against the model (bare floor still 
 - **A look answered in thousandths** (0.4.2, u-10, code review MG-5): the look once gave x 204, y 543 for percent; Gemini's vision models are trained to give boxes on a 0 to 1000 scale. `judgeLook` reads an answer with any position past `LOOK.overPct` (110) whole as thousandths (`thousandths` on the result); one still off the scale after that is unreadable (`error`): no look, so it never buys a repaint.
 - 0.14.0: a watermill's race far below an upper floor is no bare ground: it is skipped by the bare squares and named in the look's list, or a repaint would have asked for plain grass over the water.
 - 0.15.0: a stack on a lower roof and the channel's water are not bare ground: `bareSquares` leaves their squares out, and the look's count of chimneys includes the stacks on the roofs below.
+- 0.21.2: a fall of rubble (place.mjs `isFall`) is counted like any piece, since it is painted with its floor; real flights stay out of the count.
 
 ## How it works, 0.7.0
 The look check only judges doors and windows; a ruin's gaps and stubs and a crypt's archways are walls' business (the scene's walls are written from the model).
@@ -49,6 +50,7 @@ The look check only judges doors and windows; a ruin's gaps and stubs and a cryp
 
 ## How it works, 0.16.0
 - `judgePixels` leaves arrow slits out of "looks like solid wall": a slit is a hand's breadth of dark in a stone face and measures like the wall on a perfect picture too. A guard tower's Practice build warned of three (live, 2026-12-23). It is words in the notice only; no repaint ever hung on it.
+- **0.21.1**: a place in the open has no bare squares to compare (`bareSquares` answers none): camp.md says why.
 
 ## Checks
 - (bc-14) {unit} The pixel check calls what lies outside the walls what it is.

@@ -8,6 +8,8 @@ import { roofStacks, roofWords, coveringOf, COVER_SHORT, COVER_OLD } from "./roo
 import { WALLS, WALLS_ABOVE } from "./surroundings.mjs";
 import { messWords } from "./mess.mjs";
 import { groundPrompt } from "./holy.mjs";
+import { campProblems, campPrompt } from "./camp.mjs";
+import { postPrompt } from "./roadpost.mjs";
 
 export const SCHEMA = 2;   /* 2 (0.1.1): pieces carry kind, id and face; doors are leaves; lights name their fixture */
 export const SQ_FT = 5;
@@ -169,6 +171,7 @@ export function segments(floor) {
 /* `quality`: with the dead space too, bare corners and walls a filler should have taken: a matter of looks the tests and the bench read.
    The writer leaves it out (0.11.1, the bug check's finding 1: nearly half the three-storey mills were refused for four bare squares of wall) */
 export function problems(place, floor = place.floors[0], { quality = true } = {}) {
+  if (place.open) return campProblems(place);
   const bad = [];
   for (const o of floor.openings) if (wallOf(floor, o) < 0) bad.push(`An opening at ${o.a}-${o.b} isn't on any wall.`);
   for (const o of floor.openings) if (o.kind === "window" && floor.walls[wallOf(floor, o)]?.kind !== "outer") bad.push(`A window at ${o.a}-${o.b} is on an inside wall.`);
@@ -251,7 +254,7 @@ export function placementProblems(place, floor = place.floors[0], { quality = tr
     const inside = floor.rooms.filter(r => hits(p, r));
     /* an outside piece may touch the wall's thickness (a chimney), no more (0.16.0: a strong part's flue runs in its solid ring, its stack
        stands on that wall's top) */
-    if (k.outside) { if (!p.niche) for (const r of inside) if (!(p.kind === "gateleaf" && r.purpose === "gate") && !(p.kind === "chimney" && (r.ring || p.onWall)) && Math.min(Math.min(p.x + p.w, r.x + r.w) - Math.max(p.x, r.x), Math.min(p.y + p.h, r.y + r.h) - Math.max(p.y, r.y)) > 0.25) bad.push(`${name(p)} reaches into ${r.label}.`); }
+    if (k.outside) { if (!p.niche && !((p.grown || p.cause) && place.ruin)) for (const r of inside) if (!(p.kind === "gateleaf" && r.purpose === "gate") && !(p.kind === "chimney" && (r.ring || p.onWall)) && Math.min(Math.min(p.x + p.w, r.x + r.w) - Math.max(p.x, r.x), Math.min(p.y + p.h, r.y + r.h) - Math.max(p.y, r.y)) > 0.25) bad.push(`${name(p)} reaches into ${r.label}.`); }
     else if (inside.length > 1 || (inside.length === 1 && (p.x < inside[0].x - EPS || p.y < inside[0].y - EPS || p.x + p.w > inside[0].x + inside[0].w + EPS || p.y + p.h > inside[0].y + inside[0].h + EPS)))
       bad.push(`${name(p)} crosses a wall.`);
   }
@@ -534,10 +537,16 @@ const mainFloor = floor => { const n = {}; for (const r of floor.rooms) if (!r.s
 /* 0.8.2 (Fable review 10, findings 3, 4 and 6): with its flights taken out the painter saw bare floor there and filled it (a barrel on the
    smithy's stair foot, a pan stand on the house's); `later` keeps where each flight goes, so the prompt keeps it and its ends clear */
 /* castles part 2 (slice A): a spiral stair has no close-up; it stays in its floor's own painting as a named piece */
+/* 0.21.2: so does a way down that is no staircase, a floor broken through and its rubble slope (a ruin's `fallen` flight): live, its close-up
+   sheet asked for "a wooden staircase" and laid one over the rubble */
+export const hasCloseUp = flight => !flight.spiral && !flight.fallen;
+/** A piece of such a fall: the broken floor above, the slope below. */
+export const isFall = p => p.kind === "cavein" || p.kind === "screeslope";
+const paintedLater = p => p.stair && !p.spiral && !isFall(p);
 const pitHatch = p => p.kind === "trapdoor" && p.entry && !p.fallen;
 export const forPainter = floor => floor.pieces.some(pitHatch) ? forPainter({ ...floor, pieces: floor.pieces.filter(p => !pitHatch(p)) })   /* 0.10.0: the pit's hatch is high overhead in its vault: nothing of it is on this floor to paint */
-  : floor.pieces.some(p => p.stair && !p.spiral) ? { ...floor, pieces: floor.pieces.filter(p => !p.stair || p.spiral),
-  later: floor.pieces.filter(p => p.stair && !p.spiral).map(({ x, y, w, h, face }) => ({ x, y, w, h, face })) } : floor;
+  : floor.pieces.some(paintedLater) ? { ...floor, pieces: floor.pieces.filter(p => !paintedLater(p)),
+  later: floor.pieces.filter(paintedLater).map(({ x, y, w, h, face }) => ({ x, y, w, h, face })) } : floor;
 /** What the floor's painting keeps bare round a flight: its own squares, and the one square at the end a token steps on or off on this
     floor (the stairs' foot below, the stairwell's head above: the piece's `face`), only where that square is in the flight's own room
     and the model has nothing on it. 0.8.4 (V82-1): a square at both ends whatever was there ordered one spot bare and furnished at
@@ -657,6 +666,8 @@ function promptText(place, floor, { bare = [], pad = padTo(place), short = false
   if (place.ground) { const season = place.yard?.season, wins = floor.openings.filter(o => o.kind === "window"), at = p => [Math.round(100 * (pad.ox + p.x + p.w / 2) / pad.cols), Math.round(100 * (pad.oy + p.y + p.h / 2) / pad.rows)];
     return groundPrompt(place, floor, { at, count, bare, season: season ? (place.yard.ground !== "grass" ? SEASON_WORDS[season].replace(/\bgrass\b/g, "growth") : SEASON_WORDS[season]) : null, walls: wallsSaid(place),
       openings: `One doorway in its front wall, an empty gap a square wide with no door leaf painted${wins.length ? `; ${count(wins.length)} windows, ${PANES[wins[0].glazing] ?? PANES.glass}, each exactly where the render shows it` : ""}.` }); }
+  if (place.open) return campPrompt(place, floor, { pad });   /* 0.21.1: open ground has words of its own */
+  if (place.post) return postPrompt(place, floor, { pad });   /* 0.21.2 */
   const whole0 = floor; floor = ringSaid(floor);   /* 0.16.0 */
   const byId = new Map(floor.pieces.filter(p => p.id).map(p => [p.id, p]));
   const label = p => p.on ? `${p.label} on ${(byId.get(p.on)?.label ?? "a table").replace(/^an? /, "the ").replace(/ with .*/, "")}` : p.label;

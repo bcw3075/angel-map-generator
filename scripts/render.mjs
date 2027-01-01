@@ -5,6 +5,7 @@
    a pane; each piece is shaped and drawn so it reads as what it is; every light has its fixture; and the picture is
    padded to the image model's ratio. Runs in any browser with WebGL; no Foundry globals, so the render test runs it as is. */
 import * as T from "./vendor/three.mjs";
+import { campDrawn, drawCampThing, drawGround } from "./campdraw.mjs";
 import { chairFace, thingOf, thingBox, drawThing } from "./things.mjs";
 import { holyDrawn, drawHoly, drawFlags, drawWet } from "./holydraw.mjs";
 import { agedRoofs, segments, SQ_FT, WALL_T, WALL_H, wallHeight, roomAt, padTo, same } from "./place.mjs";
@@ -1117,6 +1118,18 @@ function clearSheet(w, h, n, doc, draw) {
   const c = doc.createElement("canvas"); c.width = Math.max(8, Math.round(w * n)); c.height = Math.max(8, Math.round(h * n)); draw(c.getContext("2d"), c.width, c.height);
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
 }
+/** 0.21.1: a camp's whole ground as one sheet, past the map's edges as far as the picture's padding. Its colours are laid as they are, with no light of
+    ours on them: they carry their own. */
+function layCampGround(place, pad, scene, doc) {
+  const F = SQ_FT, more = { x: Math.ceil((pad.cols - place.cols) / 2 + 0.5), y: Math.ceil((pad.rows - place.rows) / 2 + 0.5) }, cols = place.cols + 2 * more.x, rows = place.rows + 2 * more.y, n = 64, cv = doc.createElement("canvas"); cv.width = cols * n; cv.height = rows * n; drawGround(cv, place, more, n);
+  const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 4; const m = new T.Mesh(new T.PlaneGeometry(cols * F, rows * F), new T.MeshBasicMaterial({ map: tx, toneMapped: false })); m.rotation.x = -Math.PI / 2; m.position.set((place.cols / 2) * F, 0, (place.rows / 2) * F); scene.add(m);
+}
+/** One of a camp's things: its drawing on a clear sheet at its height, its own soft shadow drawn with it. */
+function layCampThing(p, D, scene, doc, base, hgt) {
+  const F = SQ_FT, cv = doc.createElement("canvas"), { w, h } = drawCampThing(cv, p, 96), tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 4;
+  const m = new T.Mesh(new T.PlaneGeometry(w * F, h * F), new T.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, toneMapped: false })); m.rotation.x = -Math.PI / 2;
+  const y = base + (D.lift ?? hgt); m.position.set((p.x + p.w / 2) * F, y + 0.05 + (p.x + p.w / 2 + p.y) * 0.0004, (p.y + p.h / 2) * F); m.renderOrder = 10 + y + (p.y + p.h) * 0.001; scene.add(m);
+}
 function topMaterial(p, doc, extra) {
   const n = 128, W = Math.max(8, Math.round(p.w * n)), H = Math.max(8, Math.round(p.h * n)), c = doc.createElement("canvas"); c.width = W; c.height = H;
   drawTop(p, c.getContext("2d"), W, H, n, extra);
@@ -1412,11 +1425,12 @@ export function buildScene(place, floor, doc = globalThis.document) {
      down); or solid dark earth with no paths (a cellar, "earth") */
   const GW = (pad.cols + 4) * F, GH = (pad.rows + 4) * F, out = floor.outside ?? "yard", drop = out === "below" ? -Math.max(10, floor.elev ?? 10) : 0;
   /* the yard far below is shaded a little darker, and the rooms' floors cast the building's shadow on it, so it reads as further away */
-  const keep = place.keep ? { block: keepStone(place, scene, doc, floor.at), solid: (x, y) => floor.rooms.some(r => r.solid && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) } : null;   /* (keeps alone: solid masonry, the thin yard wall, the yard seen from above) */
+  const keep = place.keep || place.post ? { block: keepStone(place, scene, doc, floor.at), solid: (x, y) => floor.rooms.some(r => r.solid && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) } : null;   /* (keeps alone: solid masonry, the thin yard wall, the yard seen from above) */
   /* 0.16.0: a strong part's solid ring (strong.mjs) is laid in the same masonry, whatever place it stands in */
   const mas = keep ?? (floor.rooms.some(r => r.ring && r.solid) ? { block: keepStone(place, scene, doc, floor.at), solid: (x, y) => floor.rooms.some(r => r.ring && r.solid && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) } : null);
   const ground = new T.Mesh(new T.PlaneGeometry(GW, GH), mat(drop < 0 ? (place.kind === "roof sheet" ? "#b8b8b8" : "#a0a0a0") : "#ffffff", { map: floorTexture(out === "earth" ? "deepEarth" : out === "rock" ? "bedrock" : COLORS[place.yard?.ground] ? place.yard.ground : "grass", 7, doc) }));
-  ground.rotation.x = -Math.PI / 2; ground.position.set(W / 2, drop, H / 2); ground.receiveShadow = true; if (!floor.below) scene.add(ground);
+  ground.rotation.x = -Math.PI / 2; ground.position.set(W / 2, drop, H / 2); ground.receiveShadow = true; if (!floor.below && !place.camp) scene.add(ground);
+  if (place.camp) layCampGround(place, pad, scene, doc);
   ground.material.map.repeat.set(GW / F / 3, GH / F / 3);
   /* castles part 4, slice C: a court castle's ground inside the curtain (beaten earth, cobbles before the doors), under the paths */
   if (out !== "earth" && out !== "rock") for (const p of (place.yard?.patches ?? []).filter(p => !p.worn && p.tex !== "flags" && p.tex !== "wet")) {
@@ -1656,6 +1670,8 @@ export function buildScene(place, floor, doc = globalThis.document) {
       m.position.set(x, base + 0.3, z); m.castShadow = m.receiveShadow = true; scene.add(m); continue; }
     const holy = holyDrawn(p);
     if (holy) { layHoly(p, holy, scene, doc, base, hgt); continue; }
+    const campy = campDrawn(p);
+    if (campy) { layCampThing(p, campy, scene, doc, base, hgt); continue; }
     const mine = gone(p, extra.dark) ? null : namedPiece(p);
     if (mine) { namedBody(p, mine, top, scene, doc, base, hgt); continue; }
     /* 0.20.1: a thing two strangers could not name from above has a drawing of its own (things.mjs) */
@@ -1766,6 +1782,7 @@ export function buildScene(place, floor, doc = globalThis.document) {
     if (k.shape === "stairwell") {
       /* the hole: its drawing laid flat, and a timber railing round its three sides that are not the head (where you step off) */
       const hole = new T.Mesh(new T.PlaneGeometry(w, d), top); hole.rotation.x = -Math.PI / 2; hole.position.set(x, 0.07, z); scene.add(hole);
+      if (/no rail left/.test(p.label ?? "")) continue;   /* 0.21.2: a ruin's, its timber rotted away */
       const railM = mat("#5a3a20"), rh = 3, rt = 0.45;   /* (builder detail, slice 1: darker than the floor's planks, so it reads) */
       for (const side of ["n", "s", "e", "w"]) if (side !== p.face) {
         const hor = side === "n" || side === "s", len2 = hor ? w : d, rx = side === "e" ? x + w / 2 : side === "w" ? x - w / 2 : x, rz = side === "s" ? z + d / 2 : side === "n" ? z - d / 2 : z;
@@ -1938,7 +1955,9 @@ export function buildScene(place, floor, doc = globalThis.document) {
 
 /** Photographs one floor, padded to the image model's ratio; resolves to `{ blob, pad }`: a JPEG of pad.cols x pad.rows squares at `ppsq`
     pixels a square, and where the map sits inside it (`padTo`). */
-export async function photograph(place, floor, { ppsq = 64, quality = 0.92, doc = globalThis.document } = {}) {
+/** `soft` (0.21.1): also the padded picture out of focus by that share of a square, for a painter that would only copy a picture as finished as a
+    camp's drawings (camp.md). */
+export async function photograph(place, floor, { ppsq = 64, quality = 0.92, soft = 0, doc = globalThis.document } = {}) {
   const { scene, pad } = buildScene(place, floor, doc), F = SQ_FT;
   const width = Math.round(pad.cols * ppsq), height = Math.round(pad.rows * ppsq), canvas = doc.createElement("canvas");
   canvas.width = width; canvas.height = height;
@@ -1962,7 +1981,10 @@ export async function photograph(place, floor, { ppsq = 64, quality = 0.92, doc 
       crop.getContext("2d").drawImage(canvas, Math.round(pad.ox * ppsq), Math.round(pad.oy * ppsq), mw, mh, 0, 0, mw, mh);
       map = await toBlob(crop);
     }
-    return { blob, pad, map };
+    if (!soft) return { blob, pad, map };
+    const s = doc.createElement("canvas"), g = s.getContext("2d"), px = soft * ppsq; s.width = width; s.height = height;
+    g.drawImage(canvas, 0, 0); g.filter = `blur(${px}px)`; g.drawImage(canvas, 0, 0);   /* the sharp one under it, or its edges fade to nothing */
+    return { blob, pad, map, soft: await toBlob(s) };
   } finally {
     renderer.dispose(); renderer.forceContextLoss?.();
     scene.traverse(o => { o.geometry?.dispose?.(); for (const m of [o.material].flat()) if (m) { m.map?.dispose?.(); m.dispose?.(); } });

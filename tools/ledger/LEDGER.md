@@ -2,24 +2,24 @@
 
 Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow is in README.md.
 
-1443 findings, 67 rules (42 checked by the critic, 13 by a unit test, 12 by eye), 0 exceptions.
+1524 findings, 67 rules (42 checked by the critic, 13 by a unit test, 12 by eye), 0 exceptions.
 
 ## Kinds of mistake
 
 | Kind | Findings | Principle |
 |---|---|---|
-| K1 | 97 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
+| K1 | 103 | Access: walk each person's daily route (visitor, cook, servant, guest, priest); every route has a door, and no service route crosses a public room or the street front. |
 | K2 | 118 | Light and warmth: every room people use has a window where it has outside wall, a light at night, and a fire where its rank expects one; windows never touch, sit along a flight, or all share one wall. |
-| K3 | 101 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
+| K3 | 104 | Scale: count who lives and works there; beds, stalls and room sizes rise with size and means, never fall, and no room is huge for one bed. |
 | K4 | 33 | Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts. |
 | K5 | 199 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
-| K6 | 43 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
-| K7 | 140 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
-| K8 | 213 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
-| K9 | 35 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
-| K10 | 244 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
-| K11 | 142 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
-| K12 | 78 | A real place: its spans, ranges, walls, fires, beds, farm buildings, water and paths are what such a building has where it stands, for who lives there; planned from the facts (class, cover, span, settlement, household), never patched after. |
+| K6 | 44 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
+| K7 | 143 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
+| K8 | 229 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
+| K9 | 43 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
+| K10 | 277 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
+| K11 | 148 | Arrangement: like pieces in a room are laid as a person would set them: rows, even spacing, one way round, nothing stranded loose in the floor; judged as hard as how many there are, and on the painted picture as well as the layout. |
+| K12 | 83 | A real place: its spans, ranges, walls, fires, beds, farm buildings, water and paths are what such a building has where it stands, for who lives there; planned from the facts (class, cover, span, settlement, household), never patched after. |
 
 ## Rules
 
@@ -614,3 +614,13 @@ Per case its latest line and the one before it, so a change shows (tools/ledger/
 - R116-14 (K11, deferred): Niches stand back to back in a thin partition.
 - R116-17 (K11, declined): Four shrubs stand at the map's corners.
 - R116-18 (K11, deferred): A nave's windows are staggered and a hall's braziers uneven.
+- R121-3 (K11, accepted): Camp: every layout still has shelters in an arc round a fire.
+- R122-7 (K9, accepted): A page's console can still read a trap's region.
+- R122-8 (K9, declined): A turned shelter's cover ring follows the squares, not its slant.
+- R122-9 (K9, deferred): Another module's list of burning things does not name a campfire.
+- R127-1 (K10, deferred): Camp, painted: a lookout's trunk close up reads a little like a tree lying on its platform.
+- R127-2 (K10, deferred): Camp, painted: pale bare trees with three to five limbs still read a little as coral.
+- R127-3 (K10, deferred): Camp, painted: the water skins and the torches are hard to name.
+- R127-4 (K10, deferred): Camp, painted: inked outlines on stones and logs, a barrier a little neatly woven.
+- R128-8 (K1, declined): Road post: Food for the kitchen and feed for the beasts share cellars reached past the keeper.
+- R128-14 (K12, declined): Road post: Every layout number gives one plan.

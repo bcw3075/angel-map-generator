@@ -3,6 +3,7 @@
    Pathfinder's rule and which the GM's ruling, and what is only this module's reading.
    A creature's size is by whole squares: 1 Medium, 2 Large, 3 Huge, 4 Gargantuan. Its height is not looked at (the level's `height` is told). */
 import { fightSummary, fightOf, slowRects } from "./fight.mjs";
+import { campRead, campFightWords } from "./camp.mjs";
 import { kindOf, burns, opensDown } from "./catalog.mjs";
 import { lightNow } from "./clock.mjs";
 import { useZones, SQ_FT } from "./place.mjs";
@@ -190,7 +191,7 @@ function readLevel(place, f, floors) {
       const off = ([x, y]) => Math.hypot(x - st.x - st.w / 2, y - st.y - st.h / 2); if (inside(q[0]) || inside(q[1])) { const c = spaceOf(...(off(q[0]) < off(q[1]) ? q[1] : q[0])); if (c >= 0 || f.outside === "yard") { s = c; shut = o.kind === "door" && !o.open; } } }
     if (s == null) for (const z of useZones({ ...p, ...(p.kind === "spiral" ? {} : { face: up ? st.footFace ?? p.face : st.headFace ?? p.face }) })) { const c = spaceOf(z.x + z.w / 2, z.y + z.h / 2); if (c >= 0 || (p.outdoor && f.outside === "yard")) { s = c; break; } }
     if (s == null || (through(s) && stands >= 0)) s = stands;
-    climbs.push({ space: s, way: { stair: st.id, to: to?.id ?? null, toName: `${up ? "up" : "down"} to ${called(to)}`, what: spiral ? "spiral stair" : "stair", up, wide, at: [st.x + st.w / 2, st.y + st.h / 2], floor: true, open: !shut, sees: false } }); }
+    climbs.push({ space: s, way: { stair: st.id, to: to?.id ?? null, toName: `${up ? "up" : "down"} to ${called(to)}`, what: spiral ? "spiral stair" : st.id === "kitchen-fall" ? "rubble slope" : "stair", up, wide, at: [st.x + st.w / 2, st.y + st.h / 2], floor: true, open: !shut, sees: false } }); }
   for (const p of f.pieces) { const c = spaceOf(p.x + p.w / 2, p.y + p.h / 2);
     if ((p.kind === "ladder" && !p.stair) || rope(p)) { const g = over(p); if (g) climbs.push({ space: c, way: { stair: hatchId(g, hatch(g, p)), to: g.id, toName: `up to ${called(g)}`, what: rope(p) ? "rope and trapdoor" : "ladder and trapdoor", up: true, wide: 1, at: [p.x + p.w / 2, p.y + p.h / 2], floor: true, open: false, sees: false } }); }
     if (p.kind === "trapdoor" && !p.entry && !rope(p)) { const g = lower(p), by = g?.pieces.find(q => (q.kind === "ladder" || rope(q)) && near(p, q)); if (by) climbs.push({ space: c, way: { stair: hatchId(f, p), to: g.id, toName: `down to ${called(g)}`, what: rope(by) ? "trapdoor and rope" : "trapdoor and ladder", up: false, wide: 1, at: [p.x + p.w / 2, p.y + p.h / 2], floor: true, open: opensDown(p), sees: false } }); } }
@@ -234,7 +235,7 @@ function readLevel(place, f, floors) {
 
   const lines = s => (s.many ? within : all), rooms = [], places = L.spaces.map((_, i) => i).filter(i => !through(i) && !recess(i));
   for (const i of places) { const s = L.spaces[i], w = from(i), t = things(i), fits = blockOf(L, s, s.clear, lines(s)), good = w.filter(usable);
-    for (const x of w) if (x.floor && !x.up) t.hold.unshift({ what: /trapdoor/.test(x.what) ? "the trapdoor" : "the head of the stair", at: x.at });
+    for (const x of w) if (x.floor && !x.up) t.hold.unshift({ what: /trapdoor/.test(x.what) ? "the trapdoor" : x.what === "rubble slope" ? "the top of the rubble slope" : "the head of the stair", at: x.at });
     rooms.push({ id: idOf(s), ...(s.many ? { ids: s.many.map(q => q.id) } : {}), label: s.label, name: name(i), ...(s.room?.bld ? { bld: s.room.bld } : {}), box: boxOf(L, s), ...(s.room?.cover === "open" || !s.room || (f.ruin && s.room.cover !== "vaulted") ? { open: true } : {}), passes: Math.max(blockOf(L, s, s.cells, lines(s)), s.cells.length <= 4 && s.room && Math.min(s.room.w, s.room.h) === 1 ? w.reduce((m, x) => Math.max(m, x.floor ? 1 : x.wide), 0) : 0), squares: s.cells.length, clear: s.clear.length,
       ways: w.map(told), secondWay: good.length > 1, holds: sizeOf(fits),
       recesses: new Set(ways.filter(x => (x.a === i && recess(x.b)) || (x.b === i && recess(x.a))).map(x => (x.a === i ? x.b : x.a))).size, ...(slitsIn.get(i) ? { slits: slitsIn.get(i) } : {}), ...(holes(i) ? { overhead: holes(i) } : {}), ...((home.get(i) ?? []).some(p => p.kind === "grate") ? { grates: home.get(i).filter(p => p.kind === "grate").length } : {}), ...(parapet.has(i) ? { parapet: true } : {}), ...(windowless(i) ? { windowless: true } : {}), ...t, ...(s.clear.length >= WIDE && seesAll(L, s, lines(s)) ? { oneSpot: true } : {}), light: light(s.cells) }); }
@@ -248,7 +249,7 @@ function readLevel(place, f, floors) {
   return { ...fightSummary(f, { cols: place.cols, rows: place.rows }), ...(f.height ? { height: f.height } : {}), under: under(f), ...(f.ruin ? { roofless: true, ...(f.pieces.some(p => /\bstump\b.*\bstair/.test(p.label ?? "")) ? { stump: true } : {}), emptyWindows: f.openings.filter(o => o.kind === "window" && !o.slit && !o.inner).length } : {}), rooms, joins, ...(outside ? { outside } : {}) };
 }
 /* two ways walked through one after the other: the one that is shut, or stops the most, names them both, and an open grille or portcullis beside it is told */
-const RANK = ["open side", "open way", "archway", "breach", "low broken wall", "empty doorway", "empty gateway", "spiral stair", "stair", "iron grille", "portcullis", "door", "double door", "gate", "barred door"], rank = w => RANK.indexOf(w.what) + (w.open ? 0 : 100);
+const RANK = ["open side", "open way", "archway", "breach", "low broken wall", "empty doorway", "empty gateway", "spiral stair", "stair", "rubble slope", "iron grille", "portcullis", "door", "double door", "gate", "barred door"], rank = w => RANK.indexOf(w.what) + (w.open ? 0 : 100);
 function worse(p, q) { const [a, b] = rank(p) >= rank(q) ? [p, q] : [q, p], grille = [b.also, a.also, ["iron grille", "portcullis"].includes(b.what) ? `${b.open ? "open" : "shut"} ${b.what}` : null].find(Boolean); return { what: a.what, label: a.label ?? b.label, ...(grille ? { also: grille } : {}) }; }
 
 /* the biggest creature that gets from outside into each room and has clear squares to stand in there (`comesIn`), and the biggest that gets there at
@@ -266,6 +267,7 @@ function comingIn(read) {
 
 /** The whole place's fight read: { [floor id]: level }. */
 export function fightRead(place) {
+  if (place.open) return campRead(place);   /* 0.21.1 */
   const floors = (place.floors ?? []).map(whole), read = Object.fromEntries(floors.map(f => [f.id, readLevel(place, f, floors)])); comingIn(read); return read;
 }
 
@@ -290,6 +292,7 @@ function extras(x) {
 /** The read as plain sentences for a GM: [{ id, name, lines }], the ground floor first, then up, then down. A level's own lines come first, with what
     holds for most of its rooms said once; then a line a room, which tells the light and the size only where they differ. */
 export function fightWords(place, read = fightRead(place)) {
+  if (place.open) return campFightWords(place);
   const out = [], order = [...(place.floors ?? [])].sort((a, b) => ((a.elev ?? 0) < 0) - ((b.elev ?? 0) < 0) || Math.abs(a.elev ?? 0) - Math.abs(b.elev ?? 0));
   for (const f of order) { const r = read[f.id], lines = []; if (!r) continue; const size = usual(r.rooms.map(x => x.comesIn)), light = usual(r.rooms.map(x => lightWords(x.light)));
     const most = [...(size && size !== "none" ? [`the biggest creature that gets in is ${size}`] : []), ...(light ? [`the light is ${light}`] : []), ...(r.height && r.rooms.some(x => !x.open) ? [`indoors the ceiling is ${r.height} ft up`] : [])];

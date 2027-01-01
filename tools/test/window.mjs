@@ -25,6 +25,18 @@ t("wn-1 only the questions that fit the kind are asked: way in, power, faith, ga
   assert.deepEqual(shown(form({ kind: "fixed:hand", painter: "none" })), []); assert.equal(form({ kind: "fixed:house", stand: "click" }).values.stand, "none"); assert.ok(!form({}, { sheet: false }).show.stand);
 });
 
+t("wn-19 an old road post is asked only its state, its layout number and where it stands; its floors are said to be its own, and what the window holds is what is built", () => {
+  const F = form({ kind: "roadpost", condition: "crumbling", size: "large", means: "grand", upper: 2, settlement: "city" }); assert.deepEqual(shown(F), ["condition", "floors", "fresh", "seed", "stand"]);
+  assert.deepEqual(F.options.condition.map(([k]) => k), ["kept", "abandoned", "crumbling", "fallen"]); assert.match(F.hints.seed, /Even numbers turn the plan round/); assert.ok(!/undefined|NaN/.test(JSON.stringify([F.hints, F.labels])));
+  for (const condition of ["kept", "abandoned", "crumbling", "fallen"]) { const v = form({ kind: "roadpost", condition }).values, b = normalBrief(v); for (const k of ["kind", "condition", "seed"]) assert.equal(String(v[k]), String(b[k]), k); assert.equal(paintCount(placeFromBrief(b)).checked, 2); }
+});
+t("wn-18 a camp is asked only what a camp has: its shelters, fire, back, watch and wood; an empty one no fire and no watch; it costs one picture", () => {
+  const F = form({ kind: "camp", upper: 2, cellar: true, settlement: "city" }); assert.deepEqual(shown(F), ["back", "condition", "fire", "fresh", "means", "seed", "size", "stand", "watch", "woods"]); assert.equal(F.labels.means, "Shelters"); assert.deepEqual([F.values.upper, F.values.cellar, F.hints.settlement, F.offers.instead], [0, false, "", null]);
+  assert.deepEqual(F.options.condition.map(([k]) => k), ["kept", "abandoned"]); assert.match(F.options.means[0][1], /lean-tos/); assert.match(F.hints.size, /About ten sleep there/); const E = form({ kind: "camp", condition: "abandoned" }); assert.ok(!E.show.fire && !E.show.watch && E.show.back);
+  assert.match(form({ kind: "camp", watch: "watched" }).hints.watch, /for you alone/); assert.match(F.hints.painter, /painted whole, once/); assert.ok(!/checked/.test(F.hints.painter));
+  for (const size of Object.keys(SIZES)) for (const condition of ["kept", "abandoned"]) for (const watch of ["none", "watched"]) { const v = form({ kind: "camp", size, condition, watch, fire: "cold", back: "bank" }).values, b = normalBrief(v); for (const k of ["kind", "size", "means", "condition", "back", "woods"]) assert.equal(String(v[k]), String(b[k]), k); }
+});
+
 t("wn-2 whatever is held, the window's own values are what the brief builds, and each is one of the choices shown and not greyed", () => {
   let seen = 0;
   for (const kind of Object.keys(BUILDINGS)) for (const size of Object.keys(SIZES)) for (const means of Object.keys(MEANS)) for (const condition of Object.keys(CONDITIONS)) for (const upper of [0, 1, 2]) for (const cellar of [false, true]) {

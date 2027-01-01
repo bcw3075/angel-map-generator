@@ -3,7 +3,7 @@
    Foundry does with it: that is a live check. Not a test itself. */
 import { register } from "node:module";
 /* render.mjs as writer.mjs imports it is a stub; everything else is the real file */
-const STUB = `export const lightSide = () => "nw"; export async function photograph(place) { const blob = new Blob(["x"], { type: "image/jpeg" }); return { blob, map: blob, pad: { cols: place.cols, rows: place.rows, dx: 0, dy: 0, aspect: "1:1" } }; }`;
+const STUB = `export const lightSide = () => "nw"; export async function photograph(place, f, o = {}) { const blob = new Blob(["x"], { type: "image/jpeg" }); return { blob, map: blob, ...(o.soft ? { soft: blob } : {}), pad: { cols: place.cols, rows: place.rows, dx: 0, dy: 0, aspect: "1:1" } }; }`;
 const js = s => `data:text/javascript,${encodeURIComponent(s)}`;
 register(js(`export async function resolve(s, c, n) { return /\\/render\\.mjs$/.test(s) && /writer\\.mjs/.test(c.parentURL ?? "") ? { url: ${JSON.stringify(js(STUB))}, shortCircuit: true } : n(s, c); }`));
 
@@ -50,7 +50,8 @@ export function boot() {
   globalThis.CONST = { GRID_TYPES: { SQUARE: 1 }, EDGE_SENSE_TYPES: { NONE: 0, LIMITED: 10, NORMAL: 20 }, WALL_MOVEMENT_TYPES: { NONE: 0, NORMAL: 20 }, WALL_DOOR_TYPES: { NONE: 0, DOOR: 1, SECRET: 2 }, WALL_DOOR_STATES: { CLOSED: 0, OPEN: 1, LOCKED: 2 } };
   globalThis.Scene = Scene;
   globalThis.Folder = { create: async d => { step("Folder.create"); const f = new Doc(d); game.folders.set(f.id, f); return f; } };
-  globalThis.game = { user: { id: "gm1", isGM: true }, users: Object.assign([], { activeGM: { id: "gm1" } }), world: { id: "w", lastPlayed: "launch 1" }, time: { worldTime: 0, serverTime: 5e6 }, scenes: new Coll(), folders: new Coll(),
+  globalThis.JournalEntry = { create: async d => { step("JournalEntry.create"); const j = new Doc(d); j.delete = async () => { game.journal.delete(j.id); }; game.journal.set(j.id, j); return j; } };
+  globalThis.game = { journal: new Coll(), user: { id: "gm1", isGM: true }, users: Object.assign([], { activeGM: { id: "gm1" } }), world: { id: "w", lastPlayed: "launch 1" }, time: { worldTime: 0, serverTime: 5e6 }, scenes: new Coll(), folders: new Coll(),
     modules: new Map([["angel-map-generator", { version: "test" }]]), pf2e: { settings: { worldClock: { worldCreatedOn: null } } },
     settings: { register: (m, k, o) => { reg[k] = o; }, get: (m, k) => { if (!reg[k]) throw new Error(`"${k}" is not a registered game setting`); return clone(val[k] ?? reg[k].default); },
       set: async (m, k, v) => { step(`setting.${k}`); val[k] = clone(v); reg[k].onChange?.(clone(v)); return v; } } };

@@ -51,6 +51,7 @@ The place model: a built place as plain data, and everything derived from it (wa
 - **Chimneys in the paint prompt (0.6.1):** a chimney against an outside wall is said with its place (percent across and down, like the yard's pieces), and a line of its own counts them: "Chimneys: exactly one, where the render shows it; no other chimney or stone stack anywhere" ("none" when a floor has none; a cellar's prompt says nothing of chimneys). Said only by its wall, Google painted a second stack on a house's side wall in 0.5.1 and 0.5.2, kept through the repaint; Rhea didn't like it (2026-12-11, 10:47 PM).
 
 - 0.17.0: every kind also says what hurts (`hazard`) and what it is good for (`handy`); `burns` and `opensDown`, whether a piece's state makes it so, live beside `KINDS` (fight.md).
+- 0.21.2: `forPainter` keeps a spiral and a fall of rubble (`isFall`) in the floor's own picture; `hasCloseUp(flight)` says which flights get a stairs' close-up.
 
 ## How it works, 0.4.0
 - `problems(place, floor)` enters the ground floor from outside and needs a front door there; a cellar or upper floor is entered from its stair squares (and has no stairs to it is a problem), and each flight of `place.stairs` must have its piece on this floor on the same squares with its use side in a room. Walk pieces (stairs) count as no obstacle in the room-to-fight count.
@@ -101,6 +102,8 @@ A **parapet** (a tower's roof, floors.md) is 3.5 ft in `WALL_H`, so `foundryWall
 - Words still past 8,000 characters after every other cut lose what they say a second time (`SAID_TWICE`): a small abandoned castle's whole ground floor in one picture.
 - Strong parts (strong.md): `ringSaid(floor)` is the floor as its words speak of it, without the ring's bare squares, each opening through the ring said once where it meets its room; `ringWords` says the wall's thickness in feet, that it is solid stone right through, and where its flues show. The `short` inventory's `solid` option is gone: a wall top is no floor and says only its label.
 - `problems`: a `post` takes no square of the room to fight or of a piece's clear floor; a chimney may stand in a ring; a `splay` gap counts as a window (a low piece may stand before it); a lock-up's walls may be bare.
+- **0.21.1**: `placeProblems` and `paintPrompt` hand a place in the open to camp.mjs.
+- **0.21.2**: in a ruin a thing of the outdoors may lie in a room when it grew there or an event put it there (`grown`, `cause`). `paintPrompt` hands an old road post to `postPrompt`.
 
 ## Checks
 - (bc-13) {unit} Every floor's words fit what the bridge takes, and none leaves a list empty.

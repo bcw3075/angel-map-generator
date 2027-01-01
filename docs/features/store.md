@@ -45,6 +45,9 @@ The painting store and practice mode: a painting already paid for is reused at n
 - 0.11.1: `sendAsk` is where an ask is let through or refused (`mayAsk`), given its page (`page`) and written with the queue's change. `stale`, `freshAnswer`, `busyWith`, `mine` and `still` live here, so every kind of ask reads the same test. `recordDone` marks what it counted, in the tally's own write.
 - 0.11.1 (reviews): a sidecar that can't be written is remembered by its key (`keep`, `unkept`) and written again before the next paid ask (`storeKept`); `inStore` says whether a painting can be had again for nothing. A paid ask is refused while one is missing: a store that can't be read still holds nothing up, one that can't be written does.
 
+## How it works, 0.21.1
+- A practice painting answers with `ask.sharp` when the ask has one (a camp's painter is sent a soft picture nobody should be shown), else with its own photograph, as before.
+
 ## Checks
 - (rs-8) {unit} A painter model chosen for an ask: the keys pinned before slice C unchanged while none is chosen; a chosen one another key (not a masked fix's); `askKey` reads it from `paintModel`, never from the answer's `model`; it rides `modeOf`, `modeFields`, `retryArgs` (a roof sheet's too) and `requestPaint`; `pending` sends it as `model` on a plain ask and the mask's own model on a masked one; "" is the bridge's own.
 - (rs-9) {live} With `paintModel` set to gemini-nano-banana-3, a paid ask reaches the bridge with `model` and comes back painted by that model (the answer's `model`); with it "", the bridge's own.

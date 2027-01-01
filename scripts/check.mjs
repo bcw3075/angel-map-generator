@@ -3,7 +3,7 @@
    or much busier means the painter put something there. Doors and windows that came back looking like solid wall are reported too.
    The geometry is never read from the painting: this only judges it against the model. The pixel part is pure (it takes RGBA pixels), so
    the tests run it on real paintings; `loadCropped` is its browser part. */
-import { raceBelow, roomAt, segments, whereIn, roomInventory, padTo, standing, stairClear, groundAt } from "./place.mjs";
+import { raceBelow, roomAt, segments, whereIn, roomInventory, padTo, standing, stairClear, groundAt, isFall } from "./place.mjs";
 import { asLevel } from "./lived.mjs";
 import { kindOf } from "./catalog.mjs";
 import { roofStacks } from "./roofsheet.mjs";
@@ -16,6 +16,7 @@ const hit = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.02
 /** The squares the model says are bare: in a room, nothing standing on them, no rug; and bare grass away from the building and the paths.
     `[{ x, y, zone }]`, zone = the room's id or "outside". */
 export function bareSquares(place, floor = place.floors[0]) {
+  if (place.open) return [];   /* 0.21.1: a wood's floor is bare nowhere: leaves, moss and twigs would each count as something added */
   const keep = [...floor.pieces.filter(p => !p.on), ...roofStacks(floor)], out = [];   /* pegs and other hung things show from above too */
   /* 0.8.2: the square at either end of a flight is judged even though it touches the flight (a counter painted on the smithy's stair
      foot went unseen); its sides are not (a railing's shadow) */
@@ -358,7 +359,7 @@ export const COUNT = { near: 1.5, moved: 2.5, big: 3, wallOn: 0.5, wallOff: 2, s
 const pctOf = (v, n, o) => Math.round(1000 * (o + v) / n) / 10;
 /** The zones the count asks about: each room, and outside (the yard; on an upper floor only its chimney stacks). Pure. */
 export function countZones(place, floor, pad = padTo(place)) {
-  const pieces = standing(floor).filter(p => !p.stair && !p.part && !p.fallen);
+  const pieces = standing(floor).filter(p => (!p.stair || isFall(p)) && !p.part && !p.fallen);   /* (0.21.2: a fall of rubble is painted with its floor, so the count knows it) */
   const zones = floor.rooms.map((r, i) => ({ n: String(i + 1), id: r.id, label: r.label, room: r, box: { x0: pctOf(r.x, pad.cols, pad.ox), y0: pctOf(r.y, pad.rows, pad.oy), x1: pctOf(r.x + r.w, pad.cols, pad.ox), y1: pctOf(r.y + r.h, pad.rows, pad.oy) },
     pieces: pieces.filter(p => roomAt(floor, p.x + p.w / 2, p.y + p.h / 2) === r) }));
   const out = pieces.filter(p => !roomAt(floor, p.x + p.w / 2, p.y + p.h / 2) && (floor.outside === "yard" || p.kind === "chimney")).concat(roofStacks(floor));

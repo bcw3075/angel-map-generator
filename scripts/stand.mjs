@@ -27,7 +27,7 @@ export async function pickSpot(choice) {
   if (!scene || !api.worldPoint(scene, { x: 0, y: 0 })) throw new Error("Open an overland sheet (or the World Map) first, then build again and click the spot.");
   if (picking) throw new Error("A spot is already being picked: click it on the sheet, or right-click to cancel that one first.");
   picking = true;
-  const said = waitFor("Map Generator: pick the spot", "Click where the building stands on this sheet. A right click cancels.");   /* 0.14.0 (MG-8): stays until it is done */
+  const said = waitFor("Map Generator: pick the spot", "Click where it stands on this sheet. A right click cancels.");   /* 0.14.0 (MG-8): stays until it is done */
   try {
     return await new Promise(res => {
       let timer = null;

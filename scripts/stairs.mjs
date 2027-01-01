@@ -12,7 +12,7 @@
    The geometry here is pure (unit-tested); the canvas work runs on the asking GM's page. */
 import { ID, FLAG } from "./ids.mjs";
 import { upload, levelOf, levelGone } from "./writer.mjs";
-import { SQ_FT, WALL_T } from "./place.mjs";
+import { SQ_FT, WALL_T, hasCloseUp } from "./place.mjs";
 import { stairSetting } from "./lived.mjs";
 import { sendAsk, modeOf, mayAsk, mine, still as stillOurs, freshAnswer } from "./store.mjs";
 import { rectsOfSheet, SHEET_FEATHER } from "./mask.mjs";
@@ -204,6 +204,7 @@ export async function requestStairs(scene, flightId, { size = "1K", queue = null
   if (!flight) throw new Error(`That scene has no flight of stairs "${flightId}".`);
   /* castles part 2 (slice A): a spiral stair is painted in its floor's own picture, as a named piece: it has no close-up sheet */
   if (flight.spiral) throw new Error(`The stairs "${flightId}" are a spiral stair, painted in its floor's own picture: they have no close-up.`);
+  if (!hasCloseUp(flight)) throw new Error(`The way down "${flightId}" is a fall of rubble, painted in its floors' own pictures: it has no close-up.`);
   /* one ask at a time on a scene: a hand-made ask must not replace a floor or flight still being painted (review) */
   /* 0.11.1 (MG-9): the one test every kind of ask passes (store.mjs `mayAsk`), here before the sheet is cut and again before it is sent */
   mayAsk(scene, link, flightId);

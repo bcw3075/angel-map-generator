@@ -119,7 +119,7 @@ export function burialGround(brief, names, land = null) {
   const next = plots[used.length], dug = kept && brief.size !== "small" && brief.seed % 3 === 0 && next ? next : null, end = dug ?? last, to = end.x + 0.5 > mid ? { x: mid + 1, w: end.x + 1 - mid - 1 } : { x: end.x, w: mid - 1 - end.x };
   paths.push({ ...to, y: end.y + 2, h: 1 });
   if (dug) P.push({ id: "open-grave", kind: "opengrave", label: "a freshly dug empty grave, a neat rectangular pit of dark earth", x: r3(dug.x + 0.1), y: r3(dug.y + 0.2), w: GRAVE.w, h: GRAVE.h, z: 0.1, face: "s", color: "#2a1f16", keep: true },
-    { id: "spoil", kind: "spoil", label: "a heap of dug earth with two planks and a spade", x: r3(dug.x + 1), y: r3(dug.y + 0.4), w: 0.95, h: 1.2, z: 2, color: "#5c4732", keep: true });
+    { id: "spoil", kind: "graveheap", label: "a heap of dug earth with two planks and a spade", x: r3(dug.x + 1), y: r3(dug.y + 0.4), w: 0.95, h: 1.2, z: 2, color: "#5c4732", keep: true });
   if (brief.size !== "small") { P.push({ id: "bench", kind: "seat", label: left ? "a rotted old plank bench" : "a plain wooden bench", x: r3(mid - 1.75), y: r3(clear + 1.2), w: 0.5, h: 1.6, z: 1.6, face: "e", color: left ? "#6d6550" : "#7a5c3c", keep: true });
     if (kept) P.push({ id: "bier", kind: "bier", label: "a low wooden bier with carrying poles", ...(end.x < mid && end.y + 2 >= bottom - 3 ? { x: r3(mid + 1.15), y: r3(bottom - 4.4) } : { x: r3(mid - 1.95), y: r3(bottom - 2.15) }), w: 0.8, h: 2, z: 1.5, face: "e", color: "#7a5a3a", keep: true }); }
   if (left) for (const [i, [x, y]] of [[ex + 0.1, bottom - 1.6], [ex + S.w - 1.5, bottom - 1.5], [ex + S.w - 1.4, ey - 0.9], [ex + 3.4, ey - 0.1]].slice(0, 3 + brief.seed % 2).entries())

@@ -5,8 +5,8 @@ import { ID, FLAG } from "./ids.mjs";
 import { testSmithy, problems, paintPrompt, PROMPT_MAX, forPainter } from "./place.mjs";
 import { framesOf, framed, paintCount } from "./frame.mjs";
 import { furnish, furnishProblems, smithyShell, houseShell, shopShell } from "./furnish.mjs";
-import { buildPlace, requestPaint, askUnfinished } from "./writer.mjs";
-import { placeFromBrief, shellFromBrief, footprintOf, briefProblems, normalBrief, BUILDINGS as KINDS, SIZES, MEANS, CONDITIONS, HOMES } from "./brief.mjs";
+import { seasonNow, buildPlace, requestPaint, askUnfinished } from "./writer.mjs";
+import { placeFromBrief, shellFromBrief, footprintOf, briefProblems, normalBrief, BUILDINGS as WALLED, SIZES, MEANS, CONDITIONS, HOMES } from "./brief.mjs";
 import { track, trackAll, forget, local } from "./progress.mjs";
 import { requestStairs, afterStairs } from "./stairs.mjs";
 import { pending, answer, noticePaint, showPhoto, expireAsks, afterPaint, checkLeftovers, dropRunning, grantMore, liveGrant, requestLook, lookAnswer, paintNext, roofSheetAlone, roofMock } from "./paint.mjs";
@@ -19,6 +19,10 @@ import { registerClock, syncClock, syncAll, calendarNow, momentFor } from "./lig
 import { lightNow } from "./clock.mjs";
 import { STANDS, surveySheet, pickSpot, landAt, standWords } from "./stand.mjs";
 import { landProblems } from "./yard.mjs";
+import { OPEN, FIRES, BACKS, WATCHES, campFightLine } from "./camp.mjs";
+import { POSTS } from "./roadpost.mjs";
+/* every kind a brief may name: the buildings, and the places with none (0.21.1) */
+const KINDS = { ...WALLED, ...OPEN, ...POSTS };
 import { registerDescribe, describe, describeSystem, readAnswer, pending as describePending, answer as describeAnswer, clearStaleAsk } from "./describe.mjs";
 import { COUNTRIES, countryOfLand, SETTLEMENTS, HOUSEHOLDS, GROWS } from "./surroundings.mjs";
 import { askBuild, briefOf, windowSettings } from "./window.mjs";
@@ -69,7 +73,7 @@ Hooks.once("setup", () => {
 function addButtons(controls) {
   if (!game.user.isGM) return;
   const tools = {
-    mapgenBuild: { name: "mapgenBuild", title: "Build a building", icon: "fa-solid fa-house-chimney", button: true, order: 7,   /* 0.12.1 (MG-9): after Survey Sheet's own six (0.13.0: its Map key is 6 since its 0.25.1), before its last two */
+    mapgenBuild: { name: "mapgenBuild", title: "Build a place", icon: "fa-solid fa-house-chimney", button: true, order: 7,   /* 0.12.1 (MG-9): after Survey Sheet's own six (0.13.0: its Map key is 6 since its 0.25.1), before its last two */
       onChange: () => { buildDialog().catch(e => ui.notifications.error(e.message)); } }
   };
   const group = controls.lythara;
@@ -90,7 +94,7 @@ const BUILDINGS = {
 /* the dialog (0.3.0, the shell from a brief): what kind of building, how big, the owner's means, its condition and a layout number; the
    0.2.0 fixed buildings stay at the foot of the list for comparison. Each choice keeps its last value on this page, so a second build
    with the next layout number is one change and a press. */
-let lastBrief = { kind: "house", size: "medium", means: "humble", condition: "kept", entrance: "house", seed: 1, household: "small", grows: "mixed", upper: "", cellar: false, paint: true, stand: "none", power: "water", faith: "", form: "", beside: "none", serves: "households", beneath: "", cryptState: "", settlement: "", country: "farmland", road: false };
+let lastBrief = { kind: "house", size: "medium", means: "humble", condition: "kept", entrance: "house", seed: 1, household: "small", grows: "mixed", upper: "", cellar: false, paint: true, stand: "none", power: "water", faith: "", form: "", beside: "none", serves: "households", beneath: "", cryptState: "", settlement: "", country: "farmland", road: false, fire: "lit", back: "none", watch: "none", woods: true };
 /** The world's faiths (0.8.0). */
 const faiths = () => faithsOf(game.settings.get(ID, "faiths"));   /* cut and checked (faiths.mjs) */
 async function buildDialog() {
@@ -109,22 +113,23 @@ async function buildDialog() {
   const floorsOf = (v, kind) => (v === "" && HOMES.has(kind) ? "" : Math.max(0, Math.min(2, Math.round(Number(v) || 0)))), upper = floorsOf(data.upper, data.kind), cellar = !!data.cellar;
   /* what the window is opened with next time: every pick made in it, a hidden question's too */
   const L = data.kept ?? data;
-  lastBrief = { kind: L.kind, size: L.size, means: L.means, condition: L.condition, entrance: L.entrance, seed, household: Object.hasOwn(HOUSEHOLDS, L.household) ? L.household : "small", grows: Object.hasOwn(GROWS, L.grows) ? L.grows : "mixed", upper: L.upper === "" ? "" : Math.max(0, Math.min(2, Math.round(Number(L.upper) || 0))), cellar: !!L.cellar, paint, onepicture: !!L.onepicture, words: String(L.words ?? ""), stand: ss && STANDS[L.stand] ? L.stand : (lastBrief.stand ?? "none"), power: L.power === "wind" ? "wind" : "water", faith: String(L.faith ?? ""), form: String(L.form ?? ""), beside: String(L.beside ?? "none"), serves: String(L.serves ?? "households"), beneath: L.beneath === "crypt" ? "crypt" : "", cryptState: String(L.cryptState ?? ""), gate: ["open", "barred"].includes(L.gate) ? L.gate : "shut", country: Object.hasOwn(COUNTRIES, L.country) ? L.country : "farmland", settlement: Object.hasOwn(SETTLEMENTS, L.settlement) ? L.settlement : "", road: !!L.road };
+  lastBrief = { kind: L.kind, size: L.size, means: L.means, condition: L.condition, entrance: L.entrance, seed, household: Object.hasOwn(HOUSEHOLDS, L.household) ? L.household : "small", grows: Object.hasOwn(GROWS, L.grows) ? L.grows : "mixed", upper: L.upper === "" ? "" : Math.max(0, Math.min(2, Math.round(Number(L.upper) || 0))), cellar: !!L.cellar, paint, onepicture: !!L.onepicture, words: String(L.words ?? ""), stand: ss && STANDS[L.stand] ? L.stand : (lastBrief.stand ?? "none"), power: L.power === "wind" ? "wind" : "water", faith: String(L.faith ?? ""), form: String(L.form ?? ""), beside: String(L.beside ?? "none"), serves: String(L.serves ?? "households"), beneath: L.beneath === "crypt" ? "crypt" : "", cryptState: String(L.cryptState ?? ""), gate: ["open", "barred"].includes(L.gate) ? L.gate : "shut", country: Object.hasOwn(COUNTRIES, L.country) ? L.country : "farmland", settlement: Object.hasOwn(SETTLEMENTS, L.settlement) ? L.settlement : "", road: !!L.road,
+    fire: Object.hasOwn(FIRES, L.fire) ? L.fire : "lit", back: Object.hasOwn(BACKS, L.back) ? L.back : "none", watch: Object.hasOwn(WATCHES, L.watch) ? L.watch : "none", woods: L.woods !== false };
   const faith = faiths().find(f => f.id === data.faith);
   let place, what;
   if (String(data.kind).startsWith("fixed:")) { const b = BUILDINGS[data.kind.slice(6)] ?? BUILDINGS.smithy; place = b.make(seed); what = b.label.replace(/ \(.*\)$/, "");
     if (data.stand && data.stand !== "none") ui.notifications.info("The fixed test buildings stand nowhere in particular: the spot is only for a building from a brief."); }   /* review 0.5.2 #6 */
   else {
-    const brief = normalBrief({ kind: data.kind, size: data.size, means: data.means, condition: data.condition, entrance: data.entrance, seed, upper, household: L.household, grows: L.grows, cellar, power: data.power, frames: !data.onepicture, gate: data.gate, settlement: data.settlement, country: L.country, road: !!data.road,   /* castles part 2 (slice C): the gate open, shut or barred */   /* Fable review 21: a castle is painted building by building unless the tick asks one picture a floor */
+    const brief = normalBrief({ kind: data.kind, size: data.size, means: data.means, condition: data.condition, entrance: data.entrance, seed, upper, household: L.household, grows: L.grows, cellar, power: data.power, frames: !data.onepicture, gate: data.gate, settlement: data.settlement, country: L.country, road: !!data.road, fire: L.fire, back: L.back, watch: L.watch, woods: L.woods !== false,   /* castles part 2 (slice C): the gate open, shut or barred */   /* Fable review 21: a castle is painted building by building unless the tick asks one picture a floor */
      
       ...briefOf({ kind: data.kind, faith: data.faith, form: data.form, beside: data.beside }, faiths()), serves: data.serves, beneath: data.beneath, cryptState: data.cryptState });   /* 0.22.0: what a holy place is asked */
     /* 0.7.0: say when the brief changed a choice that didn't fit (a crypt's state on a house, a ruin's upper floors) */
     if (brief.condition !== data.condition) ui.notifications.info(`"${CONDITIONS[data.condition]?.label}" doesn't fit a ${KINDS[brief.kind].label.toLowerCase()}: built as "${CONDITIONS[brief.condition].label}".`);
     /* 0.11.1 (bug check 4, places 12): a castle's and a keep's levels are their own (four or five): counted as upper floors they were told wrong.
        (5): and a large keep is the small one for now */
-    const K = KINDS[brief.kind], ownFloors = !CONDITIONS[brief.condition].ruin && (K.castle || K.keep);
+    const K = KINDS[brief.kind], ownFloors = !CONDITIONS[brief.condition].ruin && (K.castle || K.keep) || !!K.post;
     if (K.keep && brief.size === "large") ui.notifications.info("There is no large keep yet: it is built as the small tower house for now. Medium is the bigger one, the great tower.");
-    if (ownFloors) { if (upper || cellar) ui.notifications.info(`A ${K.castle ? "castle" : "keep"} has its own floors: the Upper floors and Cellar choices don't change it.`); }
+    if (ownFloors) { if (upper || cellar) ui.notifications.info(`${K.post ? "An old road post" : K.castle ? "A castle" : "A keep"} has its own floors: the Upper floors and Cellar choices don't change it.`); }
     else if ((upper !== "" && brief.upper !== upper) || brief.cellar !== cellar) ui.notifications.info(KINDS[brief.kind].crypt ? "A crypt has no upper floors or cellar: built without them."
       : CONDITIONS[brief.condition].ruin ? `A ruin's upper floors fell in: built without them${cellar && !brief.cellar ? ", and with no cellar" : ""}.`
       : `${/^[aeiou]/i.test(KINDS[brief.kind].label) ? "An" : "A"} ${KINDS[brief.kind].label.replace(/ \(.*\)$/, "").toLowerCase()} is built with ${["no upper floor", "one upper floor", "two upper floors"][brief.upper]}${brief.cellar ? " and a cellar" : cellar ? " and no cellar" : ""}.`);
@@ -137,7 +142,7 @@ async function buildDialog() {
     if (spot) { const shell = footprintOf(brief); land = await landAt(spot, shell.cols, shell.rows, calendarNow().yearFrac);
       const lp = landProblems(land, shell); if (lp.stop) throw new Error(lp.stop); for (const w of lp.warn) ui.notifications.warn(w);
       if (land) brief.country = countryOfLand(land); }   /* 0.14.0: what it is built of comes from the land it stands on */
-    place = placeFromBrief(brief, { land }); what = place.name;
+    place = placeFromBrief(brief, { land, season: land ? null : seasonNow() }); what = place.name;
     if (place.spot) ui.notifications.info(standWords(place));
     const bad = briefProblems(place); if (bad.length) throw new Error(`That layout breaks the brief's rules: ${bad.join(" ")} Try another layout number.`);
   }
@@ -148,7 +153,7 @@ async function buildDialog() {
   const left = place.furnished ? [...place.furnished.missed, ...place.furnished.skipped] : [];
   if (left.length) ui.notifications.warn(`Left out of the layout: ${left.join("; ")}.`);
   /* a square painted at 1K gets about 50 pixels up to 22 squares across (design, "The photograph"): say so for a wide building */
-  if (paint && size === "1K" && !place.site && Math.max(place.cols, place.rows) > 22) ui.notifications.info(`This building is ${place.cols} squares wide: the "Painting size" setting at 2K paints it sharper (about 5 cents).`);
+  if (paint && size === "1K" && !place.site && Math.max(place.cols, place.rows) > 22) ui.notifications.info(`This ${place.open ? "place" : "building"} is ${place.cols} squares wide: the "Painting size" setting at 2K paints it sharper (about 5 cents).`);
   /* 0.9.0: how many paintings, about what they cost and how long, before it starts (the castles design) */
   /* 0.9.0 (cheaper painting): about how many, from this world's own paid paintings once there are enough (store.mjs `estimate`) */
   /* 0.14.0 (MG-8): on the panel's card, which stays while it builds, instead of two notices over it */
@@ -160,11 +165,11 @@ async function buildDialog() {
   const end = local(what, `Building the 3D model and its photograph, then uploading it${run ? ` (painting: ${run})` : ""}`);
   let r; try { r = await buildPlace(place, { paint, size, fresh, practice, draft }); end(); } catch (e) { end(e); throw e; }
   if (r.paintError) ui.notifications.warn(`"${r.name}" is built, but its painting couldn't be asked: ${r.paintError} The scene shows its photographs; nothing was painted.`, { permanent: true });   /* 0.11.1 (bug check 8) */
-  ui.notifications.info(`Built "${r.name}": ${r.floors.length > 1 ? `${r.floors.length} floors, ${r.regions} ${r.regions === 1 ? "flight" : "flights"} of stairs, ` : ""}${r.walls} walls (${r.furniture?.walls ?? 0} of them round furniture), ${r.lights} lights${r.furniture?.slowSquares ? `, ${r.furniture.slowSquares} squares of slow ground` : ""}.${inAFight(place)}${paint && !r.paintError ? " The painting is on its way: the panel at the top shows each step until it is done." : ""}`);
+  ui.notifications.info(`Built "${r.name}": ${r.floors.length > 1 ? `${r.floors.length} floors, ${r.regions} ${r.regions === 1 ? "flight" : "flights"} of stairs, ` : ""}${r.walls} walls (${r.furniture?.walls ?? 0} of them round furniture), ${r.lights} lights${r.furniture?.slowSquares ? `, ${r.furniture.slowSquares} squares of slow ground` : ""}.${inAFight(place)}${paint && !r.paintError ? " The painting is on its way: the panel at the top shows each step until it is done." : ""}${r.notesFailed ? " Its GM notes couldn't be written: build it again for its history." : ""}`);
 }
 
 /* 0.17.0: the fight read's own line for the Build notice; a fault in it never spoils a build that is done */
-function inAFight(place) { try { const s = fightLine(fightRead(place)); return s ? ` ${s}` : ""; } catch (e) { console.warn(`${ID} | the fight read`, e); return ""; } }
+function inAFight(place) { try { const s = place.open ? campFightLine(place) : fightLine(fightRead(place)); return s ? ` ${s}` : ""; } catch (e) { console.warn(`${ID} | the fight read`, e); return ""; } }
 /** The model a scene was built from, or null. */
 const modelAt = id => game.scenes.get(id)?.getFlag(ID, FLAG)?.model ?? null;
 
@@ -229,7 +234,7 @@ Hooks.once("ready", () => {
     place: id => game.scenes.get(id)?.getFlag(ID, FLAG) ?? null,
     /* 0.6.0: what a built place's furniture does in a fight, floor by floor (fight.mjs): which pieces block, which slow, the cover each gives */
     /* 0.17.0: and room by room, what the place allows (fightread.mjs): `read` as data, `words` as sentences, `basis` which of it is a rule */
-    fight: { of: fightOf, read: id => { const m = modelAt(id); return m ? fightRead(m) : null; }, words: id => { const m = modelAt(id); return m ? fightWords(m) : null; }, basis: BASIS },
+    fight: { of: fightOf, read: id => { const m = modelAt(id); return m ? fightRead(m) : null; }, words: id => { const m = game.user.isGM ? modelAt(id) : null; return m ? fightWords(m) : null; }, basis: BASIS },
     /* 0.5.0: the darkness and lights by the game clock (lighting.mjs); `sync` one scene or, with none, every built place */
     clock: { now: calendarNow, moment: momentFor, lightNow, sync: s => s ? syncClock(typeof s === "string" ? game.scenes.get(s) : s) : syncAll() }
   };

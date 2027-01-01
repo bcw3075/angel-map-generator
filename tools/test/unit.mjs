@@ -1170,8 +1170,8 @@ t("fi-1 every kind's part in a fight: tall pieces block, low pieces slow, small 
   for (const k of Object.keys(ROLES)) assert.ok(KINDS[k], `${k} is in the catalogue`);
   for (const [k, e] of Object.entries(KINDS)) {
     if (e.tall) assert.equal(ROLES[k], "block", `${k} is tall, so it blocks`);
-    /* 0.8.0: a millrace lies flat, but its running water is difficult terrain */
-    if ((e.flat || e.hung || e.on || e.walk) && k !== "race" && k !== "spillway") assert.equal(ROLES[k], undefined, `${k} gets nothing`);
+    /* 0.8.0: a millrace lies flat, but its running water is difficult terrain; 0.21.2: so is a boggy hollow */
+    if ((e.flat || e.hung || e.on || e.walk) && k !== "race" && k !== "spillway" && k !== "hollow") assert.equal(ROLES[k], undefined, `${k} gets nothing`);
   }
   for (const k of ["chair", "stool", "bucket", "candle", "rug", "pegs", "anvil", "stairs", "stairwell", "lanternpost", "garden", "flowers"]) assert.equal(fightOf({ kind: k, x: 0, y: 0, w: 1, h: 1 }).role, null, k);
   const sm = furnish(smithyShell(testSmithy()), { seed: 1 }), f = sm.floors[0];
@@ -2850,7 +2850,7 @@ t("rs-3 the estimate starts from the starting rates and takes the world's own on
   assert.equal(e.pictures, Math.round(4 * 1.1 + 2 + 2 * 1)); assert.equal(e.price, 0.04); assert.equal(e.measured, true); assert.equal(e.most, 16); assert.equal(e.mostDollars, 0.64);
   /* least and most as before 0.9.0: each floor's picture or its frames and ground, the flights; at most a repaint each and three tries a flight */
   const old = q => { let least = 0, most = 0; for (const f of q.floors) { const Rs = framesOf(q, f), ground = Rs.length && (f.outside ?? "yard") !== "below" ? 1 : 0, k = Rs.length || 1; least += k + ground; most += 2 * k + ground; }
-    const st = (q.stairs ?? []).filter(s => !s.spiral).length; return { least: least + st, most: most + 3 * st }; };   /* castles part 2: a spiral has no sheet */
+    const st = (q.stairs ?? []).filter(s => !s.spiral && !s.fallen).length; return { least: least + st, most: most + 3 * st }; };   /* castles part 2: a spiral has no sheet */
   const house = placeFromBrief({ kind: "house", size: "medium", means: "humble", seed: 1, upper: 1 }), farm = placeFromBrief({ kind: "farm", size: "medium", means: "humble", seed: 1, upper: 1 }), fort = placeFromBrief(normalBrief({ kind: "castle", size: "small", seed: 1 }));
   assert.ok(house.stairs?.length, "the house has stairs");
   /* (castles part 2, slice D: a roof shown on several levels is counted once, `askOf`) */
@@ -2858,7 +2858,7 @@ t("rs-3 the estimate starts from the starting rates and takes the world's own on
   /* (castles part 3, run 2: a castle's roofs are no frames; its roof sheet one plain ask, `sheets`) */
   for (const q of [house, farm, fort]) { const c = paintCount(q), o = old(q), d = repeats(q), sh = c.sheets ?? 0; assert.equal(sh, q === fort ? 1 : 0, q.name);
     assert.equal(c.least, o.least - d + sh, q.name); assert.equal(c.most, o.most - 2 * d + sh, q.name);
-    assert.equal(c.checked + c.plain + c.flights, c.least, `${q.name}: every first ask counted once`); assert.equal(c.flights, (q.stairs ?? []).filter(s => !s.spiral).length); }
+    assert.equal(c.checked + c.plain + c.flights, c.least, `${q.name}: every first ask counted once`); assert.equal(c.flights, (q.stairs ?? []).filter(s => !s.spiral && !s.fallen).length); }
   assert.ok(paintCount(farm).plain >= 1, "a farm's ground is plain");
 });
 t("rs-4 a resend keeps the mode; the bridge is never handed a stored or practice ask; the tallies", () => {
@@ -3301,7 +3301,7 @@ await ta("cs-32 (castles part 2, D) a roof is painted once: every roof frame tha
     }
     /* counted once: the count before slice D, less each repeat */
     let least = 0, most = 0; for (const f of p.floors) { const Rs = framesOf(p, f), ground = Rs.length && (f.outside ?? "yard") !== "below" ? 1 : 0, k = Rs.length || 1; least += k + ground; most += 2 * k + ground; }
-    const st = (p.stairs ?? []).filter(s => !s.spiral).length, c = paintCount(p), sh = c.sheets ?? 0;
+    const st = (p.stairs ?? []).filter(s => !s.spiral && !s.fallen).length, c = paintCount(p), sh = c.sheets ?? 0;
     assert.equal(c.least, least + st - dups + sh, `${b.kind} ${b.size}`); assert.equal(c.most, most + 3 * st - 2 * dups + sh, `${b.kind} ${b.size}`); assert.equal(c.checked + c.plain + c.flights, c.least);
     /* castles part 3, run 2: a castle's roofs are laid from its roof sheet: no roof frame, no repeat; one sheet */
     if (b.kind === "castle") { assert.equal(dups, 0, `${b.size}: no roof frame`); assert.equal(sh, 1); } else assert.equal(sh, 0);
@@ -4337,7 +4337,7 @@ async function draftWalk(brief, { mode = "draft", policy = () => null, seen = { 
         const a = u["flags.angel-map-generator.paint"]; if (a instanceof Rep) asks.push(JSON.parse(JSON.stringify(a.v)));
         setTimeout(() => { noticePaint(this, changed); if (a instanceof Rep) bridge(); }, 0); return this; } };
     const order = ["ground", ...up.map(f => f.id).filter(id => id !== "ground")], m = mode === "draft" ? { draft: true } : mode === "practice" ? { practice: true } : {};
-    if (order.length > 1) await scene.update({ "flags.angel-map-generator.queue": { floors: order.slice(1), stairs: (p.stairs ?? []).filter(s => !s.spiral).map(s => s.id), size: "1K", by: "gm", rev, ...modeFields(m) } });
+    if (order.length > 1) await scene.update({ "flags.angel-map-generator.queue": { floors: order.slice(1), stairs: (p.stairs ?? []).filter(s => !s.spiral && !s.fallen).map(s => s.id), size: "1K", by: "gm", rev, ...modeFields(m) } });
     await requestPaint(scene, "ground", { size: "1K", queue: order.length > 1 ? rev : null, ...m });
     const t0 = Date.now(); while (Date.now() - last < 3000 && Date.now() - t0 < 240e3) await new Promise(r => setTimeout(r, 100));
     await storeIdle(); await tallyOf(scene); await new Promise(r => setTimeout(r, 200));

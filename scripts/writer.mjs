@@ -3,12 +3,14 @@
    Runs on a GM's page that can upload files (not the bridge's own page). */
 import { countPrompt } from "./check.mjs";
 import { ID, FOLDER_NAME, PX, FLAG } from "./ids.mjs";
-import { problems, foundryWalls, foundryLights, paintPrompt, fixPrompt, padTo, forPainter } from "./place.mjs";
+import { problems, foundryWalls, foundryLights, paintPrompt, fixPrompt, padTo, forPainter, hasCloseUp } from "./place.mjs";
 import { photograph, lightSide } from "./render.mjs";
 import { syncClock, calendarNow } from "./lighting.mjs";
 import { seasonOf } from "./yard.mjs";
 import { warmthOf } from "./clock.mjs";
-import { furnitureWalls, slowRegion } from "./fight.mjs";
+import { furnitureWalls, slowRegion, steepRegion } from "./fight.mjs";
+import { postNotes } from "./roadpost.mjs";
+import { fightWords } from "./fightread.mjs";
 import { framesOf, framed, yardOnly, surroundPrompt, frameAt, askOf, sheetRoofs } from "./frame.mjs";
 import { sheetOfPlace, swatchPlace, sheetPrompt } from "./roofsheet.mjs";
 import { cullingFloors, levelsSeen } from "./castle.mjs";
@@ -48,6 +50,12 @@ export const levelGone = (scene, floorId) => { const id = scene?.getFlag(ID, FLA
 /** The floors from the lowest up, as Foundry's levels are made (floors.mjs `floorsUp`). */
 const lowestFirst = place => [...place.floors].sort((a, b) => (a.elev ?? 0) - (b.elev ?? 0));
 
+/** The season by the game clock (0.21.1: a camp is laid out by it, its trees bare or in leaf, so it is asked before the layout), or null. */
+export function seasonNow(y = 0) { try { const c = calendarNow(); return seasonOf({ yearFrac: c.yearFrac, warmth: warmthOf(c.yearFrac), y }); } catch (e) { console.warn(`${ID} | season`, e); return null; } }
+
+/** 0.21.1: how far out of focus the painter gets open ground, as a share of a square: 5 pixels of 64, tried on a real camp (camp.md). */
+const SOFT = 5 / 64;
+
 /** Builds a place as a new scene: one Foundry level for each floor (0.4.0: a cellar, the ground floor, upper floors), its walls and lights on
     that level only, and a Change Level region on every flight of stairs. `paint`: ask the bridge to paint the floors afterwards, one after
     another, the ground floor first. Returns what was made. */
@@ -56,11 +64,11 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
   if (way != null) checkWay(way);   /* 0.9.0 (slice C, review C11): before anything is built */
   for (const f of place.floors) { const bad = problems(place, f, { quality: false }); if (bad.length) throw new Error(`The place has problems${place.floors.length > 1 ? ` on the ${f.name ?? f.id}` : ""}: ${bad.join(" ")}`); }
   /* 0.5.1: the yard's season, read from the game clock once, at the build (a change of season is a rebuild; design "The yard") */
-  if (place.yard && !place.yard.season) { try { const c = calendarNow(); place.yard.season = seasonOf({ yearFrac: c.yearFrac, warmth: warmthOf(c.yearFrac), y: place.spot?.y ?? 0 }); } catch (e) { console.warn(`${ID} | season`, e); } }
+  if (place.yard && !place.yard.season) place.yard.season = seasonNow(place.spot?.y ?? 0) ?? undefined;
   const rev = Date.now().toString(36), many = place.floors.length > 1, floors = lowestFirst(place);
   /* the photographs first: if the browser can't draw one, nothing is made */
   const t0 = performance.now(), shots = {};
-  for (const f of floors) shots[f.id] = await photograph(place, f, { ppsq: 64 });
+  for (const f of floors) shots[f.id] = await photograph(place, f, { ppsq: 64, soft: place.open ? SOFT : 0 });
   /* 0.4.1: with painting on, a floor with stairs is also photographed without them for the painter (place.mjs `forPainter`); the map shows the
      photograph with its stairs until the painting comes */
   const bare = {};
@@ -98,7 +106,7 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
     ...(many ? { levels, initialLevel: ids[ground.id] } : {}),
     /* 0.11.1 (bug check 6): `building` until the last picture is on: a page that reloads halfway leaves it, and `askUnfinished` finds it */
     flags: { pf2e: { syncDarkness: "disabled" }, [ID]: { building: { by: game.user.id }, [FLAG]: { schema: place.schema, model: place, rev, light: lightSide(), floors: Object.fromEntries(floors.map(f => [f.id, { photo: null, painted: null, pad: shots[f.id].pad, ...(many ? { level: ids[f.id] } : {}) }])) } } } });
-  let made;
+  let made, notes = null;
   try {
     /* each floor's level must be the one asked for, or every floor would land on one level unseen (review 5) */
     if (many) for (const f of floors) if (!scene.levels.get(ids[f.id])) throw new Error(`Foundry didn't make the ${f.name ?? f.id}'s level.`);
@@ -113,6 +121,7 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
       const walls = [...foundryWalls(f, { ...at, S: CONST }), ...furnitureWalls(f, { ...at, S: CONST })].map(w => ({ ...w, ...on }));
       const slow = slowRegion(f, { ...at, cols: place.cols, rows: place.rows, ...(many ? { levels: [lv.id], elevation: { bottom: f.elev ?? 0, top: (f.elev ?? 0) + (f.height ?? 10), topInclusive: false } } : {}) });
       if (slow) slowRegions.push(slow);
+      const steep = steepRegion(f, { ...at, cols: place.cols, rows: place.rows }); if (steep) slowRegions.push(steep);
       const lights = foundryLights(f, at).map(l => ({ ...l, ...on, ...(many ? { elevation: f.elev ?? 0 } : {}) }));
       await scene.createEmbeddedDocuments("Wall", walls);
       if (lights.length) await scene.createEmbeddedDocuments("AmbientLight", lights);
@@ -135,11 +144,14 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
       shapes: [{ type: "rectangle", x: d.sceneX + c.x * PX, y: d.sceneY + c.y * PX, width: c.w * PX, height: c.h * PX, rotation: 0, hole: false }],
       behaviors: [{ name: "Hides what is beneath", type: "defineSurface", system: { placement: "bottom", culling: true, sight: false, light: false, sound: false, move: true, occlusion: true, exposure: false } }],
       flags: { [ID]: { gen: c.bld, part: "cull" } } })) : [];
-    const allRegions = [...(many ? regions : []), ...slowRegions, ...dark, ...culls];
+    /* 0.21.1: a watched camp's traps, for the GM's eyes alone */
+    const allRegions = [...(many ? regions : []), ...slowRegions, ...dark, ...culls, ...trapRegions(place, { x: d.sceneX, y: d.sceneY, px: PX })];
     if (allRegions.length) await scene.createEmbeddedDocuments("Region", allRegions);
     totals.regions = many ? regions.length : 0; totals.furniture = { walls: furnWalls, slowSquares: slowRegions.reduce((m, r) => m + r.shapes.reduce((k, q) => k + q.width * q.height / (PX * PX), 0), 0) };
     const forPaint = {};
     for (const f of floors) if (bare[f.id]) forPaint[`flags.${ID}.${FLAG}.floors.${f.id}.paintPhoto`] = await upload(bare[f.id].blob, `${scene.id}-${f.id}-model-nostairs-${rev}.jpg`);
+    /* 0.21.1: open ground's painter is sent the picture out of focus; made with or without Paint ticked, so a camp painted later has it too */
+    for (const f of floors) if (shots[f.id].soft) forPaint[`flags.${ID}.${FLAG}.floors.${f.id}.paintPhoto`] = await upload(shots[f.id].soft, `${scene.id}-${f.id}-model-soft-${rev}.jpg`);
     /* the first frame's R, photo and pad stay where 0.7.1 kept them; `list` holds every frame (one on a lone building) */
     const sent = new Map();   /* (a roof's one photograph, uploaded once: the same bytes whichever level sends it) */
     for (const [id, fr] of Object.entries(frames)) {
@@ -156,9 +168,12 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
     /* 0.5.0: the darkness and the lights for the hour, before anyone sees the scene; a fault here leaves the lights as made */
     const clock = await syncClock(scene).catch(e => { console.warn(`${ID} | clock`, e); return null; });
     totals.clock = clock ? { at: clock.at, dark: clock.dark, lit: clock.lit.length } : null;
+    /* 0.21.2: an old road post's own history and its fight read, as the scene's notes: a journal entry no player can open */
+    const told = place.post ? await notesFor(place).catch(e => { console.warn(`${ID} | the scene's notes`, e); return null; }) : null;
+    if (told) { notes = told; await scene.update({ journal: told.id }); } else if (place.post) totals.notesFailed = true;
     await scene.update({ [`flags.${ID}.building`]: foundry.data.operators.ForcedDeletion.create() });
     made = { ok: true, scene: scene.id, name: scene.name, floors: floors.map(f => f.id), ...totals, photo: photos[ground.id], photos, renderMs: ms };
-  } catch (e) { await scene.delete().catch(() => {}); throw e; }
+  } catch (e) { await scene.delete().catch(() => {}); await notes?.delete().catch(() => {}); throw e; }
   /* the scene is whole now: a failure past here leaves it standing. The ground floor is painted first, then the rest in turn (paint.mjs
      `paintNext`, after each floor's check) */
   if (paint) {
@@ -174,7 +189,7 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
     /* 0.11.1: the queue is written in one with the first ask, so a page closed here leaves no queue without an ask to move it. (Bug check 8) An ask
        that can't be made is told in the answer (`paint` "failed", `paintError`), not thrown: thrown, the GM heard of no scene, wasn't taken to
        it, and built a second one */
-    const also = order.length > 1 ? { [`flags.${ID}.queue`]: { floors: order.slice(1), stairs: (place.stairs ?? []).filter(s => !s.spiral).map(s => s.id), size,   /* (castles part 2: a spiral stair has no close-up) */ by: game.user.id, rev, ...modeFields(mode) } } : null;
+    const also = order.length > 1 ? { [`flags.${ID}.queue`]: { floors: order.slice(1), stairs: (place.stairs ?? []).filter(hasCloseUp).map(s => s.id), size,   /* (castles part 2: a spiral stair has no close-up) */ by: game.user.id, rev, ...modeFields(mode) } } : null;
     try { await requestPaint(scene, ground.id, { size, queue: order.length > 1 ? rev : null, ...mode, link: { also } }); }
     catch (e) {
       console.warn(`${ID} | the painting couldn't be asked`, e); made.paintError = e.message;
@@ -184,6 +199,13 @@ export async function buildPlace(place, { paint = false, size = "1K", view = tru
   made.paint = made.paintError ? "failed" : paint ? "asked" : "no";
   if (view) await scene.view().catch(e => { console.warn(`${ID} | couldn't view the new scene`, e); });
   return made;
+}
+
+/** The GM's notes of a place with a history (0.21.2), linked as its scene's notes: what happened to it, then how it fights. Nobody but a GM may open it. */
+async function notesFor(place) {
+  const esc = foundry.utils.escapeHTML, block = (name, lines) => ({ name, type: "text", text: { format: 1, content: lines.map(l => `<p>${esc(l)}</p>`).join("") } });
+  return JournalEntry.create({ name: `${place.name} (GM notes)`, ownership: { default: 0 }, flags: { [ID]: { notes: true } },
+    pages: [block(place.ruin ? "What happened here" : "The place", postNotes(place)), ...fightWords(place).map(f => block(`In a fight: ${f.name}`, f.lines))] });
 }
 
 /** 0.11.1 (bug check 6): the scenes this user's page was still making when it went away (`building`): each is asked about, deleted only on the
@@ -202,6 +224,12 @@ export async function askUnfinished() {
     else await now.update({ [`flags.${ID}.building`]: foundry.data.operators.ForcedDeletion.create() });
   }
 }
+
+/** 0.21.1: a camp's traps as regions only a GM's page draws (Foundry's region visibility 1, "gamemaster"): each its squares, its name and what it does.
+    (Like every hidden thing in Foundry, a page's own console could still read them.)
+    They do nothing by themselves: what a trap rolls is the GM's, or a hazard placed on it. Pure. */
+export const trapRegions = (place, at) => (place.traps ?? []).map(t => ({ name: `Trap: ${t.label} (${t.does})`, color: "#b3261e", visibility: 1,
+  shapes: [{ type: "rectangle", x: at.x + t.x * at.px, y: at.y + t.y * at.px, width: t.w * at.px, height: t.h * at.px, rotation: 0, hole: false }], behaviors: [], flags: { [ID]: { gen: place.floors[0].id, part: "trap", trap: t.id, kind: t.kind } } }));
 
 /** The Change Level regions of a place's stairs (0.4.0; pure, so the unit tests read what the writer makes): a region over each straight
     flight on the two levels it joins. Castles part 3 (ledger L27-1, live test build 11: a spiral on a middle level stood in two regions
@@ -251,7 +279,7 @@ export function askWords(model, floorId, { R = null, Rs = null, part = null, pad
   return { prompt: fix ? fixPrompt(place, shown, { spots: fix.spots, missing: fix.missing ?? [], pad: pd }) : R?.roof ? surroundPrompt(place, shown) : paintPrompt(place, shown, { bare, pad: pd }),
     /* 0.2.0: a bridge from 0.8.0 on also has a vision model compare the painting with the photograph; an older one ignores it. 0.8.3: the
        look is the count (check.mjs `countPrompt`), every piece in every room with its box, judged against the model by `judgeLook` */
-    look: R?.roof ? null : countPrompt(place, shown, pd) };   /* a roof's frame holds no rooms or pieces to look for */
+    look: R?.roof || model.open ? null : countPrompt(place, shown, pd) };   /* (0.21.1: nor is a camp counted: the count goes room by room) */   /* a roof's frame holds no rooms or pieces to look for */
 }
 
 /** Castles part 3, run 2 (api.roof.sheet): the scene a roof sheet is asked on by hand ("Roof sheets", flagged `roofsheets`, in the module's
@@ -335,7 +363,7 @@ export async function requestPaint(scene, floorId, { size = "1K", round = 1, fir
   const pad = fr ? fr.pad : st.floors[floorId].pad ?? padTo(model);
   /* fix = { src, spots }: the repaint edits the first painting at those spots instead of painting the photograph again */
   const words = askWords(model, floorId, { R: fr?.R ?? null, pad, stairsFree: !!st?.floors?.[floorId]?.paintPhoto, fix, bare });
-  const ask = { floor: floorId, seq, state: "waiting", src: fix?.src ?? photo, prompt: words.prompt, aspect: pad.aspect, size, at,
+  const ask = { floor: floorId, seq, state: "waiting", src: fix?.src ?? photo, ...(model.open && !fix && st?.floors?.[floorId]?.photo ? { sharp: st.floors[floorId].photo } : {}), prompt: words.prompt, aspect: pad.aspect, size, at,
     launch: game.world.lastPlayed ?? null, by: game.user.id, round, ...(fr ? { part: "frame", fi } : {}), ...(queue ? { queue } : {}), ...(first ? { first } : {}), ...(bare.length ? { bare } : {}), ...(fix ? { fix: fix.spots.map(s => s.words), fixAsk: fix } : {}),   /* 0.9.0 (MG-4): the whole edit, so a retry after the hourly limit asks the same */
     ...(words.look ? { look: words.look, lookSrc: photo } : {}) };   /* the look compares with the photograph, also when a repaint edits the first painting (bridge 0.8.1) */
   /* 0.9.0 (slice C): the rectangles in the sent picture's own pixels (the first painting as it came back, padded like the photograph), from

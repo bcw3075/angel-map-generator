@@ -36,7 +36,7 @@ export function stageOf(p, now, { old = false, seen = undefined } = {}) {
     if (p.stairs) return { kind: "active", step: "paint", since: p.at, clock: "server", expect: EXPECT.paint, text: (p.attempt ?? 1) > 1 ? `Google is painting the stairs once more: it went outside their squares (try ${p.attempt})` : "Google is painting the stairs close up, so they line up on both floors" };
     const again = (p.round ?? 1) >= 2;
     return { kind: "active", step: again ? "repaint" : "paint", since: p.at, clock: "server", expect: again ? EXPECT.repaint : EXPECT.paint,
-      text: again ? "Google is repainting the spots the check found (step 3: the one repaint)" : "Google is painting the map (step 1; the check comes next)" };
+      text: again ? "Google is repainting the spots the check found (step 3: the one repaint)" : p.sharp ? "Google is painting the map (one painting, no check after it)" : "Google is painting the map (step 1; the check comes next)" };
   }
   /* 0.11.1 (bug check 1): a refusal for the hourly limit is a wait, not a failure: asked again every few minutes by its GM's page (paint.mjs
      `offerMore`); past two such waits that page is away, and goes on when it loads. And a repaint that failed left the first painting kept */
@@ -67,7 +67,7 @@ export function stageOf(p, now, { old = false, seen = undefined } = {}) {
     if (!((server ? now.server : now.local) - since < CHECK_WINDOW)) return { kind: "done", text: "Painted; the check hasn't run (the asking GM's page was away)." };
     const again = (p.round ?? 1) >= 2;
     return { kind: "active", step: "check", since, clock: server ? "server" : "local", expect: EXPECT.check,
-      text: again ? "Checking the repaint against the model (step 4, the last)" : "Checking the painting against the model (step 2; a repaint follows only if something is wrong)" };
+      text: again ? "Checking the repaint against the model (step 4, the last)" : p.sharp ? "Putting the painting on the map" : "Checking the painting against the model (step 2; a repaint follows only if something is wrong)" };
   }
   return { kind: "done", text: doneWords(p.check) };
 }
@@ -75,7 +75,7 @@ export function stageOf(p, now, { old = false, seen = undefined } = {}) {
 /** Plain words for a finished check (`paint.check`). */
 export function doneWords(c) {
   /* 0.9.1 (the draft painter): a draft's check says it is a draft (or its stand-in), never repainted */
-  if (c.draft && !c.error) return `${c.standIn ? `A stand-in: the PC's draft painter was ${c.standIn.state ?? "away"}, so the unpainted photograph shows` : c.draftPaid ? `Painted by the paid painter on a draft ask (${c.model || "image model"}, about $${(+c.cost || 0).toFixed(3)}; check the bridge)` : `A draft painting (free${c.draft.round != null && typeof c.draft.round !== "object" ? `, round ${c.draft.round}` : ""}${voteWords(c.draft)})`}; never repainted (${c.runs ?? 0} doubtful square(s)).${c.copies ? ` Laid on ${c.copies} matching tower${c.copies > 1 ? "s" : ""} too, at no cost.` : ""}${c.sheetRoofs ? ` ${c.sheetRoofs} roof${c.sheetRoofs > 1 ? "s" : ""} laid from the roof sheet at no cost.` : ""}`;
+  if (c.draft && !c.error) return `${c.standIn ? `A stand-in: the PC's draft painter was ${c.standIn.state ?? "away"}, so the unpainted photograph shows` : c.draftPaid ? `Painted by the paid painter on a draft ask (${c.model || "image model"}, about $${(+c.cost || 0).toFixed(3)}; check the bridge)` : `A draft painting (free${c.draft.round != null && typeof c.draft.round !== "object" ? `, round ${c.draft.round}` : ""}${voteWords(c.draft)})`}; ${c.open ? "nothing counts open ground, so give it a look yourself." : `never repainted (${c.runs ?? 0} doubtful square(s)).`}${c.copies ? ` Laid on ${c.copies} matching tower${c.copies > 1 ? "s" : ""} too, at no cost.` : ""}${c.sheetRoofs ? ` ${c.sheetRoofs} roof${c.sheetRoofs > 1 ? "s" : ""} laid from the roof sheet at no cost.` : ""}`;
   /* castles part 3: a tower set's painting is laid on its other towers too, at no cost; they never wait for a painting of their own */
   if (c.copies) return `${doneWords({ ...c, copies: 0 })} Laid on ${c.copies} matching tower${c.copies > 1 ? "s" : ""} too, at no cost.`;
   /* castles part 3, run 2: the level's roofs, laid from the roof sheet */
@@ -87,6 +87,7 @@ export function doneWords(c) {
   if (c.round >= 2) return c.kept === "first" ? `Done after one repaint: the repaint wasn't better, so the first painting is kept.`
     : `Done after one repaint: the repaint is kept (${c.runs} doubtful square(s), ${major} piece(s) added, moved or missing).`;
   if (c.runs > (c.allowed ?? Infinity) || major) return `Done: kept without a repaint (it came back too long ago to repaint).`;
+  if (c.open) return `Done. Nothing counts the leaves of open ground, so give it a look yourself.`;   /* 0.21.1 */
   return `Done: the painting matches the model.`;
 }
 
