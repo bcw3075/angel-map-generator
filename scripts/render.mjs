@@ -921,6 +921,9 @@ export function drawTop(p, g, W, H, n, extra = {}) {
     /* 0.11.1 (bug check, 3; MG-25): burning only where it burns (`burns`), in its own flame's colour (a defiled crypt's, `flame`); cold, a crust
        of grey ash; laid ready, crossed logs; and a candle stand is a stand of candles, not a bowl of coals */
     case "brazier": { g.clearRect(0, 0, W, H); const cx = W / 2, cy = H / 2, hot = burns(p, extra.dark), L = p.label ?? "";
+      if (/toppled iron candlestick/.test(L)) { const a = [W * 0.14, H * 0.84], b = [W * 0.8, H * 0.2];   /* 0.22.0: lying where it fell, its feet at one end, its dish at the other, no candle left */
+        for (const [dx, dy] of [[-0.12, -0.2], [0.2, 0.12], [-0.1, 0.13]]) line(a[0], a[1], a[0] + W * dx, a[1] + H * dy, "#4a2f20", n * 0.045);
+        line(...a, ...b, "#2a1d16", n * 0.075); line(...a, ...b, "#7a4a2c", n * 0.04); disc(...b, W * 0.19, "#2a1d16"); disc(...b, W * 0.15, "#6d4630"); disc(...b, W * 0.05, "#2a1d16"); break; }
       if (/candle/.test(L)) { const one = /candlestick/.test(L), m = one ? 3 : /votive/.test(L) ? 8 : 5, R = W * (one ? 0.28 : 0.36), wreck = /wreck|broken|toppled/.test(L);
         for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5; line(cx, cy, cx + Math.cos(a) * W * 0.48, cy + Math.sin(a) * W * 0.48, "#2a2b2e", n * 0.045); }   /* its three feet */
         disc(cx, cy, W * (one ? 0.36 : 0.45), "#26272a"); disc(cx, cy, W * (one ? 0.31 : 0.4), "#4a4c51"); disc(cx, cy, W * 0.13, "#2c2d30");

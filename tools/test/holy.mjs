@@ -64,14 +64,14 @@ t("hg-4 a burial ground: as many marked graves as its size says, one way round, 
   assert.equal(normalBrief({ kind: "burial", condition: "kept" }).condition, "tended"); assert.equal(normalBrief({ kind: "burial", condition: "fallen" }).condition, "abandoned");
   assert.match(painted(build({ kind: "burial", faithBurial: { marker: "a smooth river stone" } })), /a grave mound, a smooth river stone standing at its head/);
 });
-t("hg-6 a crypt's stairs are two squares wide at every means and way in, on the same squares on both levels; a wide vault has its piers, a narrower hall two pillars at most", () => { let vaults = 0;
+t("hg-6 a crypt's stairs are two squares wide at every means and way in, on the same squares on both levels; a wide vault has its piers, a narrower hall four pillars, a family's own small one none", () => { let vaults = 0;
   for (const size of SZ) for (const means of MN) for (const entrance of Object.keys(ENTRANCES)) for (const seed of [1, 2, 3]) {
     const p = build({ kind: "crypt", size, means, entrance, seed, condition: "tended" }), tag = `${size} ${means} ${entrance} ${seed}`, c = p.floors.find(f => f.outside === "rock"), hall = c.rooms.find(r => r.purpose === "crypthall");
     assert.deepEqual(R.waysDown(p), [], tag); assert.deepEqual(R.spans(p), [], tag);
     const foot = c.openings.filter(o => o.pair === "stair-foot"); assert.equal(foot.length, 2, `${tag}: the archway at the foot`);
     if (entrance === "house" && means === "humble") { const h = p.floors[0].rooms[0]; assert.deepEqual([h.w, h.h], [6, 5], tag); }
     for (const r of c.rooms) { const piers = c.pieces.filter(q => q.kind === "pillar" && q.x >= r.x && q.x < r.x + r.w && q.y >= r.y && q.y < r.y + r.h);
-      if (Math.min(r.w, r.h) <= VAULT_SPAN) { assert.ok(piers.length <= (r === hall ? 2 : 0), `${tag}: ${r.label}`); assert.ok(r !== hall || r.w * r.h < 70 || piers.length, `${tag}: a big hall with nothing to break the sight`); continue; }
+      if (Math.min(r.w, r.h) <= VAULT_SPAN) { assert.equal(piers.length, r === hall && means !== "humble" ? 4 : 0, `${tag}: ${r.label}`); continue; }
       vaults++; assert.ok(piers.length >= 8 && piers.every(q => q.bears && q.w === 1), tag);
       for (const o of c.openings.filter(o => o.pair === "hall-arch")) assert.ok(!piers.some(q => q.y === Math.min(o.a[1], o.b[1])), `${tag}: a pier in the archway's row`); }
     assert.ok(c.pieces.some(q => q.kind === "sarcophagus" && q.x > hall.x), `${tag}: the hall's tomb`);

@@ -1192,7 +1192,6 @@ const stale = s => { const t = spoiled(s); return LAID.test(t) ? "dust, a cracke
 
 /** A place left for years (not lived in): its lights out, its fires cold, its food rotted, its front door weathered. In place. */
 function leftAlone(place) {
-  if (holyHouse(place.brief?.kind)) for (const f of place.floors) f.pieces = f.pieces.filter(p => !/iron candlestick|row of votive lamps/.test(p.label ?? ""));   /* carried off long ago (Fable review 116: a chapel left for years still had all its holy things) */
   for (const f of place.floors) {
     f.lights = [];
     for (const p of f.pieces) if (p.glow) { delete p.glow; p.label = `${p.label.replace(/ with .*$/, "").replace(FIRE, "")}, cold`; }
@@ -1212,6 +1211,8 @@ function leftAlone(place) {
 /** What is left of a holy house's own things once nobody comes: whatever could be carried is gone. A label's words, or null for any other piece. */
 function strippedHoly(p) {
   const t = p.label ?? "";
+  if (/iron candlestick/.test(t)) return { label: "a toppled iron candlestick, red with rust", lit: false, z: 0.6 };   /* (left where it fell: taken away, the sanctuary's corners stood bare) */
+  if (/votive lamps/.test(t)) return { label: "an empty iron wall bracket, rusted" };
   if (p.kind === "lectern") return { label: "an empty old lectern, grey with dust", surface: "dust" };
   if (p.kind === "altar") return { surface: "dust and dead leaves" };
   if (p.kind === "pew") return { label: `${t.replace(/, the front one .*$/, "").replace(/^a block of (.*) one behind the other, facing the sanctuary$/, "$1")}, dusty, some toppled and split` };
