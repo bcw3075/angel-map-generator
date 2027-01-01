@@ -1044,7 +1044,7 @@ t("cl-4 a Foundry light finds its model light", () => {
 const BY_DOOR = { house: ["seat", "barrel"], shop: "lanternpost", smithy: "trough", tavern: ["seat", "barrel"], inn: "rail", manor: "flowers", watermill: "sack", windmill: "sack", temple: ["seat", "bellpost"], chapel: ["seat", "bellpost"], tower: "barrel" };
 t("yd-1 every brief's yard: something by the front door, planting, nothing on a path, before a door, in the building or off the map", () => {
   const ov = (a, b) => a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01;
-  for (const kind of BUILD_KINDS.filter(k => !BKINDS[k].castle)) for (const size of Object.keys(BSIZES)) for (const means of Object.keys(BMEANS)) for (const condition of ["kept", "abandoned"]) for (let seed = 1; seed <= 4; seed++) {   /* (a castle's ward: cs-2) */
+  for (const kind of BUILD_KINDS.filter(k => !BKINDS[k].castle && !BKINDS[k].ground)) for (const size of Object.keys(BSIZES)) for (const means of Object.keys(BMEANS)) for (const condition of ["kept", "abandoned"]) for (let seed = 1; seed <= 4; seed++) {   /* (a castle's ward: cs-2; a shrine and a burial ground are ground, no yard: hg-*) */
     const p = placeFromBrief({ kind, size, means, condition, seed }), g = p.floors[0], tag = `${kind} ${size} ${means} ${condition} ${seed}`;
     const yard = g.pieces.filter(q => q.id?.startsWith("yard-")), b = { x: Math.min(...g.rooms.map(r => r.x)), y: Math.min(...g.rooms.map(r => r.y)) };
     b.w = Math.max(...g.rooms.map(r => r.x + r.w)) - b.x; b.h = Math.max(...g.rooms.map(r => r.y + r.h)) - b.y;
@@ -1058,7 +1058,7 @@ t("yd-1 every brief's yard: something by the front door, planting, nothing on a 
       if (!["fence", "footbridge"].includes(q.kind)) for (const path of p.yard.paths) assert.ok(!ov(q, path), `${tag}: ${q.id} off the path`);
     }
     /* lit lanterns only by a kept shop, each with its fixture; an abandoned yard says so (Fable review 7: a hallway's own lanterns are not the yard's) */
-    const lan = kind === "inn" ? [] : g.lights.filter(l => l.kind === "lantern" && !/(^|-)(hall|screens|gl|sh)-lantern/.test(l.fixture ?? ""));
+    const lan = kind === "inn" ? [] : g.lights.filter(l => l.kind === "lantern" && !/(^|-)(hall|screens|gl|sh)-lantern|(nave|vestry)-lamp/.test(l.fixture ?? ""));
     assert.equal(lan.length, condition !== "kept" ? 0 : ["shop", "tavern"].includes(kind) ? 2 : 0, `${tag}: lanterns`);   /* (0.20.0: an inn's own line below) */
     if (kind === "inn") assert.equal(g.lights.filter(l => /^yard-lantern/.test(l.fixture ?? "")).length, condition !== "kept" ? 0 : 1 + (g.pieces.some(q => q.id === "yard-lantern-2") ? 1 : 0), `${tag}: an inn's yard lanterns lit`);
     if (condition === "abandoned") assert.ok(yard.filter(q => q.kind !== "shrub").every(q => /broken|rotted|empty|overgrown|weed|rusted|split|dry|old|sunken|cracked|lichen|rotting/.test(q.label)), `${tag}: an abandoned yard`);
@@ -1090,7 +1090,7 @@ t("yd-5 a yard on a spot: the land's ground, trees, edge planting and season; no
   const ov = (a, b, m = 0) => a.x < b.x + b.w - m && b.x < a.x + a.w - m && a.y < b.y + b.h - m && b.y < a.y + a.h - m;
   const lands = [["fields", {}], ["woods", { trees: 13, kinds: ["beech", "oak", "birch"] }], ["old", { trees: 11, kinds: ["pine", "hemlock"] }], ["damp", { trees: 17, kinds: ["willow"] }], ["hills", { trees: 30, kinds: ["oak"], young: true }]];
   let treesSeen = 0;
-  for (const kind of BUILD_KINDS) for (const size of Object.keys(BSIZES)) for (const [main, o] of lands) for (const condition of ["kept", "abandoned"]) for (let seed = 1; seed <= 3; seed++) {
+  for (const kind of BUILD_KINDS.filter(k => !BKINDS[k].ground)) for (const size of Object.keys(BSIZES)) for (const [main, o] of lands) for (const condition of ["kept", "abandoned"]) for (let seed = 1; seed <= 3; seed++) {
     const brief = { kind, size, means: "comfortable", condition, seed }, shell = footprintOf(brief), land = fakeLand(shell.cols, shell.rows, { main, ...o });
     const p = placeFromBrief(brief, { land }), g = p.floors[0], tag = `${kind} ${size} ${main} ${condition} ${seed}`;
     assert.equal(p.cols, shell.cols, `${tag}: the shell's size is the place's`);

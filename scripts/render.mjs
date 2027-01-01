@@ -937,7 +937,7 @@ export function drawTop(p, g, W, H, n, extra = {}) {
     /* 0.11.1 (bug check, 4): rows of benches, one about each square back from the face, each its seat and its back board away from the face, and
        the floor between them (one crooked line across a plank floor read as a timber platform) */
     case "pew": { g.clearRect(0, 0, W, H); const [L, A] = orient(p, g, W, H), rows = pewRows(A / n), d = A / rows, split = /split/.test(p.label ?? ""), own = /cushions/.test(p.label ?? "");
-      for (let i = 0; i < rows; i++) { const y = i * d; if (split && i % 2 === hashOf(p.id) % 2) { g.save(); g.translate(L * 0.3, y + d * 0.4); g.rotate(0.22); rect(-L * 0.28, -d * 0.2, L * 0.56, d * 0.36, shade(col, 0.8)); g.restore(); continue; } rect(0, y + d * 0.14, L, d * 0.48, shade(col, 1.1)); rect(0, y, L, d * 0.16, shade(col, 0.5)); for (const x of [0, L - n * 0.09]) rect(x, y, n * 0.09, d * 0.64, shade(col, 0.6)); if (own && i === 0) for (let u = n * 0.14; u + n * 0.4 < L; u += n * 0.5) rect(u, y + d * 0.2, n * 0.4, d * 0.34, "#9c3230"); }
+      for (let i = 0; i < rows; i++) { const y = i * d; if (split && i % 2 === hashOf(p.id) % 2) { g.save(); g.translate(L * 0.3, y + d * 0.4); g.rotate(0.22); rect(-L * 0.28, -d * 0.2, L * 0.56, d * 0.36, shade(col, 0.8)); g.restore(); continue; } rect(0, y + d * 0.14, L, d * 0.48, shade(col, 1.1)); rect(0, y, L, d * 0.16, shade(col, 0.5)); for (const x of [0, L - n * 0.09]) rect(x, y, n * 0.09, d * 0.64, shade(col, 0.6)); if (own && i === rows - 1) for (let u = n * 0.14; u + n * 0.4 < L; u += n * 0.5) rect(u, y + d * 0.2, n * 0.4, d * 0.34, "#9c3230"); }
       g.setTransform(1, 0, 0, 1, 0, 0); break; }
     /* 0.11.1 (bug check, 4): an upright water wheel from above: its two rims, the paddles between them closer together toward its ends, its axle */
     case "waterwheel": { g.clearRect(0, 0, W, H); const L = long ? W : H, A = long ? H : W, at = (u, v, l, a, c) => (long ? rect(u, v, l, a, c) : rect(v, u, a, l, c));
@@ -1774,7 +1774,7 @@ export function buildScene(place, floor, doc = globalThis.document) {
       const split = /split/.test(p.label ?? ""), own = /cushions/.test(p.label ?? "");
       for (let i = 0; i < rows; i++) { const v = i * dp, deep = Math.min(2.2, dp * 0.6);
         if (split && i % 2 === hashOf(p.id) % 2) { part(0.2, L * 0.55, v + 0.8, v + 0.8 + deep * 0.7, 0, 0.4, dk); part(L * 0.62, L * 0.86, v + 0.3, v + 0.75, 0, 0.3, end); continue; }   /* (one row down and broken) */
-        if (own && i === 0) for (let u = 0.6; u + 2 < L; u += 2.5) part(u, u + 2, v + 0.65, v + deep - 0.1, 1.55, 1.75, mat("#9c3230"));
+        if (own && i === rows - 1) for (let u = 0.6; u + 2 < L; u += 2.5) part(u, u + 2, v + 0.65, v + deep - 0.1, 1.55, 1.75, mat("#9c3230"));
         part(0.2, L - 0.2, v + 0.35, v + deep, 1.3, 1.55, seat); part(0.2, L - 0.2, v + 0.95, v + 1.02, 1.55, 1.57, dk, { cast: false }); part(0, L, v + 0.1, v + 0.4, 0, p.z, dk);
         for (const u of [0, L - 0.35]) part(u, u + 0.35, v + 0.1, v + deep, 0, 2.1, end); }
       continue;

@@ -272,12 +272,27 @@ export function tombsInLine(f) {
   }
 }
 
+/** 0.22.0: the hall's two braziers stand a pair, one either side of its altar at the same distance (each alone found a place of its own). */
+export function flankAltar(f) {
+  const stands = p => { const k = kindOf(p); return !k.flat && !k.hung && !p.on; }, near = (a, b, m) => a.x < b.x + b.w + m && b.x < a.x + a.w + m && a.y < b.y + b.h + m && b.y < a.y + a.h + m, r3 = v => Math.round(v * 1000) / 1000;
+  const ways = f.openings.filter(o => o.kind !== "window").flatMap(openingSquares);
+  for (const r of f.rooms.filter(r => r.purpose === "crypthall")) {
+    const has = p => p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h, altar = f.pieces.find(p => p.kind === "altar" && has(p)), two = f.pieces.filter(p => /^brazier-[12]$|-brazier-[12]$/.test(p.id ?? "") && has(p)); if (!altar || two.length !== 2) continue;
+    const ns = altar.face ? "ns".includes(altar.face) : altar.w >= altar.h, far = ns ? altar.y > r.y + r.h / 2 : altar.x > r.x + r.w / 2, { w, h } = two[0], rest = f.pieces.filter(p => !two.includes(p) && stands(p));
+    spots: for (const out of [0.3, 0.6, 1, 1.4]) for (const deep of [0.15, 0.6, 1, 1.5]) {
+      const at = [-1, 1].map(s => ns ? { x: r3(altar.x + altar.w / 2 + s * (altar.w / 2 + out + w / 2) - w / 2), y: r3(far ? r.y + r.h - deep - h : r.y + deep), w, h } : { x: r3(far ? r.x + r.w - deep - w : r.x + deep), y: r3(altar.y + altar.h / 2 + s * (altar.h / 2 + out + h / 2) - h / 2), w, h });
+      if (at.some(q => q.x < r.x + 0.1 || q.y < r.y + 0.1 || q.x + w > r.x + r.w - 0.1 || q.y + h > r.y + r.h - 0.1 || rest.some(b => near(q, b, 0.15)) || ways.some(b => near(q, b, 0)))) continue;
+      two.forEach((p, i) => { for (const l of f.lights.filter(l => l.fixture === p.id)) { l.x = r3(l.x + at[i].x - p.x); l.y = r3(l.y + at[i].y - p.y); } Object.assign(p, at[i]); }); break spots;
+    }
+  }
+}
+
 /** A whole crypt from a normal brief: the shell, furnished, its state laid on, its name and words. */
 export function cryptFromBrief(brief, words) {
   const shell = cryptShell(brief);
   Object.assign(shell, words);
   const place = furnish(shell, { seed: brief.seed });
-  tombsInLine(place.floors.at(-1));
+  tombsInLine(place.floors.at(-1)); flankAltar(place.floors.at(-1));
   dress(place, brief.condition, brief.seed);
   place.lived = brief.condition !== "abandoned";
   return place;

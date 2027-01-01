@@ -342,7 +342,7 @@ export const PURPOSES = {
     ],
     groups: [
       { id: "brazier-1", kind: "brazier", label: "an iron brazier", at: "free", w: 0.7, h: 0.7, z: 3.5, color: "#2e3033", want: { near: ["altar", 1] }, light: { kind: "brazier", bright: 20, dim: 40, color: "#ff9a40", at: "mouth" } },
-      { id: "brazier-2", means: ["comfortable", "grand"], kind: "brazier", label: "an iron brazier", at: "free", w: 0.7, h: 0.7, z: 3.5, color: "#2e3033", want: { near: ["altar", 1], far: ["brazier-1", 1.5] }, light: { kind: "brazier", bright: 20, dim: 40, color: "#ff9a40", at: "mouth" } },
+      { id: "brazier-2", means: ["comfortable", "grand"], kind: "brazier", label: "an iron brazier", at: "free", w: 0.7, h: 0.7, z: 3.5, color: "#2e3033", want: { mirror: ["brazier-1", "altar"] }, light: { kind: "brazier", bright: 20, dim: 40, color: "#ff9a40", at: "mouth" } },
       { id: "hall-sarcophagus", kind: "sarcophagus", label: "the great carved sarcophagus of the founder", at: "free", w: 1.3, h: 2.4, z: 3.5, color: "#958f84", want: { middle: true, far: ["altar", 1.5] } }
     ],
     storage: [
@@ -678,13 +678,13 @@ export const PURPOSES = {
     anchor: [{ id: "pews-1", kind: "pew", label: "rows of wooden pews facing the sanctuary", at: "free", w: 2.4, h: 2.4, z: 2.5, color: C.wood, want: { middle: true } }],
     groups: [{ id: "pews-2", kind: "pew", label: "rows of wooden pews facing the sanctuary", at: "free", w: 2.4, h: 2.4, z: 2.5, color: C.wood, want: { near: ["pews-1", 1.5], far: ["pews-1", 1] } }],
     storage: [
-      { id: "nave-lamp", kind: "lantern", label: "a lantern hung on an iron bracket on the wall", at: "hung", w: 0.4, h: 0.2, z: 6.5, color: "#2e2e30", optional: true, light: { kind: "lantern", bright: 15, dim: 30, color: "#ffc070", at: "mouth" } },
+      { id: "nave-statue", kind: "statue", label: "a tall carved figure on a plinth", at: "corner", w: 0.8, h: 0.8, z: 7, color: "#8a857c", want: { door: "away" } },
+      { id: "font", kind: "font", label: "a stone basin of holy water", at: "wall", w: 0.7, h: 0.7, z: 3, color: "#8a857c", want: { near: ["frontdoor", 3] }, optional: true },
+      { id: "nave-lamp", kind: "lantern", label: "a lantern hung on an iron bracket on the wall", at: "hung", clearOf: [["statue", "font"], 0.3], w: 0.4, h: 0.2, z: 6.5, color: "#2e2e30", optional: true, light: { kind: "lantern", bright: 15, dim: 30, color: "#ffc070", at: "mouth" } },
       /* whom it serves shows in it (Fable review 116); an estate's family has its own seats, brief.mjs `templePews` */
       { id: "nave-arms", serves: "garrison", kind: "rack", label: "a rack of spears left at the door for the length of the prayers", at: "wall", w: 1.6, h: 0.5, z: 6, color: "#5b4129", want: { window: "away", near: ["frontdoor", 3] }, optional: true },
-      { id: "nave-banner", serves: "garrison", kind: "pegs", label: "the garrison's banner on its rod", at: "hung", w: 1.4, h: 0.2, z: 7, color: "#7a2224", optional: true },
-      { id: "nave-arms-of", serves: "estate", kind: "pegs", label: "a banner with the family's arms on its rod", at: "hung", w: 1.4, h: 0.2, z: 7, color: "#24406a", optional: true },
-      { id: "nave-statue", kind: "statue", label: "a tall carved figure on a plinth", at: "corner", w: 0.8, h: 0.8, z: 7, color: "#8a857c", want: { door: "away" } },
-      { id: "font", kind: "font", label: "a stone basin of holy water", at: "wall", w: 0.7, h: 0.7, z: 3, color: "#8a857c", want: { near: ["frontdoor", 3] }, optional: true }
+      { id: "nave-banner", serves: "garrison", kind: "pegs", label: "the garrison's banner on its rod", at: "hung", clearOf: [["font", "statue"], 0.3], w: 1.4, h: 0.2, z: 7, color: "#7a2224", optional: true },
+      { id: "nave-arms-of", serves: "estate", kind: "pegs", label: "a banner with the family's arms on its rod", at: "hung", clearOf: [["font", "statue"], 0.3], w: 1.4, h: 0.2, z: 7, color: "#24406a", optional: true }
     ],
     fill: [
       { kind: "chest", label: "an iron-bound alms box", w: 0.5, h: 0.4, z: 2, color: "#5e3e22", at: "corner", once: true },
