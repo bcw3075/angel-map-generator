@@ -2,7 +2,7 @@
 
 Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow is in README.md.
 
-1538 findings, 67 rules (42 checked by the critic, 13 by a unit test, 12 by eye), 0 exceptions.
+1542 findings, 67 rules (42 checked by the critic, 13 by a unit test, 12 by eye), 0 exceptions.
 
 ## Kinds of mistake
 
@@ -14,7 +14,7 @@ Written by `python3 tools/ledger/ledger.py md`; never edit by hand. The workflow
 | K4 | 33 | Household needs: anyone who sleeps there needs water, a privy, fuel, staff beds, and feed and tack for their beasts. |
 | K5 | 199 | Yard siting: place each yard thing by the door it serves, near enough to use, far enough from what it fouls or blocks (well, windows, garden, graves, doors, moving parts). |
 | K6 | 44 | Workings: if the building has a machine or a rite, lay its parts in working order first and fit rooms, stairs and windows round them. |
-| K7 | 145 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
+| K7 | 149 | Furnishing sense: a room holds what its use needs, once; no item past its limit, no room name twice, kit before filler. |
 | K8 | 232 | Words by means and state: every label fits the building's means, kind and condition, and reads as a whole phrase. |
 | K9 | 44 | Knock-on: every rule has a rank; a new rule that takes ground from an older one says which wins, and every fix is swept over all kinds before it is done. |
 | K10 | 280 | Painting: every surface the model shows (floor, ground, roof, rock) is named to the painter as itself, and the checks judge each against its own kind, so a fix-up repaint never turns one into another. |
@@ -626,3 +626,5 @@ Per case its latest line and the one before it, so a change shows (tools/ledger/
 - R128-14 (K12, declined): Road post: Every layout number gives one plan.
 - R130-11 (K1, declined): A tomb house's door is one square wide before a stair two wide.
 - R130-13 (K10, deferred): Banners and hangings read as things lying on the floor.
+- R131-3 (K7, declined): A humble temple still has small leaded panes.
+- R131-4 (K7, deferred): Left from round two: a shrine's hedge hard against its back wall, a loose brazier in a poor crypt's hall, temple crypt braziers by the piers, two looks of pier.

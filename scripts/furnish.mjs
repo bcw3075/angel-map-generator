@@ -681,15 +681,15 @@ export const PURPOSES = {
     storage: [
       { id: "nave-statue", kind: "statue", label: "a tall carved figure on a plinth", at: "corner", w: 0.8, h: 0.8, z: 7, color: "#8a857c", want: { door: "away" } },
       { id: "font", kind: "font", label: "a stone basin of holy water", at: "wall", w: 0.7, h: 0.7, z: 3, color: "#8a857c", want: { near: ["frontdoor", 3] }, optional: true },
-      { id: "nave-lamp", kind: "lantern", label: "a lantern hung on an iron bracket on the wall", at: "hung", clearOf: [["statue", "font"], 0.3], w: 0.4, h: 0.2, z: 6.5, color: "#2e2e30", optional: true, light: { kind: "lantern", bright: 15, dim: 30, color: "#ffc070", at: "mouth" } },
+      { id: "nave-lamp", kind: "lantern", label: "a lantern hung on an iron bracket on the wall", at: "hung", clearOf: [["statue", "font", "pew"], 0.3], w: 0.4, h: 0.2, z: 6.5, color: "#2e2e30", optional: true, light: { kind: "lantern", bright: 15, dim: 30, color: "#ffc070", at: "mouth" } },
       /* whom it serves shows in it (Fable review 116); an estate's family has its own seats, brief.mjs `templePews` */
       { id: "nave-arms", serves: "garrison", kind: "rack", label: "a rack of spears left at the door for the length of the prayers", at: "wall", w: 1.6, h: 0.5, z: 6, color: "#5b4129", want: { window: "away", near: ["frontdoor", 3] }, optional: true },
-      { id: "nave-banner", serves: "garrison", kind: "pegs", label: "the garrison's banner on its rod", at: "hung", clearOf: [["font", "statue"], 0.3], w: 1.4, h: 0.2, z: 7, color: "#7a2224", optional: true },
-      { id: "nave-arms-of", serves: "estate", kind: "pegs", label: "a banner with the family's arms on its rod", at: "hung", clearOf: [["font", "statue"], 0.3], w: 1.4, h: 0.2, z: 7, color: "#24406a", optional: true }
+      { id: "nave-alms", kind: "chest", label: "an iron-bound alms box", at: "wall", w: 0.5, h: 0.4, z: 2, color: "#5e3e22", want: { near: ["frontdoor", 3] }, optional: true },
+      { id: "nave-banner", serves: "garrison", kind: "pegs", label: "the garrison's banner on its rod", at: "hung", clearOf: [["font", "statue", "pew"], 0.3], w: 1.4, h: 0.2, z: 7, color: "#7a2224", optional: true },
+      { id: "nave-arms-of", serves: "estate", kind: "pegs", label: "a banner with the family's arms on its rod", at: "hung", clearOf: [["font", "statue", "pew"], 0.3], w: 1.4, h: 0.2, z: 7, color: "#24406a", optional: true }
     ],
     fill: [
-      { kind: "chest", label: "an iron-bound alms box", w: 0.5, h: 0.4, z: 2, color: "#5e3e22", at: "corner", once: true },
-      { kind: "pegs", label: "a painted hanging of the faith's holy symbol", w: 1.4, h: 0.2, z: 7, color: "#6a4a5a", at: "hung" },
+            { kind: "pegs", label: "a painted hanging of the faith's holy symbol", w: 1.4, h: 0.2, z: 7, color: "#6a4a5a", at: "hung" },
       { kind: "pegs", label: "a row of votive lamps on an iron wall bracket", w: 1.2, h: 0.2, z: 5, color: "#2e3033", at: "hung" }
     ]
   },
