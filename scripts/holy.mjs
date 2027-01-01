@@ -136,7 +136,7 @@ export function burialGround(brief, names, land = null) {
     if (kept) P.push({ id: "bier", kind: "bier", label: "a low wooden bier with carrying poles", ...(end.x < mid && end.y + 2 >= bottom - 3 ? { x: r3(mid + 1.15), y: r3(bottom - 4.4) } : { x: r3(mid - 1.95), y: r3(bottom - 2.15) }), w: 0.8, h: 2, z: 1.5, face: "e", color: "#7a5a3a", keep: true }); }
   if (left) for (const [i, [x, y]] of [[ex + 0.1, bottom - 1.6], [ex + S.w - 1.5, bottom - 1.5], [ex + S.w - 1.4, ey - 0.9], [ex + 3.4, ey - 0.1]].slice(0, 3 + brief.seed % 2).entries())
     P.push({ id: `bramble-${i + 1}`, kind: "shrub", label: "a sprawling bramble bush", x: r3(x), y: r3(y), w: 1.2, h: i === 3 ? 0.9 : 1.2, z: 3, color: "#54622f", keep: true });
-  if (kept && brief.means === "grand") { const l = lantern("gate-lantern", mid + 1.3, bottom + 1.1); P.push(l.piece); g.lights.push(l.light); }
+  if (kept && brief.means === "grand" && spec?.light !== false) { const l = lantern("gate-lantern", mid + 1.3, bottom + 1.1); P.push(l.piece); g.lights.push(l.light); }
   /* the old dead beyond the kept ground */
   if (old) for (const [i, x] of (brief.seed % 2 ? [mid + 1.5] : [mid - 5.5, mid + 2.5]).entries()) P.push({ id: `mound-${i + 1}`, kind: "tumulus", label: "an old round grass-grown burial mound with a kerb of half-sunk stones", x: r3(x), y: 1, w: 4, h: 4, z: 6, color: "#7d9152", keep: true });
   place.yard.patches.push({ x: mid - 1, y: clear, w: 2, h: 1, tex: "earth", worn: true });
@@ -211,7 +211,7 @@ export function shrineGround(brief, names, land = null) {
   if (open && big) { const top = Math.min(1, r - 5) + (F.body === "room" ? 0 : 1), w = 11, n = apron.y + apron.h - top;
     P.push(...boundPieces(B, broken([{ x: c - 4, y: top, n: w - 2, dir: "h" }, { x: c - 5, y: top, n: n + 1, dir: "v" }, { x: c + 5, y: top, n: n + 1, dir: "v" }]), "bound"));
     if (F.beside === "none") P.push({ id: "old-tree", kind: "tree", label: "a broad old tree", species: "oak", x: r3(c + 2.1), y: r3(r + 1.1), w: 2.8, h: 2.8, z: 9, trunk: 1.7, evergreen: false, dead: false, bare: false, color: "#56642f", keep: true });
-    if (kept && !humble) { const l = lantern("shrine-lantern", c - 1.8, foot + 0.4); P.push(l.piece); g.lights.push(l.light); } }
+    if (kept && !humble && F.light !== false) { const l = lantern("shrine-lantern", c - 1.8, foot + 0.4); P.push(l.piece); g.lights.push(l.light); } }
   if (!kept) for (const [i, [x, y]] of [[c - (big ? 4.1 : 2.1), r - (room ? 0.9 : 1.6)], [c + (big ? 3.2 : 2.4), r - 0.7]].entries()) { const q = { id: `bramble-${i + 1}`, kind: "shrub", label: "a sprawling bramble bush", x: r3(x), y: r3(y), w: 1.1, h: 1.1, z: 3, color: "#54622f", keep: true };
     if (![...P.filter(p => !p.on), ...g.rooms, ...paths].some(b => meets(q, b)) && q.x >= 0 && q.x + q.w <= M) P.push(q); }
   if (flagged) { for (const p of paths) p.tex = "flags"; patch.push({ ...apron, tex: "flags" }); }

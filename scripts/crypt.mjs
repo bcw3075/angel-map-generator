@@ -32,6 +32,7 @@ const SEALED = { small: 1, medium: 1, large: 2 };
 const HOUSE = { humble: { w: 6, h: 5 }, comfortable: { w: 6, h: 6 }, grand: { w: 12, h: 6 } };   /* 0.15.0: six wide, what one roof spans, and longer (was 10 by 8); 0.22.0: a humble one a square longer, for a flight two wide */
 const ROCK = 2;   /* squares of solid rock round a crypt alone */
 const ENTRY = 4;  /* 0.7.1: the stairway: the flight (FLIGHT, 3) and the landing at its foot */
+const r3 = v => Math.round(v * 1000) / 1000;
 export const COLD_LIGHT = "#5fe0c8";   /* a defiled crypt's light: cold green-blue */
 const ORD = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth"];
 
@@ -240,6 +241,12 @@ export function dress(place, state, seed = 1) {
   return place;
 }
 
+/** A moved brazier's light back over its own coals when the move left it in the wall's stone or the next room (bug check, 0.22.0; furnish.mjs does the same when it lights one). */
+function intoRoom(f, p) {
+  const cx = p.x + p.w / 2, cy = p.y + p.h / 2, r = f.rooms.find(q => cx > q.x && cx < q.x + q.w && cy > q.y && cy < q.y + q.h); if (!r) return;
+  for (const l of f.lights) if (l.fixture === p.id && (l.x <= r.x || l.y <= r.y || l.x >= r.x + r.w || l.y >= r.y + r.h)) { l.x = r3(cx); l.y = r3(cy); }
+}
+
 /** Lays a flat piece (bones, a circle) on bare floor in a room: in the middle when `middle`, else anywhere clear of standing pieces. True if laid. */
 function flat(f, r, piece, rand, middle) {
   const stand = f.pieces.filter(p => { const k = kindOf(p); return !k.flat && !k.hung && !p.on; });
@@ -266,7 +273,7 @@ export function tombsInLine(f) {
     const w = Math.min(two[0].w, two[0].h), h = Math.max(two[0].w, two[0].h), rest = f.pieces.filter(p => !two.includes(p) && stands(p)), mid = r.x + r.w / 2, y0 = r.y + (r.h - h) / 2;
     for (const dy of [0, 0.3, -0.3, 0.6, -0.6]) {
       const at = [mid - 0.5 - w, mid + 0.5].map(x => ({ x: r3(x), y: r3(y0 + dy), w, h })); if (at.some(q => q.y < r.y + 0.1 || q.y + h > r.y + r.h - 0.1 || q.x < r.x + 0.1 || [...rest, ...ways].some(b => meets(q, b)))) continue;
-      two.forEach((p, i) => { const dx = at[i].x + w / 2 - p.x - p.w / 2, dyy = at[i].y + h / 2 - p.y - p.h / 2; for (const q of [...f.pieces.filter(q => q.on === p.id), ...f.lights.filter(l => f.pieces.some(q => q.on === p.id && q.id === l.fixture) || l.fixture === p.id)]) { q.x = r3(q.x + dx); q.y = r3(q.y + dyy); } Object.assign(p, at[i]); });
+      two.forEach((p, i) => { const dx = at[i].x + w / 2 - p.x - p.w / 2, dyy = at[i].y + h / 2 - p.y - p.h / 2; for (const q of [...f.pieces.filter(q => q.on === p.id), ...f.lights.filter(l => f.pieces.some(q => q.on === p.id && q.id === l.fixture) || l.fixture === p.id)]) { q.x = r3(q.x + dx); q.y = r3(q.y + dyy); } Object.assign(p, at[i]); intoRoom(f, p); });
       break;
     }
   }
@@ -282,7 +289,7 @@ export function flankAltar(f, purpose = "crypthall", ids = /^brazier-[12]$|-braz
     spots: for (const out of [0.3, 0.6, 1, 1.4]) for (const deep of [0.15, 0.6, 1, 1.5]) {
       const at = [-1, 1].map(s => ns ? { x: r3(altar.x + altar.w / 2 + s * (altar.w / 2 + out + w / 2) - w / 2), y: r3(far ? r.y + r.h - deep - h : r.y + deep), w, h } : { x: r3(far ? r.x + r.w - deep - w : r.x + deep), y: r3(altar.y + altar.h / 2 + s * (altar.h / 2 + out + h / 2) - h / 2), w, h });
       if (at.some(q => q.x < r.x + 0.1 || q.y < r.y + 0.1 || q.x + w > r.x + r.w - 0.1 || q.y + h > r.y + r.h - 0.1 || rest.some(b => near(q, b, 0.15)) || ways.some(b => near(q, b, 0)))) continue;
-      two.forEach((p, i) => { for (const l of f.lights.filter(l => l.fixture === p.id)) { l.x = r3(l.x + at[i].x - p.x); l.y = r3(l.y + at[i].y - p.y); } Object.assign(p, at[i]); }); break spots;
+      two.forEach((p, i) => { for (const l of f.lights.filter(l => l.fixture === p.id)) { l.x = r3(l.x + at[i].x - p.x); l.y = r3(l.y + at[i].y - p.y); } Object.assign(p, at[i]); intoRoom(f, p); }); break spots;
     }
   }
 }

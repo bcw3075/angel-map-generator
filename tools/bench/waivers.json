@@ -202,5 +202,11 @@
     "prompt": "9bece2c693bb0f30",
     "reason": "0.21.0: farms are laid out by what they grow or keep, and every kind of room gets its own fitting mess, so this case shows other pieces. A layout change by design, shown free as photographs first; rerun this case's benchmark when the paid painter is next measured.",
     "date": "2026-12-25"
+  },
+  {
+    "case": "crypt",
+    "prompt": "46831673ee6a2456",
+    "reason": "0.22.0: crypts are laid out anew (stairs two wide, piers in a wide vault, other pieces), so this case shows another crypt. A layout change by design, shown free as photographs first; rerun this case's benchmark when the paid painter is next measured.",
+    "date": "2027-01-01"
   }
 ]

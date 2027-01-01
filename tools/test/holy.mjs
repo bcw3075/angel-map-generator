@@ -48,6 +48,10 @@ t("hg-2 an entry with the wrong sort of thing in it is cut like any other and ne
   assert.deepEqual(L.map(f => f.id), ["x", "y"]); assert.deepEqual(L[0].shrines[0].light, { color: "#ffcf8f", bright: 0, dim: 10, always: false, words: "" });
   assert.deepEqual(L[0].shrines[0].extras, [{ kind: "urn", label: "d", w: 0.8, h: 0.8, at: "side" }]); assert.equal(L[0].burial.light.color, "#ffcf8f");
 });
+t("hg-2 a faith that never lights a flame has none at its shrine or its graves, a lantern neither (bug check, 0.22.0)", () => {
+  for (const body of BODIES) for (const beside of BESIDES) assert.deepEqual(build({ kind: "shrine", size: "large", means: "grand", condition: "kept", faith: "f", shrine: { ...form(body, beside), light: false } }).floors[0].lights, [], `${body} ${beside}`);
+  const dark = b => build({ kind: "burial", size: "large", means: "grand", condition: "kept", ...b }).floors[0].lights; assert.deepEqual(dark({ faith: "f", faithBurial: { marker: "a stone", light: false } }), []); assert.ok(dark({}).length);
+});
 t("hg-2 a faith's own things stand apart, off the ways in, and never stop a build, at every shrine and burial ground", () => {
   for (const kind of EXTRA_KINDS) for (const at of ["front", "side", "back"]) for (const [i, wide] of [0.8, 2].entries()) {
     const extras = [1, 2, 3].map(n => ({ kind, label: `thing ${n}`, w: wide, h: 0.8, at }));
