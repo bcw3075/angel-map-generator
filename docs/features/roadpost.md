@@ -47,6 +47,7 @@ An old road post: a walled changing station on a road, with several buildings ro
 - (rp-15) {live} The kept and the carted state built there: the kept one's lights and doors work; walls lie on the pictured walls in both.
 
 ## Traps
+- **First free paintings (2027-01-01, 27 of build 2): the place held, its odd pieces didn't.** Walls, gaps, heaps and the pool stayed; a hole with a pale rim and round stones came out as a basin, pits ringed with pebbles as wells with a kerb, tight mounds of small slates and five small ponds as boulders, short roots round a dark spot as firewood, a strongbox from above as a sink, closed hoops as bowls. So: broken slabs are angular (`shard`), a hole has no rim and one side level with the floor, a pit has loose earth and no stones, water is one sheet, slates are wide and thin, roots come out of the wall, the strongbox has its lid beside it (`forcedbox`), hoops are broken arcs.
 - A thing that stands outside (a heap, a tree) was refused inside a room. In a ruin it may be there when it grew or an event put it there (place.mjs).
 - Stretching the slope over more squares broke the stair's own rules: its box and its drawing are two things.
 - Without leaves and soil under it, a tree in a flagged hall throws a grey ring that reads as a well.
@@ -56,7 +57,8 @@ An old road post: a walled changing station on a road, with several buildings ro
 
 ## Open items
 - The history and what caused each break sit in the scene's flags with the rest of the model, so a player who digs in the browser's console could read them; the notes themselves are closed.
-- Nothing painted yet: how a painter reads the rubble slope, the slates and the roots is not known.
+- Painted only by the free painter, and only as first drawn (below): the redrawn pieces have not been judged painted, and Google has painted none of it.
+- Ragged wall edges come back tidied by the free painter; left as is.
 - The drain under the front wall is a way in for a Small creature by the GM's hand only: the wall above it stands.
 - Deleting the scene leaves its notes in the journal list.
 - The kitchen's hatch in the kept state reads as a shut chest from above, as it does in every kind.

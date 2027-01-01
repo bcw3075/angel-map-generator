@@ -63,7 +63,7 @@ import { freeDraft, checkOver } from "../../scripts/store.mjs";
 import { voteFacts, freeFloor, voteOf, voteWords, VOTE_REV, VOTE_MOST } from "../../scripts/vote.mjs";
 import { DRAFT_MODEL, storeKind, draftKey, draftStorable, sendAsk, askFacts, staleAfter, draftSeenSet, draftSeenNow, draftSeenOf, draftChanged, draftWords, storeIdle, tallyOf } from "../../scripts/store.mjs";
 import { fixJobs, recordWantsFix, fixNumbers, fixSummary, fixWords } from "../../scripts/bench.mjs";
-import { goodsOf, flatHeap, SUN, lightSide, slopeDepth, throughFloor } from "../../scripts/render.mjs";
+import { goodsOf, flatHeap, SUN, lightSide, slopeDepth, throughFloor, floorRunsOn } from "../../scripts/render.mjs";
 import { thingOf, thingBox, drawThing, THING_KEYS, chairFace } from "../../scripts/things.mjs";
 import { roofShape, roofWords } from "../../scripts/roofsheet.mjs";
 import { SIGNS, TIERS, EXCUSED, SETTING_HEAD, livedWords, groupOf, tierOf, kindShort, settingWords, groundSetting } from "../../scripts/lived.mjs";
@@ -4738,6 +4738,9 @@ t("rn-6 every doorway has a floor to run through it", () => {
   const via = (a, b) => throughFloor(F0, { a, b })?.id ?? null;
   assert.equal(via([0, 2], [0, 3]), "hall", "an outer wall: the inside floor"); assert.equal(via([14, 2], [14, 3]), "kit"); assert.equal(via([6, 2], [6, 3]), "hall", "boards before stone, the larger room or not");
   assert.equal(via([7, 5], [8, 5]), "kit", "stone both: the larger"); assert.equal(via([2, 5], [3, 5]), "hall", "never solid masonry"); assert.equal(via([20, 2], [20, 3]), null);
+  /* 0.21.2: flagstones leaving through a side wall run on a third of the doorway past it; boards, a front or back wall and stone beyond don't */
+  const on = (a, b, id) => floorRunsOn(F0, { a, b }, F0.rooms.find(r => r.id === id)); assert.ok(Math.abs(on([14, 2], [14, 3], "kit") - 1 / 3) < 1e-9); assert.ok(Math.abs(on([6, 1], [6, 3], "kit") - 2 / 3) < 1e-9, "onto a boarded floor too");
+  assert.equal(on([0, 2], [0, 3], "hall"), 0, "boards"); assert.equal(on([7, 0], [8, 0], "kit"), 0, "a back wall"); assert.equal(floorRunsOn({ rooms: [kit, { ...dairy, x: 14, y: 0 }] }, { a: [14, 2], b: [14, 3] }, kit), 0, "flagged on both sides");
   let n = 0; for (const [kind, size, condition] of [["house", "medium", "kept"], ["inn", "medium", "kept"], ["keep", "medium", "kept"], ["castle", "medium", "kept"], ["crypt", "small", "tended"]]) for (const f of placeFromBrief({ kind, size, means: "comfortable", condition, seed: 1, upper: 1 }).floors)
     for (const s of segments(f)) if (s.type === "door" && s.kind !== "barmkin") { n++; assert.ok(throughFloor(f, s), `${kind} ${f.id}: a doorway at ${s.a} with no floor`); }
   assert.ok(n > 60, `only ${n} doorways seen`);

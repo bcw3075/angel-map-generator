@@ -24,7 +24,7 @@ A camp in the open: the first kind of place with no building. Shelters round a t
 - `place.camp` keeps what the drawing and the fight need: the middle, the way in, the bank's lip and foot, the climb, the posts and the lanes through the brambles. `floor.steep` lists the bank's squares; the floor's zones are its named parts.
 - `campProblems` is its check, called by `placeProblems` and `briefProblems`. `campPrompt` is what the painter is told; `campRead` and `campFightWords` what a GM and the Encounter Builder are.
 - The writer makes a region of the bank ("Steep loose slope") and one of each trap ("Trap: ..."), both for the GM's eyes.
-- **0.21.2**: campdraw.mjs also holds an old road post's drawings (slates, the rubble slope, the pits, the torn root plate, roots through a vault and the rest: roadpost.md). A trunk may taper (`taper`), and its light stays in the north-west when the plan is turned round.
+- **0.21.2**: campdraw.mjs also holds an old road post's drawings (slates, the rubble slope, the pits, the torn root plate, roots through a vault and the rest: roadpost.md). A trunk may taper (`taper`), and its light stays in the north-west when the plan is turned round. A piece's own `lift` wins over its drawing's (a trunk that lies over wall stones).
 
 ## Checks
 - (cp-1) {unit} Every camp of every size, shelter, state and seed stands by its own rules, on the size its brief says, and the same brief gives the same camp.

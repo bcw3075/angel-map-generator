@@ -53,6 +53,14 @@ export function throughFloor(floor, s) {
   const wood = r => r.floor === "planks"; return wood(a) !== wood(b) ? (wood(a) ? a : b) : a.w * a.h >= b.w * b.h ? a : b;
 }
 
+/** How far, in squares, room `r`'s floor runs on past a doorway's stretch `s` (0.21.2, `sidesill`: painted 27 of 27 open against 1 of 18): flagstones
+    that leave through a side wall, left or right, run on a third of the doorway's height, unless the other side is flagged too. Else nothing. */
+export function floorRunsOn(floor, s, r) {
+  if (!r || r.floor !== "stone" || Math.abs(s.a[1] - s.b[1]) < 1e-6) return 0;
+  const c = s.a[0], x = c + (r.x + r.w / 2 > c ? -0.5 : 0.5), lo = Math.min(s.a[1], s.b[1]), hi = Math.max(s.a[1], s.b[1]), y = (lo + hi) / 2;
+  return floor.rooms.some(o => o !== r && o.floor === "stone" && x > o.x - 0.2 && x < o.x + o.w + 0.2 && y > o.y && y < o.y + o.h) ? 0 : (hi - lo) / 3;
+}
+
 /* ---------- the pieces' tops: each drawn so it reads as what it is from straight above ---------- */
 const shade = (hex, f) => { const c = new T.Color(hex); c.multiplyScalar(f); return `#${c.getHexString()}`; };
 
@@ -472,7 +480,7 @@ function drawKeepTop(p, g, W, H, n, r, extra) {
   if (p.kind === "trapdoor" && (p.entry || p.fallen)) { /* the hatch far up in the vault: its square of light on the floor (the ladder stands in it) */
     rect(0, 0, W, H, "#8a7a5c"); rect(W * 0.12, H * 0.12, W * 0.76, H * 0.76, "#b8a67e"); return true; }
   if (sh === "trough" && p.kind !== "race" && gone(p, extra.dark)) { rect(0, 0, W, H, shade(col, 0.7)); rect(n * 0.12, n * 0.12, W - n * 0.24, H - n * 0.24, "#4e4a43"); line(W * 0.4, 0, W * 0.47, H * 0.55, "#2a2826", n * 0.03); line(W * 0.47, H * 0.55, W * 0.42, H, "#2a2826", n * 0.03);
-    for (let i = 0; i < 14; i++) disc(n * 0.2 + r() * (W - n * 0.4), n * 0.2 + r() * (H - n * 0.4), n * 0.05, r() > 0.5 ? "#7a5a2e" : "#5e4a28"); return true; }
+    for (let i = 0; i < 14; i++) disc(n * 0.2 + r() * (W - n * 0.4), n * 0.2 + r() * (H - n * 0.4), n * 0.05, r() > 0.5 ? "#55452f" : "#463a29"); return true; }   /* (orange leaves were painted as embers) */
   if (sh === "garden" && /kale/.test(L) && !/weed|overgrown/.test(L)) { /* three dug beds with trodden earth between them: big ruffled kale, rows of leeks, onions */
     g.clearRect(0, 0, W, H); const U = long ? W : H, V = long ? H : W, xy = (a, b) => (long ? [a, b] : [b, a]);
     for (let i = 0; i < W * H / (n * n) * 60; i++) disc(r() * W, r() * H, n * (0.04 + 0.07 * r()), shade("#7a6244", 0.85 + 0.3 * r()));
@@ -610,10 +618,10 @@ function drawKeepTop(p, g, W, H, n, r, extra) {
     for (let i = 0; i < 6; i++) { const [x, y] = at(0.62 + 0.14 * (i % 3), i < 3 ? 0.3 : 0.7); disc(x, y, n * 0.1, "#7a5a30"); disc(x, y, n * 0.085, "#dcc690"); line(x - n * 0.04, y, x + n * 0.04, y, "#b89a5c", n * 0.015); }
     return true; }
   if (p.kind === "oven" && /fallen in/.test(L)) { /* the ring of its walls, the dome's bricks and stones in the hollow and over the edge */
-    g.clearRect(0, 0, W, H); const cx = W / 2, cy = H / 2, B = ["#7a4a3c", "#6d4a3e", "#86776a", "#8f8375", "#5f3d32"], brick = (x, y, a, f) => { g.save(); g.translate(x, y); g.rotate(a); rect(-n * 0.09, -n * 0.055, n * 0.18, n * 0.11, "#2a201b"); rect(-n * 0.08, -n * 0.047, n * 0.16, n * 0.094, shade(B[Math.floor(r() * B.length)], f)); g.restore(); };
+    g.clearRect(0, 0, W, H); const cx = W / 2, cy = H / 2, B = ["#7a4a3c", "#6d4a3e", "#86776a", "#8f8375", "#5f3d32"], brick = (x, y, a, f) => { g.save(); g.translate(x, y); g.rotate(a); rect(-n * 0.125, -n * 0.08, n * 0.25, n * 0.16, "#2a201b"); rect(-n * 0.11, -n * 0.068, n * 0.22, n * 0.136, shade(B[Math.floor(r() * B.length)], f)); g.restore(); };
     g.fillStyle = "#2b241f"; g.beginPath(); g.ellipse(cx, cy, W * 0.4, H * 0.4, 0, 0, 7); g.fill();
-    for (let i = 0; i < 46; i++) { const a = r() * 7, d = Math.sqrt(r()) * 0.33; brick(cx + Math.cos(a) * d * W, cy + Math.sin(a) * d * H, r() * 3, 0.6 + 0.4 * r()); }
-    for (const k of [0.43, 0.36]) for (let a = 0; a < 6.28; a += n * 0.19 / (Math.min(W, H) * k)) if (r() > 0.16) brick(cx + Math.cos(a) * W * k, cy + Math.sin(a) * H * k, Math.atan2(Math.cos(a) * H, -Math.sin(a) * W) + (r() - 0.5) * 0.3, 0.9 + 0.35 * r());
+    for (let i = 0; i < 20; i++) { const a = r() * 7, d = Math.sqrt(r()) * 0.3; brick(cx + Math.cos(a) * d * W, cy + Math.sin(a) * d * H, r() * 3, 0.6 + 0.4 * r()); }
+    for (const k of [0.41]) for (let a = 0; a < 6.28; a += n * 0.25 / (Math.min(W, H) * k)) if (r() > 0.16) brick(cx + Math.cos(a) * W * k, cy + Math.sin(a) * H * k, Math.atan2(Math.cos(a) * H, -Math.sin(a) * W) + (r() - 0.5) * 0.3, 0.9 + 0.35 * r());
     return true; }
   if (sh === "bin" && /flour/.test(L)) { /* open, white flour heaped in it, a wooden scoop; its boards alone once empty */
     const b = n * 0.09, full = !/empty/.test(L); rect(0, 0, W, H, shade(col, 0.5)); g.strokeStyle = shade(col, 1.15); g.lineWidth = b * 0.7; g.strokeRect(b * 0.5, b * 0.5, W - b, H - b); rect(b, b, W - 2 * b, H - 2 * b, full ? "#d9d0bb" : "#2a2016");
@@ -1107,7 +1115,7 @@ function layCampGround(place, pad, scene, doc) {
 function layCampThing(p, D, scene, doc, base, hgt) {
   const F = SQ_FT, cv = doc.createElement("canvas"), { w, h } = drawCampThing(cv, p, 96), tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 4;
   const m = new T.Mesh(new T.PlaneGeometry(w * F, h * F), new T.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, toneMapped: false })); m.rotation.x = -Math.PI / 2;
-  const y = base + (D.lift ?? hgt); m.position.set((p.x + p.w / 2) * F, y + 0.05 + (p.x + p.w / 2 + p.y) * 0.0004, (p.y + p.h / 2) * F); m.renderOrder = 10 + y + (p.y + p.h) * 0.001; scene.add(m);
+  const y = base + (p.lift ?? D.lift ?? hgt); m.position.set((p.x + p.w / 2) * F, y + 0.05 + (p.x + p.w / 2 + p.y) * 0.0004, (p.y + p.h / 2) * F); m.renderOrder = 10 + y + (p.y + p.h) * 0.001; scene.add(m);
 }
 function topMaterial(p, doc, extra) {
   const n = 128, W = Math.max(8, Math.round(p.w * n)), H = Math.max(8, Math.round(p.h * n)), c = doc.createElement("canvas"); c.width = W; c.height = H;
@@ -1477,7 +1485,8 @@ export function buildScene(place, floor, doc = globalThis.document) {
   const runThrough = (s, t) => {
     const r = throughFloor(floor, s), m = r && laid.get(r); if (!m) return;
     const hz = Math.abs(s.a[1] - s.b[1]) < 1e-6, e = t / 2 / F, c = hz ? s.a[1] : s.a[0], lo = Math.min(s.a[hz ? 0 : 1], s.b[hz ? 0 : 1]), hi = Math.max(s.a[hz ? 0 : 1], s.b[hz ? 0 : 1]);
-    const q = hz ? { x: lo, y: c - e, w: hi - lo, h: 2 * e } : { x: c - e, y: lo, w: 2 * e, h: hi - lo }, g = new T.PlaneGeometry(q.w * F, q.h * F), uv = g.attributes.uv;
+    const on = floorRunsOn(floor, s, r), left = on && r.x + r.w / 2 > c ? on : 0;
+    const q = hz ? { x: lo, y: c - e, w: hi - lo, h: 2 * e } : { x: c - e - left, y: lo, w: 2 * e + on, h: hi - lo }, g = new T.PlaneGeometry(q.w * F, q.h * F), uv = g.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, (q.x + uv.getX(i) * q.w - r.x) / r.w, 1 - (q.y + (1 - uv.getY(i)) * q.h - r.y) / r.h);
     const f = new T.Mesh(g, m); f.rotation.x = -Math.PI / 2; f.position.set((q.x + q.w / 2) * F, 0.065, (q.y + q.h / 2) * F); f.receiveShadow = true; scene.add(f);
   };
