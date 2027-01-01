@@ -48,8 +48,20 @@ t("hg-2 an entry with the wrong sort of thing in it is cut like any other and ne
   assert.deepEqual(L.map(f => f.id), ["x", "y"]); assert.deepEqual(L[0].shrines[0].light, { color: "#ffcf8f", bright: 0, dim: 10, always: false, words: "" });
   assert.deepEqual(L[0].shrines[0].extras, [{ kind: "urn", label: "d", w: 0.8, h: 0.8, at: "side" }]); assert.equal(L[0].burial.light.color, "#ffcf8f");
 });
+t("hg-2 three thousand shrines and burial grounds with a faith's things of any kind, size and side, half of them in a wood: the build never stops (bug check, 0.22.0)", () => {
+  let s = 5, left = 0, trees = 0; const R = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296, pick = a => a[Math.floor(R() * a.length)], cut = (lo, hi) => +(lo + R() * (hi - lo)).toFixed(2);
+  for (let i = 0; i < 3000; i++) {
+    const extras = Array.from({ length: 1 + Math.floor(R() * 3) }, (_, k) => ({ kind: pick(EXTRA_KINDS), label: `thing ${k}`, w: cut(0.4, 2), h: cut(0.4, 2), at: pick(["front", "side", "back"]) })), shrine = R() < 0.75;
+    const b = { kind: shrine ? "shrine" : "burial", size: pick(SZ), means: pick(MN), condition: "kept", seed: 1 + Math.floor(R() * 40), settlement: pick(Object.keys(SETTLEMENTS)), faith: "f", ...(shrine ? { shrine: { ...form(pick(BODIES), pick(BESIDES)), extras } } : { faithBurial: { marker: "a stone", extras } }) };
+    let p = placeFromBrief(b); if (i % 2) { const { cols, rows } = p, all = v => Array(cols * rows).fill(v);
+      const oaks = Array.from({ length: 60 }, () => ({ u: R() * cols * 5, v: R() * rows * 5, at: [0, 0], crown: 4 + R() * 6, trunk: 1, kind: "oak", species: "oak", young: false, dead: false, evergreen: false }));
+      p = placeFromBrief(b, { land: { schema: 1, cols, rows, sqFt: 5, world: { x: 1, y: 1 }, latitude: 45, elev: { centre: 400, min: 398, max: 402 }, slope: { rise: 0, down: null }, ground: { main: "woods", mix: { woods: 1 } }, canopy: 0.5, season: { yearFrac: 0.5, warmth: 1, rising: false, leaf: 1, autumn: 0, snow: 0, fresh: 0, dormant: 0 }, trees: oaks, species: { oak: 60 }, water: { squares: 0, share: 0, lines: [] }, grids: { terrain: all(2), elev: all(400), water: all(0), canopy: all(0) }, from: "x" } }); }
+    assert.deepEqual(problems(p, p.floors[0], { quality: false }), [], JSON.stringify(b)); left += p.floors[0].pieces.filter(q => /^rite-/.test(q.id)).length; trees += p.floors[0].pieces.filter(q => /^yard-tree/.test(q.id)).length; }
+  assert.ok(left > 4000 && trees > 3000, `${left} things, ${trees} trees`);
+});
 t("hg-2 a faith that never lights a flame has none at its shrine or its graves, a lantern neither (bug check, 0.22.0)", () => {
   for (const body of BODIES) for (const beside of BESIDES) assert.deepEqual(build({ kind: "shrine", size: "large", means: "grand", condition: "kept", faith: "f", shrine: { ...form(body, beside), light: false } }).floors[0].lights, [], `${body} ${beside}`);
+  assert.deepEqual(faithOf({ id: "n", name: "N", burial: { light: false, extras: [{ kind: "brazier", label: "a" }, { kind: "urn", label: "b" }] } }).burial.extras.map(e => e.kind), ["urn"]);
   const dark = b => build({ kind: "burial", size: "large", means: "grand", condition: "kept", ...b }).floors[0].lights; assert.deepEqual(dark({ faith: "f", faithBurial: { marker: "a stone", light: false } }), []); assert.ok(dark({}).length);
 });
 t("hg-2 a faith's own things stand apart, off the ways in, and never stop a build, at every shrine and burial ground", () => {

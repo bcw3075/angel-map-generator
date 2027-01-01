@@ -27,19 +27,19 @@ export function lightOf(raw) {
   const bright = between(raw.bright, 0, 10, 0);
   return { color: typeof raw.color === "string" && /^#[0-9a-f]{6}$/i.test(raw.color) ? raw.color : "#ffcf8f", bright, dim: Math.max(bright, between(raw.dim, 5, 20, 10)), always: raw.always === true, words: text(raw.words, 80) };
 }
-const extrasOf = raw => (Array.isArray(raw) ? raw : []).filter(e => isObject(e) && EXTRA_KINDS.includes(e.kind) && text(e.label, 80))
+const extrasOf = (raw, light) => (Array.isArray(raw) ? raw : []).filter(e => isObject(e) && EXTRA_KINDS.includes(e.kind) && !(light === false && e.kind === "brazier") /* never a flame */ && text(e.label, 80))
   .slice(0, MOST_EXTRAS).map(e => ({ kind: e.kind, label: text(e.label, 80), w: between(e.w, 0.4, 2, 0.8), h: between(e.h, 0.4, 2, 0.8), at: AT.includes(e.at) ? e.at : "side" }));
 
 /** One form of shrine, cut to its limits; null when it isn't one. A body or a neighbour this version doesn't know is left to the size and the plain one. */
 export function formOf(raw, i = 0) {
   if (!isObject(raw)) return null;
   return { id: text(raw.id, 24) || String(i + 1), label: text(raw.label, 60) || "A plain shrine", ...(BODIES.includes(raw.body) ? { body: raw.body } : {}), beside: BESIDES.includes(raw.beside) ? raw.beside : "none",
-    token: text(raw.token, 80), offerings: text(raw.offerings, 160), look: text(raw.look, 300), light: lightOf(raw.light), extras: extrasOf(raw.extras) };
+    token: text(raw.token, 80), offerings: text(raw.offerings, 160), look: text(raw.look, 300), light: lightOf(raw.light), extras: extrasOf(raw.extras, raw.light) };
 }
 /** How a faith marks its graves; null when it says nothing. */
 export function burialOf(raw) {
   if (!isObject(raw)) return null;
-  return { marker: text(raw.marker, 100), look: text(raw.look, 300), light: lightOf(raw.light), extras: extrasOf(raw.extras) };
+  return { marker: text(raw.marker, 100), look: text(raw.look, 300), light: lightOf(raw.light), extras: extrasOf(raw.extras, raw.light) };
 }
 /** One entry of the list, whole and cut; null without an id (letters, figures and hyphens) and a name. */
 export function faithOf(raw) {

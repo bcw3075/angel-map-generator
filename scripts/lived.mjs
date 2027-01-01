@@ -25,7 +25,7 @@ const IN = {
   guard: "guardroom gateguard innergate gatenook towerguard watchroom castlewatch cellguard thgate gtguard", arms: "armoury gatearms watchstore towerwalk gatewalkw gatewalke wtstore strongroom thstrong",
   store: "dairy scullery store fortstore keepstore towerstore mealstore sackstore alestore alefood stockroom pantry greatlarder poorale buttery cellar homecellar tavcellar winecellar granary binfloor thvault thwell gtstore gtcellar thlarder", loft: "loft dryloft", attic: "stairroom stairgarret garret lumber linenstore plaincloset thpress",
   coal: "coalcellar fuelstore", stable: "stable innstable coachhouse barn byre cowhouse farmstable haybarn thstable thbyre", brew: "innbrew brewhouse thbrew", kennels: "kennels", shop: "shop", shed: "shed cartshed", craft: "craftroom plaincraft", mill: "millroom stonefloor",
-  chapel: "chapel nave sanctuary chapelnave chapelsanctuary sidechapel tombhouse gtchapel", vestry: "vestry recordroom", tomb: "tomb crypthall passage", cell: "cell", winch: "winchroom winchrooml",
+  chapel: "chapel nave sanctuary chapelnave chapelsanctuary sidechapel tombhouse gtchapel", vestry: "vestry recordroom", tomb: "tomb crypthall undercroft passage", cell: "cell", winch: "winchroom winchrooml",
   top: "rooftop keeproof towertop gateplatform gateplatforml", gate: "gate cartway"
 };
 const GROUP = new Map(Object.entries(IN).flatMap(([g, ks]) => ks.split(" ").map(k => [k, g])));

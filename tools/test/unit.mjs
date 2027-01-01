@@ -2757,7 +2757,7 @@ t("cs-29 (castles part 2, C) slice C touches nothing else: every other kind's pl
   const now = JSON.parse(readFileSync(new URL("../review/baseline-0.22.0.json", import.meta.url), "utf8"));   /* (0.15.0: see cs-13) */
   let same = 0, forts = 0;
   for (const b of idBriefs().filter(b => (b.kind === "castle" && b.size === "small") || (b.kind !== "castle" && b.kind !== "keep" && b.seed === 1 && ["kept", "tended"].includes(b.condition)))) {
-    const k = JSON.stringify(b), o = base[k] || (b.kind === "tavern" && now[k]); assert.ok(o, k);   /* taverns are new since that baseline (0.19.0) */
+    const k = JSON.stringify(b), o = base[k] || (["tavern", "chapel", "shrine", "burial"].includes(b.kind) && now[k]); assert.ok(o, k);   /* new since that baseline: taverns (0.19.0), holy ground and chapels (0.22.0) */
     /* castles part 3, run 2 changed every castle's roofs (laid from the roof sheet) and so its place and prompts, by design: a small fort's ward and culling floors still as before slice C (the run's own sweep is against baseline-before-castles-f.json) */
     /* (castles part 3, run 3: held as the one-picture fort, which places its trough and privy as before; cs-13 holds the framed fort's ward
        to it but for those two) */

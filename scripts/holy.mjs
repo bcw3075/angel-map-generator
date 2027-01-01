@@ -43,13 +43,14 @@ function lightAt(spec, id, x, y, on, kept) {
 /** A faith's own things, each on the first of its spots that is free, and left out when none is: never one in another, in a way in, or off the map.
     (Code review, 0.22.0: two at one side stood in each other, and one before a roofed shrine shut its open side, so the place couldn't be built.) */
 function leave(place, extras, spots, shut) {
-  const g = place.floors[0];
+  const g = place.floors[0], clear = [];
   for (const [i, e] of extras.entries()) {
-    const room = KINDS[e.kind]?.use ? 1 : 0, taken = [...g.pieces.filter(p => !p.on), ...shut];
-    const at = spots(e).find(([x, y]) => { const q = { x, y, w: e.w, h: e.h + room }; return x >= 0 && y >= 0 && x + q.w <= place.cols && y + q.h <= place.rows && !taken.some(b => meets(q, b, -0.06)); });
-    if (!at) continue; if (room) shut.push({ x: at[0], y: at[1] + e.h, w: e.w, h: 1 });
+    const room = KINDS[e.kind]?.use ? 1 : 0, taken = [...g.pieces.filter(p => !p.on), ...shut, ...clear];
+    const at = spots(e).find(([x, y]) => { const q = { x, y, w: e.w, h: e.h + room }; return x >= 0 && y >= 0 && x + q.w <= place.cols && y + q.h <= place.rows && !taken.some(b => meets(q, b, -0.01)); });
+    if (!at) continue; if (room) clear.push({ x: at[0], y: at[1] + e.h, w: e.w, h: 1 });
     g.pieces.push({ id: `rite-${i + 1}`, kind: e.kind, label: e.label, x: r3(at[0]), y: r3(at[1]), w: e.w, h: e.h, z: 1, color: "#a08c62", ...(room ? { face: "s" } : {}), keep: true });
   }
+  return clear.map(q => (place.brief.seed % 2 ? q : { ...q, x: place.cols - q.x - q.w }));   /* (the floor each needs before it, as the place will lie once mirrored: the land's trees keep off it) */
 }
 export function mirrored(place) {
   const W = place.cols, box = q => { q.x = r3(W - q.x - q.w); }, pt = ([x, y]) => [r3(W - x), y], turn = { e: "w", w: "e" };
@@ -143,7 +144,7 @@ export function burialGround(brief, names, land = null) {
   if (left) place.yard.groundWords = "long, tussocky grass with nettles and brambles";
   else if (!land) place.yard.groundWords = "short grass, grazed or scythed";
   if (kept) leave(place, spec?.extras ?? [], e => e.at === "back" ? [0.05, 1].flatMap(up => [0, -1.2, 1.2].map(d => [mid - e.w / 2 + d, stone.y - e.h - up]))
-    : e.at === "side" ? [clear - 0.9, clear - 1.9].flatMap(y => [[mid + 0.8, y], [mid - 0.8 - e.w, y], [mid + 1.9, y], [mid - 1.9 - e.w, y]]) : [[mid - e.w / 2, clear - 0.1], [mid - 1.05 - e.w, clear + 0.1], [mid + 1.05, clear + 0.1]], []);
+    : e.at === "side" ? [clear - 0.9, clear - 1.9].flatMap(y => [[mid + 0.8, y], [mid - 0.8 - e.w, y], [mid + 1.9, y], [mid - 1.9 - e.w, y]]) : [[mid - 1.05 - e.w, clear + 0.1], [mid - 2.2 - e.w, clear + 0.1], [mid - 2.2 - e.w * 2, clear + 0.1], [mid + 1.05, clear + 1.1]], paths);
   if (brief.seed % 2 === 0) mirrored(place);
   const flip = brief.seed % 2 === 0, out = [{ x: ex - 1, y: ey - 2, w: S.w + 2, h: S.h + 3 }].map(q => (flip ? { ...q, x: place.cols - q.x - q.w } : q));
   return ontoLand(place, land, out);
@@ -216,12 +217,12 @@ export function shrineGround(brief, names, land = null) {
     if (![...P.filter(p => !p.on), ...g.rooms, ...paths].some(b => meets(q, b)) && q.x >= 0 && q.x + q.w <= M) P.push(q); }
   if (flagged) { for (const p of paths) p.tex = "flags"; patch.push({ ...apron, tex: "flags" }); }
   if (!kept && !land) place.yard.groundWords = "long, tussocky grass";
-  if (kept) { const R = room ? g.rooms[0] : null, end = R ? R.x + R.w : c + 1, head = R ? R.x : c, y0 = room ? r + 1.1 : r + 0.1, out = room ? 3.1 : 2.1;
-    leave(place, F.extras, e => e.at === "back" ? [0.2, 1.1].flatMap(up => [0, 1.1, -1.1].map(d => [c + 0.5 - e.w / 2 + d, (R ? R.y : r) - e.h - up]))
+  const before = []; if (kept) { const R = room ? g.rooms[0] : null, end = R ? R.x + R.w : c + 1, head = R ? R.x : c, y0 = room ? r + 1.1 : r + 0.1, out = room ? 3.1 : 2.1;
+    before.push(...leave(place, F.extras, e => e.at === "back" ? [0.2, 1.1].flatMap(up => [0, 1.1, -1.1].map(d => [c + 0.5 - e.w / 2 + d, (R ? R.y : r) - e.h - up]))
       : e.at === "side" ? [0, 1, -1].flatMap(d => [[c + out, y0 + d], [c + 1 - out - e.w, y0 + d]]) : [r + 1.7, r + 2.1].flatMap(y => [[c + 1.05, y], [c - 0.05 - e.w, y], [end + 0.1, y], [head - 0.1 - e.w, y]]),
-      [...paths, ...(R ? [R, { x: R.x, y: R.y + R.h, w: R.w, h: 1 }] : [])]); }
+      [...paths, ...(R ? [R, { x: R.x, y: R.y + R.h, w: R.w, h: 1 }] : [])])); }
   if (brief.seed % 2 === 0) mirrored(place);
-  return ontoLand(place, land, [place.apron]);
+  return ontoLand(place, land, [place.apron, ...before]);
 }
 
 /* ---------- its words for the painter ---------- */
