@@ -31,7 +31,7 @@ const IN = {
 const GROUP = new Map(Object.entries(IN).flatMap(([g, ks]) => ks.split(" ").map(k => [k, g])));
 /** Rooms with no clause on purpose: ways through and stairs (their wear is the setting sentence's), and the curtain's own stone. */
 export const EXCUSED = new Set(["screens", "undergallery", "backwalk", "corridor", "cellpassage", "stairway", "landing", "curtain", "walk", "wallstone",
-  "lobby", "pit", "garderobe", "embrasure", "stairhead", "caphouse", "thwalk", "wallpass", "murderhole"]);   /* (and a tower house's wall-rooms and wall walk) */
+  "lobby", "pit", "garderobe", "embrasure", "stairhead", "caphouse", "thwalk", "wallpass", "murderhole", "shrine"]);   /* (a shrine's one room has its words in holy.mjs `groundPrompt`) */   /* (and a tower house's wall-rooms and wall walk) */
 export const groupOf = r => GROUP.get(String(r?.kit ?? "").toLowerCase()) ?? GROUP.get(String(r?.purpose ?? "").toLowerCase()) ?? null;
 
 /* A sign: [the piece kinds it needs in the room (any of them; "" none), its words, one string or one a means, and where the kind alone
