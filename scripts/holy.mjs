@@ -29,7 +29,7 @@ export function boundPieces(B, runs, id) {
     if (Math.abs(q.x - off - p.x - p.w) < 0.01) p.w = r3(p.w + off); else if (Math.abs(q.x + q.w + off - p.x) < 0.01) { p.x = r3(p.x - off); p.w = r3(p.w + off); } }
   return out;
 }
-const gatepost = (id, x, y, brief, kept) => { const wood = brief.means === "humble";
+export const gatepost = (id, x, y, brief, kept) => { const wood = brief.means === "humble";
   return { id, kind: "gatepost", label: wood ? (kept ? "a stout timber gatepost" : "a leaning, rotten timber gatepost") : kept ? "a square stone gatepost" : "a mossy old stone gatepost", x: r3(x + 0.15), y: r3(y + 0.15), w: 0.7, h: 0.7, z: 6, color: wood ? "#6b4d30" : "#a59f92", keep: true }; };
 const lantern = (id, x, y) => ({ piece: { id, kind: "lanternpost", label: "a lantern on an iron post", x: r3(x), y: r3(y), w: 0.6, h: 0.6, z: 7, color: "#2e2e30", lit: true, keep: true },
   light: { kind: "lantern", fixture: id, x: r3(x + 0.3), y: r3(y + 0.3), bright: 30, dim: 60, color: "#ffcf8f" } });
@@ -67,7 +67,7 @@ const markerOf = brief => brief.faithBurial?.marker || MARKERS[brief.means];
 export function graveIn(cell, brief, id, { state = "kept", fresh = false, i = 0 } = {}) {
   const m = markerOf(brief), at = { id, x: r3(cell.x + 0.1), y: r3(cell.y + 0.2), w: GRAVE.w, h: GRAVE.h, face: "s", keep: true, plot: true }, bare = m.replace(/^an? /, "");
   if (state === "old") return { ...at, kind: "oldgrave", label: "a sunken, grass-grown old grave, its marker long gone", z: 0.1, color: "#76864f" };
-  if (state === "burst") return { ...at, kind: "grave", burst: true, label: `a grave burst open from below, a ragged empty pit with nothing in it, its earth thrown to one side and its ${bare} toppled`, plural: "burst graves", z: 1, color: "#3a2c1f" };
+  if (state === "burst") return { ...at, kind: "grave", burst: true, label: `a grave burst open from below, a ragged empty pit with nothing in it, its earth thrown to one side and its ${bare} toppled`, plural: "burst graves", z: 1, color: "#3a2c1f", ...(/wood|post|timber/.test(m) ? { wood: true } : {}) };
   const words = state === "left" ? `an overgrown grave mound, its ${bare} ${i % 3 ? "leaning and lichened" : "fallen"}` : fresh ? `a fresh grave of bare dark earth with wild flowers laid on it, ${m} standing at its head` : `a grave mound, ${m} standing at its head`;
   return { ...at, kind: "grave", label: words, z: 1.5, color: state === "left" ? "#6b6a4a" : "#5c4732", ...(fresh ? { fresh: true } : {}), ...(state === "left" ? { left: true } : {}), ...(/wood|post|timber/.test(m) ? { wood: true } : {}) };
 }
@@ -113,14 +113,15 @@ export function burialGround(brief, names, land = null) {
   const graves = used.filter(c => !unmarked.has(c)), open = new Set();
   if (burst) { const n = Math.round(graves.length * (1 / 3 + rand() / 7)); while (open.size < n) open.add(graves[Math.floor(rand() * graves.length)]); }
   const last = used.at(-1), fresh = kept ? new Set(graves.slice(-(1 + brief.seed % 3))) : new Set();
+  const seat = { x: mid - 1.75, y: clear + 1.2, w: 0.5, h: 1.6 };   /* where the bench stands: no earth is thrown there */
   used.forEach((c, i) => { const state = unmarked.has(c) ? "old" : open.has(c) ? "burst" : left ? "left" : "kept"; P.push(graveIn(c, brief, `grave-${i + 1}`, { state, fresh: fresh.has(c), i }));
-    if (open.has(c)) { const heap = { y: r3(c.y + 0.5 - 0.3 * (i % 2)), w: 0.9, h: 1.3 }, x = (hashOf(`${brief.seed}|heap|${i}`) % 2 ? [1, -0.9] : [-0.9, 1]).map(dx => r3(c.x + dx)).find(x => x < mid - 1.8 === c.x < mid && x + 0.9 > ex && !P.some(q => q.kind === "thrown" && meets({ x, ...heap }, q))); if (x != null) P.push({ id: `thrown-${i + 1}`, kind: "thrown", label: "earth thrown out of a burst grave", x, ...heap, z: 0.2, color: "#4b3a29", keep: true }); } });
+    if (open.has(c)) { const heap = { y: r3(c.y + 0.5 - 0.3 * (i % 2)), w: 0.9, h: 1.3 }, x = (hashOf(`${brief.seed}|heap|${i}`) % 2 ? [1, -0.9] : [-0.9, 1]).map(dx => r3(c.x + dx)).find(x => x < mid - 1.8 === c.x < mid && x + 0.9 > ex && !meets({ x, ...heap }, seat) && !P.some(q => q.kind === "thrown" && meets({ x, ...heap }, q))); if (x != null) P.push({ id: `thrown-${i + 1}`, kind: "thrown", label: "earth thrown out of a burst grave", x, ...heap, z: 0.2, color: "#4b3a29", keep: true }); } });
   /* the worn way along the newest row, to the newest grave, or to the one just dug */
   const next = plots[used.length], dug = kept && brief.size !== "small" && brief.seed % 3 === 0 && next ? next : null, end = dug ?? last, to = end.x + 0.5 > mid ? { x: mid + 1, w: end.x + 1 - mid - 1 } : { x: end.x, w: mid - 1 - end.x };
   paths.push({ ...to, y: end.y + 2, h: 1 });
   if (dug) P.push({ id: "open-grave", kind: "opengrave", label: "a freshly dug empty grave, a neat rectangular pit of dark earth", x: r3(dug.x + 0.1), y: r3(dug.y + 0.2), w: GRAVE.w, h: GRAVE.h, z: 0.1, face: "s", color: "#2a1f16", keep: true },
     { id: "spoil", kind: "graveheap", label: "a heap of dug earth with two planks and a spade", x: r3(dug.x + 1), y: r3(dug.y + 0.4), w: 0.95, h: 1.2, z: 2, color: "#5c4732", keep: true });
-  if (brief.size !== "small") { P.push({ id: "bench", kind: "seat", label: left ? "a rotted old plank bench" : "a plain wooden bench", x: r3(mid - 1.75), y: r3(clear + 1.2), w: 0.5, h: 1.6, z: 1.6, face: "e", color: left ? "#6d6550" : "#7a5c3c", keep: true });
+  if (brief.size !== "small") { P.push({ id: "bench", kind: "seat", label: left ? "a rotted old plank bench" : "a plain wooden bench", x: r3(seat.x), y: r3(seat.y), w: seat.w, h: seat.h, z: 1.6, face: "e", color: left ? "#6d6550" : "#7a5c3c", keep: true });
     if (kept) P.push({ id: "bier", kind: "bier", label: "a low wooden bier with carrying poles", ...(end.x < mid && end.y + 2 >= bottom - 3 ? { x: r3(mid + 1.15), y: r3(bottom - 4.4) } : { x: r3(mid - 1.95), y: r3(bottom - 2.15) }), w: 0.8, h: 2, z: 1.5, face: "e", color: "#7a5a3a", keep: true }); }
   if (left) for (const [i, [x, y]] of [[ex + 0.1, bottom - 1.6], [ex + S.w - 1.5, bottom - 1.5], [ex + S.w - 1.4, ey - 0.9], [ex + 3.4, ey - 0.1]].slice(0, 3 + brief.seed % 2).entries())
     P.push({ id: `bramble-${i + 1}`, kind: "shrub", label: "a sprawling bramble bush", x: r3(x), y: r3(y), w: 1.2, h: i === 3 ? 0.9 : 1.2, z: 3, color: "#54622f", keep: true });
@@ -179,7 +180,7 @@ export function shrineGround(brief, names, land = null) {
     if (!room) P.push(...boundPieces(wall, [{ x: 0, y: r, n: x0, dir: "h" }, ...(gx - 1 > x1 ? [{ x: x1, y: r, n: gx - 1 - x1, dir: "h" }] : []), { x: gx + 3, y: r, n: M - gx - 3, dir: "h" }], "wall"));
     else P.push(...boundPieces(wall, [{ x: 0, y: r, n: g.rooms[0].x, dir: "h" }, { x: gx + 3, y: r, n: M - gx - 3, dir: "h" }], "wall"));
     if (F.body !== "room") P.push(gatepost("gatepost-1", gx - (F.body === "shelter" ? 0.9 : 1), r, { means: "comfortable" }, kept)); P.push(gatepost("gatepost-2", gx + 2, r, { means: "comfortable" }, kept)); place.gaps = [{ x: gx, y: r, w: 2, h: 1, gate: true }];
-    if (kept) P.push({ id: "gate-leaf", kind: "gateleaf", label: "a low plank gate standing open", x: r3(gx + 2.02), y: r3(r + 1), w: 0.22, h: 2.1, z: 3.5, color: "#7a5c3c", keep: true }); }
+    if (kept) P.push({ id: "gate-leaf", kind: "gateleaf", label: "a tall plank gate standing open", x: r3(gx + 2.02), y: r3(r + 1), w: 0.22, h: 2.1, z: 6, color: "#7a5c3c", keep: true }); }
   else { /* one square wide from the bottom edge, with a kink on some layouts */
     if (brief.seed % 3 === 0) { const k = foot + Math.floor((M - foot) / 2); paths.push({ x: c, y: foot, w: 1, h: k - foot }, { x: c - 1, y: k, w: 2, h: 1 }, { x: c - 1, y: k + 1, w: 1, h: M - k - 1 }); } else paths.push({ x: c, y: foot, w: 1, h: M - foot }); }
   if (F.beside === "well") { const wx = Math.min(c + 3.1, M - 1.6); P.push({ id: "yard-well", kind: "well", label: kept ? "an old stone well with a wooden winch and a bucket" : "an old stone well, its winch rotted away", x: r3(wx), y: r3(r + 1.2), w: 1.4, h: 1.4, z: 3, color: "#8a847a", keep: true }); paths.push({ x: c + 2, y: r + 1, w: 1, h: 1, spur: "well" }); }

@@ -10,7 +10,7 @@ import { addFloors, openFloors, carryChimneys, boxOf, flight, FLOOR_NAMES } from
 import { dressYard, holyHouse } from "./yard.mjs";
 import { wearSpurs } from "./paths.mjs";
 import { ruinPlace, RUIN } from "./ruin.mjs";
-import { cryptFromBrief, cryptShell, dress, templeCrypt } from "./crypt.mjs";
+import { cryptFromBrief, cryptShell, dress, flankAltar, templeCrypt } from "./crypt.mjs";
 import { siteShell, dressSite, sitePartsOf, OUTBUILDINGS, partName } from "./site.mjs";
 import { castleShell, dressCastle, CASTLES, castlePartName, castleFamily, FAMILY_WORDS, LOCKUP, LOCKUP_DOOR } from "./castle.mjs";
 import { keepShell, dressKeep, ruinKeep } from "./keep.mjs";
@@ -22,7 +22,7 @@ import { homePlan, homeFloors, turnHome, homePaths, stackPieces, floorsFor, deep
 import { tradePlan, millLayout } from "./trades.mjs";
 import { greatPlan, greatFloors, walkPosts } from "./greathouses.mjs";
 import { messUp } from "./mess.mjs";
-import { groundFromBrief, groundKind, shrineForm, boundOf, boundPieces, gravePlots, graveIn, GRAVE, BURIAL_STATES } from "./holy.mjs";
+import { groundFromBrief, groundKind, shrineForm, boundOf, boundPieces, gravePlots, graveIn, gatepost, GRAVE, BURIAL_STATES } from "./holy.mjs";
 import { formOf, burialOf, BESIDES } from "./faiths.mjs";
 import { OPEN, campBrief, campPlace, campProblems } from "./camp.mjs";
 import { POSTS, postBrief, postPlace, historyProblems } from "./roadpost.mjs";
@@ -222,7 +222,7 @@ export const BUILDINGS = {
     sizes: {
       small: { deep: 8, double: [], front: [{ purpose: "nave", kit: "chapelnave", area: [48, 48] }], back: [{ purpose: "sanctuary", kit: "chapelsanctuary", area: [24, 24] }] },
       medium: { deep: 10, front: [{ purpose: "nave", kit: "chapelnave", area: [60, 60] }], back: [{ purpose: "vestry", kit: "recordroom", area: [16, 16] }, { purpose: "sanctuary", kit: "chapelsanctuary", area: [24, 24] }] },
-      large: { deep: 12, front: [{ purpose: "nave", kit: "chapelnave", area: [72, 72] }], back: [{ purpose: "vestry", kit: "recordroom", area: [20, 20] }, { purpose: "sanctuary", kit: "chapelsanctuary", area: [30, 30] }, { purpose: "priestroom", kit: "keeperroom", label: "the keeper's room", area: [25, 25] }] }
+      large: { deep: 12, front: [{ purpose: "nave", kit: "chapelnave", area: [72, 72] }], back: [{ purpose: "vestry", kit: "recordroom", area: [20, 20] }, { purpose: "sanctuary", kit: "chapelsanctuary", area: [30, 30] }, { purpose: "priestroom", kit: "keeperroom", label: "the keeper's room", area: [30, 30] }] }
     }
   },
   /* 0.22.0 (holy.mjs): open ground laid out whole, with no building or one small room; `ground` marks them, `states` whose conditions they take */
@@ -499,13 +499,14 @@ export const SERVES = { households: "the households nearby", garrison: "a garris
 /** A chapel's burial plot against its nave's side wall: seven squares inside (a clear lane by the wall, three graves abreast), its bound, a gap a square
     wide and the path from it to the chapel's own. `east`: which side; `front`: the squares before the front door. */
 const PLOT = 8;
-function chapelPlot(n, east, brief, rows) {
+function chapelPlot(n, east, brief, rows, beside = 0) {
   const kept = !!CONDITIONS[brief.condition].lived, B = boundOf(brief, kept), x0 = n.x + n.w, y0 = n.y, y1 = n.y + n.h, px = x0 + 1, gate = px + 1, down = Math.floor((n.h - 2) / GRAVE.down);
-  const runs = [{ x: x0 + PLOT - 1, y: y0, n: n.h, dir: "v" }, { x: x0, y: y0, n: PLOT - 1, dir: "h" }, { x: x0, y: y1 - 1, n: gate - x0, dir: "h" }, { x: gate + 1, y: y1 - 1, n: x0 + PLOT - 2 - gate, dir: "h" }];
+  const runs = [{ x: x0 + PLOT - 1, y: y0, n: n.h, dir: "v" }, { x: x0 + beside, y: y0, n: PLOT - 1 - beside, dir: "h" }, { x: x0, y: y1 - 1, n: gate - x0 - 0.4, dir: "h" }, { x: gate + 1.4, y: y1 - 1, n: x0 + PLOT - 2.4 - gate, dir: "h" }];   /* `beside`: how far the vestry's own wall bounds it (Fable review 130: a low wall ran along it) */
+  const posts = [gate - 0.4, gate + 1].map((x, i) => ({ ...gatepost(`plot-post-${i + 1}`, 0, 0, brief, kept), x: r3b(x), y: r3b(y1 - 0.8), w: 0.4, h: 0.6, z: 5 }));
   const cells = gravePlots([px, px + 2, px + 4], y0 + 1, down), used = cells.slice(0, cells.length - brief.seed % 3), old = brief.seed % 3;
   const graves = used.map((c, i) => graveIn(c, brief, `plot-grave-${i + 1}`, { state: i === old ? "old" : kept ? "kept" : "left", fresh: kept && i === used.length - 1, i }));
   const lane = Math.min(rows - 1, y1 + 1), middle = n.x + n.w / 2, gaps = [{ x: gate, y: y1 - 1, w: 1, h: 1, gate: true }], paths = [{ x: gate, y: y1 - 1, w: 1, h: lane - y1 + 2 }, { x: middle + 1, y: lane, w: gate - middle - 1, h: 1 }];
-  const pieces = [...boundPieces(B, runs, "plot-bound"), ...graves]; if (!east) for (const q of [...pieces, ...gaps, ...paths]) q.x = r3b(2 * middle - q.x - q.w);
+  const pieces = [...boundPieces(B, runs, "plot-bound"), ...posts, ...graves]; if (!east) for (const q of [...pieces, ...gaps, ...paths]) q.x = r3b(2 * middle - q.x - q.w);
   return { pieces, gaps, paths };
 }
 /** A temple laid out on one axis (0.8.0, Fable review 1: "the sanctuary should open to the nave by an arch; the nave long along the
@@ -1002,7 +1003,7 @@ export function shellFromBrief(input) {
     return [{ x, y: 0, w: 1, h: y + 1 }];   /* a door in the court between two wings: out along the wall, to the back */
   });
   /* 0.22.0: a chapel's burial plot, and its way to the front path */
-  const plot = temple?.plot ? chapelPlot(temple.nave, temple.plot.east, brief, rows) : null; if (plot) { pieces0.push(...plot.pieces); paths.push(...plot.paths); }
+  const plot = temple?.plot ? chapelPlot(temple.nave, temple.plot.east, brief, rows, rooms.find(q => q.purpose === "vestry")?.w ?? 0) : null; if (plot) { pieces0.push(...plot.pieces); paths.push(...plot.paths); }
   /* the name says abandoned, so a kept and an abandoned building from one brief are told apart in the scene list (the id stays the brief's,
      so both are furnished alike) */
   /* the size word only once: a grand shop's words already start "large town..." (test build 2 named one "large large town") */
@@ -1165,6 +1166,7 @@ export function placeFromBrief(input, { land = null, season = null } = {}) {
   /* 0.8.0: a site comes furnished from site.mjs, each building on its own */
   const site = !!kindDef(brief.kind).site || !!kindDef(brief.kind).castle, one = site ? null : carryChimneys(furnish(shellFromBrief(brief), { seed: brief.seed }));
   /* 0.16.0: a guard tower's walls are solid stone round the same rooms */
+  if (brief.kind === "chapel") flankAltar(one.floors[0], "sanctuary", /altar-stick-[12]$/);
   const place = site ? shellFromBrief(brief) : kindDef(brief.kind).solidWall ? ringTower(one) : one;
   place.lived = CONDITIONS[brief.condition].lived;
   /* 0.22.0: the crypt under a temple has its own state, whatever has become of the temple: it goes back under it when that is done */
@@ -1222,6 +1224,7 @@ function strippedHoly(p) {
   if (/alms box/.test(t)) return { label: "an old alms box, its lid broken off and nothing left inside" };
   if (/births, marriages/.test(t)) return { label: "an iron-bound chest, its lid hanging open, a few mouldered pages inside" };
   if (/candles and incense/.test(t)) return { label: "a bare, dusty shelf" };
+  if (p.kind === "desk") return { label: "a bare old desk and a stool, grey with dust", surface: "dust" };   /* (its ink and its papers are long gone) */
   if (/record book|holy book/.test(p.surface ?? "")) return { surface: "dust and a few mouldered pages" };
   return null;
 }

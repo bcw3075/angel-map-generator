@@ -175,7 +175,7 @@ export function yardPieces(place, floor, brief, land = null, { avoid = [], corne
       for (const off of [-2.2, 2.2, -3, 3, -3.8, 3.8, -4.6, 4.6]) { const at = beside(front, 0.6, 0.6, off, 0.9); if (winBox.some(w => overlap({ ...at, w: 0.6, h: 0.6 }, w, 0))) continue; if (put({ ...bell, ...at })) break; }
       let n = 0;
       /* Fable review 8: the graves on the side away from the priest's room first, leaving his side for his privy */
-      const prr = floor.rooms.find(r => r.purpose === "priestroom"), sides = prr && prr.x + prr.w / 2 < (b.x0 + b.x1) / 2 ? [b.x1 + 1.1, b.x0 - 2.7] : [b.x0 - 2.7, b.x1 + 1.1], dead = { small: 3, medium: 5, large: 7 }[brief.size];
+      const prr = floor.rooms.find(r => r.purpose === "priestroom"), sides = prr && prr.x + prr.w / 2 < (b.x0 + b.x1) / 2 ? [b.x1 + 0.9, b.x0 - 2.5] : [b.x0 - 2.5, b.x1 + 0.9], dead = { small: 3, medium: 5, large: 7 }[brief.size];
       if (brief.kind === "temple") for (const side of sides) for (let y = b.y0 + 0.5; y + 0.8 < b.y1 && n < dead; y += 1.8) {   /* 0.22.0 (Fable review 116: one file head to toe under the windows): side by side, their heads to the west, a clear square between them and from the wall */
         if (put({ id: `yard-grave-${n + 1}`, kind: "grave", label: worn("a grave with a weathered headstone", "a sunken grave, its headstone tilted and lichened"), x: side, y, w: 1.6, h: 0.8, z: 2.5, color: "#8a857c" })) n++;
       }

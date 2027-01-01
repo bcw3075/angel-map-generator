@@ -166,13 +166,14 @@ function drawGoods(p, g, W, H, n, r, { dark: unlit = false } = {}) {
           for (let q = 0; q < 3; q++) disc(c - ft * 0.5 + q * ft * 0.5, A * 0.75, ft * (0.12 + q * 0.05), "#2c2d30"); if (/chain/.test(lab)) for (let q = u0 + ft; q < u1 - ft; q += ft * 0.35) ring(q, A * 0.2, ft * 0.13, "#4a4a4e", 2); } } });
     return end(true);
   }
-  if (k === "shelves" && (what.length || state === "wreck")) {
+  if (k === "shelves" && (what.length || state === "wreck" || /^a bare, dusty shelf/.test(lab))) {
     /* boards seen from above: a dark carcase, the top board in bays between uprights, the goods on it, a glazed front where the label says */
     const [L, A] = orient(p, g, W, H), bays = Math.max(1, Math.round(L / (n * 0.7))), list = what.length ? what : ["box"], wreck = state === "wreck";
     rect(0, 0, L, A, shade(col, 0.55)); rect(0, 0, L, A * 0.1, shade(col, 0.4));
     for (let i = 0; i < bays; i++) { const a = (i * L) / bays, b = ((i + 1) * L) / bays, s = b - a, c = (a + b) / 2, v = A * 0.55, d = A * 0.36;
       rect(a + ft * 0.15, A * 0.1, s - ft * 0.3, A * 0.86, shade(col, 1.15)); line(a + ft * 0.15, A * 0.96, b - ft * 0.15, A * 0.96, shade(col, 0.5), ft * 0.12);
       if (wreck) { if (i % 2) line(a, A * 0.2, b, A * 0.9, shade(col, 0.4), ft * 0.25); if (i % 3) continue; }
+      if (!what.length && state === "empty") continue;   /* (Fable review 130: jars on a shelf its words call bare) */
       const w = list[i % list.length], bad = state === "old" || wreck || /spoil|rott|mould/.test(lab), food = (fresh, gone) => (bad ? gone : fresh);   /* (0.11.1, review 9: food left for years was drawn as fresh as on baking day) */
       if (w === "book") { for (let u = a + ft * 0.25; u < b - ft * 0.4; u += ft * (0.3 + r() * 0.2)) rect(u, v - d * (0.7 + r() * 0.3), ft * 0.24, d * (1.4 + r() * 0.3), pick(["#7a2e2a", "#2f4a6a", "#4a5a2e", "#6a4a2a", "#8a6a3a", "#3a3030"])); }
       else if (w === "cheese") { disc(c - s * 0.2, v, d * 0.95, food("#b8923a", "#5a5a44")); disc(c - s * 0.2, v, d * 0.8, food("#e6c866", "#7c7e68")); disc(c + s * 0.25, v, d * 0.75, food("#b8923a", "#5a5a44")); disc(c + s * 0.25, v, d * 0.6, food("#e6c866", "#7c7e68")); poly(food("#c8a050", "#4a4a38"), [c + s * 0.25, v], [c + s * 0.25 + d * 0.6, v - d * 0.3], [c + s * 0.25 + d * 0.6, v + d * 0.3]); }
@@ -921,9 +922,9 @@ export function drawTop(p, g, W, H, n, extra = {}) {
     /* 0.11.1 (bug check, 3; MG-25): burning only where it burns (`burns`), in its own flame's colour (a defiled crypt's, `flame`); cold, a crust
        of grey ash; laid ready, crossed logs; and a candle stand is a stand of candles, not a bowl of coals */
     case "brazier": { g.clearRect(0, 0, W, H); const cx = W / 2, cy = H / 2, hot = burns(p, extra.dark), L = p.label ?? "";
-      if (/toppled iron candlestick/.test(L)) { const a = [W * 0.14, H * 0.84], b = [W * 0.8, H * 0.2];   /* 0.22.0: lying where it fell, its feet at one end, its dish at the other, no candle left */
-        for (const [dx, dy] of [[-0.12, -0.2], [0.2, 0.12], [-0.1, 0.13]]) line(a[0], a[1], a[0] + W * dx, a[1] + H * dy, "#4a2f20", n * 0.045);
-        line(...a, ...b, "#2a1d16", n * 0.075); line(...a, ...b, "#7a4a2c", n * 0.04); disc(...b, W * 0.19, "#2a1d16"); disc(...b, W * 0.15, "#6d4630"); disc(...b, W * 0.05, "#2a1d16"); break; }
+      if (/toppled iron candlestick/.test(L)) { const a = [W * 0.14, H * 0.84], b = [W * 0.76, H * 0.24];   /* 0.22.0: lying where it fell, its round foot at one end, its three cups at the other, no candle left */
+        disc(...a, W * 0.15, "#2a1d16"); disc(...a, W * 0.115, "#6d4630"); disc(...a, W * 0.04, "#2a1d16");
+        line(...a, ...b, "#2a1d16", n * 0.075); line(...a, ...b, "#7a4a2c", n * 0.04); const u = [W * 0.17, H * 0.175]; line(b[0] - u[0], b[1] - u[1], b[0] + u[0], b[1] + u[1], "#2a1d16", n * 0.06); for (const q of [-1, 0, 1]) { disc(b[0] + q * u[0], b[1] + q * u[1], W * 0.085, "#2a1d16"); disc(b[0] + q * u[0], b[1] + q * u[1], W * 0.055, "#8a5a3c"); } break; }   /* (a fan of feet read as a pick) */
       if (/candle/.test(L)) { const one = /candlestick/.test(L), m = one ? 3 : /votive/.test(L) ? 8 : 5, R = W * (one ? 0.28 : 0.36), wreck = /wreck|broken|toppled/.test(L);
         for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5; line(cx, cy, cx + Math.cos(a) * W * 0.48, cy + Math.sin(a) * W * 0.48, "#2a2b2e", n * 0.045); }   /* its three feet */
         disc(cx, cy, W * (one ? 0.36 : 0.45), "#26272a"); disc(cx, cy, W * (one ? 0.31 : 0.4), "#4a4c51"); disc(cx, cy, W * 0.13, "#2c2d30");

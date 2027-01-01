@@ -343,12 +343,13 @@ export const PURPOSES = {
     groups: [
       { id: "brazier-1", kind: "brazier", label: "an iron brazier", at: "free", w: 0.7, h: 0.7, z: 3.5, color: "#2e3033", want: { near: ["altar", 1] }, light: { kind: "brazier", bright: 20, dim: 40, color: "#ff9a40", at: "mouth" } },
       { id: "brazier-2", means: ["comfortable", "grand"], kind: "brazier", label: "an iron brazier", at: "free", w: 0.7, h: 0.7, z: 3.5, color: "#2e3033", want: { mirror: ["brazier-1", "altar"] }, light: { kind: "brazier", bright: 20, dim: 40, color: "#ff9a40", at: "mouth" } },
-      { id: "hall-sarcophagus", kind: "sarcophagus", label: "the great carved sarcophagus of the founder", at: "free", w: 1.3, h: 2.4, z: 3.5, color: "#958f84", want: { middle: true, far: ["altar", 1.5] } }
+      { id: "hall-sarcophagus", means: ["comfortable", "grand"], kind: "sarcophagus", label: "the great carved sarcophagus of the founder", at: "free", w: 1.3, h: 2.4, z: 3.5, color: "#958f84", want: { middle: true, far: ["altar", 1.5] } },
+      { id: "hall-sarcophagus", means: ["humble"], kind: "sarcophagus", label: "a plain stone sarcophagus, the family's oldest", at: "free", w: 1.3, h: 2.4, z: 3.5, color: "#958f84", want: { middle: true, far: ["altar", 1.5] } }
     ],
     storage: [
       { id: "hall-niches", kind: "niches", label: "rows of burial niches cut into the wall", at: "hung", w: 3, h: 0.3, z: 5, color: "#5d5850", want: { far: ["altar", 1] } },
-      { id: "statue-1", means: ["comfortable", "grand"], kind: "statue", label: "a stone statue of a robed mourner", at: "corner", w: 0.9, h: 0.9, z: 7, color: "#8a857c", want: { near: ["altar", 3] }, optional: true },
-      { id: "statue-2", means: ["comfortable", "grand"], kind: "statue", label: "a stone statue of a robed mourner", at: "corner", w: 0.9, h: 0.9, z: 7, color: "#8a857c", want: { near: ["altar", 3], far: ["statue-1", 2] }, optional: true }
+      { id: "statue-1", means: ["comfortable", "grand"], kind: "statue", clearOf: [["niches"], 0.1], label: "a stone statue of a robed mourner", at: "corner", w: 0.9, h: 0.9, z: 7, color: "#8a857c", want: { near: ["altar", 3] }, optional: true },
+      { id: "statue-2", means: ["comfortable", "grand"], kind: "statue", clearOf: [["niches"], 0.1], label: "a stone statue of a robed mourner", at: "corner", w: 0.9, h: 0.9, z: 7, color: "#8a857c", want: { near: ["altar", 3], far: ["statue-1", 2] }, optional: true }
     ],
     /* (its pillars are the shell's own, crypt.mjs) */
     fill: []
@@ -694,11 +695,17 @@ export const PURPOSES = {
   },
   chapelsanctuary: {
     anchor: [{ id: "altar", kind: "altar", label: "the chapel's stone altar", at: "wall", w: 1.8, h: 0.9, z: 3.2, color: "#8f8a80", want: { door: "away", centred: true }, surface: "candles and an offering bowl", candle: true }],
-    groups: [{ id: "lectern", kind: "lectern", label: "a lectern with the holy book", at: "free", w: 0.7, h: 0.7, z: 3.5, color: "#6e4a2c", want: { near: ["altar", 2.2] }, surface: "a great holy book" }],
+    groups: [
+      /* a pair, one either side of the altar (crypt.mjs `flankAltar`; Fable review 130: one stood alone in a corner) */
+      { id: "altar-stick-1", kind: "brazier", label: "a tall iron candlestick", at: "free", w: 0.6, h: 0.6, z: 5, color: "#2e3033", want: { near: ["altar", 0.6] } },
+      { id: "altar-stick-2", kind: "brazier", label: "a tall iron candlestick", at: "free", w: 0.6, h: 0.6, z: 5, color: "#2e3033", want: { mirror: ["altar-stick-1", "altar"] } },
+      { id: "lectern", kind: "lectern", label: "a lectern with the holy book", at: "free", w: 0.7, h: 0.7, z: 3.5, color: "#6e4a2c", want: { near: ["altar", 2.2] }, surface: "a great holy book" }
+    ],
     storage: [],
     fill: [
-      { kind: "brazier", label: "a tall iron candlestick", w: 0.6, h: 0.6, z: 5, color: "#2e3033" },
       { kind: "urn", label: "a tall urn of incense", w: 0.6, h: 0.6, z: 3, color: "#7a6e60", once: true },
+      { kind: "chest", label: "a low chest of altar cloths", w: 0.6, h: 0.5, z: 2, color: "#5e3e22", once: true },
+      { kind: "stool", label: "a kneeling stool", w: 0.5, h: 0.5, z: 1.2, color: C.mid },
       { kind: "bench", label: "a kneeling bench along the wall", w: 1.2, h: 0.45, z: 1.5, color: C.wood, at: "wall", once: true }
     ]
   },
@@ -721,9 +728,15 @@ export const PURPOSES = {
         chimney: { label: "the keeper's room's chimney", w: 1.2, h: 0.8, z: 16, color: "#6b5a50" }, light: { kind: "hearth", bright: 10, dim: 20, color: "#ff8a20", at: "mouth" } },
       { id: "bed", kind: "bed", label: "a plain narrow bed", at: "wall", w: 1.1, h: 2, z: 2, color: "#bfb08a", head: "wall", group: "sleep", want: { window: "away", door: "away" } }
     ],
-    groups: [{ id: "chest", kind: "chest", label: "a plain chest at the foot of the bed", at: "foot", of: "bed", w: 1.0, h: 0.65, z: 2, color: "#5e3e22", group: "sleep", optional: true },
+    groups: [
+      /* (before the second chest: left for last it found no wall in most rooms, Fable review 130) */
+      { id: "keeper-table", kind: "table", label: "a small table with a stool", at: "wall", w: 1.2, h: 0.7, z: 2.5, color: "#8a5e38", chairs: 1, want: { window: "under" }, surface: "a jug, a bowl and a candle", candle: true, optional: true },
+      { id: "keeper-table", unless: "keeper-table", kind: "table", label: "a small table with a stool", at: "wall", w: 0.9, h: 0.6, z: 2.5, color: "#8a5e38", chairs: 1, surface: "a jug, a bowl and a candle", candle: true, optional: true },
+      { id: "keeper-board", unless: "keeper-table", kind: "table", label: "a narrow table against the wall", at: "wall", w: 0.7, h: 0.4, z: 2.5, color: "#8a5e38", surface: "a jug, a bowl and a candle", candle: true, optional: true },
+      { id: "keeper-seat", unless: "keeper-table", kind: "stool", label: "a wooden stool by the table", at: "free", w: 0.5, h: 0.5, z: 2, color: C.mid, want: { near: ["keeper-board", 0.3] }, optional: true },
+      { id: "chest", kind: "chest", label: "a plain chest at the foot of the bed", at: "foot", of: "bed", w: 1.0, h: 0.65, z: 2, color: "#5e3e22", group: "sleep", optional: true },
       { id: "keeper-chest", unless: "chest", kind: "chest", label: "a plain chest", at: "wall", w: 1.0, h: 0.6, z: 2, color: "#5e3e22" }],
-    storage: [{ id: "keeper-table", kind: "table", label: "a small table with a stool", at: "wall", w: 1.2, h: 0.7, z: 2.5, color: "#8a5e38", chairs: 1, want: { window: "under", far: ["bed", 1] }, surface: "a jug, a bowl and a candle", candle: true }],
+    storage: [],
     fill: [
       { kind: "shelves", label: "a shelf of crocks and a loaf", w: 1.2, h: 0.4, z: 5, color: C.dark, at: "wall", once: true },
       { kind: "stool", label: "a kneeling stool", w: 0.5, h: 0.5, z: 1.2, color: C.mid }

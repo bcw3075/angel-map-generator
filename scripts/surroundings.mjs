@@ -162,7 +162,7 @@ export const GLAZING = {
     rooms are its halls and chambers, and the window seats off them; every other class's the one its kind marks `best`. A room whose fire works
     all day (a forge, a bakehouse) has shutters whatever the means: it wants the air more than the light. */
 export const glazingOf = (cls, means, room = null) => { const g = (GLAZING[cls] ?? {})[means]; if (!g) return null; if (room?.hotWork) return "shutters";
-  return g[room?.best || (cls === "holy" && ["nave", "sanctuary"].includes(room?.purpose)) || (cls === "strong" && (["public", "private"].includes(room?.zone) || (room?.purpose === "embrasure" && !/^the splayed recess/.test(room.label ?? "")))) ? 1 : 0]; };
+  return g[room?.best || (cls === "holy" && ["nave", "sanctuary"].includes(room?.purpose) && !/^chapel/.test(room.kit ?? "")) || (cls === "strong" && (["public", "private"].includes(room?.zone) || (room?.purpose === "embrasure" && !/^the splayed recess/.test(room.label ?? "")))) ? 1 : 0]; };
 
 /* Survey Sheet's terrain codes (its land.mjs T; the read's `grids.terrain`) */
 const TERRAIN = ["fields", "rough", "woods", "old", "damp", "water", "hills", "bad", "crag", "snow"];

@@ -85,6 +85,9 @@ t("hg-5 a chapel is six wide and as long as its size says, a keeper's bed only w
     const p = build({ kind: "chapel", size, means, condition, serves, seed }), tag = `${size} ${means} ${condition} ${serves} ${seed}`, g = p.floors[0], nave = g.rooms.find(r => r.purpose === "nave"), has = x => g.rooms.find(r => r.purpose === x);
     sound(p, tag); assert.equal(p.floors.length, 1, tag); assert.deepEqual([nave.w, nave.h], [6, { small: 8, medium: 10, large: 12 }[size]], tag);
     assert.equal(!!has("vestry"), size !== "small", `${tag}: the vestry`); assert.equal(!!has("priestroom"), size === "large", `${tag}: the keeper's room`);
+    /* (Fable review 130) a keeper who eats there has a table and a seat at it; the candlesticks are a pair, level, either side of the altar */
+    if (size === "large" && !["crumbling", "fallen"].includes(condition)) { const t = g.pieces.find(p => /keeper-(table|board)$/.test(p.id) && p.kind === "table"); assert.ok(t, `${tag}: the keeper's table`); assert.ok(g.pieces.some(p => p.part === t.id || /keeper-seat$/.test(p.id)), `${tag}: a seat at it`); }
+    if (!["crumbling", "fallen"].includes(condition)) { const a = g.pieces.find(p => p.id === "altar"), two = g.pieces.filter(p => /altar-stick-[12]$/.test(p.id)); assert.equal(two.length, 2, `${tag}: two candlesticks`); assert.ok(two[0].y === two[1].y && Math.abs(two[0].x + two[1].x + two[0].w - 2 * a.x - a.w) < 0.02, `${tag}: a pair either side of the altar`); }
     if (condition === "kept") assert.equal(g.pieces.filter(q => ["bed", "cot"].includes(q.kind)).length, size === "large" ? 1 : 0, `${tag}: beds`);
     assert.equal(g.openings.some(o => /vestry's own door/.test(o.label ?? "")), size !== "small", `${tag}: the vestry's door`);
     const graves = g.pieces.filter(q => /^(old)?grave$/.test(q.kind)), bound = g.pieces.some(q => ["hedge", "lowwall"].includes(q.kind));
