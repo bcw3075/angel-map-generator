@@ -1019,7 +1019,7 @@ export function shellFromBrief(input) {
   /* a kind whose floors are its own (an inn's guest rooms, a tower's three storeys) doesn't say them in its name */
   const flSay = brief.beneath ? "a crypt beneath it" : B.upper && B.upper[0] === B.upper[1] ? "" : fl;
   const shell = { schema: 2, id: `brief-${brief.kind}-${brief.size}-${brief.means}-${brief.seed}${brief.power ? `-${brief.power}` : ""}${forWhom ? `-${brief.serves}` : ""}${brief.beneath ? `-over-${brief.cryptState}` : ""}`, name: `${words[0].toUpperCase()}${words.slice(1)}${of}${forWhom}${flSay ? ` with ${flSay}` : ""} (layout ${brief.seed})`,
-    kind: `${kindWords}${of}${look}`, condition: CONDITIONS[brief.condition].words, cols, rows, brief,
+    kind: `${kindWords}${look}`, condition: CONDITIONS[brief.condition].words, cols, rows, brief,
     ...(plot ? { gaps: plot.gaps } : {}), yard: { ground: "grass", paths }, floors: [{ id: "ground", name: FLOOR_NAMES.ground, elev: 0, height: 10, outside: "yard", rooms, walls, openings: ops.list, pieces: pieces0, lights: [] }] };
   if (brief.beneath) templeCrypt(shell, temple.nave, temple.sanctuary);
   /* the floors' own stream of numbers, so a building's ground floor is laid out the same with or without them */
@@ -1172,7 +1172,7 @@ export function placeFromBrief(input, { land = null, season = null } = {}) {
   /* 0.22.0: the crypt under a temple has its own state, whatever has become of the temple: it goes back under it when that is done */
   const below = brief.beneath ? place.floors.splice(place.floors.findIndex(f => f.id === "crypt"), 1) : [];
   const whole = () => { if (below.length) {
-    place.beneath = { state: brief.cryptState, kind: `crypt under a ${kindDef("temple").words[brief.means]}${brief.faithName ? ` of ${brief.faithName}` : ""}${brief.faithLook ? `, dressed for its faith: ${brief.faithLook}` : ""}`, condition: CONDITIONS[brief.cryptState].words }; stampFacts(dress({ brief, floors: below, lived: brief.cryptState !== "abandoned" }, brief.cryptState, brief.seed), ROOMS); place.floors.push(...below); } return place; };
+    place.beneath = { state: brief.cryptState, kind: `crypt under a ${kindDef("temple").words[brief.means]}${brief.faithLook ? `, dressed for its faith: ${brief.faithLook}` : ""}`, condition: CONDITIONS[brief.cryptState].words }; stampFacts(dress({ brief, floors: below, lived: brief.cryptState !== "abandoned" }, brief.cryptState, brief.seed), ROOMS); place.floors.push(...below); } return place; };
   if (!CONDITIONS[brief.condition].lived) leftAlone(place);
   /* 0.20.0 (first review: tallow candles and a traveller's pack in an inn left for years) */
   if (!place.lived && GREAT.has(place.site)) for (const f of place.floors) for (const p of f.pieces) { deadHouse(p); if (p.kind === "pegs" && /^a tallow candle/.test(p.label)) p.label = "a rusted tin sconce on the wall, empty"; else if (/^a luggage rack with/.test(p.label)) p.label = "an empty luggage rack, thick with dust"; else if (/^a close stool/.test(p.label)) p.label = "an old close stool, its lid cracked"; }

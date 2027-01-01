@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { placeFromBrief, normalBrief, briefProblems, BUILDINGS, SIZES, MEANS } from "../../scripts/brief.mjs";
-import { faithOf, faithsOf, faithFields, pickForm, BODIES, BESIDES } from "../../scripts/faiths.mjs";
+import { faithOf, faithsOf, faithFields, pickForm, BODIES, BESIDES, EXTRA_KINDS } from "../../scripts/faiths.mjs";
+import { KINDS } from "../../scripts/catalog.mjs";
 import { problems, paintPrompt, forPainter } from "../../scripts/place.mjs";
 import { furnishProblems } from "../../scripts/furnish.mjs";
 import { framesOf, surroundPrompt, yardOnly } from "../../scripts/frame.mjs";
@@ -42,6 +43,20 @@ t("hg-2 the Faith list: an old entry still works, every string is cut, what isn'
 });
 const CARE = ["kept", "worn", "abandoned", "crumbling", "fallen"], seeds = [1, 2, 3, 4, 5, 6], form = (body, beside) => ({ id: "f", label: "a form", body, beside, token: "a bronze bowl", offerings: "white pebbles" });
 const ENDS = JSON.parse(readFileSync(new URL("../ledger/rules.json", import.meta.url))).rules.find(r => r.check.id === "C52").params;
+t("hg-2 an entry with the wrong sort of thing in it is cut like any other and never throws (code review, 0.22.0)", () => {
+  const bad = { toString: 1, valueOf: 1 }, L = faithsOf([{ id: "x", name: "X", shrines: [{ light: { color: bad, bright: bad, dim: [5] }, extras: [{ kind: bad, label: "a" }, { kind: ["urn"], label: "b" }, { kind: "stairs", label: "c" }, { kind: "urn", label: "d", w: bad, h: [2] }] }], burial: { light: { color: ["#ffffff"] } } }, { id: "y", name: "Y" }]);
+  assert.deepEqual(L.map(f => f.id), ["x", "y"]); assert.deepEqual(L[0].shrines[0].light, { color: "#ffcf8f", bright: 0, dim: 10, always: false, words: "" });
+  assert.deepEqual(L[0].shrines[0].extras, [{ kind: "urn", label: "d", w: 0.8, h: 0.8, at: "side" }]); assert.equal(L[0].burial.light.color, "#ffcf8f");
+});
+t("hg-2 a faith's own things stand apart, off the ways in, and never stop a build, at every shrine and burial ground", () => {
+  for (const kind of EXTRA_KINDS) for (const at of ["front", "side", "back"]) for (const [i, wide] of [0.8, 2].entries()) {
+    const extras = [1, 2, 3].map(n => ({ kind, label: `thing ${n}`, w: wide, h: 0.8, at }));
+    for (const body of BODIES) for (const beside of BESIDES) check({ kind: "shrine", size: ["small", "medium", "large"][(i + body.length) % 3], means: "comfortable", seed: 1 + i, condition: "kept", faith: "f", shrine: { ...form(body, beside), extras } }, wide);
+    for (const size of ["small", "medium", "large"]) check({ kind: "burial", size, means: "humble", seed: 3 + i, condition: "kept", faith: "f", faithBurial: { marker: "a stone", extras } }, wide);
+  }
+  function check(b, wide) { const p = placeFromBrief(b), own = p.floors[0].pieces.filter(q => /^rite-/.test(q.id)), at = JSON.stringify([b.kind, b.size, b.shrine ?? b.faithBurial]); assert.deepEqual(problems(p, p.floors[0], { quality: false }), [], at);
+    assert.ok(own.length || wide === 2 || KINDS[(b.shrine ?? b.faithBurial).extras[0].kind].use, `nothing left: ${at}`); for (const a of own) for (const q of p.floors[0].pieces) assert.ok(a === q || q.on || a.x + 0.07 > q.x + q.w || q.x + 0.07 > a.x + a.w || a.y + 0.07 > q.y + q.h || q.y + 0.07 > a.y + a.h, `${a.id} in ${q.id}: ${at}`); }
+});
 /** Nothing wrong by the module's own checks or by the critic's of holy places. */
 const right = (p, tag) => { sound(p, tag); for (const [k, f] of Object.entries({ graves: C.gravesInOrder, fenced: C.deadFenced, kind: C.rightHolyPlace, focus: C.shrineFocus, paths: p => R.pathsLead(p, ENDS), spans: R.spans, facts: R.factsKnown })) if (k !== "paths" || p.lived) assert.equal(said(f(p)), "", `${tag}: ${k}`); };
 const each = (kind, conditions, look) => { for (const size of SZ) for (const means of MN) for (const settlement of ["alone", "village", "smalltown", "city"]) for (const condition of conditions) for (const seed of seeds) { const b = { kind, size, means, settlement, condition, seed }; look(build(b), `${size} ${means} ${settlement} ${condition} ${seed}`, b); } };
@@ -119,6 +134,11 @@ t("hg-7 a crypt under a temple: a large one's only; two flights in the aisles on
     const now = p.brief.cryptState; assert.equal(c.lights.length > 0, now !== "abandoned", `${tag}: its lights`);
     const words = paintPrompt(p, forPainter(c)); assert.match(words, { tended: /swept clean/, abandoned: /thick dust/, defiled: /filthy/ }[now], tag); assert.match(words, /crypt under a/, tag); assert.doesNotMatch(words, /kept and lived in|temple, kept/, tag);
   }
+});
+t("hg-8 a faith's name is in the GM's name and in no painter's words, its looks are (code review, 0.22.0)", () => {
+  const F = faithOf({ id: "z", name: "Zorblax", look: "green glass lamps", shrines: [{ label: "A stone", look: "green glass lamps" }], burial: { marker: "a stone", look: "green glass lamps" } });
+  for (const b of [{ kind: "temple", size: "large", means: "grand" }, { kind: "temple", size: "large", beneath: true, condition: "abandoned" }, { kind: "chapel" }, { kind: "crypt" }, { kind: "shrine" }, { kind: "burial" }, { kind: "castle", size: "large" }]) { const p = build({ ...b, ...faithFields(F, b.kind) }), tag = JSON.stringify(b);
+    if (b.kind !== "castle" && b.kind !== "crypt") assert.match(p.name, /Zorblax/, tag); assert.doesNotMatch(painted(p) + p.floors.map(f => countPrompt(p, f) + lookPrompt(p, f)).join(), /Zorblax/, tag); if (/temple|chapel/.test(b.kind)) assert.match(painted(p), /green glass lamps/, tag); }
 });
 t("hg-8 where a holy place or the dead's stands is in the GM's name and in no painter's words", () => {
   const word = { alone: "lonely", village: "village", smalltown: "town", largetown: "town", city: "city" };

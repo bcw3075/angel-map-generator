@@ -229,7 +229,7 @@ const tickRow = (name, words, hint = "") => `<div class="form-group" data-amg-ro
 /** The window's markup: every question once; `refresh` fills the lists and shows the ones that fit. */
 function markup(w, fixed, faiths) {
   const options = (rows, at) => rows.map(([k, l]) => `<option value="${esc(k)}"${k === at ? " selected" : ""}>${esc(l)}</option>`).join("");
-  const fill = (name, table, at) => list(name).replace("></select>", `>${options(Object.entries(table), at)}</select>`);
+  const fill = (name, table, at) => list(name).replace("></select>", () => `>${options(Object.entries(table), at)}</select>`);
   return `<div class="form-group amg-wide"><label for="amg-words">Describe it in your own words (optional)</label><textarea name="words" id="amg-words" rows="2">${esc(w.words)}</textarea>
       <div class="form-fields"><button type="button" data-amg-describe><i class="fa-solid fa-wand-magic-sparkles"></i> <span>Fill the form from my words</span></button></div><p class="hint" data-amg-ask></p><p class="hint" data-amg-said role="status"></p></div>
     <h3 class="amg-sec">The place</h3>

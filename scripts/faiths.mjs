@@ -14,17 +14,20 @@ export const BESIDES = ["none", "path", "well", "spring", "gate", "graves"];
 export const HOLY_KINDS = ["shrine", "chapel", "temple"];
 const AT = ["front", "side", "back"], MOST_FORMS = 4, MOST_EXTRAS = 3;
 
+/** What a faith may leave at a shrine or among its graves: things that stand on open ground by themselves. */
+export const EXTRA_KINDS = ["altar", "barrel", "basket", "bench", "bier", "boulder", "brazier", "bucket", "chest", "crate", "flowers", "font", "lectern", "log", "marker", "pillar", "plinth", "sack", "seat", "statue", "stepstump", "stool", "tablebench", "urn", "woodpile"].filter(k => [undefined, "front"].includes(KINDS[k]?.use));
+
 const text = (v, most) => (typeof v === "string" || typeof v === "number" ? String(v).trim().slice(0, most) : "");
-const between = (v, lo, hi, dflt) => (Number.isFinite(Number(v)) && v !== null && v !== "" ? Math.min(hi, Math.max(lo, Number(v))) : dflt);
+const between = (v, lo, hi, dflt) => (["string", "number"].includes(typeof v) && v !== "" && Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Number(v))) : dflt);
 const isObject = v => !!v && typeof v === "object" && !Array.isArray(v);
 
 /** A form's own light: false for never any flame, null for the plain one. */
 export function lightOf(raw) {
   if (raw === false) return false; if (!isObject(raw)) return null;
   const bright = between(raw.bright, 0, 10, 0);
-  return { color: /^#[0-9a-f]{6}$/i.test(raw.color ?? "") ? raw.color : "#ffcf8f", bright, dim: Math.max(bright, between(raw.dim, 5, 20, 10)), always: raw.always === true, words: text(raw.words, 80) };
+  return { color: typeof raw.color === "string" && /^#[0-9a-f]{6}$/i.test(raw.color) ? raw.color : "#ffcf8f", bright, dim: Math.max(bright, between(raw.dim, 5, 20, 10)), always: raw.always === true, words: text(raw.words, 80) };
 }
-const extrasOf = raw => (Array.isArray(raw) ? raw : []).filter(e => isObject(e) && Object.hasOwn(KINDS, e.kind) && text(e.label, 80))
+const extrasOf = raw => (Array.isArray(raw) ? raw : []).filter(e => isObject(e) && EXTRA_KINDS.includes(e.kind) && text(e.label, 80))
   .slice(0, MOST_EXTRAS).map(e => ({ kind: e.kind, label: text(e.label, 80), w: between(e.w, 0.4, 2, 0.8), h: between(e.h, 0.4, 2, 0.8), at: AT.includes(e.at) ? e.at : "side" }));
 
 /** One form of shrine, cut to its limits; null when it isn't one. A body or a neighbour this version doesn't know is left to the size and the plain one. */

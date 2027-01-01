@@ -2,6 +2,7 @@
    a wall, a roof on posts or one small room). `place.ground` marks one; its one floor may have no rooms at all. Nothing here knows a faith: what a
    shrine is and stands beside, what is left at it and how graves are marked come on the brief (faiths.mjs), else the plain ones below.
    Every layout is made one way round and mirrored by its layout number. Pure: no Foundry globals, and no import of the builder. */
+import { KINDS } from "./catalog.mjs";
 import { landFits, landSpot, landTrees, groundOfLand, seasonOfLand } from "./yard.mjs";
 
 const r3 = v => Math.round(v * 1000) / 1000;
@@ -39,6 +40,17 @@ function lightAt(spec, id, x, y, on, kept) {
   return { piece: { id, kind: "candle", label: s.words || "a lit candle", x: r3(x - 0.1), y: r3(y - 0.1), w: 0.2, h: 0.2, z: 5.6, color: "#efe6cf", on, ...(spec ? { flame: s.color, always: !!s.always } : {}) }, light: { kind: "candle", fixture: id, x: r3(x), y: r3(y), bright: s.bright, dim: s.dim, color: s.color } };
 }
 /** The whole place the other way round, left to right. In place. */
+/** A faith's own things, each on the first of its spots that is free, and left out when none is: never one in another, in a way in, or off the map.
+    (Code review, 0.22.0: two at one side stood in each other, and one before a roofed shrine shut its open side, so the place couldn't be built.) */
+function leave(place, extras, spots, shut) {
+  const g = place.floors[0];
+  for (const [i, e] of extras.entries()) {
+    const room = KINDS[e.kind]?.use ? 1 : 0, taken = [...g.pieces.filter(p => !p.on), ...shut];
+    const at = spots(e).find(([x, y]) => { const q = { x, y, w: e.w, h: e.h + room }; return x >= 0 && y >= 0 && x + q.w <= place.cols && y + q.h <= place.rows && !taken.some(b => meets(q, b, -0.06)); });
+    if (!at) continue; if (room) shut.push({ x: at[0], y: at[1] + e.h, w: e.w, h: 1 });
+    g.pieces.push({ id: `rite-${i + 1}`, kind: e.kind, label: e.label, x: r3(at[0]), y: r3(at[1]), w: e.w, h: e.h, z: 1, color: "#a08c62", ...(room ? { face: "s" } : {}), keep: true });
+  }
+}
 export function mirrored(place) {
   const W = place.cols, box = q => { q.x = r3(W - q.x - q.w); }, pt = ([x, y]) => [r3(W - x), y], turn = { e: "w", w: "e" };
   for (const f of place.floors) { f.rooms.forEach(box); for (const p of f.pieces) { box(p); if (turn[p.face]) p.face = turn[p.face]; } for (const o of [...f.walls, ...f.openings]) { o.a = pt(o.a); o.b = pt(o.b); } for (const l of f.lights) l.x = r3(W - l.x); }
@@ -100,7 +112,6 @@ export function burialGround(brief, names, land = null) {
   /* the standing stone at the head of the path, where the words are said */
   const spec = brief.faithBurial, stone = { id: "memorial", kind: "marker", focus: true, label: left ? "a tall old standing stone, leaning and lichened" : brief.means === "grand" ? "a tall carved standing stone" : "a tall rough standing stone", x: r3(mid - 0.7), y: r3(clear - 0.95), w: 1.4, h: 0.8, z: 7, color: "#99958a", face: "s", keep: true };
   P.push(stone); const own = spec?.light ? lightAt(spec.light, "memorial-light", mid, clear - 0.35, "memorial", !left) : null; if (own) { P.push(own.piece); g.lights.push(own.light); }
-  for (const [i, e] of (kept ? spec?.extras ?? [] : []).entries()) P.push({ id: `rite-${i + 1}`, kind: e.kind, label: e.label, x: r3(e.at === "side" ? mid + 0.8 : mid - e.w / 2), y: r3(e.at === "back" ? stone.y - e.h - 0.05 : clear - (e.at === "side" ? 0.9 : 0.1)), w: e.w, h: e.h, z: 1, color: "#a08c62", keep: true });
   /* the evergreen in the north-west corner, no grave within a square of its trunk */
   const tree = { id: "old-tree", kind: "tree", label: "an old dark evergreen tree", species: "yew", x: ex, y: ey, w: 3, h: 3, z: 9, trunk: 1.8, evergreen: true, dead: false, bare: false, color: "#33472e", keep: true }, trunk = { x: ex + 1, y: ey + 1, w: 1, h: 1 };
   P.push(tree);
@@ -131,6 +142,8 @@ export function burialGround(brief, names, land = null) {
   place.yard.patches.push({ x: mid - 1, y: clear, w: 2, h: 1, tex: "earth", worn: true });
   if (left) place.yard.groundWords = "long, tussocky grass with nettles and brambles";
   else if (!land) place.yard.groundWords = "short grass, grazed or scythed";
+  if (kept) leave(place, spec?.extras ?? [], e => e.at === "back" ? [0.05, 1].flatMap(up => [0, -1.2, 1.2].map(d => [mid - e.w / 2 + d, stone.y - e.h - up]))
+    : e.at === "side" ? [clear - 0.9, clear - 1.9].flatMap(y => [[mid + 0.8, y], [mid - 0.8 - e.w, y], [mid + 1.9, y], [mid - 1.9 - e.w, y]]) : [[mid - e.w / 2, clear - 0.1], [mid - 1.05 - e.w, clear + 0.1], [mid + 1.05, clear + 0.1]], []);
   if (brief.seed % 2 === 0) mirrored(place);
   const flip = brief.seed % 2 === 0, out = [{ x: ex - 1, y: ey - 2, w: S.w + 2, h: S.h + 3 }].map(q => (flip ? { ...q, x: place.cols - q.x - q.w } : q));
   return ontoLand(place, land, out);
@@ -169,7 +182,6 @@ export function shrineGround(brief, names, land = null) {
   if (kept) P.push({ id: "offerings", kind: "offerings", label: fresh ? `offerings laid before it: ${F.offerings}` : `a few old offerings laid before it: ${F.offerings}`, few: !fresh, x: r3(c + 0.05), y: r3(F.body === "room" ? r - 2 : F.body === "shelter" ? ledge + 0.08 : r + 1.05), w: 0.9, h: 0.6, z: 0.15, color: "#c9b07a", keep: true });
   if (F.body === "room" && kept) Object.assign(P.at(-1), { on: "offering-table", x: r3(c + 0.05), y: r3(P.find(p => p.id === "offering-table").y + 0.08), z: 3.1, h: 0.55 });
   const lit = lightAt(F.light, "shrine-light", c + 0.5 + T / 2 - 0.1, tk.y + 0.5, "focus", kept); if (lit) { P.push(lit.piece); g.lights.push(lit.light); }
-  for (const [i, e] of (kept ? F.extras : []).entries()) { const y0 = room ? r + 1.1 : r + 0.1; P.push({ id: `rite-${i + 1}`, kind: e.kind, label: e.label, z: 1, color: "#a08c62", w: e.w, h: e.h, keep: true, x: r3(e.at === "front" ? c + 1.05 : e.at === "back" ? c + 0.5 - e.w / 2 : c + (room ? 3.1 : 2.1)), y: r3(e.at === "back" ? (room ? g.rooms[0].y : r) - e.h - 0.2 : e.at === "front" ? r + 1.7 : y0) }); }
   /* the ways and what it stands beside */
   const patch = place.yard.patches; patch.push({ ...apron, tex: "earth", worn: true });
   const foot = apron.y + apron.h, flagged = kept && (grand || (brief.means === "comfortable" && TOWNS.includes(brief.settlement)));
@@ -204,6 +216,10 @@ export function shrineGround(brief, names, land = null) {
     if (![...P.filter(p => !p.on), ...g.rooms, ...paths].some(b => meets(q, b)) && q.x >= 0 && q.x + q.w <= M) P.push(q); }
   if (flagged) { for (const p of paths) p.tex = "flags"; patch.push({ ...apron, tex: "flags" }); }
   if (!kept && !land) place.yard.groundWords = "long, tussocky grass";
+  if (kept) { const R = room ? g.rooms[0] : null, end = R ? R.x + R.w : c + 1, head = R ? R.x : c, y0 = room ? r + 1.1 : r + 0.1, out = room ? 3.1 : 2.1;
+    leave(place, F.extras, e => e.at === "back" ? [0.2, 1.1].flatMap(up => [0, 1.1, -1.1].map(d => [c + 0.5 - e.w / 2 + d, (R ? R.y : r) - e.h - up]))
+      : e.at === "side" ? [0, 1, -1].flatMap(d => [[c + out, y0 + d], [c + 1 - out - e.w, y0 + d]]) : [r + 1.7, r + 2.1].flatMap(y => [[c + 1.05, y], [c - 0.05 - e.w, y], [end + 0.1, y], [head - 0.1 - e.w, y]]),
+      [...paths, ...(R ? [R, { x: R.x, y: R.y + R.h, w: R.w, h: 1 }] : [])]); }
   if (brief.seed % 2 === 0) mirrored(place);
   return ontoLand(place, land, [place.apron]);
 }
